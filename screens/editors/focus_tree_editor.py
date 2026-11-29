@@ -212,6 +212,7 @@ class FocusTreeEditorScreen(FocusTreeScreen):
                 revised.pop(resource, None)
             self._update_field(node_id, "rewards", revised)
 
+        self._redraw_rule_background()
         dialogs.ask_integer(label, "Amount (0 to clear)", apply, minvalue=0, initial=rewards.get(resource, 0))
 
     def edit_rules(self, node_id, field, title, rules):
@@ -280,6 +281,7 @@ class FocusTreeEditorScreen(FocusTreeScreen):
 
     def _pick_rule_option(self, title, prompt, items, select, back=None):
         picked = []
+        self._redraw_rule_background()
         screen = ListSelectScreen(self, title, prompt, items, picked.append)
 
         def closed():
@@ -289,6 +291,13 @@ class FocusTreeEditorScreen(FocusTreeScreen):
                 back()
 
         screen_runner._run_pygame_sub_screen(self, screen, on_done=closed)
+
+    def _redraw_rule_background(self):
+        # The previous modal has closed, but its frame is still on the display.
+        # Draw the editor before the next dialog copies its background.
+        surface = pygame.display.get_surface()
+        if surface is not None:
+            self.draw(surface)
 
     def _edit_rule_fields(self, rule, entry, save, back):
         revised = {"kind": entry["kind"]}
@@ -329,15 +338,18 @@ class FocusTreeEditorScreen(FocusTreeScreen):
                                             initial=(initial, level) if initial is not None else None)
             elif field in focus_rules.NUMBER_MINIMUMS:
                 maximum = c.POLITICS_MAX if field == "position" else None
+                self._redraw_rule_background()
                 dialogs.ask_integer(rule.label, label, accept, initial=initial,
                                     minvalue=focus_rules.NUMBER_MINIMUMS[field], maxvalue=maximum)
             elif field == "value":
+                self._redraw_rule_background()
                 dialogs.ask_string(rule.label, label, accept, initial=initial if initial is not None else "")
             else:
                 options = self._rule_choices(field)
                 if options:
                     self._pick_rule_option(rule.label, label, options, accept, go_back)
                 else:
+                    self._redraw_rule_background()
                     dialogs.show_info(rule.label, f"No choices are available for {label.lower()}.", on_result=go_back)
 
         edit(0)

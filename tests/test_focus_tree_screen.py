@@ -16,6 +16,7 @@ from screens.game import map_buttons, map_input
 from screens.game.focus_tree import NODE_STEP
 from screens.game.research import ResearchNodePicker
 from tests import app_harness
+from tests.stub_map_screen import map_double
 from ui.navigation import modal_stack
 
 
@@ -165,7 +166,7 @@ class FocusTreeScreenTests(unittest.TestCase):
         show_info.assert_called_once()
 
     def test_focus_editor_adds_a_condition_from_the_rule_picker(self):
-        game = BackendState()
+        game = map_double(feedback_text="")
         game.session.mode = MAP_EDITOR
         focus_trees.store_tree(game.world, None, TREE)
         editor = FocusTreeEditorScreen()
@@ -181,7 +182,7 @@ class FocusTreeScreenTests(unittest.TestCase):
                          [{"kind": "resource_reserve", "resource": "materials", "amount": 15}])
 
     def test_focus_rule_cancel_returns_one_menu_at_a_time_without_saving(self):
-        game = BackendState()
+        game = map_double(feedback_text="")
         game.session.mode = MAP_EDITOR
         focus_trees.store_tree(game.world, None, TREE)
         editor = FocusTreeEditorScreen()
@@ -214,14 +215,15 @@ class FocusTreeScreenTests(unittest.TestCase):
         self.assertNotIn("conditions", game.world.default_focus_tree["survey"])
 
     def test_editor_selects_a_research_condition_level_from_the_shared_tree(self):
-        game = BackendState()
+        game = map_double(feedback_text="")
         game.session.mode = MAP_EDITOR
         focus_trees.store_tree(game.world, None, TREE)
         editor = FocusTreeEditorScreen()
         editor.on_enter(SimpleNamespace(states={"MAP": game}), None)
         technologies = {"fixture": {"category": "INDUSTRY", "max_lvl": 2, "years": [1930, 1940], "cost": 10}}
 
-        with patch.object(modal_stack, "_stack", []), patch.object(queries, "get_tech_tree", return_value=technologies):
+        with patch.object(modal_stack, "_stack", []), patch.object(queries, "get_tech_tree", return_value=technologies), \
+                patch.object(editor, "draw", wraps=editor.draw) as redraw:
             editor.edit_rules("survey", "conditions", "Start Conditions", focus_rules.CONDITIONS)
             for value in (None, "research_level"):
                 modal = modal_stack.active()
@@ -229,7 +231,9 @@ class FocusTreeScreenTests(unittest.TestCase):
                 modal.update()
             modal = modal_stack.active()
             modal.screen.exit_screen()
+            redraw.reset_mock()
             modal.update()
+            redraw.assert_called_once_with(pygame.display.get_surface())
             type_menu = modal_stack.active()
             type_menu.screen.select(next(item for item in type_menu.screen.items if item[1] == "research_level"))
             type_menu.update()
@@ -250,7 +254,7 @@ class FocusTreeScreenTests(unittest.TestCase):
         self.assertEqual(game.world.nation_data, {})
 
     def test_completion_rewards_list_includes_and_edits_existing_resource_rewards(self):
-        game = BackendState()
+        game = map_double(feedback_text="")
         game.session.mode = MAP_EDITOR
         tree = TREE | {"survey": TREE["survey"] | {"rewards": {"materials": 10}}}
         focus_trees.store_tree(game.world, None, tree)
