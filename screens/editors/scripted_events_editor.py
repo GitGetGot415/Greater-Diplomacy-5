@@ -827,8 +827,11 @@ class _EventEditScreen(_ModalScreen):
 
         def flag_toggle(text):
             nonlocal x
-            els.append(self.toggle(x, y + 2, 160, row.ai_generate, text,
-                                   lambda: self._set(row, "ai_generate", not row.ai_generate)))
+            toggle = self.toggle(x, y + 2, 160, row.ai_generate, text,
+                                 lambda: self._set(row, "ai_generate", not row.ai_generate))
+            toggle.text = ui_elements.checkbox_label(text, row.ai_generate)
+            toggle.fit_text = toggle.fit_single_line = True
+            els.append(toggle)
             x += 166
 
         if field == "variable":
