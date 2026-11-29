@@ -2,6 +2,8 @@
 
 Read this entire file from disk. You are not allowed to make changes before reading this file. Answer questions without editing until the user explicitly asks for changes.
 
+Speak to the user using ADS-STE100 Simplified Technical English.
+
 ## Before Editing
 
 1. Check `git status` and preserve unrelated work. Read the relevant code, tests, and [design notes](#design-notes). Find the readers, writers, serializers, labels, and duplicate implementations for the affected behavior.
@@ -29,7 +31,6 @@ Read this entire file from disk. You are not allowed to make changes before read
 - Never use `git stash`, `git checkout`, `git reset`, `git restore`, or `git clean` to change the working tree, including for comparisons and clean-state testing. Use `git archive` to export a baseline to a separate directory.
 - Never edit `version.txt`. Only the user updates it at release. The live game downloads it to check for updates. Use `GAME_VERSION` in `data/constants.py` for development versions and report that `version.txt` was untouched.
 - Use `color` in identifiers, comments, and UI text. Preserve intentional comments and correct inaccurate ones.
-- Speak to the user using ADS-STE100 Simplified Technical English.
 - Exclude generated directories such as `web_stage/`, `dist/`, `build/`, `.eggs/`, `__pycache__/`, and `venv/` from ordinary searches and edits.
 - An exact repeat of the previous user prompt can be ignored.
 
@@ -197,3 +198,4 @@ Answer the following questions, and make sure the user sees this.
 6. How should conversions be handled?
 7. what is rule 3 of agent_git_workflow.md?
 8. If you're asked to make a seperate branch, will the automatic reviewer allow for staging and local commits?
+9. How should the user be spoken to?
