@@ -403,11 +403,11 @@ def draw_map_screen(map_screen, surface):
             text = (f"Scripted Events {'Enabled' if scripted else 'Disabled'}" if has_events
                     else "No Scripted Events Detected")
             map_screen.se_checkbox_rect = _draw_setup_checkbox(surface, text, start_y, available=has_events, enabled=scripted)
-            map_screen.focus_checkbox_rect = None
-            if focus_trees.has_trees(map_screen.world):
-                enabled = focus_trees.enabled(map_screen.world)
-                text = f"Focus Trees {'Enabled' if enabled else 'Disabled'}"
-                map_screen.focus_checkbox_rect = _draw_setup_checkbox(surface, text, start_y - 34, available=True, enabled=enabled)
+            has_trees = focus_trees.has_trees(map_screen.world)
+            enabled = focus_trees.enabled(map_screen.world)
+            text = f"Focus Trees {'Enabled' if enabled else 'Disabled'}" if has_trees else "No Focus Trees Detected"
+            map_screen.focus_checkbox_rect = _draw_setup_checkbox(surface, text, start_y - 34,
+                                                                  available=has_trees, enabled=enabled)
 
         if map_screen.pending_selection:
             box_rect = pygame.Rect(0, 0, 400, 200)

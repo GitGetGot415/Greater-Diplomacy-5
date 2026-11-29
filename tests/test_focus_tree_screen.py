@@ -41,6 +41,20 @@ class FocusTreeScreenTests(unittest.TestCase):
                 self.assertTrue(game.btn_gp_focus.visible)
                 self.assertFalse(game.btn_gp_focus.disabled)
 
+    def test_country_picker_keeps_the_disabled_focus_option_and_consumes_its_click(self):
+        game = self.game
+        with patch.object(focus_trees, "has_trees", return_value=False), patch.object(game.session, "selection_mode", True), \
+                patch.object(game, "pending_selection", None), patch.object(game, "focus_checkbox_rect", None, create=True), \
+                patch.object(game, "hovered_province", None), patch.object(game, "hovered_combat_bubble", None), \
+                patch.object(game, "hovered_unit_stack", None), patch.dict(game.world.scenario_settings, use_focus_trees=False), \
+                patch.object(map_input, "_interactive_province") as pick_province:
+            game.draw(self.surface)
+            self.assertIsNotNone(game.focus_checkbox_rect)
+            click = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=game.focus_checkbox_rect.center)
+            map_input._handle_country_selection(game, click, *click.pos, False)
+            self.assertFalse(focus_trees.enabled(game.world))
+            pick_province.assert_not_called()
+
     def test_player_can_select_and_undo_without_leaving_the_board(self):
         game = self.game
         country = game.session.player_country

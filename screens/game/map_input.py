@@ -734,10 +734,11 @@ def _handle_country_selection(map_screen, event, mx, my, on_ui):
 
     if not map_screen.pending_selection:
         focus_checkbox = getattr(map_screen, "focus_checkbox_rect", None)
-        if focus_checkbox and focus_checkbox.collidepoint(mx, my) and focus_trees.has_trees(map_screen.world):
-            enabled = queries.toggle_scenario_flag(map_screen.world.scenario_settings, "use_focus_trees",
-                                                   c.DEFAULT_USE_FOCUS_TREES)
-            map_screen.show_feedback(f"Focus Trees: {'ON' if enabled else 'OFF'}")
+        if focus_checkbox and focus_checkbox.collidepoint(mx, my):
+            if focus_trees.has_trees(map_screen.world):
+                enabled = queries.toggle_scenario_flag(map_screen.world.scenario_settings, "use_focus_trees",
+                                                       c.DEFAULT_USE_FOCUS_TREES)
+                map_screen.show_feedback(f"Focus Trees: {'ON' if enabled else 'OFF'}")
             return
         if hasattr(map_screen, 'se_checkbox_rect') and map_screen.se_checkbox_rect.collidepoint(mx, my):
             if queries.scenario_has_scripted_events(map_screen.world.nation_data):
