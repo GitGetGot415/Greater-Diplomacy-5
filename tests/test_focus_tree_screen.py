@@ -5,8 +5,10 @@ from unittest.mock import patch
 
 import pygame
 
+from data.session_state import MAP_EDITOR
 from map_logic import focus_trees
 from screens.game import map_buttons, map_input
+from screens.game.focus_tree import NODE_STEP
 from tests import app_harness
 
 
@@ -73,3 +75,46 @@ class FocusTreeScreenTests(unittest.TestCase):
             self.assertFalse(screen.can_select())
             screen.change_focus()
             self.assertEqual(focus_trees.progress_for(game.world, country), {})
+
+    def test_map_editor_can_author_the_default_and_copy_it_to_a_country(self):
+        game = self.game
+        country = game.session.player_country
+        with patch.object(game.world, "default_focus_tree", {}), patch.object(game.session, "mode", MAP_EDITOR), \
+                patch.object(game.session, "selection_mode", False), patch.dict(game.world.nation_data[country]):
+            self.controller.active_state = game
+            map_buttons.update_button_states(game)
+            self.assertTrue(game.btn_gp_focus.visible)
+            self.assertFalse(game.btn_gp_focus.disabled)
+            game.btn_gp_focus.callback()
+            self.controller.flip_state()
+            editor = self.controller.active_state
+            self.assertIs(editor, self.controller.states["FOCUS_TREE_EDITOR"])
+            editor.add_node("Survey")
+            root = editor.selected
+            editor.add_node("Grants")
+            child = editor.selected
+            editor._update_field(child, "prerequisites", [root])
+            editor._update_field(child, "rewards", {"materials": 10})
+            with patch("screens.editors.focus_tree_editor.dialogs.show_error") as show_error:
+                editor._update_field(root, "prerequisites", [child])
+                show_error.assert_called_once()
+            start = editor.nodes[child].rect.center
+            end = (start[0], start[1] + NODE_STEP[1])
+            editor.handle_events([
+                pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=start),
+                pygame.event.Event(pygame.MOUSEMOTION, pos=end, rel=(0, NODE_STEP[1])),
+                pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=end),
+            ])
+            self.assertEqual(game.world.default_focus_tree[child]["position"][1], 1)
+            editor.draw(self.surface)
+            editor.select_tree(country)
+            self.assertTrue(editor.inherited)
+            editor.create_custom_tree()
+            self.assertFalse(editor.inherited)
+            editor._update_field(child, "turns", 2)
+            self.assertEqual(game.world.default_focus_tree[child]["turns"], 1)
+            editor.toggle_preview()
+            editor.draw(self.surface)
+            self.assertFalse(editor.can_edit_tree())
+            self.assertEqual(editor.states[child][0], "locked")
+            self.assertFalse(editor.can_select())

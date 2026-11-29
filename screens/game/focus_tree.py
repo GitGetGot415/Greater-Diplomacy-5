@@ -31,6 +31,10 @@ STATUS = {
 
 
 def open_focus_tree(map_screen):
+    if map_screen.session.is_editor:
+        if queries.can_bulk_edit_map(map_screen):
+            map_screen.change_state("FOCUS_TREE_EDITOR")
+        return
     if not focus_trees.enabled(map_screen.world):
         return
     if map_screen.session.player_country == "Spectator":
@@ -54,8 +58,12 @@ class FocusTreeScreen(Screen):
     bg_color = (20, 24, 39)
 
     def on_enter(self, app, previous):
-        self.map_screen = app.states["MAP"]
-        self.country_id = self.map_screen.viewing_focus_country or self.map_screen.session.player_country
+        map_screen = app.states["MAP"]
+        self.open_board(map_screen, map_screen.viewing_focus_country or map_screen.session.player_country)
+
+    def open_board(self, map_screen, country_id):
+        self.map_screen = map_screen
+        self.country_id = country_id
         self.done = False
         self.next_state = None
         self.selected = None
@@ -84,12 +92,15 @@ class FocusTreeScreen(Screen):
                 and not session.tactical_mode and not session.is_editor
                 and not session.ai_is_thinking and not session.selection_mode and queries.realtime_turn_open(self.map_screen))
 
-    def refresh_ui(self):
+    def board_data(self):
         world = self.map_screen.world
-        self.tree = focus_trees.tree_for(world, self.country_id)
         session = self.map_screen.session
         private = session.is_networked and session.player_country != self.country_id
-        self.progress = {} if private else focus_trees.progress_for(world, self.country_id)
+        return (focus_trees.tree_for(world, self.country_id),
+                {} if private else focus_trees.progress_for(world, self.country_id), not private)
+
+    def refresh_ui(self):
+        self.tree, self.progress, show_status = self.board_data()
         self.elements = [ui_elements.make_back_button(self.exit_screen, style="map")]
         self.board = pygame.Rect(MARGIN, BOARD_TOP, c.SCREEN_WIDTH - 2 * MARGIN - DETAIL_WIDTH - GAP,
                                  c.SCREEN_HEIGHT - BOARD_TOP - MARGIN)
@@ -99,7 +110,7 @@ class FocusTreeScreen(Screen):
         self.positions = {key: node.get("position", [index % 3, index // 3])
                           for index, (key, node) in enumerate(self.tree.items())}
         self._set_board_bounds()
-        self.states = {key: ("hidden", "") if private else focus_trees.node_status(self.tree, self.progress, key)
+        self.states = {key: focus_trees.node_status(self.tree, self.progress, key) if show_status else ("hidden", "")
                        for key in self.tree}
         if self.selected not in self.tree:
             self.selected = self.progress.get("active") or self.progress.get("queued")
@@ -109,7 +120,7 @@ class FocusTreeScreen(Screen):
         self._detail_panel()
 
     def _set_board_bounds(self):
-        self.board_origin = tuple(min((xy[axis] for xy in self.positions.values()), default=0) for axis in (0, 1))
+        self.board_origin = tuple(min(0, min((xy[axis] for xy in self.positions.values()), default=0)) for axis in (0, 1))
         for axis, scroll in enumerate((self.pan_x, self.pan_y)):
             max_pos = max((xy[axis] for xy in self.positions.values()), default=0)
             span = (max_pos - self.board_origin[axis]) * NODE_STEP[axis] + NODE_SIZE[axis] + 2 * GAP
@@ -154,8 +165,7 @@ class FocusTreeScreen(Screen):
         if state == "active":
             parts.append(f"Turns remaining: {self.progress['turns_remaining']}")
         requirements = ", ".join(self.tree[key]["name"] for key in node.get("prerequisites", []))
-        excluded = ", ".join(other["name"] for key, other in self.tree.items()
-                             if key in node.get("exclusive", []) or self.selected in other.get("exclusive", []))
+        excluded = ", ".join(self.tree[key]["name"] for key in focus_trees.exclusive_nodes(self.tree, self.selected))
         rewards = ", ".join(f"+{amount:,} {resource.title()}" for resource, amount in node.get("rewards", {}).items())
         if requirements:
             parts.append(f"Prerequisites: {requirements}")
@@ -206,17 +216,22 @@ class FocusTreeScreen(Screen):
         if moved_x or moved_y:
             self._position_nodes()
 
-    def additional_draw(self, surface):
-        ui_elements.draw_pixel_panel(surface, self.board, BOARD_COLOR, gradient_strength=0.35, recessed=True)
-        ui_elements.draw_pixel_panel(surface, self.details, DETAIL_COLOR, gradient_strength=0.35)
+    def board_heading(self):
         subject = self.map_screen.world.nation_data.get(self.country_id, {})
         source = "Country Tree" if subject.get("focus_tree") else "Default Tree"
         active = self.tree.get(self.progress.get("active"))
         if active:
             remaining = self.progress["turns_remaining"]
             source += f"  •  {active['name']}  •  {remaining} turn{'s' if remaining != 1 else ''} left"
-        heading = fonts.get("normal").render(source, True, c.UI_TEXT_BRIGHT)
-        surface.blit(heading, (self.board.x, self.board.y - 30))
+        return source
+
+    def additional_draw(self, surface):
+        ui_elements.draw_pixel_panel(surface, self.board, BOARD_COLOR, gradient_strength=0.35, recessed=True)
+        ui_elements.draw_pixel_panel(surface, self.details, DETAIL_COLOR, gradient_strength=0.35)
+        heading = self.board_heading()
+        if heading:
+            label = fonts.get("normal").render(heading, True, c.UI_TEXT_BRIGHT)
+            surface.blit(label, (self.board.x, self.board.y - 30))
         old_clip = surface.get_clip()
         surface.set_clip(old_clip.clip(self.board))
         for node_id, node in self.tree.items():

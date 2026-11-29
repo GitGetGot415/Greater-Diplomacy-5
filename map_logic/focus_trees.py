@@ -28,6 +28,11 @@ def progress_for(world, country_id):
     return world.nation_data.get(country_id, {}).get("focus_progress", {})
 
 
+def exclusive_nodes(tree, node_id):
+    exclusions = tree[node_id].get("exclusive", [])
+    return [key for key, node in tree.items() if key in exclusions or node_id in node.get("exclusive", [])]
+
+
 def node_status(tree, progress, node_id):
     """Return the node state and the reason a new selection is blocked."""
     node = tree[node_id]
@@ -41,9 +46,10 @@ def node_status(tree, progress, node_id):
     if node_id == queued:
         return "queued", "Focus selected for this turn."
     chosen = completed | ({active} if active else set())
-    for other_id, other in tree.items():
-        if other_id in chosen and (other_id in node.get("exclusive", []) or node_id in other.get("exclusive", [])):
-            return "locked", f"Excluded by {other['name']}."
+    if chosen:
+        for other_id in exclusive_nodes(tree, node_id):
+            if other_id in chosen:
+                return "locked", f"Excluded by {tree[other_id]['name']}."
     missing = [tree[target]["name"] for target in node.get("prerequisites", []) if target not in completed]
     if missing:
         return "locked", "Requires " + ", ".join(missing) + "."

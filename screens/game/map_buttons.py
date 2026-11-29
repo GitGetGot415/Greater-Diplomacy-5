@@ -897,11 +897,12 @@ def _update_editor_buttons(map_screen, is_sel):
         map_screen.btn_ed_autocore, map_screen.btn_ed_resource, map_screen.btn_ed_building,
         map_screen.btn_ed_unit, map_screen.btn_ed_refresh, map_screen.btn_ed_bulk,
         map_screen.btn_ed_date, map_screen.btn_ed_edited, map_screen.btn_ed_diplo, map_screen.btn_ed_personality, map_screen.btn_ed_scripts,
-        map_screen.btn_gp_settings, map_screen.btn_gp_music, map_screen.btn_gp_politics,
+        map_screen.btn_gp_settings, map_screen.btn_gp_music, map_screen.btn_gp_politics, map_screen.btn_gp_focus,
         map_screen.slider_camera_tilt
     ]
     for btn in ed_btns:
         btn.visible = True
+    map_screen.btn_gp_focus.disabled = not queries.can_bulk_edit_map(map_screen)
 
     # Use the cleaner 'is_selected' gold border instead of overriding raw RGB values
     for mode, btn in (("RESOURCE", map_screen.btn_ed_resource),
