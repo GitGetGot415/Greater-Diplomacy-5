@@ -26,7 +26,7 @@ FOCUS_TREE_HELP = (
     "choose that country. Use Create Custom Tree to copy the default for that country.\n\n"
     "2. Select Add Focus. Drag the focus into place. Select it to set its duration and rewards.\n\n"
     "3. Open Prerequisites and choose the focuses that must be complete first. "
-    "Use Exclusive Choices for paths that cannot both be taken.\n\n"
+    "Arrows point to the focus they unlock. Use Exclusive Choices for paths that cannot both be taken.\n\n"
     "4. Select Preview to check the tree. Return to the map and save it. Enable Focus Trees in the country picker when you start the map."
 )
 

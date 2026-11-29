@@ -21,6 +21,8 @@ NODE_STEP = (196, 96)
 BOARD_COLOR = (30, 36, 53)
 DETAIL_COLOR = (40, 47, 64)
 LINK_COLOR = (127, 145, 161)
+LINK_ARROW_LENGTH = 10
+LINK_ARROW_HALF_WIDTH = 5
 STATUS = {
     "available": ("Available", "blue"),
     "queued": ("Selected", "orange"),
@@ -28,6 +30,35 @@ STATUS = {
     "completed": ("Complete", "green"),
     "locked": ("Locked", "grey"),
 }
+
+
+def _draw_prerequisite(surface, prerequisite, focus):
+    """Connect the facing edges, with an arrow pointing into the unlocked focus."""
+    if prerequisite.bottom < focus.top or focus.bottom < prerequisite.top:
+        if prerequisite.centery < focus.centery:
+            start, end = prerequisite.midbottom, focus.midtop
+        else:
+            start, end = prerequisite.midtop, focus.midbottom
+        middle = (start[1] + end[1]) // 2
+        bends = ((start[0], middle), (end[0], middle))
+    elif prerequisite.right < focus.left or focus.right < prerequisite.left:
+        if prerequisite.centerx < focus.centerx:
+            start, end = prerequisite.midright, focus.midleft
+        else:
+            start, end = prerequisite.midleft, focus.midright
+        middle = (start[0] + end[0]) // 2
+        bends = ((middle, start[1]), (middle, end[1]))
+    else:
+        return  # Nodes can overlap while the editor moves them.
+
+    pygame.draw.lines(surface, LINK_COLOR, False, (start, *bends, end), 2)
+    direction = pygame.Vector2(end) - bends[-1]
+    if direction.length_squared() > LINK_ARROW_LENGTH ** 2:
+        direction.normalize_ip()
+        tip = pygame.Vector2(end) - direction
+        base = tip - direction * LINK_ARROW_LENGTH
+        wing = pygame.Vector2(-direction.y, direction.x) * LINK_ARROW_HALF_WIDTH
+        pygame.draw.polygon(surface, LINK_COLOR, (tip, base + wing, base - wing))
 
 
 def open_focus_tree(map_screen):
@@ -235,11 +266,9 @@ class FocusTreeScreen(Screen):
         old_clip = surface.get_clip()
         surface.set_clip(old_clip.clip(self.board))
         for node_id, node in self.tree.items():
-            end = self.nodes[node_id].rect.midtop
+            focus = self.nodes[node_id].rect
             for parent_id in node.get("prerequisites", []):
-                start = self.nodes[parent_id].rect.midbottom
-                middle_y = (start[1] + end[1]) // 2
-                pygame.draw.lines(surface, LINK_COLOR, False, [start, (start[0], middle_y), (end[0], middle_y), end], 2)
+                _draw_prerequisite(surface, self.nodes[parent_id].rect, focus)
         for button in self.nodes.values():
             button.draw(surface)
         surface.set_clip(old_clip.clip(self.details_scroll.content_rect))
