@@ -6,6 +6,7 @@ from ui.navigation.screen import MenuListScreen
 from ui.widgets.ui_elements import Button, make_back_button
 import data.constants as c
 from data import queries
+from map_logic import focus_trees
 
 from data.multiplayer.tournament import files as tournament_files
 from screens.setup.scenario_settings import Scenario_Settings
@@ -75,14 +76,10 @@ class Multiplayer_New(MenuListScreen):
                     ask_master_key(safe_tour_name, tournament_dir)
                     return
 
-                os.makedirs(tournament_dir, exist_ok=True)
-
                 map_settings = queries.get_scenario_settings()
 
-                def create_tournament():
-                    temp_map = yield from Map.loading_steps(
-                        load_path=os.path.join(directory, scenario_name),
-                        is_scenario=True, map_settings=map_settings)
+                def create_tournament(temp_map, enable_focus_trees):
+                    temp_map.world.scenario_settings["use_focus_trees"] = enable_focus_trees
                     temp_map.multiplayer_host_mode = True
                     temp_map.session.multiplayer_master_key = master_key
                     temp_map.multiplayer_tournament_name = safe_tour_name
@@ -96,16 +93,31 @@ class Multiplayer_New(MenuListScreen):
                     turn = temp_map.world.time_manager.total_turns
                     export_path = os.path.join(tournament_dir, f"Turn_{turn}_Host.gd5tour")
                     yield "Saving Tournament..."
-                    keys_path, all_keys_path = tournament_files.export_tournament(temp_map, export_path, master_key, keys_dict)
+                    os.makedirs(tournament_dir, exist_ok=True)
+                    tournament_files.export_tournament(temp_map, export_path, master_key, keys_dict)
                     return turn
 
                 def created(turn):
                     dialogs.show_success("Success", f"Tournament '{safe_tour_name}' created!\n\nFolder created:\n{tournament_dir}\n\nFiles saved in folder:\n- Turn_{turn}_Host.gd5tour\n- Host_Keys.txt\n- ALL_Host_Keys.txt\n\nSend the .gd5tour file and keys to your players.")
                     self.go_to("MULTIPLAYER_HOST")
 
-                total = Map.loading_step_count(load_path=os.path.join(directory, scenario_name)) + 1
+                def map_loaded(temp_map):
+                    def export(enabled):
+                        if enabled is not None:
+                            screen_runner.run_loading(LoadingSteps(create_tournament(temp_map, enabled), 1),
+                                                      "Creating Tournament...", on_done=created)
+
+                    if focus_trees.has_trees(temp_map.world):
+                        dialogs.ask_yes_no("Focus Trees", "Enable focus trees for this tournament?", export,
+                                           yes_label="Enable", no_label="Disable", back_label="Cancel")
+                    else:
+                        export(False)
+
+                path = os.path.join(directory, scenario_name)
+                total = Map.loading_step_count(load_path=path)
                 screen_runner.run_loading(
-                    LoadingSteps(create_tournament(), total), "Creating Tournament...", on_done=created)
+                    LoadingSteps(Map.loading_steps(load_path=path, is_scenario=True, map_settings=map_settings), total),
+                    "Loading Map...", on_done=map_loaded)
 
             dialogs.ask_string("Host Key", "Enter a Master Key for this tournament:", on_key)
 

@@ -1,11 +1,14 @@
 """Exercise the map entry point and the focus board controls."""
 
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pygame
 
+from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeConfig, RealtimeSession
 from data.session_state import MAP_EDITOR
+from data.state_access import BackendState
 from map_logic import focus_trees
 from screens.game import map_buttons, map_input
 from screens.game.focus_tree import NODE_STEP
@@ -118,3 +121,16 @@ class FocusTreeScreenTests(unittest.TestCase):
             self.assertFalse(editor.can_edit_tree())
             self.assertEqual(editor.states[child][0], "locked")
             self.assertFalse(editor.can_select())
+
+    def test_realtime_host_switch_updates_the_saved_world_and_lobby_rules(self):
+        game = BackendState()
+        game.world.default_focus_tree = TREE
+        config = RealtimeConfig("test", {"use_focus_trees": False}, max_players=2)
+        session = RealtimeSession(config, ["A", "B"], "Host", MapRealtimeDriver(game))
+        lobby = self.controller.states["REALTIME_LOBBY"]
+        with patch.object(lobby, "session", session), patch.object(lobby, "server_map", game), \
+                patch.object(lobby, "host_setup", SimpleNamespace(settings={})), patch.object(lobby, "refresh_ui"):
+            for expected in (True, False):
+                lobby.toggle_focus_trees()
+                self.assertIs(focus_trees.enabled(game.world), expected)
+                self.assertIs(session.public_state()["config"]["scenario_settings"]["use_focus_trees"], expected)
