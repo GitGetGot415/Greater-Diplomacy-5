@@ -336,6 +336,8 @@ def build_save_dict(context, *, include_provinces=True, compact_nations=False, i
         "unit_event_log": unit_events.saved_log(context),
         "unit_event_read_turns": unit_events.saved_reads(context),
     }
+    if world_state.default_focus_tree:
+        save_dict["default_focus_tree"] = copy.deepcopy(world_state.default_focus_tree)
     if include_local_preferences:
         save_dict["conversation_colors"] = normalized_conversation_colors(session_state.conversation_colors)
     if include_provinces:
