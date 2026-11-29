@@ -128,7 +128,6 @@ def correspondents(nation_data, nation, alive, limit=None):
     counts whether it wrote or was written to. A player who writes to an AI
     counts too. `limit` defaults to AI_CORRESPONDENTS_MAX.
     """
-    limit = ai_tuning.AI_CORRESPONDENTS_MAX if limit is None else limit
     found = []
     for msg in (nation_data.get(nation) or {}).get("inbox") or []:
         if not _is_correspondence(msg):
@@ -137,7 +136,7 @@ def correspondents(nation_data, nation, alive, limit=None):
         if other == nation or other not in alive or other in found:
             continue
         found.append(other)
-        if len(found) >= limit:
+        if limit is not None and len(found) >= limit:
             break
     return found
 
@@ -156,7 +155,7 @@ def _thread(nation_data, nation, other, skip_ids):
         else:
             continue
         shown.append((speaker, msg))
-    return shown[-ai_tuning.AI_LETTER_THREAD_SHOWN:]
+    return shown
 
 
 def _earlier_letters(nation_data, nation, mail, alive):
@@ -170,14 +169,6 @@ def _earlier_letters(nation_data, nation, mail, alive):
             if (thread := _thread(nation_data, nation, other, skip_ids))]
 
 
-def shown_letters(nation_data, nation, mail, alive):
-    """The text of every letter the sitting's prompt shows, for ai_prompts.repeats_shown."""
-    texts = [str(msg.get("content", "")) for msg in mail]
-    for _other, thread in _earlier_letters(nation_data, nation, mail, alive):
-        texts.extend(str(msg.get("content", "")) for _speaker, msg in thread)
-    return texts
-
-
 _LETTER_INTRO = (
     "This is your desk as the head of your government: your private notebook and your "
     "diplomatic mail. Letters are the only way you speak to other governments. "
@@ -189,9 +180,7 @@ _DEFAULT_LETTER_STYLE = (
 _LETTER_TASK = (
     "You can give your honest or calculated opinion "
     "of other countries, share or ask for information, sound out an alliance or a trade, "
-    "coordinate a war, warn, flatter, threaten, or turn someone down. Do not restate "
-    "figures from your briefing, do not write form letters, and do not write at all when "
-    "you have nothing worth saying. Do not offer or ask for what you already have: a member "
+    "coordinate a war, warn, flatter, threaten, or turn someone down. A member "
     "of your own faction is already your ally.\n"
     "The only agreements governments can make are the ones your government can formally "
     "propose: factions, trades, military access, calls to arms, joining wars, ceasefires, "
@@ -199,25 +188,18 @@ _LETTER_TASK = (
     "alliance: its members are already bound to defend each other.\n"
     "A letter commits nobody to anything. Your government makes formal proposals separately "
     "each turn, guided by your notebook, so plan in your notebook what you want to happen.\n"
-    f"Write at most {ai_tuning.AI_LETTERS_PER_CALL} letters, one per country, and only to countries "
-    "listed under WHO READS LETTERS. Answer the letters waiting for you when they deserve "
+    "Write only to countries listed under WHO READS LETTERS. Answer the letters waiting for you when they deserve "
     "an answer.\n"
     f"For each letter waiting for you, give an integer from -{c.AI_OPINION_CHANGE_MAX} to "
     f"{c.AI_OPINION_CHANGE_MAX}: how much it improved or worsened your opinion of its author.\n"
-    f"Then rewrite your notebook in full, in under {ai_tuning.AI_NOTEBOOK_LENGTH} characters: what you "
+    "Then rewrite your notebook in full: what you "
     "think of the countries that matter to you, in words and never as the opinion scores from "
     "your briefing, what you want, what you have promised and been "
     "promised, and what you are waiting to hear. Nobody else ever reads it.\n"
 )
-_LETTER_VOICE = (
-    "VOICE: write each letter as your own government, in the first person plural -- 'we', "
-    "'our', 'us'. Never refer to your own country by name or in the third person. Do not "
-    "open with a greeting or close with a signature: each letter already names its sender "
-    "and recipient. "
-)
+_LETTER_VOICE = ai_prompts.VOICE_RULE
 _LETTER_REPLY = (
-    "Write in your own words; never repeat a letter you have read.\n"
-    + ai_prompts.CONDUCT_RULE +
+    ai_prompts.CONDUCT_RULE +
     "Reply ONLY with a valid JSON object of this shape:\n"
     '{"letters": [{"to": "Country", "text": "the letter"}], '
     '"opinions": {"Country": 0}, "notebook": "your notebook"}'
@@ -282,7 +264,7 @@ def reply_schema(recipients, authors):
     letter = {"type": "object", "additionalProperties": False, "required": ["to", "text"],
               "properties": {"to": {"type": "string", "enum": list(recipients)},
                              "text": {"type": "string"}}}
-    letters = ({"type": "array", "maxItems": ai_tuning.AI_LETTERS_PER_CALL, "items": letter}
+    letters = ({"type": "array", "items": letter}
                if recipients else {"type": "array", "maxItems": 0})
     opinion = {"type": "integer", "minimum": -c.AI_OPINION_CHANGE_MAX,
                "maximum": c.AI_OPINION_CHANGE_MAX}
@@ -313,19 +295,15 @@ def _resolve(name, candidates, nation_data):
     return None
 
 
-def parse_reply(reply, nation, readers, authors, nation_data, shown=()):
+def parse_reply(reply, nation, readers, authors, nation_data):
     """(letters, opinions, notebook) from one sitting's reply.
 
     letters is [(recipient, text)]. opinions maps authors of letters this
     country read to the model's number, unclamped (queries.add_opinion_change
     bounds it). notebook is None when the reply did not give one.
 
-    Anything the model made up is dropped one item at a time: a recipient who
-    is not listed, a second letter to the same country, an opinion about a
-    country whose letter it never saw, a letter that breaks the applicable
-    voice rules, a letter with placeholder or menu text, and a
-    letter that repeats a long sentence of a letter in `shown`, the letters the
-    prompt showed (ai_prompts.repeats_shown).
+    A letter needs a valid recipient and nonblank text. Opinions apply only
+    to the authors of messages the model read.
     """
     if isinstance(reply, str):
         try:
@@ -339,17 +317,11 @@ def parse_reply(reply, nation, readers, authors, nation_data, shown=()):
     letters = []
     raw_letters = reply.get("letters")
     for raw in raw_letters if isinstance(raw_letters, list) else ():
-        if len(letters) >= ai_tuning.AI_LETTERS_PER_CALL:
-            break
         if not isinstance(raw, dict):
             continue
         to = _resolve(raw.get("to"), recipients, nation_data)
         text = raw.get("text")
-        if not to or any(to == sent for sent, _ in letters) or not isinstance(text, str):
-            continue
-        text = text.strip()[:ai_tuning.AI_LETTER_LENGTH]
-        if (not text or ai_prompts.unusable_message(text, nation, nation_data, recipient=to)
-                or ai_prompts.repeats_shown(text, shown)):
+        if not to or not ai_prompts.usable_message_text(text):
             continue
         letters.append((to, text))
 
@@ -361,19 +333,12 @@ def parse_reply(reply, nation, readers, authors, nation_data, shown=()):
             opinions[author] = amount
 
     written = reply.get("notebook")
-    written = written.strip()[:ai_tuning.AI_NOTEBOOK_LENGTH] if isinstance(written, str) else None
+    written = written if isinstance(written, str) else None
     return letters, opinions, written
 
 
-def first_sitting(nation_data, writers, limit=None):
-    """Who sits this turn, in the order the batch serves them.
-
-    Every country with mail waiting (waiting_mail), then up to `limit` others, which
-    defaults to AI_LETTER_WRITERS_PER_TURN. Both groups put whoever has waited
-    longest first, as the director does, so a short budget does not hand the
-    desk to the same country every turn.
-    """
-    limit = ai_tuning.AI_LETTER_WRITERS_PER_TURN if limit is None else limit
+def first_sitting(nation_data, writers):
+    """Give every writer a sitting, with waiting correspondence first."""
 
     def waited(nation):
         stamp = (nation_data.get(nation) or {}).get(LAST_SAT)
@@ -381,15 +346,14 @@ def first_sitting(nation_data, writers, limit=None):
 
     waiting = [n for n in writers if waiting_mail(nation_data, n)]
     others = [n for n in writers if n not in waiting]
-    return sorted(waiting, key=waited) + sorted(others, key=waited)[:max(0, limit)]
+    return sorted(waiting, key=waited) + sorted(others, key=waited)
 
 
 def apply_reply(context, job, reply, readers, turn):
     """Queues one sitting's letters and records what its writer read and wrote.
 
-    The letters go out in the send phase (send_queued_letters). A usable reply
-    answers the awaited messages it read, whether or not it wrote back, as a
-    player may read a message and not answer it.
+    The letters go out in the send phase (send_queued_letters). Only an
+    actual letter replaces the normal response to a waiting message.
     """
     nation_data = world_for(context).nation_data
     session_state = session_for(context)
@@ -403,14 +367,16 @@ def apply_reply(context, job, reply, readers, turn):
         return
 
     letters, opinions, written = parse_reply(reply, nation, readers,
-                                             job["authors"], nation_data, job["shown"])
+                                             job["authors"], nation_data)
 
     # Only the mail that was in front of it.
     for msg in record.get("inbox") or []:
         if msg.get("message_id") in job["letter_ids"]:
             msg[LETTER_READ] = True
+    recipients = {recipient for recipient, _ in letters}
     for sender in job["answers"]:
-        session_state.letter_answers.append([sender, nation])
+        if sender in recipients:
+            session_state.letter_answers.append([sender, nation])
 
     for author, amount in opinions.items():
         queries.add_opinion_change(nation, author, amount, nation_data)
@@ -461,7 +427,6 @@ def process_letters(context):
         jobs.append({"nation": nation, "system": system, "user": user,
                      "letter_ids": {msg.get("message_id") for msg in mail} - {None},
                      "answers": [sender for sender, _ in awaiting_messages(nation_data, nation)],
-                     "shown": shown_letters(nation_data, nation, mail, alive),
                      "authors": authors,
                      "schema": reply_schema([r for r in readers if r != nation],
                                             sorted(authors))})
@@ -489,7 +454,6 @@ def process_letters(context):
             context, "Writing Letters", "letters"),
         should_abort=lambda: session_state.force_skip_llm,
         max_workers=queries.get_ai_threads(),
-        deadline=ai_llm_runner.turn_deadline(context, c.AI_BUDGET_SHARE_LETTERS),
         phase="Writing letters",
         describe=lambda job: queries.get_country_display_name(job["nation"], nation_data))
     ai_llm_runner.report_unserved(context, outcome, "Writing letters",

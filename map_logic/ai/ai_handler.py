@@ -170,7 +170,7 @@ def _gemini_client():
     api_key = get_gemini_api_key()
     with _CLIENT_LOCK:
         if _GEMINI_CLIENT["client"] is None or _GEMINI_CLIENT["key"] != api_key:
-            _GEMINI_CLIENT["client"] = genai.Client(api_key=api_key)
+            _GEMINI_CLIENT["client"] = genai.Client(api_key=api_key, http_options=genai.types.HttpOptions(client_args={"timeout": None}))
             _GEMINI_CLIENT["key"] = api_key
         return _GEMINI_CLIENT["client"]
 
@@ -331,7 +331,7 @@ def _request_json(url, payload, headers, extract, turn_id=None):
         return None
 
     try:
-        response = _session().post(url, json=payload, headers=headers, timeout=120)
+        response = _session().post(url, json=payload, headers=headers, timeout=None)
         if _aborted(turn_id):
             return None
 
@@ -573,56 +573,8 @@ def _run_provider(mode, system_prompt, user_prompt, turn_id, canned, accepted=No
     return _reply(result.get("message", f"{mode} ERROR: reply had no 'message' field"),
                   result, accepted, llm=bool(result.get("message")) and not result.get("error"))
 
-#: Ollama's context window for every request, in tokens. Without it Ollama
-#: uses its own default, which on many installs is smaller than one prompt on a
-#: world map, and the excess is cut without an error. Every request uses the
-#: same value, because a change makes Ollama reload the model. 8192 is the most
-#: llama3, the default model, was trained on.
-OLLAMA_CONTEXT_TOKENS = 8192
-
-#: How long Ollama keeps the model loaded after a request. Ollama's own default
-#: is five minutes, and a player can plan a turn for longer than that. The next
-#: AI phase would then load the model again and read the whole world from the
-#: start: about 18 seconds per call instead of 5 on one local llama3.
+# Keep Ollama loaded between requests. The server chooses the context window.
 OLLAMA_KEEP_ALIVE = "60m"
-
-#: The most tokens Ollama may write for one reply (its num_predict option).
-#: Ollama's own default is no limit: a model that loses its way writes until it
-#: is stopped, and in the "named" save the United States' reply ran until the
-#: player pressed Force Skip. The longest reply the game asks for is a letter
-#: sitting -- AI_LETTERS_PER_CALL letters of AI_LETTER_LENGTH characters and an
-#: AI_NOTEBOOK_LENGTH notebook, about 1,100 tokens -- so this leaves room to spare.
-OLLAMA_MAX_REPLY_TOKENS = 1536
-
-#: A reply that has fallen into a loop: its last OLLAMA_REPEAT_MIN_CHARACTERS
-#: characters or more are one block of at most OLLAMA_REPEAT_MAX_BLOCK
-#: characters, repeated at least OLLAMA_REPEAT_COUNT times in a row.
-OLLAMA_REPEAT_MIN_CHARACTERS = 256
-OLLAMA_REPEAT_MAX_BLOCK = 256
-OLLAMA_REPEAT_COUNT = 4
-#: How much new text arrives between checks, so a reply is not rescanned for
-#: every token.
-OLLAMA_REPEAT_CHECK_CHARACTERS = 64
-
-
-def _repeats_itself(text):
-    """Whether the end of a reply is one block of text repeated again and again.
-
-    A small local model can fall into a loop, such as the same sentence or
-    endless whitespace inside its JSON. It then writes until the context window
-    is full, which can take minutes of the turn's budget. No usable letter or
-    reply ends in four copies of the same block.
-    """
-    for size in range(1, OLLAMA_REPEAT_MAX_BLOCK + 1):
-        length = max(OLLAMA_REPEAT_MIN_CHARACTERS, OLLAMA_REPEAT_COUNT * size)
-        if len(text) < length:
-            break
-        if text[-size:] != text[-2 * size:-size]:
-            continue
-        tail = text[-length:]
-        if tail[size:] == tail[:-size]:
-            return True
-    return False
 
 
 def call_ollama(system_prompt, user_prompt, turn_id=None, schema=None):
@@ -647,7 +599,7 @@ def call_ollama(system_prompt, user_prompt, turn_id=None, schema=None):
         "messages": [
             {"role": "user", "content": _combined_prompt(system_prompt, user_prompt)}
         ],
-        "options": {"num_ctx": OLLAMA_CONTEXT_TOKENS, "num_predict": OLLAMA_MAX_REPLY_TOKENS},
+        "options": {"num_predict": -1},
         "keep_alive": OLLAMA_KEEP_ALIVE,
         "stream": True # Stream token-by-token
     }
@@ -662,9 +614,9 @@ def call_ollama(system_prompt, user_prompt, turn_id=None, schema=None):
     # Bypass requests and create a raw HTTP connection directly
     conn = None
     if parsed_url.scheme == "https":
-        conn = http.client.HTTPSConnection(parsed_url.hostname, parsed_url.port or 443, timeout=300)
+        conn = http.client.HTTPSConnection(parsed_url.hostname, parsed_url.port or 443, timeout=None)
     else:
-        conn = http.client.HTTPConnection(parsed_url.hostname, parsed_url.port or 80, timeout=300)
+        conn = http.client.HTTPConnection(parsed_url.hostname, parsed_url.port or 80, timeout=None)
 
     ACTIVE_OLLAMA_CONNECTIONS.append(conn)
 
@@ -689,7 +641,6 @@ def call_ollama(system_prompt, user_prompt, turn_id=None, schema=None):
             return _provider_error(f"OLLAMA HTTP ERROR {response.status}: {err_msg}")
 
         full_text = ""
-        checked = 0
         # Iterate over the stream as it generates
         while True:
             if _aborted(turn_id):
@@ -706,19 +657,6 @@ def call_ollama(system_prompt, user_prompt, turn_id=None, schema=None):
                 piece = chunk.get("message", {}).get("content", "")
                 full_text += piece
                 ai_activity.record_output(piece)
-                if len(full_text) - checked >= OLLAMA_REPEAT_CHECK_CHARACTERS:
-                    checked = len(full_text)
-                    if _repeats_itself(full_text):
-                        # Closing the connection (below) stops the generation in Ollama.
-                        return _provider_error("OLLAMA ERROR: the reply kept repeating itself, "
-                                               "so the game stopped it.")
-                # Ollama ends a reply that reached num_predict with this reason.
-                # What it wrote is cut off mid-JSON, so it is reported as stopped
-                # rather than as mangled output.
-                if chunk.get("done") and chunk.get("done_reason") == "length":
-                    return _provider_error("OLLAMA ERROR: the reply ran past "
-                                           f"{OLLAMA_MAX_REPLY_TOKENS} tokens, so the game stopped it.")
-
         # Parse the final reconstructed string. Its fallback is prefixed so a
         # local model's mangled output reads as such, not as a diplomatic cable.
         return _parse_reply_json(full_text, lambda t: f"JSON ERROR: {t}")

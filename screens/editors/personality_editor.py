@@ -49,7 +49,6 @@ class Personality_Edit_Screen(EditorSliderScreen):
         self.saved_behavior = ai_personality.llm_behavior(map_screen.world.nation_data, country_id)
         self.behavior_field = TextField(0, 0, self.panel_rect.width - 2 * self.BEHAVIOR_X,
                                         self.BEHAVIOR_HEIGHT, self.saved_behavior,
-                                        max_length=ai_personality.LLM_BEHAVIOR_MAX_LENGTH,
                                         font_preset="small", wrap=True)
         self.refresh_ui()
 

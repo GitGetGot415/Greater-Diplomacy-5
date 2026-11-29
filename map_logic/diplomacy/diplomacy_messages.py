@@ -11,10 +11,6 @@ from map_logic.diplomacy import deal as deal_mod, peace_scope
 from map_logic.ai import ai_prompts
 from map_logic.diplomacy.action_definitions import ACTION_DEFINITIONS, BILATERAL_ACTIONS
 
-# How many messages a nation's inbox keeps. Inboxes live in nation_data and
-# are saved wholesale, so an uncapped one grows the save file for the whole
-# length of a game. Newest first, so the oldest fall off the end.
-INBOX_MAX_MESSAGES = 300
 LLM_REPLY_DIAGNOSTICS_FIELD = "llm_reply_diagnostics"
 RELEASE_FAILED_ACTION = "RELEASE_PUPPET_FAILED"
 RELEASE_LOST_TERRITORY_ACTION = "RELEASE_PUPPET_LOST_TERRITORY"
@@ -494,20 +490,13 @@ def canonical_forward_fields(nation_data, player_name, request):
 
 
 def _deliver(nation_data, owner, entry):
-    """Puts one message at the top of a nation's inbox, oldest trimmed off.
-
-    Inboxes are serialized wholesale into the save with the rest of
-    nation_data and nothing ever pruned them, so a long game grew them without
-    bound. Newest-first, so the tail is what falls off the end.
-    """
+    """File the message at the top of the nation's saved conversation history."""
     data = nation_data.get(owner)
     if not data:
         return
 
     inbox = data.setdefault("inbox", [])
     inbox.insert(0, entry)
-    if len(inbox) > INBOX_MAX_MESSAGES:
-        del inbox[INBOX_MAX_MESSAGES:]
 
 
 def send_message(context, sender, receiver, content, msg_type="TEXT", extra=None,
@@ -557,8 +546,6 @@ def send_message(context, sender, receiver, content, msg_type="TEXT", extra=None
         if not isinstance(diagnostics, dict):
             diagnostics = nation_data[receiver][LLM_REPLY_DIAGNOSTICS_FIELD] = {}
         diagnostics[message_id] = {"turn": world_state.time_manager.total_turns, "reason": llm_diagnostic}
-        if len(diagnostics) > INBOX_MAX_MESSAGES:
-            diagnostics.pop(next(iter(diagnostics)))
 
     # 2. Save a "Sent" copy to the sender's inbox
     outgoing = {

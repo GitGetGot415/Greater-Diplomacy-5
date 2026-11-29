@@ -286,14 +286,8 @@ AI_LLM_REQUEST_BONUS = 0.25
 
 # Countries with no mail waiting that still sit down to write in a turn,
 # longest-waiting first. Countries with mail waiting always do.
-AI_LETTER_WRITERS_PER_TURN = 6
-AI_LETTERS_PER_CALL = 2          # letters one country may send from one sitting
-AI_LETTER_LENGTH = 1200          # characters kept of one letter
-AI_LETTER_THREAD_SHOWN = 6       # earlier letters shown per correspondent
-AI_NOTEBOOK_LENGTH = 1500        # characters kept of a country's private notebook
 # Countries whose recent letters give the director proposals of the country's
 # own initiative, newest correspondence first.
-AI_CORRESPONDENTS_MAX = 4
 
 # How each action reads in a prompt or an event log.
 AI_ACTION_PHRASES = {

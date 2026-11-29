@@ -363,7 +363,6 @@ DEFAULT_AI_THREADS_LOCAL = get_starting_value("ai_defaults", "local_threads")
 # major powers plus their proposals is a two to three minute turn. Set this to
 # a number of seconds if you would rather have a short turn than a complete
 # one; nothing else in the game reads it.
-DEFAULT_AI_TURN_BUDGET_SECONDS = get_starting_value("settings_config.json", "ai_turn_budget_seconds")
 
 # How that budget is divided between the three phases that spend it, in the
 # order the turn runs them. Each takes this fraction of whatever is *left* when
@@ -376,9 +375,6 @@ DEFAULT_AI_TURN_BUDGET_SECONDS = get_starting_value("settings_config.json", "ai_
 # knowing. Letters get the smallest share because they are the most expendable:
 # a letter that misses this turn waits unread for the next, while every nation
 # deciding and every proposal on the map waiting for an answer cannot.
-AI_BUDGET_SHARE_LETTERS = 0.2
-AI_BUDGET_SHARE_DIRECTOR = 0.5
-AI_BUDGET_SHARE_RESPONSES = 1.0     # whatever the first two left
 
 TARGET_FPS = get_starting_value("settings_config.json", "target_fps")
 

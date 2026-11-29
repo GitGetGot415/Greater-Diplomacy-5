@@ -62,7 +62,7 @@ def _reply(message, source=None, accepted=None, llm=False):
     return reply
 
 
-def _reply_text_issue(result, nation, nation_data, recipient, shown):
+def _reply_text_issue(result):
     if result is None:
         return "Model request ended without a reply."
     if isinstance(result, dict) and result.get("error"):
@@ -70,23 +70,15 @@ def _reply_text_issue(result, nation, nation_data, recipient, shown):
             return "Model reply was not valid JSON."
         return "Model provider timed out." if result.get("timed_out") else "Model provider returned an error."
     message = result.get("message") if isinstance(result, dict) else None
-    if not isinstance(message, str) or not message.strip():
-        return "Model reply had no usable message text."
-    reason = ai_prompts.message_rejection_reason(message, nation, nation_data, recipient)
-    if not reason and ai_prompts.repeats_shown(message, shown):
-        return "Reply copied a long sentence from the conversation."
-    return reason
+    return "" if ai_prompts.usable_message_text(message) else "Model reply had no usable message text."
 
 
 def _model_reply(result, mode, canned, nation, nation_data, accepted=None, recipient=None,
-                 answered="", *, user_prompt=None, turn_id=None, states_verdict=True):
+                 *, user_prompt=None, turn_id=None, states_verdict=True):
     """Keep the decision fields when rejected wording needs a fallback or repair."""
     from map_logic.ai import ai_handler
 
-    shown = [answered] + ([str(msg.get("content", ""))
-                           for _speaker, msg in _target_thread(nation_data, nation, recipient)]
-                          if recipient and nation_data else [])
-    reason = _reply_text_issue(result, nation, nation_data, recipient, shown)
+    reason = _reply_text_issue(result)
     if not reason:
         return _reply(result["message"], result, accepted, llm=True)
 
@@ -105,7 +97,7 @@ def _model_reply(result, mode, canned, nation, nation_data, accepted=None, recip
                       + 'Reply with a JSON object containing only the "message" string.')
             revised = ai_handler._run_provider(mode, system, user_prompt, turn_id, None, raw=True,
                                               schema=ai_prompts.MESSAGE_SCHEMA)
-            issue = _reply_text_issue(revised, nation, nation_data, recipient, shown)
+            issue = _reply_text_issue(revised)
             return ("", issue) if issue else (revised["message"], "")
 
         reply["_repair_llm_text"] = repair
@@ -295,16 +287,8 @@ def get_world_context(nation_data, active_nations, ai_nation, target_nation=None
     return context
 
 
-#: How many of the latest messages with the other country a reply's prompt shows.
-_THREAD_SHOWN = 10
-
-
 def _target_thread(nation_data, nation, other):
-    """The last _THREAD_SHOWN messages between the two, oldest first, as (speaker, msg).
-
-    The reply prompt's message history, and what _model_reply checks a reply
-    against for copied sentences.
-    """
+    """The conversation with the other country, oldest first."""
     thread = []
     for msg in reversed((nation_data.get(nation) or {}).get("inbox") or []):
         sender_field = msg.get("sender", "")
@@ -312,7 +296,7 @@ def _target_thread(nation_data, nation, other):
             thread.append((other, msg))
         elif sender_field == f"To: {other}":
             thread.append(("You", msg))
-    return thread[-_THREAD_SHOWN:]
+    return thread
 
 
 def _target_label(nation_data, active_nations, nation, other):
@@ -754,7 +738,7 @@ def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai_natio
                                     verdict=verdict._replace(accepted=accepted))["message"]
 
     return _model_reply(reply, mode, canned, ai_nation, nation_data, accepted,
-                        recipient=sender_nation, answered=custom_msg, user_prompt=user_prompt,
+                        recipient=sender_nation, user_prompt=user_prompt,
                         turn_id=turn_id, states_verdict=action_type not in UNILATERAL_ACTIONS)
 
 def process_custom_message(nation_data, active_nations, ai_nation, sender_nation, message_content, human_players=None, turn_id=None, current_date="Unknown", world=None):
@@ -787,7 +771,7 @@ def process_custom_message(nation_data, active_nations, ai_nation, sender_nation
                                       schema=ai_prompts.reply_schema(active_nations))
     return _model_reply(result, mode, lambda: ai_prompts.AI_FALLBACK_RESPONSES["GENERIC_MESSAGE"],
                         ai_nation, nation_data, recipient=sender_nation,
-                        answered=message_content, user_prompt=user_prompt, turn_id=turn_id)
+                        user_prompt=user_prompt, turn_id=turn_id)
 
 def generate_proactive_text(nation_data, active_nations, ai_nation, target_nation, action_context, human_players=None, turn_id=None, current_date="Unknown"):
     """Generates a quick one-liner for proactive hardcoded AI actions.
@@ -824,9 +808,5 @@ def generate_proactive_text(nation_data, active_nations, ai_nation, target_natio
     # declaration. None means "no answer", and the caller uses its fallback line.
     result = ai_handler._run_provider(mode, system_prompt, user_prompt, turn_id, None, raw=True,
                                       schema=ai_prompts.MESSAGE_SCHEMA)
-    if not result or result.get("error"):
-        return None
-    message = result.get("message")
-    return (None if ai_prompts.unusable_message(message, ai_nation, nation_data,
-                                                recipient=target_nation)
-            else message)
+    message = result.get("message") if isinstance(result, dict) and not result.get("error") else None
+    return message if ai_prompts.usable_message_text(message) else None

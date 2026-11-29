@@ -37,7 +37,6 @@ TRAITS = ("aggression", "ambition", "caution", "loyalty", "trust")
 #: sources are respected as authored and never recomputed.
 AUTHORED_SOURCES = ("scenario", "editor")
 LLM_BEHAVIOR_FIELD = "llm_behavior"
-LLM_BEHAVIOR_MAX_LENGTH = 400
 
 _DEFAULT = 0.5
 
@@ -139,7 +138,7 @@ def normalize_llm_behavior(value):
     if not isinstance(value, str):
         return ""
     text = " ".join(value.split())
-    return "".join(char for char in text if char.isprintable())[:LLM_BEHAVIOR_MAX_LENGTH].rstrip()
+    return "".join(char for char in text if char.isprintable()).rstrip()
 
 
 def llm_behavior(nation_data, nation_name):

@@ -795,8 +795,8 @@ class PlayerActions:
         canonical_lists = {}
         for target, messages in draft_lists.items():
             target_ok(target)
-            if (not isinstance(messages, list) or len(messages) > 20 or
-                    any(not isinstance(message, str) or len(message) > 4000 or
+            if (not isinstance(messages, list) or
+                    any(not isinstance(message, str) or
                         any(ord(character) < 32 and character not in "\n\t" for character in message)
                         for message in messages)):
                 raise PlayerActionError("Invalid diplomatic message draft.")

@@ -10,11 +10,9 @@
 
 from map_logic.diplomacy.action_definitions import ACTION_DEFINITIONS
 import random
-import re
 
 import data.constants as c
 from data import queries
-from map_logic.ai import ai_personality
 
 
 #: Bands for the `strength` condition, as a ratio of our military strength to
@@ -366,8 +364,7 @@ def get_bilateral_receive_context(action_type, sender_nation, custom_msg="", not
 #: all three long prompts end with action_rules_and_schema.
 VOICE_RULE = (
     "VOICE: write the 'message' as your own government addressing theirs, in the "
-    "first person plural -- 'we', 'our', 'us'. Never refer to your own nation in "
-    "the third person or by name, and never narrate what it does from outside.\n"
+    "first person plural -- 'we', 'our', 'us' -- by default.\n"
 )
 
 
@@ -397,175 +394,9 @@ CONDUCT_RULE = (
 )
 
 
-def reads_as_third_person(message, nation, nation_data=None):
-    """Whether a reply talks about its own sender rather than speaking as them.
-
-    Deliberately narrow: only an opening that names the nation or its adjective,
-    which is the failure small models actually produce and the one that reads
-    worst next to a sender label. A nation named mid-sentence is ordinary prose
-    ("our claim on Poland stands") and is left alone. No second request is made
-    to fix it -- the canned line is used instead, because a retry at ABSOLUTE
-    costs one call per nation per turn.
-    """
-    if not message or not nation:
-        return False
-
-    names = {nation}
-    data = (nation_data or {}).get(nation) or {}
-    for key in ("name", "adjective"):
-        if data.get(key):
-            names.add(data[key])
-
-    opening = message.lstrip().lstrip("\"'*").lower()
-    for name in names:
-        name = name.strip().lower()
-        if not name:
-            continue
-        # "We, the German Reich, have long considered..." and "We, the
-        # government of France, have decided...": a sender naming itself.
-        if re.match(r"we\s*,\s*(the\s+)?((government|people|leaders?|nation)\s+of\s+)?(the\s+)?"
-                    + re.escape(name) + r"\b", opening):
-            return True
-        if not opening.startswith(name):
-            continue
-        rest = opening[len(name):]
-        # "Switzerland accepts" is third person; "Switzerland! We accept" and
-        # "Switzerland's terms are these" are somebody's own voice.
-        if rest[:1] in ("", " ") and not rest.lstrip().startswith(("we ", "we'", "our ")):
-            return True
-    return False
-
-
-def names_recipient(message, recipient, nation_data=None):
-    """Whether a message talks about the country it is addressed to.
-
-    A message to a country calls it "you". In the "yet again" save about one
-    model message in six named its own recipient instead: the Soviet Union
-    asked the German Reich for access "to counter the German Reich's aggressive
-    expansion", and the Netherlands asked France for passage "through France to
-    let our troops cross their territory". Only an opening address is allowed,
-    as in "France, we ask...". A longer country name that contains the
-    recipient's ("Northern Ireland" in a letter to Ireland) does not count.
-    Adjectives are left alone: "French" is ordinary in a letter to France.
-    Matching is case-sensitive, so "turkey" or "chad" in lower case is a word,
-    not a country.
-    """
-    if not message or not recipient:
-        return False
-    nation_data = nation_data or {}
-    names = {recipient}
-    shown = ((nation_data.get(recipient) or {}).get("name") or "").strip()
-    if shown:
-        names.add(shown)
-
-    text = message.lstrip().lstrip("\"'*")
-    for name in names:
-        masked = text
-        for longer in nation_data:
-            if (isinstance(longer, str) and len(longer) > len(name)
-                    and re.search(r"\b" + re.escape(name) + r"\b", longer)):
-                masked = masked.replace(longer, " " * len(longer))
-        for found in re.finditer(r"\b" + re.escape(name) + r"\b", masked):
-            if found.start() == 0 and masked[found.end():found.end() + 1] in (",", "!", ":"):
-                continue
-            return True
-    return False
-
-
-#: Text no leader writes: a fill-in placeholder, or the staff menu quoted back.
-#: Seen in play as "our surplus of [insert resource]" and "with a staff rating of 0.40".
-_TEMPLATE_TEXT = re.compile(r"\[[^\]]*\]|\{[^}]*\}|staff rating", re.IGNORECASE)
-
-
-def reads_as_template(message):
-    """Whether a message holds placeholder or menu text instead of a leader's words.
-
-    Callers drop such a message, as they drop one in the third person: a
-    proposal falls back to its canned line, and a letter is not sent.
-    """
-    return bool(message) and bool(_TEMPLATE_TEXT.search(message))
-
-
-#: Treaties the game does not have. Telling the model "There are no other
-#: treaties" did not stop the Soviet Union proposing Turkey a "non-aggression
-#: pact", or Mexico offering the United Kingdom one.
-_INVENTED_AGREEMENT = re.compile(
-    r"\bnon-?aggression\b|\bmutual defen[cs]e\b|\bdefen[cs]e (pact|treaty|agreement)s?\b"
-    r"|\bneutrality (pact|treaty|agreement)s?\b", re.IGNORECASE)
-
-
-def invents_agreement(message):
-    """Whether a message names a treaty that no government in the game can make."""
-    return bool(message) and bool(_INVENTED_AGREEMENT.search(message))
-
-
-#: Talk of ending a war.
-_PEACE_TALK = re.compile(
-    r"\b(make|making|made) peace\b|\bpeace (treaty|treaties|terms|talks|agreement|deal|negotiations?)\b"
-    r"|\bseparate peace\b|\b(ceasefire|cease-fire|cease fire|armistice|truce)s?\b",
-    re.IGNORECASE)
-
-
-def talks_peace_without_war(message, nation, recipient, nation_data=None):
-    """Whether a message talks of ending a war its sender and recipient are not fighting.
-
-    Italy, in the Axis with Vichy France and never at war with it, wrote "We
-    would be willing to make peace with you if you join the Axis", and Vichy
-    France answered in kind; Spain told the German Reich, which had invited it
-    into the Axis, that "we will not cease fire". Talk of brokering peace in a
-    third country's war is caught too: the game has no way to broker one.
-    """
-    if not message or not nation or not recipient or nation_data is None:
-        return False
-    if queries.are_at_war(nation, recipient, nation_data):
-        return False
-    return bool(_PEACE_TALK.search(message))
-
-
-#: A sentence at least this long, repeated word for word, was copied rather than written.
-_COPIED_SENTENCE_LENGTH = 40
-
-
-def repeats_shown(text, shown):
-    """Whether model text repeats a long sentence of a message its prompt showed.
-
-    `shown` is those messages' texts. 34 letters in the LOWBALLED save did: the
-    Soviet Union answered the Reich's "we are concerned about your growing
-    military presence along our border" with that same sentence. And the German
-    Reich refused Spain's request to join the Axis with Spain's own refusal of
-    the Axis's invitation, word for word.
-    """
-    lowered = (text or "").lower()
-    return any(sentence in lowered
-               for other in shown
-               for sentence in (part.strip().lower() for part in re.split(r"[.!?]", str(other)))
-               if len(sentence) >= _COPIED_SENTENCE_LENGTH)
-
-
-def unusable_message(message, nation, nation_data=None, recipient=None):
-    """Whether model-written text must be replaced before anyone reads it.
-
-    Every place that sends a model's words checks them here: the director's
-    proposal messages, letters, proposal and message replies, and scripted
-    event lines. `recipient`, where the caller knows it, is the country the
-    words are addressed to (names_recipient, talks_peace_without_war).
-    """
-    return bool(message_rejection_reason(message, nation, nation_data, recipient))
-
-
-def message_rejection_reason(message, nation, nation_data=None, recipient=None):
-    if not ai_personality.llm_behavior(nation_data, nation):
-        if reads_as_third_person(message, nation, nation_data):
-            return "Reply referred to its own country by name or in the third person."
-        if names_recipient(message, recipient, nation_data):
-            return "Reply named the recipient instead of addressing it directly."
-    if reads_as_template(message):
-        return "Reply contained placeholder text."
-    if invents_agreement(message):
-        return "Reply named an agreement that the game does not support."
-    if talks_peace_without_war(message, nation, recipient, nation_data):
-        return "Reply discussed ending a war with a country at peace."
-    return ""
+def usable_message_text(text):
+    """Whether a model returned nonblank text to deliver verbatim."""
+    return isinstance(text, str) and bool(text.strip())
 
 
 #: The actions a reply may take, in the order action_rules_and_schema lists
@@ -693,7 +524,6 @@ def get_bilateral_system_prompt(accepted, allow_override=False, reason="", confi
 
 def get_custom_message_system_prompt(*, custom_voice=False):
     default_style = (
-        "Keep your response under 2 sentences. "
         #"For reasons unbenownst to the other country, your goals actually align exactly with what they think they have to convince you to do. "
         #"It's also in your best interest to make it seem like they had to convince you, so your actions don't seem too spontaneous. "
         "CRITICAL: Use the 'Relations' score provided in the context to determine your tone. "
@@ -717,7 +547,7 @@ def get_proactive_system_prompt(ai_nation, target_nation, action_context, *, cus
             'Reply strictly with a JSON object: {"message": "Your text here"}'
         )
     return (
-        f"You are the leader of {ai_nation}. Write a single, brief sentence to {target_nation} "
-        f"about {action_context}. Do not include quotes. Reply strictly with a JSON object: "
+        f"You are the leader of {ai_nation}. Write to {target_nation} "
+        f"about {action_context}. Reply strictly with a JSON object: "
         '{"message": "Your text here"}'
     )

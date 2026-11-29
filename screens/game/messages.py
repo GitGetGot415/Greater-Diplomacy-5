@@ -20,7 +20,6 @@ from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, availabili
 from screens.game.peace_screen import open_view_peace_treaty_menu, open_view_trade_deal_menu
 from screens.game.deal_screen import open_trade_menu
 
-MAX_MESSAGE_LENGTH = 150
 
 
 # ==========================================
@@ -583,7 +582,7 @@ class Messages_Screen(Screen):
             locked = queries.is_diplomat_busy(self.map_screen.session.player_country, self.selected_recipient, self.map_screen.world.nation_data)
             if not locked and not is_tactical and self._compose_has_focus():
                 previous_text = self.compose_text
-                self.compose_text, status = process_text_input(event, self.compose_text, max_length=MAX_MESSAGE_LENGTH)
+                self.compose_text, status = process_text_input(event, self.compose_text)
                 if status == "SUBMIT":
                     self.send_message()
                 elif self.compose_text != previous_text:

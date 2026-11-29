@@ -295,12 +295,6 @@ def get_ai_threads():
     return c.DEFAULT_AI_THREADS_LOCAL if ai_settings.get_ai_mode() == "OLLAMA" else c.DEFAULT_AI_THREADS
 
 
-def get_ai_turn_budget_seconds():
-    """Wall-clock ceiling for one turn's LLM batch; 0 means no limit."""
-    return queries.get_settings().get("ai_turn_budget_seconds", c.DEFAULT_AI_TURN_BUDGET_SECONDS)
-
-
-# --- REFACTORED GETTERS (No paths needed here anymore!) ---
 def get_settings(): return _load_cached_json("settings")
 
 

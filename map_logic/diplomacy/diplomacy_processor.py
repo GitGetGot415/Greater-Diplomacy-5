@@ -614,13 +614,11 @@ def _execute_ai_tasks(context, ai_tasks, active_nations_list):
     for task in [t for t in answerable if not _needs_model(t)]:
         record(task, call(task))
 
-    deadline = ai_llm_runner.turn_deadline(context, c.AI_BUDGET_SHARE_RESPONSES)
     outcome = ai_llm_runner.run_llm_batch(
         asking, call, record, record_fallback,
         on_progress=count,
         should_abort=lambda: session_state.force_skip_llm,
         max_workers=queries.get_ai_threads(),
-        deadline=deadline,
         phase="Answering proposals",
         describe=lambda task: (
             f"{queries.get_country_display_name(task['target'], world_state.nation_data)} "
@@ -652,7 +650,7 @@ def _execute_ai_tasks(context, ai_tasks, active_nations_list):
         repair_outcome = ai_llm_runner.run_llm_batch(
             repairs, lambda job: job[1](), record_repair, missed.append,
             should_abort=lambda: session_state.force_skip_llm or ai_handler._aborted(my_turn_id),
-            max_workers=queries.get_ai_threads(), deadline=deadline, phase="Rewriting AI replies")
+            max_workers=queries.get_ai_threads(), phase="Rewriting AI replies")
         for reply, _ in missed:
             reply["llm_diagnostic"] += " Rewrite unavailable. " + _llm_reply_batch_reason(repair_outcome)
 
@@ -689,11 +687,9 @@ class _Retaliation:
         field carries the wargoal rather than prose, which is the same exception
         PROACTIVE_PROPOSALS.queued_message already makes.
         """
-        # Only words the model wrote: a reply whose words failed the check
-        # carries its canned verdict line instead, which suits no other move.
-        own_words = (self.reply.get("message") or "").strip() if self.reply.get("llm") else ""
-        if own_words and not ai_prompts.unusable_message(
-                own_words, self.country, self.world_state.nation_data):
+        # Canned verdict lines suit only the original reply.
+        own_words = self.reply.get("message") if self.reply.get("llm") else None
+        if ai_prompts.usable_message_text(own_words):
             return own_words
         return ai_prompts.AI_FALLBACK_RESPONSES.get(fallback_key, default)
 
@@ -1356,6 +1352,7 @@ def _process_pass1_immediate_actions(context):
         # The draft_lists flush at the end of this loop would otherwise deliver
         # the very same text a second time.
         msg_delivered = set()
+        forwards_sent = set()
 
         for target, info in list(pending.items()):
             action = info.get("action", "")
@@ -1421,6 +1418,8 @@ def _process_pass1_immediate_actions(context):
                             context, world_state, session_state, country_name, target, action, info,
                             custom_msg, wrote_it, leadership_winners)):
                         actions_to_clear.append(target)
+                        if action == FORWARD_ACTION:
+                            forwards_sent.add(target)
 
                 # Cleanup or increment
                 if target in actions_to_clear:
@@ -1446,8 +1445,8 @@ def _process_pass1_immediate_actions(context):
                     send_message(context, country_name, d_target, combined_msg, "TEXT")
                     previous = pending.get(d_target, {})
                     if (country_name in session_state.active_players
-                            and previous.get("action", "").startswith("MSG:")
-                            and previous.get("turns", 0) > 0):
+                            and (d_target in forwards_sent or
+                                 (previous.get("action", "").startswith("MSG:") and previous.get("turns", 0) > 0))):
                         sent_followups[country_name, d_target] = combined_msg
             data["draft_lists"] = {}
 

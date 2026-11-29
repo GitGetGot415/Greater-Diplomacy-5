@@ -26,8 +26,7 @@ from collections import namedtuple
 
 from data.platform import IS_WEB
 
-from data import queries
-from map_logic.ai import ai_activity, ai_settings, ai_handler
+from map_logic.ai import ai_activity, ai_handler
 
 
 #: What a batch actually managed. `abandoned` is how many jobs never got an
@@ -56,43 +55,8 @@ def make_progress_counter(context, label, phase):
 
 
 def begin_turn(context):
-    """Opens the turn's LLM budget, once, before any phase spends from it.
-
-    Without this every phase measured `ai_turn_budget_seconds` from its own
-    start, so the three of them spent it three times over: a setting reading 45
-    bought 135 seconds of model time, and the first phase in the turn could take
-    a full third of it and still be told it was inside budget.
-    """
-
-    budget = queries.get_ai_turn_budget_seconds()
-    context.llm_deadline = time.monotonic() + budget if budget else None
+    """Clear the previous turn's model request display."""
     ai_activity.clear()
-
-
-def turn_deadline(context=None, share=1.0):
-    """This phase's slice of what the turn has left, or None for no limit.
-
-    A share rather than a fixed number of seconds, taken against the remaining
-    budget at the moment the phase starts: a phase that comes in under costs the
-    ones after it nothing, and a phase that would otherwise run long cannot
-    empty the turn. The last phase passes 1.0 and takes the remainder.
-
-    Called with no screen -- or before begin_turn, which is how the older tests
-    and any caller outside a turn reach it -- it falls back to the whole budget
-    measured from now, which is what it used to do for everyone.
-    """
-
-    end = getattr(context, "llm_deadline", None)
-    if end is None:
-        budget = queries.get_ai_turn_budget_seconds()
-        if not budget:
-            return None
-        end = time.monotonic() + budget
-
-    remaining = end - time.monotonic()
-    if remaining <= 0:
-        return time.monotonic()
-    return time.monotonic() + remaining * max(0.0, min(1.0, share))
 
 
 def report_unserved(context, outcome, what, fallback="used their staff's plan"):
@@ -127,14 +91,8 @@ def report_unserved(context, outcome, what, fallback="used their staff's plan"):
                 f"they {fallback}.")
     else:
 
-        budget = queries.get_ai_turn_budget_seconds()
-        levers = "ai_turn_budget_seconds"
-        if ai_settings.get_ai_mode() != "OLLAMA":
-            levers += " or ai_threads"
-        note = (f"{what}: {outcome.served} of {outcome.total} answered inside this "
-                f"phase's share of the {budget}s turn budget; the other "
-                f"{outcome.abandoned} {fallback}. Raise "
-                f"{levers} to reach more.")
+        note = (f"{what}: {outcome.served} of {outcome.total} answered. "
+                f"The other {outcome.abandoned} {fallback}.")
     print(f"[AI] {note}")
     show = getattr(context, "show_feedback", None)
     if show:

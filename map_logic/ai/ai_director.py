@@ -20,7 +20,6 @@ doing considerably more.
 """
 
 import json
-import re
 
 import data.constants as c
 from map_logic.ai import ai_tuning
@@ -83,55 +82,6 @@ def _terms(candidate, nation, nation_data):
     lines = diplomacy_messages.describe_trade(params, viewer_is_proposer=True, viewer=nation,
                                               nation_data=nation_data) if params else []
     return f" -- your offer: {'; '.join(lines)}" if lines else ""
-
-
-#: Words that answer a proposal. A director message always makes one, so these
-#: mean the model thought the other country had offered first.
-_ANSWERING_TEXT = re.compile(r"\byour (proposal|offer|terms)\b", re.IGNORECASE)
-
-
-def reads_as_answer(message):
-    """Whether a proposal's message answers a proposal nobody made."""
-    return bool(message) and bool(_ANSWERING_TEXT.search(message))
-
-
-#: An option's reason shorter than this is too generic to count as copied.
-_MENU_COPY_MIN_LENGTH = 12
-
-
-def copies_menu(message, candidates):
-    """Whether a message quotes the menu it was chosen from.
-
-    Italy sent "We request military access through Germany -- your own
-    initiative, not a staff proposal -- passage through their territory": its
-    option line, word for word. The check compares against the exact text the
-    model was shown: the own-initiative note and every option's reason.
-    """
-    text = (message or "").lower()
-    if not text:
-        return False
-    if any(part in text for part in ("own initiative", "staff proposal")):
-        return True
-    return any(len(note) >= _MENU_COPY_MIN_LENGTH and note.lower() in text
-               for cand in candidates
-               for note in (cand.rationale, ai_candidates.effect(cand)) if note)
-
-
-#: Words of friendship or a deal, which no declaration of war says. The Soviet
-#: Union declared war on Latvia with "we propose a peaceful transfer of the
-#: territory", and the German Reich declared war on the Soviet Union with its
-#: notebook's plans for Slovakia: "a joint venture ... mutually beneficial ...
-#: exploring opportunities for cooperation".
-_FRIENDLY_TEXT = re.compile(
-    r"\b(propos\w*|offer\w*|cooperat\w*|co-operat\w*|mutual(ly)? benefi\w*|partnership\w*"
-    r"|joint ventures?|explor\w* (the )?(opportunit\w*|possibilit\w*|ways)|open to discuss\w*"
-    r"|friendship|strengthen\w* our (ties|bonds?|relations\w*|alliance|partnership))\b",
-    re.IGNORECASE)
-
-
-def reads_as_friendly(message):
-    """Whether a message offers something, or speaks of friendship or a deal."""
-    return bool(message) and bool(_FRIENDLY_TEXT.search(message))
 
 
 def build_prompt(world, nation, candidates, limit, personality_note="", nation_data=None):
@@ -246,29 +196,11 @@ def _declined(picks):
 
 
 def messages_from(reply, nation=None, nation_data=None, candidates=()):
-    """The in-character text per chosen index, if the model supplied any.
-
-    A line that breaks the applicable voice rules is dropped, and the
-    proposal uses its canned line. A line with placeholder or menu text is dropped the same way,
-    and so is one that answers a proposal nobody made (reads_as_answer), one
-    that quotes `candidates`, the menu it was chosen from (copies_menu), or a
-    war declaration's that sounds friendly (reads_as_friendly).
-    """
-
-    if not isinstance(reply, dict):
-        return {}
-    messages = reply.get("messages")
+    """Return all usable message text. Only validated picks are applied."""
+    messages = reply.get("messages") if isinstance(reply, dict) else None
     if not isinstance(messages, dict):
         return {}
-    wars = {cand.cid for cand in candidates if cand.action == "WAR_DECLARATION"}
-    targets = {cand.cid: cand.target for cand in candidates}
-    return {str(k): str(v) for k, v in messages.items()
-            if isinstance(v, str) and v.strip()
-            and not ai_prompts.unusable_message(v, nation, nation_data,
-                                                recipient=targets.get(str(k)))
-            and not reads_as_answer(v)
-            and not copies_menu(v, candidates)
-            and not (str(k) in wars and reads_as_friendly(v))}
+    return {str(key): value for key, value in messages.items() if ai_prompts.usable_message_text(value)}
 
 
 def parse(raw_reply, candidates, limit, nation=None, nation_data=None):
