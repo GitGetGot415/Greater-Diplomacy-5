@@ -35,10 +35,9 @@ from ui.widgets.ui_elements import Button, Slider
 # ============================================================================ #
 #                                   LAYOUT                                     #
 # ============================================================================ #
-# Every hardcoded position for the map screen's buttons lives here so a nudge
-# only ever means editing this block. Sizes come from c.SIZES; the two shared
-# bar centre-lines (c.TOP_BAR_UI_CENTER_Y / c.BOTTOM_BAR_UI_CENTER_Y) stay in
-# constants.py because other screens line up against them too.
+# Map button positions live here, and shared size presets come from c.SIZES.
+# The shared bar center lines (c.TOP_BAR_UI_CENTER_Y / c.BOTTOM_BAR_UI_CENTER_Y)
+# stay in constants.py so other screens can align with them.
 
 # --- Map view toggles (bottom-left grid) ---
 
@@ -51,12 +50,12 @@ VIEW_BTN_ROW2_Y = c.SCREEN_HEIGHT - (100 + UP_RIGHT_OFFSET)
 
 # --- Left vertical bar (Identity / Economy / R&D / ...) ---
 LEFT_UI_BAR_X = 20
-LEFT_UI_BAR_STEP_Y = 35
-LEFT_UI_BAR_START_Y = 75
-# Row 14, not 13: the Slider draws its text label at rect.y - 25 (ui_elements),
-# which at row 13 lands inside the box of a row-12 button. The rects never
-# collide, so test_editor_menu_layout would not have caught it.
-CAMERA_TILT_SLIDER_ROW = 14
+LEFT_UI_BAR_BUTTON_SIZE = (c.SIZES["left_ui_button"][0], 28)
+LEFT_UI_BAR_ICON_HEIGHT = LEFT_UI_BAR_BUTTON_SIZE[1] - 2
+LEFT_UI_BAR_STEP_Y = LEFT_UI_BAR_BUTTON_SIZE[1] + 4
+LEFT_UI_BAR_START_Y = 110 - LEFT_UI_BAR_STEP_Y
+# The slider label starts 25 pixels above the track.
+CAMERA_TILT_SLIDER_GAP = 30
 CAMERA_TILT_SLIDER_WIDTH = 120
 
 
@@ -242,13 +241,13 @@ def _build_editor_buttons(map_screen):
     map_screen.btn_ed_brush = Button(EDITOR_SELECTION_TOOL_X, c.BOTTOM_BAR_UI_CENTER_Y, "small_square", "blue", "Brush", lambda: map_screen.set_editor_selection_tool("BRUSH"), image=icons.get("brush"), show_text=False)
     map_screen.btn_ed_paint = Button(EDITOR_SELECTION_TOOL_X + EDITOR_SELECTION_TOOL_STEP_X, c.BOTTOM_BAR_UI_CENTER_Y, "small_square", "blue", "Paint", lambda: map_screen.set_editor_selection_tool("PAINT"), image=icons.get("paint"), show_text=False)
 
-    map_screen.btn_ed_diplo = Button(LEFT_UI_BAR_X, LEFT_UI_BAR_START_Y + LEFT_UI_BAR_STEP_Y * 8, "left_ui_button", "red", "Diplomacy", lambda: editor_menus.open_diplomacy_editor(map_screen))
+    map_screen.btn_ed_diplo = Button(LEFT_UI_BAR_X, LEFT_UI_BAR_START_Y + LEFT_UI_BAR_STEP_Y * 8, LEFT_UI_BAR_BUTTON_SIZE, "red", "Diplomacy", lambda: editor_menus.open_diplomacy_editor(map_screen))
     # Row 11, not 9: btn_gp_claims is row 9 and is also visible in the editor, so
     # this button spent its whole existence hidden underneath it, pixel for pixel,
     # with a click there firing both callbacks. test_editor_menu_layout keeps the
     # rows distinct now rather than trusting the next number picked by hand.
-    map_screen.btn_ed_personality = Button(LEFT_UI_BAR_X, LEFT_UI_BAR_START_Y + LEFT_UI_BAR_STEP_Y * 11, "left_ui_button", "purple", "AI Personality", lambda: editor_menus.open_personality_editor(map_screen), font_preset="normal")
-    map_screen.btn_ed_scripts = Button(LEFT_UI_BAR_X, LEFT_UI_BAR_START_Y + LEFT_UI_BAR_STEP_Y * 10, "left_ui_button", "red", "Scripted Events", lambda: scripted_events_editor.open_scripted_events_editor(map_screen), font_preset="normal")
+    map_screen.btn_ed_personality = Button(LEFT_UI_BAR_X, LEFT_UI_BAR_START_Y + LEFT_UI_BAR_STEP_Y * 11, LEFT_UI_BAR_BUTTON_SIZE, "purple", "AI Personality", lambda: editor_menus.open_personality_editor(map_screen), font_preset="normal")
+    map_screen.btn_ed_scripts = Button(LEFT_UI_BAR_X, LEFT_UI_BAR_START_Y + LEFT_UI_BAR_STEP_Y * 10, LEFT_UI_BAR_BUTTON_SIZE, "red", "Scripted Events", lambda: scripted_events_editor.open_scripted_events_editor(map_screen), font_preset="normal")
 
 
 def _submit_realtime_turn(map_screen):
@@ -463,9 +462,8 @@ def _build_left_bar_buttons(map_screen):
          lambda: player_diplomacy_actions.open_puppets_menu(map_screen)),
         ("btn_gp_automation", 11, "Automation", None,
          _sub_screen_opener(map_screen, "screens.game.automation_screen", "Automation_Screen")),
-        # Row 12 is the only row free in both modes -- the editor fills 1-11 too,
-        # just with a different set.
         ("btn_gp_politics", 12, "Politics", "tophat", politics_callback),
+        ("btn_gp_filler", 13, "[filler]", None, lambda: None),
     )
     for attr, row, label, icon_name, action in left_bar_buttons:
         sound_kind = {"btn_gp_music": "open_music", "btn_gp_settings": "open_settings",
@@ -478,13 +476,14 @@ def _build_left_bar_buttons(map_screen):
                 sound_kind = None
             else:
                 sound_kind = "paper"
+        image = icons.get(icon_name) if icon_name else None
+        if image is not None and image.get_height() > LEFT_UI_BAR_ICON_HEIGHT:
+            image = pygame.transform.scale_by(image, LEFT_UI_BAR_ICON_HEIGHT / image.get_height())
         setattr(map_screen, attr, Button(LEFT_UI_BAR_X, LEFT_UI_BAR_START_Y + LEFT_UI_BAR_STEP_Y * row,
-                                   "left_ui_button", "pink", label, action,
-                                   image=icons.get(icon_name) if icon_name else None,
-                                   show_text=True, sound_kind=sound_kind))
+                                   LEFT_UI_BAR_BUTTON_SIZE, "pink", label, action,
+                                   image=image, show_text=True, sound_kind=sound_kind))
 
-    # Register the Slider below the new Automation button
-    slider_y = int(LEFT_UI_BAR_START_Y + LEFT_UI_BAR_STEP_Y * CAMERA_TILT_SLIDER_ROW)
+    slider_y = map_screen.btn_gp_filler.rect.bottom + CAMERA_TILT_SLIDER_GAP
     map_screen.slider_camera_tilt = Slider(LEFT_UI_BAR_X, slider_y, CAMERA_TILT_SLIDER_WIDTH, "Camera Tilt", map_screen.camera_tilt_slider_val, map_screen.set_camera_tilt)
 
 
@@ -652,7 +651,8 @@ def render_buttons(map_screen):
         map_screen.btn_ed_core, map_screen.btn_ed_claim, map_screen.btn_ed_autocore, map_screen.btn_ed_resource, map_screen.btn_ed_building,
         map_screen.btn_ed_unit, map_screen.btn_ed_refresh, map_screen.btn_ed_edited, map_screen.btn_ed_date, map_screen.btn_ed_diplo, map_screen.btn_ed_personality, map_screen.btn_ed_scripts, map_screen.btn_ed_bulk,
         map_screen.btn_next_turn, map_screen.btn_import_turn, map_screen.btn_skip_ai, map_screen.btn_multi_turn, map_screen.btn_declare_indep, map_screen.btn_gp_edit, map_screen.btn_gp_econ, map_screen.btn_gp_rd, map_screen.btn_gp_msgs,
-        map_screen.btn_gp_save, map_screen.btn_gp_settings, map_screen.btn_gp_music, map_screen.btn_gp_faction, map_screen.btn_gp_claims, map_screen.btn_gp_puppets, map_screen.btn_gp_automation, map_screen.btn_gp_politics, map_screen.btn_go_orders, map_screen.btn_go_battle, map_screen.btn_go_production,
+        map_screen.btn_gp_save, map_screen.btn_gp_settings, map_screen.btn_gp_music, map_screen.btn_gp_faction, map_screen.btn_gp_claims, map_screen.btn_gp_puppets, map_screen.btn_gp_automation, map_screen.btn_gp_politics, map_screen.btn_gp_filler,
+        map_screen.btn_go_orders, map_screen.btn_go_battle, map_screen.btn_go_production,
         map_screen.btn_declare_war, map_screen.btn_join_wars, map_screen.btn_call_to_arms, map_screen.btn_fac_invite,
         map_screen.btn_fac_join_req, map_screen.btn_fac_kick, map_screen.btn_fac_create,
         map_screen.btn_volunteers,
@@ -895,7 +895,7 @@ def _update_editor_buttons(map_screen, is_sel):
         map_screen.btn_ed_autocore, map_screen.btn_ed_resource, map_screen.btn_ed_building,
         map_screen.btn_ed_unit, map_screen.btn_ed_refresh, map_screen.btn_ed_bulk,
         map_screen.btn_ed_date, map_screen.btn_ed_edited, map_screen.btn_ed_diplo, map_screen.btn_ed_personality, map_screen.btn_ed_scripts,
-        map_screen.btn_gp_settings, map_screen.btn_gp_music, map_screen.btn_gp_politics,
+        map_screen.btn_gp_settings, map_screen.btn_gp_music, map_screen.btn_gp_politics, map_screen.btn_gp_filler,
         map_screen.slider_camera_tilt
     ]
     for btn in ed_btns:
@@ -1005,7 +1005,7 @@ def _update_gameplay_buttons(map_screen, is_sel, is_thinking):
     for btn in (map_screen.btn_gp_edit, map_screen.btn_gp_econ, map_screen.btn_gp_rd,
                 map_screen.btn_gp_msgs, map_screen.btn_gp_save, map_screen.btn_gp_faction,
                 map_screen.btn_gp_claims, map_screen.btn_gp_puppets,
-                map_screen.btn_gp_automation, map_screen.btn_gp_politics):
+                map_screen.btn_gp_automation, map_screen.btn_gp_politics, map_screen.btn_gp_filler):
         btn.visible = country_visible
 
     # GREY OUT THE FACTION BUTTON
