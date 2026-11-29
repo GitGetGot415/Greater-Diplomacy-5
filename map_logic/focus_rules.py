@@ -7,7 +7,6 @@ import data.constants as c
 from data import queries
 from map_logic import politics, scenario_rules
 from map_logic.actions import production_actions
-from map_logic.ai import scripted_events
 from map_logic.system32 import research_processor
 from map_logic.system32.time_handler import DAYS_PER_MONTH, MONTHS_PER_YEAR
 from map_logic.territory import ownership
@@ -95,13 +94,7 @@ def _date(world, _country, date, operator):
 
 
 def _queue_claim(context, country, province):
-    world = context.world
-    tile = world.id_to_province.get(province)
-    if not tile or queries.is_water_province(tile) or tile.get("owner") in c.UNPLAYABLE_NATIONS:
-        return "Province is unavailable."
-    if tile.get("owner") == country:
-        return "Province is already owned by this country."
-    return scripted_events.queue_scripted_claim(world, world.nation_data[country], province)
+    return ownership.queue_scenario_claim(context.world, country, province, require_foreign=True)
 
 
 def _grant_core(context, country, province):
@@ -116,15 +109,7 @@ def _grant_core(context, country, province):
 
 def _transfer_province(context, country_id, province, country):
     tile = context.world.id_to_province.get(province)
-    if not tile or queries.is_water_province(tile):
-        return "Province is unavailable."
-    if tile.get("owner") == country_id:
-        return "Province is already owned by this country."
-    if tile.get("owner") != country:
-        return "Province changed owners before completion."
-    ownership.conquer_province(context, tile, country_id, apply_capture_rules=False)
-    tile["_turn_start_owner"] = country_id
-    return ""
+    return ownership.transfer_scenario_province(context, tile, country_id, expected_owner=country)
 
 
 def _grant_building(context, country, province, building):

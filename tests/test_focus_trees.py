@@ -239,12 +239,17 @@ class FocusProgressTests(unittest.TestCase):
 
     def test_transfer_checks_current_owner_and_claims_are_queued_once(self):
         self.world.map_data[(1, 3)] = {"id": 3, "owner": "B"}
+        self.world.map_data[(1, 4)] = {"id": 4, "owner": "B"}
         self.world.id_to_province = {tile["id"]: tile for tile in self.world.map_data.values()}
         claim = {"kind": "queue_claim", "province": 2}
         transfer = {"kind": "transfer_province", "province": 2, "country": "B"}
         self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [claim])), [])
+        run = scripted_events.EventRun(self.game, self.world, {"A", "B"}, [], 1, None)
+        country = self.world.nation_data["A"]
+        queued_claim = country["claim_queue"][0]
+        scripted_events.ACTIONS["Queue Claims"].run(run, "A", country, None, {"message": "2"})
+        self.assertEqual(country["claim_queue"], [queued_claim])
         self.assertEqual(len(list(focus_rules.apply_rewards(self.game, "A", [claim]))), 1)
-        self.assertEqual(len(self.world.nation_data["A"]["claim_queue"]), 1)
         tile = self.world.id_to_province[2]
         tile["owner"] = "C"
         self.assertEqual(len(list(focus_rules.apply_rewards(self.game, "A", [transfer]))), 1)
@@ -252,6 +257,17 @@ class FocusProgressTests(unittest.TestCase):
         tile["owner"] = "B"
         self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [transfer])), [])
         self.assertEqual(tile["owner"], "A")
+        self.assertEqual(tile["_turn_start_owner"], "A")
+        self.assertNotIn(2, self.world.nation_data["B"].get("claims", []))
+
+        give = scripted_events.ACTIONS["Give Territory"]
+        action = {"target": "A", "message": "3", "ai_generate": True}
+        third_tile = self.world.id_to_province[3]
+        give.run(run, "A", country, None, action)
+        self.assertEqual(third_tile["owner"], "B")
+        give.run(run, "B", self.world.nation_data["B"], None, action)
+        self.assertEqual(third_tile["owner"], "A")
+        self.assertIn(3, self.world.nation_data["B"]["claims"])
 
     def test_construction_reward_uses_normal_queue_and_creates_no_refund(self):
         tile = self.world.map_data[(1, 1)]

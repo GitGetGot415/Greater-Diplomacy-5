@@ -122,6 +122,25 @@ def conquer_province(context, province, new_owner, *, refresh_visuals=True, chec
                 retire_landless_nation(context, old_owner)
 
 
+def transfer_scenario_province(context, province, recipient, *, expected_owner=None):
+    """Apply a scripted capture or an exact transfer from a named owner."""
+    if not province:
+        return "Province is unavailable."
+    settlement = expected_owner is not None
+    if settlement:
+        if queries.is_water_province(province):
+            return "Province is unavailable."
+        owner = province.get("owner")
+        if owner == recipient:
+            return "Province is already owned by this country."
+        if owner != expected_owner:
+            return "Province changed owners before completion."
+    conquer_province(context, province, recipient, apply_capture_rules=not settlement)
+    if settlement:
+        province["_turn_start_owner"] = recipient
+    return ""
+
+
 def retire_exhausted_factions(context):
     """Retire every member of a faction that no longer has any territory.
 
@@ -344,6 +363,27 @@ def add_claim(context, province, nation):
             claims.append(prov_id)
         # Force a label text realignment
         context.centers_need_update = True
+
+
+def queue_scenario_claim(world, country_id, province_id, *, require_foreign=False):
+    """Start a claim from a scenario effect and return a reason when it is skipped."""
+    province = world.id_to_province.get(province_id)
+    if province is None:
+        return "Province is unavailable."
+    if require_foreign:
+        if not province or queries.is_water_province(province) or province.get("owner") in c.UNPLAYABLE_NATIONS:
+            return "Province is unavailable."
+        if province.get("owner") == country_id:
+            return "Province is already owned by this country."
+    country = world.nation_data[country_id]
+    if province_id in country.get("claims", []):
+        return "Province is already claimed."
+    queue = country.setdefault("claim_queue", [])
+    if any(item["prov_id"] == province_id for item in queue):
+        return "Claim is already in progress."
+    queue.append({"prov_id": province_id, "turns_left": c.CLAIM_TURN_NON_CORE})
+    return ""
+
 
 def remove_claim(context, province, nation):
     world_state = world_for(context)

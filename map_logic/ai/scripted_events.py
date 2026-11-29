@@ -251,21 +251,9 @@ def _edit_color(run, nation, data, _pending, act):
         run.context.centers_need_update = True
 
 
-def queue_scripted_claim(world, country, province_id):
-    if province_id not in world.id_to_province:
-        return "Province is unavailable."
-    if province_id in country.get("claims", []):
-        return "Province is already claimed."
-    queue = country.setdefault("claim_queue", [])
-    if any(item["prov_id"] == province_id for item in queue):
-        return "Claim is already in progress."
-    queue.append({"prov_id": province_id, "turns_left": c.CLAIM_TURN_NON_CORE})
-    return ""
-
-
-def _queue_claims(run, _nation, data, _pending, act):
+def _queue_claims(run, nation, _data, _pending, act):
     for province_id in _message_province_ids(act):
-        queue_scripted_claim(run.world, data, province_id)
+        ownership.queue_scenario_claim(run.world, nation, province_id)
 
 
 def _revoke_claims(_run, _nation, data, _pending, act):
@@ -304,7 +292,7 @@ def _target_provinces(run, nation, act):
 
 def _give_territory(run, nation, _data, _pending, act):
     for target, province in _target_provinces(run, nation, act):
-        ownership.conquer_province(run.context, province, target)
+        ownership.transfer_scenario_province(run.context, province, target)
 
 
 def _spawn_unit(run, nation, _data, _pending, act):
