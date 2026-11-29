@@ -1,9 +1,12 @@
 """Scripted-event coverage for the expanded diplomacy actions."""
 
 from types import SimpleNamespace
+import json
 import unittest
 from unittest.mock import patch
 
+from data import migrations, queries
+from data.state_access import BackendState
 from tests.stub_map_screen import StubMapScreen
 from map_logic.ai import scripted_events
 from map_logic.ai.scripted_events import process_scripted_events
@@ -30,6 +33,43 @@ def division(owner):
 class ScriptedDiplomacyActionTests(unittest.TestCase):
     def setUp(self):
         self.game = StubMapScreen(["A", "B", "C", "D"], human_players=("A", "B"))
+
+    def test_research_condition_and_awards_survive_save_and_selected_history(self):
+        game = BackendState()
+        world = game.world
+        world.scenario_settings["use_scripted_events"] = True
+        world.map_data = {(0, 0): {"id": 1, "owner": "A"}}
+        country = world.nation_data.setdefault("A", {})
+        country["research"] = {"mechanics": 0}
+        country["scripted_events"] = [{
+            "conditions": [{"type": "Research Level", "chain": "AND",
+                            "rule_parameters": {"technology": "mechanics", "level": 1, "operator": ">="}}],
+            "actions": [
+                {"type": "Grant Research Level", "rule_parameters": {"technology": "mechanics", "level": 1}},
+                {"type": "Research Progress", "rule_parameters": {"technology": "industry", "level": 1, "points": 2}},
+                {"type": "Grant Research Level", "rule_parameters": {"technology": "agriculture", "level": 1}},
+            ],
+            "fire_once": True, "trigger_type": "Both",
+        }]
+        saved = json.loads(json.dumps(queries.build_save_dict(game, include_provinces=False)))
+        migrations.upgrade_save(saved, {})
+        snapshot = {"nation_data": saved["nation_data"]}
+        migrations.upgrade_history_turn(snapshot, {})
+        country["scripted_events"] = snapshot["nation_data"]["A"]["scripted_events"]
+        self.assertEqual(country["scripted_events"][0]["conditions"][0]["rule_parameters"]["level"], 1)
+        technologies = {
+            "industry": {"max_lvl": 1, "cost": 5}, "agriculture": {"max_lvl": 1, "cost": 5},
+            "mechanics": {"max_lvl": 1, "cost": 5},
+        }
+        with patch.object(queries, "get_tech_tree", return_value=technologies):
+            process_scripted_events(game)
+            self.assertEqual(country["fired_scripted_events"], [])
+            country["research"]["mechanics"] = 1
+            process_scripted_events(game)
+            process_scripted_events(game)
+        self.assertEqual(country["research_progress"], {"industry": 3})
+        self.assertEqual(country["research"]["agriculture"], 1)
+        self.assertEqual(country["fired_scripted_events"], [0])
 
     def test_guarantee_and_access_requests_are_queued_through_normal_diplomacy(self):
         self.game.world.nation_data["A"]["scripted_events"] = [
@@ -198,7 +238,10 @@ class ScriptedConditionRuleTests(unittest.TestCase):
         for name, definition in scripted_events.CONDITIONS.items():
             with self.subTest(condition=name):
                 self.assertTrue(callable(definition.evaluate))
-                self.assertIn(definition.field, {*CONDITION_FIELDS, "variable", "turn"})
+                if definition.option:
+                    self.assertEqual(definition.field, "scenario_rule")
+                else:
+                    self.assertIn(definition.field, {*CONDITION_FIELDS, "variable", "turn"})
                 if definition.help_text:
                     self.assertIn(definition.help_text, HELP_TEXT)
         for name, definition in scripted_events.ACTIONS.items():

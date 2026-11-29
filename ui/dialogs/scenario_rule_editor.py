@@ -1,0 +1,110 @@
+"""Select parameters for a scenario rule with the existing game pickers."""
+
+import data.constants as c
+from data import queries
+from map_logic import politics, scenario_options, scenario_rules
+from screens.game import research
+from ui import dialogs
+from ui.dialogs.list_select_screen import ListSelectScreen
+from ui.navigation import screen_runner
+
+
+def choose_option(parent, title, prompt, items, select, back, *, redraw):
+    picked = []
+    redraw()
+    screen = ListSelectScreen(parent, title, prompt, items, picked.append)
+
+    def closed():
+        if picked:
+            select(picked[0])
+        elif back is not None:
+            back()
+
+    screen_runner._run_pygame_sub_screen(parent, screen, on_done=closed)
+
+
+def edit_fields(map_screen, country_id, rule, entry, save, back, *, choose, redraw):
+    revised = {}
+    # Research nodes already identify both the technology and the level.
+    fields = tuple(field for field in rule.fields if field != "level" or "technology" not in rule.fields)
+
+    def edit(index):
+        if index == len(fields):
+            save(revised)
+            return
+        field = fields[index]
+        label = scenario_options.FIELD_LABELS[field]
+        initial = revised.get(field, entry.get(field))
+
+        def go_back():
+            if index:
+                edit(index - 1)
+            else:
+                back()
+
+        def accept(value):
+            if value is None:
+                go_back()
+            else:
+                revised[field] = value
+                edit(index + 1)
+
+        if field == "technology":
+            def select_node(node):
+                if node is None:
+                    go_back()
+                else:
+                    revised["technology"], revised["level"] = node
+                    edit(index + 1)
+
+            level = revised.get("level", entry.get("level"))
+            research.pick_research_node(map_screen, select_node, country_id=country_id,
+                                        initial=(initial, level) if initial is not None else None)
+        elif field == "operator":
+            operators = scenario_options.condition_operators(map_screen.world, revised.get("variable"))
+            choose(rule.label, label, operators, accept, go_back)
+        elif field == "date":
+            def accept_date(value):
+                if value is None or scenario_options.parse_date(value) is not None:
+                    accept(value)
+                else:
+                    redraw()
+                    dialogs.show_error("Invalid Date", "Use YYYY-MM-DD. In GD5 every month has 30 days.",
+                                       on_result=lambda: edit(index))
+
+            redraw()
+            dialogs.ask_string(rule.label, "Date (YYYY-MM-DD)", accept_date,
+                               initial=initial or scenario_options.date_text(map_screen.world.time_manager))
+        elif field in scenario_options.NUMBER_MINIMUMS:
+            maximum = c.POLITICS_MAX if field == "position" else None
+            redraw()
+            dialogs.ask_integer(rule.label, label, accept, initial=initial,
+                                minvalue=scenario_options.NUMBER_MINIMUMS[field], maxvalue=maximum)
+        elif field == "value":
+            redraw()
+            dialogs.ask_string(rule.label, label, accept, initial=initial if initial is not None else "")
+        else:
+            options = field_choices(map_screen.world, field)
+            if options:
+                choose(rule.label, label, options, accept, go_back)
+            else:
+                redraw()
+                dialogs.show_info(rule.label, f"No choices are available for {label.lower()}.", on_result=go_back)
+
+    edit(0)
+
+
+def field_choices(world, field):
+    if field == "country":
+        ids = sorted(queries.get_living_nations(world.map_data) & world.nation_data.keys())
+        return queries.country_picker_items(ids, world.nation_data)
+    if field == "province":
+        return [(scenario_options.province_label(world, key), key) for key, tile in sorted(world.id_to_province.items())
+                if not queries.is_water_province(tile)]
+    if field == "building":
+        return sorted(queries.get_building_library(world))
+    if field == "resource":
+        return [(resource.title(), resource) for resource in c.ECON_RESOURCE_KEYS]
+    if field == "axis":
+        return [(axis["id"].replace("_", " ").title(), axis["id"]) for axis in politics.AXES]
+    return sorted(scenario_rules.script_variable_names(world))

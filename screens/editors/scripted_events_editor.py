@@ -15,9 +15,9 @@ from ui.navigation.screen import Screen
 import data.constants as c
 from ui.background_styles import EDITOR_PANEL_STYLES
 from data import queries
-from ui.dialogs import pickers
+from ui.dialogs import pickers, scenario_rule_editor
 from map_logic.system32.time_handler import TimeHandler
-from map_logic import scenario_rules
+from map_logic import scenario_options, scenario_rules
 from map_logic.ai.scripted_events import ACTIONS, CONDITIONS, CHAIN_OPS, NUMERIC_OPS, TURN_OPS
 from map_logic.diplomacy import global_rules
 from ui.rendering.font_manager import fonts
@@ -54,6 +54,14 @@ CONDITION_FIELDS = {
     "compare_countries": (["==", "!="], "(Target Nation IDs, comma separated)"),
     "compare_tiles": (["==", "!="], "(Tile IDs, comma separated)"),
 }
+
+
+def _option_text(world, rule, parameters):
+    try:
+        scenario_options.validate_parameters(rule, parameters)
+    except ValueError:
+        return "Set Options"
+    return scenario_options.describe_parameters(world, rule, parameters)
 
 VAR_TYPES = ["int", "double", "string"]
 
@@ -574,9 +582,13 @@ class _CondRow:
         self.type = data.get("type", "Turn Number")
         self.variable = data.get("variable", "")
         self.operator = data.get("operator", "==")
+        self.parameters = data.get("rule_parameters")
         self.field = TextField(0, 0, 140, 28, str(data.get("value", "")))
 
     def to_dict(self):
+        definition = CONDITIONS.get(self.type)
+        if definition and definition.option:
+            return {"chain": self.chain, "type": self.type, "rule_parameters": self.parameters}
         return {"chain": self.chain, "type": self.type, "variable": self.variable,
                 "operator": self.operator, "value": self.field.text}
 
@@ -593,9 +605,13 @@ class _ActRow:
             queries.get_unit_library(), "Infantry Type", c.DEFAULT_EQUIPMENT_YEAR)
         self.ai_generate = bool(data.get("ai_generate", False))
         self.send_up_to = bool(data.get("send_up_to", False))
+        self.parameters = data.get("rule_parameters")
         self.field = TextField(0, 0, 220, 28, str(data.get("message", "")))
 
     def to_dict(self):
+        definition = ACTIONS.get(self.type)
+        if definition and definition.option:
+            return {"type": self.type, "rule_parameters": self.parameters}
         return {"type": self.type, "target": self.target, "unit_type": self.unit_type,
                 "message": self.field.text, "ai_generate": self.ai_generate,
                 "send_up_to": self.send_up_to}
@@ -682,10 +698,32 @@ class _EventEditScreen(_ModalScreen):
     # -- row edits ------------------------------------------------------ #
 
     def _set(self, row, attr, value):
-        if attr == "type" and value == "Variable" and row.type != value and row.operator in scenario_rules.RANGE_OPERATORS:
-            row.operator = "=="
+        if attr == "type" and row.type != value:
+            row.parameters = None
+            row.field.active = False
+            if value == "Variable" and row.operator in scenario_rules.RANGE_OPERATORS:
+                row.operator = "=="
         setattr(row, attr, value)
         self.refresh_ui()
+
+    def _option_button(self, row, rule, x, y):
+        label = _option_text(self.map_ref.world, rule, row.parameters)
+        button = self.button(x, y, 430, "light_blue", label, lambda: self._edit_option(row, rule))
+        button.fit_text = button.fit_single_line = True
+        return button
+
+    def _edit_option(self, row, rule):
+        def redraw():
+            surface = pygame.display.get_surface()
+            if surface is not None:
+                self.draw(surface)
+
+        def choose(title, prompt, items, select, back):
+            scenario_rule_editor.choose_option(self, title, prompt, items, select, back, redraw=redraw)
+
+        scenario_rule_editor.edit_fields(
+            self.map_ref, self.target, rule, row.parameters if isinstance(row.parameters, dict) else {},
+            lambda parameters: self._set(row, "parameters", parameters), redraw, choose=choose, redraw=redraw)
 
     def _move_row(self, rows, row, delta, pin_first):
         idx = rows.index(row)
@@ -741,6 +779,15 @@ class _EventEditScreen(_ModalScreen):
     # -- saving --------------------------------------------------------- #
 
     def save_event(self):
+        for rows, definitions in ((self.conds, CONDITIONS), (self.acts, ACTIONS)):
+            for row in rows:
+                definition = definitions.get(row.type)
+                if definition and definition.option:
+                    try:
+                        scenario_options.validate_parameters(definition.option, row.parameters)
+                    except ValueError as error:
+                        dialogs.show_error("Event Options", str(error))
+                        return
         new_event = {
             "conditions": [r.to_dict() for r in self.conds],
             "actions": [r.to_dict() for r in self.acts],
@@ -787,7 +834,12 @@ class _EventEditScreen(_ModalScreen):
                               lambda v: self._set(row, "type", v)))
         x += 206
 
-        is_variable = row.type in CONDITIONS and CONDITIONS[row.type].field == "variable"
+        definition = CONDITIONS.get(row.type)
+        if definition and definition.option:
+            els.append(self._option_button(row, definition.option, x, y + 2))
+            return els + self._row_controls(self.conds, row, index, y, pin_first=True)
+
+        is_variable = definition and definition.field == "variable"
         if is_variable:
             els.append(self.combo(x, y + 2, 170, row.variable or "-",
                                   scenario_rules.script_variable_names(self.map_ref.world), "Variable",
@@ -815,6 +867,9 @@ class _EventEditScreen(_ModalScreen):
                           lambda v: self._set(row, "type", v))]
         x = self.list_x + 206
         definition = ACTIONS.get(row.type)
+        if definition and definition.option:
+            els.append(self._option_button(row, definition.option, x, y + 2))
+            return els + self._row_controls(self.acts, row, index, y, pin_first=False)
         field = definition.field if definition else "message"
 
         def target_combo(options=None, title="Target"):
@@ -1054,7 +1109,10 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
         cond_strs = []
         for idx, c_dict in enumerate(evt.get("conditions", [])):
             prefix = "" if idx == 0 else f" {c_dict.get('chain', 'AND')} "
-            if c_dict.get("type") == "Turn Number":
+            definition = CONDITIONS.get(c_dict.get("type"))
+            if definition and definition.option:
+                cond_strs.append(prefix + _option_text(self.map_ref.world, definition.option, c_dict.get("rule_parameters")))
+            elif c_dict.get("type") == "Turn Number":
                 cond_strs.append(f"{prefix}Turn {c_dict.get('operator', '==')} {c_dict.get('value')}")
             elif c_dict.get("type") == "Variable":
                 cond_strs.append(f"{prefix}Var {c_dict.get('variable', '')} "
@@ -1069,7 +1127,10 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
         act_strs = []
         for a in actions:
             a_type = a.get("type")
-            if a_type == "Send Custom Message":
+            definition = ACTIONS.get(a_type)
+            if definition and definition.option:
+                act_strs.append(_option_text(self.map_ref.world, definition.option, a.get("rule_parameters")))
+            elif a_type == "Send Custom Message":
                 act_strs.append(f"MSG to '{a.get('target')}'")
             elif a_type in ACTIONS and ACTIONS[a_type].edits_identity:
                 act_strs.append(f"{a_type}: '{a.get('message')}'")

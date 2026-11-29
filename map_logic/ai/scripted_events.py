@@ -8,7 +8,7 @@ import random
 import data.constants as c
 from data import queries
 from data.state_access import world_for, session_for
-from map_logic import scenario_rules
+from map_logic import scenario_options, scenario_rules
 from map_logic.ai import ai_handler, ai_prompts
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
 from map_logic.diplomacy import diplomacy_messages, global_rules, guarantees, military_attaches, volunteers
@@ -143,6 +143,22 @@ class Condition:
     evaluate: Callable
     field: str
     help_text: str
+    option: scenario_options.Rule | None = None
+
+
+def _shared_condition(rule):
+    def evaluate(run, nation, condition):
+        parameters = condition.get("rule_parameters")
+        try:
+            scenario_options.validate_parameters(rule, parameters)
+        except ValueError:
+            return False
+        return rule.apply(run.world, nation, **parameters)
+
+    return Condition(evaluate, "scenario_rule", "", rule)
+
+
+SHARED_CONDITION_IDS = ("research_level",)
 
 
 CONDITIONS = {
@@ -183,6 +199,7 @@ CONDITIONS = {
     'Volunteer Capacity Remaining': Condition(_volunteer_capacity, 'count', 'Volunteer Capacity Remaining: Compares how many more volunteer divisions this country may currently send'),
     'True': Condition(lambda _run, _nation, _condition: True, 'none', ''),
     'False': Condition(lambda _run, _nation, _condition: False, 'none', ''),
+    **{rule.label: _shared_condition(rule) for rule in map(scenario_options.CONDITIONS.__getitem__, SHARED_CONDITION_IDS)},
 }
 
 
@@ -391,6 +408,22 @@ class Action:
     help_text: str = ""
     response: tuple | None = None
     edits_identity: bool = False
+    option: scenario_options.Rule | None = None
+
+
+def _shared_action(rule):
+    def perform(run, nation, _data, _pending, action):
+        parameters = action.get("rule_parameters")
+        try:
+            scenario_options.validate_parameters(rule, parameters)
+        except ValueError as error:
+            reason = str(error)
+        else:
+            reason = rule.apply(run.context, nation, **parameters)
+        if reason:
+            print(f"[SCRIPTED EVENT] Skipping {rule.label} for {nation}: {reason}")
+
+    return Action(perform, "scenario_rule", option=rule)
 
 
 def _for_each_target(handler):
@@ -425,6 +458,9 @@ def _edit(key, field, *, help_text=""):
     return Action(partial(_edit_field, field=key), field, help_text, edits_identity=True)
 
 
+SHARED_ACTION_IDS = ("research_progress", "research_level")
+
+
 ACTIONS = {
     'Declare War': _request("WAR_DECLARATION", help_text='Declare War: Declares war on the target'),
     'Join Faction': _request("JOIN_FACTION_REQ", help_text='Join Faction / Create Faction / Invite to Faction: Modifies faction alignments'),
@@ -456,6 +492,7 @@ ACTIONS = {
     'Edit Color': Action(_edit_color, 'color', help_text='Edit Color / Flag / Portrait: Modifies cosmetic visual aspects', edits_identity=True),
     'Edit Flag': _edit("flag_data", 'flag'),
     'Edit Portrait': _edit("portrait_data", 'portrait'),
+    **{rule.label: _shared_action(rule) for rule in map(scenario_options.REWARDS.__getitem__, SHARED_ACTION_IDS)},
 }
 
 CHAIN_OPS = ["AND", "OR", "XOR", "NOR", "NAND"]
