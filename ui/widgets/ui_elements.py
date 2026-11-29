@@ -852,8 +852,8 @@ def draw_text_input_background(surface, rect, active=False, *, style_name=None,
 
 def draw_text_box(surface, rect, text, active=False, font=None, placeholder=None,
                   pad_x=10, show_caret=True, *, bg_color=None, border_color=None,
-                  gradient_strength=None, text_color=(255, 255, 255)):
-    """Draws one single-line text entry box: fill, border, text, caret.
+                  gradient_strength=None, text_color=(255, 255, 255), wrap=False):
+    """Draw a text entry box with optional word wrapping.
 
     Nine screens carried their own copy of these four steps, between them using
     six different fills and four different borders for the same widget. The
@@ -871,25 +871,32 @@ def draw_text_box(surface, rect, text, active=False, font=None, placeholder=None
                                border_color=border_color, gradient_strength=gradient_strength)
 
     if not text and placeholder:
-        text_surf = font.render(placeholder, True, c.UI_TEXT_MUTED)
-    else:
-        text_surf = font.render(text + ("|" if active and show_caret else ""), True, text_color)
+        text, text_color = placeholder, c.UI_TEXT_MUTED
+    elif active and show_caret:
+        text += "|"
 
     old_clip = surface.get_clip()
     inner = rect.inflate(-6, -4)
     surface.set_clip(inner.clip(old_clip) if old_clip else inner)
-    # Text entry has a single append-at-the-end caret.  Once the entered value
-    # is wider than its box, shift just the focused rendering left so the
-    # caret and newly typed/pasted suffix stay visible instead of being clipped
-    # beyond the right edge.  An unfocused field continues to show its start,
-    # which keeps long saved values easy to identify at a glance.
-    text_x = _text_box_text_x(rect, inner, text_surf.get_width(), pad_x, active)
-    surface.blit(text_surf, text_surf.get_rect(midleft=(text_x, rect.centery)))
+    # Keep the caret visible while typing and show the start when unfocused.
+    if wrap:
+        inset_y = 4
+        line_height = font.get_linesize()
+        visible_lines = max(1, (rect.height - 2 * inset_y) // line_height)
+        lines = wrap_text(text, font, max(1, rect.width - 2 * pad_x))
+        lines = lines[-visible_lines:] if active else lines[:visible_lines]
+        for row, line in enumerate(lines):
+            surface.blit(font.render(line, True, text_color),
+                         (rect.x + pad_x, rect.y + inset_y + row * line_height))
+    else:
+        text_surf = font.render(text, True, text_color)
+        text_x = _text_box_text_x(rect, inner, text_surf.get_width(), pad_x, active)
+        surface.blit(text_surf, text_surf.get_rect(midleft=(text_x, rect.centery)))
     surface.set_clip(old_clip)
 
 
 class TextField:
-    """A single-line text entry box with the same duck-typed interface as Button
+    """A text entry box with optional word wrapping and the same interface as Button
     (.rect, .visible, .handle_event(event), .draw(surface)) so it can sit in a
     screen's `self.elements` list and get events/drawing for free.
 
@@ -902,7 +909,7 @@ class TextField:
     ignores input.
     """
     def __init__(self, x, y, width, height, initial_text="", numeric=False,
-                max_length=None, on_submit=None, label=None, on_change=None, pad_x=8, font_preset="normal"):
+                max_length=None, on_submit=None, label=None, on_change=None, pad_x=8, font_preset="normal", *, wrap=False):
         self.rect = pygame.Rect(x, y, width, height)
         self.text = str(initial_text)
         self.numeric = numeric
@@ -912,6 +919,7 @@ class TextField:
         self.on_change = on_change
         self.pad_x = pad_x
         self.font_preset = font_preset
+        self.wrap = wrap
         self.active = False
         self.visible = True
         self.disabled = False
@@ -964,7 +972,7 @@ class TextField:
             surface.blit(label_surf, label_surf.get_rect(midright=(self.rect.x - 10, self.rect.centery)))
 
         draw_text_box(surface, self.rect, self.text, active=self.active,
-                      font=fonts.get(self.font_preset), pad_x=self.pad_x,
+                      font=fonts.get(self.font_preset), pad_x=self.pad_x, wrap=self.wrap,
                       text_color=c.UI_TEXT_MUTED if self.disabled else (255, 255, 255))
 
 def _clipboard_text():

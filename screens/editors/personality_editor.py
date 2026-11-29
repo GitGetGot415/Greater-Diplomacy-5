@@ -10,13 +10,14 @@ German Reich an aggression of 0.51 and the USSR 0.04.
 Saving goes through ai_personality.set_authored, which stamps the traits
 `_source: "editor"` so nothing regenerates them, and they persist for free
 inside nation_data.
+The editor also stores optional LLM guidance in the same country record.
 """
 import pygame
 import data.constants as c
 from ui.background_styles import EDITOR_PANEL_STYLES
 from data import queries
 from ui.navigation.screen import EditorSliderScreen, NationListOverlayScreen
-from ui.widgets.ui_elements import Button, Slider
+from ui.widgets.ui_elements import Button, Slider, TextField
 from ui.rendering.font_manager import fonts
 from map_logic.ai import ai_personality
 
@@ -35,19 +36,48 @@ class Personality_Edit_Screen(EditorSliderScreen):
     RESET_LABEL = "Reset to Procedural"
 
     SLIDER_TOP = 90
-    ROW_STEP = 62
+    ROW_STEP = 50
+    BEHAVIOR_X = 30
+    BEHAVIOR_LABEL_TOP = 320
+    BEHAVIOR_TOP = 341
+    BEHAVIOR_HEIGHT = 83
 
     def __init__(self, map_screen, country_id):
         super().__init__(map_screen, pygame.Rect(0, 0, 520, 520))
         self.country_id = country_id
+        self._load_traits()
+        self.saved_behavior = ai_personality.llm_behavior(map_screen.world.nation_data, country_id)
+        self.behavior_field = TextField(0, 0, self.panel_rect.width - 2 * self.BEHAVIOR_X,
+                                        self.BEHAVIOR_HEIGHT, self.saved_behavior,
+                                        max_length=ai_personality.LLM_BEHAVIOR_MAX_LENGTH,
+                                        font_preset="small", wrap=True)
+        self.refresh_ui()
 
+    @property
+    def listening_for(self):
+        return self.behavior_field.active
+
+    def _load_traits(self):
         # Reading through ai_personality rather than nation_data means a nation
         # that has never been asked gets its procedural traits seeded here, so
         # the sliders open where the AI would actually have played it.
-        traits = ai_personality.get(map_screen.world.nation_data, country_id,
-                                    map_screen.world.scenario_settings)
-        self.values = {t: float(traits.get(t, 0.5)) for t in ai_personality.TRAITS}
-        self.refresh_ui()
+        world = self.map_screen.world
+        traits = ai_personality.get(world.nation_data, self.country_id, world.scenario_settings)
+        self.saved_values = {t: float(traits.get(t, 0.5)) for t in ai_personality.TRAITS}
+        self.values = self.saved_values.copy()
+
+    def refresh_ui(self):
+        super().refresh_ui()
+        p = self.panel_rect
+        self.behavior_field.rect.topleft = (p.x + self.BEHAVIOR_X, p.y + self.BEHAVIOR_TOP)
+        self.behavior_field.disabled = not queries.can_bulk_edit_map(self.map_screen)
+        self.elements.append(self.behavior_field)
+
+    def handle_back_key(self):
+        if self.behavior_field.active:
+            self.behavior_field.active = False
+        else:
+            super().handle_back_key()
 
     def _set(self, trait, value):
         self.values[trait] = value
@@ -66,17 +96,21 @@ class Personality_Edit_Screen(EditorSliderScreen):
         nation_data = self.map_screen.world.nation_data
         block = nation_data.setdefault(self.country_id, {})
         block.pop("personality", None)
-        traits = ai_personality.get(nation_data, self.country_id,
-                                    self.map_screen.world.scenario_settings)
-        self.values = {t: float(traits.get(t, 0.5)) for t in ai_personality.TRAITS}
+        self._load_traits()
         self.map_screen.show_feedback(queries.get_country_display_name(
             self.country_id, self.map_screen.world.nation_data) + " reset to procedural traits")
         self.refresh_ui()
 
     def save(self):
-        ai_personality.set_authored(self.map_screen.world.nation_data, self.country_id, self.values)
+        nation_data = self.map_screen.world.nation_data
+        behavior = ai_personality.normalize_llm_behavior(self.behavior_field.text)
+        behavior_changed = behavior != self.saved_behavior
+        if behavior_changed and queries.can_bulk_edit_map(self.map_screen):
+            ai_personality.set_llm_behavior(nation_data, self.country_id, behavior)
+        if self.values != self.saved_values or not behavior_changed:
+            ai_personality.set_authored(nation_data, self.country_id, self.values)
         self.map_screen.show_feedback("Saved personality for " + queries.get_country_display_name(
-            self.country_id, self.map_screen.world.nation_data))
+            self.country_id, nation_data))
         self.done = True
 
     def get_panel_title(self):
@@ -86,6 +120,9 @@ class Personality_Edit_Screen(EditorSliderScreen):
         super().draw_content(surface)
         p = self.panel_rect
         small = fonts.get("small")
+        label_color = c.UI_TEXT_DIM if self.behavior_field.disabled else c.UI_TEXT_BRIGHT
+        label = small.render("LLM Behavior", True, label_color)
+        surface.blit(label, (p.x + self.BEHAVIOR_X, p.y + self.BEHAVIOR_LABEL_TOP))
         note = ai_personality.describe(self.map_screen.world.nation_data, self.country_id,
                                        self.map_screen.world.scenario_settings)
         summary = small.render(f"Currently saved as: {note}", True, c.UI_TEXT_DIM)
