@@ -62,8 +62,7 @@ def process_queues(context):
             
             if item["turns_remaining"] <= 0:
                 if item.get("order_type") == "CORE":
-                    if current_owner not in province.get("cores", []):
-                        province.setdefault("cores", []).append(current_owner)
+                    ownership.add_core(context, province, current_owner, refresh_visuals=False, primary=False)
                     if current_owner == session_state.player_country:
                         context.show_feedback(f"CORED: Province {province.get('id')}")
                         

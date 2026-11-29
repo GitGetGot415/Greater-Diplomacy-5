@@ -181,6 +181,7 @@ def snapshot_history(context):
         "month": world_state.time_manager.month_index,
         "year": world_state.time_manager.year,
         "nation_data": nation_snap,
+        "script_variables": copy_history_value(world_state.script_variables),
         "tactical_player_unit_id": queries.saved_tactical_player_unit_id(context),
         "factions": copy_history_value(world_state.factions) if hasattr(world_state, "factions")
                     else faction_records.canonical_records(world_state.nation_data),
@@ -294,7 +295,7 @@ async def _resolve_turn_logic(context): # Renamed from resolve_turn
     await asyncio.sleep(0)
 
     research_processor.process_national_research(context, economies=economies)
-    focus_trees.tick(world_state)
+    focus_trees.tick(context)
     await asyncio.sleep(0)
 
     diplomacy_processor.report_release_territory_losses(context)

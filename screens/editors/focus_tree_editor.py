@@ -7,11 +7,13 @@ import pygame
 
 import data.constants as c
 from data import queries
-from map_logic import focus_trees
+from map_logic import focus_rules, focus_trees, politics
 from screens.game.focus_tree import FocusTreeScreen, GAP, NODE_STEP
 from ui import dialogs
 from ui.dialogs import pickers
 from ui.dialogs.checkbox_list_screen import CheckboxItem
+from ui.dialogs.list_select_screen import ListSelectScreen
+from ui.navigation import screen_runner
 from ui.sound_effects import play_ui_sound
 from ui.widgets.ui_elements import Button, make_info_button
 
@@ -27,7 +29,8 @@ FOCUS_TREE_HELP = (
     "2. Select Add Focus. Drag the focus into place. Select it to set its duration and rewards.\n\n"
     "3. Open Prerequisites and choose the focuses that must be complete first. "
     "Arrows point to the focus they unlock. Use Exclusive Choices for paths that cannot both be taken.\n\n"
-    "4. Select Preview to check the tree. Return to the map and save it. Enable Focus Trees in the country picker when you start the map."
+    "4. Add Start Conditions or Completion Rewards. If a reward cannot apply, the focus still completes.\n\n"
+    "5. Select Preview to check the tree. Return to the map and save it. Enable Focus Trees in the country picker when you start the map."
 )
 
 
@@ -134,6 +137,10 @@ class FocusTreeEditorScreen(FocusTreeScreen):
         for resource in c.ECON_RESOURCE_KEYS:
             amount = node.get("rewards", {}).get(resource, 0)
             rows.append((f"{resource.title()} Reward: {amount:,}", lambda key=resource: self.edit_reward(node_id, key), "blue"))
+        rows.extend((
+            (f"Start Conditions: {len(node.get('conditions', []))}", lambda: self.edit_rules(node_id, "conditions", "Start Conditions", focus_rules.CONDITIONS), "blue"),
+            (f"Completion Rewards: {len(node.get('effects', []))}", lambda: self.edit_rules(node_id, "effects", "Completion Rewards", focus_rules.REWARDS), "blue"),
+        ))
         rows.append(("Remove Focus", lambda: self.confirm_remove(node_id), "red"))
         if self.country_id is not None and self.map_screen.world.default_focus_tree:
             rows.append(("Use Default Tree", self.confirm_use_default, "red"))
@@ -204,6 +211,120 @@ class FocusTreeEditorScreen(FocusTreeScreen):
                 self._update_field(node_id, "rewards", revised)
 
         dialogs.ask_integer(label, "Amount (0 to clear)", apply, minvalue=0, initial=rewards.get(resource, 0))
+
+    def edit_rules(self, node_id, field, title, rules):
+        entries = self.tree[node_id].get(field, [])
+        world = self.map_screen.world
+        items = [("Add", None)] + [(focus_rules.describe(world, entry, rules), index) for index, entry in enumerate(entries)]
+
+        def select(index):
+            if index is None:
+                show_types()
+                return
+            show_actions(index)
+
+        def show_entries():
+            self._pick_rule_option(title, "Select an entry", items, select)
+
+        def show_types():
+            kinds = [(rule.label, kind) for kind, rule in rules.items()]
+            self._pick_rule_option(title, "Select Type", kinds,
+                                   lambda kind: self._edit_rule_fields(rules[kind], {"kind": kind}, save, show_types),
+                                   show_entries)
+
+        def show_actions(index):
+            entry = entries[index]
+            options = [("Edit", "edit"), ("Remove", "remove")]
+
+            def action(choice):
+                if choice == "edit":
+                    self._edit_rule_fields(rules[entry["kind"]], entry, lambda revised: save(revised, index),
+                                           lambda: show_actions(index))
+                else:
+                    self._update_field(node_id, field, entries[:index] + entries[index + 1:])
+
+            self._pick_rule_option(title, focus_rules.describe(world, entry, rules), options, action, show_entries)
+
+        def save(entry, index=None):
+            revised = list(entries)
+            if index is None:
+                revised.append(entry)
+            else:
+                revised[index] = entry
+            self._update_field(node_id, field, revised)
+
+        show_entries()
+
+    def _pick_rule_option(self, title, prompt, items, select, back=None):
+        picked = []
+        screen = ListSelectScreen(self, title, prompt, items, picked.append)
+
+        def closed():
+            if picked:
+                select(picked[0])
+            elif back is not None:
+                back()
+
+        screen_runner._run_pygame_sub_screen(self, screen, on_done=closed)
+
+    def _edit_rule_fields(self, rule, entry, save, back):
+        revised = {"kind": entry["kind"]}
+
+        def edit(index):
+            if index == len(rule.fields):
+                save(revised)
+                return
+            field = rule.fields[index]
+            label = focus_rules.FIELD_LABELS[field]
+            initial = revised.get(field, entry.get(field))
+
+            def go_back():
+                if index:
+                    edit(index - 1)
+                else:
+                    back()
+
+            def accept(value):
+                if value is None:
+                    go_back()
+                else:
+                    revised[field] = value
+                    edit(index + 1)
+
+            if field in focus_rules.NUMBER_MINIMUMS:
+                maximum = c.POLITICS_MAX if field == "position" else None
+                if field == "level":
+                    maximum = queries.get_tech_tree(self.map_screen)[revised["technology"]]["max_lvl"]
+                dialogs.ask_integer(rule.label, label, accept, initial=initial,
+                                    minvalue=focus_rules.NUMBER_MINIMUMS[field], maxvalue=maximum)
+            elif field == "value":
+                dialogs.ask_string(rule.label, label, accept, initial=initial if initial is not None else "")
+            else:
+                options = self._rule_choices(field)
+                if options:
+                    self._pick_rule_option(rule.label, label, options, accept, go_back)
+                else:
+                    dialogs.show_info(rule.label, f"No choices are available for {label.lower()}.", on_result=go_back)
+
+        edit(0)
+
+    def _rule_choices(self, field):
+        world = self.map_screen.world
+        if field == "country":
+            ids = sorted(queries.get_living_nations(world.map_data) & world.nation_data.keys())
+            return queries.country_picker_items(ids, world.nation_data)
+        if field == "province":
+            return [(focus_rules.province_label(world, key), key) for key, tile in sorted(world.id_to_province.items())
+                    if not queries.is_water_province(tile)]
+        if field == "technology":
+            return sorted((queries.get_tech_display_name(key, context=world), key) for key in queries.get_tech_tree(world))
+        if field == "building":
+            return sorted(queries.get_building_library(world))
+        if field == "resource":
+            return [(resource.title(), resource) for resource in c.ECON_RESOURCE_KEYS]
+        if field == "axis":
+            return [(axis["id"].replace("_", " ").title(), axis["id"]) for axis in politics.AXES]
+        return sorted(record["name"] for record in world.script_variables)
 
     def _update_field(self, node_id, field, value):
         if value is None or node_id not in self.tree or not self.can_edit_tree():

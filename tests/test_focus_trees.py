@@ -3,11 +3,13 @@
 import copy
 import json
 import unittest
+from unittest.mock import patch
 
 from data import queries
 from data.map import load_map
 from data.state_access import BackendState
-from map_logic import focus_trees
+from map_logic import focus_rules, focus_trees
+from map_logic.actions import production_actions
 from map_logic.actions.player_actions import PlayerActionError, PlayerActions
 from map_logic.system32.turn_processor import snapshot_history
 
@@ -82,28 +84,122 @@ class FocusProgressTests(unittest.TestCase):
             focus_trees.queue_focus(self.world, "A", "grants")
         focus_trees.queue_focus(self.world, "A", "survey")
         focus_trees.undo_selection(self.world, "A")
-        focus_trees.tick(self.world)
+        focus_trees.tick(self.game)
         self.assertEqual(focus_trees.progress_for(self.world, "A"), {})
         focus_trees.queue_focus(self.world, "A", "survey")
-        focus_trees.tick(self.world)
+        focus_trees.tick(self.game)
         self.assertEqual(focus_trees.progress_for(self.world, "A")["turns_remaining"], 1)
         snapshot_history(self.game)
         self.world.scenario_settings["use_focus_trees"] = False
-        focus_trees.tick(self.world)
+        focus_trees.tick(self.game)
         self.assertEqual(self.world.nation_data["A"]["materials"], 0)
         self.world.scenario_settings["use_focus_trees"] = True
-        focus_trees.tick(self.world)
-        focus_trees.tick(self.world)
+        focus_trees.tick(self.game)
+        focus_trees.tick(self.game)
         self.assertEqual(self.world.nation_data["A"]["materials"], 10)
         self.assertEqual(focus_trees.progress_for(self.world, "A")["completed"], ["survey"])
         self.assertEqual(focus_trees.progress_for(self.world, "B"), {})
         past = self.world.history["0"]["nation_data"]["A"]
         self.assertEqual(past["focus_progress"], {"active": "survey", "turns_remaining": 1})
 
+    def test_start_conditions_are_shared_by_players_host_and_ai(self):
+        self.game.session.active_players = ["B"]
+        self.tree["survey"]["conditions"] = [{"kind": "resource_reserve", "resource": "materials", "amount": 20}]
+        focus_trees.store_tree(self.world, None, self.tree)
+        with self.assertRaises(ValueError):
+            focus_trees.queue_focus(self.world, "A", "survey")
+        with self.assertRaises(PlayerActionError):
+            PlayerActions(self.game).validate_draft("A", [{"type": "focus_selection", "focus_id": "survey"}])
+        focus_trees.queue_ai_focuses(self.game)
+        self.assertEqual(focus_trees.progress_for(self.world, "A"), {})
+        self.world.nation_data["A"]["materials"] = 20
+        focus_trees.queue_ai_focuses(self.game)
+        self.assertEqual(focus_trees.progress_for(self.world, "A")["queued"], "survey")
+
+    def test_skipped_rewards_do_not_prevent_other_rewards_or_follow_ups(self):
+        country = self.world.nation_data["A"]
+        country["research"] = {"industry": 1}
+        own_tile = self.world.map_data[(1, 1)]
+        own_tile["cores"] = ["A"]
+        self.world.id_to_province = {tile["id"]: tile for tile in self.world.map_data.values()}
+        self.world.script_variables = [{"name": "settlement", "type": "int", "value": "0"}]
+        self.tree["survey"]["turns"] = 1
+        self.tree["survey"]["effects"] = [
+            {"kind": "grant_core", "province": 1},
+            {"kind": "research_level", "technology": "industry", "level": 1},
+            {"kind": "set_variable", "variable": "settlement", "value": "1"},
+        ]
+        focus_trees.store_tree(self.world, None, self.tree)
+        tree = {"industry": {"max_lvl": 1, "cost": 8}}
+        with patch.object(queries, "get_tech_tree", return_value=tree):
+            focus_trees.queue_focus(self.world, "A", "survey")
+            focus_trees.tick(self.game)
+            focus_trees.tick(self.game)
+
+        progress = focus_trees.progress_for(self.world, "A")
+        self.assertEqual(len(progress["skipped_rewards"]["survey"]), 2)
+        self.assertEqual(progress["completed"], ["survey"])
+        self.assertEqual(country["research"]["industry"], 1)
+        self.assertEqual(own_tile["cores"], ["A"])
+        self.assertEqual(country["materials"], 10)
+        self.assertEqual(self.world.script_variables[0]["value"], "1")
+        focus_trees.queue_focus(self.world, "A", "grants")
+        snapshot_history(self.game)
+        meta = {"date": {}}
+        self.assertTrue(load_map._apply_history_snapshot(meta, self.world.history, 0))
+        self.assertEqual(meta["nation_data"]["A"]["focus_progress"], progress)
+        self.assertEqual(meta["script_variables"], self.world.script_variables)
+
+    def test_research_progress_uses_normal_prerequisites_and_completion(self):
+        country = self.world.nation_data["A"]
+        country["research_queue"] = [{"tech_name": "industry", "points_remaining": 5}]
+        template = {"industry": {"max_lvl": 2, "cost": 8, "req": {"mechanics": 1}}}
+        reward = {"kind": "research_progress", "technology": "industry", "level": 1, "points": 2}
+        with patch.object(queries, "get_tech_tree", return_value=template):
+            self.assertEqual(len(list(focus_rules.apply_rewards(self.game, "A", [reward]))), 1)
+            self.assertEqual(country["research_queue"][0]["points_remaining"], 5)
+            country["research"] = {"mechanics": 1}
+            self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [reward])), [])
+            self.assertEqual(country["research_queue"][0]["points_remaining"], 3)
+            self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [reward | {"points": 10}])), [])
+            self.assertEqual(country["research"]["industry"], 1)
+            self.assertEqual(country["research_queue"], [])
+            self.assertNotIn("industry", country.get("research_progress", {}))
+
+    def test_transfer_checks_current_owner_and_claims_are_queued_once(self):
+        self.world.map_data[(1, 3)] = {"id": 3, "owner": "B"}
+        self.world.id_to_province = {tile["id"]: tile for tile in self.world.map_data.values()}
+        claim = {"kind": "queue_claim", "province": 2}
+        transfer = {"kind": "transfer_province", "province": 2, "country": "B"}
+        self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [claim])), [])
+        self.assertEqual(len(list(focus_rules.apply_rewards(self.game, "A", [claim]))), 1)
+        self.assertEqual(len(self.world.nation_data["A"]["claim_queue"]), 1)
+        tile = self.world.id_to_province[2]
+        tile["owner"] = "C"
+        self.assertEqual(len(list(focus_rules.apply_rewards(self.game, "A", [transfer]))), 1)
+        self.assertEqual(tile["owner"], "C")
+        tile["owner"] = "B"
+        self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [transfer])), [])
+        self.assertEqual(tile["owner"], "A")
+
+    def test_construction_reward_uses_normal_queue_and_creates_no_refund(self):
+        tile = self.world.map_data[(1, 1)]
+        tile["cores"] = ["A"]
+        self.world.id_to_province = {1: tile}
+        queue = {"kind": "queue_building", "province": 1, "building": "Fixture Factory"}
+        advance = {"kind": "advance_building", "province": 1, "building": "Fixture Factory", "turns": 2}
+        with patch.object(queries, "get_building_library", return_value={"Fixture Factory": {"group": "industry"}}), \
+                patch.object(queries, "get_building_required_tech", return_value=("", 0)), \
+                patch.object(queries, "get_building_cost", return_value={"time": 4, "cost_materials": 10}):
+            self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [queue, advance])), [])
+            self.assertEqual(tile["building_queue"][0]["turns_remaining"], 2)
+            production_actions.cancel_production(self.game, "A", tile, "building_queue", 0, authority="server")
+        self.assertEqual(self.world.nation_data["A"]["materials"], 0)
+
     def test_exclusive_branch_locks_when_the_other_focus_starts(self):
         self.world.nation_data["A"]["focus_progress"] = {"completed": ["survey"]}
         focus_trees.queue_focus(self.world, "A", "grants")
-        focus_trees.tick(self.world)
+        focus_trees.tick(self.game)
         with self.assertRaisesRegex(ValueError, "Excluded by Grants"):
             focus_trees.queue_focus(self.world, "A", "reserve")
 

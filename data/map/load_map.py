@@ -143,6 +143,8 @@ def _apply_history_snapshot(save_meta, history, history_turn):
         save_meta["nation_data"] = copy.deepcopy(snap["nation_data"])
     if isinstance(snap.get("provinces"), dict):
         save_meta["provinces"] = copy.deepcopy(snap["provinces"])
+    if "script_variables" in snap:
+        save_meta["script_variables"] = copy.deepcopy(snap["script_variables"])
     if "factions" in snap:
         save_meta["factions"] = copy.deepcopy(snap["factions"])
     else:
@@ -696,6 +698,8 @@ def apply_authoritative_snapshot(context, snapshot):
     world_state = world_for(context)
     if not isinstance(snapshot, dict):
         return
+    if "script_variables" in snapshot:
+        world_state.script_variables = copy.deepcopy(snapshot["script_variables"])
     context._supply_presentation = None
     context._movement_speed_presentation = {}
     context.player_supply_projection = queries.normalize_supply_projection(snapshot.get("player_supply"))

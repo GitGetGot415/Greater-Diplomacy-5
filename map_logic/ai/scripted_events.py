@@ -72,8 +72,10 @@ def _random_value(run, _nation, condition):
 
 def _variable(run, _nation, condition):
     op, value = condition.get("operator", "=="), condition.get("value", "")
-    name = condition.get("variable", "")
-    record = next((item for item in run.world.script_variables if item["name"] == name), None)
+    return compare_script_variable(script_variable(run.world, condition.get("variable", "")), op, value)
+
+
+def compare_script_variable(record, op, value):
     kind, current = (record["type"], record["value"]) if record else ("string", "0")
     if kind not in ("int", "double"):
         return {"==": str(current) == str(value), "!=": str(current) != str(value)}.get(op, False)
@@ -298,13 +300,21 @@ def _edit_color(run, nation, data, _pending, act):
         run.context.centers_need_update = True
 
 
+def queue_scripted_claim(world, country, province_id):
+    if province_id not in world.id_to_province:
+        return "Province is unavailable."
+    if province_id in country.get("claims", []):
+        return "Province is already claimed."
+    queue = country.setdefault("claim_queue", [])
+    if any(item["prov_id"] == province_id for item in queue):
+        return "Claim is already in progress."
+    queue.append({"prov_id": province_id, "turns_left": c.CLAIM_TURN_NON_CORE})
+    return ""
+
+
 def _queue_claims(run, _nation, data, _pending, act):
     for province_id in _message_province_ids(act):
-        if province_id not in run.world.id_to_province:
-            continue
-        queue = data.setdefault("claim_queue", [])
-        if not any(item["prov_id"] == province_id for item in queue) and province_id not in data.get("claims", []):
-            queue.append({"prov_id": province_id, "turns_left": c.CLAIM_TURN_NON_CORE})
+        queue_scripted_claim(run.world, data, province_id)
 
 
 def _revoke_claims(_run, _nation, data, _pending, act):
@@ -355,24 +365,37 @@ def _spawn_unit(run, nation, _data, _pending, act):
             queries.create_unit_dict(unit_type, target, library, world_for(run.context).nation_data))
 
 
-def _set_variable(run, _nation, _data, _pending, act):
-    name, op, value = act.get("target"), act.get("unit_type", "Set"), act.get("message", "0")
-    record = next((item for item in run.world.script_variables if item["name"] == name), None)
+def script_variable(world, name):
+    return next((item for item in world.script_variables if item["name"] == name), None)
+
+
+def update_script_variable(world, name, op, value):
+    """Apply the shared scenario variable operation and return its result."""
+    record = script_variable(world, name)
     if record is None:
-        return
+        return "Scenario variable is unavailable."
     if record["type"] not in ("int", "double"):
-        if op == "Set":
-            record["value"] = str(value)
-        return
-    try:
-        current = float(record["value"])
-        change = float(value)
-        math = _VARIABLE_MATH.get(op)
-        if math:
-            current = math(current, change)
-        record["value"] = str(int(current)) if record["type"] == "int" else str(current)
-    except ValueError:
-        pass
+        if op != "Set":
+            return "Text variables support Set."
+        revised = str(value)
+    else:
+        try:
+            current = float(record["value"])
+            change = float(value)
+            math = _VARIABLE_MATH.get(op)
+            if math:
+                current = math(current, change)
+            revised = str(int(current)) if record["type"] == "int" else str(current)
+        except (ValueError, OverflowError):
+            return "Invalid scenario variable value."
+    if revised == record["value"]:
+        return "Scenario variable already has this value."
+    record["value"] = revised
+    return ""
+
+
+def _set_variable(run, _nation, _data, _pending, act):
+    update_script_variable(run.world, act.get("target"), act.get("unit_type", "Set"), act.get("message", "0"))
 
 
 def _answer_request(run, nation, target, act, expected_action, verdict):

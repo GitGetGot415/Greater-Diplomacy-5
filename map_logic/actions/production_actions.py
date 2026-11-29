@@ -153,6 +153,36 @@ def submit_production(context, country_id, province, queue, intent, *, authority
     return result
 
 
+def grant_building(context, country_id, province, building):
+    """Queue an awarded building with normal eligibility and zero payment."""
+    library = queries.get_building_library(context)
+    result = prepare_production(context, country_id, province, "building_queue", {"item_name": building},
+                                building_library=library)
+    current = province.get("buildings", [])
+    if building in current:
+        raise ValueError("This building is already built.")
+    if any(order.get("group") == result.order["group"] for order in province.get("building_queue", [])):
+        raise ValueError("Construction in this group is already queued.")
+    if queries.next_building_in_group(result.order["group"], current, library) != building:
+        raise ValueError("This building is unavailable at the province's current building level.")
+    result.order["refund"] = dict.fromkeys(COST_KEYS, 0)
+    province.setdefault("building_queue", []).append(result.order)
+
+
+def advance_building(country_id, province, building, turns):
+    """Advance queued work while leaving completion to the production phase."""
+    if province.get("owner") != country_id:
+        return "Province is no longer owned by this country."
+    order = next((item for item in province.get("building_queue", [])
+                  if item.get("order_type", "BUILDING") == "BUILDING" and item.get("item_name") == building), None)
+    if order is None:
+        return "This building has no queued construction."
+    if order["turns_remaining"] <= 1:
+        return "Construction is ready for its final turn."
+    order["turns_remaining"] = max(1, order["turns_remaining"] - turns)
+    return ""
+
+
 def cancel_production(context, country_id, province, queue, index, *, authority="player",
                       recorded_refund_only=False):
     if not production_permission(context, country_id, province, authority=authority):

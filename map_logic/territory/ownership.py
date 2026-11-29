@@ -306,11 +306,14 @@ def refresh_core_tint(context, province, cores=None):
         context.active_map = context.cores_map
 
 
-def add_core(context, province, nation, *, refresh_visuals=True):
+def add_core(context, province, nation, *, refresh_visuals=True, primary=True):
     if province and nation:
         cores = province.setdefault("cores", [])
         if nation not in cores:
-            cores.insert(0, nation) # Insert at front as primary
+            if primary:
+                cores.insert(0, nation)
+            else:
+                cores.append(nation)
         
         if refresh_visuals:
             refresh_core_tint(context, province, cores)

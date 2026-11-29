@@ -4,7 +4,7 @@ import pygame
 
 import data.constants as c
 from data import queries
-from map_logic import focus_trees
+from map_logic import focus_rules, focus_trees
 from ui.dialogs import pickers
 from ui.navigation.screen import Screen
 from ui.rendering.font_manager import fonts
@@ -141,7 +141,9 @@ class FocusTreeScreen(Screen):
         self.positions = {key: node.get("position", [index % 3, index // 3])
                           for index, (key, node) in enumerate(self.tree.items())}
         self._set_board_bounds()
-        self.states = {key: focus_trees.node_status(self.tree, self.progress, key) if show_status else ("hidden", "")
+        world = self.map_screen.world
+        self.states = {key: focus_trees.node_status(self.tree, self.progress, key, world=world, country_id=self.country_id)
+                       if show_status else ("hidden", "")
                        for key in self.tree}
         if self.selected not in self.tree:
             self.selected = self.progress.get("active") or self.progress.get("queued")
@@ -204,6 +206,10 @@ class FocusTreeScreen(Screen):
             parts.append(f"Mutually exclusive: {excluded}")
         if rewards:
             parts.append(f"Reward: {rewards}")
+        world = self.map_screen.world
+        parts.extend(f"Requires: {focus_rules.describe(world, entry, focus_rules.CONDITIONS)}" for entry in node.get("conditions", []))
+        parts.extend(f"Reward: {focus_rules.describe(world, entry, focus_rules.REWARDS)}" for entry in node.get("effects", []))
+        parts.extend(f"Skipped: {message}" for message in self.progress.get("skipped_rewards", {}).get(self.selected, []))
         if reason:
             parts.append(reason)
         font = fonts.get("normal")

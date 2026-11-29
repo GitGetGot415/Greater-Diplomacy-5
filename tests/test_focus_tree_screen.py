@@ -9,11 +9,12 @@ import pygame
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeConfig, RealtimeSession
 from data.session_state import MAP_EDITOR
 from data.state_access import BackendState
-from map_logic import focus_trees
+from map_logic import focus_rules, focus_trees
 from screens.editors.focus_tree_editor import FocusTreeEditorScreen
 from screens.game import map_buttons, map_input
 from screens.game.focus_tree import NODE_STEP
 from tests import app_harness
+from ui.navigation import modal_stack
 
 
 TREE = {
@@ -160,6 +161,55 @@ class FocusTreeScreenTests(unittest.TestCase):
         with patch("screens.editors.focus_tree_editor.dialogs.show_info") as show_info:
             help_button.callback()
         show_info.assert_called_once()
+
+    def test_focus_editor_adds_a_condition_from_the_rule_picker(self):
+        game = BackendState()
+        game.session.mode = MAP_EDITOR
+        focus_trees.store_tree(game.world, None, TREE)
+        editor = FocusTreeEditorScreen()
+        editor.on_enter(SimpleNamespace(states={"MAP": game}), None)
+        with patch.object(editor, "_pick_rule_option") as pick, \
+                patch("screens.editors.focus_tree_editor.dialogs.ask_integer") as number:
+            editor.edit_rules("survey", "conditions", "Start Conditions", focus_rules.CONDITIONS)
+            pick.call_args.args[3](None)
+            pick.call_args.args[3]("resource_reserve")
+            pick.call_args.args[3]("materials")
+            number.call_args.args[2](15)
+        self.assertEqual(game.world.default_focus_tree["survey"]["conditions"],
+                         [{"kind": "resource_reserve", "resource": "materials", "amount": 15}])
+
+    def test_focus_rule_cancel_returns_one_menu_at_a_time_without_saving(self):
+        game = BackendState()
+        game.session.mode = MAP_EDITOR
+        focus_trees.store_tree(game.world, None, TREE)
+        editor = FocusTreeEditorScreen()
+        editor.on_enter(SimpleNamespace(states={"MAP": game}), None)
+
+        def select(value):
+            modal = modal_stack.active()
+            modal.screen.select(next(item for item in modal.screen.items if item[1] == value))
+            modal.update()
+
+        def cancel():
+            modal = modal_stack.active()
+            button = next(element for element in modal.screen.elements if element.text == "Cancel")
+            button.callback()
+            modal.update()
+
+        with patch.object(modal_stack, "_stack", []):
+            editor.edit_rules("survey", "conditions", "Start Conditions", focus_rules.CONDITIONS)
+            select(None)
+            select("resource_reserve")
+            select("materials")
+            cancel()
+            self.assertIn("materials", {item[1] for item in modal_stack.active().screen.items})
+            cancel()
+            self.assertIn("resource_reserve", {item[1] for item in modal_stack.active().screen.items})
+            cancel()
+            self.assertEqual([item[1] for item in modal_stack.active().screen.items], [None])
+            cancel()
+            self.assertTrue(modal_stack.is_empty())
+        self.assertNotIn("conditions", game.world.default_focus_tree["survey"])
 
     def test_realtime_host_switch_updates_the_saved_world_and_lobby_rules(self):
         game = BackendState()

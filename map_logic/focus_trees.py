@@ -6,6 +6,7 @@ from copy import deepcopy
 import data.constants as c
 from data import queries
 from data.queries.content import get_scenario_flag
+from map_logic import focus_rules
 
 
 def enabled(world):
@@ -33,7 +34,7 @@ def exclusive_nodes(tree, node_id):
     return [key for key, node in tree.items() if key in exclusions or node_id in node.get("exclusive", [])]
 
 
-def node_status(tree, progress, node_id):
+def node_status(tree, progress, node_id, *, world=None, country_id=None):
     """Return the node state and the reason a new selection is blocked."""
     node = tree[node_id]
     completed = set(progress.get("completed", []))
@@ -55,6 +56,10 @@ def node_status(tree, progress, node_id):
         return "locked", "Requires " + ", ".join(missing) + "."
     if active or queued:
         return "locked", "Only one focus can be selected at a time."
+    if country_id is not None:
+        unmet = focus_rules.first_unmet(world, country_id, node.get("conditions", []))
+        if unmet:
+            return "locked", f"Start condition unmet. {unmet}."
     return "available", ""
 
 
@@ -68,7 +73,7 @@ def validate_selection(world, country_id, node_id):
     if not isinstance(node_id, str) or node_id not in tree:
         raise ValueError("Unknown focus.")
     progress = progress_for(world, country_id)
-    status, reason = node_status(tree, progress, node_id)
+    status, reason = node_status(tree, progress, node_id, world=world, country_id=country_id)
     if status not in ("available", "queued"):
         raise ValueError(reason)
 
@@ -94,25 +99,31 @@ def queue_ai_focuses(context):
     for country_id in queries.get_active_ai_nations(context, randomize=False):
         tree = tree_for(world, country_id)
         progress = progress_for(world, country_id)
-        available = [node_id for node_id in tree if node_status(tree, progress, node_id)[0] == "available"]
+        available = [node_id for node_id in tree
+                     if node_status(tree, progress, node_id, world=world, country_id=country_id)[0] == "available"]
         if available:
             selected = min(available, key=lambda node_id: (-tree[node_id].get("priority", 0), node_id))
             queue_focus(world, country_id, selected)
 
 
-def tick(world):
+def tick(context):
     """Advance one resolved turn and award each completed focus once."""
+    world = context.world
     if not enabled(world):
         return
-    for country_id in queries.get_living_nations(world.map_data):
+    for country_id in sorted(queries.get_living_nations(world.map_data)):
         progress = progress_for(world, country_id)
         if not progress:
             continue
         tree = tree_for(world, country_id)
         queued = progress.pop("queued", None)
-        if queued in tree and node_status(tree, progress, queued)[0] == "available":
-            progress["active"] = queued
-            progress["turns_remaining"] = tree[queued]["turns"]
+        if queued in tree:
+            status, reason = node_status(tree, progress, queued, world=world, country_id=country_id)
+            if status == "available":
+                progress["active"] = queued
+                progress["turns_remaining"] = tree[queued]["turns"]
+            elif country_id == context.session.player_country:
+                context.show_feedback(f"{tree[queued]['name']}: {reason}")
         active = progress.get("active")
         if not active:
             continue
@@ -129,6 +140,11 @@ def tick(world):
         country = world.nation_data[country_id]
         for resource, amount in tree[active].get("rewards", {}).items():
             country[resource] = country.get(resource, 0) + amount
+        skipped = list(focus_rules.apply_rewards(context, country_id, tree[active].get("effects", [])))
+        if skipped:
+            progress.setdefault("skipped_rewards", {})[active] = skipped
+            if country_id == context.session.player_country:
+                context.show_feedback(f"{tree[active]['name']} completed. Rewards skipped: {len(skipped)}.")
 
 
 def validate_tree(tree):
@@ -151,6 +167,11 @@ def validate_tree(tree):
                 or any(resource not in c.ECON_RESOURCE_KEYS or type(amount) is not int or amount <= 0
                        for resource, amount in rewards.items())):
             raise ValueError(f"{node['name']} has an invalid resource reward.")
+        try:
+            focus_rules.validate_entries(node.get("conditions", []), focus_rules.CONDITIONS)
+            focus_rules.validate_entries(node.get("effects", []), focus_rules.REWARDS)
+        except ValueError as error:
+            raise ValueError(f"{node['name']}: {error}") from error
         for field, links in (("prerequisites", prerequisites), ("exclusive", exclusive)):
             targets = node.get(field, [])
             if (not isinstance(targets, list)
@@ -213,4 +234,8 @@ def restore_trees(world, save_data):
                 or ("active" in progress and (type(progress.get("turns_remaining")) is not int
                                               or progress["turns_remaining"] < 1 or progress["active"] in completed))):
             raise ValueError(f"{country_id}: Invalid focus progress.")
+        skipped = progress.get("skipped_rewards", {})
+        if (not isinstance(skipped, dict) or any(node_id not in completed or not isinstance(notes, list)
+                or any(not isinstance(note, str) for note in notes) for node_id, notes in skipped.items())):
+            raise ValueError(f"{country_id}: Invalid skipped focus rewards.")
     world.default_focus_tree = deepcopy(default)
