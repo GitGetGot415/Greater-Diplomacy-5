@@ -11,10 +11,17 @@ edits must be authored (so nothing regenerates them), must actually change what
 the AI decides, and must survive a save/load round trip.
 """
 
+import json
 import unittest
+from unittest.mock import Mock
 
+import pygame
 
+from data import queries
+from data.session_state import MAP_EDITOR, REALTIME, TOURNAMENT
 from map_logic.ai import ai_personality
+from screens.editors.personality_editor import Personality_Edit_Screen
+from tests.stub_map_screen import map_double
 
 
 class AuthoredTraitTests(unittest.TestCase):
@@ -103,6 +110,92 @@ class EditedTraitsChangeBehaviourTests(unittest.TestCase):
 
         self.assertGreater(desire(1.0), desire(0.0),
                            "a belligerent nation must want war more than a peaceable one")
+
+
+class LLMBehaviorEditorTests(unittest.TestCase):
+    country = "Avaria"
+
+    def setUp(self):
+        pygame.display.init()
+        pygame.font.init()
+        self.map = map_double(mode=MAP_EDITOR, nation_data={self.country: {}}, show_feedback=Mock())
+
+    @staticmethod
+    def click(screen, element):
+        screen.handle_events([
+            pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=element.rect.center),
+            pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=element.rect.center),
+        ])
+
+    def test_text_only_save_survives_reopening_without_pinning_procedural_traits(self):
+        screen = Personality_Edit_Screen(self.map, self.country)
+        self.assertEqual(screen.behavior_field.text, "")
+        self.click(screen, screen.behavior_field)
+        self.assertTrue(screen.text_input_active)
+        screen.handle_events([
+            pygame.event.Event(pygame.KEYDOWN, key=ord(char), unicode=char, mod=0)
+            for char in "Speak in binary."
+        ])
+        screen.handle_back_key()
+        self.assertFalse(screen.text_input_active)
+        self.assertFalse(screen.done)
+        save_button = next(item for item in screen.elements if getattr(item, "callback", None) == screen.save)
+        self.click(screen, save_button)
+        self.assertTrue(screen.done)
+
+        saved = json.loads(json.dumps(queries.build_save_dict(self.map, include_provinces=False)))
+        self.map.world.nation_data = saved["nation_data"]
+        reopened = Personality_Edit_Screen(self.map, self.country)
+        self.assertEqual(reopened.behavior_field.text, "Speak in binary.")
+        self.assertEqual(self.map.world.nation_data[self.country]["personality"]["_source"], "procedural")
+
+    def test_reset_keeps_behavior_and_clearing_it_takes_effect_on_save(self):
+        country_data = self.map.world.nation_data
+        ai_personality.set_authored(country_data, self.country, dict.fromkeys(ai_personality.TRAITS, 0.5))
+        ai_personality.set_llm_behavior(country_data, self.country, "Speak in rhyme.")
+        screen = Personality_Edit_Screen(self.map, self.country)
+        screen.reset()
+        self.assertEqual(screen.behavior_field.text, "Speak in rhyme.")
+        self.assertEqual(country_data[self.country]["personality"]["_source"], "procedural")
+        screen.behavior_field.text = "  "
+        screen.save()
+        self.assertNotIn(ai_personality.LLM_BEHAVIOR_FIELD, country_data[self.country])
+
+    def test_scroll_and_drag_select_in_the_editor_then_save_the_replacement(self):
+        text = "Be calm. " + "Wide words. " * 30
+        ai_personality.set_llm_behavior(self.map.world.nation_data, self.country, text)
+        screen = Personality_Edit_Screen(self.map, self.country)
+        field = screen.behavior_field
+        font, view, line_height, _ = field._wrapped_layout()
+        y = view.top + line_height // 2
+        start = (view.left + font.size("Be ")[0], y)
+        end = (view.left + font.size("Be calm")[0], y)
+
+        screen.handle_events([pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=-1, pos=start)])
+        self.assertLess(field._text_scroll.value, 0)
+        screen.handle_events([pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=1, pos=start)])
+        self.assertEqual(field._text_scroll.value, 0)
+        screen.handle_events([
+            pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=start),
+            pygame.event.Event(pygame.MOUSEMOTION, pos=end, rel=(end[0] - start[0], 0), buttons=(1, 0, 0)),
+            pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=end),
+            *(pygame.event.Event(pygame.KEYDOWN, key=ord(char), unicode=char, mod=0) for char in "bold"),
+        ])
+
+        save_button = next(item for item in screen.elements if getattr(item, "callback", None) == screen.save)
+        self.click(screen, save_button)
+        saved = ai_personality.llm_behavior(self.map.world.nation_data, self.country)
+        self.assertEqual(saved, text.strip().replace("Be calm.", "Be bold."))
+
+    def test_non_editor_sessions_cannot_write_behavior(self):
+        for mode in (REALTIME, TOURNAMENT):
+            with self.subTest(mode=mode):
+                self.map.session.mode = mode
+                screen = Personality_Edit_Screen(self.map, self.country)
+                self.assertTrue(screen.behavior_field.disabled)
+                screen.behavior_field.text = "A player tries to set model guidance."
+                screen.save()
+                self.assertEqual(ai_personality.llm_behavior(self.map.world.nation_data, self.country), "")
 
 
 if __name__ == "__main__":

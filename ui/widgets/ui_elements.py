@@ -1,5 +1,6 @@
 import subprocess
 import sys
+from bisect import bisect_right
 from functools import lru_cache
 
 import pygame
@@ -15,7 +16,7 @@ from ui.background_styles import SLIDER_STYLES, TEXT_INPUT_STYLES
 from ui import mobile_keyboard, sound_effects
 from ui.rendering.font_manager import fonts
 from ui.rendering import symbol_loader
-from ui.widgets.text_utils import wrap_text
+from ui.widgets.text_utils import wrap_paragraph_spans, wrap_text
 
 BACK_BTN_MAP_CENTER = (50, c.TOP_BAR_UI_CENTER_Y)
 ICON_SPEED = "Lightning"
@@ -852,8 +853,8 @@ def draw_text_input_background(surface, rect, active=False, *, style_name=None,
 
 def draw_text_box(surface, rect, text, active=False, font=None, placeholder=None,
                   pad_x=10, show_caret=True, *, bg_color=None, border_color=None,
-                  gradient_strength=None, text_color=(255, 255, 255)):
-    """Draws one single-line text entry box: fill, border, text, caret.
+                  gradient_strength=None, text_color=(255, 255, 255), wrap=False):
+    """Draw a text entry box with optional word wrapping.
 
     Nine screens carried their own copy of these four steps, between them using
     six different fills and four different borders for the same widget. The
@@ -871,25 +872,32 @@ def draw_text_box(surface, rect, text, active=False, font=None, placeholder=None
                                border_color=border_color, gradient_strength=gradient_strength)
 
     if not text and placeholder:
-        text_surf = font.render(placeholder, True, c.UI_TEXT_MUTED)
-    else:
-        text_surf = font.render(text + ("|" if active and show_caret else ""), True, text_color)
+        text, text_color = placeholder, c.UI_TEXT_MUTED
+    elif active and show_caret:
+        text += "|"
 
     old_clip = surface.get_clip()
     inner = rect.inflate(-6, -4)
     surface.set_clip(inner.clip(old_clip) if old_clip else inner)
-    # Text entry has a single append-at-the-end caret.  Once the entered value
-    # is wider than its box, shift just the focused rendering left so the
-    # caret and newly typed/pasted suffix stay visible instead of being clipped
-    # beyond the right edge.  An unfocused field continues to show its start,
-    # which keeps long saved values easy to identify at a glance.
-    text_x = _text_box_text_x(rect, inner, text_surf.get_width(), pad_x, active)
-    surface.blit(text_surf, text_surf.get_rect(midleft=(text_x, rect.centery)))
+    # Keep the caret visible while typing and show the start when unfocused.
+    if wrap:
+        inset_y = 4
+        line_height = font.get_linesize()
+        visible_lines = max(1, (rect.height - 2 * inset_y) // line_height)
+        lines = wrap_text(text, font, max(1, rect.width - 2 * pad_x))
+        lines = lines[-visible_lines:] if active else lines[:visible_lines]
+        for row, line in enumerate(lines):
+            surface.blit(font.render(line, True, text_color),
+                         (rect.x + pad_x, rect.y + inset_y + row * line_height))
+    else:
+        text_surf = font.render(text, True, text_color)
+        text_x = _text_box_text_x(rect, inner, text_surf.get_width(), pad_x, active)
+        surface.blit(text_surf, text_surf.get_rect(midleft=(text_x, rect.centery)))
     surface.set_clip(old_clip)
 
 
 class TextField:
-    """A single-line text entry box with the same duck-typed interface as Button
+    """A text entry box with optional word wrapping and the same interface as Button
     (.rect, .visible, .handle_event(event), .draw(surface)) so it can sit in a
     screen's `self.elements` list and get events/drawing for free.
 
@@ -899,10 +907,14 @@ class TextField:
     behaviour between fields should defocus other fields themselves on click.
     on_change receives the new text after each edit, for a screen that applies
     the value while the player types. A disabled field shows muted text and
-    ignores input.
+    ignores edits. Wrapped fields also support caret placement, selection, and
+    vertical scrolling.
     """
+    WRAP_INSET_Y = 4
+    WRAP_SCROLLBAR_WIDTH = 15
+
     def __init__(self, x, y, width, height, initial_text="", numeric=False,
-                max_length=None, on_submit=None, label=None, on_change=None, pad_x=8, font_preset="normal"):
+                max_length=None, on_submit=None, label=None, on_change=None, pad_x=8, font_preset="normal", *, wrap=False):
         self.rect = pygame.Rect(x, y, width, height)
         self.text = str(initial_text)
         self.numeric = numeric
@@ -912,10 +924,20 @@ class TextField:
         self.on_change = on_change
         self.pad_x = pad_x
         self.font_preset = font_preset
+        self.wrap = wrap
         self.active = False
         self.visible = True
         self.disabled = False
         self.click_guard = None
+        if wrap:
+            # ScrollState's scrollbar renderer imports this widget module.
+            from ui.widgets.scroll_state import ScrollState
+
+            self._text_scroll = ScrollState()
+            self._line_cache = None
+            self._caret = self._anchor = len(self.text)
+            self._caret_row = None
+            self._selecting = False
 
     def _valid_char(self, ch):
         if self.numeric:
@@ -928,6 +950,15 @@ class TextField:
 
         if event.type == mobile_keyboard.KEYBOARD_DISMISSED:
             self.active = False
+            self.cancel_pointer_input()
+            return
+
+        if event.type == pygame.WINDOWFOCUSLOST:
+            self.cancel_pointer_input()
+            return
+
+        if self.wrap and event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP, pygame.MOUSEMOTION, pygame.MOUSEWHEEL):
+            self._handle_wrapped_pointer(event)
             return
 
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -938,21 +969,182 @@ class TextField:
                 self.active = False
             return
 
-        if not self.active or event.type != pygame.KEYDOWN:
+        if self.disabled or not self.active or event.type != pygame.KEYDOWN:
             return
 
-        text, status = process_text_input(event, self.text, max_length=self.max_length,
-                                          validation_func=self._valid_char)
-        if text != self.text:
-            self.text = text
-            if self.on_change:
-                self.on_change(text)
+        if self.wrap:
+            status = self._edit_wrapped_text(event)
+        else:
+            text, status = process_text_input(event, self.text, max_length=self.max_length,
+                                              validation_func=self._valid_char)
+            self._set_text(text)
         if status == "SUBMIT":
             self.active = False
             if self.on_submit:
                 self.on_submit()
         elif status == "CANCEL":
             self.active = False
+
+    def _set_text(self, text):
+        if text != self.text:
+            self.text = text
+            if self.on_change:
+                self.on_change(text)
+
+    def cancel_pointer_input(self):
+        if self.wrap:
+            self._selecting = False
+            self._text_scroll.cancel()
+
+    def _wrapped_layout(self):
+        font = fonts.get(self.font_preset)
+        view = self.rect.inflate(-2 * self.pad_x, -2 * self.WRAP_INSET_Y)
+        view.width = max(1, view.width - self.WRAP_SCROLLBAR_WIDTH)
+        line_height = font.get_linesize()
+        cache_key = (self.text, font, view.width)
+        if self._line_cache is None or self._line_cache[0] != cache_key:
+            self._line_cache = cache_key, wrap_paragraph_spans(self.text, font, view.width)
+        lines = self._line_cache[1]
+        self._text_scroll.limit = min(0, view.height - len(lines) * line_height)
+        self._text_scroll.scroll_by(0)
+        if not self._text_scroll.limit:
+            self._text_scroll.track = self._text_scroll.handle = None
+            self._text_scroll.cancel()
+        self._caret = min(self._caret, len(self.text))
+        self._anchor = min(self._anchor, len(self.text))
+        return font, view, line_height, lines
+
+    def _wrapped_index(self, font, line, x):
+        start, end = line
+        width_at = lambda index: font.size(self.text[start:index])[0]
+        right = min(end, start + bisect_right(range(start, end + 1), x, key=width_at))
+        left = max(start, right - 1)
+        return min((left, right), key=lambda index: abs(x - width_at(index)))
+
+    def _wrapped_row(self, lines):
+        if self._caret_row is not None and self._caret_row < len(lines):
+            start, end = lines[self._caret_row]
+            if start <= self._caret <= end:
+                return self._caret_row
+        return bisect_right(lines, self._caret, key=lambda line: line[0]) - 1
+
+    def _place_caret(self, index, row=None, *, extend=False):
+        self._caret, self._caret_row = index, row
+        if not extend:
+            self._anchor = index
+
+    def _handle_wrapped_pointer(self, event):
+        scroll = self._text_scroll
+        if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            self.cancel_pointer_input()
+            return
+        if event.type == pygame.MOUSEWHEEL:
+            if self.rect.collidepoint(getattr(event, "pos", None) or pygame.mouse.get_pos()):
+                _, _, line_height, _ = self._wrapped_layout()
+                scroll.scroll_by(event.y * line_height)
+            return
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            self.cancel_pointer_input()
+            font, view, line_height, lines = self._wrapped_layout()
+            if scroll.press_scrollbar(event.pos):
+                return
+            self.active = (not self.disabled and self.rect.collidepoint(event.pos)
+                           and (self.click_guard is None or self.click_guard()))
+            if not self.active:
+                return
+            self._selecting = True
+            extend = bool(pygame.key.get_mods() & pygame.KMOD_SHIFT)
+        elif event.type == pygame.MOUSEMOTION:
+            if scroll.bar_drag:
+                scroll.snap(event.pos)
+                return
+            if not self.active or not self._selecting or self.disabled:
+                return
+            extend = True
+            font, view, line_height, lines = self._wrapped_layout()
+        else:
+            return
+
+        x, y = event.pos
+        if event.type == pygame.MOUSEMOTION and not view.top <= y < view.bottom:
+            scroll.scroll_by(line_height if y < view.top else -line_height)
+            y = max(view.top, min(view.bottom - 1, y))
+        row = (y - view.y - round(scroll.value)) // line_height
+        row = min(len(lines) - 1, max(0, row))
+        self._place_caret(self._wrapped_index(font, lines[row], x - view.x), row, extend=extend)
+
+    def _edit_wrapped_text(self, event):
+        font, view, line_height, lines = self._wrapped_layout()
+        key = event.key
+        mods = getattr(event, "mod", 0)
+        extend = bool(mods & pygame.KMOD_SHIFT)
+        shortcut = bool(mods & (pygame.KMOD_CTRL | pygame.KMOD_GUI))
+        start, end = sorted((self._caret, self._anchor))
+        row = self._wrapped_row(lines)
+        if shortcut and key == pygame.K_a:
+            self._anchor = 0
+            self._place_caret(len(self.text), extend=True)
+        elif key in (pygame.K_LEFT, pygame.K_RIGHT):
+            step = -1 if key == pygame.K_LEFT else 1
+            index = max(0, min(len(self.text), self._caret + step))
+            if not extend and start != end:
+                index = start if step < 0 else end
+            self._place_caret(index, extend=extend)
+        elif key in (pygame.K_UP, pygame.K_DOWN):
+            x = font.size(self.text[lines[row][0]:self._caret])[0]
+            target_row = max(0, min(len(lines) - 1, row + (-1 if key == pygame.K_UP else 1)))
+            self._place_caret(self._wrapped_index(font, lines[target_row], x), target_row, extend=extend)
+        elif key in (pygame.K_HOME, pygame.K_END):
+            if shortcut:
+                row = 0 if key == pygame.K_HOME else len(lines) - 1
+            self._place_caret(lines[row][int(key == pygame.K_END)], row, extend=extend)
+        else:
+            if shortcut and key in (pygame.K_c, pygame.K_x):
+                if start == end or not _copy_to_clipboard(self.text[start:end]) or key == pygame.K_c:
+                    return "TYPING"
+                inserted = ""
+            elif key in (pygame.K_BACKSPACE, pygame.K_DELETE):
+                if start == end:
+                    if key == pygame.K_BACKSPACE:
+                        start = max(0, start - 1)
+                    else:
+                        end = min(len(self.text), end + 1)
+                inserted = ""
+            else:
+                capacity = None if self.max_length is None else max(0, self.max_length - len(self.text) + end - start)
+                inserted, status = process_text_input(event, "", max_length=capacity, validation_func=self._valid_char)
+                if not inserted:
+                    return status
+            self._set_text(self.text[:start] + inserted + self.text[end:])
+            self._place_caret(start + len(inserted))
+            _, view, line_height, lines = self._wrapped_layout()
+        self._text_scroll.ensure_row_visible(self._wrapped_row(lines), line_height, view.height)
+        return "TYPING"
+
+    def _draw_wrapped_text(self, surface, text_color):
+        draw_text_input_background(surface, self.rect, self.active)
+        font, view, line_height, lines = self._wrapped_layout()
+        scroll = self._text_scroll
+        old_clip = surface.get_clip()
+        surface.set_clip(view.clip(old_clip))
+        selection_start, selection_end = sorted((self._caret, self._anchor))
+        caret_row = self._wrapped_row(lines)
+        for row, (start, end) in enumerate(lines):
+            y = view.y + row * line_height + round(scroll.value)
+            if y + line_height <= view.top or y >= view.bottom:
+                continue
+            if self.active and selection_start < end and selection_end > start and selection_start != selection_end:
+                left = font.size(self.text[start:max(start, selection_start)])[0]
+                right = font.size(self.text[start:min(end, selection_end)])[0]
+                surface.fill(c.UI_ACCENT_BLUE, (view.x + left, y, right - left, line_height))
+            surface.blit(font.render(self.text[start:end], True, text_color), (view.x, y))
+            if self.active and row == caret_row:
+                x = min(view.right - 1, view.x + font.size(self.text[start:self._caret])[0])
+                pygame.draw.line(surface, text_color, (x, y), (x, y + font.get_height() - 1))
+        surface.set_clip(old_clip)
+        if scroll.limit:
+            scroll.draw_scrollbar(surface, self.rect.right - self.WRAP_SCROLLBAR_WIDTH - self.WRAP_INSET_Y,
+                                  view.y, view.height, self.WRAP_SCROLLBAR_WIDTH)
 
     def draw(self, surface):
         if not self.visible:
@@ -963,9 +1155,21 @@ class TextField:
             label_surf = label_font.render(self.label, True, c.UI_TEXT_BRIGHT)
             surface.blit(label_surf, label_surf.get_rect(midright=(self.rect.x - 10, self.rect.centery)))
 
-        draw_text_box(surface, self.rect, self.text, active=self.active,
-                      font=fonts.get(self.font_preset), pad_x=self.pad_x,
-                      text_color=c.UI_TEXT_MUTED if self.disabled else (255, 255, 255))
+        text_color = c.UI_TEXT_MUTED if self.disabled else (255, 255, 255)
+        if self.wrap:
+            self._draw_wrapped_text(surface, text_color)
+        else:
+            draw_text_box(surface, self.rect, self.text, active=self.active,
+                          font=fonts.get(self.font_preset), pad_x=self.pad_x, text_color=text_color)
+
+def _copy_to_clipboard(text):
+    try:
+        pygame.scrap.put_text(text)
+    except (AttributeError, pygame.error):
+        # Clipboard access is optional on SDL targets without pygame.scrap.
+        return False
+    return True
+
 
 def _clipboard_text():
     """Returns OS clipboard text, or an empty string when it is unavailable."""
@@ -976,6 +1180,10 @@ def _clipboard_text():
         return str(value).replace("\x00", "")
 
     try:
+        if hasattr(pygame.scrap, "get_text"):
+            clip_text = pygame.scrap.get_text()
+            if clip_text:
+                return as_text(clip_text)
         if not pygame.scrap.get_init():
             pygame.scrap.init()
         clip_bytes = pygame.scrap.get(pygame.SCRAP_TEXT)

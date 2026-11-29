@@ -178,11 +178,16 @@ def shown_letters(nation_data, nation, mail, alive):
     return texts
 
 
-SYSTEM_PROMPT = (
+_LETTER_INTRO = (
     "This is your desk as the head of your government: your private notebook and your "
-    "diplomatic mail. Letters are the only way you speak to other governments. Write them "
-    "the way statesmen write private letters to each other: specific, in your own voice, "
-    "about real events and real interests. You can give your honest or calculated opinion "
+    "diplomatic mail. Letters are the only way you speak to other governments. "
+)
+_DEFAULT_LETTER_STYLE = (
+    "Write them the way statesmen write private letters to each other: specific, in your own voice, "
+    "about real events and real interests. "
+)
+_LETTER_TASK = (
+    "You can give your honest or calculated opinion "
     "of other countries, share or ask for information, sound out an alliance or a trade, "
     "coordinate a war, warn, flatter, threaten, or turn someone down. Do not restate "
     "figures from your briefing, do not write form letters, and do not write at all when "
@@ -203,15 +208,21 @@ SYSTEM_PROMPT = (
     "think of the countries that matter to you, in words and never as the opinion scores from "
     "your briefing, what you want, what you have promised and been "
     "promised, and what you are waiting to hear. Nobody else ever reads it.\n"
+)
+_LETTER_VOICE = (
     "VOICE: write each letter as your own government, in the first person plural -- 'we', "
     "'our', 'us'. Never refer to your own country by name or in the third person. Do not "
     "open with a greeting or close with a signature: each letter already names its sender "
-    "and recipient. Write in your own words; never repeat a letter you have read.\n"
+    "and recipient. "
+)
+_LETTER_REPLY = (
+    "Write in your own words; never repeat a letter you have read.\n"
     + ai_prompts.CONDUCT_RULE +
     "Reply ONLY with a valid JSON object of this shape:\n"
     '{"letters": [{"to": "Country", "text": "the letter"}], '
     '"opinions": {"Country": 0}, "notebook": "your notebook"}'
 )
+SYSTEM_PROMPT = _LETTER_INTRO + _DEFAULT_LETTER_STYLE + _LETTER_TASK + _LETTER_VOICE + _LETTER_REPLY
 
 
 def build_prompt(world_state, nation, unread, readers, alive, current_date, world=None):
@@ -254,7 +265,10 @@ def build_prompt(world_state, nation, unread, readers, alive, current_date, worl
     lines.append(", ".join(label(r) for r in readers if r != nation) or "Nobody.")
     # Not "Sit down and write.", which read as an order to write something.
     lines.append("\nWrite only the letters worth sending; an empty list of letters is fine.")
-    return SYSTEM_PROMPT, "\n".join(lines)
+    system = SYSTEM_PROMPT
+    if ai_personality.llm_behavior(nation_data, nation):
+        system = _LETTER_INTRO + _LETTER_TASK + ai_prompts.voice_rule(True) + _LETTER_REPLY
+    return system, "\n".join(lines)
 
 
 def reply_schema(recipients, authors):
@@ -308,10 +322,8 @@ def parse_reply(reply, nation, readers, authors, nation_data, shown=()):
 
     Anything the model made up is dropped one item at a time: a recipient who
     is not listed, a second letter to the same country, an opinion about a
-    country whose letter it never saw, a letter that talks about its own
-    sender in the third person (see ai_prompts.reads_as_third_person) or names
-    its own recipient (ai_prompts.names_recipient), a
-    letter with placeholder or menu text (ai_prompts.reads_as_template), and a
+    country whose letter it never saw, a letter that breaks the applicable
+    voice rules, a letter with placeholder or menu text, and a
     letter that repeats a long sentence of a letter in `shown`, the letters the
     prompt showed (ai_prompts.repeats_shown).
     """

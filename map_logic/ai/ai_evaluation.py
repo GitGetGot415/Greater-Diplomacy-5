@@ -15,7 +15,7 @@ import re
 
 import data.constants as c
 from map_logic.ai import ai_tuning
-from map_logic.ai import ai_opinion, ai_settings, ai_world
+from map_logic.ai import ai_opinion, ai_personality, ai_settings, ai_world
 from data import queries
 from map_logic.ai import ai_prompts
 from map_logic.diplomacy import diplomacy_messages
@@ -262,12 +262,16 @@ def get_world_context(nation_data, active_nations, ai_nation, target_nation=None
         if thread:
             target_context_str = "\n".join(thread) + "\n"
 
-    return ai_prompts.build_world_context(
+    context = ai_prompts.build_world_context(
         current_date, ai_nation, ', '.join(sorted(active_nations)),
         manpower, materials, politics_str, events_str, target_context_str, target_nation,
         relations_str, _standing(nation_data, active_nations, ai_nation, world, current_date),
         _target_label(nation_data, active_nations, ai_nation, target_nation) if target_nation else ""
     )
+    behavior = ai_personality.llm_behavior(nation_data, ai_nation)
+    if behavior:
+        context += f"\n\nScenario author's LLM Behavior for your country:\n{behavior}"
+    return context
 
 
 #: How many of the latest messages with the other country a reply's prompt shows.
@@ -691,6 +695,7 @@ def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai_natio
 
     context = get_world_context(nation_data, active_nations, ai_nation, sender_nation,
                                 current_date, world=world)
+    custom_voice = bool(ai_personality.llm_behavior(nation_data, ai_nation))
 
     # A marginal judgement is exactly where a leader's own view should be allowed
     # to differ from the staff's. A hard rule -- an integrated puppet cannot
@@ -700,14 +705,14 @@ def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai_natio
     # --- Split logic between Proposals and Unilateral Declarations ---
     if action_type in UNILATERAL_ACTIONS:
         action_context = ai_prompts.get_unilateral_receive_context(action_type, sender_nation, custom_msg)
-        system_prompt = ai_prompts.get_unilateral_system_prompt(action_context)
+        system_prompt = ai_prompts.get_unilateral_system_prompt(action_context, custom_voice=custom_voice)
         user_prompt = f"{context}\n{action_context} Provide your reaction."
         allow_override = False
     else:
         action_context = ai_prompts.get_bilateral_receive_context(
             action_type, sender_nation, custom_msg, note)
         system_prompt = ai_prompts.get_bilateral_system_prompt(
-            accepted, allow_override, verdict.reason, verdict.confidence)
+            accepted, allow_override, verdict.reason, verdict.confidence, custom_voice=custom_voice)
         user_prompt = f"{context}\n{action_context} Provide your response."
 
     reply = ai_handler._run_provider(mode, system_prompt, user_prompt, turn_id,
@@ -748,7 +753,8 @@ def process_custom_message(nation_data, active_nations, ai_nation, sender_nation
 
     context = get_world_context(nation_data, active_nations, ai_nation, sender_nation,
                                 current_date, world=world)
-    system_prompt = ai_prompts.get_custom_message_system_prompt()
+    system_prompt = ai_prompts.get_custom_message_system_prompt(
+        custom_voice=bool(ai_personality.llm_behavior(nation_data, ai_nation)))
     user_prompt = f"{context}\nMessage from {sender_nation}: '{message_content}'"
 
     result = ai_handler._run_provider(mode, system_prompt, user_prompt, turn_id, None, raw=True,
@@ -781,7 +787,9 @@ def generate_proactive_text(nation_data, active_nations, ai_nation, target_natio
 
     context = get_world_context(nation_data, active_nations, ai_nation, target_nation,
                                 current_date)
-    system_prompt = ai_prompts.get_proactive_system_prompt(ai_nation, target_nation, action_context)
+    system_prompt = ai_prompts.get_proactive_system_prompt(
+        ai_nation, target_nation, action_context,
+        custom_voice=bool(ai_personality.llm_behavior(nation_data, ai_nation)))
     user_prompt = f"{context}\nWrite the message."
 
     # This used to be its own copy of ai_handler's provider ladder, built its

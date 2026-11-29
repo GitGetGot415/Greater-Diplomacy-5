@@ -22,6 +22,7 @@ from data.map.map_cache import remove_optional_layer_files
 from data.platform import sync_persisted_dir
 
 from map_logic.actions.player_actions import collect_map_commands, PlayerActions
+from map_logic.ai.ai_personality import LLM_BEHAVIOR_FIELD, normalize_llm_behavior
 
 
 TOURNAMENT_GZIP_LEVEL = 6
@@ -226,13 +227,16 @@ def export_tournament(context, file_path, master_key, keys_dict):
     save_dict = queries.build_save_dict(context)
     # The main snapshot is shared with all player keys. Deliver private
     # choices and progress to the host and their respective owners separately.
-    peace_choices, focus_progress = {}, {}
+    peace_choices, focus_progress, llm_behavior = {}, {}, {}
     for cid, country in save_dict["nation_data"].items():
-        if country.get("peace_choices") or country.get("focus_progress"):
+        if country.get("peace_choices") or country.get("focus_progress") or LLM_BEHAVIOR_FIELD in country:
             public = dict(country)
             for field, private in (("peace_choices", peace_choices), ("focus_progress", focus_progress)):
                 if public.get(field):
                     private[cid] = public.pop(field)
+            text = normalize_llm_behavior(public.pop(LLM_BEHAVIOR_FIELD, None))
+            if text:
+                llm_behavior[cid] = text
             save_dict["nation_data"][cid] = public
     
     # Embed the raw geometry so the tournament file is self-contained
@@ -285,7 +289,7 @@ def export_tournament(context, file_path, master_key, keys_dict):
         m_hash: {
             "role": "HOST",
             "enc_session": encrypt_dict({"sk": session_key, "keys_dict": keys_dict, "peace_choices": peace_choices,
-                                         "focus_progress": focus_progress}, master_key)
+                                         "focus_progress": focus_progress, LLM_BEHAVIOR_FIELD: llm_behavior}, master_key)
         },
         hash_key(c.TOURNAMENT_SPECTATOR_KEY): {
             "role": c.TOURNAMENT_SPECTATOR_ROLE,
@@ -428,6 +432,15 @@ def load_tournament(file_path, key):
     country_data = game_data.get("nation_data", {})
     if not isinstance(country_data, dict):
         return False, None, None, None, None, "Invalid tournament country data"
+    if role == "HOST":
+        behavior = decrypted_session.get(LLM_BEHAVIOR_FIELD, {})
+        if not isinstance(behavior, dict):
+            return False, None, None, None, None, "Invalid tournament LLM behavior"
+        for country_id, text in behavior.items():
+            if not isinstance(text, str):
+                return False, None, None, None, None, "Invalid tournament LLM behavior"
+            if isinstance(country_data.get(country_id), dict):
+                country_data[country_id][LLM_BEHAVIOR_FIELD] = text
     for field, label in (("peace_choices", "peace choices"), ("focus_progress", "focus progress")):
         if role == "HOST":
             records = decrypted_session.get(field, {})

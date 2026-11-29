@@ -14,6 +14,7 @@ what every existing call site already did, so there is no font_manager import
 and no risk of a cycle.
 """
 
+from bisect import bisect_right
 import re
 import pygame
 
@@ -159,6 +160,23 @@ def wrap_text(text, font, max_width, *, keep_blank_lines=True,
         if ellipsis and lines:
             lines[-1] = fit_text(lines[-1] + ellipsis, font, max_width, ellipsis=ellipsis)
     return lines
+
+
+def wrap_paragraph_spans(text, font, max_width):
+    """Return wrapped lines as character ranges, keeping every editable space."""
+    spans = []
+    start = 0
+    while start < len(text):
+        ends = range(start + 1, len(text) + 1)
+        fit = bisect_right(ends, max_width, key=lambda end: font.size(text[start:end])[0])
+        end = start + max(1, fit)
+        if end < len(text) and text[end] != " ":
+            space = text.rfind(" ", start + 1, end)
+            if space >= 0:
+                end = space + 1
+        spans.append((start, end))
+        start = end
+    return spans or [(0, 0)]
 
 
 def wrap_text_compact(text, font, max_width):

@@ -25,7 +25,7 @@ import re
 import data.constants as c
 from map_logic.ai import ai_tuning
 
-from map_logic.ai import ai_candidates, ai_prompts
+from map_logic.ai import ai_candidates, ai_personality, ai_prompts
 from map_logic.diplomacy import diplomacy_messages
 
 
@@ -152,6 +152,7 @@ def build_prompt(world, nation, candidates, limit, personality_note="", nation_d
                      f"{_terms(cand, nation, nation_data)}")
     lines.append(f"  [{ai_tuning.AI_DIRECTOR_NONE_CID}] do nothing this turn")
 
+    custom_voice = bool(ai_personality.llm_behavior(nation_data, nation))
     system = (
         f"You are the leader of a nation in a grand strategy game, named below. "
         f"Your staff has prepared the options at the end. All of them are legal and "
@@ -171,7 +172,7 @@ def build_prompt(world, nation, candidates, limit, personality_note="", nation_d
         f"must state those terms. A declaration of war declares the war: it proposes "
         f"and offers nothing. The staff ratings and notes are for you alone: "
         f"never quote them.\n\n"
-        + ai_prompts.VOICE_RULE + ai_prompts.CONDUCT_RULE +
+        + ai_prompts.voice_rule(custom_voice) + ai_prompts.CONDUCT_RULE +
         "\nReply ONLY with a valid JSON object of this shape:\n"
         '{"picks": [0], "reason": "one sentence of why", '
         '"messages": {"0": "the message you send to that option\'s country"}}\n'
@@ -247,12 +248,8 @@ def _declined(picks):
 def messages_from(reply, nation=None, nation_data=None, candidates=()):
     """The in-character text per chosen index, if the model supplied any.
 
-    A line that talks about its own sender in the third person, or names the
-    country it is sent to, is dropped rather than sent, and the proposal falls
-    back to its canned line. Small models write
-    "Switzerland accepts your offer" into a message already labelled as being
-    from Switzerland; a dropped line costs one piece of flavour, a kept one
-    reads as a bug. A line with placeholder or menu text is dropped the same way,
+    A line that breaks the applicable voice rules is dropped, and the
+    proposal uses its canned line. A line with placeholder or menu text is dropped the same way,
     and so is one that answers a proposal nobody made (reads_as_answer), one
     that quotes `candidates`, the menu it was chosen from (copies_menu), or a
     war declaration's that sounds friendly (reads_as_friendly).
