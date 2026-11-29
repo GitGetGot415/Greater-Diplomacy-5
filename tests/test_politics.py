@@ -287,10 +287,9 @@ class PoliticsScreenEditGuardTests(unittest.TestCase):
 
 
 class PoliticalAffinityTests(unittest.TestCase):
-    def test_affinity_scores_agreement_and_opposition_on_both_axes(self):
-        # Full agreement on one axis is worth the per-axis weight; full opposition costs it.
-        edge, per_axis = c.POLITICS_MAX, relations._POLITICAL_AFFINITY_PER_AXIS
-        half = edge // 2
+    def test_affinity_loses_one_point_per_step_between_positions(self):
+        low, center, high = c.POLITICS_MIN, c.POLITICS_START, c.POLITICS_MAX
+        span = high - low
 
         def score(a, b):
             data = {name: {politics.VALUE_KEY: political, politics.ECONOMIC_VALUE_KEY: economic}
@@ -299,38 +298,25 @@ class PoliticalAffinityTests(unittest.TestCase):
             self.assertEqual(relations._political_affinity("B", "A", data), forward)
             return forward
 
-        for a, b, expected in (
-            ((edge, edge), (edge, edge), 2 * per_axis),
-            ((-edge, -edge), (-edge, -edge), 2 * per_axis),
-            ((edge, edge), (edge, -edge), 0),
-            ((edge, edge), (-edge, -edge), -2 * per_axis),
-            ((edge, -edge), (0, -edge), per_axis),
+        for a, b, distance in (
+            ((center, center), (center, center), 0),
+            ((low, high), (low, high), 0),
+            ((center, center), (center - 1, center), 1),
+            ((center, center), (center, center + 1), 1),
+            ((low, high), (high, high), span),
+            ((low, high), (high, low), 2 * span),
+            ((high, center - 3), (low + 2, center + 8), span + 9),
         ):
             with self.subTest(a=a, b=b):
-                self.assertEqual(score(a, b), expected)
-        # Milder shared leanings add less goodwill than full agreement, but still some.
-        for a, b in (((half, half), (half, half)), ((edge - 2, -half), (half + 1, -half))):
-            with self.subTest(a=a, b=b):
-                self.assertGreater(score(a, b), 0)
-                self.assertLess(score(a, b), 2 * per_axis)
+                self.assertEqual(score(a, b), 20 - distance)
 
     def test_reputation_is_how_everyone_else_sees_a_country(self):
-        """The design's own examples: political axis only, economies at the centre."""
-        edge = c.POLITICS_MAX
-
-        def opinion(viewer, viewed):
-            data = {"Viewer": {politics.VALUE_KEY: viewer}, "Viewed": {politics.VALUE_KEY: viewed}}
-            self.assertEqual(queries.get_relation_score("Viewer", "Viewer", data), 0)
-            return queries.get_relation_score("Viewer", "Viewed", data)
-
-        self.assertEqual(opinion(-edge, edge), -20)   # libertarian of authoritarian
-        self.assertEqual(opinion(edge, -edge), 0)     # authoritarian of libertarian
-        self.assertEqual(opinion(edge, edge), 0)
-        self.assertEqual(opinion(-edge, -edge), 20)
-        for other in range(c.POLITICS_MIN, c.POLITICS_MAX + 1):
-            with self.subTest(other=other):
-                # A fully authoritarian country stops caring about ideology.
-                self.assertEqual(opinion(edge, other), 0)
+        low, high = c.POLITICS_MIN, c.POLITICS_MAX
+        data = {"A": {politics.VALUE_KEY: low}, "B": {politics.VALUE_KEY: high}}
+        a_to_b, b_to_a = relations.get_mutual_relation_breakdowns("A", "B", data, {})
+        self.assertIn(("political_reputation", round(politics.effect_at("reputation", high)), None), a_to_b)
+        self.assertIn(("political_reputation", round(politics.effect_at("reputation", low)), None), b_to_a)
+        self.assertEqual(queries.get_relation_score("A", "A", data), 0)
 
 
 class EconomicDriftTests(unittest.TestCase):

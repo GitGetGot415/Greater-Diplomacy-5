@@ -18,6 +18,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from data import queries
 from map_logic.ai import ai_candidates as ac, ai_director, ai_evaluation, ai_handler, ai_letters, ai_personality, ai_prompts
 
 NATIONS = ["Alpha", "Beta", "Gamma", "Delta"]
@@ -230,13 +231,9 @@ class StandingTests(unittest.TestCase):
 
 class RelationTrimTests(unittest.TestCase):
     def test_neutral_opinions_are_left_out(self):
-        """Driven by what get_relation_score actually returns, not by what the
-        fixture asked for: the score is computed from wars, factions and
-        modifiers, so writing 0 into `relations` does not necessarily produce
-        one, and a fixture that never hits zero would test nothing."""
-        from data import queries
-
         data = nation_data()
+        base_score = queries.get_relation_score("Alpha", "Delta", data)
+        queries.add_temporary_modifier("Alpha", "Delta", "general", -base_score, data)
         scores = {other: queries.get_relation_score("Alpha", other, data)
                   for other in NATIONS if other != "Alpha"}
         neutral = [n for n, s in scores.items() if s == 0]

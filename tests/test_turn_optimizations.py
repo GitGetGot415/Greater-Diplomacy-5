@@ -376,9 +376,9 @@ class MapSurfaceCacheTests(unittest.TestCase):
         politics.set_axis_drift(self.screen.world.nation_data, "B", politics.ECONOMIC, -1)
 
         self.refresh(refresh_map.refresh_relations_map)
-        # Everyone sees an authoritarian A with its reputation.
+        starting_affinity = relations._political_affinity("A", "B", self.screen.world.nation_data)
         a_reputation = round(politics.effect_at("reputation", c.POLITICS_MAX))
-        self.assertEqual(self.screen._relations_scores["A"], -30 + a_reputation)
+        self.assertEqual(self.screen._relations_scores["A"], -30 + starting_affinity + a_reputation)
         ui_info_popup.prepare_relation_indicators(self.screen)
 
         politics.tick(self.screen)
@@ -387,9 +387,9 @@ class MapSurfaceCacheTests(unittest.TestCase):
         self.refresh(refresh_map.refresh_relations_map)
         ui_info_popup.prepare_relation_indicators(self.screen)
 
-        # B drifted toward A on both axes, so the shared rule now adds goodwill both ways.
+        # B took two steps toward A on each axis.
         affinity = relations._political_affinity("A", "B", self.screen.world.nation_data)
-        self.assertGreater(affinity, 0)
+        self.assertEqual(affinity, starting_affinity + 4 * c.POLITICS_STEP)
         b_reputation = round(politics.effect_at("reputation", politics.value(self.screen.world.nation_data, "B")))
         self.assertEqual(self.screen._relations_scores["A"], -30 + affinity + a_reputation)
         _, (their_opinion, our_opinion) = self.screen._relation_indicator_cache
@@ -557,13 +557,13 @@ class MapSurfaceCacheTests(unittest.TestCase):
     def test_the_view_shows_outgoing_opinions_and_reuses_the_same_owners_surface(self):
         self.show_relations()
         self.assertEqual(self.screen._relations_viewpoint, "A")
-        self.assertEqual(self.screen._relations_scores["B"], -30)
+        self.assertEqual(self.screen._relations_scores["B"], queries.get_relation_score("A", "B", self.screen.world.nation_data))
         player_view = self.screen.active_map
 
         self.screen.selected_province = self.province_of("A")
         self.hover((8, 1))
         self.assertEqual(self.screen._relations_viewpoint, "B")
-        self.assertEqual(self.screen._relations_scores["A"], 15)
+        self.assertEqual(self.screen._relations_scores["A"], queries.get_relation_score("B", "A", self.screen.world.nation_data))
         self.assertIs(self.screen.active_map, self.screen.relations_map)
         self.assertIsNot(self.screen.active_map, player_view)
         with mock.patch.object(queries, "get_relation_scores_from", side_effect=AssertionError("recomputed")):
@@ -579,7 +579,7 @@ class MapSurfaceCacheTests(unittest.TestCase):
                 with mock.patch.object(queries, "get_clicked_province", return_value=province):
                     self.hover((2, 1))
                 self.assertEqual(self.screen._relations_viewpoint, "A")
-                self.assertEqual(self.screen._relations_scores["B"], -30)
+                self.assertEqual(self.screen._relations_scores["B"], queries.get_relation_score("A", "B", self.screen.world.nation_data))
 
     def test_ui_hidden_tiles_and_leaving_the_window_restore_the_players_view(self):
         self.show_relations()
@@ -644,15 +644,16 @@ class MapSurfaceCacheTests(unittest.TestCase):
               mock.patch.object(pygame.mouse, "get_pos", return_value=(8, 1))):
             Map.set_map_layer(self.screen, "RELATIONS")
         self.assertEqual(self.screen._relations_viewpoint, "B")
-        self.assertEqual(self.screen._relations_scores["A"], 15)
+        self.assertEqual(self.screen._relations_scores["A"], queries.get_relation_score("B", "A", self.screen.world.nation_data))
 
     def test_refresh_uses_the_hovered_provinces_current_owner(self):
         self.show_relations()
         province = self.province_of("B")
         self.hover((8, 1))
+        previous_score = self.screen._relations_scores["A"]
         self.screen.world.nation_data["B"]["temp_modifiers"]["A"]["general"] = 25
         self.refresh(refresh_map.refresh_relations_map)
-        self.assertEqual(self.screen._relations_scores["A"], 25)
+        self.assertEqual(self.screen._relations_scores["A"], previous_score + 10)
         province["owner"] = "A"
         self.refresh(refresh_map.refresh_relations_map)
         self.assertEqual(self.screen._relations_viewpoint, "A")

@@ -167,9 +167,10 @@ class FactionLeaderTests(VerdictTestCase):
         self.assertTrue(self.accepts("JOIN_FACTION_REQ"))
 
     def test_the_threshold_is_exactly_inclusive(self):
+        base_score = queries.get_relation_score("Avaria", "Borland", self.nation_data)
         for offset, expected in ((0, True), (-1, False)):
             self.nation_data["Avaria"]["temp_modifiers"] = {
-                "Borland": {"general": ai_tuning.AI_RELATION_FACTION_THRESHOLD + offset}}
+                "Borland": {"general": ai_tuning.AI_RELATION_FACTION_THRESHOLD - base_score + offset}}
             self.assertEqual(self.accepts("JOIN_FACTION_REQ"), expected, offset)
 
     def test_a_nation_that_is_not_the_leader_does_not_decide(self):
@@ -181,14 +182,16 @@ class FactionLeaderTests(VerdictTestCase):
         """Documents a real quirk: this call omits id_to_province, so cross-claims
         that the tooltip counts against the relationship are invisible to the one
         decision relations feed. Phase 3 routes this through AIWorld instead."""
+        base_score = queries.get_relation_score("Avaria", "Borland", self.nation_data)
         self.nation_data["Avaria"]["temp_modifiers"] = {
-            "Borland": {"general": ai_tuning.AI_RELATION_FACTION_THRESHOLD}}
+            "Borland": {"general": ai_tuning.AI_RELATION_FACTION_THRESHOLD - base_score}}
         self.map_data["2"]["cores"].append("Avaria")     # Avaria claims Borland's tile
         id_to_province = {p["id"]: p for p in self.map_data.values()}
 
         full = queries.get_relation_score("Avaria", "Borland", self.nation_data, id_to_province)
         partial = queries.get_relation_score("Avaria", "Borland", self.nation_data)
-        self.assertLess(full, partial, "the claim should have cost relations")
+        self.assertEqual(partial, ai_tuning.AI_RELATION_FACTION_THRESHOLD)
+        self.assertLess(full, ai_tuning.AI_RELATION_FACTION_THRESHOLD, "the claim should have cost relations")
         self.assertTrue(self.accepts("JOIN_FACTION_REQ"),
                         "but the verdict uses the score without it")
 

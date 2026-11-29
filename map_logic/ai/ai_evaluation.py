@@ -232,10 +232,7 @@ def get_world_context(nation_data, active_nations, ai_nation, target_nation=None
         if rels:
             politics_str += f"- {nation}: {' | '.join(rels)}.\n"
 
-        # Only the opinions that are actually opinions. On the 1941 map 63% of
-        # these come out exactly neutral, and eighty lines of "0" cost tokens
-        # in the one part of the prompt that cannot be shared between nations,
-        # while telling the model nothing it does not assume anyway.
+        # Omit neutral opinions to keep each country's part of the prompt short.
         if nation != ai_nation:
             score = queries.get_relation_score(ai_nation, nation, nation_data)
             if score:

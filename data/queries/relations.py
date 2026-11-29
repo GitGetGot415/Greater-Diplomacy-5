@@ -85,10 +85,10 @@ def _relation_score(nation_a, nation_b, nation_data, claim_count):
 
 
 def _political_affinity(nation_a, nation_b, nation_data):
-    """Similar positions add goodwill in proportion to both countries' leanings."""
-    political_alignment = politics.value(nation_data, nation_a) * politics.value(nation_data, nation_b)
-    economic_alignment = politics.economic_value(nation_data, nation_a) * politics.economic_value(nation_data, nation_b)
-    return round(_POLITICAL_AFFINITY_PER_AXIS * (political_alignment + economic_alignment) / c.POLITICS_MAX ** 2)
+    """Each axis loses one affinity point per step between the two positions."""
+    political_distance = abs(politics.value(nation_data, nation_a) - politics.value(nation_data, nation_b))
+    economic_distance = abs(politics.economic_value(nation_data, nation_a) - politics.economic_value(nation_data, nation_b))
+    return 2 * _POLITICAL_AFFINITY_PER_AXIS - political_distance - economic_distance
 
 
 def _relation_factors(nation_a, nation_b, nation_data, claim_count):
