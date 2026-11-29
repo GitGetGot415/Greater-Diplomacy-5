@@ -21,7 +21,7 @@ COLOR_REL_NEG = (255, 0, 0)         # Red at -100
 COLOR_REL_MAX_NEG = (150, 0, 0)     # Very dark red at -200
 
 
-_POLITICAL_AFFINITY_PER_AXIS = 10
+_AFFINITY_PER_AXIS = 10
 
 
 def _count_disputed_provinces(nation_a, nation_b, nation_data, id_to_province):
@@ -84,13 +84,6 @@ def _relation_score(nation_a, nation_b, nation_data, claim_count):
     return sum(value for _, value, _ in _relation_factors(nation_a, nation_b, nation_data, claim_count))
 
 
-def _political_affinity(nation_a, nation_b, nation_data):
-    """Each axis loses one affinity point per step between the two positions."""
-    political_distance = abs(politics.value(nation_data, nation_a) - politics.value(nation_data, nation_b))
-    economic_distance = abs(politics.economic_value(nation_data, nation_a) - politics.economic_value(nation_data, nation_b))
-    return 2 * _POLITICAL_AFFINITY_PER_AXIS - political_distance - economic_distance
-
-
 def _relation_factors(nation_a, nation_b, nation_data, claim_count):
     """Yield each rule's name, contribution, and any details for display."""
     if are_at_war(nation_a, nation_b, nation_data):
@@ -103,9 +96,11 @@ def _relation_factors(nation_a, nation_b, nation_data, claim_count):
     if enemies_a & enemies_b:
         yield "shared_enemy", c.REL_MOD_COMMON_ENEMY, None
 
-    affinity = _political_affinity(nation_a, nation_b, nation_data)
-    if affinity:
-        yield "political_affinity", affinity, None
+    for axis, factor in ((politics.POLITICAL, "political_affinity"), (politics.ECONOMIC, "economic_affinity")):
+        distance = abs(politics.axis_value(nation_data, nation_a, axis) - politics.axis_value(nation_data, nation_b, axis))
+        affinity = _AFFINITY_PER_AXIS - distance
+        if affinity:
+            yield factor, affinity, None
 
     # How everyone sees B: liberty earns goodwill and authority costs it. Only
     # B's own position counts, so this half of an opinion is one-way.

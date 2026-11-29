@@ -370,15 +370,16 @@ class MapSurfaceCacheTests(unittest.TestCase):
         self.screen.selected_province = self.screen._relations_hovered_province = self.province_of("B")
         self.screen._presentation_cache_revision = 0
         self.screen._relation_indicator_cache = None
-        self.screen.world.nation_data["A"].update({politics.VALUE_KEY: c.POLITICS_MAX, politics.ECONOMIC_VALUE_KEY: c.POLITICS_MIN})
+        self.screen.world.nation_data["A"].update({
+            politics.VALUE_KEY: c.POLITICS_MAX, politics.ECONOMIC_VALUE_KEY: c.POLITICS_MIN + c.POLITICS_STEP})
         queries.add_temporary_modifier("B", "A", "general", -30, self.screen.world.nation_data)
         politics.set_axis_drift(self.screen.world.nation_data, "B", politics.POLITICAL, 1)
         politics.set_axis_drift(self.screen.world.nation_data, "B", politics.ECONOMIC, -1)
 
         self.refresh(refresh_map.refresh_relations_map)
-        starting_affinity = relations._political_affinity("A", "B", self.screen.world.nation_data)
+        starting_score = queries.get_relation_score("B", "A", self.screen.world.nation_data)
         a_reputation = round(politics.effect_at("reputation", c.POLITICS_MAX))
-        self.assertEqual(self.screen._relations_scores["A"], -30 + starting_affinity + a_reputation)
+        self.assertEqual(self.screen._relations_scores["A"], starting_score)
         ui_info_popup.prepare_relation_indicators(self.screen)
 
         politics.tick(self.screen)
@@ -388,16 +389,19 @@ class MapSurfaceCacheTests(unittest.TestCase):
         ui_info_popup.prepare_relation_indicators(self.screen)
 
         # B took two steps toward A on each axis.
-        affinity = relations._political_affinity("A", "B", self.screen.world.nation_data)
-        self.assertEqual(affinity, starting_affinity + 4 * c.POLITICS_STEP)
+        self.assertEqual(self.screen._relations_scores["A"], starting_score + 4 * c.POLITICS_STEP)
+        factors, _ = relations.get_mutual_relation_breakdowns("A", "B", self.screen.world.nation_data, {})
+        affinity_rows = [(ui_info_popup.RELATION_FACTORS[kind], value)
+                         for kind, value, _ in factors if kind in ("political_affinity", "economic_affinity")]
+        self.assertEqual(len(affinity_rows), 2)
+        affinity = sum(value for _, value in affinity_rows)
         b_reputation = round(politics.effect_at("reputation", politics.value(self.screen.world.nation_data, "B")))
-        self.assertEqual(self.screen._relations_scores["A"], -30 + affinity + a_reputation)
         _, (their_opinion, our_opinion) = self.screen._relation_indicator_cache
-        self.assertEqual(their_opinion[1], -30 + affinity + a_reputation)
+        self.assertEqual(their_opinion[1], self.screen._relations_scores["A"])
         self.assertEqual(our_opinion[1], affinity + b_reputation)
-        affinity_label = ui_info_popup.RELATION_FACTORS["political_affinity"]
-        self.assertIn((affinity_label, affinity), their_opinion[2])
-        self.assertIn((affinity_label, affinity), our_opinion[2])
+        for row in affinity_rows:
+            self.assertIn(row, their_opinion[2])
+            self.assertIn(row, our_opinion[2])
         reputation_label = ui_info_popup.RELATION_FACTORS["political_reputation"]
         self.assertIn((reputation_label, a_reputation), their_opinion[2])
 

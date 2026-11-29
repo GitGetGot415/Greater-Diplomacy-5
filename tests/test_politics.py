@@ -291,24 +291,24 @@ class PoliticalAffinityTests(unittest.TestCase):
         low, center, high = c.POLITICS_MIN, c.POLITICS_START, c.POLITICS_MAX
         span = high - low
 
-        def score(a, b):
-            data = {name: {politics.VALUE_KEY: political, politics.ECONOMIC_VALUE_KEY: economic}
-                    for name, (political, economic) in (("A", a), ("B", b))}
-            forward = relations._political_affinity("A", "B", data)
-            self.assertEqual(relations._political_affinity("B", "A", data), forward)
-            return forward
-
-        for a, b, distance in (
-            ((center, center), (center, center), 0),
-            ((low, high), (low, high), 0),
-            ((center, center), (center - 1, center), 1),
-            ((center, center), (center, center + 1), 1),
-            ((low, high), (high, high), span),
-            ((low, high), (high, low), 2 * span),
-            ((high, center - 3), (low + 2, center + 8), span + 9),
+        for a, b, political_distance, economic_distance in (
+            ((center, center), (center, center), 0, 0),
+            ((low, high), (low, high), 0, 0),
+            ((center, center), (center - 1, center), 1, 0),
+            ((center, center), (center, center + 1), 0, 1),
+            ((center, center), (high, center), high - center, 0),
+            ((low, high), (high, high), span, 0),
+            ((low, high), (high, low), span, span),
+            ((high, center - 3), (low + 2, center + 8), span - 2, 11),
         ):
             with self.subTest(a=a, b=b):
-                self.assertEqual(score(a, b), 20 - distance)
+                data = {name: {politics.VALUE_KEY: political, politics.ECONOMIC_VALUE_KEY: economic}
+                        for name, (political, economic) in (("A", a), ("B", b))}
+                expected = {"political_affinity": 10 - political_distance, "economic_affinity": 10 - economic_distance}
+                for breakdown in relations.get_mutual_relation_breakdowns("A", "B", data, {}):
+                    actual = {kind: value for kind, value, _ in breakdown}
+                    for kind, value in expected.items():
+                        self.assertEqual(actual.get(kind, 0), value)
 
     def test_reputation_is_how_everyone_else_sees_a_country(self):
         low, high = c.POLITICS_MIN, c.POLITICS_MAX
