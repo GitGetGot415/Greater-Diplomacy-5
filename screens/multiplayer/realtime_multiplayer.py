@@ -653,10 +653,13 @@ class Realtime_Lobby(_RealtimeLobby):
                    self.edit_turn_minutes, font_preset="tiny"),
             Button(20, 405, (270, 36), "purple", "Scenario Rules", self.edit_scenario_settings),
         ])
-        if self.server_map is not None and focus_trees.has_trees(self.server_map.world):
-            enabled = focus_trees.enabled(self.server_map.world)
-            self.elements.append(Button(20, self.FOCUS_TREES_Y, (270, 36), "green" if enabled else "purple",
-                                        f"Focus Trees: {'ON' if enabled else 'OFF'}", self.toggle_focus_trees))
+        has_trees = self.server_map is not None and focus_trees.has_trees(self.server_map.world)
+        enabled = has_trees and focus_trees.enabled(self.server_map.world)
+        text = f"Focus Trees: {'ON' if enabled else 'OFF'}" if has_trees else "No Focus Trees Detected"
+        focus_option = Button(20, self.FOCUS_TREES_Y, (270, 36), "green" if enabled else "purple",
+                              text, self.toggle_focus_trees)
+        focus_option.apply_state(enabled=has_trees)
+        self.elements.append(focus_option)
         self.elements.extend([
             Button("centered-220", 100, "medium", "blue",
                    "Copy Relay Invite" if self.temporary_relay else "Copy LAN Invite", self.show_lan_invite, sound_kind=None),
@@ -996,8 +999,7 @@ class Realtime_Lobby(_RealtimeLobby):
         # this read-only summary in the clear title strip above them.
         self._draw_lobby_status(surface, self.session.config, self.session.players,
                                 self.session.host_id, self._lobby_nation_data())
-        has_focus_trees = self.server_map is not None and focus_trees.has_trees(self.server_map.world)
-        panel = pygame.Rect(10, 200, 290, self.FOCUS_TREES_Y + 46 - 200 if has_focus_trees else 251)
+        panel = pygame.Rect(10, 200, 290, self.FOCUS_TREES_Y + 46 - 200)
         pygame.draw.rect(surface, (50, 35, 90), panel)
         pygame.draw.rect(surface, (150, 120, 220), panel, 2)
         heading = fonts.get("normal").render("Match Setup (Host)", True, (235, 235, 255))

@@ -138,12 +138,22 @@ class FocusTreeScreenTests(unittest.TestCase):
 
     def test_realtime_host_switch_updates_the_saved_world_and_lobby_rules(self):
         game = BackendState()
-        game.world.default_focus_tree = TREE
         config = RealtimeConfig("test", {"use_focus_trees": False}, max_players=2)
         session = RealtimeSession(config, ["A", "B"], "Host", MapRealtimeDriver(game))
         lobby = self.controller.states["REALTIME_LOBBY"]
         with patch.object(lobby, "session", session), patch.object(lobby, "server_map", game), \
-                patch.object(lobby, "host_setup", SimpleNamespace(settings={})), patch.object(lobby, "refresh_ui"):
+                patch.object(lobby, "host_setup", SimpleNamespace(settings={})), patch.object(lobby, "elements", []):
+            lobby.refresh_ui()
+            button = next(element for element in lobby.elements if getattr(element, "callback", None) == lobby.toggle_focus_trees)
+            self.assertTrue(button.visible)
+            self.assertTrue(button.disabled)
+            button.callback()
+            self.assertFalse(focus_trees.enabled(game.world))
+
+            game.world.default_focus_tree = TREE
+            lobby.refresh_ui()
+            button = next(element for element in lobby.elements if getattr(element, "callback", None) == lobby.toggle_focus_trees)
+            self.assertFalse(button.disabled)
             for expected in (True, False):
                 lobby.toggle_focus_trees()
                 self.assertIs(focus_trees.enabled(game.world), expected)
