@@ -279,6 +279,14 @@ _ACCEPTANCE_EFFECTS = handlers_for("acceptance_effect", globals())
 _ACCEPTANCES_WITH_OWN_EVENTS = {"CEASEFIRE", "PEACE_TREATY", "CREATE_FACTION", "CALL_TO_ARMS", "JOIN_WARS", "SEND_MILITARY_ATTACHE"}
 
 
+def faction_truce_refusal(host, action, proposer, accepter, choices):
+    """Recheck the truce when an agreement would change faction membership."""
+    if (action in ai_opinion.FACTION_PROPOSALS and any(choice.ai and not choice.scripted for choice in choices)
+            and ai_opinion.faction_truce_active(proposer, accepter, host.world.nation_data)):
+        return _fallback("AI_FACTION_TRUCE")
+    return ""
+
+
 def apply_treaty_effect(host, action, proposer, accepter, params=None, escrow=None, *, scripted=False, proposer_scripted=False, chosen_deal=None):
     """Applies an accepted proposal and returns a TreatyOutcome.
 
@@ -303,6 +311,11 @@ def apply_treaty_effect(host, action, proposer, accepter, params=None, escrow=No
         if escrow:
             deal_effects.release_escrow(host.world.nation_data, escrow, proposer)
         return TreatyOutcome("blocked", blocked=_fallback("GLOBAL_RULE_FORBIDS").format(reason=forbidden))
+    if action in ai_opinion.FACTION_PROPOSALS:
+        proposal = global_rules.Choice(global_rules.is_ai_controlled(host, proposer), scripted=proposer_scripted)
+        reason = faction_truce_refusal(host, action, proposer, accepter, (proposal, choice))
+        if reason:
+            return TreatyOutcome("blocked", blocked=reason)
     if chosen_deal is not None:
         outcome = effect(host, action, proposer, accepter, params, escrow, chosen_deal=chosen_deal)
     elif action in war_calls.WAR_REQUESTS:

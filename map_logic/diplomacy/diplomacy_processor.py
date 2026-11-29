@@ -223,7 +223,14 @@ def action_is_legal(context, sender, target, action_type, *, scripted=False):
 
 def _follow_up_is_legal(context, sender, target, action_type):
     """Compatibility wrapper for AI follow-ups using the shared legality gate."""
-    return action_is_legal(context, sender, target, action_type)[0]
+    return action_is_legal(context, sender, target, action_type)[0] and not _ai_faction_offer_refusal(context, sender, target, action_type)
+
+
+def _ai_faction_offer_refusal(context, sender, target, action):
+    if action in ai_opinion.FACTION_PROPOSALS:
+        world_state = world_for(context)
+        return ai_opinion.faction_alignment_refusal(sender, target, world_state.nation_data, world_state.id_to_province)
+    return ""
 
 
 def _flush_queued_ai_actions(context):
@@ -268,10 +275,12 @@ def _resolve_cross_action(context, nation_a, nation_b, a_data, b_data, msg_key):
 
 
 def _crossing_forbidden(context, sender, target, action, sender_info, target_info):
-    """Whether a global rule forbids settling a crossed request. Both countries proposed it."""
+    """Check both choices before settling crossed proposals."""
     choices = tuple(global_rules.Choice(global_rules.is_ai_controlled(context, country),
                                         scripted=info.get("scripted", False))
                     for country, info in ((sender, sender_info), (target, target_info)))
+    if treaty_effects.faction_truce_refusal(context, action, sender, target, choices):
+        return True
     return bool(global_rules.forbidden_reason(context, sender, target, action, choices=choices))
 
 
@@ -526,9 +535,8 @@ def _execute_ai_tasks(context, ai_tasks, active_nations_list):
     session_state.progress["responsive_tasks"].completed = 0
     my_turn_id = ai_handler.CURRENT_TURN_ID
 
-    # Diplomacy resolves after the AI phases have torn down their snapshot, so
-    # this pass builds its own. Verdicts read relations, war odds and prices off
-    # it; without one they fall back to the old threshold rules.
+    # Diplomacy resolves after the AI phases have cleared their snapshot.
+    # This pass builds its own for current relations, war odds, and prices.
     verdict_world = ai_world.for_screen(context)
     scenario_settings = world_state.scenario_settings
     current_date = world_state.time_manager.get_date_string()
@@ -1772,7 +1780,8 @@ def _apply_delayed_responses(context, delayed_responses):
     declarations) into normal pending_diplomacy actions for next turn."""
     world_state = world_for(context)
     for sender, receiver, act, tns, msg in delayed_responses:
-        if restrictions.faction_request_block_reason(act, sender, receiver, world_state.nation_data):
+        if (restrictions.faction_request_block_reason(act, sender, receiver, world_state.nation_data)
+                or _ai_faction_offer_refusal(context, sender, receiver, act)):
             continue
         pd = world_state.nation_data.get(sender, {}).setdefault("pending_diplomacy", {})
         if receiver not in pd or pd[receiver].get("turns", 0) == 0:

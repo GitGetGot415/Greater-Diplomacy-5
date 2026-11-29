@@ -138,6 +138,9 @@
   "CEASEFIRE_IGNORED": "Your ceasefire offer was ignored and has expired.",
   "CALL_TO_ARMS_IGNORED": "Your call to arms was ignored and has expired.",
   "CANT_JOIN_FACTION": "We cannot join a new faction while we are already bound to our own treaties.",
+  "AI_FACTION_AT_WAR": "We cannot form an alliance while we are at war with you.",
+  "AI_FACTION_TRUCE": "We will consider an alliance after our truce ends.",
+  "AI_FACTION_NO_COMMON_INTEREST": "We need better relations or a common enemy before we can agree to an alliance.",
   "NOT_AT_WAR": "We would offer military aid to {target}, but they are not currently at war.",
   "REJECT_JOIN_WAR_NO_ALLIANCE": "We wanted to join your wars, but our lack of formal alliance prevents it.",
 

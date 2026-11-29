@@ -48,8 +48,8 @@ class BilateralResponseIndicatorTests(unittest.TestCase):
 
     def test_member_invitation_shows_no_for_ai_and_human_targets(self):
         self.screen.world.nation_data["Sender"]["faction"] = "Pact"
-        # The target would accept a valid invitation while at war.
-        self.screen.world.nation_data["Target"]["at_war_with"] = ["Enemy"]
+        for nation_name in ("Sender", "Target"):
+            self.screen.world.nation_data[nation_name]["at_war_with"] = ["Enemy"]
         for human_target in (False, True):
             with self.subTest(human_target=human_target):
                 self.screen.session.active_players = ["Sender", "Target"] if human_target else ["Sender"]
@@ -66,9 +66,13 @@ class BilateralResponseIndicatorTests(unittest.TestCase):
 
     def test_legal_leader_invitation_keeps_the_ai_acceptance_prediction(self):
         self.screen.world.nation_data["Sender"].update(faction="Pact", is_faction_leader=True)
-        self.screen.world.nation_data["Target"]["at_war_with"] = ["Enemy"]
+        for nation_name in ("Sender", "Target"):
+            self.screen.world.nation_data[nation_name]["at_war_with"] = ["Enemy"]
         self.assertEqual(bilateral_response_indicator(
             self.screen, "Target", "FACTION_INVITE"), "YES")
+        self.screen.world.nation_data["Target"]["truces"] = {"Sender": 2}
+        self.assertEqual(bilateral_response_indicator(
+            self.screen, "Target", "FACTION_INVITE"), "NO")
 
     def test_legal_join_request_keeps_the_ai_acceptance_prediction(self):
         from map_logic.ai import ai_tuning

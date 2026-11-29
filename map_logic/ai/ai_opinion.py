@@ -20,7 +20,7 @@ import collections
 import math
 
 import data.constants as c
-from map_logic.ai import ai_tuning
+from map_logic.ai import ai_prompts, ai_tuning
 from data.number_utils import clamp01
 from data import queries
 from map_logic.ai import ai_personality
@@ -668,6 +668,29 @@ def trade_verdict(world, nation, sender, agreement, scenario_settings=None):
     slack = max(-1.0, min(1.0, net / scale))
 
     return _verdict(net > 0, slack, _trade_reason(gained, lost, home_ground))
+
+
+FACTION_PROPOSALS = ("FACTION_INVITE", "JOIN_FACTION_REQ", "CREATE_FACTION")
+
+
+def faction_truce_active(nation, other, nation_data):
+    return (queries.has_active_truce(nation, other, nation_data)
+            or queries.has_active_truce(other, nation, nation_data))
+
+
+def faction_alignment_refusal(nation, other, nation_data, id_to_province=None, *, world=None):
+    """Why this country would decline to align with the other country."""
+    if queries.are_at_war(nation, other, nation_data):
+        return ai_prompts.AI_FALLBACK_RESPONSES["AI_FACTION_AT_WAR"]
+    if faction_truce_active(nation, other, nation_data):
+        return ai_prompts.AI_FALLBACK_RESPONSES["AI_FACTION_TRUCE"]
+    if set(queries.get_enemies(nation, nation_data)).intersection(queries.get_enemies(other, nation_data)):
+        return ""
+    relation = (world.relation(nation, other) if world is not None
+                else queries.get_relation_score(nation, other, nation_data, id_to_province))
+    if relation < ai_tuning.AI_RELATION_FACTION_THRESHOLD:
+        return ai_prompts.AI_FALLBACK_RESPONSES["AI_FACTION_NO_COMMON_INTEREST"]
+    return ""
 
 
 def alliance_appetite(world, nation, other, scenario_settings=None):

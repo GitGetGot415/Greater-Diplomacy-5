@@ -603,7 +603,7 @@ def _seek_defensive_faction(bag, context, ai_name, pending, my_enemies, active_n
                 fac_leader = queries.get_faction_leader(fac, world_state.nation_data)
                 if (fac_leader and fac_leader not in potential_leaders
                         and fac_leader in active_nations
-                        and fac_leader not in my_enemies):
+                        and not ai_opinion.faction_alignment_refusal(ai_name, fac_leader, world_state.nation_data, world=world)):
                     potential_leaders.append(fac_leader)
 
     if potential_leaders:
@@ -638,7 +638,8 @@ def _seek_defensive_faction(bag, context, ai_name, pending, my_enemies, active_n
             if mutual_combatant in my_enemies:
                 continue
             fac = queries.get_country_faction(mutual_combatant, world_state.nation_data)
-            if not fac and mutual_combatant not in potential_partners:
+            if (not fac and mutual_combatant not in potential_partners
+                    and not ai_opinion.faction_alignment_refusal(ai_name, mutual_combatant, world_state.nation_data, world=world)):
                 potential_partners.append(mutual_combatant)
 
     if potential_partners:
@@ -905,7 +906,7 @@ def _invite_friends_to_faction(bag, context, ai_name, data, active_nations, worl
         # Courting somebody else's subject is courting their overlord's answer.
         if not queries.can_choose_own_faction(other, world_state.nation_data):
             continue
-        if queries.are_at_war(ai_name, other, world_state.nation_data):
+        if ai_opinion.faction_alignment_refusal(ai_name, other, world_state.nation_data, world=world):
             continue
         if not ai_candidates.not_on_cooldown(world_state.nation_data, ai_name, other, "FACTION_INVITE"):
             continue
@@ -1034,9 +1035,14 @@ def _offer_own_initiatives(bag, context, ai_name, pending, active_nations, world
     enemies = sorted(e for e in queries.get_enemies(ai_name, nation_data) if e in active_nations)
 
     for other in ai_letters.correspondents(nation_data, ai_name, active_nations):
-        alliance = ai_opinion.alliance_appetite(world, ai_name, other, settings)
-        worth = f"our staff rate a bloc with them at {alliance:.2f}"
-        offers = [("FACTION_INVITE", alliance, worth, {})]
+        offers = []
+        if not ai_opinion.faction_alignment_refusal(ai_name, other, nation_data, world=world):
+            alliance = ai_opinion.alliance_appetite(world, ai_name, other, settings)
+            worth = f"our staff rate a bloc with them at {alliance:.2f}"
+            offers.append(("FACTION_INVITE", alliance, worth, {}))
+            if not asking_already:
+                offers += [("JOIN_FACTION_REQ", alliance, worth, {}),
+                           ("CREATE_FACTION", alliance, worth, {})]
 
         # Access only where it leads to a war. Offered to every correspondent,
         # it was the free pick on every menu: in the extensive testing save
@@ -1049,9 +1055,6 @@ def _offer_own_initiatives(bag, context, ai_name, pending, active_nations, world
         if reachable:
             offers.append(("REQ_MILITARY_ACCESS", 0.0, f"they border {reachable}, our enemy",
                            {"context_target": reachable}))
-        if not asking_already:
-            offers += [("JOIN_FACTION_REQ", alliance, worth, {}),
-                       ("CREATE_FACTION", alliance, worth, {})]
 
         trade = ai_candidates.resource_offer(world, ai_name, other, settings)
         if trade and not queries.are_at_war(ai_name, other, nation_data):

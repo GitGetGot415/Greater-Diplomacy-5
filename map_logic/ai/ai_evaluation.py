@@ -191,6 +191,8 @@ def canned_verdict_reply(nation_data, map_data, ai_nation, sender_nation, action
 
     key = LITE_RESPONSE_KEYS.get(action_type,
                                  "AI_OFF_ACCEPT" if verdict.accepted else "AI_OFF_REJECT")
+    if action_type in ai_opinion.FACTION_PROPOSALS and not verdict.accepted and verdict.reason:
+        return _reply(verdict.reason, accepted=False)
     # Both parties are in hand here, so the line can suit the two of them --
     # a betrayal reads differently from the weaker side than the stronger.
     # This is the reply the player sees most: at anything below ABSOLUTE it
@@ -481,20 +483,7 @@ def _peace_terms(nation_data, sender_nation, ai_nation, action, custom_msg):
 
 def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_type,
                      custom_msg="", world=None, scenario_settings=None):
-    """Whether the AI accepts a proposal, decided without consulting the model.
-
-    Lifted out of evaluate_diplomatic_proposal unchanged. It was worth its own
-    function regardless -- it is the actual diplomatic brain and had no test
-    coverage at all -- but the specific reason to move it now is that Phase 4
-    lets the LLM overrule it. Doing both at once would mean changing behaviour
-    and restructuring untested code in the same step, so this lands first with
-    tests/test_ai_verdict.py pinning every branch, and the override arrives on
-    top of a known-good baseline.
-
-    Two quirks preserved deliberately, both addressed in Phase 3 rather than
-    here: the relation lookup omits id_to_province and so skips the claim
-    penalty, and `custom_msg` doubles as the peace terms string.
-    """
+    """Whether the AI accepts a proposal, decided without consulting the model."""
     # Global rules that bind an AI's acceptance decide before any judgement call.
     forbidden = global_rules.forbidden_reason(nation_data, sender_nation, ai_nation, action_type,
                                               choices=(global_rules.Choice(True, accepting=True),))
@@ -504,10 +493,6 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
     reason = restrictions.faction_request_block_reason(action_type, sender_nation, ai_nation, nation_data)
     if reason:
         return Verdict(False, 1.0, reason)
-
-    ai_stats = nation_data.get(ai_nation, {})
-    at_war = len(ai_stats.get("at_war_with", [])) > 0
-    in_faction = bool(queries.get_country_faction(ai_nation, nation_data))
 
     accepted = False
 
@@ -527,12 +512,22 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
         return Verdict(accepted, 1.0 if accepted else 0.0,
                        "military attachés are always welcome" if accepted else reason)
 
-    # --- IMPROVED FACTION LOGIC ---
-    # 1. Check for basic aggressive acceptance
-    if at_war and not in_faction:
-        if action_type in ["FACTION_INVITE", "CREATE_FACTION"]:
-            if not queries.are_at_war(ai_nation, sender_nation, nation_data):
-                accepted = True
+    if action_type in ai_opinion.FACTION_PROPOSALS:
+        my_master = nation_data.get(ai_nation, {}).get("master", "")
+        if my_master == sender_nation:
+            return Verdict(True, 1.0, "")
+        if action_type != "CREATE_FACTION" and not (
+                queries.can_choose_own_faction(ai_nation, nation_data)
+                and queries.can_choose_own_faction(sender_nation, nation_data)):
+            return Verdict(False, 1.0, ai_prompts.AI_FALLBACK_RESPONSES["PUPPET_CANNOT_CHOOSE_FACTION"])
+        if action_type == "JOIN_FACTION_REQ":
+            if not queries.is_faction_leader(ai_nation, nation_data):
+                return Verdict(False, 1.0, "")
+        elif queries.get_country_faction(ai_nation, nation_data):
+            return Verdict(False, 1.0, "")
+        id_to_province = None if world is not None else {prov["id"]: prov for prov in map_data.values()}
+        reason = ai_opinion.faction_alignment_refusal(ai_nation, sender_nation, nation_data, id_to_province, world=world)
+        return Verdict(not reason, 1.0, reason)
 
     if action_type in war_calls.WAR_REQUESTS:
         reason = war_calls.request_block_reason(action_type, sender_nation, ai_nation, nation_data)
@@ -551,42 +546,6 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
     if action_type == "REQ_MILITARY_ACCESS":
         enemies, reason = war_actions.shared_war_access(sender_nation, ai_nation, nation_data)
         return Verdict(bool(enemies), 1.0, ai_prompts.AI_FALLBACK_RESPONSES.get(reason, ""))
-
-    # NEW: AI Master-Puppet Faction Acceptance
-    my_master = ai_stats.get("master", "")
-    if my_master == sender_nation and action_type in ["FACTION_INVITE", "CREATE_FACTION", "JOIN_FACTION_REQ"]:
-        accepted = True
-
-    # A puppet does not choose its own alignment, either way round: it cannot
-    # accept an invitation, and there is no point letting one in, since it holds
-    # whatever its master holds. Structural, so nothing may overrule it.
-    # CREATE_FACTION is exempt -- finalize_create_faction redirects to the
-    # master, so founding one is the overlord's act, not the subject's.
-    if action_type in ["FACTION_INVITE", "JOIN_FACTION_REQ"] and my_master != sender_nation:
-        if not (queries.can_choose_own_faction(ai_nation, nation_data)
-                and queries.can_choose_own_faction(sender_nation, nation_data)):
-            return Verdict(False, 1.0,
-                           "a subject state does not choose its own alliances")
-
-    # 2. Check for Join Faction Requests (If we are the leader)
-    if action_type == "JOIN_FACTION_REQ" and queries.is_faction_leader(ai_nation, nation_data):
-        relation_score = queries.get_relation_score(ai_nation, sender_nation, nation_data)
-
-        # Calculate shared enemies
-        ai_enemies = set(ai_stats.get("at_war_with", []))
-        sender_enemies = set(queries.get_enemies(sender_nation, nation_data))
-        share_enemies = bool(ai_enemies.intersection(sender_enemies))
-
-        # Accept if relations are good OR they are helping us fight common
-        # threats -- but never from somebody we are fighting ourselves. Two
-        # nations at war can easily share a third enemy, and share_enemies alone
-        # let that auto-accept an applicant whose war with us settle_with_faction
-        # would then white-peace on the way in. The FACTION_INVITE branch above
-        # has asked this since it was written.
-        if queries.are_at_war(ai_nation, sender_nation, nation_data):
-            accepted = False
-        elif relation_score >= ai_tuning.AI_RELATION_FACTION_THRESHOLD or share_enemies:
-            accepted = True
 
     # 3. Evaluate peace deals dynamically using the centralized query
     if action_type in ["PEACE_TREATY", "CEASEFIRE"]:

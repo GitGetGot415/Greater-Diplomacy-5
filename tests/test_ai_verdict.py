@@ -1,20 +1,4 @@
-"""Pins how the AI answers every kind of proposal.
-
-evaluate_verdict is the diplomatic brain -- it decides accept or reject before
-the model is ever consulted -- and until this file it had no test coverage of
-any kind. It was just lifted out of evaluate_diplomatic_proposal unchanged, so
-what is written down here is current behaviour, warts included, not desired
-behaviour. Phase 3 changes several of these deliberately and this file is where
-that shows up.
-
-Three of the cases below are the ones worth arguing about later, and are marked
-where they appear:
-
-  - a claims demand is refused unconditionally, which is why AI wars never end
-    with territory changing hands
-  - a trade is accepted only if the AI gives literally nothing
-  - relations gate exactly one branch, and a shared enemy bypasses even that
-"""
+"""Checks the rule-based AI's response to diplomatic proposals."""
 
 import unittest
 
@@ -111,8 +95,31 @@ class ShapeTests(VerdictTestCase):
 
 
 class FactionTests(VerdictTestCase):
-    def test_a_nation_at_war_and_unaligned_takes_any_faction_offer(self):
+    def test_an_unrelated_war_does_not_justify_an_alliance(self):
         self.nation_data["Avaria"]["at_war_with"] = ["Carrow"]
+        for action in ("FACTION_INVITE", "CREATE_FACTION"):
+            self.assertFalse(self.accepts(action), action)
+            self.nation_data["Borland"]["truces"] = {"Avaria": 2}
+            self.assertFalse(self.accepts(action), action)
+            self.nation_data["Borland"]["truces"].clear()
+
+    def test_an_active_truce_blocks_alignment_even_against_a_shared_enemy(self):
+        self.nation_data["Avaria"]["at_war_with"] = ["Carrow"]
+        self.nation_data["Borland"]["at_war_with"] = ["Carrow"]
+        for action in ("FACTION_INVITE", "CREATE_FACTION", "JOIN_FACTION_REQ"):
+            with self.subTest(action=action):
+                is_leader = action == "JOIN_FACTION_REQ"
+                self.nation_data["Avaria"].update(faction="Pact" if is_leader else "", is_faction_leader=is_leader)
+                self.nation_data["Borland"]["truces"] = {"Avaria": 2}
+                verdict = self.verdict(action)
+                self.assertFalse(verdict.accepted)
+                self.assertEqual(verdict.confidence, 1.0)
+                self.nation_data["Borland"]["truces"].clear()
+                self.assertTrue(self.accepts(action))
+
+    def test_good_relations_justify_alignment_at_peace(self):
+        base = queries.get_relation_score("Avaria", "Borland", self.nation_data)
+        self.nation_data["Avaria"]["temp_modifiers"] = {"Borland": {"general": ai_tuning.AI_RELATION_FACTION_THRESHOLD - base}}
         self.assertTrue(self.accepts("FACTION_INVITE"))
         self.assertTrue(self.accepts("CREATE_FACTION"))
 
@@ -121,7 +128,7 @@ class FactionTests(VerdictTestCase):
         self.nation_data["Borland"]["at_war_with"] = ["Avaria"]
         self.assertFalse(self.accepts("FACTION_INVITE"))
 
-    def test_a_nation_at_peace_ignores_faction_offers(self):
+    def test_an_unaligned_nation_at_peace_refuses_a_neutral_invitation(self):
         self.assertFalse(self.accepts("FACTION_INVITE"))
 
     def test_a_nation_already_in_a_faction_ignores_them_too(self):
@@ -144,7 +151,7 @@ class FactionTests(VerdictTestCase):
 
 
 class FactionLeaderTests(VerdictTestCase):
-    """The only branch in the whole function that reads a relation score."""
+    """Checks requests to join an existing faction."""
 
     def setUp(self):
         super().setUp()
@@ -178,10 +185,7 @@ class FactionLeaderTests(VerdictTestCase):
         self.nation_data["Avaria"]["temp_modifiers"] = {"Borland": {"general": 200}}
         self.assertFalse(self.accepts("JOIN_FACTION_REQ"))
 
-    def test_the_claim_penalty_is_skipped_here(self):
-        """Documents a real quirk: this call omits id_to_province, so cross-claims
-        that the tooltip counts against the relationship are invisible to the one
-        decision relations feed. Phase 3 routes this through AIWorld instead."""
+    def test_claims_can_turn_an_acceptance_into_a_refusal(self):
         base_score = queries.get_relation_score("Avaria", "Borland", self.nation_data)
         self.nation_data["Avaria"]["temp_modifiers"] = {
             "Borland": {"general": ai_tuning.AI_RELATION_FACTION_THRESHOLD - base_score}}
@@ -192,8 +196,7 @@ class FactionLeaderTests(VerdictTestCase):
         partial = queries.get_relation_score("Avaria", "Borland", self.nation_data)
         self.assertEqual(partial, ai_tuning.AI_RELATION_FACTION_THRESHOLD)
         self.assertLess(full, ai_tuning.AI_RELATION_FACTION_THRESHOLD, "the claim should have cost relations")
-        self.assertTrue(self.accepts("JOIN_FACTION_REQ"),
-                        "but the verdict uses the score without it")
+        self.assertFalse(self.accepts("JOIN_FACTION_REQ"))
 
 
 class MilitaryAccessTests(VerdictTestCase):

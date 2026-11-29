@@ -45,6 +45,11 @@ class LetterTestCase(unittest.TestCase):
             self.patch(module, "get_ai_mode", lambda m=mode: m)
             self.patch(module, "get_ai_immersion_level", lambda i=immersion: i)
 
+    def set_friendly_relations(self, nation, other):
+        world = self.game.world
+        score = queries.get_relation_score(nation, other, world.nation_data, world.id_to_province)
+        queries.add_temporary_modifier(nation, other, "general", ai_tuning.AI_RELATION_FACTION_THRESHOLD - score, world.nation_data)
+
     def stub(self, answers):
         """`answers` maps a writer to a function of its user prompt, or to a reply."""
         def fake(mode, system, user, turn_id, canned, accepted=None, raw=False, schema=None):
@@ -128,6 +133,7 @@ class DeliveryTests(LetterTestCase):
                     if ac.is_initiative(cand) and cand.target == "B"]
 
         self.stub({"B": {"letters": [{"to": "A", "text": "Shall we stand together?"}]}})
+        self.set_friendly_relations("A", "B")
         ai_letters.process_letters(self.game)
         self.assertEqual(offered_to_b(), [])
         ai_letters.send_queued_letters(self.game)
@@ -497,6 +503,7 @@ class InitiativeTests(LetterTestCase):
 
     def test_a_correspondent_gets_proposals_no_rule_asked_for(self):
         self.write("B", "A", "Shall we stand together?")
+        self.set_friendly_relations("A", "B")
         choice = self.menu()["A"]
         offered = {(cand.action, cand.target) for cand in choice["candidates"]
                    if ac.is_initiative(cand)}
@@ -505,6 +512,7 @@ class InitiativeTests(LetterTestCase):
 
     def test_the_leader_can_take_one(self):
         self.write("B", "A", "Shall we stand together?")
+        self.set_friendly_relations("A", "B")
 
         def fake(mode, system, user, turn_id, canned, accepted=None, raw=False, schema=None):
             if "You are the leader of A." not in user:
@@ -516,6 +524,14 @@ class InitiativeTests(LetterTestCase):
         ai_diplomacy.process_basic_proactive_ai(self.game)
         ai_diplomacy.process_proactive_llm_tasks(self.game)
         self.assertEqual(self.game.pending_action("A", "B"), "CREATE_FACTION")
+
+    def test_the_model_cannot_propose_a_faction_during_a_truce(self):
+        self.write("B", "A", "Shall we stand together?")
+        self.set_friendly_relations("A", "B")
+        self.game.world.nation_data["B"]["truces"] = {"A": 2}
+        choice = self.menu().get("A")
+        self.assertFalse(choice and any(cand.target == "B" and cand.action == "CREATE_FACTION"
+                                        for cand in choice["candidates"]))
 
     def initiatives(self):
         return {(cand.action, cand.target): cand for cand in self.menu()["A"]["candidates"]

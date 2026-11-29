@@ -416,6 +416,23 @@ class SameOutcomeMergeTests(unittest.TestCase):
         self.assertEqual(notices[0][0]["message_id"], notices[1][0]["message_id"])
         self.assertEqual([inbox[0]["sender"] for inbox in notices], ["B", "A"])
 
+    def test_crossed_requests_cannot_bypass_the_ai_truce_check(self):
+        game = StubMapScreen(["A", "B", "C"], human_players=["B"])
+        game.set_faction("Pact", "B")
+        game.set_war("A", "C")
+        game.set_war("B", "C")
+        nations = game.world.nation_data
+        nations["A"]["truces"] = {"B": 4}
+        game.propose("A", "B", "JOIN_FACTION_REQ")
+        game.propose("B", "A", "FACTION_INVITE")
+        game.run_turn()
+        self.assertFalse(queries.get_country_faction("A", nations))
+        self.assertEqual(game.pending_action("A", "B"), "JOIN_FACTION_REQ")
+        game.answer("B", "A", ACCEPT, "JOIN_FACTION_REQ")
+        self.assertEqual(diplomacy_messages.get_response_status(nations, "B", "A"), (ACCEPT, "JOIN_FACTION_REQ"))
+        game.run_turn()
+        self.assertFalse(queries.get_country_faction("A", nations))
+
     def test_call_to_arms_and_join_wars_merge(self):
         game = StubMapScreen(["A", "B", "C", "D"], human_players=["A", "B"])
         game.set_faction("Pact", "A", "B")
@@ -555,6 +572,17 @@ class ProactiveAITests(unittest.TestCase):
         self.assertEqual(game.pending_action("C", "A"), "JOIN_FACTION_REQ")
         self.assertTrue(game.world.nation_data["Z"]["pending_diplomacy"],
                         "Z was skipped entirely because C queued a faction request")
+
+    def test_defensive_ai_asks_a_faction_that_it_can_align_with(self):
+        game = StubMapScreen(["A", "B", "C", "X"], human_players=["B", "C", "X"])
+        game.set_faction("B Pact", "B")
+        game.set_faction("C Pact", "C")
+        for nation in ("A", "B", "C"):
+            game.set_war(nation, "X")
+        game.world.nation_data["A"]["truces"] = {"B": 2}
+        self.run_proactive(game)
+        self.assertNotEqual(game.pending_action("A", "B"), "JOIN_FACTION_REQ")
+        self.assertEqual(game.pending_action("A", "C"), "JOIN_FACTION_REQ")
 
     def test_a_request_in_flight_is_not_put_on_cooldown(self):
         """Cooldowns mean 'recently told no', not 'recently asked'."""
