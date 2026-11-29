@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from data import migrations, queries
 from data.state_access import BackendState
+from map_logic import focus_rules
 from tests.stub_map_screen import StubMapScreen
 from map_logic.ai import scripted_events
 from map_logic.ai.scripted_events import process_scripted_events
@@ -102,6 +103,28 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
             process_scripted_events(game)
         self.assertEqual(tile["building_queue"][0]["turns_remaining"], 2)
         self.assertEqual(country["materials"], 11)
+
+    def test_diplomatic_focus_requirements_match_scripted_conditions(self):
+        world = self.game.world
+        self.game.set_faction("Fixture Alliance", "A", "B")
+        world.nation_data["A"]["truces"] = {"B": 2}
+        world.nation_data["B"]["military_access"] = ["A"]
+        self.game.home_of("A")["neighbors"] = [self.game.home_of("B")["id"]]
+        run = scripted_events.EventRun(self.game, world, {"A", "B", "C", "D"}, [], 1, None)
+        for kind, event_type, parameters, expected in (
+            ("in_faction", "Is In Faction", {}, True),
+            ("faction_leader", "Is Faction Leader", {}, True),
+            ("in_faction_with", "In Faction With", {"country": "B"}, True),
+            ("has_truce", "Has Truce With", {"country": "B"}, True),
+            ("bordering", "Bordering", {"country": "B"}, True),
+            ("has_military_access", "Has Military Access Through", {"country": "B"}, True),
+            ("grants_military_access", "Grants Military Access To", {"country": "B"}, False),
+        ):
+            with self.subTest(kind=kind):
+                entry = {"kind": kind, **parameters}
+                condition = {"value": parameters.get("country", "")}
+                self.assertEqual(not focus_rules.first_unmet(world, "A", [entry]), expected)
+                self.assertEqual(scripted_events.CONDITIONS[event_type].evaluate(run, "A", condition), expected)
 
     def test_guarantee_and_access_requests_are_queued_through_normal_diplomacy(self):
         self.game.world.nation_data["A"]["scripted_events"] = [

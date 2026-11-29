@@ -149,6 +149,11 @@ class FocusProgressTests(unittest.TestCase):
         self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [reward])), [])
         condition = {"variable": "support", "operator": "==", "value": "7"}
         self.assertTrue(scripted_events.CONDITIONS["Variable"].evaluate(run, "A", condition))
+        multiply = {"kind": "modify_variable", "variable": "support", "operation": "Multiply", "value": "3"}
+        focus_rules.validate_entries([multiply], focus_rules.REWARDS)
+        self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [multiply])), [])
+        self.assertFalse(scripted_events.CONDITIONS["Variable"].evaluate(run, "A", condition))
+        self.assertTrue(scripted_events.CONDITIONS["Variable"].evaluate(run, "A", condition | {"value": "21"}))
 
     def test_turns_complete_once_and_inherited_progress_is_independent(self):
         with self.assertRaisesRegex(ValueError, "Requires Survey"):

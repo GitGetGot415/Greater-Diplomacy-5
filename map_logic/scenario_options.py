@@ -7,6 +7,7 @@ import data.constants as c
 from data import queries
 from map_logic import politics, scenario_rules
 from map_logic.actions import production_actions
+from map_logic.diplomacy import guarantees, military_attaches
 from map_logic.system32 import research_processor
 from map_logic.system32.time_handler import DAYS_PER_MONTH, MONTHS_PER_YEAR
 from map_logic.territory import ownership
@@ -27,6 +28,7 @@ FIELD_LABELS = {
     "resource": "Resource", "amount": "Amount", "axis": "Political Axis", "position": "Political Position",
     "variable": "Scenario Variable", "value": "Value", "date": "Date", "turn": "Turn", "operator": "Operator",
     "quantity": "Amount", "must_control": "Must Control",
+    "operation": "Operation",
 }
 NUMBER_MINIMUMS = {"level": 1, "points": 1, "turns": 1, "amount": 0, "position": c.POLITICS_MIN,
                    "turn": 0, "quantity": 1}
@@ -56,6 +58,17 @@ def _resources(world, country, resource, amount, operator):
 def _war_state(world, country_id, country, *, at_war):
     return (country != country_id and country in queries.get_politically_active_nations(world.map_data, world.nation_data)
             and (country in queries.get_enemies(country_id, world.nation_data)) == at_war)
+
+
+def _country_relationship(label, description, check, *, require_living=True):
+    def apply(world, actor, country, *, living=None, expected=True):
+        if require_living:
+            living = queries.get_living_nations(world.map_data) if living is None else living
+            if country not in living:
+                return False
+        return bool(check(world, actor, country)) == expected
+
+    return Rule(label, ("country",), description, apply)
 
 
 def _political_position(world, country, axis, position, operator):
@@ -160,6 +173,25 @@ CONDITIONS = {
     "date": Rule("Date", ("operator", "date"), "Date {operator} {date}", _date),
     "turn": Rule("Turn", ("operator", "turn"), "Turn {operator} {turn}",
                  lambda world, _, turn, operator: scenario_rules.compare_values(world.time_manager.total_turns, operator, turn)),
+    "in_faction": Rule("Is In Faction", (), "Belong to a faction",
+                       lambda world, actor: bool(queries.get_country_faction(actor, world.nation_data))),
+    "faction_leader": Rule("Is Faction Leader", (), "Lead a faction",
+                           lambda world, actor: bool(queries.is_faction_leader(actor, world.nation_data))),
+    "in_faction_with": _country_relationship("In Faction With", "Share a faction with {country}",
+                                            lambda world, actor, country: queries.are_in_same_faction(actor, country, world.nation_data)),
+    "has_truce": _country_relationship("Has Truce With", "Have a truce with {country}",
+                                       lambda world, actor, country: queries.has_active_truce(actor, country, world.nation_data)),
+    "bordering": _country_relationship("Bordering", "Border {country}",
+                                       lambda world, actor, country: country in queries.get_neighboring_nations(actor, world.map_data, world.id_to_province),
+                                       require_living=False),
+    "has_military_access": _country_relationship("Has Military Access Through", "Have military access through {country}",
+                                                 lambda world, actor, country: queries.has_military_access(actor, country, world.nation_data)),
+    "grants_military_access": _country_relationship("Grants Military Access To", "Grant military access to {country}",
+                                                    lambda world, actor, country: queries.has_military_access(country, actor, world.nation_data)),
+    "guaranteeing": _country_relationship("Guaranteeing", "Guarantee {country}",
+                                          lambda world, actor, country: country in guarantees.guaranteed_targets(actor, world.nation_data)),
+    "has_attache": _country_relationship("Has Military Attaché", "Have a military attaché in {country}",
+                                         lambda world, actor, country: country in military_attaches.hosts_for(actor, world.nation_data)),
 }
 REWARDS = {
     "research_progress": Rule("Research Progress", ("technology", "level", "points"), "Add {points} research points to {technology} level {level}",
@@ -174,6 +206,8 @@ REWARDS = {
     "advance_building": Rule("Advance Construction", ("province", "building", "turns"), "Advance {building} in {province} by {turns} turns", _advance_building),
     "set_variable": Rule("Set Scenario Variable", ("variable", "value"), "Set {variable} to {value}",
                          lambda ctx, _, variable, value: scenario_rules.update_script_variable(ctx.world, variable, "Set", value)),
+    "modify_variable": Rule("Modify Scenario Variable", ("variable", "operation", "value"), "{operation} {variable} with {value}",
+                            lambda ctx, _, variable, operation, value: scenario_rules.update_script_variable(ctx.world, variable, operation, value)),
 }
 
 GRANT_RESOURCES = Rule("Grant Resources", ("resource", "quantity"), "Grant {quantity} {resource}", grant_resources)
@@ -202,6 +236,8 @@ def validate_parameters(rule, parameters):
                 valid = valid and value in scenario_rules.COMPARISON_OPERATORS
             if field == "date":
                 valid = valid and parse_date(value) is not None
+            if field == "operation":
+                valid = valid and value in scenario_rules.VARIABLE_MATH_OPERATORS
         if not valid:
             raise ValueError(f"{rule.label} has an invalid {FIELD_LABELS[field]}.")
 

@@ -63,6 +63,9 @@ def edit_fields(map_screen, country_id, rule, entry, save, back, *, choose, redr
         elif field == "operator":
             operators = scenario_options.condition_operators(map_screen.world, revised.get("variable"))
             choose(rule.label, label, operators, accept, go_back)
+        elif field == "operation":
+            record = scenario_rules.script_variable(map_screen.world, revised["variable"])
+            choose(rule.label, label, scenario_rules.variable_math_operators(record), accept, go_back)
         elif field == "date":
             def accept_date(value):
                 if value is None or scenario_options.parse_date(value) is not None:
