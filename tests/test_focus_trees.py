@@ -11,6 +11,7 @@ from data.state_access import BackendState
 from map_logic import focus_rules, focus_trees
 from map_logic.actions import production_actions
 from map_logic.actions.player_actions import PlayerActionError, PlayerActions
+from map_logic.ai import scripted_events
 from map_logic.system32.turn_processor import snapshot_history
 
 
@@ -135,6 +136,19 @@ class FocusProgressTests(unittest.TestCase):
             with self.subTest(entry=entry):
                 self.assertEqual(focus_rules.first_unmet(self.world, "A", [entry]), "")
         self.assertEqual(focus_rules.condition_operators(self.world, "flag"), ("==", "!="))
+
+    def test_scripted_actions_and_focus_rewards_share_variable_state(self):
+        self.world.script_variables = [{"name": "support", "type": "int", "value": "2"}]
+        run = scripted_events.EventRun(self.game, self.world, {"A"}, [], 1, None)
+        scripted_events.ACTIONS["Set Variable"].run(run, "A", self.world.nation_data["A"], None,
+                                                   {"target": "support", "unit_type": "Add", "message": "2"})
+        condition = {"kind": "scenario_variable", "variable": "support", "operator": "==", "value": "4"}
+        self.assertEqual(focus_rules.first_unmet(self.world, "A", [condition]), "")
+
+        reward = {"kind": "set_variable", "variable": "support", "value": "7"}
+        self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [reward])), [])
+        condition = {"variable": "support", "operator": "==", "value": "7"}
+        self.assertTrue(scripted_events.CONDITIONS["Variable"].evaluate(run, "A", condition))
 
     def test_turns_complete_once_and_inherited_progress_is_independent(self):
         with self.assertRaisesRegex(ValueError, "Requires Survey"):

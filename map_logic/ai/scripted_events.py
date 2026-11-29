@@ -3,12 +3,12 @@
 from dataclasses import dataclass
 from functools import partial
 from typing import Callable
-import operator
 import random
 
 import data.constants as c
 from data import queries
 from data.state_access import world_for, session_for
+from map_logic import scenario_rules
 from map_logic.ai import ai_handler, ai_prompts
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
 from map_logic.diplomacy import diplomacy_messages, global_rules, guarantees, military_attaches, volunteers
@@ -30,82 +30,36 @@ class EventRun:
 
 # --- Conditions ------------------------------------------------------------------------------
 
-_ORDER_COMPARISONS = {"==": operator.eq, ">": operator.gt, "<": operator.lt,
-                      ">=": operator.ge, "<=": operator.le}
-# Turn Number and Random conditions do not support "!=". The editor does not offer it for them.
-_ALL_COMPARISONS = {**_ORDER_COMPARISONS, "!=": operator.ne}
-COMPARISON_OPERATORS = tuple(_ALL_COMPARISONS)
-TEXT_COMPARISON_OPERATORS = ("==", "!=")
-
-
-def compare_values(current, op, target, comparisons=_ALL_COMPARISONS):
-    compare = comparisons.get(op)
-    return compare(current, target) if compare else False
-
-
-def _int_value(text):
-    return int(float(text))
-
-
-def _numeric_condition(current, op, value, parse, comparisons=_ALL_COMPARISONS):
-    """Compare a number to a single value or a comma-separated BETWEEN range."""
-    text = str(value)
-    try:
-        if "BETWEEN" in op:
-            parts = text.split(",")
-            if len(parts) < 2:
-                return False
-            low, high = parse(parts[0].strip()), parse(parts[1].strip())
-            return low <= current <= high if op == "BETWEEN (INC)" else low < current < high
-        target = parse(text.strip())
-    except ValueError:
-        return False
-    return compare_values(current, op, target, comparisons)
-
-
 def _turn_number(run, _nation, condition):
-    return _numeric_condition(run.current_turn, condition.get("operator", "=="), condition.get("value", ""),
-                              int, _ORDER_COMPARISONS)
+    op = condition.get("operator", "==")
+    return op != "!=" and scenario_rules.compare_number(run.current_turn, op, condition.get("value", ""), int)
 
 
 def _random_value(run, _nation, condition):
     # A preview must not consume random numbers, so its result is unknown.
     if run.preview_request is not None:
         return None
-    return _numeric_condition(random.random(), condition.get("operator", "=="), condition.get("value", ""),
-                              float, _ORDER_COMPARISONS)
+    value = random.random()
+    op = condition.get("operator", "==")
+    return op != "!=" and scenario_rules.compare_number(value, op, condition.get("value", ""), float)
 
 
 def _variable(run, _nation, condition):
     op, value = condition.get("operator", "=="), condition.get("value", "")
-    return compare_script_variable(script_variable(run.world, condition.get("variable", "")), op, value)
-
-
-def compare_script_variable(record, op, value):
-    kind, current = (record["type"], record["value"]) if record else ("string", "0")
-    if kind not in ("int", "double"):
-        return op in TEXT_COMPARISON_OPERATORS and compare_values(str(current), op, str(value))
-    parse = _int_value if kind == "int" else float  # An int variable truncates when compared.
-    try:
-        current = parse(current)
-        # Existing behavior: the whole value must be one number, even for BETWEEN.
-        # A range such as "1,5" fails this parse, so numeric-variable BETWEEN is always false.
-        parse(str(value).strip())
-    except (ValueError, OverflowError):
-        return False
-    return _numeric_condition(current, op, value, parse)
+    record = scenario_rules.script_variable(run.world, condition.get("variable", ""))
+    return scenario_rules.compare_script_variable(record, op, value)
 
 
 def _volunteers_sent(run, nation, condition):
     # This count follows the volunteer picker. A division in an outstanding
     # offer, travelling, or deployed is committed capacity.
-    return _numeric_condition(volunteers.committed_count(run.context, nation),
-                              condition.get("operator", "=="), condition.get("value", ""), _int_value)
+    return scenario_rules.compare_number(volunteers.committed_count(run.context, nation),
+                              condition.get("operator", "=="), condition.get("value", ""), scenario_rules.int_value)
 
 
 def _volunteer_capacity(run, nation, condition):
-    return _numeric_condition(volunteers.remaining_capacity(run.context, nation),
-                              condition.get("operator", "=="), condition.get("value", ""), _int_value)
+    return scenario_rules.compare_number(volunteers.remaining_capacity(run.context, nation),
+                              condition.get("operator", "=="), condition.get("value", ""), scenario_rules.int_value)
 
 
 def _claims_of(run, target):
@@ -268,15 +222,6 @@ def _conditions_met(run, nation, conditions):
 
 # --- Actions ---------------------------------------------------------------------------------
 
-_VARIABLE_MATH = {
-    "Set": lambda _current, change: change,
-    "Add": operator.add,
-    "Subtract": operator.sub,
-    "Multiply": operator.mul,
-    "Divide": lambda current, change: current / change if change != 0 else current,
-}
-
-
 def _action_targets(act):
     return [target.strip() for target in str(act.get("target", "None")).split(",") if target.strip()]
 
@@ -371,37 +316,8 @@ def _spawn_unit(run, nation, _data, _pending, act):
             queries.create_unit_dict(unit_type, target, library, world_for(run.context).nation_data))
 
 
-def script_variable(world, name):
-    return next((item for item in world.script_variables if item["name"] == name), None)
-
-
-def update_script_variable(world, name, op, value):
-    """Apply the shared scenario variable operation and return its result."""
-    record = script_variable(world, name)
-    if record is None:
-        return "Scenario variable is unavailable."
-    if record["type"] not in ("int", "double"):
-        if op != "Set":
-            return "Text variables support Set."
-        revised = str(value)
-    else:
-        try:
-            current = float(record["value"])
-            change = float(value)
-            math = _VARIABLE_MATH.get(op)
-            if math:
-                current = math(current, change)
-            revised = str(int(current)) if record["type"] == "int" else str(current)
-        except (ValueError, OverflowError):
-            return "Invalid scenario variable value."
-    if revised == record["value"]:
-        return "Scenario variable already has this value."
-    record["value"] = revised
-    return ""
-
-
 def _set_variable(run, _nation, _data, _pending, act):
-    update_script_variable(run.world, act.get("target"), act.get("unit_type", "Set"), act.get("message", "0"))
+    scenario_rules.update_script_variable(run.world, act.get("target"), act.get("unit_type", "Set"), act.get("message", "0"))
 
 
 def _answer_request(run, nation, target, act, expected_action, verdict):
@@ -555,9 +471,9 @@ ACTIONS = {
 }
 
 CHAIN_OPS = ["AND", "OR", "XOR", "NOR", "NAND"]
-NUMERIC_OPS = ["==", "!=", ">", "<", ">=", "<=", "BETWEEN (INC)", "BETWEEN (EXC)"]
-TURN_OPS = ["==", ">", "<", ">=", "<=", "BETWEEN (INC)", "BETWEEN (EXC)"]
-VAR_MATH_OPS = list(_VARIABLE_MATH)
+NUMERIC_OPS = [*scenario_rules.COMPARISON_OPERATORS, *scenario_rules.RANGE_OPERATORS]
+TURN_OPS = [op for op in NUMERIC_OPS if op != "!="]
+VAR_MATH_OPS = list(scenario_rules.VARIABLE_MATH_OPERATORS)
 
 
 # --- Event processing ------------------------------------------------------------------------
