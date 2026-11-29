@@ -14,7 +14,8 @@ import data.constants as c
 from map_logic.ai import ai_tuning
 from data import queries
 from map_logic.ai import (ai_candidates as ac, ai_diplomacy, ai_director, ai_handler,
-                          ai_letters, ai_llm_runner, ai_settings)
+                          ai_letters, ai_llm_runner, ai_opinion, ai_settings, ai_world)
+from map_logic.diplomacy import peace_scope
 from tests.stub_map_screen import StubMapScreen
 
 
@@ -577,14 +578,6 @@ class InitiativeTests(LetterTestCase):
         self.assertTrue(ac.mirrors_waiting_proposal(data, "A", "B", "CREATE_FACTION"))
         self.assertFalse(ac.mirrors_waiting_proposal(data, "A", "B", "TRADE"))
 
-    def test_peace_wording_can_be_delivered_without_executing_an_agreement(self):
-        letters, _opinions, _notebook = ai_letters.parse_reply(
-            {"letters": [{"to": "B", "text": "We would make peace with you if you join us."},
-                         {"to": "C", "text": "We trust you will stand with us."}]},
-            "A", ["A", "B", "C"], [], self.game.world.nation_data)
-        self.assertEqual(letters, [("B", "We would make peace with you if you join us."),
-                                   ("C", "We trust you will stand with us.")])
-
     def test_a_proposal_still_being_drafted_gives_no_warning(self):
         """Only a delivered proposal counts: a draft has not reached its target."""
         self.game.world.nation_data["B"]["pending_diplomacy"]["A"] = {
@@ -632,6 +625,79 @@ class InitiativeTests(LetterTestCase):
         choices = self.menu()
         candidates = choices["A"]["candidates"] if "A" in choices else []
         self.assertFalse(any(ac.is_initiative(cand) for cand in candidates))
+
+
+class AgreementLetterTests(LetterTestCase):
+    def options(self, writer, reader):
+        return ai_diplomacy.letter_agreements(self.game, writer, [reader], ai_world.for_screen(self.game))
+
+    def test_a_puppet_does_not_seek_an_alliance_it_already_has(self):
+        self.game.set_faction("Pact", "B", "A")
+        self.game.world.nation_data["A"]["master"] = "B"
+        self.set_friendly_relations("A", "B")
+        self.assertEqual(self.options("A", "B"), [])
+        coordination = "Let us coordinate our defenses as allies."
+        self.stub({"A": {"letters": [{"to": "B", "text": "We are considering a potential alliance with your faction."},
+                                     {"to": "B", "text": coordination}],
+                         "agreements": ["JOIN_FACTION_REQ"]}})
+        self.run_letters()
+        prompt = next(user for writer, user in self.prompts if writer == "A")
+        self.assertIn("B (your overlord; already your ally in Pact)", prompt)
+        self.assertEqual([m["content"] for m in self.letters_to("B")], [coordination])
+
+    def test_a_member_without_occupied_homeland_does_not_offer_separate_peace(self):
+        self.patch(ai_tuning, "AI_SEPARATE_PEACE_OCCUPATION", 0.25)
+        self.game.set_faction("Alliance", "C", "A")
+        self.game.set_faction("Pact", "B")
+        self.game.set_war("A", "B")
+        self.assertEqual(peace_scope.departing_member("A", "B", self.game.world.nation_data), "A")
+        self.assertEqual(self.options("A", "B"), [])
+        self.stub({"A": {"letters": [{"to": "B", "text": "We propose a ceasefire in our current war."}],
+                         "agreements": ["0"]}})
+        self.run_letters()
+        self.assertEqual(self.letters_to("B"), [])
+
+    def test_an_eligible_ceasefire_letter_uses_the_checked_terms(self):
+        self.patch(ai_tuning, "MIN_TURNS_FOR_CEASEFIRE", 3)
+        self.game.set_war("A", "B")
+        self.patch(ai_opinion, "peace_appetite", lambda *args, **kwargs: 1.0)
+        self.assertEqual(self.options("A", "B"), [])
+        self.game.world.nation_data["A"]["war_durations"] = {"B": ai_tuning.MIN_TURNS_FOR_CEASEFIRE}
+        option, = self.options("A", "B")
+        self.assertEqual(option.action, "CEASEFIRE")
+        self.stub({"A": {"agreements": [option.cid, option.cid, "CEASEFIRE"],
+                         "letters": [{"to": "B", "text": "We would make peace if you join us."}]}})
+        self.run_letters()
+        letter, = self.letters_to("B")
+        self.assertEqual(letter["content"].splitlines(), ai_letters._agreement_lines(option, self.game.world.nation_data))
+        self.assertTrue(queries.are_at_war("A", "B", self.game.world.nation_data))
+        self.assertEqual(self.game.pending_action("A", "B"), "")
+
+    def test_a_legal_faction_option_can_be_discussed_without_sending_a_proposal(self):
+        self.set_friendly_relations("A", "B")
+        option, = self.options("A", "B")
+        self.assertEqual(option.action, "CREATE_FACTION")
+        self.stub({"A": {"agreements": [option.cid]}})
+        self.run_letters()
+        letter, = self.letters_to("B")
+        self.assertEqual(letter["content"].splitlines(), ai_letters._agreement_lines(option, self.game.world.nation_data))
+        self.assertEqual(self.game.pending_action("A", "B"), "")
+
+    def test_a_faction_candidate_that_becomes_unavailable_is_dropped_before_delivery(self):
+        self.set_friendly_relations("A", "B")
+        self.await_answer("B", "A", "Would you work with us?")
+        option, = self.options("A", "B")
+        self.assertEqual(option.action, "CREATE_FACTION")
+        self.stub({"A": {"agreements": [option.cid]}})
+        ai_letters.process_letters(self.game)
+        self.assertEqual(len(self.game.session.queued_letters), 1)
+        self.assertTrue(ai_letters.answered_by_letter(self.game, "B", "A"))
+        data = self.game.world.nation_data
+        queries.set_country_faction(data, "B", "Pact")
+        queries.set_country_faction(data, "A", "Pact")
+        ai_letters.send_queued_letters(self.game)
+        self.assertEqual(self.letters_to("B"), [])
+        self.assertFalse(ai_letters.answered_by_letter(self.game, "B", "A"))
 
 
 if __name__ == "__main__":

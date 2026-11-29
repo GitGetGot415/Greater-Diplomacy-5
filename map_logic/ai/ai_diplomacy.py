@@ -1016,6 +1016,41 @@ def _plans_for_itself(ai_name, world):
             and ai_evaluation.llm_enabled_for(ai_name, world) is True)
 
 
+def letter_agreements(context, ai_name, recipients, world):
+    """Faction and peace candidates the letter writer may discuss this turn."""
+    state = world_for(context)
+    if queries.get_scenario_flag("battle_royale", c.DEFAULT_BATTLE_ROYALE, state.scenario_settings):
+        return []
+    pending = state.nation_data[ai_name].get("pending_diplomacy", {})
+    bag = ai_candidates.Collector(ai_name, pending, context=context)
+    _add_agreement_initiatives(bag, context, ai_name, pending, recipients, world)
+    return bag.ranked()
+
+
+def _add_agreement_initiatives(bag, context, ai_name, pending, targets, world):
+    state = world_for(context)
+    data = state.nation_data
+    settings = state.scenario_settings
+    asking_already = any(isinstance(info, dict) and info.get("action") in c.FACTION_REQUEST_ACTIONS
+                         for info in pending.values())
+    for other in targets:
+        if not ai_opinion.faction_alignment_refusal(ai_name, other, data, world=world):
+            alliance = ai_opinion.alliance_appetite(world, ai_name, other, settings)
+            reason = f"our staff rate a bloc with them at {alliance:.2f}"
+            actions = ("FACTION_INVITE",) if asking_already else ("FACTION_INVITE", *c.FACTION_REQUEST_ACTIONS)
+            for action in actions:
+                if ai_candidates.not_on_cooldown(data, ai_name, other, action):
+                    bag.add_initiative(ai_candidates.make(action, other, alliance, reason))
+
+        if _may_settle(data, ai_name, other):
+            scope = _white_peace_terms(context, ai_name, other)
+            leverage = war_score.for_treaty(context, ai_name, scope, world, viewer=ai_name)["mine"]
+            appetite = ai_opinion.peace_appetite(world, ai_name, other, settings, agreement=scope)
+            _add_peace_offer(bag, context, ai_name, other,
+                             _proactive_peace_terms(context, ai_name, other, appetite, leverage), appetite,
+                             f"our staff rate our wish for peace at {appetite:.2f}", world, initiative=True)
+
+
 def _offer_own_initiatives(bag, context, ai_name, pending, active_nations, world):
     """Section 9: proposals no staff rule asked for, to the countries we write to.
 
@@ -1029,20 +1064,12 @@ def _offer_own_initiatives(bag, context, ai_name, pending, active_nations, world
     world_state = world_for(context)
     nation_data = world_state.nation_data
     settings = world_state.scenario_settings
-    # One faction request at a time, as toggle_diplomacy_action requires of a player.
-    asking_already = any(isinstance(info, dict) and info.get("action") in c.FACTION_REQUEST_ACTIONS
-                         for info in pending.values())
     enemies = sorted(e for e in queries.get_enemies(ai_name, nation_data) if e in active_nations)
 
-    for other in ai_letters.correspondents(nation_data, ai_name, active_nations):
+    correspondents = ai_letters.correspondents(nation_data, ai_name, active_nations)
+    _add_agreement_initiatives(bag, context, ai_name, pending, correspondents, world)
+    for other in correspondents:
         offers = []
-        if not ai_opinion.faction_alignment_refusal(ai_name, other, nation_data, world=world):
-            alliance = ai_opinion.alliance_appetite(world, ai_name, other, settings)
-            worth = f"our staff rate a bloc with them at {alliance:.2f}"
-            offers.append(("FACTION_INVITE", alliance, worth, {}))
-            if not asking_already:
-                offers += [("JOIN_FACTION_REQ", alliance, worth, {}),
-                           ("CREATE_FACTION", alliance, worth, {})]
 
         # Access only where it leads to a war. Offered to every correspondent,
         # it was the free pick on every menu: in the extensive testing save
@@ -1069,14 +1096,6 @@ def _offer_own_initiatives(bag, context, ai_name, pending, active_nations, world
         if theirs:
             offers.append(("JOIN_WARS", 0.0, f"our help against {theirs[0]}",
                            {"context_target": theirs[0]}))
-
-        if _may_settle(nation_data, ai_name, other):
-            scope = _white_peace_terms(context, ai_name, other)
-            leverage = war_score.for_treaty(context, ai_name, scope, world, viewer=ai_name)["mine"]
-            appetite = ai_opinion.peace_appetite(world, ai_name, other, settings, agreement=scope)
-            _add_peace_offer(bag, context, ai_name, other,
-                             _proactive_peace_terms(context, ai_name, other, appetite, leverage), appetite,
-                             f"our staff rate our wish for peace at {appetite:.2f}", world, initiative=True)
 
         for action, score, rationale, payload in offers:
             if ai_candidates.not_on_cooldown(nation_data, ai_name, other, action):

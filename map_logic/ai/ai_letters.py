@@ -22,13 +22,14 @@ to it (answered_by_letter).
 
 from data.state_access import world_for, session_for
 import json
+import re
 
 import data.constants as c
 from data import queries
 from data.platform import IS_WEB
-from map_logic.ai import (ai_evaluation, ai_handler, ai_llm_runner, ai_personality,
+from map_logic.ai import (ai_evaluation, ai_handler, ai_llm_runner, ai_opinion, ai_personality,
                           ai_prompts, ai_world)
-from map_logic.diplomacy import diplomacy_messages
+from map_logic.diplomacy import action_definitions, deal, diplomacy_messages, peace_scope
 
 
 #: Stamped on both copies of a letter this phase sends. A player's plain message
@@ -43,6 +44,19 @@ NOTEBOOK = "ai_notebook"
 LAST_SAT = "letters_last_turn"
 
 _SENT_PREFIX = "To: "
+
+# Plain letters can discuss existing alliances. Reserve common offer language
+# for the checked agreement options, including when a provider ignores the schema.
+_AGREEMENT_WORDING = re.compile(
+    r"\b(?:cease[\s-]*fires?|armistices?|white peace|peace (?:treat(?:y|ies)|talks?|terms|offers?|proposals?)"
+    r"|(?:make|seek|offer|propose|negotiate|discuss|sue for|agree to) peace"
+    r"|(?:end|stop|halt|suspend|cease) (?:the |our |this )?(?:war|fighting|hostilities)"
+    r"|(?:new|potential|proposed) (?:[a-z-]+ ){0,2}(?:alliances?|pacts?|factions?)"
+    r"|mutual defen[cs]e (?:alliances?|pacts?|treat(?:y|ies)|agreements?)"
+    r"|(?:join(?:ing)?|form(?:ing)?|found(?:ing)?|creat(?:e|ing)|establish(?:ing)?)"
+    r" (?:[a-z-]+ ){0,3}(?:alliances?|factions?|blocs?))\b",
+    re.IGNORECASE,
+)
 
 
 def notebook(nation_data, nation):
@@ -105,9 +119,39 @@ def send_queued_letters(context):
     """Delivers this turn's AI letters. diplomacy_processor calls this in the send phase."""
     session_state = session_for(context)
     queued, session_state.queued_letters = session_state.queued_letters, []
-    for sender, receiver, text in queued:
+    state = world_for(context)
+    world = None
+    delivered = set()
+    for sender, receiver, body in queued:
+        text = body
+        model_wrote_text = isinstance(body, str)
+        if not model_wrote_text:
+            agreement = body
+            if not action_definitions.availability(context, sender, receiver, agreement.action, phase="send").allowed:
+                continue
+            if agreement.action in peace_scope.PEACE_ACTIONS:
+                terms = agreement.payload["parameters"]
+                if not peace_scope.has_current_terms(terms, sender, receiver, state.nation_data):
+                    continue
+                world = world or ai_world.for_screen(context)
+                if not ai_opinion.peace_verdict(world, sender, receiver, terms, state.scenario_settings).accepted:
+                    continue
+            elif ai_opinion.faction_alignment_refusal(sender, receiver, state.nation_data, state.id_to_province):
+                continue
+            text = "\n".join(_agreement_lines(agreement, state.nation_data))
         diplomacy_messages.send_message(context, sender, receiver, text, "TEXT",
-                                        extra={LETTER: True}, llm=True)
+                                        extra={LETTER: True}, llm=model_wrote_text)
+        delivered.add((receiver, sender))
+    # An agreement dropped in the send phase leaves the original message owed a reply.
+    session_state.letter_answers = [pair for pair in session_state.letter_answers if tuple(pair) in delivered]
+
+
+def _agreement_lines(agreement, nation_data):
+    """Describe the checked offer from the same terms as the formal proposal."""
+    definition = action_definitions.ACTION_DEFINITIONS[agreement.action]
+    text = ai_prompts.resolve(f"LETTER_{agreement.action}", default=definition.announcement)
+    terms = deal.describe(agreement.payload.get("parameters"), nation_data=nation_data)
+    return [text, *terms]
 
 
 def _counterpart(msg):
@@ -178,13 +222,14 @@ _DEFAULT_LETTER_STYLE = (
 )
 _LETTER_TASK = (
     "You can give your honest or calculated opinion "
-    "of other countries, share or ask for information, sound out an alliance or a trade, "
+    "of other countries, share or ask for information, sound out a trade, "
     "coordinate a war, warn, flatter, threaten, or turn someone down. A member "
     "of your own faction is already your ally.\n"
     "The only agreements governments can make are the ones your government can formally "
     "propose: factions, trades, military access, calls to arms, joining wars, ceasefires, "
     "and peace treaties. There are no other treaties. A faction is a mutual defense "
     "alliance: its members are already bound to defend each other.\n"
+    "You can discuss how to work with your existing allies in your own words.\n"
     "A letter commits nobody to anything. Your government makes formal proposals separately "
     "each turn, guided by your notebook, so plan in your notebook what you want to happen.\n"
     "Write only to countries listed under WHO READS LETTERS. Answer the letters waiting for you when they deserve "
@@ -199,14 +244,17 @@ _LETTER_TASK = (
 _LETTER_VOICE = ai_prompts.VOICE_RULE
 _LETTER_REPLY = (
     ai_prompts.CONDUCT_RULE +
+    "For talks about forming or joining a faction, a ceasefire, or a peace treaty, "
+    "put the ID of an option from AGREEMENTS YOU CAN DISCUSS in the agreements list. "
+    "The game writes that letter. Do not suggest those agreements in your own letter text.\n"
     "Reply ONLY with a valid JSON object of this shape:\n"
-    '{"letters": [{"to": "Country", "text": "the letter"}], '
+    '{"letters": [{"to": "Country", "text": "the letter"}], "agreements": ["0"], '
     '"opinions": {"Country": 0}, "notebook": "your notebook"}'
 )
 SYSTEM_PROMPT = _LETTER_INTRO + _DEFAULT_LETTER_STYLE + _LETTER_TASK + _LETTER_VOICE + _LETTER_REPLY
 
 
-def build_prompt(world_state, nation, unread, readers, alive, current_date, world=None):
+def build_prompt(world_state, nation, unread, readers, alive, current_date, world=None, *, agreements=()):
     """(system, user) for one country's sitting.
 
     The world context comes first and is the same for every country this turn,
@@ -244,6 +292,11 @@ def build_prompt(world_state, nation, unread, readers, alive, current_date, worl
 
     lines.append("\n--- WHO READS LETTERS ---")
     lines.append(", ".join(label(r) for r in readers if r != nation) or "Nobody.")
+    lines.append("\n--- AGREEMENTS YOU CAN DISCUSS ---")
+    lines.extend(f"[{option.cid}] To {label(option.target)}: "
+                 f"{' '.join(_agreement_lines(option, nation_data))}" for option in agreements)
+    if not agreements:
+        lines.append("None. Use an empty agreements list.")
     # Not "Sit down and write.", which read as an order to write something.
     lines.append("\nWrite only the letters worth sending; an empty list of letters is fine.")
     system = SYSTEM_PROMPT
@@ -252,7 +305,7 @@ def build_prompt(world_state, nation, unread, readers, alive, current_date, worl
     return system, "\n".join(lines)
 
 
-def reply_schema(recipients, authors):
+def reply_schema(recipients, authors, agreements=()):
     """The JSON schema of SYSTEM_PROMPT's reply.
 
     Ollama enforces it while it generates (see ai_handler.call_ollama). A letter
@@ -265,13 +318,15 @@ def reply_schema(recipients, authors):
                              "text": {"type": "string"}}}
     letters = ({"type": "array", "items": letter}
                if recipients else {"type": "array", "maxItems": 0})
+    picks = ({"type": "array", "items": {"type": "string", "enum": [option.cid for option in agreements]}}
+             if agreements else {"type": "array", "maxItems": 0})
     opinion = {"type": "integer", "minimum": -c.AI_OPINION_CHANGE_MAX,
                "maximum": c.AI_OPINION_CHANGE_MAX}
     opinions = {"type": "object", "additionalProperties": False, "required": list(authors),
                 "properties": {author: opinion for author in authors}}
     return {"type": "object", "additionalProperties": False,
-            "required": ["letters", "opinions", "notebook"],
-            "properties": {"letters": letters, "opinions": opinions,
+            "required": ["letters", "agreements", "opinions", "notebook"],
+            "properties": {"letters": letters, "agreements": picks, "opinions": opinions,
                            "notebook": {"type": "string"}}}
 
 
@@ -294,15 +349,16 @@ def _resolve(name, candidates, nation_data):
     return None
 
 
-def parse_reply(reply, nation, readers, authors, nation_data):
+def parse_reply(reply, nation, readers, authors, nation_data, *, agreements=()):
     """(letters, opinions, notebook) from one sitting's reply.
 
-    letters is [(recipient, text)]. opinions maps authors of letters this
+    letters contains (recipient, text or agreement candidate) pairs. opinions maps authors of letters this
     country read to the model's number, unclamped (queries.add_opinion_change
     bounds it). notebook is None when the reply did not give one.
 
-    A letter needs a valid recipient and nonblank text. Opinions apply only
-    to the authors of messages the model read.
+    A free-form letter needs a valid recipient and nonblank text. An agreement
+    comes from the menu and supplies its own recipient. Opinions apply only to
+    the authors of messages the model read.
     """
     if isinstance(reply, str):
         try:
@@ -320,9 +376,18 @@ def parse_reply(reply, nation, readers, authors, nation_data):
             continue
         to = _resolve(raw.get("to"), recipients, nation_data)
         text = raw.get("text")
-        if not to or not ai_prompts.usable_message_text(text):
+        if not to or not ai_prompts.usable_message_text(text) or _AGREEMENT_WORDING.search(text):
             continue
         letters.append((to, text))
+
+    by_id = {option.cid: option for option in agreements}
+    picks = reply.get("agreements")
+    for pick in picks if isinstance(picks, list) else ():
+        if not isinstance(pick, (str, int)):
+            continue
+        option = by_id.pop(str(pick).strip(), None)
+        if option is not None:
+            letters.append((option.target, option))
 
     opinions = {}
     raw_opinions = reply.get("opinions")
@@ -366,7 +431,8 @@ def apply_reply(context, job, reply, readers, turn):
         return
 
     letters, opinions, written = parse_reply(reply, nation, readers,
-                                             job["authors"], nation_data)
+                                             job["authors"], nation_data,
+                                             agreements=job["agreements"])
 
     # Only the mail that was in front of it.
     for msg in record.get("inbox") or []:
@@ -391,6 +457,9 @@ def process_letters(context):
     The loading bar counts the countries that sit, which are known before the
     work starts.
     """
+    # The formal proposal builder also reads correspondence and notebooks.
+    from map_logic.ai import ai_diplomacy
+
     world_state = world_for(context)
     session_state = session_for(context)
     session_state.progress["letters"].total = 0
@@ -420,15 +489,17 @@ def process_letters(context):
     jobs = []
     for nation in first_sitting(nation_data, writers):
         mail = waiting_mail(nation_data, nation)
+        recipients = [r for r in readers if r != nation]
+        agreements = ai_diplomacy.letter_agreements(context, nation, recipients, world)
         system, user = build_prompt(world_state, nation, mail, readers, alive, current_date,
-                                    world=world)
+                                    world=world, agreements=agreements)
         authors = {msg.get("sender") for msg in mail}
         jobs.append({"nation": nation, "system": system, "user": user,
                      "letter_ids": {msg.get("message_id") for msg in mail} - {None},
                      "answers": [sender for sender, _ in awaiting_messages(nation_data, nation)],
                      "authors": authors,
-                     "schema": reply_schema([r for r in readers if r != nation],
-                                            sorted(authors))})
+                     "agreements": agreements,
+                     "schema": reply_schema(recipients, sorted(authors), agreements)})
     if not jobs:
         return
 

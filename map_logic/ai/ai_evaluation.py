@@ -325,13 +325,15 @@ def relationship(nation_data, nation, other):
     if queries.are_at_war(nation, other, nation_data):
         return "at war with you"
     data, theirs = nation_data.get(nation, {}), nation_data.get(other, {})
+    parts = []
     if data.get("master") == other:
-        return "your overlord"
+        parts.append("your overlord")
     if theirs.get("master") == nation:
-        return "your puppet state"
+        parts.append("your puppet state")
     if queries.are_in_same_faction(nation, other, nation_data):
-        return "in your faction"
-    return ""
+        faction = queries.get_country_faction(nation, nation_data)
+        parts.append(f"already your ally in {faction}" if parts else "in your faction")
+    return "; ".join(parts)
 
 
 def labelled(nation_data, nation, other):

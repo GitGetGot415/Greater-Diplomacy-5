@@ -1,8 +1,7 @@
 {
   "_README": [
-    "Every line the AI says when the language model is not consulted -- because",
-    "it is switched off, because this exchange is below the immersion level, or",
-    "because the turn's budget ran out. Edit freely; nothing here is compiled in.",
+    "AI dialogue for exchanges without model-written text. This includes agreement",
+    "letters whose wording comes from the rules. Edit freely; nothing here is compiled in.",
     "",
     "A key maps to either a plain string, or a list of variant groups. Each group",
     "holds interchangeable 'lines' and may carry a 'when' that has to hold for the",
@@ -115,6 +114,11 @@
                                     "We share an enemy in {enemy}. Let us share a road to reach them."],
   "PROACTIVE_FACTION_INVITE": ["Our cause would be stronger with you in it. Join us.",
                                "There is a seat at our table, if you want it."],
+  "LETTER_FACTION_INVITE": "Would you consider joining our faction?",
+  "LETTER_JOIN_FACTION_REQ": "Would you consider admitting us to your faction?",
+  "LETTER_CREATE_FACTION": "Would you consider founding a faction with us?",
+  "LETTER_CEASEFIRE": "Would you consider a ceasefire on these terms?",
+  "LETTER_PEACE_TREATY": "Would you consider these terms for peace?",
   "PROACTIVE_CLAIM_LEADERSHIP": ["The pact needs a stronger hand at its head. It will be ours.",
                                  "We carry the weight of this alliance. We will carry its name as well.",
                                  "We have outgrown the hand that leads this pact. The chair is ours."],
