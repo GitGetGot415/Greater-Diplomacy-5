@@ -20,6 +20,7 @@ from ui.dialogs import pickers
 from data.multiplayer.tournament import files as tournament_files
 from map_logic import politics
 from map_logic.actions import production_actions
+from map_logic.ai import ai_personality
 from map_logic.diplomacy import faction_records
 from data.session_state import REALTIME, TOURNAMENT
 
@@ -1183,6 +1184,8 @@ class TournamentMoveTests(unittest.TestCase):
 
     def test_tournament_archive_uses_each_players_key_for_private_state(self):
         host = Host()
+        field = ai_personality.LLM_BEHAVIOR_FIELD
+        ai_personality.set_llm_behavior(host.world.nation_data, "Leader", "Private scenario guidance.")
         host.world.nation_data["Leader"]["peace_choices"] = {"Member": {"round_id": "round", "selected": "Leader"}}
         host.world.nation_data["Member"]["peace_choices"] = {"Leader": {"round_id": "round", "selected": "Member"}}
         host.world.nation_data["Leader"]["focus_progress"] = {"completed": ["survey"]}
@@ -1200,16 +1203,20 @@ class TournamentMoveTests(unittest.TestCase):
                     return json.load(file)["nation_data"]
 
             shared = load_countries(self.keys["Leader"])
+            self.assertNotIn(field, shared["Leader"])
             self.assertEqual(shared["Leader"]["peace_choices"]["Member"]["selected"], "Leader")
             self.assertNotIn("peace_choices", shared["Member"])
             self.assertEqual(shared["Leader"]["focus_progress"], {"completed": ["survey"]})
             self.assertNotIn("focus_progress", shared["Member"])
             both = load_countries("host-key")
+            self.assertEqual(both["Leader"][field], "Private scenario guidance.")
+            self.assertEqual(host.world.nation_data["Leader"][field], both["Leader"][field])
             self.assertEqual(both["Leader"]["peace_choices"]["Member"]["selected"], "Leader")
             self.assertEqual(both["Member"]["peace_choices"]["Leader"]["selected"], "Member")
             self.assertIn("peace_choices", host.world.nation_data["Leader"])
             self.assertEqual(both["Member"]["focus_progress"], {"active": "reserves", "turns_remaining": 2})
             spectator = load_countries(tournament_files.c.TOURNAMENT_SPECTATOR_KEY)
+            self.assertNotIn(field, spectator["Leader"])
             self.assertNotIn("focus_progress", spectator["Leader"])
 
     def test_public_spectator_key_loads_as_a_distinct_fog_limited_role(self):

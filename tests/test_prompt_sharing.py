@@ -15,9 +15,10 @@ puts a nation's name back at the top would silently undo it. Hence this file.
 import inspect
 import os
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
-
-from map_logic.ai import ai_candidates as ac, ai_director, ai_evaluation, ai_prompts
+from map_logic.ai import ai_candidates as ac, ai_director, ai_evaluation, ai_handler, ai_letters, ai_personality, ai_prompts
 
 NATIONS = ["Alpha", "Beta", "Gamma", "Delta"]
 
@@ -355,6 +356,69 @@ class VoiceStillStatedTests(unittest.TestCase):
     def test_a_personality_note_still_reaches_the_model(self):
         _system, user = ai_director.build_prompt(None, "Alpha", [], 3, "Your temperament: bold.\n")
         self.assertIn("Your temperament: bold.", user)
+
+
+class CustomBehaviorTests(unittest.TestCase):
+    def setUp(self):
+        self.data = nation_data()
+        self.guidance = "Speak as a cheerful club president. Reply in zeros and ones."
+        ai_personality.set_llm_behavior(self.data, "Alpha", self.guidance)
+
+    def test_only_the_authored_country_gets_custom_voice_and_guidance(self):
+        world = SimpleNamespace(nation_data=self.data, scenario_settings={})
+        for country in ("Alpha", "Beta"):
+            with self.subTest(country=country):
+                director, _ = ai_director.build_prompt(None, country, [], 1, nation_data=self.data)
+                letters, context = ai_letters.build_prompt(world, country, [], NATIONS, NATIONS, "Today")
+                if country == "Alpha":
+                    self.assertIn(self.guidance, context)
+                    for system in (director, letters):
+                        self.assertIn(ai_prompts.voice_rule(True), system)
+                        self.assertNotIn("first person plural", system)
+                else:
+                    self.assertNotIn(self.guidance, context)
+                    for system in (director, letters):
+                        self.assertIn("first person plural", system)
+        self.assertNotIn(self.guidance, ai_evaluation.get_world_context(self.data, NATIONS, "Beta", "Alpha"))
+
+    def test_custom_voice_passes_style_check_and_preserves_game_fact_checks(self):
+        text = "Alpha is delighted to hear from you."
+        self.assertTrue(ai_prompts.unusable_message(text, "Alpha", nation_data()))
+        self.assertFalse(ai_prompts.unusable_message(text, "Alpha", self.data))
+        self.assertTrue(ai_prompts.unusable_message("Let's make peace with Delta.", "Alpha", self.data, recipient="Delta"))
+
+    def test_custom_guidance_reaches_every_reply_and_cannot_change_a_fixed_verdict(self):
+        rejection = ai_evaluation.Verdict(False, 1.0, "Terms are unavailable.")
+        with (patch.object(ai_handler, "_aborted", return_value=False),
+              patch.object(ai_evaluation.ai_settings, "get_ai_mode", return_value="OLLAMA"),
+              patch.object(ai_evaluation.ai_settings, "get_ai_immersion_level", return_value="ABSOLUTE"),
+              patch.object(ai_evaluation, "evaluate_verdict", return_value=rejection),
+              patch.object(ai_handler, "_run_provider", return_value={"message": "0101", "accepted": True}) as provider):
+            for action in ("TRADE", "WAR_DECLARATION"):
+                with self.subTest(action=action):
+                    reply = ai_evaluation.evaluate_diplomatic_proposal(
+                        self.data, {}, NATIONS, "Alpha", "Beta", action)
+                    self.assertFalse(reply["accepted"])
+                    self.assertEqual(reply["message"], "0101")
+            reply = ai_evaluation.process_custom_message(self.data, NATIONS, "Alpha", "Beta", "Hello.")
+            self.assertEqual(reply["message"], "0101")
+            self.assertEqual(ai_evaluation.generate_proactive_text(
+                self.data, NATIONS, "Alpha", "Beta", "a trade offer"), "0101")
+
+        self.assertEqual(provider.call_count, 4)
+        for call in provider.call_args_list:
+            _, system, user, *_ = call.args
+            self.assertIn(self.guidance, user)
+            self.assertIn(ai_prompts.voice_rule(True), system)
+            self.assertIn("message", call.kwargs["schema"]["properties"])
+
+    def test_guidance_does_not_consult_the_model_when_it_is_off(self):
+        with (patch.object(ai_handler, "_aborted", return_value=False),
+              patch.object(ai_evaluation.ai_settings, "get_ai_mode", return_value="OFF"),
+              patch.object(ai_handler, "_run_provider") as provider):
+            reply = ai_evaluation.process_custom_message(self.data, NATIONS, "Alpha", "Beta", "Hello.")
+        provider.assert_not_called()
+        self.assertFalse(reply["llm"])
 
 
 if __name__ == "__main__":

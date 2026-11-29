@@ -9,6 +9,7 @@ from unittest import mock
 
 from data import queries
 from data.map import history_io, load_map
+from map_logic.ai import ai_personality
 from map_logic.system32.turn_processor import snapshot_history
 from screens.menus import load_game
 from tests.stub_map_screen import map_double
@@ -96,6 +97,18 @@ class HistoryMechanicTests(unittest.TestCase):
 
         self.assertEqual(history["7"]["nation_data"]["Avaria"]["research"]["infantry_type"], 3)
         self.assertEqual(history["7"]["provinces"]["(7, 0, 0)"]["resources"]["Oil"], 12)
+
+    def test_selected_history_uses_its_own_llm_behavior(self):
+        country = self.map_screen.world.nation_data
+        self.assertEqual(ai_personality.llm_behavior(country, "Avaria"), "")
+        ai_personality.set_llm_behavior(country, "Avaria", "Speak in rhyme.")
+        snapshot_history(self.map_screen)
+        ai_personality.set_llm_behavior(country, "Avaria", "Speak in binary.")
+        save_meta = {"nation_data": country, "date": {}}
+
+        self.assertTrue(load_map._apply_history_snapshot(save_meta, self.map_screen.world.history, 7))
+        self.assertEqual(ai_personality.llm_behavior(save_meta["nation_data"], "Avaria"), "Speak in rhyme.")
+        self.assertEqual(ai_personality.llm_behavior(country, "Avaria"), "Speak in binary.")
 
     def test_malformed_old_history_resources_do_not_erase_current_mapping(self):
         current = {"(7, 0, 0)": {"resources": {"Iron": 30}}}
