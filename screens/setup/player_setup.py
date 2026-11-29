@@ -13,12 +13,40 @@ TILE_CAPTURE_LAYERS = ("political", "relations", "factions", "cores", "faction_t
 def select_player_country(map_screen, province):
     owner = province.get("owner", "Unclaimed")
     if owner in map_screen.world.nation_data and map_screen.world.nation_data[owner].get("is_playable"):
-        map_screen.pending_selection = owner
-        map_screen.selected_province = province 
+        _stage_player_country(map_screen, owner, province)
         sound_effects.play_ui_sound("click_province")
-        map_screen.show_feedback(f"Selected {owner.title()}...")
     else:
         map_screen.show_feedback("Cannot select unowned or non-playable territory")
+
+
+def _stage_player_country(map_screen, country, province):
+    map_screen.pending_selection = country
+    map_screen.selected_province = province
+    name = queries.get_country_display_name(country, map_screen.world.nation_data)
+    map_screen.show_feedback(f"Selected {name}...")
+
+
+def preselect_player_country(map_screen, country):
+    """Stage a recommendation for the map's Confirm and Cancel prompt."""
+    if not map_screen.session.selection_mode or map_screen.session.tactical_mode:
+        return
+    if country not in queries.playable_start_countries(map_screen.world.map_data, map_screen.world.nation_data):
+        name = queries.get_country_display_name(country, map_screen.world.nation_data)
+        map_screen.show_feedback(f"{name} cannot be played. Pick a country!")
+        return
+    _stage_player_country(map_screen, country, None)
+
+
+def can_open_interesting_countries(map_screen):
+    session = map_screen.session
+    return (session.selection_mode and not session.tactical_mode and not session.is_editor
+            and not session.is_networked and bool(map_screen.playable_interesting_countries))
+
+
+def open_interesting_countries(map_screen):
+    if can_open_interesting_countries(map_screen):
+        map_screen.change_state("COUNTRY_SELECT")
+
 
 def select_tactical_unit(map_screen, province, candidate_units=None):
     """Choose a tactical division from a tile or one of its rendered stacks."""
@@ -123,19 +151,7 @@ def confirm_player_country(map_screen):
             map_buttons.render_buttons(map_screen)
             map_screen.refresh_map_layers("relations")
 
-def start_as_country(map_screen, country):
-    """Confirm a country chosen before the map opened, as a click and Confirm on the map would.
-
-    A country that cannot start a game here leaves the map in country selection.
-    """
-    if country not in queries.playable_start_countries(map_screen.world.map_data, map_screen.world.nation_data):
-        map_screen.show_feedback(f"{queries.get_country_display_name(country, map_screen.world.nation_data)} cannot be played. Pick a country!")
-        return
-    map_screen.pending_selection = country
-    map_screen.selected_province = None
-    confirm_player_country(map_screen)
-
-def cancel_selection(map_screen):
+def cancel_selection(map_screen, *, sound_kind="back"):
     # Clean up ghost units
     if map_screen.session.tactical_mode and getattr(map_screen, 'pending_unit', None):
         if map_screen.pending_unit.get("_is_tactical_ghost"):
@@ -147,7 +163,8 @@ def cancel_selection(map_screen):
     map_screen.pending_selection = None
     map_screen.pending_unit = None
     map_screen.selected_province = None
-    sound_effects.play_ui_sound("back")
+    if sound_kind is not None:
+        sound_effects.play_ui_sound(sound_kind)
 
 def settle_tactical_tile(map_screen, province):
     """After a tactical encounter changed a tile's units, update armies, captures, and the map."""

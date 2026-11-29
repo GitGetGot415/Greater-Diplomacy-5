@@ -161,7 +161,7 @@ class ScreenHookTests(unittest.TestCase):
 
     def test_each_map_source_uses_its_own_launch_route(self):
         states = self.controller.states
-        routes = (("LOAD_GAME", "open_saved_map"), ("NEW_GAME", "open_saved_map"), ("SELECT_BASE_MAP", "open_saved_map"),
+        routes = (("LOAD_GAME", "open_saved_map"), ("NEW_GAME", "open_new_map"), ("SELECT_BASE_MAP", "open_saved_map"),
                   ("RANDOM_SETUP", "open_new_map"), ("MULTIPLAYER_HOST", "open_tournament_map"),
                   ("MULTIPLAYER_JOIN", "open_tournament_map"), ("REALTIME_LOBBY", "open_hosted_realtime_map"),
                   ("REALTIME_REMOTE_LOBBY", "open_joined_realtime_map"))
@@ -181,7 +181,7 @@ class ScreenHookTests(unittest.TestCase):
         launch.assert_called_once_with(self.controller, "base_maps/World", force_editor=True)
 
     def test_each_map_source_supplies_loading_stages(self):
-        routes = (("LOAD_GAME", "open_saved_map_steps"), ("NEW_GAME", "open_saved_map_steps"),
+        routes = (("LOAD_GAME", "open_saved_map_steps"), ("NEW_GAME", "open_new_map_steps"),
                   ("NEW_MAP", "open_saved_map_steps"), ("SELECT_BASE_MAP", "open_saved_map_steps"),
                   ("RANDOM_SETUP", "open_new_map_steps"),
                   ("MULTIPLAYER_HOST", "open_tournament_map_steps"),

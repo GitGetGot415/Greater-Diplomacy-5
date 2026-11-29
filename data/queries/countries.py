@@ -322,6 +322,22 @@ def playable_start_countries(map_data, nation_data):
                   if isinstance(nation_data.get(country), dict) and nation_data[country].get("is_playable"))
 
 
+INTERESTING_COUNTRY_RANKS = ("major", "minor")
+
+
+def ordered_interesting_countries(entries):
+    """List majors before minors and keep the scenario order within each rank."""
+    return [entry for rank in INTERESTING_COUNTRY_RANKS for entry in entries if entry["rank"] == rank]
+
+
+def playable_interesting_countries(entries, map_data, nation_data):
+    """Return the scenario recommendations available at game start."""
+    if not entries:
+        return []
+    playable = set(playable_start_countries(map_data, nation_data))
+    return ordered_interesting_countries([entry for entry in entries if entry["country"] in playable])
+
+
 def is_government_in_exile(nation, map_data, nation_data):
     """Whether a faction member has lost its territory but still exists politically.
 

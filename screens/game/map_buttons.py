@@ -92,6 +92,7 @@ GLOBAL_ECON_BTN_X = HELP_BTN_X - c.SIZES["small"][0] - TOP_BAR_BUTTON_GAP
 EDITOR_STATS_BUTTON_SIZE = (150, 40)
 
 # --- Mode buttons on the country-selection screen ---
+INTERESTING_COUNTRIES_BUTTON_SIZE = (210, 40)
 BTN_SPECTATOR_Y = c.SCREEN_HEIGHT - 55
 SELECTION_MODE_BTN_SIZE = c.SIZES["brick"]
 BTN_TACTICAL_X = LEFT_UI_BAR_X + SELECTION_MODE_BTN_SIZE[0] + 10
@@ -640,6 +641,10 @@ def _build_general_buttons(map_screen):
     map_screen.btn_setup_focus_trees.fit_text = True
     map_screen.btn_setup_scripted_events = Button(BTN_SCRIPTED_RULES_X, BTN_SPECTATOR_Y, SELECTION_RULES_BTN_SIZE, "green", "Scripted Events: ON", toggle_scripted_events_action, font_preset="button_small")
     map_screen.btn_setup_scripted_events.fit_text = True
+    map_screen.btn_interesting_countries = Button(
+        LEFT_UI_BAR_X, c.TOP_BAR_UI_CENTER_Y, INTERESTING_COUNTRIES_BUTTON_SIZE, "blue", "Interesting Countries",
+        lambda: player_setup.open_interesting_countries(map_screen), font_preset="button_small")
+    map_screen.btn_interesting_countries.fit_text = True
     num_players = max(1, min(8, map_screen.session.num_players))
     map_screen.slider_num_players = Slider(
         PLAYER_SLIDER_X, PLAYER_SLIDER_Y, PLAYER_SLIDER_WIDTH,
@@ -691,6 +696,7 @@ def render_buttons(map_screen):
         map_screen.btn_spec_create_fac, map_screen.btn_spec_join_fac, map_screen.btn_spec_invite_fac, map_screen.btn_spec_leave_fac,
         map_screen.btn_spec_disband_fac, map_screen.btn_spec_annex, map_screen.btn_spec_delete,
         map_screen.btn_spectator, map_screen.btn_tactical, map_screen.btn_setup_focus_trees, map_screen.btn_setup_scripted_events, map_screen.btn_close_info, map_screen.btn_exit_to_menu, map_screen.btn_realtime_details,
+        map_screen.btn_interesting_countries,
         map_screen.btn_view_foreign_politics,
         map_screen.btn_spec_mp_manage, map_screen.btn_spec_mp_export, map_screen.btn_spec_mp_keys,
         map_screen.slider_camera_tilt, map_screen.slider_num_players
@@ -842,6 +848,7 @@ def set_btn(btn, visible, enabled, text, color="green"):
 def _update_selection_mode_buttons(map_screen):
     pending = bool(map_screen.pending_selection)
     map_screen.btn_exit_to_menu.apply_state(visible=True, enabled=not pending, color="red")
+    map_screen.btn_interesting_countries.visible = player_setup.can_open_interesting_countries(map_screen)
 
     # Keep bottom setup controls visible and disabled while confirming a country.
     # A standalone game has no tactical mode.

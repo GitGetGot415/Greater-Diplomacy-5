@@ -73,6 +73,18 @@ def export_settings():
     return queries.normalized_standalone_export_settings(GAME.get("standalone_export_settings"))
 
 
+def country_selection(path):
+    """Read the scenario recommendations, with support for older game.json files."""
+    return load_map.read_scenario_country_selection(path, legacy_export_settings=legacy_export_settings_for_scenario(path))
+
+
+def legacy_export_settings_for_scenario(path):
+    """Read legacy settings only for the scenario bundled with this game."""
+    if GAME is not None and os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(scenario_path())):
+        return GAME.get("standalone_export_settings")
+    return None
+
+
 def export_dir(name):
     return os.path.join(EXPORTS_DIR, name)
 

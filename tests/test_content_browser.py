@@ -122,6 +122,48 @@ class ContentBrowserTests(unittest.TestCase):
         sound.assert_called_once_with("select_category")
         self.assertEqual(screen.next_state, "RANDOM_SETUP")
 
+    def test_start_game_offers_one_playable_recommendation_and_back_keeps_the_scenario(self):
+        from screens.setup.country_select import Country_Select_Screen
+
+        entry = {"country": "Scenario country", "rank": "minor", "description": "A recommended start"}
+        path = self.bundle("Recommended", "SCENARIOS_CUSTOM_DIR", {
+            "nation_data": {entry["country"]: {"is_playable": True}},
+            "scenario_metadata": {"interesting_countries": [entry]},
+        })
+        (path / "map_data.json").write_text(json.dumps({"land": {"owner": entry["country"]}}), encoding="utf-8")
+        screen = self.new_game_screen()
+        screen.set_sub_state("MAP_EDITOR")
+        self.click(screen, button_named(screen, "Recommended"))
+        self.click(screen, button_named(screen, "Start Game"))
+        self.assertEqual(screen.next_state, "COUNTRY_SELECT")
+
+        selector = Country_Select_Screen()
+        app = SimpleNamespace(states={"NEW_GAME": screen, "COUNTRY_SELECT": selector})
+        selector.on_enter(app, screen)
+        self.assertEqual(selector.scenario_path, str(path))
+        self.assertEqual(selector.entries, [entry])
+        selector.exit_screen()
+        self.assertEqual(selector.next_state, "NEW_GAME")
+        screen.on_enter(app, selector)
+        self.assertEqual(screen.selected_entry.path, str(path))
+
+    def test_start_game_opens_the_map_picker_when_no_recommendation_is_playable(self):
+        from screens.setup import new_game
+
+        entry = {"country": "Country without territory", "rank": "major", "description": ""}
+        path = self.bundle("No playable recommendations", "SCENARIOS_CUSTOM_DIR", {
+            "nation_data": {entry["country"]: {"is_playable": True}},
+            "scenario_metadata": {"interesting_countries": [entry]},
+        })
+        screen = self.new_game_screen()
+        screen.set_sub_state("MAP_EDITOR")
+        self.click(screen, button_named(screen, path.name))
+        self.click(screen, button_named(screen, "Start Game"))
+        self.assertEqual(screen.next_state, "MAP")
+        with mock.patch.object(new_game.map_launch, "open_new_map_steps") as launch:
+            self.assertIs(screen.prepare_map_steps(self.controller), launch.return_value)
+        launch.assert_called_once_with(self.controller, load_path=str(path), is_scenario=True)
+
     def test_random_scenario_map_and_algorithm_choices_play_one_selection_sound(self):
         from screens.setup.random_setup import Random_Setup
 
@@ -386,12 +428,14 @@ class ContentBrowserTests(unittest.TestCase):
                 self.click(screen, button_named(screen, action))
                 self.assertEqual(screen.selected_save_path, str(path))
                 self.assertEqual(screen.next_state, "MAP")
-                with mock.patch.object(map_launch, "open_saved_map") as launch:
-                    screen.prepare_map(self.controller)
                 if editor:
+                    with mock.patch.object(map_launch, "open_saved_map") as launch:
+                        screen.prepare_map(self.controller)
                     launch.assert_called_once_with(self.controller, str(path), force_editor=True)
                 else:
-                    launch.assert_called_once_with(self.controller, str(path))
+                    with mock.patch.object(map_launch, "open_new_map") as launch:
+                        screen.prepare_map(self.controller)
+                    launch.assert_called_once_with(self.controller, load_path=str(path), is_scenario=True)
 
     def test_library_category_switch_clears_selection_search_and_uses_the_new_directory(self):
         self.bundle("Same Name", "SCENARIOS_HISTORICAL_DIR")

@@ -95,6 +95,18 @@ def convert_scenario_settings(settings):
             settings[flag] = False
 
 
+def convert_scenario_interesting_countries(saved, legacy_export_settings=None):
+    """Move the old export list into scenario metadata. Keep an explicit new list."""
+    settings = saved.get("standalone_export_settings")
+    entries = settings.pop("interesting_countries", None) if isinstance(settings, dict) else None
+    if isinstance(legacy_export_settings, dict):
+        entries = legacy_export_settings.get("interesting_countries", entries)
+    if entries is not None:
+        metadata = saved.setdefault("scenario_metadata", {})
+        if isinstance(metadata, dict):
+            metadata.setdefault("interesting_countries", entries)
+
+
 def convert_save(save_meta, map_data):
     """Convert meta.json and map_data.json in place.
 
@@ -103,6 +115,7 @@ def convert_save(save_meta, map_data):
     """
     expect(save_meta, dict, "meta")
     expect(map_data, dict, "map_data")
+    convert_scenario_interesting_countries(save_meta)
     convert_scenario_settings(save_meta.get("scenario_settings"))
     aliases = {**LEGACY_UNIT_NAMES, **equipment_stage_aliases()}
     nation_data = container(save_meta, "nation_data", dict, "meta", repair=True)

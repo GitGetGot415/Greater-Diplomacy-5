@@ -33,25 +33,57 @@ def map_asset_loading_step_count(load_path):
     return PROCEDURAL_MAP_LOADING_STAGES if load_path == "PROCEDURAL" else MAP_ASSET_LOADING_STAGES
 
 
+def _read_save_metadata(load_path):
+    meta_path = os.path.join(load_path, "meta.json")
+    if os.path.exists(meta_path):
+        with open(meta_path, "r") as f:
+            return json.load(f)
+    return None
+
+
+def _read_saved_provinces(load_path):
+    json_path = os.path.join(load_path, "map_data.json")
+    if not os.path.exists(json_path):
+        raise FileNotFoundError(f"CRITICAL: map_data.json is missing from {load_path}")
+    with open(json_path, "r") as f:
+        return json.load(f)
+
+
 def read_save_files(load_path):
     """Read meta.json, map_data.json, and the history of one save folder.
 
     Return (save_meta, map_data, history). save_meta is None for a map without
     meta.json. The files are not converted. See migrations.upgrade_save.
     """
-    save_meta = None
-    meta_path = os.path.join(load_path, "meta.json")
-    if os.path.exists(meta_path):
-        with open(meta_path, "r") as f:
-            save_meta = json.load(f)
-    json_path = os.path.join(load_path, "map_data.json")
-    if not os.path.exists(json_path):
-        raise FileNotFoundError(f"CRITICAL: map_data.json is missing from {load_path}")
-    with open(json_path, "r") as f:
-        map_data = json.load(f)
     # Prefers the compressed form, falls back to the plain history.json that
     # every save made before compression still carries.
-    return save_meta, map_data, history_io.read(load_path)
+    return _read_save_metadata(load_path), _read_saved_provinces(load_path), history_io.read(load_path)
+
+
+def read_scenario_country_selection(load_path, *, legacy_export_settings=None):
+    """Read the nations and playable recommendations needed by the setup screen."""
+    save_meta = _read_save_metadata(load_path)
+    if save_meta is None:
+        return {}, []
+    if not isinstance(save_meta, dict):
+        raise ValueError("meta.json must contain an object.")
+    migrations.check_version(save_meta.get("version"))
+    migrations.convert_scenario_interesting_countries(save_meta, legacy_export_settings)
+    metadata = queries.normalized_scenario_metadata(save_meta.get("scenario_metadata", {}))
+    entries = metadata.get("interesting_countries", [])
+    if not entries:
+        return {}, []
+
+    map_data = _read_saved_provinces(load_path)
+    migrations.upgrade_save(save_meta, map_data)
+    queries.overlay_saved_province_data(map_data, save_meta.get("provinces", {}))
+    for province in map_data.values():
+        province["owner"] = _province_owner(province)
+    nation_data = queries.merge_country_templates(save_meta["nation_data"])
+    date = save_meta.get("date", {})
+    if isinstance(date, dict) and all(type(date.get(key)) is int for key in ("year", "month", "day")):
+        _apply_scenario_historical_leaders(load_path, nation_data, date["year"], date["month"], date["day"])
+    return nation_data, queries.playable_interesting_countries(entries, map_data, nation_data)
 
 
 def restore_scenario_metadata(context, save_meta, scenario_path=None):
@@ -458,6 +490,10 @@ def _restore_tactical_player(context, save_meta):
     session.current_player_index = 0
 
 
+def _province_owner(province):
+    return c.WATER_MAPPING.get(province.get("terrain", "plains"), province.get("owner", "None"))
+
+
 def _load_provinces(context, raw_map_data, save_meta, disabled_units):
     world_state = world_for(context)
     # --- 5. Province Processing ---
@@ -474,13 +510,7 @@ def _load_provinces(context, raw_map_data, save_meta, disabled_units):
     for k, v in world_state.raw_json_data.items():
         color_tuple = tuple(map(int, k.strip("()").split(",")))
 
-        # --- THE WATER FIX ---
-        terrain = v.get("terrain", "plains")
-        if terrain in c.WATER_MAPPING:
-            v["owner"] = c.WATER_MAPPING[terrain]
-        else:
-            v["owner"] = v.get("owner", "None")
-        # ---------------------
+        v["owner"] = _province_owner(v)
 
         v["cores"] = v.get("cores", [])
         # Remove disabled units from provinces and transport cargo.
@@ -532,6 +562,12 @@ def _repair_factions(context, save_meta):
             queries.save_faction_pre_war_map(fac, world_state.map_data, world_state.nation_data)
 
 
+def _apply_scenario_historical_leaders(load_path, nation_data, year, month, day):
+    """Apply timeline appearances to built-in historical scenarios."""
+    if load_path and c.SCENARIOS_HISTORICAL_DIR.replace("\\", "/") in str(load_path).replace("\\", "/"):
+        queries.apply_historical_leader_timeline(nation_data, year, month, day)
+
+
 def load_map_assets(context, load_path, scenario_settings=None, *, load_presentation=True):
     """Load synchronously for backend tools and callers with their own worker."""
     for _ in load_map_asset_steps(context, load_path, scenario_settings,
@@ -570,6 +606,12 @@ def _load_map_asset_steps(context, load_path, scenario_settings=None, *, load_pr
     yield "Reading Game Data..."
     save_meta, raw_map_data, history = read_save_files(load_path)
     yield "Preparing Game Data..."
+    if session_state.selection_mode and isinstance(save_meta, dict):
+        # Standalone export imports this loader as well.
+        from data.io import standalone_game
+        legacy_settings = standalone_game.legacy_export_settings_for_scenario(load_path)
+        if legacy_settings is not None:
+            migrations.convert_scenario_interesting_countries(save_meta, legacy_settings)
     migrations.upgrade_save(save_meta if save_meta is not None else {}, raw_map_data)
     # Other snapshots stay in their saved format. Only the selected turn becomes live state.
     if context.history_turn is not None:
@@ -616,13 +658,8 @@ def _load_map_asset_steps(context, load_path, scenario_settings=None, *, load_pr
         # where the research timeline and the default starting research begin.
         world_state.time_manager.year = c.START_YEAR
 
-    # --- HISTORICAL LEADERS TIMELINE ---
-    # Only scenarios launched straight out of scenarios/historical get the
-    # Historical Leaders Editor's dated overrides -- alternate/custom/random
-    # maps and in-progress saves (which live under saves/) are untouched.
-    if load_path and c.SCENARIOS_HISTORICAL_DIR.replace("\\", "/") in str(load_path).replace("\\", "/"):
-        tm = world_state.time_manager
-        queries.apply_historical_leader_timeline(world_state.nation_data, tm.year, tm.month_index, tm.day)
+    tm = world_state.time_manager
+    _apply_scenario_historical_leaders(load_path, world_state.nation_data, tm.year, tm.month_index, tm.day)
 
     yield "Loading Provinces..."
     _load_provinces(context, raw_map_data, save_meta, disabled_units)

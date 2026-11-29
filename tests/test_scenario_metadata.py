@@ -10,7 +10,7 @@ import unittest
 from types import MethodType, SimpleNamespace
 from unittest import mock
 
-from data import constants as c, queries
+from data import constants as c, migrations, queries
 from data import platform
 from data.map import load_map, save_map
 from screens.editors import menus as editor_menus
@@ -195,6 +195,54 @@ class ScenarioMetadataTests(unittest.TestCase):
         self.assertEqual(loaded.world.scenario_metadata, saved["scenario_metadata"])
         self.assertFalse(self.game.session.is_saving)
 
+    def test_converted_country_recommendations_can_be_cleared_and_stay_cleared(self):
+        entries = [{"country": "A", "rank": "major", "description": "Start here"}]
+        legacy = {"scenario_metadata": {"author": "Creator"},
+                  "standalone_export_settings": {"interesting_countries": entries, "background_color": [1, 2, 3]}}
+        migrations.upgrade_save(legacy, {})
+        self.assertEqual(legacy["scenario_metadata"], {"author": "Creator", "interesting_countries": entries})
+        self.assertEqual(legacy["standalone_export_settings"], {"background_color": [1, 2, 3]})
+        load_map.restore_scenario_metadata(self.game, legacy)
+        queries.set_editor_metadata(self.game, "Scenario", "Creator", "", interesting_countries=[])
+        path, _sync = self.write_scenario()
+        saved, map_data, _history = load_map.read_save_files(path)
+        migrations.upgrade_save(saved, map_data)
+        self.assertEqual(saved["scenario_metadata"]["interesting_countries"], [])
+        self.assertNotIn("interesting_countries", saved["standalone_export_settings"])
+        self.assertEqual(load_map.read_scenario_country_selection(path), ({}, []))
+
+    def test_standalone_uses_old_game_config_until_scenario_has_an_explicit_list(self):
+        entry = {"country": "A", "rank": "major", "description": "Old export"}
+        self.game.world.nation_data["A"]["is_playable"] = True
+        path, _sync = self.write_scenario("Scenario")
+        game = {"scenario": path, "standalone_export_settings": {"interesting_countries": [entry]}}
+        with mock.patch.object(standalone_export.standalone_game, "GAME", game):
+            nations, entries = standalone_export.standalone_game.country_selection(path)
+            self.assertTrue(nations["A"]["is_playable"])
+            self.assertEqual(entries, [entry])
+            queries.set_editor_metadata(self.game, "Scenario", "", "", interesting_countries=[])
+            self.write_scenario(overwrite=True)
+            self.assertEqual(standalone_export.standalone_game.country_selection(path), ({}, []))
+
+    def test_country_selection_uses_saved_province_owners_and_sorts_playable_entries(self):
+        entries = [{"country": country, "rank": rank, "description": ""}
+                   for country, rank in (("B", "minor"), ("C", "major"), ("A", "major"), ("D", "minor"))]
+        saved = {"scenario_metadata": {"interesting_countries": entries},
+                 "nation_data": {country: {"is_playable": country != "D"} for country in ("A", "B", "C", "D")},
+                 "provinces": {"p": {"owner": "A"}}, "date": {"year": 1918, "month": 2, "day": 12}}
+        map_data = {"p": {"owner": "C"}, "q": {"owner": "B"}, "r": {"owner": "D"},
+                    "water": {"owner": "C", "terrain": next(iter(c.WATER_MAPPING))}}
+        for filename, payload in (("meta.json", saved), ("map_data.json", map_data)):
+            with open(os.path.join(self.directory, filename), "w") as stream:
+                json.dump(payload, stream)
+        with mock.patch.object(load_map.history_io, "read") as history, \
+                mock.patch.object(c, "SCENARIOS_HISTORICAL_DIR", self.directory), \
+                mock.patch.object(queries, "apply_historical_leader_timeline") as apply_leaders:
+            nations, playable = load_map.read_scenario_country_selection(self.directory)
+        history.assert_not_called()
+        apply_leaders.assert_called_once_with(nations, 1918, 2, 12)
+        self.assertEqual(playable, [entries[2], entries[0]])
+
     def test_existing_folder_requires_explicit_overwrite_in_the_writer(self):
         path = os.path.join(self.directory, "Existing")
         os.mkdir(path)
@@ -280,18 +328,24 @@ class ScenarioMetadataTests(unittest.TestCase):
         screen.map_screen = self.game
         screen.fields = {key: SimpleNamespace(text=value, active=False)
                          for key, value in (("name", "Name"), ("author", "Author"), ("description", "Description"))}
+        screen.interesting_countries = [{"country": "A", "rank": "minor", "description": ""}]
         screen.done = False
         self.assertEqual(self.game.world.scenario_metadata, {})
         screen.apply()
         self.assertTrue(screen.done)
         self.assertEqual(self.game.session.editor_scenario_name, "Name")
-        self.assertEqual(self.game.world.scenario_metadata, {"author": "Author", "description": "Description"})
+        self.assertEqual(self.game.world.scenario_metadata,
+                         {"author": "Author", "description": "Description",
+                          "interesting_countries": screen.interesting_countries})
+        self.assertIsNot(self.game.world.scenario_metadata["interesting_countries"], screen.interesting_countries)
         self.game.session.mode = TOURNAMENT
+        screen.interesting_countries.clear()
         screen.done = False
         with mock.patch("ui.dialogs.show_error") as error:
             screen.apply()
         error.assert_called_once()
         self.assertFalse(screen.done)
+        self.assertEqual(len(self.game.world.scenario_metadata["interesting_countries"]), 1)
 
     def test_metadata_standalone_button_opens_the_separate_export_screen(self):
         screen = object.__new__(Editor_Metadata_Screen)
@@ -332,7 +386,7 @@ class ScenarioMetadataTests(unittest.TestCase):
 
     def test_standalone_export_settings_default_to_the_background_color_and_repair_bad_values(self):
         defaults = {"background_color": list(c.DEFAULT_BG_COLOR), "background_image": "", "image_fit": "fill",
-                    "image_smoothing": True, "interesting_countries": [],
+                    "image_smoothing": True,
                     "music": {"album_name": "", "starting_song": "", "songs": [], "icon": "", "base_albums": []}}
         for value in (None, {}, [], {"background_color": [1, 2, 300], "background_image": 5},
                       {"image_fit": "tile", "image_smoothing": "no"},
@@ -349,7 +403,7 @@ class ScenarioMetadataTests(unittest.TestCase):
                  {"country": "B", "rank": "major", "description": "Repeated"},
                  {"country": "C", "rank": "regional"}, {"country": "", "rank": "major"}, {"rank": "minor"}, "D",
                  {"country": "E", "rank": "major", "description": 5}]
-        result = queries.normalized_standalone_export_settings({"interesting_countries": saved})
+        result = queries.normalized_scenario_metadata({"interesting_countries": saved})
         self.assertEqual(result["interesting_countries"], [
             {"country": "B", "rank": "minor", "description": "Second", "extra": 1},
             {"country": "A", "rank": "major", "description": ""},
@@ -361,18 +415,24 @@ class ScenarioMetadataTests(unittest.TestCase):
                        "D": {"is_playable": True}, "Ocean": {"is_playable": True}}
         self.assertEqual(queries.playable_start_countries(map_data, nation_data), ["A", "C"])
 
-    def test_a_country_chosen_before_the_map_opens_confirms_like_a_map_selection(self):
+    def test_a_recommended_country_stays_pending_until_confirmed_or_canceled(self):
         from screens.setup import player_setup
-        game = map_double(map_data={"a": {"owner": "A"}, "b": {"owner": "B"}},
+        game = map_double(selection_mode=True, num_players=2, pending_selection=None,
+                          map_data={"a": {"owner": "A"}, "b": {"owner": "B"}},
                           nation_data={"A": {"is_playable": True}, "B": {}}, show_feedback=mock.Mock())
-        with mock.patch.object(player_setup, "confirm_player_country") as confirm:
-            player_setup.start_as_country(game, "A")
-            confirm.assert_called_once_with(game)
+        with mock.patch.object(player_setup.sound_effects, "play_ui_sound"):
+            player_setup.preselect_player_country(game, "B")
+            self.assertIsNone(game.pending_selection)
+            player_setup.preselect_player_country(game, "A")
             self.assertEqual(game.pending_selection, "A")
-            confirm.reset_mock()
-            game.pending_selection = None
-            player_setup.start_as_country(game, "B")
-            confirm.assert_not_called()
+            self.assertTrue(game.session.selection_mode)
+            self.assertEqual(game.session.active_players, [])
+            player_setup.cancel_selection(game)
+            self.assertIsNone(game.pending_selection)
+            self.assertEqual(game.session.active_players, [])
+            player_setup.preselect_player_country(game, "A")
+            player_setup.confirm_player_country(game)
+            self.assertEqual(game.session.active_players, ["A"])
             self.assertIsNone(game.pending_selection)
 
     def test_standalone_export_settings_change_only_with_valid_values_in_an_idle_editor(self):
@@ -387,9 +447,8 @@ class ScenarioMetadataTests(unittest.TestCase):
                            ("interesting_countries", repeated), ("image_fit", "tile"), ("image_smoothing", 0)):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 queries.set_standalone_export_setting(self.game, key, value)
-        queries.set_standalone_export_setting(self.game, "interesting_countries", repeated[:1])
-        self.assertEqual(settings["interesting_countries"], repeated[:1])
-        settings["interesting_countries"] = []
+        with self.assertRaises(ValueError):
+            queries.set_editor_metadata(self.game, "Scenario", "", "", interesting_countries=repeated)
         with self.assertRaises(ValueError):
             queries.set_standalone_background_image(self.game, b"GIF89a not a png")
         self.game.session.mode = TOURNAMENT
@@ -418,18 +477,29 @@ class ScenarioMetadataTests(unittest.TestCase):
         load_map.restore_scenario_metadata(older, {}, path)
         self.assertEqual(older.world.standalone_export_settings, queries.normalized_standalone_export_settings({}))
 
-    def test_export_writes_the_settings_to_game_json_and_the_game_reads_them(self):
+    def test_export_writes_game_settings_and_reads_recommendations_from_the_copied_scenario(self):
+        entry = {"country": "A", "rank": "major", "description": "From the scenario"}
+        self.game.world.nation_data["A"]["is_playable"] = True
+        queries.set_editor_metadata(self.game, "Fixture", "", "", interesting_countries=[entry])
+        path, _sync = self.write_scenario()
         settings = queries.normalized_standalone_export_settings({"background_color": [4, 5, 6]})
         destination = os.path.join(self.enterContext(tempfile.TemporaryDirectory()), "Fixture")
+
+        def scenario_copies(source, _destination, target):
+            return [(os.path.join(source, name), os.path.join(target, name)) for name in ("meta.json", "map_data.json")]
+
         with mock.patch.object(standalone_export.standalone_game, "export_dir", return_value=destination), \
-                mock.patch.object(standalone_export.standalone_game, "_export_copies", return_value=[]), \
+                mock.patch.object(standalone_export.standalone_game, "_export_copies", side_effect=scenario_copies), \
                 mock.patch.object(standalone_export.standalone_game, "write_preference_defaults"):
-            list(standalone_export.standalone_game.export_steps(self.directory, "Fixture", settings))
+            list(standalone_export.standalone_game.export_steps(path, "Fixture", settings))
         with open(os.path.join(destination, standalone_export.standalone_game.GAME_FILE), encoding="utf-8") as stream:
             game = json.load(stream)
         self.assertEqual(game["standalone_export_settings"], settings)
         with mock.patch.object(standalone_export.standalone_game, "GAME", game):
             self.assertEqual(standalone_export.standalone_game.export_settings(), settings)
+            _nations, entries = standalone_export.standalone_game.country_selection(
+                os.path.join(destination, game["scenario"]))
+            self.assertEqual(entries, [entry])
         with mock.patch.object(standalone_export.standalone_game, "GAME", {"title": "Older export"}):
             self.assertEqual(standalone_export.standalone_game.export_settings(),
                              queries.normalized_standalone_export_settings({}))
@@ -443,7 +513,7 @@ class ScenarioMetadataTests(unittest.TestCase):
 
         game = mock_map(mode=MAP_EDITOR, player_country="Editor")
         def button(_x, _y, _size, _color, text, callback, **_appearance):
-            return SimpleNamespace(text=text, callback=callback)
+            return SimpleNamespace(text=text, callback=callback, rect=SimpleNamespace(bottom=0))
         with mock.patch.object(map_buttons, "Button", side_effect=button), \
                 mock.patch.object(map_buttons, "Slider"):
             map_buttons._build_left_bar_buttons(game)

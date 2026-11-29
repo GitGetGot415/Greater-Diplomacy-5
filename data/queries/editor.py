@@ -11,7 +11,7 @@ from data import queries
 from data.queries.unit_info import get_base_unit_name, units_with_air_cargo
 from data.queries.units import apply_library_stats
 from data.queries.images import load_png_b64
-from data.queries.saves import normalized_scenario_metadata, normalized_standalone_export_settings
+from data.queries.saves import normalized_interesting_countries, normalized_scenario_metadata, normalized_standalone_export_settings
 from data.queries.files import validated_scenario_name
 
 MAX_EDITOR_HISTORY = 30
@@ -120,12 +120,17 @@ def can_bulk_edit_map(context):
                 and not session.is_refreshing and not session.is_saving)
 
 
-def set_editor_metadata(context, name, author, description):
+def set_editor_metadata(context, name, author, description, *, interesting_countries=None):
     """Apply scenario information only in an idle local editor."""
     if not can_bulk_edit_map(context):
         raise ValueError("Metadata changes require an idle local map editor.")
     name = validated_scenario_name(name)
     metadata = normalized_scenario_metadata({"author": author, "description": description})
+    if interesting_countries is not None:
+        entries = normalized_interesting_countries(interesting_countries)
+        if entries != interesting_countries:
+            raise ValueError("Interesting Countries must contain valid, unique entries.")
+        metadata["interesting_countries"] = entries
     world_for(context).scenario_metadata.update(metadata)
     session_for(context).editor_scenario_name = name
 

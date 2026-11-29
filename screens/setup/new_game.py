@@ -4,7 +4,8 @@ from ui.sound_effects import play_ui_sound
 from ui.widgets.ui_elements import Button, make_back_button
 from ui.widgets.content_browser import ScenarioLibraryScreen
 import data.constants as c
-from data import queries
+from data.map import load_map
+from ui import dialogs
 from ui.dialogs import pickers
 from screens.setup import map_refresh
 from screens.setup.scenario_settings import Scenario_Settings
@@ -35,16 +36,16 @@ class New_Game(ScenarioLibraryScreen):
         self.refresh_ui()
 
     def on_enter(self, app, previous):
-        if previous is not app.states.get("SCENARIO_SETTINGS"):
+        if previous is None or previous not in (app.states.get("SCENARIO_SETTINGS"), app.states.get("COUNTRY_SELECT")):
             self.selected_entry = None
         self.reload_entries()
 
     def prepare_map(self, app):
-        map_launch.open_saved_map(app, self.selected_save_path)
+        map_launch.open_new_map(app, load_path=self.selected_save_path, is_scenario=True)
         return True
 
     def prepare_map_steps(self, app):
-        return map_launch.open_saved_map_steps(app, self.selected_save_path)
+        return map_launch.open_new_map_steps(app, load_path=self.selected_save_path, is_scenario=True)
 
     @property
     def scenario_dir(self):
@@ -87,9 +88,16 @@ class New_Game(ScenarioLibraryScreen):
 
     def start_scenario(self, scenario_name, directory):
         self.selected_save_path = os.path.join(directory, scenario_name)
-        # Pass the settings to the Map class
-        self.map_settings = queries.get_scenario_settings() 
-        self.go_to("MAP")
+        try:
+            nation_data, entries = load_map.read_scenario_country_selection(self.selected_save_path)
+        except (OSError, ValueError) as error:
+            dialogs.show_error("New Game", str(error))
+            return
+        if entries:
+            self.country_selection = self.selected_save_path, nation_data, entries
+            self.go_to("COUNTRY_SELECT")
+        else:
+            self.go_to("MAP")
 
     REFRESH_FIELDS = [
         ("reset_names", "Country Names"),
