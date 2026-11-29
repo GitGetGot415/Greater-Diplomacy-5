@@ -226,7 +226,7 @@ def draw_confirm_prompt(surface, box_rect, question, subtitle=None,
                         yes_color=(0, 150, 0), no_color=(150, 0, 0),
                         overlay_alpha=180, hover=False,
                         bg=(40, 40, 40), border=(200, 200, 200), border_width=2,
-                        gradient_strength=1.0):
+                        gradient_strength=1.0, icon=None):
     """Draws a yes/no prompt in `box_rect` and returns its two button rects.
 
     For the confirmations the map draws as a render layer rather than as a
@@ -247,15 +247,28 @@ def draw_confirm_prompt(surface, box_rect, question, subtitle=None,
     draw_modal_box(surface, box_rect, bg_color=bg, border_color=border, border_width=border_width,
                    gradient_strength=gradient_strength)
 
+    if icon is not None:
+        icon_rect = icon.get_rect(midtop=(box_rect.centerx, box_rect.y + 18))
+        surface.blit(icon, icon_rect)
+        pygame.draw.rect(surface, c.UI_TEXT_LIGHT, icon_rect, 1)
+        question_y = icon_rect.bottom + 24
+        subtitle_y = question_y + 32
+        btn_y = box_rect.bottom - 65
+    else:
+        question_y = box_rect.y + 50
+        subtitle_y = box_rect.y + 85
+        btn_y = box_rect.bottom - 70
+
+    max_text_width = max(40, box_rect.width - 32)
     font = fonts.get("heading2")
-    head = font.render(question, True, (255, 255, 255))
-    surface.blit(head, head.get_rect(center=(box_rect.centerx, box_rect.y + 50)))
+    head = font.render(text_utils.fit_text(question, font, max_text_width), True, (255, 255, 255))
+    surface.blit(head, head.get_rect(center=(box_rect.centerx, question_y)))
     if subtitle:
-        sub = fonts.get("normal").render(subtitle, True, c.UI_TEXT_LIGHT)
-        surface.blit(sub, sub.get_rect(center=(box_rect.centerx, box_rect.y + 85)))
+        sub_font = fonts.get("normal")
+        sub = sub_font.render(text_utils.fit_text(subtitle, sub_font, max_text_width), True, c.UI_TEXT_LIGHT)
+        surface.blit(sub, sub.get_rect(center=(box_rect.centerx, subtitle_y)))
 
     btn_w, btn_h = CONFIRM_BTN_SIZE
-    btn_y = box_rect.bottom - 70
     yes_rect = pygame.Rect(box_rect.centerx - CONFIRM_BTN_DX, btn_y, btn_w, btn_h)
     no_rect = pygame.Rect(box_rect.centerx + 30, btn_y, btn_w, btn_h)
 

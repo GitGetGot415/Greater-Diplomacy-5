@@ -93,11 +93,17 @@ EDITOR_STATS_BUTTON_SIZE = (150, 40)
 
 # --- Mode buttons on the country-selection screen ---
 BTN_SPECTATOR_Y = c.SCREEN_HEIGHT - 55
-BTN_TACTICAL_OFFSET_X = 240
+SELECTION_MODE_BTN_SIZE = c.SIZES["brick"]
+BTN_TACTICAL_X = LEFT_UI_BAR_X + SELECTION_MODE_BTN_SIZE[0] + 10
+SELECTION_RULES_BTN_SIZE = (210, 50)
+SELECTION_RULES_BTN_GAP = 14
 PLAYER_SLIDER_WIDTH = 300
 PLAYER_SLIDER_RIGHT_MARGIN = 30
 PLAYER_SLIDER_X = c.SCREEN_WIDTH - PLAYER_SLIDER_WIDTH - PLAYER_SLIDER_RIGHT_MARGIN
 PLAYER_SLIDER_Y = c.SCREEN_HEIGHT - 30
+_SELECTION_RULES_CENTER_X = (BTN_TACTICAL_X + SELECTION_MODE_BTN_SIZE[0] + PLAYER_SLIDER_X) // 2
+BTN_FOCUS_RULES_X = _SELECTION_RULES_CENTER_X - SELECTION_RULES_BTN_SIZE[0] - SELECTION_RULES_BTN_GAP // 2
+BTN_SCRIPTED_RULES_X = _SELECTION_RULES_CENTER_X + SELECTION_RULES_BTN_GAP // 2
 
 # --- Province action buttons ---
 ACTION_BTN_X = 200          # Spectator god-power column
@@ -614,8 +620,26 @@ def _build_general_buttons(map_screen):
 
         map_screen.show_feedback(f"Mode: {'TACTICAL' if map_screen.session.tactical_mode else 'STRATEGIC'}")
 
-    map_screen.btn_spectator = Button(LEFT_UI_BAR_X, BTN_SPECTATOR_Y, "medium", "grey", "Spectator Mode", start_spectator_action)
-    map_screen.btn_tactical = Button(LEFT_UI_BAR_X + BTN_TACTICAL_OFFSET_X, BTN_SPECTATOR_Y, "medium", "orange", "Tactical Mode", toggle_tactical_action)
+    def toggle_focus_trees_action():
+        if not focus_trees.has_trees(map_screen.world):
+            return
+        enabled = queries.toggle_scenario_flag(map_screen.world.scenario_settings, "use_focus_trees", c.DEFAULT_USE_FOCUS_TREES)
+        map_screen.show_feedback(f"Focus Trees: {'ON' if enabled else 'OFF'}")
+
+    def toggle_scripted_events_action():
+        if not queries.scenario_has_scripted_events(map_screen.world.nation_data):
+            return
+        enabled = queries.toggle_scenario_flag(map_screen.world.scenario_settings, "use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS)
+        map_screen.show_feedback(f"Scripted Events: {'ON' if enabled else 'OFF'}")
+
+    map_screen.btn_spectator = Button(LEFT_UI_BAR_X, BTN_SPECTATOR_Y, SELECTION_MODE_BTN_SIZE, "grey", "Spectator Mode", start_spectator_action)
+    map_screen.btn_spectator.fit_text = True
+    map_screen.btn_tactical = Button(BTN_TACTICAL_X, BTN_SPECTATOR_Y, SELECTION_MODE_BTN_SIZE, "orange", "Tactical Mode", toggle_tactical_action)
+    map_screen.btn_tactical.fit_text = True
+    map_screen.btn_setup_focus_trees = Button(BTN_FOCUS_RULES_X, BTN_SPECTATOR_Y, SELECTION_RULES_BTN_SIZE, "green", "Focus Trees: ON", toggle_focus_trees_action, font_preset="button_small")
+    map_screen.btn_setup_focus_trees.fit_text = True
+    map_screen.btn_setup_scripted_events = Button(BTN_SCRIPTED_RULES_X, BTN_SPECTATOR_Y, SELECTION_RULES_BTN_SIZE, "green", "Scripted Events: ON", toggle_scripted_events_action, font_preset="button_small")
+    map_screen.btn_setup_scripted_events.fit_text = True
     num_players = max(1, min(8, map_screen.session.num_players))
     map_screen.slider_num_players = Slider(
         PLAYER_SLIDER_X, PLAYER_SLIDER_Y, PLAYER_SLIDER_WIDTH,
@@ -666,7 +690,7 @@ def render_buttons(map_screen):
         map_screen.btn_accept_req, map_screen.btn_reject_req, map_screen.btn_force_war, map_screen.btn_force_peace,
         map_screen.btn_spec_create_fac, map_screen.btn_spec_join_fac, map_screen.btn_spec_invite_fac, map_screen.btn_spec_leave_fac,
         map_screen.btn_spec_disband_fac, map_screen.btn_spec_annex, map_screen.btn_spec_delete,
-        map_screen.btn_spectator, map_screen.btn_tactical, map_screen.btn_close_info, map_screen.btn_exit_to_menu, map_screen.btn_realtime_details,
+        map_screen.btn_spectator, map_screen.btn_tactical, map_screen.btn_setup_focus_trees, map_screen.btn_setup_scripted_events, map_screen.btn_close_info, map_screen.btn_exit_to_menu, map_screen.btn_realtime_details,
         map_screen.btn_view_foreign_politics,
         map_screen.btn_spec_mp_manage, map_screen.btn_spec_mp_export, map_screen.btn_spec_mp_keys,
         map_screen.slider_camera_tilt, map_screen.slider_num_players
@@ -816,32 +840,48 @@ def set_btn(btn, visible, enabled, text, color="green"):
 
 
 def _update_selection_mode_buttons(map_screen):
-    map_screen.btn_exit_to_menu.visible = True
+    pending = bool(map_screen.pending_selection)
+    map_screen.btn_exit_to_menu.apply_state(visible=True, enabled=not pending, color="red")
 
-    # Hide spectator and tactical buttons if awaiting confirmation
-    show_mode_buttons = not bool(map_screen.pending_selection)
-    map_screen.btn_spectator.visible = show_mode_buttons
+    # Keep bottom setup controls visible and disabled while confirming a country.
     # A standalone game has no tactical mode.
-    map_screen.btn_tactical.visible = show_mode_buttons and not standalone_game.IS_STANDALONE
-    map_screen.slider_num_players.visible = show_mode_buttons and not map_screen.session.active_players
-    map_screen.slider_num_players.disabled = map_screen.session.tactical_mode
+    show_tactical = not standalone_game.IS_STANDALONE
+    map_screen.slider_num_players.visible = not map_screen.session.active_players
+    map_screen.slider_num_players.disabled = pending or map_screen.session.tactical_mode
     num_players = max(1, min(8, map_screen.session.num_players))
     map_screen.slider_num_players.text = f"Players: {num_players}"
 
     is_multiplayer = map_screen.session.num_players > 1
 
-    if is_multiplayer:
-        map_screen.btn_tactical.apply_state(enabled=False, text="Tactical mode disabled for multiplayer")
+    if not show_tactical:
+        map_screen.btn_tactical.visible = False
+    elif is_multiplayer:
+        map_screen.btn_tactical.apply_state(visible=True, enabled=False, text="Tactical: 1P Only")
     elif map_screen.session.tactical_mode:
-        map_screen.btn_tactical.apply_state(enabled=True, text="TACTICAL", color="orange")
+        map_screen.btn_tactical.apply_state(visible=True, enabled=not pending, text="TACTICAL", color="orange")
     else:
-        map_screen.btn_tactical.apply_state(enabled=True, text="STRATEGIC", color="green")
+        map_screen.btn_tactical.apply_state(visible=True, enabled=not pending, text="STRATEGIC", color="green")
 
     # --- BUGFIX: Disable Spectator Mode while in Tactical Mode ---
     if map_screen.session.tactical_mode:
-        map_screen.btn_spectator.apply_state(enabled=False, text="Disabled in Tactical")
+        map_screen.btn_spectator.apply_state(visible=True, enabled=False, text="Disabled in Tactical")
     else:
-        map_screen.btn_spectator.apply_state(enabled=True, text="Spectator Mode", color="grey")
+        map_screen.btn_spectator.apply_state(visible=True, enabled=not pending, text="Spectator Mode", color="grey")
+
+    has_trees = focus_trees.has_trees(map_screen.world)
+    trees_enabled = focus_trees.enabled(map_screen.world)
+    map_screen.btn_setup_focus_trees.apply_state(
+        visible=True, enabled=has_trees and not pending,
+        text=f"Focus Trees: {'ON' if trees_enabled else 'OFF'}" if has_trees else "No Focus Trees",
+        color=ui_elements.on_off_color(trees_enabled) if has_trees else "grey")
+
+    has_events = queries.scenario_has_scripted_events(map_screen.world.nation_data)
+    events_enabled = queries.get_scenario_flag("use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS,
+                                               map_screen.world.scenario_settings)
+    map_screen.btn_setup_scripted_events.apply_state(
+        visible=True, enabled=has_events and not pending,
+        text=f"Scripted Events: {'ON' if events_enabled else 'OFF'}" if has_events else "No Scripted Events",
+        color=ui_elements.on_off_color(events_enabled) if has_events else "grey")
 
 
 def _update_view_toggles(map_screen):

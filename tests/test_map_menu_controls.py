@@ -162,7 +162,13 @@ class MapMenuControlTests(unittest.TestCase):
         game.session.tactical_mode = False
         game.pending_selection = next(iter(game.world.nation_data))
         map_buttons.update_button_states(game)
-        self.assertFalse(slider.visible)
+        self.assertTrue(slider.visible)
+        self.assertTrue(slider.disabled)
+        self.assertTrue(game.btn_spectator.disabled)
+        self.assertTrue(game.btn_tactical.disabled)
+        self.assertTrue(game.btn_setup_focus_trees.disabled)
+        self.assertTrue(game.btn_setup_scripted_events.disabled)
+        self.assertTrue(game.btn_exit_to_menu.disabled)
 
         game.pending_selection = None
         game.session.active_players = [next(iter(game.world.nation_data))]
@@ -172,6 +178,67 @@ class MapMenuControlTests(unittest.TestCase):
         game.session.selection_mode = False
         map_buttons.update_button_states(game)
         self.assertFalse(slider.visible)
+
+    def test_country_selection_rule_buttons_and_confirm_draw(self):
+        from ui.rendering import map_renderer
+        from data import queries
+
+        game = self.map
+        saved = {attr: getattr(state_owner(game, attr), attr) for attr in (
+            "selection_mode", "pending_selection", "tactical_mode", "num_players",
+            "active_players", "selected_province")}
+        saved_settings = dict(game.world.scenario_settings)
+        self.addCleanup(map_buttons.update_button_states, game)
+        self.addCleanup(game.world.scenario_settings.update, saved_settings)
+        for attr, value in saved.items():
+            self.addCleanup(setattr, state_owner(game, attr), attr, value)
+
+        country = next(iter(game.world.nation_data))
+        game.session.selection_mode = True
+        game.pending_selection = None
+        game.selected_province = None
+        game.session.tactical_mode = False
+        game.session.num_players = 2
+        game.session.active_players = []
+
+        with (mock.patch.object(map_buttons.focus_trees, "has_trees", return_value=True),
+              mock.patch.object(queries, "scenario_has_scripted_events", return_value=True)):
+            map_buttons.update_button_states(game)
+            self.assertTrue(game.btn_setup_focus_trees.visible)
+            self.assertFalse(game.btn_setup_focus_trees.disabled)
+            self.assertTrue(game.btn_setup_scripted_events.visible)
+            self.assertFalse(game.btn_setup_scripted_events.disabled)
+
+            before_trees = map_buttons.focus_trees.enabled(game.world)
+            game.btn_setup_focus_trees.callback()
+            self.assertEqual(map_buttons.focus_trees.enabled(game.world), not before_trees)
+
+            before_events = queries.get_scenario_flag(
+                "use_scripted_events", False, game.world.scenario_settings)
+            game.btn_setup_scripted_events.callback()
+            self.assertEqual(
+                queries.get_scenario_flag("use_scripted_events", False, game.world.scenario_settings),
+                not before_events)
+
+        with (mock.patch.object(map_buttons.focus_trees, "has_trees", return_value=False),
+              mock.patch.object(queries, "scenario_has_scripted_events", return_value=False)):
+            map_buttons.update_button_states(game)
+            self.assertTrue(game.btn_setup_focus_trees.disabled)
+            self.assertTrue(game.btn_setup_scripted_events.disabled)
+
+        surface = pygame.Surface((1280, 720))
+        map_renderer.draw_map_screen(game, surface)
+        game.pending_selection = country
+        map_buttons.update_button_states(game)
+        map_renderer.draw_map_screen(game, surface)
+        self.assertIsNotNone(game.confirm_rect)
+        self.assertIsNotNone(game.cancel_rect)
+
+        cancel_pos = game.cancel_rect.center
+        with mock.patch("pygame.mouse.get_pos", return_value=cancel_pos):
+            game.handle_events([pygame.event.Event(
+                pygame.MOUSEBUTTONDOWN, pos=cancel_pos, button=1)])
+        self.assertIsNone(game.pending_selection)
 
 
 if __name__ == "__main__":

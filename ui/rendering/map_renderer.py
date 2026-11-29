@@ -4,9 +4,9 @@ from ui.panels import turn_progress
 from ui.panels import minimap
 from data import queries
 from map_logic.diplomacy import faction_leadership
-from map_logic import focus_trees, politics
+from map_logic import politics
 import data.constants as c
-from ui.widgets import ui_elements
+from ui.widgets import flag_icons, ui_elements
 from ui.rendering.font_manager import fonts
 from ui.bars import flag_renderer
 from ui.information import tooltip, ui_info_popup as unit_info_popup
@@ -25,21 +25,6 @@ _VIEWPORT_SCALE_CACHE_LIMIT = 16
 MAP_CHECKERBOARD_SCALE = 0.5
 #: Badge on the Politics button while any of the player's axes is moving.
 POLITICS_DRIFT_BADGE = "•"
-
-
-def _draw_setup_checkbox(surface, text, y, *, available, enabled):
-    font = fonts.get("normal")
-    total_width = 30 + font.size(text)[0]
-    x = (surface.get_width() - total_width) // 2
-    checkbox = pygame.Rect(x, y, 20, 20)
-    background = pygame.Rect(x - 10, y - 5, total_width + 20, 30)
-    color = (255, 255, 255) if available else (150, 150, 150)
-    pygame.draw.rect(surface, (0, 0, 0, 180), background)
-    pygame.draw.rect(surface, color, checkbox, 2)
-    if available and enabled:
-        pygame.draw.rect(surface, (0, 255, 0), checkbox.inflate(-8, -8))
-    surface.blit(font.render(text, True, color), (checkbox.right + 10, y))
-    return checkbox
 
 
 def _scaled_map_region(map_screen, source, source_rect, destination_size):
@@ -334,19 +319,12 @@ def draw_map_screen(map_screen, surface):
     
     # --- LAYER 3.8: PROVINCE MENU OVERLAYS ---
     if map_screen.selected_province:
-        if map_screen.session.selection_mode:
-            # Use the transparent black for country selection confirmation
-            # Only the map area is dimmed here, not the UI bars, so this is a
-            # rect panel rather than draw_fullscreen_overlay.
-            map_area = pygame.Rect(0, map_screen.top_ui_height, surface.get_width(),
-                                   surface.get_height() - map_screen.total_ui_h)
-            ui_bars.draw_translucent_panel(surface, map_area, (0, 0, 0, 160))
-        else:
+        if not map_screen.session.selection_mode:
             # Use the custom transparent PNG for the actual province menu
             # Pass the backgrounds directory to the image loader!
             province_bg = ui_bars.get_province_menu_background(surface.get_size())
             surface.blit(province_bg, (0, 0))
-            
+
         province_select.draw_province_select(map_screen, surface)
 
     # --- LAYER 4: UI BARS & HUD ---
@@ -374,57 +352,41 @@ def draw_map_screen(map_screen, surface):
 
     # --- LAYER 5: SELECTION MODE ---
     else:
-        if map_screen.pending_selection:
-            disp_name = map_screen.world.nation_data.get(map_screen.pending_selection, {}).get("name", map_screen.pending_selection)
-            
-            # Contextual prompt formatting for Tactical Mode
-            if map_screen.session.tactical_mode and getattr(map_screen, 'pending_unit', None):
-                prompt_txt = f"Play as {queries.get_unit_display_name(map_screen.pending_unit.get('type'), context=map_screen)} ({disp_name})?"
-            else:
-                prompt_txt = f"Play as {disp_name}?"
-        else:
-            if map_screen.session.tactical_mode:
-                prompt_txt = "Select a Unit to Control"
-            else:
-                prompt_txt = "Select a Country to Play As"
-            
-        big_font = fonts.get("title")
-        txt = big_font.render(prompt_txt, True, (255, 255, 255))
-        bg_rect = txt.get_rect(center=(surface.get_width()//2, 50))
-        pygame.draw.rect(surface, (0, 0, 0, 180), bg_rect.inflate(20, 10))
-        surface.blit(txt, bg_rect)
-
-        # Game rules selected before confirming a country.
-        if not map_screen.pending_selection:
-            has_events = queries.scenario_has_scripted_events(map_screen.world.nation_data)
-            start_y = c.SCREEN_HEIGHT - 40
-            scripted = queries.get_scenario_flag("use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS,
-                                                 map_screen.world.scenario_settings)
-            text = (f"Scripted Events {'Enabled' if scripted else 'Disabled'}" if has_events
-                    else "No Scripted Events Detected")
-            map_screen.se_checkbox_rect = _draw_setup_checkbox(surface, text, start_y, available=has_events, enabled=scripted)
-            has_trees = focus_trees.has_trees(map_screen.world)
-            enabled = focus_trees.enabled(map_screen.world)
-            text = f"Focus Trees {'Enabled' if enabled else 'Disabled'}" if has_trees else "No Focus Trees Detected"
-            map_screen.focus_checkbox_rect = _draw_setup_checkbox(surface, text, start_y - 34,
-                                                                  available=has_trees, enabled=enabled)
+        player_prefix = (f"Player {len(map_screen.session.active_players) + 1}: "
+                         if map_screen.session.num_players > 1 else "")
+        prompt_txt = (f"{player_prefix}Select a Unit to Control"
+                      if map_screen.session.tactical_mode else f"{player_prefix}Select a Country to Play As")
+        title_font = fonts.get("heading1")
+        title_y = (map_screen.top_ui_height - title_font.get_height()) // 2
+        ui_bars.draw_centered_title(surface, prompt_txt, title_y, font_preset="heading1", shadow=True,
+                                    center_x=surface.get_width() // 2)
 
         if map_screen.pending_selection:
-            box_rect = pygame.Rect(0, 0, 400, 200)
-            box_rect.center = (surface.get_width()//2, surface.get_height()//2)
-
-            disp_name = map_screen.world.nation_data.get(map_screen.pending_selection, {}).get("name", map_screen.pending_selection)
-            # Contextual instructions for Tactical Mode
-            if map_screen.session.tactical_mode and getattr(map_screen, 'pending_unit', None):
-                instr_txt = f"Start Game as {queries.get_unit_display_name(map_screen.pending_unit.get('type'), context=map_screen)}?"
+            country = map_screen.pending_selection
+            disp_name = queries.get_country_display_name(country, map_screen.world.nation_data)
+            if map_screen.session.tactical_mode and getattr(map_screen, "pending_unit", None):
+                unit_name = queries.get_unit_display_name(map_screen.pending_unit.get("type"), context=map_screen)
+                instr_txt = f"Start Game as {unit_name}?"
+                subtitle_txt = disp_name
             else:
                 instr_txt = f"Start Game as {disp_name}?"
+                provinces = sum(1 for province in map_screen.world.map_data.values()
+                                if province.get("owner") == country)
+                faction = queries.get_country_faction(country, map_screen.world.nation_data)
+                parts = [f"Provinces: {provinces}"]
+                if faction:
+                    parts.append(f"Faction: {faction}")
+                subtitle_txt = "  |  ".join(parts)
+
+            flag_surf = flag_icons.flag_surface(country, map_screen.world.nation_data, c.FLAG_SIZE)
+            box_rect = pygame.Rect(0, 0, 440, 230)
+            box_rect.center = (surface.get_width() // 2, surface.get_height() // 2)
 
             # Published for screens/game/map_input.py to hit-test -- see draw_confirm_prompt.
             style = ui_bars.MAP_CONFIRM_STYLES["country"]
             map_screen.confirm_rect, map_screen.cancel_rect = ui_bars.draw_confirm_prompt(
-                surface, box_rect, instr_txt, overlay_alpha=100,
-                bg=style["color"], gradient_strength=style["gradient_strength"])
+                surface, box_rect, instr_txt, subtitle=subtitle_txt, overlay_alpha=140, hover=True,
+                bg=style["color"], gradient_strength=style["gradient_strength"], icon=flag_surf)
 
     # --- LAYER 6: FEEDBACK & TOOLTIPS ---
     show_hover = (not map_screen.selected_province

@@ -1,6 +1,5 @@
 import pygame
 from ui.rendering import map_renderer, map_utils, overlay_renderer, refresh_map
-from map_logic import focus_trees
 from map_logic.territory import ownership
 from map_logic.actions import unit_actions
 import data.constants as c
@@ -731,22 +730,6 @@ def _handle_country_selection(map_screen, event, mx, my, on_ui):
     """Choosing a country or tactical unit when a scenario starts."""
     if event.type != pygame.MOUSEBUTTONDOWN or event.button != 1:
         return
-
-    if not map_screen.pending_selection:
-        focus_checkbox = getattr(map_screen, "focus_checkbox_rect", None)
-        if focus_checkbox and focus_checkbox.collidepoint(mx, my):
-            if focus_trees.has_trees(map_screen.world):
-                enabled = queries.toggle_scenario_flag(map_screen.world.scenario_settings, "use_focus_trees",
-                                                       c.DEFAULT_USE_FOCUS_TREES)
-                map_screen.show_feedback(f"Focus Trees: {'ON' if enabled else 'OFF'}")
-            return
-        if hasattr(map_screen, 'se_checkbox_rect') and map_screen.se_checkbox_rect.collidepoint(mx, my):
-            if queries.scenario_has_scripted_events(map_screen.world.nation_data):
-                if queries.toggle_scenario_flag(map_screen.world.scenario_settings, "use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS):
-                    map_screen.show_feedback("Scripted Events: ON")
-                else:
-                    map_screen.show_feedback("Scripted Events: OFF")
-            return
 
     if map_screen.pending_selection:
         if hasattr(map_screen, 'confirm_rect') and map_screen.confirm_rect.collidepoint(mx, my):
