@@ -87,6 +87,7 @@ def confirm_player_country(map_screen):
             if not unit or not tactical_rules.tactical_unit_eligible(unit.get("type"), queries.get_unit_library(map_screen)):
                 map_screen.show_feedback("No eligible division to control")
                 return
+        sound_effects.play_ui_sound("start")
         map_screen.session.active_players.append(map_screen.pending_selection)
         
         # --- TACTICAL UNIT LOCK-IN ---
@@ -146,6 +147,7 @@ def cancel_selection(map_screen):
     map_screen.pending_selection = None
     map_screen.pending_unit = None
     map_screen.selected_province = None
+    sound_effects.play_ui_sound("back")
 
 def settle_tactical_tile(map_screen, province):
     """After a tactical encounter changed a tile's units, update armies, captures, and the map."""

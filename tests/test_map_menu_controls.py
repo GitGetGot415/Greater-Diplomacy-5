@@ -235,10 +235,43 @@ class MapMenuControlTests(unittest.TestCase):
         self.assertIsNotNone(game.cancel_rect)
 
         cancel_pos = game.cancel_rect.center
-        with mock.patch("pygame.mouse.get_pos", return_value=cancel_pos):
+        from ui import sound_effects
+        from ui.navigation.screen import dispatch_global_keys
+        with mock.patch("pygame.mouse.get_pos", return_value=cancel_pos), \
+                mock.patch.object(sound_effects, "play_ui_sound") as play_sound:
             game.handle_events([pygame.event.Event(
                 pygame.MOUSEBUTTONDOWN, pos=cancel_pos, button=1)])
         self.assertIsNone(game.pending_selection)
+        play_sound.assert_called_once_with("back")
+
+        game.pending_selection = country
+        game.selected_province = next(iter(game.world.map_data.values()))
+        with mock.patch.object(sound_effects, "play_ui_sound") as play_sound:
+            dispatch_global_keys(game, pygame.event.Event(
+                pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0))
+        self.assertIsNone(game.pending_selection)
+        self.assertIsNone(game.selected_province)
+        play_sound.assert_called_once_with("back")
+
+        game.pending_selection = country
+        game.selected_province = next(iter(game.world.map_data.values()))
+        saved_confirm = {attr: getattr(state_owner(game, attr), attr) for attr in (
+            "player_country", "current_player_index", "active_players")}
+        for attr, value in saved_confirm.items():
+            self.addCleanup(setattr, state_owner(game, attr), attr, value)
+        self.addCleanup(map_buttons.render_buttons, game)
+        confirm_pos = game.confirm_rect.center
+        with mock.patch("pygame.mouse.get_pos", return_value=confirm_pos), \
+                mock.patch.object(sound_effects, "play_ui_sound") as play_sound, \
+                mock.patch.object(game, "set_play_view_defaults"), \
+                mock.patch.object(game, "focus_camera_on_country"), \
+                mock.patch.object(game, "refresh_map_layers"), \
+                mock.patch.object(game, "update_country_centers"), \
+                mock.patch.object(map_buttons, "render_buttons"):
+            game.handle_events([pygame.event.Event(
+                pygame.MOUSEBUTTONDOWN, pos=confirm_pos, button=1)])
+        play_sound.assert_called_once_with("start")
+        self.assertEqual(game.session.active_players, [country])
 
 
 if __name__ == "__main__":

@@ -1428,6 +1428,9 @@ class Map(StateAccess, Screen):
     def handle_back_key(self):
         if army_panel.handle_back_key(self):
             return
+        if self.pending_selection:
+            player_setup.cancel_selection(self)
+            return
         if self.selected_province:
             sound_effects.play_ui_sound("back")
             self.deselect_province()

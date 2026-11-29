@@ -37,6 +37,7 @@ MUSIC_UI_SOUND_PATHS = {
     "bombardment_selected": "assets/sounds/Bombardment Selected.wav",
     "cancel_orders": "assets/sounds/Cancel Orders.wav",
     "click_province": "assets/sounds/Click Province.wav",
+    "start": "assets/sounds/Start.mp3",
     "open_music": "assets/sounds/Open Music.wav",
     "select_category": "assets/sounds/Select Category.wav",
     "select_sub_category": "assets/sounds/Select Sub-Category.wav",
