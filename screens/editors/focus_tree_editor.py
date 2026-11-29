@@ -9,6 +9,7 @@ import data.constants as c
 from data import queries
 from map_logic import focus_rules, focus_trees, politics
 from screens.game.focus_tree import FocusTreeScreen, GAP, NODE_STEP
+from screens.game import research
 from ui import dialogs
 from ui.dialogs import pickers
 from ui.dialogs.checkbox_list_screen import CheckboxItem
@@ -29,7 +30,8 @@ FOCUS_TREE_HELP = (
     "2. Select Add Focus. Drag the focus into place. Select it to set its duration and rewards.\n\n"
     "3. Open Prerequisites and choose the focuses that must be complete first. "
     "Arrows point to the focus they unlock. Use Exclusive Choices for paths that cannot both be taken.\n\n"
-    "4. Add Start Conditions or Completion Rewards. If a reward cannot apply, the focus still completes.\n\n"
+    "4. Add Start Conditions or Completion Rewards. Select research levels on the research tree. "
+    "If a reward cannot apply, the focus still completes.\n\n"
     "5. Select Preview to check the tree. Return to the map and save it. Enable Focus Trees in the country picker when you start the map."
 )
 
@@ -134,12 +136,10 @@ class FocusTreeEditorScreen(FocusTreeScreen):
             (f"Exclusive Choices: {len(focus_trees.exclusive_nodes(self.tree, node_id))}", lambda: self.edit_links(node_id, "exclusive", "Exclusive Choices"), "blue"),
             (f"AI Priority: {node.get('priority', 0)}", lambda: self.edit_number(node_id, "priority", "AI Priority"), "blue"),
         ]
-        for resource in c.ECON_RESOURCE_KEYS:
-            amount = node.get("rewards", {}).get(resource, 0)
-            rows.append((f"{resource.title()} Reward: {amount:,}", lambda key=resource: self.edit_reward(node_id, key), "blue"))
+        reward_count = len(node.get("rewards", {})) + len(node.get("effects", []))
         rows.extend((
             (f"Start Conditions: {len(node.get('conditions', []))}", lambda: self.edit_rules(node_id, "conditions", "Start Conditions", focus_rules.CONDITIONS), "blue"),
-            (f"Completion Rewards: {len(node.get('effects', []))}", lambda: self.edit_rules(node_id, "effects", "Completion Rewards", focus_rules.REWARDS), "blue"),
+            (f"Completion Rewards: {reward_count}", lambda: self.edit_rules(node_id, "effects", "Completion Rewards", focus_rules.REWARDS), "blue"),
         ))
         rows.append(("Remove Focus", lambda: self.confirm_remove(node_id), "red"))
         if self.country_id is not None and self.map_screen.world.default_focus_tree:
@@ -197,25 +197,31 @@ class FocusTreeEditorScreen(FocusTreeScreen):
         pickers.open_checkbox_list(self, label, "", items, lambda value: self._update_field(node_id, field, value),
                                    show_select_all=False)
 
-    def edit_reward(self, node_id, resource):
+    def edit_reward(self, node_id, resource, back):
         rewards = self.tree[node_id].get("rewards", {})
         label = f"{resource.title()} Reward"
 
         def apply(amount):
-            if amount is not None:
-                revised = dict(rewards)
-                if amount:
-                    revised[resource] = amount
-                else:
-                    revised.pop(resource, None)
-                self._update_field(node_id, "rewards", revised)
+            if amount is None:
+                back()
+                return
+            revised = dict(rewards)
+            if amount:
+                revised[resource] = amount
+            else:
+                revised.pop(resource, None)
+            self._update_field(node_id, "rewards", revised)
 
         dialogs.ask_integer(label, "Amount (0 to clear)", apply, minvalue=0, initial=rewards.get(resource, 0))
 
     def edit_rules(self, node_id, field, title, rules):
-        entries = self.tree[node_id].get(field, [])
+        node = self.tree[node_id]
+        entries = node.get(field, [])
+        resource_rewards = node.get("rewards", {}) if field == "effects" else {}
         world = self.map_screen.world
-        items = [("Add", None)] + [(focus_rules.describe(world, entry, rules), index) for index, entry in enumerate(entries)]
+        items = [("Add", None)]
+        items.extend((f"+{resource_rewards[key]:,} {key.title()}", key) for key in c.ECON_RESOURCE_KEYS if key in resource_rewards)
+        items.extend((focus_rules.describe(world, entry, rules), index) for index, entry in enumerate(entries))
 
         def select(index):
             if index is None:
@@ -228,11 +234,28 @@ class FocusTreeEditorScreen(FocusTreeScreen):
 
         def show_types():
             kinds = [(rule.label, kind) for kind, rule in rules.items()]
-            self._pick_rule_option(title, "Select Type", kinds,
-                                   lambda kind: self._edit_rule_fields(rules[kind], {"kind": kind}, save, show_types),
-                                   show_entries)
+            if field == "effects":
+                kinds = [(f"Grant {key.title()}", key) for key in c.ECON_RESOURCE_KEYS] + kinds
+
+            def add(kind):
+                if kind in c.ECON_RESOURCE_KEYS:
+                    self.edit_reward(node_id, kind, show_types)
+                else:
+                    self._edit_rule_fields(rules[kind], {"kind": kind}, save, show_types)
+
+            self._pick_rule_option(title, "Select Type", kinds, add, show_entries)
 
         def show_actions(index):
+            if isinstance(index, str):
+                def resource_action(choice):
+                    if choice == "edit":
+                        self.edit_reward(node_id, index, lambda: show_actions(index))
+                    else:
+                        self._update_field(node_id, "rewards", {key: amount for key, amount in resource_rewards.items() if key != index})
+
+                self._pick_rule_option(title, f"+{resource_rewards[index]:,} {index.title()}",
+                                       [("Edit", "edit"), ("Remove", "remove")], resource_action, show_entries)
+                return
             entry = entries[index]
             options = [("Edit", "edit"), ("Remove", "remove")]
 
@@ -269,12 +292,14 @@ class FocusTreeEditorScreen(FocusTreeScreen):
 
     def _edit_rule_fields(self, rule, entry, save, back):
         revised = {"kind": entry["kind"]}
+        # Research nodes already identify both the technology and the level.
+        fields = tuple(field for field in rule.fields if field != "level" or "technology" not in rule.fields)
 
         def edit(index):
-            if index == len(rule.fields):
+            if index == len(fields):
                 save(revised)
                 return
-            field = rule.fields[index]
+            field = fields[index]
             label = focus_rules.FIELD_LABELS[field]
             initial = revised.get(field, entry.get(field))
 
@@ -291,10 +316,19 @@ class FocusTreeEditorScreen(FocusTreeScreen):
                     revised[field] = value
                     edit(index + 1)
 
-            if field in focus_rules.NUMBER_MINIMUMS:
+            if field == "technology":
+                def select_node(node):
+                    if node is None:
+                        go_back()
+                    else:
+                        revised["technology"], revised["level"] = node
+                        edit(index + 1)
+
+                level = revised.get("level", entry.get("level"))
+                research.pick_research_node(self.map_screen, select_node, country_id=self.country_id,
+                                            initial=(initial, level) if initial is not None else None)
+            elif field in focus_rules.NUMBER_MINIMUMS:
                 maximum = c.POLITICS_MAX if field == "position" else None
-                if field == "level":
-                    maximum = queries.get_tech_tree(self.map_screen)[revised["technology"]]["max_lvl"]
                 dialogs.ask_integer(rule.label, label, accept, initial=initial,
                                     minvalue=focus_rules.NUMBER_MINIMUMS[field], maxvalue=maximum)
             elif field == "value":
@@ -316,8 +350,6 @@ class FocusTreeEditorScreen(FocusTreeScreen):
         if field == "province":
             return [(focus_rules.province_label(world, key), key) for key, tile in sorted(world.id_to_province.items())
                     if not queries.is_water_province(tile)]
-        if field == "technology":
-            return sorted((queries.get_tech_display_name(key, context=world), key) for key in queries.get_tech_tree(world))
         if field == "building":
             return sorted(queries.get_building_library(world))
         if field == "resource":

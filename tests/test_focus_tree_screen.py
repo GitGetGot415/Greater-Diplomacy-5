@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import pygame
 
+from data import queries
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeConfig, RealtimeSession
 from data.session_state import MAP_EDITOR
 from data.state_access import BackendState
@@ -13,6 +14,7 @@ from map_logic import focus_rules, focus_trees
 from screens.editors.focus_tree_editor import FocusTreeEditorScreen
 from screens.game import map_buttons, map_input
 from screens.game.focus_tree import NODE_STEP
+from screens.game.research import ResearchNodePicker
 from tests import app_harness
 from ui.navigation import modal_stack
 
@@ -210,6 +212,63 @@ class FocusTreeScreenTests(unittest.TestCase):
             cancel()
             self.assertTrue(modal_stack.is_empty())
         self.assertNotIn("conditions", game.world.default_focus_tree["survey"])
+
+    def test_editor_selects_a_research_condition_level_from_the_shared_tree(self):
+        game = BackendState()
+        game.session.mode = MAP_EDITOR
+        focus_trees.store_tree(game.world, None, TREE)
+        editor = FocusTreeEditorScreen()
+        editor.on_enter(SimpleNamespace(states={"MAP": game}), None)
+        technologies = {"fixture": {"category": "INDUSTRY", "max_lvl": 2, "years": [1930, 1940], "cost": 10}}
+
+        with patch.object(modal_stack, "_stack", []), patch.object(queries, "get_tech_tree", return_value=technologies):
+            editor.edit_rules("survey", "conditions", "Start Conditions", focus_rules.CONDITIONS)
+            for value in (None, "research_level"):
+                modal = modal_stack.active()
+                modal.screen.select(next(item for item in modal.screen.items if item[1] == value))
+                modal.update()
+            modal = modal_stack.active()
+            modal.screen.exit_screen()
+            modal.update()
+            type_menu = modal_stack.active()
+            type_menu.screen.select(next(item for item in type_menu.screen.items if item[1] == "research_level"))
+            type_menu.update()
+            picker = modal_stack.active().screen
+            self.assertIsInstance(picker, ResearchNodePicker)
+            self.assertFalse(picker.can_edit)
+            nodes = [element for element in picker.elements if getattr(element, "is_tech_node", False)]
+            nodes[-1].callback()
+            details = modal_stack.active()
+            select_button = next(element for element in details.screen.elements
+                                 if element.callback == details.screen.select_level)
+            select_button.callback()
+            details.update()
+            modal_stack.active().update()
+            self.assertTrue(modal_stack.is_empty())
+        self.assertEqual(game.world.default_focus_tree["survey"]["conditions"],
+                         [{"kind": "research_level", "technology": "fixture", "level": 2}])
+        self.assertEqual(game.world.nation_data, {})
+
+    def test_completion_rewards_list_includes_and_edits_existing_resource_rewards(self):
+        game = BackendState()
+        game.session.mode = MAP_EDITOR
+        tree = TREE | {"survey": TREE["survey"] | {"rewards": {"materials": 10}}}
+        focus_trees.store_tree(game.world, None, tree)
+        editor = FocusTreeEditorScreen()
+        editor.on_enter(SimpleNamespace(states={"MAP": game}), None)
+        with patch.object(editor, "_pick_rule_option") as pick, \
+                patch("screens.editors.focus_tree_editor.dialogs.ask_integer") as number:
+            editor.edit_rules("survey", "effects", "Completion Rewards", focus_rules.REWARDS)
+            self.assertIn("materials", {value for _label, value in pick.call_args.args[2]})
+            pick.call_args.args[3](None)
+            self.assertIn("fuel", {value for _label, value in pick.call_args.args[2]})
+            pick.call_args.args[3]("fuel")
+            number.call_args.args[2](15)
+            editor.edit_rules("survey", "effects", "Completion Rewards", focus_rules.REWARDS)
+            pick.call_args.args[3]("materials")
+            pick.call_args.args[3]("edit")
+            number.call_args.args[2](20)
+        self.assertEqual(game.world.default_focus_tree["survey"]["rewards"], {"materials": 20, "fuel": 15})
 
     def test_realtime_host_switch_updates_the_saved_world_and_lobby_rules(self):
         game = BackendState()

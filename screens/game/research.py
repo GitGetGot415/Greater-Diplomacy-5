@@ -337,6 +337,8 @@ class ResearchDetailsScreen(ModalScreen):
     def _action(self):
         """The (label, color, callback) of the action button, or None."""
         research = self.research
+        if research.picking_node:
+            return "Select Level", "blue", self.select_level
         if not research.can_edit:
             # The one slot the action button lives in, so an onlooker has no
             # route to start or pause research at all rather than a
@@ -367,6 +369,11 @@ class ResearchDetailsScreen(ModalScreen):
 
     def start_research(self):
         self.research.start_or_resume_research(self.node["tech_key"])
+        self.exit_screen()
+
+    def select_level(self):
+        self.research.selected_node = (self.node["tech_key"], self.node["level"])
+        self.research.exit_screen()
         self.exit_screen()
 
     def pause_research(self):
@@ -476,6 +483,8 @@ class ResearchDetailsScreen(ModalScreen):
 
 class Research_Screen(Screen):
     back_state = "MAP"
+    picking_node = False
+    initial_node = None
 
     def __init__(self):
         super().__init__()
@@ -573,7 +582,8 @@ class Research_Screen(Screen):
         if "AIR" in self.categories and "INDUSTRY" in self.categories:
             self.categories.remove("AIR")
             self.categories.insert(self.categories.index("INDUSTRY"), "AIR")
-        self.categories.append("COMPLETED")
+        if not self.picking_node:
+            self.categories.append("COMPLETED")
         self.tech_years = {}
         for tech_key, data in self.tech_tree.items():
             years = data.get("years", [1900] * data["max_lvl"])
@@ -760,7 +770,7 @@ class Research_Screen(Screen):
         self.map_screen = map_ref
         self.editor_country = editor_country
         # Picker modes are display state. Old saves and direct callers default to View.
-        self.spectator_research_mode = map_ref.viewing_research_mode
+        self.spectator_research_mode = "VIEW" if self.picking_node else map_ref.viewing_research_mode
         self.done = False
         self.next_state = None
         self.research_edit_token = object()
@@ -805,13 +815,15 @@ class Research_Screen(Screen):
         # "is the subject a real nation" rather than "is the player not None":
         # the literal "Spectator" is not a key in nation_data, which is what
         # used to make this screen unreachable for them at all.
-        if not self.map_screen or self.subject not in self.map_screen.world.nation_data: return
+        if not self.map_screen or (not self.picking_node and self.subject not in self.map_screen.world.nation_data):
+            return
         player_data = self.subject_data
         res_levels = player_data.setdefault("research", {})
         queue = player_data.setdefault("research_queue", [])
         self.cache_header()
         
-        self.elements.append(Button(*EXIT_BTN_POS, "small", "red", "Exit", self.exit_screen, sound_kind="back"))
+        self.elements.append(Button(*EXIT_BTN_POS, "small", "red", "Cancel" if self.picking_node else "Exit",
+                                    self.exit_screen, sound_kind="back"))
 
         category_width, category_height = c.SIZES["medium"]
         available_width = c.SCREEN_WIDTH - CATEGORY_BTN_START_X - CATEGORY_BTN_RIGHT_MARGIN
@@ -829,7 +841,8 @@ class Research_Screen(Screen):
             self.draw_tech_nodes(res_levels, queue)
             self.cache_connections(res_levels)
             # Drawn last so it covers any tech-node button still sliding past it.
-            self.elements.append(ScreenLayer(self, "draw_hud_slots"))
+            if not self.picking_node:
+                self.elements.append(ScreenLayer(self, "draw_hud_slots"))
             self.elements.append(ScreenLayer(self, "draw_timeline_scrollbar"))
             self._sync_tech_node_positions()
 
@@ -965,6 +978,8 @@ class Research_Screen(Screen):
 
             btn.base_x = base_x
             btn.is_tech_node = True
+            if self.picking_node:
+                btn.is_selected = self.initial_node == (tech_key, lvl)
             
             self.elements.append(btn)
 
@@ -1343,3 +1358,54 @@ class Research_Screen(Screen):
         if anchor is not None and anchor.collidepoint(pygame.mouse.get_pos()):
             panel = self.header_breakdown_surface
             surface.blit(panel, panel.get_rect(topright=anchor.bottomright))
+
+
+class ResearchNodePicker(Research_Screen):
+    """Use the scenario's actual tree to choose a technology and level."""
+
+    picking_node = True
+
+    def __init__(self, map_screen, country_id=None, initial=None):
+        super().__init__()
+        self.country_id = country_id
+        self.initial_node = initial
+        self.selected_node = None
+        self.start_research(map_screen)
+        if initial is not None and initial in self.tech_years:
+            tech_key, _level = initial
+            self.set_category(self.tech_tree[tech_key]["category"])
+            offset = c.SCREEN_WIDTH // 2 - self.year_to_x(self.tech_years[initial], include_scroll=False)
+            self.timeline_scroll.value = self.scroll_x = offset
+            self.enforce_scroll_bounds()
+            self._sync_tech_node_positions()
+
+    @property
+    def subject(self):
+        return self.country_id
+
+    @property
+    def subject_data(self):
+        if self.country_id is None:
+            research = queries.get_map_default_research(self.map_screen)
+        else:
+            research = self.map_screen.world.nation_data[self.country_id].get("research", {})
+        return {"research": research}
+
+    @property
+    def can_edit(self):
+        return False
+
+    def hud_slots_rect(self):
+        return pygame.Rect(0, 0, 0, 0)
+
+    def cache_header(self):
+        font = fonts.get("heading1")
+        self.header_title_surface = font.render(f"Select Research Level - {self.current_category}", True, c.UI_TEXT_BRIGHT)
+
+
+def pick_research_node(map_screen, on_result, *, country_id=None, initial=None):
+    if not queries.get_tech_tree(map_screen):
+        dialogs.show_info("Select Research Level", "This map has no research levels.", on_result=lambda: on_result(None))
+        return
+    screen = ResearchNodePicker(map_screen, country_id, initial)
+    _run_pygame_sub_screen(map_screen, screen, on_done=lambda: on_result(screen.selected_node))
