@@ -7,14 +7,11 @@ import pygame
 
 import data.constants as c
 from data import queries
-from map_logic import focus_rules, focus_trees, politics, scenario_rules
+from map_logic import focus_rules, focus_trees
 from screens.game.focus_tree import FocusTreeScreen, GAP, NODE_STEP
-from screens.game import research
 from ui import dialogs
-from ui.dialogs import pickers
+from ui.dialogs import pickers, scenario_rule_editor
 from ui.dialogs.checkbox_list_screen import CheckboxItem
-from ui.dialogs.list_select_screen import ListSelectScreen
-from ui.navigation import screen_runner
 from ui.sound_effects import play_ui_sound
 from ui.widgets.ui_elements import Button, make_info_button
 
@@ -281,17 +278,7 @@ class FocusTreeEditorScreen(FocusTreeScreen):
         show_entries()
 
     def _pick_rule_option(self, title, prompt, items, select, back=None):
-        picked = []
-        self._redraw_rule_background()
-        screen = ListSelectScreen(self, title, prompt, items, picked.append)
-
-        def closed():
-            if picked:
-                select(picked[0])
-            elif back is not None:
-                back()
-
-        screen_runner._run_pygame_sub_screen(self, screen, on_done=closed)
+        scenario_rule_editor.choose_option(self, title, prompt, items, select, back, redraw=self._redraw_rule_background)
 
     def _redraw_rule_background(self):
         # The previous modal has closed, but its frame is still on the display.
@@ -301,90 +288,9 @@ class FocusTreeEditorScreen(FocusTreeScreen):
             self.draw(surface)
 
     def _edit_rule_fields(self, rule, entry, save, back):
-        revised = {"kind": entry["kind"]}
-        # Research nodes already identify both the technology and the level.
-        fields = tuple(field for field in rule.fields if field != "level" or "technology" not in rule.fields)
-
-        def edit(index):
-            if index == len(fields):
-                save(revised)
-                return
-            field = fields[index]
-            label = focus_rules.FIELD_LABELS[field]
-            initial = revised.get(field, entry.get(field))
-
-            def go_back():
-                if index:
-                    edit(index - 1)
-                else:
-                    back()
-
-            def accept(value):
-                if value is None:
-                    go_back()
-                else:
-                    revised[field] = value
-                    edit(index + 1)
-
-            if field == "technology":
-                def select_node(node):
-                    if node is None:
-                        go_back()
-                    else:
-                        revised["technology"], revised["level"] = node
-                        edit(index + 1)
-
-                level = revised.get("level", entry.get("level"))
-                research.pick_research_node(self.map_screen, select_node, country_id=self.country_id,
-                                            initial=(initial, level) if initial is not None else None)
-            elif field == "operator":
-                operators = focus_rules.condition_operators(self.map_screen.world, revised.get("variable"))
-                self._pick_rule_option(rule.label, label, operators, accept, go_back)
-            elif field == "date":
-                def accept_date(value):
-                    if value is None or focus_rules.parse_date(value) is not None:
-                        accept(value)
-                    else:
-                        self._redraw_rule_background()
-                        dialogs.show_error("Invalid Date", "Use YYYY-MM-DD. In GD5 every month has 30 days.",
-                                           on_result=lambda: edit(index))
-
-                self._redraw_rule_background()
-                dialogs.ask_string(rule.label, "Date (YYYY-MM-DD)", accept_date,
-                                   initial=initial or focus_rules.date_text(self.map_screen.world.time_manager))
-            elif field in focus_rules.NUMBER_MINIMUMS:
-                maximum = c.POLITICS_MAX if field == "position" else None
-                self._redraw_rule_background()
-                dialogs.ask_integer(rule.label, label, accept, initial=initial,
-                                    minvalue=focus_rules.NUMBER_MINIMUMS[field], maxvalue=maximum)
-            elif field == "value":
-                self._redraw_rule_background()
-                dialogs.ask_string(rule.label, label, accept, initial=initial if initial is not None else "")
-            else:
-                options = self._rule_choices(field)
-                if options:
-                    self._pick_rule_option(rule.label, label, options, accept, go_back)
-                else:
-                    self._redraw_rule_background()
-                    dialogs.show_info(rule.label, f"No choices are available for {label.lower()}.", on_result=go_back)
-
-        edit(0)
-
-    def _rule_choices(self, field):
-        world = self.map_screen.world
-        if field == "country":
-            ids = sorted(queries.get_living_nations(world.map_data) & world.nation_data.keys())
-            return queries.country_picker_items(ids, world.nation_data)
-        if field == "province":
-            return [(focus_rules.province_label(world, key), key) for key, tile in sorted(world.id_to_province.items())
-                    if not queries.is_water_province(tile)]
-        if field == "building":
-            return sorted(queries.get_building_library(world))
-        if field == "resource":
-            return [(resource.title(), resource) for resource in c.ECON_RESOURCE_KEYS]
-        if field == "axis":
-            return [(axis["id"].replace("_", " ").title(), axis["id"]) for axis in politics.AXES]
-        return sorted(scenario_rules.script_variable_names(world))
+        scenario_rule_editor.edit_fields(
+            self.map_screen, self.country_id, rule, entry, lambda fields: save({"kind": entry["kind"], **fields}), back,
+            choose=self._pick_rule_option, redraw=self._redraw_rule_background)
 
     def _update_field(self, node_id, field, value):
         if value is None or node_id not in self.tree or not self.can_edit_tree():

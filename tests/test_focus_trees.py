@@ -149,6 +149,11 @@ class FocusProgressTests(unittest.TestCase):
         self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [reward])), [])
         condition = {"variable": "support", "operator": "==", "value": "7"}
         self.assertTrue(scripted_events.CONDITIONS["Variable"].evaluate(run, "A", condition))
+        multiply = {"kind": "modify_variable", "variable": "support", "operation": "Multiply", "value": "3"}
+        focus_rules.validate_entries([multiply], focus_rules.REWARDS)
+        self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [multiply])), [])
+        self.assertFalse(scripted_events.CONDITIONS["Variable"].evaluate(run, "A", condition))
+        self.assertTrue(scripted_events.CONDITIONS["Variable"].evaluate(run, "A", condition | {"value": "21"}))
 
     def test_turns_complete_once_and_inherited_progress_is_independent(self):
         with self.assertRaisesRegex(ValueError, "Requires Survey"):
@@ -268,6 +273,13 @@ class FocusProgressTests(unittest.TestCase):
         give.run(run, "B", self.world.nation_data["B"], None, action)
         self.assertEqual(third_tile["owner"], "A")
         self.assertIn(3, self.world.nation_data["B"]["claims"])
+
+        give_reward = {"kind": "give_province", "province": 2, "country": "B", "must_control": True}
+        self.assertTrue(list(focus_rules.apply_rewards(self.game, "B", [give_reward | {"country": "A"}])))
+        self.assertEqual(tile["owner"], "A")
+        self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [give_reward])), [])
+        self.assertEqual(tile["owner"], "B")
+        self.assertIn(2, self.world.nation_data["A"]["claims"])
 
     def test_construction_reward_uses_normal_queue_and_creates_no_refund(self):
         tile = self.world.map_data[(1, 1)]

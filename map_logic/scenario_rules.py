@@ -42,6 +42,7 @@ _VARIABLE_MATH = {
     "Multiply": operator.mul,
     "Divide": lambda current, change: current / change if change != 0 else current,
 }
+VARIABLE_MATH_OPERATORS = tuple(_VARIABLE_MATH)
 
 
 def script_variable(world, name):
@@ -53,7 +54,7 @@ def script_variable_names(world):
 
 
 def variable_math_operators(record):
-    return tuple(_VARIABLE_MATH) if record and record["type"] in ("int", "double") else ("Set",)
+    return VARIABLE_MATH_OPERATORS if record and record["type"] in ("int", "double") else ("Set",)
 
 
 def update_script_variable(world, name, op, value):

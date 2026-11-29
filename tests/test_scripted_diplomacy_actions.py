@@ -1,9 +1,13 @@
 """Scripted-event coverage for the expanded diplomacy actions."""
 
 from types import SimpleNamespace
+import json
 import unittest
 from unittest.mock import patch
 
+from data import migrations, queries
+from data.state_access import BackendState
+from map_logic import focus_rules, focus_trees
 from tests.stub_map_screen import StubMapScreen
 from map_logic.ai import scripted_events
 from map_logic.ai.scripted_events import process_scripted_events
@@ -30,6 +34,134 @@ def division(owner):
 class ScriptedDiplomacyActionTests(unittest.TestCase):
     def setUp(self):
         self.game = StubMapScreen(["A", "B", "C", "D"], human_players=("A", "B"))
+
+    def test_research_condition_and_awards_survive_save_and_selected_history(self):
+        game = BackendState()
+        world = game.world
+        world.scenario_settings["use_scripted_events"] = True
+        world.map_data = {(0, 0): {"id": 1, "owner": "A"}}
+        country = world.nation_data.setdefault("A", {})
+        country["research"] = {"mechanics": 0}
+        country["scripted_events"] = [{
+            "conditions": [{"type": "Research Level", "chain": "AND",
+                            "rule_parameters": {"technology": "mechanics", "level": 1, "operator": ">="}}],
+            "actions": [
+                {"type": "Grant Research Level", "rule_parameters": {"technology": "mechanics", "level": 1}},
+                {"type": "Research Progress", "rule_parameters": {"technology": "industry", "level": 1, "points": 2}},
+                {"type": "Grant Research Level", "rule_parameters": {"technology": "agriculture", "level": 1}},
+            ],
+            "fire_once": True, "trigger_type": "Both",
+        }]
+        saved = json.loads(json.dumps(queries.build_save_dict(game, include_provinces=False)))
+        migrations.upgrade_save(saved, {})
+        snapshot = {"nation_data": saved["nation_data"]}
+        migrations.upgrade_history_turn(snapshot, {})
+        country["scripted_events"] = snapshot["nation_data"]["A"]["scripted_events"]
+        self.assertEqual(country["scripted_events"][0]["conditions"][0]["rule_parameters"]["level"], 1)
+        technologies = {
+            "industry": {"max_lvl": 1, "cost": 5}, "agriculture": {"max_lvl": 1, "cost": 5},
+            "mechanics": {"max_lvl": 1, "cost": 5},
+        }
+        with patch.object(queries, "get_tech_tree", return_value=technologies):
+            process_scripted_events(game)
+            self.assertEqual(country["fired_scripted_events"], [])
+            country["research"]["mechanics"] = 1
+            process_scripted_events(game)
+            process_scripted_events(game)
+        self.assertEqual(country["research_progress"], {"industry": 3})
+        self.assertEqual(country["research"]["agriculture"], 1)
+        self.assertEqual(country["fired_scripted_events"], [0])
+
+    def test_date_and_reserve_requirements_gate_construction_and_resource_awards(self):
+        game = BackendState()
+        world = game.world
+        world.scenario_settings["use_scripted_events"] = True
+        tile = {"id": 1, "owner": "A", "cores": ["A"]}
+        world.map_data = {(0, 0): tile}
+        world.id_to_province = {1: tile}
+        world.time_manager.year, world.time_manager.month_index, world.time_manager.day = 1941, 8, 29
+        world.nation_data = {"A": {"materials": 8}}
+        country = world.nation_data["A"]
+        country["scripted_events"] = [{
+            "conditions": [
+                {"type": "Date", "rule_parameters": {"date": "1941-09-30", "operator": "=="}},
+                {"type": "Resource Reserve", "rule_parameters": {"resource": "materials", "amount": 8, "operator": ">="}},
+            ],
+            "actions": [
+                {"type": "Queue Construction", "rule_parameters": {"province": 1, "building": "Fixture Factory"}},
+                {"type": "Advance Construction", "rule_parameters": {"province": 1, "building": "Fixture Factory", "turns": 2}},
+                {"type": "Grant Resources", "rule_parameters": {"resource": "materials", "quantity": 3}},
+            ],
+            "fire_once": True, "trigger_type": "Both",
+        }]
+        with patch.object(queries, "get_building_library", return_value={"Fixture Factory": {"group": "industry"}}), \
+                patch.object(queries, "get_building_required_tech", return_value=("", 0)), \
+                patch.object(queries, "get_building_cost", return_value={"time": 4, "cost_materials": 10}):
+            process_scripted_events(game)
+            self.assertFalse(tile.get("building_queue"))
+            world.time_manager.process_time(1)
+            process_scripted_events(game)
+        self.assertEqual(tile["building_queue"][0]["turns_remaining"], 2)
+        self.assertEqual(country["materials"], 11)
+
+    def test_diplomatic_focus_requirements_match_scripted_conditions(self):
+        world = self.game.world
+        self.game.set_faction("Fixture Alliance", "A", "B")
+        world.nation_data["A"]["truces"] = {"B": 2}
+        world.nation_data["B"]["military_access"] = ["A"]
+        self.game.home_of("A")["neighbors"] = [self.game.home_of("B")["id"]]
+        run = scripted_events.EventRun(self.game, world, {"A", "B", "C", "D"}, [], 1, None)
+        for kind, event_type, parameters, expected in (
+            ("in_faction", "Is In Faction", {}, True),
+            ("faction_leader", "Is Faction Leader", {}, True),
+            ("in_faction_with", "In Faction With", {"country": "B"}, True),
+            ("has_truce", "Has Truce With", {"country": "B"}, True),
+            ("bordering", "Bordering", {"country": "B"}, True),
+            ("has_military_access", "Has Military Access Through", {"country": "B"}, True),
+            ("grants_military_access", "Grants Military Access To", {"country": "B"}, False),
+        ):
+            with self.subTest(kind=kind):
+                entry = {"kind": kind, **parameters}
+                condition = {"value": parameters.get("country", "")}
+                self.assertEqual(not focus_rules.first_unmet(world, "A", [entry]), expected)
+                self.assertEqual(scripted_events.CONDITIONS[event_type].evaluate(run, "A", condition), expected)
+
+    def test_focus_request_waits_for_send_and_event_can_answer_after_delivery(self):
+        world = self.game.world
+        world.scenario_settings.update(use_focus_trees=True, use_scripted_events=True)
+        reward = {"kind": "draft_diplomacy", "request": "REQ_MILITARY_ACCESS", "country": "B", "message": ""}
+        focus_trees.store_tree(world, "A", {"request": {"name": "Request Access", "turns": 1, "effects": [reward]}})
+        world.nation_data["B"]["scripted_events"] = [
+            event("Accept Military Access", "A", conditions=[
+                {"type": "Received Action", "operator": "REQ_MILITARY_ACCESS", "value": "A"}
+            ])
+        ]
+        focus_trees.queue_focus(world, "A", "request")
+        focus_trees.start_queued(self.game)
+        self.game.run_turn()
+        focus_trees.tick(self.game)
+        request = self.game.pending("A", "B")
+        self.assertEqual(request["turns"], 0)
+        self.assertEqual(self.game.inbound("B", "A"), [])
+
+        process_scripted_events(self.game)
+        self.assertFalse(diplomacy_messages.get_response(world.nation_data, "B", "A"))
+        self.game.run_turn()
+        self.assertTrue(self.game.inbound("B", "A"))
+        process_scripted_events(self.game)
+        response = diplomacy_messages.get_response(world.nation_data, "B", "A")
+        self.assertEqual(response["request_id"], request["request_id"])
+        self.assertFalse(queries.has_military_access("A", "B", world.nation_data))
+        self.game.run_turn()
+        self.assertTrue(queries.has_military_access("A", "B", world.nation_data))
+
+    def test_focus_draft_preserves_an_existing_outgoing_proposal(self):
+        self.game.propose("A", "B", "REQ_MILITARY_ACCESS")
+        request = self.game.pending("A", "B").copy()
+        for action in ("REQ_MILITARY_ACCESS", "GUARANTEE"):
+            reward = {"kind": "draft_diplomacy", "request": action, "country": "B", "message": ""}
+            self.assertTrue(list(focus_rules.apply_rewards(self.game, "A", [reward])))
+            self.assertEqual(self.game.pending("A", "B"), request)
 
     def test_guarantee_and_access_requests_are_queued_through_normal_diplomacy(self):
         self.game.world.nation_data["A"]["scripted_events"] = [
@@ -198,7 +330,10 @@ class ScriptedConditionRuleTests(unittest.TestCase):
         for name, definition in scripted_events.CONDITIONS.items():
             with self.subTest(condition=name):
                 self.assertTrue(callable(definition.evaluate))
-                self.assertIn(definition.field, {*CONDITION_FIELDS, "variable", "turn"})
+                if definition.option:
+                    self.assertEqual(definition.field, "scenario_rule")
+                else:
+                    self.assertIn(definition.field, {*CONDITION_FIELDS, "variable", "turn"})
                 if definition.help_text:
                     self.assertIn(definition.help_text, HELP_TEXT)
         for name, definition in scripted_events.ACTIONS.items():

@@ -12,6 +12,7 @@ from data.session_state import MAP_EDITOR
 from data.state_access import BackendState
 from map_logic import focus_rules, focus_trees
 from screens.editors.focus_tree_editor import FocusTreeEditorScreen
+from screens.editors.scripted_events_editor import _EventEditScreen
 from screens.game import map_buttons, map_input
 from screens.game.focus_tree import NODE_STEP
 from screens.game.research import ResearchNodePicker
@@ -259,6 +260,36 @@ class FocusTreeScreenTests(unittest.TestCase):
         self.assertEqual(game.world.default_focus_tree["survey"]["conditions"],
                          [{"kind": "research_level", "technology": "fixture", "level": 2, "operator": ">="}])
         self.assertEqual(game.world.nation_data, {})
+
+    def test_scripted_event_can_author_a_research_condition_with_the_same_picker(self):
+        game = map_double(feedback_text="")
+        game.session.mode = MAP_EDITOR
+        game.world.nation_data = {"A": {"name": "Example"}}
+        editor = _EventEditScreen(game, game, "A")
+        technologies = {"fixture": {"category": "INDUSTRY", "max_lvl": 2, "years": [1930, 1940], "cost": 10}}
+
+        with patch.object(modal_stack, "_stack", []), patch.object(queries, "get_tech_tree", return_value=technologies):
+            next(button for button in editor.elements if button.text == "Turn Number").callback()
+            type_menu = modal_stack.active()
+            type_menu.screen.select("Research Level")
+            type_menu.update()
+            next(button for button in editor.elements if button.text == "Set Options").callback()
+            modal = modal_stack.active()
+            self.assertIsInstance(modal.screen, ResearchNodePicker)
+            nodes = [button for button in modal.screen.elements if getattr(button, "is_tech_node", False)]
+            nodes[-1].callback()
+            details = modal_stack.active()
+            next(button for button in details.screen.elements if button.callback == details.screen.select_level).callback()
+            details.update()
+            modal.update()
+            operator_menu = modal_stack.active()
+            operator_menu.screen.select(">=")
+            operator_menu.update()
+            self.assertTrue(modal_stack.is_empty())
+            editor.save_event()
+        self.assertEqual(game.world.nation_data["A"]["scripted_events"][0]["conditions"],
+                         [{"type": "Research Level", "chain": "AND",
+                           "rule_parameters": {"technology": "fixture", "level": 2, "operator": ">="}}])
 
     def test_completion_rewards_list_includes_and_edits_existing_resource_rewards(self):
         game = map_double(feedback_text="")

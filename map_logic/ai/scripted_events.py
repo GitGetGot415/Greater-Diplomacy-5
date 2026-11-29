@@ -8,10 +8,10 @@ import random
 import data.constants as c
 from data import queries
 from data.state_access import world_for, session_for
-from map_logic import scenario_rules
+from map_logic import scenario_options, scenario_rules
 from map_logic.ai import ai_handler, ai_prompts
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
-from map_logic.diplomacy import diplomacy_messages, global_rules, guarantees, military_attaches, volunteers
+from map_logic.diplomacy import diplomacy_messages, global_rules, volunteers
 from map_logic.diplomacy.diplomacy_processor import action_is_legal
 from map_logic.territory import ownership
 from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS
@@ -85,20 +85,14 @@ def _nation_rule(rule):
     return lambda run, nation, target: rule(nation, target, run.world.nation_data)
 
 
-def _is_guaranteeing(run, nation, target):
-    return target in guarantees.guaranteed_targets(nation, run.world.nation_data)
+def _relationship(kind, *, expected=True):
+    rule = scenario_options.CONDITIONS[kind]
+    return lambda run, nation, target: rule.apply(run.world, nation, target, living=run.active_nations, expected=expected)
 
 
-def _has_attache_in(run, nation, target):
-    return target in military_attaches.hosts_for(nation, run.world.nation_data)
-
-
-def _has_access_through(run, nation, target):
-    return queries.has_military_access(nation, target, run.world.nation_data)
-
-
-def _grants_access_to(run, nation, target):
-    return queries.has_military_access(target, nation, run.world.nation_data)
+def _country_status(kind):
+    rule = scenario_options.CONDITIONS[kind]
+    return lambda run, country: rule.apply(run.world, country)
 
 
 def _negated(condition):
@@ -134,8 +128,7 @@ def _occupying_core_of(run, nation, condition):
 
 
 def _borders(run, nation, condition):
-    return condition.get("value", "") in queries.get_neighboring_nations(
-        nation, run.world.map_data, run.world.id_to_province)
+    return scenario_options.CONDITIONS["bordering"].apply(run.world, nation, condition.get("value", ""))
 
 
 @dataclass(frozen=True)
@@ -143,6 +136,23 @@ class Condition:
     evaluate: Callable
     field: str
     help_text: str
+    option: scenario_options.Rule | None = None
+
+
+def _shared_condition(rule):
+    def evaluate(run, nation, condition):
+        parameters = condition.get("rule_parameters")
+        try:
+            scenario_options.validate_parameters(rule, parameters)
+        except ValueError:
+            return False
+        return rule.apply(run.world, nation, **parameters)
+
+    return Condition(evaluate, "scenario_rule", "", rule)
+
+
+SHARED_CONDITION_IDS = ("research_level", "resource_reserve", "political_position", "date",
+                        "owns_province", "has_claim", "owns_building")
 
 
 CONDITIONS = {
@@ -150,12 +160,12 @@ CONDITIONS = {
     'Variable': Condition(_variable, 'variable', 'Variable: Compares a selected global variable against a static value (supports math operators for numerical variables)'),
     'At War With': Condition(_all_targets(_living(_nation_rule(queries.are_at_war))), 'countries', 'At War With: Checks if the nation is at war with the specified target(s) (comma-separated)'),
     'Is At War': Condition(_target_or_self(lambda run, target: len(queries.get_enemies(target, run.world.nation_data)) > 0), 'country_or_self', 'Is At War: Checks if the target nation (or self if blank) is currently in any war'),
-    'In Faction With': Condition(_all_targets(_living(_nation_rule(queries.are_in_same_faction))), 'countries', 'In Faction With: Checks if the nation shares a faction with the target(s)'),
-    'Not In Faction With': Condition(_all_targets(_living(_negated(_nation_rule(queries.are_in_same_faction)))), 'countries', 'Not In Faction With: Checks if the nation does NOT share a faction with the target(s)'),
-    'Is In Faction': Condition(_target_or_self(lambda run, target: queries.get_country_faction(target, run.world.nation_data) != ""), 'country_or_self', 'Is In Faction: Checks if the target nation (or self if blank) is currently in any faction'),
+    'In Faction With': Condition(_all_targets(_relationship("in_faction_with")), 'countries', 'In Faction With: Checks if the nation shares a faction with the target(s)'),
+    'Not In Faction With': Condition(_all_targets(_relationship("in_faction_with", expected=False)), 'countries', 'Not In Faction With: Checks if the nation does NOT share a faction with the target(s)'),
+    'Is In Faction': Condition(_target_or_self(_country_status("in_faction")), 'country_or_self', 'Is In Faction: Checks if the target nation (or self if blank) is currently in any faction'),
     'Not In Faction': Condition(_target_or_self(lambda run, target: (target in run.active_nations and queries.get_country_faction(target, run.world.nation_data) == "")), 'country_or_self', 'Not In Faction: Checks if the target nation (or self if blank) is currently outside every faction'),
-    'Is Faction Leader': Condition(_target_or_self(lambda run, target: bool(queries.is_faction_leader(target, run.world.nation_data))), 'country_or_self', 'Is Faction Leader: Checks if the target nation (or self if blank) is the leader of their faction'),
-    'Has Truce With': Condition(_all_targets(_living(_nation_rule(queries.has_active_truce))), 'countries', 'Has Truce With: Checks if the nation has an active truce with the specified target(s) (comma-separated)'),
+    'Is Faction Leader': Condition(_target_or_self(_country_status("faction_leader")), 'country_or_self', 'Is Faction Leader: Checks if the target nation (or self if blank) is the leader of their faction'),
+    'Has Truce With': Condition(_all_targets(_relationship("has_truce")), 'countries', 'Has Truce With: Checks if the nation has an active truce with the specified target(s) (comma-separated)'),
     'At Peace With': Condition(_all_targets(_living(_negated(_nation_rule(queries.are_at_war)))), 'countries', 'At Peace With: Checks if the nation is explicitly NOT at war with the target(s)'),
     'Is At Peace': Condition(_target_or_self(lambda run, target: len(queries.get_enemies(target, run.world.nation_data)) == 0), 'country_or_self', 'Is At Peace: Checks if the target nation (or self if blank) is in ZERO wars'),
     'Random (0.00 - 1.00)': Condition(_random_value, 'random', 'Random (0.00 - 1.00): Returns a random value between 0.0 and 1.0'),
@@ -171,18 +181,19 @@ CONDITIONS = {
     'Is Player Controlled': Condition(_target_or_self(lambda run, target: target in run.human_players and target in run.active_nations), 'country_or_self', 'Is Player Controlled: Checks if the target nation (or self if blank) is controlled by a human'),
     'Bordering': Condition(_borders, 'country', 'Bordering / Not Bordering: Checks physical adjacency to the target'),
     'Not Bordering': Condition(lambda run, nation, condition: not _borders(run, nation, condition), 'country', ''),
-    'Guaranteeing': Condition(_all_targets(_living(_is_guaranteeing)), 'countries', 'Guaranteeing / Not Guaranteeing: Checks whether this country guarantees each target country'),
-    'Not Guaranteeing': Condition(_all_targets(_living(_negated(_is_guaranteeing))), 'countries', ''),
-    'Has Military Attaché': Condition(_all_targets(_living(_has_attache_in)), 'countries', "Has / Doesn't Have Military Attaché: Checks whether this country has an attaché at each target country"),
-    "Doesn't Have Military Attaché": Condition(_all_targets(_living(_negated(_has_attache_in))), 'countries', ''),
-    'Has Military Access Through': Condition(_all_targets(_living(_has_access_through)), 'countries', "Has / Doesn't Have Military Access Through: Checks whether this country can move through each target country's territory"),
-    "Doesn't Have Military Access Through": Condition(_all_targets(_living(_negated(_has_access_through))), 'countries', ''),
-    'Grants Military Access To': Condition(_all_targets(_living(_grants_access_to)), 'countries', "Grants / Doesn't Grant Military Access To: Checks whether each target country can move through this country's territory"),
-    "Doesn't Grant Military Access To": Condition(_all_targets(_living(_negated(_grants_access_to))), 'countries', ''),
+    'Guaranteeing': Condition(_all_targets(_relationship("guaranteeing")), 'countries', 'Guaranteeing / Not Guaranteeing: Checks whether this country guarantees each target country'),
+    'Not Guaranteeing': Condition(_all_targets(_relationship("guaranteeing", expected=False)), 'countries', ''),
+    'Has Military Attaché': Condition(_all_targets(_relationship("has_attache")), 'countries', "Has / Doesn't Have Military Attaché: Checks whether this country has an attaché at each target country"),
+    "Doesn't Have Military Attaché": Condition(_all_targets(_relationship("has_attache", expected=False)), 'countries', ''),
+    'Has Military Access Through': Condition(_all_targets(_relationship("has_military_access")), 'countries', "Has / Doesn't Have Military Access Through: Checks whether this country can move through each target country's territory"),
+    "Doesn't Have Military Access Through": Condition(_all_targets(_relationship("has_military_access", expected=False)), 'countries', ''),
+    'Grants Military Access To': Condition(_all_targets(_relationship("grants_military_access")), 'countries', "Grants / Doesn't Grant Military Access To: Checks whether each target country can move through this country's territory"),
+    "Doesn't Grant Military Access To": Condition(_all_targets(_relationship("grants_military_access", expected=False)), 'countries', ''),
     'Volunteer Divisions Sent': Condition(_volunteers_sent, 'count', "Volunteer Divisions Sent: Compares this country's volunteer divisions currently reserved, travelling, or deployed"),
     'Volunteer Capacity Remaining': Condition(_volunteer_capacity, 'count', 'Volunteer Capacity Remaining: Compares how many more volunteer divisions this country may currently send'),
     'True': Condition(lambda _run, _nation, _condition: True, 'none', ''),
     'False': Condition(lambda _run, _nation, _condition: False, 'none', ''),
+    **{rule.label: _shared_condition(rule) for rule in map(scenario_options.CONDITIONS.__getitem__, SHARED_CONDITION_IDS)},
 }
 
 
@@ -275,10 +286,9 @@ def _revoke_all_claims(run, _nation, _data, _pending, act):
                 queue.append({"prov_id": province_id, "turns_left": 1})
 
 
-def _target_provinces(run, nation, act):
-    """Yield each living target with each listed province the event may use for it."""
+def _target_provinces(run, act):
+    """Yield each living target with each listed province that exists."""
     tiles = [tile.strip() for tile in str(act.get("message", "")).split(",") if tile.strip()]
-    must_control = act.get("ai_generate", False)
     for target in _action_targets(act):
         if target not in run.active_nations:
             continue
@@ -286,20 +296,23 @@ def _target_provinces(run, nation, act):
             if not tile.isdigit():
                 continue
             province = run.world.id_to_province.get(int(tile))
-            if province and not (must_control and province.get("owner") != nation):
+            if province:
                 yield target, province
 
 
 def _give_territory(run, nation, _data, _pending, act):
-    for target, province in _target_provinces(run, nation, act):
-        ownership.transfer_scenario_province(run.context, province, target)
+    controller = nation if act.get("ai_generate", False) else None
+    for target, province in _target_provinces(run, act):
+        ownership.transfer_scenario_province(run.context, province, target, required_controller=controller)
 
 
 def _spawn_unit(run, nation, _data, _pending, act):
     library = queries.get_unit_library(run.context)
     unit_type = act.get("unit_type") or queries.get_unit_for_family_year(
         library, "Infantry Type", c.DEFAULT_EQUIPMENT_YEAR, context=run.context)
-    for target, province in _target_provinces(run, nation, act):
+    for target, province in _target_provinces(run, act):
+        if act.get("ai_generate", False) and province.get("owner") != nation:
+            continue
         province.setdefault("units", []).append(
             queries.create_unit_dict(unit_type, target, library, world_for(run.context).nation_data))
 
@@ -391,6 +404,22 @@ class Action:
     help_text: str = ""
     response: tuple | None = None
     edits_identity: bool = False
+    option: scenario_options.Rule | None = None
+
+
+def _shared_action(rule):
+    def perform(run, nation, _data, _pending, action):
+        parameters = action.get("rule_parameters")
+        try:
+            scenario_options.validate_parameters(rule, parameters)
+        except ValueError as error:
+            reason = str(error)
+        else:
+            reason = rule.apply(run.context, nation, **parameters)
+        if reason:
+            print(f"[SCRIPTED EVENT] Skipping {rule.label} for {nation}: {reason}")
+
+    return Action(perform, "scenario_rule", option=rule)
 
 
 def _for_each_target(handler):
@@ -425,6 +454,10 @@ def _edit(key, field, *, help_text=""):
     return Action(partial(_edit_field, field=key), field, help_text, edits_identity=True)
 
 
+SHARED_ACTION_IDS = ("research_progress", "research_level", "grant_core", "transfer_province",
+                     "queue_building", "advance_building")
+
+
 ACTIONS = {
     'Declare War': _request("WAR_DECLARATION", help_text='Declare War: Declares war on the target'),
     'Join Faction': _request("JOIN_FACTION_REQ", help_text='Join Faction / Create Faction / Invite to Faction: Modifies faction alignments'),
@@ -456,6 +489,8 @@ ACTIONS = {
     'Edit Color': Action(_edit_color, 'color', help_text='Edit Color / Flag / Portrait: Modifies cosmetic visual aspects', edits_identity=True),
     'Edit Flag': _edit("flag_data", 'flag'),
     'Edit Portrait': _edit("portrait_data", 'portrait'),
+    **{rule.label: _shared_action(rule) for rule in map(scenario_options.REWARDS.__getitem__, SHARED_ACTION_IDS)},
+    scenario_options.GRANT_RESOURCES.label: _shared_action(scenario_options.GRANT_RESOURCES),
 }
 
 CHAIN_OPS = ["AND", "OR", "XOR", "NOR", "NAND"]
