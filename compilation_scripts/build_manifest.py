@@ -67,6 +67,7 @@ HIDDEN_IMPORTS = (
     "screens.game.automation_screen",
     "screens.game.declare_independence",
     "screens.game.politics_screen",
+    "screens.game.focus_tree",
     "screens.game.unit_events_screen",
     "screens.game.country_summary",
     "screens.game.battle_editor",

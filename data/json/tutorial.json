@@ -30,7 +30,7 @@
                                 {"icon": "economy(the_economy_of_a_country_to_be_unusually_specific)", "heading": "Resources", "text": "The bottom bar shows your Manpower, Materials, and Fuel. The number in brackets is how much each one changes next turn."},
                                 {"icon": "clock", "heading": "Date", "text": "The date is shown in the bottom bar. Each turn moves it forward."},
                                 {"icon": "political", "heading": "Country name", "text": "The top bar names your country, or the owner of the tile you selected."},
-                                {"icon": "settings", "heading": "Left bar", "text": "Opens your country's screens: Identity, Economy, R&D, Mail, Save, Settings, Music, Faction, Claims, Puppets, Automation, and Politics."},
+                                {"icon": "settings", "heading": "Left bar", "text": "Opens your country's screens: Identity, Economy, R&D, Mail, Save, Settings, Music, Faction, Claims, Puppets, Automation, Politics, and Focus Trees. Focus Trees is available when enabled and your country has a tree."},
                                 {"icon": "mail", "heading": "Unit events", "text": "The yellow mail button beside the resource bar lists what happened to your units last turn."}
                             ]
                         }

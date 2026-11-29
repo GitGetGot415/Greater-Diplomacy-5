@@ -137,6 +137,7 @@ class Map(StateAccess, Screen):
     sidebar_scroll_max = 0
     diplomatic_scroll_max = 0
     viewing_research_country = ""
+    viewing_focus_country = ""
     viewing_research_mode = "VIEW"
     btn_realtime_details = None
     exit_yes_rect = None

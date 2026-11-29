@@ -12,6 +12,7 @@ import data.constants as c
 from data import queries
 from data.io import standalone_game
 from data.multiplayer.tournament import files as tournament_files
+from map_logic import focus_trees
 from map_logic.ai.ai_evaluation import evaluate_verdict
 from map_logic.ai.scripted_events import scripted_event_response_preview
 from map_logic.diplomacy import guarantees, military_attaches, peace_scope, player_diplomacy_actions, volunteers
@@ -20,6 +21,7 @@ from map_logic.system32 import turn_manager, unit_events
 from screens.editors import menus as editor_menus
 from screens.editors import scripted_events_editor
 from screens.game import map_input, spectator_controls
+from screens.game.focus_tree import open_focus_tree
 from screens.game.politics_screen import Politics_Screen
 from screens.setup import player_setup
 from ui import dialogs
@@ -463,7 +465,7 @@ def _build_left_bar_buttons(map_screen):
         ("btn_gp_automation", 11, "Automation", None,
          _sub_screen_opener(map_screen, "screens.game.automation_screen", "Automation_Screen")),
         ("btn_gp_politics", 12, "Politics", "tophat", politics_callback),
-        ("btn_gp_filler", 13, "[filler]", None, lambda: None),
+        ("btn_gp_focus", 13, "Focus Trees", None, lambda: open_focus_tree(map_screen)),
     )
     for attr, row, label, icon_name, action in left_bar_buttons:
         sound_kind = {"btn_gp_music": "open_music", "btn_gp_settings": "open_settings",
@@ -483,7 +485,7 @@ def _build_left_bar_buttons(map_screen):
                                    LEFT_UI_BAR_BUTTON_SIZE, "pink", label, action,
                                    image=image, show_text=True, sound_kind=sound_kind))
 
-    slider_y = map_screen.btn_gp_filler.rect.bottom + CAMERA_TILT_SLIDER_GAP
+    slider_y = map_screen.btn_gp_focus.rect.bottom + CAMERA_TILT_SLIDER_GAP
     map_screen.slider_camera_tilt = Slider(LEFT_UI_BAR_X, slider_y, CAMERA_TILT_SLIDER_WIDTH, "Camera Tilt", map_screen.camera_tilt_slider_val, map_screen.set_camera_tilt)
 
 
@@ -651,7 +653,7 @@ def render_buttons(map_screen):
         map_screen.btn_ed_core, map_screen.btn_ed_claim, map_screen.btn_ed_autocore, map_screen.btn_ed_resource, map_screen.btn_ed_building,
         map_screen.btn_ed_unit, map_screen.btn_ed_refresh, map_screen.btn_ed_edited, map_screen.btn_ed_date, map_screen.btn_ed_diplo, map_screen.btn_ed_personality, map_screen.btn_ed_scripts, map_screen.btn_ed_bulk,
         map_screen.btn_next_turn, map_screen.btn_import_turn, map_screen.btn_skip_ai, map_screen.btn_multi_turn, map_screen.btn_declare_indep, map_screen.btn_gp_edit, map_screen.btn_gp_econ, map_screen.btn_gp_rd, map_screen.btn_gp_msgs,
-        map_screen.btn_gp_save, map_screen.btn_gp_settings, map_screen.btn_gp_music, map_screen.btn_gp_faction, map_screen.btn_gp_claims, map_screen.btn_gp_puppets, map_screen.btn_gp_automation, map_screen.btn_gp_politics, map_screen.btn_gp_filler,
+        map_screen.btn_gp_save, map_screen.btn_gp_settings, map_screen.btn_gp_music, map_screen.btn_gp_faction, map_screen.btn_gp_claims, map_screen.btn_gp_puppets, map_screen.btn_gp_automation, map_screen.btn_gp_politics, map_screen.btn_gp_focus,
         map_screen.btn_go_orders, map_screen.btn_go_battle, map_screen.btn_go_production,
         map_screen.btn_declare_war, map_screen.btn_join_wars, map_screen.btn_call_to_arms, map_screen.btn_fac_invite,
         map_screen.btn_fac_join_req, map_screen.btn_fac_kick, map_screen.btn_fac_create,
@@ -895,7 +897,7 @@ def _update_editor_buttons(map_screen, is_sel):
         map_screen.btn_ed_autocore, map_screen.btn_ed_resource, map_screen.btn_ed_building,
         map_screen.btn_ed_unit, map_screen.btn_ed_refresh, map_screen.btn_ed_bulk,
         map_screen.btn_ed_date, map_screen.btn_ed_edited, map_screen.btn_ed_diplo, map_screen.btn_ed_personality, map_screen.btn_ed_scripts,
-        map_screen.btn_gp_settings, map_screen.btn_gp_music, map_screen.btn_gp_politics, map_screen.btn_gp_filler,
+        map_screen.btn_gp_settings, map_screen.btn_gp_music, map_screen.btn_gp_politics,
         map_screen.slider_camera_tilt
     ]
     for btn in ed_btns:
@@ -1005,8 +1007,13 @@ def _update_gameplay_buttons(map_screen, is_sel, is_thinking):
     for btn in (map_screen.btn_gp_edit, map_screen.btn_gp_econ, map_screen.btn_gp_rd,
                 map_screen.btn_gp_msgs, map_screen.btn_gp_save, map_screen.btn_gp_faction,
                 map_screen.btn_gp_claims, map_screen.btn_gp_puppets,
-                map_screen.btn_gp_automation, map_screen.btn_gp_politics, map_screen.btn_gp_filler):
+                map_screen.btn_gp_automation, map_screen.btn_gp_politics):
         btn.visible = country_visible
+    country = map_screen.session.player_country
+    map_screen.btn_gp_focus.visible = country_visible
+    map_screen.btn_gp_focus.disabled = (not focus_trees.enabled(map_screen.world)
+                                        or not (focus_trees.has_trees(map_screen.world) if country == "Spectator"
+                                                else focus_trees.tree_for(map_screen.world, country)))
 
     # GREY OUT THE FACTION BUTTON
     my_faction = queries.get_country_faction(map_screen.session.player_country, map_screen.world.nation_data)
