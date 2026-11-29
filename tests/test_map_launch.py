@@ -268,12 +268,14 @@ class ScreenHookTests(unittest.TestCase):
         source = SimpleNamespace(go_to=mock.Mock())
         game = mock_map(nation_data={"A": {"is_playable": True}})
         game.world.time_manager.total_turns = 4
+        game.world.default_focus_tree = {"survey": {"name": "Survey", "turns": 2}}
 
         def build(**settings):
             yield "stage"
             return game
 
         with mock.patch.object(multiplayer_new.dialogs, "ask_string") as ask, \
+                mock.patch.object(multiplayer_new.dialogs, "ask_yes_no") as focus_choice, \
                 mock.patch.object(multiplayer_new.dialogs, "show_success") as success, \
                 mock.patch.object(multiplayer_new.os.path, "exists", return_value=False), \
                 mock.patch.object(multiplayer_new.os, "makedirs"), \
@@ -288,8 +290,13 @@ class ScreenHookTests(unittest.TestCase):
             ask.call_args.args[2]("Tournament")
             ask.call_args.args[2]("secret-key")
             export.assert_not_called()
+            loaded = map_launch._finish_steps(loading.call_args.args[0])
+            loading.call_args.kwargs["on_done"](loaded)
+            export.assert_not_called()
+            focus_choice.call_args.args[2](True)
             turn = map_launch._finish_steps(loading.call_args.args[0])
             export.assert_called_once()
+            self.assertTrue(game.world.scenario_settings["use_focus_trees"])
             self.assertTrue(game.multiplayer_host_mode)
             self.assertEqual(game.session.multiplayer_master_key, "secret-key")
             self.assertEqual(export.call_args.args[1], os.path.join("chosen-tournament", "Turn_4_Host.gd5tour"))

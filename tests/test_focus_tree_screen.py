@@ -1,0 +1,185 @@
+"""Exercise the map entry point and the focus board controls."""
+
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import pygame
+
+from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeConfig, RealtimeSession
+from data.session_state import MAP_EDITOR
+from data.state_access import BackendState
+from map_logic import focus_trees
+from screens.editors.focus_tree_editor import FocusTreeEditorScreen
+from screens.game import map_buttons, map_input
+from screens.game.focus_tree import NODE_STEP
+from tests import app_harness
+
+
+TREE = {
+    "survey": {"name": "Industrial Survey", "turns": 2, "position": [1, 0]},
+    "grants": {"name": "Factory Grants", "turns": 2, "position": [0, 1], "prerequisites": ["survey"]},
+}
+
+
+class FocusTreeScreenTests(unittest.TestCase):
+    def setUp(self):
+        self.controller, self.surface = app_harness.boot()
+        self.game = app_harness.boot_map()
+        self.addCleanup(setattr, self.controller, "active_state", self.controller.active_state)
+
+    def test_country_picker_toggle_and_player_button_share_the_world_setting(self):
+        game = self.game
+        with patch.object(game.world, "default_focus_tree", TREE), patch.object(game.session, "selection_mode", True), \
+                patch.object(game, "pending_selection", None), patch.dict(game.world.scenario_settings, use_focus_trees=False):
+            game.draw(self.surface)
+            click = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=game.focus_checkbox_rect.center)
+            map_input._handle_country_selection(game, click, *click.pos, False)
+            self.assertTrue(focus_trees.enabled(game.world))
+            game.session.selection_mode = False
+            with patch.object(game, "selected_province", None):
+                map_buttons.update_button_states(game)
+                self.assertTrue(game.btn_gp_focus.visible)
+                self.assertFalse(game.btn_gp_focus.disabled)
+
+    def test_country_picker_keeps_the_disabled_focus_option_and_consumes_its_click(self):
+        game = self.game
+        with patch.object(focus_trees, "has_trees", return_value=False), patch.object(game.session, "selection_mode", True), \
+                patch.object(game, "pending_selection", None), patch.object(game, "focus_checkbox_rect", None, create=True), \
+                patch.object(game, "hovered_province", None), patch.object(game, "hovered_combat_bubble", None), \
+                patch.object(game, "hovered_unit_stack", None), patch.dict(game.world.scenario_settings, use_focus_trees=False), \
+                patch.object(map_input, "_interactive_province") as pick_province:
+            game.draw(self.surface)
+            self.assertIsNotNone(game.focus_checkbox_rect)
+            click = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=game.focus_checkbox_rect.center)
+            map_input._handle_country_selection(game, click, *click.pos, False)
+            self.assertFalse(focus_trees.enabled(game.world))
+            pick_province.assert_not_called()
+
+    def test_player_can_select_and_undo_without_leaving_the_board(self):
+        game = self.game
+        country = game.session.player_country
+        with patch.object(game.world, "default_focus_tree", TREE), patch.object(game.session, "selection_mode", False), \
+                patch.dict(game.world.scenario_settings, use_focus_trees=True), patch.dict(game.world.nation_data[country]):
+            self.controller.active_state = game
+            game.btn_gp_focus.callback()
+            self.controller.flip_state()
+            screen = self.controller.active_state
+            self.assertIs(screen, self.controller.states["FOCUS_TREE"])
+            screen.draw(self.surface)
+            screen.nodes["survey"].callback()
+            screen.change_focus()
+            self.assertEqual(focus_trees.progress_for(game.world, country)["queued"], "survey")
+            screen.change_focus()
+            self.assertEqual(focus_trees.progress_for(game.world, country), {})
+            screen.exit_screen()
+            self.controller.flip_state()
+            self.assertIs(self.controller.active_state, game)
+
+    def test_spectator_picks_another_country_and_cannot_select_a_focus(self):
+        game = self.game
+        country = game.session.player_country
+        with patch.object(game.world, "default_focus_tree", TREE), patch.object(game.session, "player_country", "Spectator"), \
+                patch.dict(game.world.scenario_settings, use_focus_trees=True), \
+                patch("screens.game.focus_tree.pickers.open_listbox_selector") as pick:
+            self.controller.active_state = game
+            game.btn_gp_focus.callback()
+            entries, open_country = pick.call_args.args[3:5]
+            self.assertIn(country, {key for _label, key in entries})
+            open_country(country)
+            self.controller.flip_state()
+            screen = self.controller.active_state
+            self.assertEqual(screen.country_id, country)
+            self.assertFalse(screen.can_select())
+            screen.change_focus()
+            self.assertEqual(focus_trees.progress_for(game.world, country), {})
+
+    def test_map_editor_can_author_the_default_and_copy_it_to_a_country(self):
+        game = self.game
+        country = game.session.player_country
+        with patch.object(game.world, "default_focus_tree", {}), patch.object(game.session, "mode", MAP_EDITOR), \
+                patch.object(game.session, "selection_mode", False), patch.dict(game.world.nation_data[country]):
+            self.controller.active_state = game
+            map_buttons.update_button_states(game)
+            self.assertTrue(game.btn_gp_focus.visible)
+            self.assertFalse(game.btn_gp_focus.disabled)
+            game.btn_gp_focus.callback()
+            self.controller.flip_state()
+            editor = self.controller.active_state
+            self.assertIs(editor, self.controller.states["FOCUS_TREE_EDITOR"])
+            editor.add_node("Survey")
+            root = editor.selected
+            editor.add_node("Grants")
+            child = editor.selected
+            editor._update_field(child, "prerequisites", [root])
+            editor._update_field(child, "rewards", {"materials": 10})
+            with patch("screens.editors.focus_tree_editor.dialogs.show_error") as show_error:
+                editor._update_field(root, "prerequisites", [child])
+                show_error.assert_called_once()
+            start = editor.nodes[child].rect.center
+            end = (start[0], start[1] + NODE_STEP[1])
+            editor.handle_events([
+                pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=start),
+                pygame.event.Event(pygame.MOUSEMOTION, pos=end, rel=(0, NODE_STEP[1])),
+                pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=end),
+            ])
+            self.assertEqual(game.world.default_focus_tree[child]["position"][1], 1)
+            editor.draw(self.surface)
+            editor.select_tree(country)
+            self.assertTrue(editor.inherited)
+            editor.create_custom_tree()
+            self.assertFalse(editor.inherited)
+            editor._update_field(child, "turns", 2)
+            self.assertEqual(game.world.default_focus_tree[child]["turns"], 1)
+            editor.toggle_preview()
+            editor.draw(self.surface)
+            self.assertFalse(editor.can_edit_tree())
+            self.assertEqual(editor.states[child][0], "locked")
+            self.assertFalse(editor.can_select())
+
+    def test_editor_tree_picker_lists_only_countries_with_territory(self):
+        game = BackendState()
+        game.session.mode = MAP_EDITOR
+        game.world.nation_data = {"Present": {"is_playable": True}, "Absent": {"is_playable": True},
+                                  "Neutral": {"is_playable": False}}
+        game.world.map_data = {1: {"owner": "Present"}, 2: {"owner": "Neutral", "cores": ["Absent"]},
+                               3: {"owner": "Unclaimed"}}
+        editor = FocusTreeEditorScreen()
+        editor.on_enter(SimpleNamespace(states={"MAP": game}), None)
+        with patch("screens.editors.focus_tree_editor.pickers.open_listbox_selector") as picker:
+            editor.pick_tree()
+        entries = picker.call_args.args[3]
+        self.assertEqual([country_id for _label, country_id in entries], [None, "Neutral", "Present"])
+
+    def test_focus_editor_help_button_opens_the_shared_info_dialog(self):
+        game = BackendState()
+        game.session.mode = MAP_EDITOR
+        editor = FocusTreeEditorScreen()
+        editor.on_enter(SimpleNamespace(states={"MAP": game}), None)
+        help_button = next(element for element in editor.elements if element.callback == editor.show_help)
+        with patch("screens.editors.focus_tree_editor.dialogs.show_info") as show_info:
+            help_button.callback()
+        show_info.assert_called_once()
+
+    def test_realtime_host_switch_updates_the_saved_world_and_lobby_rules(self):
+        game = BackendState()
+        config = RealtimeConfig("test", {"use_focus_trees": False}, max_players=2)
+        session = RealtimeSession(config, ["A", "B"], "Host", MapRealtimeDriver(game))
+        lobby = self.controller.states["REALTIME_LOBBY"]
+        with patch.object(lobby, "session", session), patch.object(lobby, "server_map", game), \
+                patch.object(lobby, "host_setup", SimpleNamespace(settings={})), patch.object(lobby, "elements", []):
+            lobby.refresh_ui()
+            button = next(element for element in lobby.elements if getattr(element, "callback", None) == lobby.toggle_focus_trees)
+            self.assertTrue(button.visible)
+            self.assertTrue(button.disabled)
+            button.callback()
+            self.assertFalse(focus_trees.enabled(game.world))
+
+            game.world.default_focus_tree = TREE
+            lobby.refresh_ui()
+            button = next(element for element in lobby.elements if getattr(element, "callback", None) == lobby.toggle_focus_trees)
+            self.assertFalse(button.disabled)
+            for expected in (True, False):
+                lobby.toggle_focus_trees()
+                self.assertIs(focus_trees.enabled(game.world), expected)
+                self.assertIs(session.public_state()["config"]["scenario_settings"]["use_focus_trees"], expected)

@@ -4,7 +4,7 @@ from ui.panels import turn_progress
 from ui.panels import minimap
 from data import queries
 from map_logic.diplomacy import faction_leadership
-from map_logic import politics
+from map_logic import focus_trees, politics
 import data.constants as c
 from ui.widgets import ui_elements
 from ui.rendering.font_manager import fonts
@@ -25,6 +25,21 @@ _VIEWPORT_SCALE_CACHE_LIMIT = 16
 MAP_CHECKERBOARD_SCALE = 0.5
 #: Badge on the Politics button while any of the player's axes is moving.
 POLITICS_DRIFT_BADGE = "•"
+
+
+def _draw_setup_checkbox(surface, text, y, *, available, enabled):
+    font = fonts.get("normal")
+    total_width = 30 + font.size(text)[0]
+    x = (surface.get_width() - total_width) // 2
+    checkbox = pygame.Rect(x, y, 20, 20)
+    background = pygame.Rect(x - 10, y - 5, total_width + 20, 30)
+    color = (255, 255, 255) if available else (150, 150, 150)
+    pygame.draw.rect(surface, (0, 0, 0, 180), background)
+    pygame.draw.rect(surface, color, checkbox, 2)
+    if available and enabled:
+        pygame.draw.rect(surface, (0, 255, 0), checkbox.inflate(-8, -8))
+    surface.blit(font.render(text, True, color), (checkbox.right + 10, y))
+    return checkbox
 
 
 def _scaled_map_region(map_screen, source, source_rect, destination_size):
@@ -379,38 +394,20 @@ def draw_map_screen(map_screen, surface):
         pygame.draw.rect(surface, (0, 0, 0, 180), bg_rect.inflate(20, 10))
         surface.blit(txt, bg_rect)
 
-        # --- NEW: Scripted Events Checkmark ---
+        # Game rules selected before confirming a country.
         if not map_screen.pending_selection:
             has_events = queries.scenario_has_scripted_events(map_screen.world.nation_data)
-            cb_font = fonts.get("normal")
-
-            if has_events:
-                se_val = queries.get_scenario_flag("use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS, map_screen.world.scenario_settings)
-                if se_val:
-                    cb_text = "Scripted Events Enabled"
-                else:
-                    cb_text = "Scripted Events Disabled"
-                cb_color = (255, 255, 255)
-            else:
-                se_val = False
-                cb_text = "No Scripted Events Detected"
-                cb_color = (150, 150, 150)
-
-            txt_w = cb_font.size(cb_text)[0]
-            total_w = 20 + 10 + txt_w
-            start_x = surface.get_width() // 2 - total_w // 2
             start_y = c.SCREEN_HEIGHT - 40
-            map_screen.se_checkbox_rect = pygame.Rect(start_x, start_y, 20, 20)
-
-            bg_rect2 = pygame.Rect(start_x - 10, start_y - 5, total_w + 20, 30)
-            pygame.draw.rect(surface, (0, 0, 0, 180), bg_rect2)
-
-            pygame.draw.rect(surface, cb_color, map_screen.se_checkbox_rect, 2)
-            if se_val and has_events:
-                pygame.draw.rect(surface, (0, 255, 0), map_screen.se_checkbox_rect.inflate(-8, -8))
-
-            cb_surf = cb_font.render(cb_text, True, cb_color)
-            surface.blit(cb_surf, (map_screen.se_checkbox_rect.right + 10, map_screen.se_checkbox_rect.y))
+            scripted = queries.get_scenario_flag("use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS,
+                                                 map_screen.world.scenario_settings)
+            text = (f"Scripted Events {'Enabled' if scripted else 'Disabled'}" if has_events
+                    else "No Scripted Events Detected")
+            map_screen.se_checkbox_rect = _draw_setup_checkbox(surface, text, start_y, available=has_events, enabled=scripted)
+            has_trees = focus_trees.has_trees(map_screen.world)
+            enabled = focus_trees.enabled(map_screen.world)
+            text = f"Focus Trees {'Enabled' if enabled else 'Disabled'}" if has_trees else "No Focus Trees Detected"
+            map_screen.focus_checkbox_rect = _draw_setup_checkbox(surface, text, start_y - 34,
+                                                                  available=has_trees, enabled=enabled)
 
         if map_screen.pending_selection:
             box_rect = pygame.Rect(0, 0, 400, 200)

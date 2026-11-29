@@ -22,7 +22,7 @@ from map_logic.system32 import unit_events, movement_processor, economy_processo
 from map_logic.diplomacy import (diplomacy_events, diplomacy_lifecycle, faction_records,
                                  faction_leadership, treaty_effects, war_actions)
 from map_logic.territory import ownership
-from map_logic import tactical_rules
+from map_logic import focus_trees, tactical_rules
 
 # Each yield in _load_map_asset_steps starts one stage. Keep these totals with that pipeline.
 MAP_ASSET_LOADING_STAGES = 10
@@ -181,6 +181,7 @@ def _clear_loaded_world(context):
     replace_mapping(world_state, "raw_json_data", {})
     replace_mapping(world_state, "scenario_metadata", {})
     replace_mapping(world_state, "standalone_export_settings", {})
+    world_state.default_focus_tree = {}
     session_state.conversation_colors = {}
     session_state.editor_scenario_name = ""
     session_state.tactical_mode = False
@@ -376,6 +377,7 @@ def _load_nation_records(context, save_meta, disabled_tech_keys):
 def _restore_session_properties(context, save_meta):
     world_state = world_for(context)
     session_state = session_for(context)
+    focus_trees.restore_trees(world_state, save_meta or {})
     # --- 4. Set Player/Map Properties ---
     if save_meta:
         saved_player_country, saved_active_players = _saved_player_view(save_meta)
@@ -740,6 +742,7 @@ def apply_authoritative_snapshot(context, snapshot):
         if saved_state:
             message.update(saved_state)
     replace_mapping(world_for(context), "nation_data", nation_data)
+    focus_trees.restore_trees(world_state, snapshot)
     faction_records.restore(context, snapshot.get("factions"))
     context.country_economy_summaries = copy.deepcopy(snapshot.get("country_economy_summaries", {}))
     by_json_key = {province.get("json_key"): province for province in world_state.map_data.values()}

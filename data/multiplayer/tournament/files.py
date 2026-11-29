@@ -224,14 +224,16 @@ def export_tournament(context, file_path, master_key, keys_dict):
     queries.scrub_default_images(world_state.nation_data)
     queries.ensure_unit_ids(world_state.map_data)
     save_dict = queries.build_save_dict(context)
-    # The main snapshot is shared with all player keys. Keep ballots in the
-    # host key payload and attach only each participant's own view to their key.
-    peace_choices = {}
+    # The main snapshot is shared with all player keys. Deliver private
+    # choices and progress to the host and their respective owners separately.
+    peace_choices, focus_progress = {}, {}
     for cid, country in save_dict["nation_data"].items():
-        if country.get("peace_choices"):
-            projected = dict(country)
-            peace_choices[cid] = projected.pop("peace_choices")
-            save_dict["nation_data"][cid] = projected
+        if country.get("peace_choices") or country.get("focus_progress"):
+            public = dict(country)
+            for field, private in (("peace_choices", peace_choices), ("focus_progress", focus_progress)):
+                if public.get(field):
+                    private[cid] = public.pop(field)
+            save_dict["nation_data"][cid] = public
     
     # Embed the raw geometry so the tournament file is self-contained
     save_dict["_raw_map_data"] = queries.build_map_geometry_save(
@@ -282,7 +284,8 @@ def export_tournament(context, file_path, master_key, keys_dict):
     verification_table = {
         m_hash: {
             "role": "HOST",
-            "enc_session": encrypt_dict({"sk": session_key, "keys_dict": keys_dict, "peace_choices": peace_choices}, master_key)
+            "enc_session": encrypt_dict({"sk": session_key, "keys_dict": keys_dict, "peace_choices": peace_choices,
+                                         "focus_progress": focus_progress}, master_key)
         },
         hash_key(c.TOURNAMENT_SPECTATOR_KEY): {
             "role": c.TOURNAMENT_SPECTATOR_ROLE,
@@ -324,6 +327,8 @@ def export_tournament(context, file_path, master_key, keys_dict):
         cid = entry.get("country_id")
         if cid in peace_choices:
             entry["enc_peace_choices"] = encrypt_dict(peace_choices[cid], keys_dict[cid])
+        if cid in focus_progress:
+            entry["enc_focus_progress"] = encrypt_dict(focus_progress[cid], keys_dict[cid])
         if entry.get("role") == "PLAYER":
             visible = queries.viewer_visible_provinces(world_state, cid)
             summary = supply.player_summary(cid, visible)
@@ -423,18 +428,19 @@ def load_tournament(file_path, key):
     country_data = game_data.get("nation_data", {})
     if not isinstance(country_data, dict):
         return False, None, None, None, None, "Invalid tournament country data"
-    if role == "HOST":
-        host_choices = decrypted_session.get("peace_choices", {})
-        if not isinstance(host_choices, dict):
-            return False, None, None, None, None, "Invalid tournament peace choices"
-        for country_id, choices in host_choices.items():
-            if isinstance(country_data.get(country_id), dict):
-                country_data[country_id]["peace_choices"] = choices
-    elif role == "PLAYER" and "enc_peace_choices" in entry:
-        choices = decrypt_dict(entry["enc_peace_choices"], key)
-        if not isinstance(choices, dict) or not isinstance(country_data.get(cid), dict):
-            return False, None, None, None, None, "Invalid tournament peace choices"
-        country_data[cid]["peace_choices"] = choices
+    for field, label in (("peace_choices", "peace choices"), ("focus_progress", "focus progress")):
+        if role == "HOST":
+            records = decrypted_session.get(field, {})
+            if not isinstance(records, dict):
+                return False, None, None, None, None, f"Invalid tournament {label}"
+            for country_id, record in records.items():
+                if isinstance(country_data.get(country_id), dict):
+                    country_data[country_id][field] = record
+        elif role == "PLAYER" and (encrypted_field := f"enc_{field}") in entry:
+            record = decrypt_dict(entry[encrypted_field], key)
+            if not isinstance(record, dict) or not isinstance(country_data.get(cid), dict):
+                return False, None, None, None, None, f"Invalid tournament {label}"
+            country_data[cid][field] = record
     if role == "PLAYER" and "enc_player_supply" in entry:
         summary = decrypt_dict(entry["enc_player_supply"], key)
         if not isinstance(summary, dict):

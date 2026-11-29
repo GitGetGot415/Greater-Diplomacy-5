@@ -336,6 +336,8 @@ def build_save_dict(context, *, include_provinces=True, compact_nations=False, i
         "unit_event_log": unit_events.saved_log(context),
         "unit_event_read_turns": unit_events.saved_reads(context),
     }
+    if world_state.default_focus_tree:
+        save_dict["default_focus_tree"] = copy.deepcopy(world_state.default_focus_tree)
     if include_local_preferences:
         save_dict["conversation_colors"] = normalized_conversation_colors(session_state.conversation_colors)
     if include_provinces:
@@ -358,7 +360,7 @@ def build_save_dict(context, *, include_provinces=True, compact_nations=False, i
 PRIVATE_COUNTRY_FIELDS = (
     "production_queue", "current_research", "research_queue", "research_progress", "research", "inbox",
     "pending_diplomacy", "diplo_responses", "draft_lists", "peace_choices", "queued_ai_actions", "ai_notebook",
-    "release_puppet_queue",
+    "release_puppet_queue", "focus_progress",
     "orders", "armies", "automation", "materials", "manpower", "fuel", "manpower_pool", "materials_pool",
     "fuel_pool", *politics.DRIFT_KEYS, "research_funding_slider")
 

@@ -4,6 +4,7 @@
         "casus_belli_required": true,
         "days_per_turn": "Default",
         "use_scripted_events": true,
+        "use_focus_trees": false,
         "ai_disabled": false,
         "force_time_appropriate_research": false,
         "unit_turn_overrides": {},

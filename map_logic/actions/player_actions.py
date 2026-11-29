@@ -9,7 +9,7 @@ from typing import Any, Callable
 
 import data.constants as c
 from data.state_access import world_for, session_for
-from map_logic import politics
+from map_logic import focus_trees, politics
 
 from data.game_state import WorldState
 from data.state_access import BackendState
@@ -918,6 +918,22 @@ class PlayerActions:
                       if isinstance(project, dict) and isinstance(project.get("tech_name"), str)]
         return {"tech_names": tech_names}
 
+    def _collect_focus_selection(self, country_id):
+        queued = focus_trees.progress_for(self.world, country_id).get("queued")
+        return {"focus_id": queued} if queued and focus_trees.enabled(self.world) else None
+
+    def _validate_focus_selection(self, country_id, command):
+        if command.keys() != {"type", "focus_id"} or self.session.tactical_mode:
+            raise PlayerActionError("Invalid focus selection.")
+        try:
+            focus_trees.validate_selection(self.world, country_id, command["focus_id"])
+        except ValueError as error:
+            raise PlayerActionError(str(error)) from error
+        return {"focus_id": command["focus_id"]}
+
+    def _apply_focus_selection(self, country_id, command):
+        focus_trees.queue_focus(self.world, country_id, command["focus_id"])
+
     def _apply_research_queue(self, country_id, command):
         country_data = self.world.nation_data[country_id]
         apply_research_selection(country_data, command)
@@ -1004,6 +1020,7 @@ class _CountryCommand:
 _COUNTRY_COMMANDS = {
     "army_roster": _CountryCommand(PlayerActions._collect_army_roster, PlayerActions._validate_army_roster, PlayerActions._apply_army_roster, uses_transport_view=True),
     "research_queue": _CountryCommand(PlayerActions._collect_research_queue, PlayerActions._validate_research_queue, PlayerActions._apply_research_queue),
+    "focus_selection": _CountryCommand(PlayerActions._collect_focus_selection, PlayerActions._validate_focus_selection, PlayerActions._apply_focus_selection),
     "country_preferences": _CountryCommand(PlayerActions._collect_country_preferences, PlayerActions._validate_country_preferences, PlayerActions._apply_country_preferences),
     "claim_draft": _CountryCommand(PlayerActions._collect_claim_draft, PlayerActions._validate_claim_draft, PlayerActions._apply_claim_draft),
     "country_appearance": _CountryCommand(PlayerActions._collect_country_appearance, PlayerActions._validate_country_appearance, PlayerActions._apply_country_appearance),

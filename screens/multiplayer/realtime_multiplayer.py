@@ -11,6 +11,7 @@ import pygame
 
 import data.constants as c
 from data import queries
+from map_logic import focus_trees
 from ui.dialogs import pickers
 from data.multiplayer.realtime.session import (
     DEFAULT_MAX_TURNS,
@@ -579,6 +580,7 @@ class Realtime_Lobby(_RealtimeLobby):
     COUNTRY_LIST_BOTTOM = 540
     READY_BUTTON_Y = 550
     SUMMARY_Y = 72
+    FOCUS_TREES_Y = 450
 
     def __init__(self):
         super().__init__()
@@ -651,6 +653,13 @@ class Realtime_Lobby(_RealtimeLobby):
                    self.edit_turn_minutes, font_preset="tiny"),
             Button(20, 405, (270, 36), "purple", "Scenario Rules", self.edit_scenario_settings),
         ])
+        has_trees = self.server_map is not None and focus_trees.has_trees(self.server_map.world)
+        enabled = has_trees and focus_trees.enabled(self.server_map.world)
+        text = f"Focus Trees: {'ON' if enabled else 'OFF'}" if has_trees else "No Focus Trees Detected"
+        focus_option = Button(20, self.FOCUS_TREES_Y, (270, 36), "green" if enabled else "purple",
+                              text, self.toggle_focus_trees)
+        focus_option.apply_state(enabled=has_trees)
+        self.elements.append(focus_option)
         self.elements.extend([
             Button("centered-220", 100, "medium", "blue",
                    "Copy Relay Invite" if self.temporary_relay else "Copy LAN Invite", self.show_lan_invite, sound_kind=None),
@@ -816,6 +825,12 @@ class Realtime_Lobby(_RealtimeLobby):
             copy.deepcopy(self.session.config.scenario_settings), "REALTIME_LOBBY",
             on_close=self.apply_scenario_settings)
         self.go_to("SCENARIO_SETTINGS")
+
+    def toggle_focus_trees(self):
+        if self.session and self.server_map is not None and focus_trees.has_trees(self.server_map.world):
+            settings = copy.deepcopy(self.session.config.scenario_settings)
+            settings["use_focus_trees"] = not focus_trees.enabled(self.server_map.world)
+            self.apply_scenario_settings(settings)
 
     def apply_scenario_settings(self, settings):
         try:
@@ -984,7 +999,7 @@ class Realtime_Lobby(_RealtimeLobby):
         # this read-only summary in the clear title strip above them.
         self._draw_lobby_status(surface, self.session.config, self.session.players,
                                 self.session.host_id, self._lobby_nation_data())
-        panel = pygame.Rect(10, 200, 290, 251)
+        panel = pygame.Rect(10, 200, 290, self.FOCUS_TREES_Y + 46 - 200)
         pygame.draw.rect(surface, (50, 35, 90), panel)
         pygame.draw.rect(surface, (150, 120, 220), panel, 2)
         heading = fonts.get("normal").render("Match Setup (Host)", True, (235, 235, 255))

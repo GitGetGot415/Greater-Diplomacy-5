@@ -29,6 +29,7 @@ class WorldState:
     script_variables: list = field(default_factory=list)
     global_rules: list = field(default_factory=list)
     default_research: object = None
+    default_focus_tree: dict = field(default_factory=dict)
     time_manager: TimeHandler = field(default_factory=TimeHandler)
     loop_map: bool = False
     map_w: int = 0
@@ -47,7 +48,7 @@ class WorldState:
     def __copy__(self):
         result = object.__new__(type(self))
         for name, value in self.__dict__.items():
-            if name in ("scenario_settings", "scenario_metadata", "standalone_export_settings", "runtime_rules",
+            if name in ("scenario_settings", "scenario_metadata", "standalone_export_settings", "runtime_rules", "default_focus_tree",
                         "factions", "faction_membership"):
                 value = copy.deepcopy(value)
             elif isinstance(value, (dict, list)):
