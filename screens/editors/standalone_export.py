@@ -20,7 +20,6 @@ from screens.menus.music_player import Music_Player
 from screens.menus.settings import Settings
 from screens.setup import country_select
 from ui import dialogs, music_playback
-from ui.bars import ui_bars
 from ui.dialogs import pickers
 from ui.navigation import screen_runner
 from ui.navigation.screen import Screen
@@ -30,7 +29,7 @@ from ui.rendering.standalone_background import StandaloneBackground
 from ui.widgets import text_utils
 from ui.widgets.ui_elements import Button, draw_pixel_panel, make_back_button, toggle_color
 
-# --- Layout. Background and countries share the left column; music occupies the right. ---
+# --- Layout. Background occupies the left column; music occupies the right. ---
 PANEL_X = 24
 PANEL_WIDTH = 780
 PANEL_PADDING = 20
@@ -51,8 +50,7 @@ MUSIC_CLEAR_SIZE = (70, 30)
 MUSIC_ICON_SIZE = (56, 56)
 MUSIC_SIZE_UNITS = ("B", "KiB", "MiB", "GiB")
 BACKGROUND_HEIGHT = 246
-COUNTRIES_TOP = 350
-COUNTRIES_BOTTOM = c.SCREEN_HEIGHT - 90
+MUSIC_PANEL_BOTTOM = c.SCREEN_HEIGHT - 90
 CONTENT_TOP = BACKGROUND_TOP + 58
 ROW_GAP = 46
 BUTTON_GAP = 10
@@ -63,25 +61,15 @@ IMAGE_FIT_BUTTON_SIZE = (100, 36)
 WINDOW_PREVIEW_WIDTH = 160
 WINDOW_PREVIEW_BORDER = 2
 SWATCH_SIZE = (36, 36)
-COUNTRY_ROW_HEIGHT = 42
-COUNTRY_LIST_TOP = COUNTRIES_TOP + 100
-COUNTRY_LIST_BOTTOM = COUNTRIES_BOTTOM - 16
-RANK_WIDTH, NAME_WIDTH, DESCRIPTION_WIDTH, REMOVE_WIDTH = 80, 170, 350, 70
-SCROLLBAR_GAP = 12
 TEXT_COLOR = (230, 230, 230)
 PANEL_COLOR = (34, 40, 52)
 PANEL_BORDER_COLOR = (90, 110, 140)
-LIST_COLOR = (24, 28, 38)
 SWATCH_BORDER_COLOR = (255, 255, 255)
 FOOTER_Y = c.SCREEN_HEIGHT - 70
 FOOTER_BUTTON_SIZE = (180, 44)
 # The large Close Preview button stays in the bottom-left on every preview screen.
 PREVIEW_CLOSE_MARGIN = 20
 PREVIEW_CLOSE_SIZE = "large"
-DESCRIPTION_MAX_LENGTH = 600
-DESCRIPTION_LABEL_CHARS = 48
-RANK_LABELS = {"major": "Major", "minor": "Minor"}
-RANK_COLORS = {"major": "orange", "minor": "light_blue"}
 IMAGE_FIT_LABELS = {"fill": "Fill", "stretch": "Stretch", "actual": "Actual Size"}
 
 
@@ -93,14 +81,13 @@ class Standalone_Export_Screen(Screen):
     _image_size = ("", "No image")
     # The settings and screen size of the last window preview, and the preview. See window_preview.
     _window_preview = (None, None)
-    # Album icon decoding is cached across country-list scrolling and other UI rebuilds.
+    # Album icon decoding is cached across UI rebuilds.
     _music_icon_text = None
     _music_icon = None
 
     def on_enter(self, app, previous):
         self.controller = app
         self.map_screen = app.states["MAP"]
-        self.scroll.value = 0
         self.base_album_inventory = standalone_music.base_album_inventory()
         self.refresh_ui()
 
@@ -110,8 +97,7 @@ class Standalone_Export_Screen(Screen):
     def refresh_ui(self):
         panel_x = PANEL_X
         self.elements = [make_back_button(self.exit_screen, pos=(panel_x, FOOTER_Y))]
-        self.swatches, self.labels, self.row_labels = [], [], []
-        self.column_labels = []
+        self.swatches, self.labels = [], []
         self.music_labels = []
         self.music_icon_surface = None
         if self.map_screen is None:
@@ -122,18 +108,14 @@ class Standalone_Export_Screen(Screen):
         left_x = panel_x + PANEL_PADDING
         control_x = left_x + SETTING_LABEL_WIDTH
         self.background_panel = pygame.Rect(panel_x, BACKGROUND_TOP, PANEL_WIDTH, BACKGROUND_HEIGHT)
-        self.country_panel = pygame.Rect(panel_x, COUNTRIES_TOP, PANEL_WIDTH, COUNTRIES_BOTTOM - COUNTRIES_TOP)
-        self.music_panel = pygame.Rect(MUSIC_PANEL_X, BACKGROUND_TOP, MUSIC_PANEL_WIDTH, COUNTRIES_BOTTOM - BACKGROUND_TOP)
+        self.music_panel = pygame.Rect(MUSIC_PANEL_X, BACKGROUND_TOP, MUSIC_PANEL_WIDTH, MUSIC_PANEL_BOTTOM - BACKGROUND_TOP)
 
-        def setting_button(x, y, color, label, callback, enabled=True, size=SETTING_BUTTON_SIZE, row=False, selected=False):
+        def setting_button(x, y, color, label, callback, enabled=True, size=SETTING_BUTTON_SIZE, selected=False):
             button = Button(x, y, size, color, label, callback)
             button.fit_text = True
             button.is_selected = selected
             button.apply_state(enabled=editable and enabled, color=color)
-            if row:
-                self.add_list_row(button)
-            else:
-                self.elements.append(button)
+            self.elements.append(button)
 
         self.labels.append(("Menu & Selection Background", (left_x, BACKGROUND_TOP + 24), "midleft"))
         color_y = CONTENT_TOP
@@ -164,37 +146,6 @@ class Standalone_Export_Screen(Screen):
         preview_height = round(WINDOW_PREVIEW_WIDTH * c.SCREEN_HEIGHT / c.SCREEN_WIDTH)
         self.window_preview_rect = pygame.Rect(self.background_panel.right - PANEL_PADDING - WINDOW_PREVIEW_WIDTH, CONTENT_TOP, WINDOW_PREVIEW_WIDTH, preview_height)
         self.window_preview_surface = self.window_preview(settings)
-
-        self.labels.append(("Interesting Countries", (left_x, COUNTRIES_TOP + 32), "midleft"))
-        available = self.available_countries(settings)
-        add_x = self.country_panel.right - PANEL_PADDING - 2 * width - BUTTON_GAP
-        for index, rank in enumerate(queries.INTERESTING_COUNTRY_RANKS):
-            setting_button(add_x + index * (width + BUTTON_GAP), COUNTRIES_TOP + 14, RANK_COLORS[rank], f"Add {RANK_LABELS[rank]}", lambda rank=rank: self.add_country(rank), enabled=bool(available))
-
-        entries = self.ordered_countries(settings)
-        row_width = RANK_WIDTH + NAME_WIDTH + DESCRIPTION_WIDTH + REMOVE_WIDTH + 3 * BUTTON_GAP
-        self.list_panel = pygame.Rect(left_x - 8, COUNTRY_LIST_TOP - 32, row_width + SCROLLBAR_GAP + 30, COUNTRY_LIST_BOTTOM - COUNTRY_LIST_TOP + 40)
-        header_x = left_x
-        for label, column_width in (("Rank", RANK_WIDTH), ("Country", NAME_WIDTH), ("Description", DESCRIPTION_WIDTH)):
-            self.column_labels.append((label, (header_x, COUNTRY_LIST_TOP - 22)))
-            header_x += column_width + BUTTON_GAP
-        self.scroll.content_rect = pygame.Rect(left_x, COUNTRY_LIST_TOP, row_width, COUNTRY_LIST_BOTTOM - COUNTRY_LIST_TOP)
-        self.list_track = (left_x + row_width + SCROLLBAR_GAP, COUNTRY_LIST_TOP, COUNTRY_LIST_BOTTOM - COUNTRY_LIST_TOP)
-        name_font = fonts.get("normal")
-        for index, y in self.layout_list_rows(len(entries), COUNTRY_ROW_HEIGHT, COUNTRY_LIST_TOP, cull_top=COUNTRY_LIST_TOP, cull_bottom=COUNTRY_LIST_BOTTOM):
-            entry = entries[index]
-            country = entry["country"]
-            other_rank = next(rank for rank in queries.INTERESTING_COUNTRY_RANKS if rank != entry["rank"])
-            x = left_x
-            setting_button(x, y, RANK_COLORS[entry["rank"]], RANK_LABELS[entry["rank"]], lambda country=country, rank=other_rank: self.update_country(country, rank=rank), size=(RANK_WIDTH, height), row=True)
-            x += RANK_WIDTH + BUTTON_GAP
-            name = queries.get_country_display_name(country, self.map_screen.world.nation_data)
-            self.row_labels.append((text_utils.fit_text(name, name_font, NAME_WIDTH), (x, y + height // 2)))
-            x += NAME_WIDTH + BUTTON_GAP
-            description = text_utils.truncate_chars(entry["description"], DESCRIPTION_LABEL_CHARS) or "Set Description"
-            setting_button(x, y, "blue", description, lambda country=country: self.edit_description(country), size=(DESCRIPTION_WIDTH, height), row=True)
-            x += DESCRIPTION_WIDTH + BUTTON_GAP
-            setting_button(x, y, "red", "Remove", lambda country=country: self.remove_country(country), size=(REMOVE_WIDTH, height), row=True)
 
         music = settings["music"]
         music_x = self.music_panel.x + PANEL_PADDING
@@ -306,7 +257,7 @@ class Standalone_Export_Screen(Screen):
     def image_size_text(self, settings):
         """Name the chosen image's size, or say that none is chosen.
 
-        Scrolling rebuilds the screen, so each image is decoded only once.
+        Decode each image only once across UI rebuilds.
         """
         text = settings["background_image"]
         if self._image_size[0] != text:
@@ -318,15 +269,11 @@ class Standalone_Export_Screen(Screen):
             self._image_size = (text, label)
         return self._image_size[1]
 
-    def additional_events(self, event):
-        if self.map_screen is not None:
-            self.handle_list_scroll(event, content=True)
-
     def window_preview(self, settings):
         """Return the background drawn at the window's size and shrunk to the preview.
 
-        refresh_ui calls this, and frames only draw the result. Scrolling also rebuilds the screen,
-        so the background is drawn again only when its settings or the window size change.
+        refresh_ui calls this, and frames only draw the result. The background is drawn
+        again only when its settings or the window size change.
         """
         key = (tuple(settings["background_color"]), settings["background_image"], settings["image_fit"],
                settings["image_smoothing"], self.window_preview_rect.size, c.SCREEN_WIDTH, c.SCREEN_HEIGHT)
@@ -338,9 +285,8 @@ class Standalone_Export_Screen(Screen):
 
     def additional_draw(self, surface):
         if self.map_screen is not None:
-            for rect in (self.background_panel, self.country_panel, self.music_panel):
+            for rect in (self.background_panel, self.music_panel):
                 draw_pixel_panel(surface, rect, PANEL_COLOR, PANEL_BORDER_COLOR, gradient_strength=0.25)
-            draw_pixel_panel(surface, self.list_panel, LIST_COLOR, PANEL_BORDER_COLOR, gradient_strength=0.15)
             surface.blit(self.window_preview_surface, self.window_preview_rect)
             pygame.draw.rect(surface, SWATCH_BORDER_COLOR,
                              self.window_preview_rect.inflate(2 * WINDOW_PREVIEW_BORDER, 2 * WINDOW_PREVIEW_BORDER),
@@ -358,15 +304,6 @@ class Standalone_Export_Screen(Screen):
             return
         for text, position in self.music_labels:
             surface.blit(fonts.get("small").render(text, True, TEXT_COLOR), position)
-        name_font = fonts.get("normal")
-        for text, position in self.column_labels:
-            surface.blit(name_font.render(text, True, TEXT_COLOR), position)
-        with ui_bars.clip_scroll_region(surface, self.scroll.content_rect,
-                                        draw_top=self.scroll.value != 0, draw_bottom=self.scroll.value > self.scroll.limit):
-            for text, position in self.row_labels:
-                rendered = name_font.render(text, True, TEXT_COLOR)
-                surface.blit(rendered, rendered.get_rect(midleft=position))
-        self.draw_list_scrollbar(surface, *self.list_track)
 
     def change_setting(self, key, value):
         try:
@@ -398,55 +335,13 @@ class Standalone_Export_Screen(Screen):
         pickers.open_file_browser(self, "Menu Background Image", downloads_dir(),
                                   extensions=[".png"], on_result=picked)
 
-    # -- Interesting countries ---------------------------------------- #
-
-    @staticmethod
-    def ordered_countries(settings):
-        """Majors first, then minors, as the standalone country selector shows them."""
-        return [entry for rank in queries.INTERESTING_COUNTRY_RANKS
-                for entry in settings["interesting_countries"] if entry["rank"] == rank]
-
-    def available_countries(self, settings):
-        """Playable starting countries that are not interesting countries yet."""
-        listed = {entry["country"] for entry in settings["interesting_countries"]}
-        return [country for country in queries.playable_start_countries(self.map_screen.world.map_data,
-                                                                         self.map_screen.world.nation_data)
-                if country not in listed]
-
-    def add_country(self, rank):
-        settings = self.settings()
-        items = queries.country_picker_items(self.available_countries(settings), self.map_screen.world.nation_data)
-
-        def chosen(country):
-            entry = {"country": country, "rank": rank, "description": ""}
-            self.change_setting("interesting_countries", settings["interesting_countries"] + [entry])
-
-        pickers.open_listbox_selector(self, f"Add {RANK_LABELS[rank]} Country", "Choose a country:", items, chosen)
-
-    def update_country(self, country, **changes):
-        entries = [dict(entry, **changes) if entry["country"] == country else entry
-                   for entry in self.settings()["interesting_countries"]]
-        self.change_setting("interesting_countries", entries)
-
-    def remove_country(self, country):
-        entries = [entry for entry in self.settings()["interesting_countries"] if entry["country"] != country]
-        self.change_setting("interesting_countries", entries)
-
-    def edit_description(self, country):
-        entry = next(entry for entry in self.settings()["interesting_countries"] if entry["country"] == country)
-
-        def answered(text):
-            if text is not None:
-                self.update_country(country, description=text)
-
-        dialogs.ask_string("Country Description", queries.get_country_display_name(country, self.map_screen.world.nation_data),
-                           answered, initial=entry["description"], max_length=DESCRIPTION_MAX_LENGTH)
-
     def preview(self):
         """Browse the standalone menu screens without starting or loading a game."""
         settings = self.settings()
-        entries = country_select.interesting_countries(settings, self.map_screen.world.map_data, self.map_screen.world.nation_data)
-        screen_runner.run_screen(Standalone_Menu_Preview(self.map_screen.session.editor_scenario_name, settings, self.controller, self.map_screen.world.nation_data, entries))
+        world = self.map_screen.world
+        entries = queries.playable_interesting_countries(world.scenario_metadata.get("interesting_countries", []),
+                                                         world.map_data, world.nation_data)
+        screen_runner.run_screen(Standalone_Menu_Preview(self.map_screen.session.editor_scenario_name, settings, self.controller, world.nation_data, entries))
 
     def export(self):
         """Export the saved copy of this scenario as a standalone game in exports/<scenario name>/.

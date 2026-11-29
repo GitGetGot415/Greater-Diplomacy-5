@@ -135,21 +135,49 @@ class EditorScreenSmokeTests(unittest.TestCase):
         return [{"country": country, "rank": rank, "description": "Fixture description " * 20}
                 for country, rank in zip(playable, ("major", "major", "minor"))]
 
-    def test_export_screen_lists_interesting_countries(self):
+    def test_export_preview_uses_interesting_countries_from_scenario_metadata(self):
         from screens.editors.standalone_export import Standalone_Export_Screen, screen_runner
         entries = self.interesting_entries()
-        with mock.patch.dict(self.map.world.standalone_export_settings, {"interesting_countries": entries}):
+        with mock.patch.dict(self.map.world.scenario_metadata, {"interesting_countries": entries}):
             screen = Standalone_Export_Screen()
             screen.on_enter(self.controller, None)
             self.exercise(screen)
-            self.assertEqual([entry["rank"] for entry in screen.ordered_countries(screen.settings())],
-                             ["major", "major", "minor"])
             with mock.patch.object(screen_runner, "run_screen") as run:
                 next(button for button in screen.elements if getattr(button, "callback", None) == screen.preview).callback()
             preview = run.call_args.args[0]
             self.assertEqual(preview.settings, screen.settings())
             self.assertEqual(preview.entries, entries)
             self.assertIs(preview.controller, self.controller)
+
+    def test_metadata_country_editor_updates_the_draft_until_apply(self):
+        from data.session_state import MAP_EDITOR
+        from screens.editors import date_economy_screens as metadata
+        with mock.patch.object(self.map.session, "mode", MAP_EDITOR), \
+                mock.patch.dict(self.map.world.scenario_metadata, clear=True), \
+                mock.patch.object(metadata.screen_runner, "_run_pygame_sub_screen") as launch:
+            form = metadata.Editor_Metadata_Screen(self.map)
+            next(button for button in form.elements if getattr(button, "callback", None) ==
+                 form.open_interesting_countries).callback()
+            child = launch.call_args.args[1]
+            self.exercise(child)
+            country = child.available_countries()[0]
+            with mock.patch.object(metadata.pickers, "open_listbox_selector") as picker:
+                child.add_country("minor")
+                picker.call_args.args[4](country)
+            child.update_country(country, rank="major")
+            with mock.patch.object(metadata.dialogs, "ask_string") as ask:
+                child.edit_description(country)
+                ask.call_args.args[2]("A recommendation")
+            self.exercise(child)
+            child.exit_screen()
+            self.assertEqual(self.map.world.scenario_metadata, {})
+            self.assertEqual(form.interesting_countries,
+                             [{"country": country, "rank": "major", "description": "A recommendation"}])
+            form.apply()
+            self.assertEqual(self.map.world.scenario_metadata["interesting_countries"], form.interesting_countries)
+            child.remove_country(country)
+            self.assertEqual(form.interesting_countries, [])
+            self.assertEqual(len(self.map.world.scenario_metadata["interesting_countries"]), 1)
 
     def test_window_preview_redraws_only_when_the_background_changes(self):
         from screens.editors.standalone_export import Standalone_Export_Screen
@@ -190,29 +218,34 @@ class EditorScreenSmokeTests(unittest.TestCase):
         self.assertEqual(standalone_game.made_with_text(), f"Made with Greater Diplomacy 5 ({c.GAME_VERSION})")
         self.assertTrue(credits.Credits().credits_list)
 
-    def test_country_selector_panel_surrounds_the_title_and_country_buttons(self):
+    def test_country_selector_offers_the_recommendations_and_the_map_picker(self):
         from screens.setup import country_select
         screen = country_select.Country_Select_Screen()
         screen.show(self.map.world.nation_data, self.interesting_entries(), {})
-        cards = [button for button in screen.elements if button.rect.top >= country_select.MAJOR_TOP
-                 and button.text != "Select Country"]
-        self.assertEqual(len(cards), len(screen.entries) + 1)  # Every country, then Other Countries.
-        self.assertTrue(all(screen.panel_rect.contains(button.rect) for button in cards))
-        self.assertLessEqual(screen.panel_rect.top, screen.title_y)
+        for entry in screen.entries:
+            next(button for button in screen.elements if button.text == screen.name(entry["country"])).callback()
+            self.assertEqual(screen.selected, entry["country"])
+        self.assertTrue(any(button.callback == screen.choose_on_map for button in screen.elements))
         self.exercise(screen)
 
     def test_standalone_new_game_opens_the_country_selector_for_more_than_one_country(self):
-        from screens.menus.menu import Menu
+        from screens.menus import menu
+        screen = menu.Menu("Fixture", {})
         entries = self.interesting_entries()
         for listed, state in ((entries, "COUNTRY_SELECT"), (entries[:1], "MAP"), ([], "MAP")):
-            with self.subTest(count=len(listed)):
-                self.assertEqual(Menu("Fixture", {"interesting_countries": listed})._standalone_new_game_state(), state)
+            with self.subTest(count=len(listed)), \
+                    mock.patch.object(menu.standalone_game, "scenario_path", return_value="fixture"), \
+                    mock.patch.object(menu.standalone_game, "country_selection",
+                                      return_value=(self.map.world.nation_data, listed)):
+                screen.new_game_btn.callback()
+                self.assertEqual(screen.next_state, state)
 
     def test_country_selector_starts_the_map_as_the_chosen_country(self):
         from data.platform import LoadingSteps
         from screens.setup import country_select
         screen = country_select.Country_Select_Screen()
         self.exercise(screen)  # Before on_enter it shows only Back.
+        screen.scenario_path = "fixture"
         screen.nation_data = self.map.world.nation_data
         screen.entries = self.interesting_entries()
         screen.images = {entry["country"]: screen._images(entry["country"]) for entry in screen.entries}
@@ -225,9 +258,8 @@ class EditorScreenSmokeTests(unittest.TestCase):
 
         for chosen in (screen.entries[0]["country"], None):
             with self.subTest(chosen=chosen), \
-                    mock.patch.object(country_select.standalone_game, "scenario_path", return_value="fixture"), \
                     mock.patch.object(country_select.map_launch, "open_saved_map_steps",
-                                      return_value=LoadingSteps(loaded_map(), 1)), \
+                                      return_value=LoadingSteps(loaded_map(), 1)) as open_map, \
                     mock.patch.object(country_select.player_setup, "start_as_country") as start:
                 if chosen:
                     screen.select(chosen)
@@ -236,6 +268,7 @@ class EditorScreenSmokeTests(unittest.TestCase):
                     screen.choose_on_map()
                 self.assertEqual(screen.next_state, "MAP")
                 list(screen.prepare_map_steps(self.controller))
+                open_map.assert_called_once_with(self.controller, "fixture")
                 if chosen:
                     start.assert_called_once_with(self.controller.states["MAP"], chosen)
                 else:
@@ -244,7 +277,7 @@ class EditorScreenSmokeTests(unittest.TestCase):
     def make_game_preview(self, entries=None):
         from screens.editors.standalone_export import Standalone_Menu_Preview
         entries = self.interesting_entries() if entries is None else entries
-        return Standalone_Menu_Preview("Fixture", {"interesting_countries": entries}, self.controller, self.map.world.nation_data, entries)
+        return Standalone_Menu_Preview("Fixture", {}, self.controller, self.map.world.nation_data, entries)
 
     def click_preview_button(self, preview, label):
         button = next(button for button in preview.current_screen.elements if getattr(button, "text", None) == label)
@@ -429,15 +462,6 @@ class EditorScreenSmokeTests(unittest.TestCase):
             playing.stop.assert_called_once_with()
             unload.assert_called_once_with()
             self.assertFalse(os.path.exists(preview_directory))
-
-    def test_interesting_countries_load_from_a_saved_scenario(self):
-        from data import queries
-        from screens.setup import country_select
-        path = "scenarios/historical/1939"
-        nation_data, entries = country_select.load_interesting_countries(path, queries.normalized_standalone_export_settings(
-            {"interesting_countries": [{"country": "Not A Country", "rank": "major"}] + self.interesting_entries()[::-1]}))
-        self.assertEqual([entry["rank"] for entry in entries], ["major", "major", "minor"])
-        self.assertTrue(all(entry["country"] in nation_data for entry in entries))
 
     def test_diplomacy_editor_agreements_view(self):
         from screens import editors as editor_screens

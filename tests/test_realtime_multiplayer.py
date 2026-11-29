@@ -1316,6 +1316,8 @@ class RealtimeStrategicCommandCoverageTests(unittest.TestCase):
         map_ref.world.map_data['foreign']['units'] = [dict(enemy, unit_id='fogged')]
         snapshot = {'nation_data': map_ref.world.nation_data, 'provinces': map_ref.world.map_data,
                     '_raw_map_data': dict(map_ref.world.map_data),
+                    'scenario_metadata': {'author': 'Creator', 'interesting_countries': [
+                        {'country': 'B', 'rank': 'major', 'description': 'Scenario setup details'}]},
                     'standalone_export_settings': {'background_image': 'editor only'}}
         before = json.dumps(snapshot, sort_keys=True)
         with (mock.patch.object(queries, 'get_visible_provinces', return_value=({1}, set())),
@@ -1331,6 +1333,7 @@ class RealtimeStrategicCommandCoverageTests(unittest.TestCase):
             self.assertEqual(records['foreign']['units'], [])
         # Only the map editor uses these settings.
         self.assertNotIn('standalone_export_settings', projected)
+        self.assertEqual(projected['scenario_metadata'], {'author': 'Creator'})
         self.assertEqual(json.dumps(snapshot, sort_keys=True), before)
 
     def test_projection_omits_llm_behavior_even_for_the_countrys_player(self):

@@ -4,6 +4,7 @@ import copy
 import data.constants as c
 from data.io import standalone_music
 from data.state_access import session_for, world_for
+from data.queries.countries import INTERESTING_COUNTRY_RANKS
 from map_logic import politics
 from map_logic.ai.ai_personality import LLM_BEHAVIOR_FIELD
 from map_logic.diplomacy import faction_records, diplomacy_lifecycle, diplomacy_messages, peace_scope
@@ -13,7 +14,7 @@ from data import queries
 
 
 def normalized_scenario_metadata(metadata):
-    """Copy optional scenario information. Older saves default to empty text."""
+    """Copy optional scenario information and normalize any country recommendations."""
     if not isinstance(metadata, dict):
         raise ValueError("Scenario metadata must be an object.")
     result = copy.deepcopy(metadata)
@@ -21,12 +22,22 @@ def normalized_scenario_metadata(metadata):
         value = result.setdefault(key, "")
         if not isinstance(value, str):
             raise ValueError(f"Scenario {key} must be text.")
+    if "interesting_countries" in result:
+        result["interesting_countries"] = normalized_interesting_countries(result["interesting_countries"])
     return result
 
 
-#: Interesting country ranks on a standalone game's country selector.
-#: Majors show portrait cards. Minors show flags.
-INTERESTING_COUNTRY_RANKS = ("major", "minor")
+def normalized_interesting_countries(value):
+    """Copy recommendations with valid country IDs and ranks, keeping one per country."""
+    entries, listed = [], set()
+    for entry in value if isinstance(value, list) else ():
+        if (not isinstance(entry, dict) or not isinstance(entry.get("country"), str) or not entry["country"]
+                or entry["country"] in listed or entry.get("rank") not in INTERESTING_COUNTRY_RANKS):
+            continue
+        description = entry.get("description")
+        entries.append(dict(copy.deepcopy(entry), description=description if isinstance(description, str) else ""))
+        listed.add(entry["country"])
+    return entries
 
 #: How the standalone background image fits the screen, in the order the export screen offers them.
 #: fill covers the screen without stretching and crops the edges. stretch matches the screen exactly.
@@ -45,10 +56,7 @@ def normalized_standalone_export_settings(settings):
     The standalone menu fills background_color, an RGB list. background_image is Base64 text
     of a PNG file, or empty. The menu draws it over the background color.
     image_fit is one of STANDALONE_IMAGE_FITS. image_smoothing chooses smooth or nearest-pixel scaling.
-    interesting_countries lists {"country", "rank", "description"} entries for the country selector.
-    Entries without a country ID or a known rank, and repeated countries, are dropped.
-    Unknown fields are kept. Maps saved before these settings existed use the default color
-    and have no interesting countries.
+    Unknown fields are kept. Maps saved before these settings existed use the default color.
     """
     result = copy.deepcopy(settings) if isinstance(settings, dict) else {}
     if not _is_rgb(result.get("background_color")):
@@ -59,16 +67,7 @@ def normalized_standalone_export_settings(settings):
         result["image_fit"] = STANDALONE_IMAGE_FITS[0]
     if not isinstance(result.get("image_smoothing"), bool):
         result["image_smoothing"] = True
-    entries, listed = [], set()
-    saved = result.get("interesting_countries")
-    for entry in saved if isinstance(saved, list) else ():
-        if (not isinstance(entry, dict) or not isinstance(entry.get("country"), str) or not entry["country"]
-                or entry["country"] in listed or entry.get("rank") not in INTERESTING_COUNTRY_RANKS):
-            continue
-        description = entry.get("description")
-        entries.append({**entry, "description": description if isinstance(description, str) else ""})
-        listed.add(entry["country"])
-    result["interesting_countries"] = entries
+    result.pop("interesting_countries", None)
     result["music"] = standalone_music.normalized_music(result.get("music"))
     return result
 
@@ -381,6 +380,9 @@ def player_snapshot_projection(context, snapshot, country_id, *, player_supply=N
     result["player_supply"] = queries.SupplySnapshot(context).player_summary(country_id, visible, player_supply)
     # Only the map editor uses these settings, and a background image can be large.
     result.pop("standalone_export_settings", None)
+    metadata = result.get("scenario_metadata")
+    if isinstance(metadata, dict):
+        metadata.pop("interesting_countries", None)
     from map_logic.system32 import unit_events
     report = unit_events.normalize_log(result.get("unit_event_log"),
                                       result.get("date", {}).get("total_turns", 0))

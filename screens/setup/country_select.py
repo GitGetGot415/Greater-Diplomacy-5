@@ -1,10 +1,8 @@
-"""A standalone game's country selector: its interesting countries, chosen before the map opens."""
+"""Show a scenario's interesting countries before the map opens."""
 import pygame
 
 import data.constants as c
-from data import migrations, queries
-from data.io import standalone_game
-from data.map import load_map
+from data import queries
 from data.platform import LoadingSteps
 from screens.game import map_launch
 from screens.menus.menu import (MENU_BUTTON_PANEL_BORDER_COLOR, MENU_BUTTON_PANEL_BORDER_WIDTH, MENU_BUTTON_PANEL_COLOR,
@@ -36,25 +34,6 @@ TEXT_COLOR = (230, 230, 230)
 MUTED_TEXT_COLOR = (170, 170, 170)
 
 
-def interesting_countries(settings, map_data, nation_data):
-    """Return the interesting countries that a new game can start as.
-
-    Majors come first, then minors, each in the order the map editor saved them.
-    """
-    playable = set(queries.playable_start_countries(map_data, nation_data))
-    return [entry for rank in queries.INTERESTING_COUNTRY_RANKS
-            for entry in settings["interesting_countries"] if entry["rank"] == rank and entry["country"] in playable]
-
-
-def load_interesting_countries(scenario_path, settings):
-    """Return (nation_data, entries) for a saved scenario's interesting countries."""
-    save_meta, map_data, _history = load_map.read_save_files(scenario_path)
-    migrations.upgrade_save(save_meta, map_data)
-    nation_data = save_meta.get("nation_data", {})
-    queries.merge_country_templates(nation_data)
-    return nation_data, interesting_countries(settings, map_data, nation_data)
-
-
 class Country_Select_Screen(Screen):
     """Choose an interesting country, or Other Countries to choose on the map."""
     back_state = "MENU"
@@ -63,6 +42,7 @@ class Country_Select_Screen(Screen):
     def __init__(self, *, preview=False):
         super().__init__()
         self.preview = preview
+        self.scenario_path = None
         self.nation_data = {}
         self.entries = []
         self.selected = None
@@ -74,15 +54,13 @@ class Country_Select_Screen(Screen):
         self.panel_rect = pygame.Rect(0, 0, 0, 0)
 
     def on_enter(self, app, previous):
-        settings = standalone_game.export_settings()
-        self.show(*load_interesting_countries(standalone_game.scenario_path(), settings), settings)
+        self.scenario_path, nation_data, entries = previous.country_selection
+        previous.country_selection = None
+        self.show(nation_data, entries, previous.standalone_settings)
 
-    def show(self, nation_data, entries, settings):
-        """Show these entries with the first selected, over the main menu's background.
-
-        The export screen's preview calls this with the map editor's current settings.
-        """
-        self.background = StandaloneBackground(settings)
+    def show(self, nation_data, entries, settings=None):
+        """Show the recommendations with the first country selected."""
+        self.background = StandaloneBackground(settings) if settings is not None else None
         self.nation_data, self.entries = nation_data, entries
         self.images = {entry["country"]: self._images(entry["country"]) for entry in self.entries}
         self.selected = self.entries[0]["country"] if self.entries else None
@@ -183,13 +161,13 @@ class Country_Select_Screen(Screen):
         self.go_to("MAP")
 
     def prepare_map(self, app):
-        map_launch.open_saved_map(app, standalone_game.scenario_path())
+        map_launch.open_saved_map(app, self.scenario_path)
         if self.chosen_country:
             player_setup.start_as_country(app.states["MAP"], self.chosen_country)
         return True
 
     def prepare_map_steps(self, app):
-        steps = map_launch.open_saved_map_steps(app, standalone_game.scenario_path())
+        steps = map_launch.open_saved_map_steps(app, self.scenario_path)
         country = self.chosen_country
 
         def load_then_start():

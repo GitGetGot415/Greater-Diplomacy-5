@@ -33,25 +33,52 @@ def map_asset_loading_step_count(load_path):
     return PROCEDURAL_MAP_LOADING_STAGES if load_path == "PROCEDURAL" else MAP_ASSET_LOADING_STAGES
 
 
+def _read_save_metadata(load_path):
+    meta_path = os.path.join(load_path, "meta.json")
+    if os.path.exists(meta_path):
+        with open(meta_path, "r") as f:
+            return json.load(f)
+    return None
+
+
+def _read_saved_provinces(load_path):
+    json_path = os.path.join(load_path, "map_data.json")
+    if not os.path.exists(json_path):
+        raise FileNotFoundError(f"CRITICAL: map_data.json is missing from {load_path}")
+    with open(json_path, "r") as f:
+        return json.load(f)
+
+
 def read_save_files(load_path):
     """Read meta.json, map_data.json, and the history of one save folder.
 
     Return (save_meta, map_data, history). save_meta is None for a map without
     meta.json. The files are not converted. See migrations.upgrade_save.
     """
-    save_meta = None
-    meta_path = os.path.join(load_path, "meta.json")
-    if os.path.exists(meta_path):
-        with open(meta_path, "r") as f:
-            save_meta = json.load(f)
-    json_path = os.path.join(load_path, "map_data.json")
-    if not os.path.exists(json_path):
-        raise FileNotFoundError(f"CRITICAL: map_data.json is missing from {load_path}")
-    with open(json_path, "r") as f:
-        map_data = json.load(f)
     # Prefers the compressed form, falls back to the plain history.json that
     # every save made before compression still carries.
-    return save_meta, map_data, history_io.read(load_path)
+    return _read_save_metadata(load_path), _read_saved_provinces(load_path), history_io.read(load_path)
+
+
+def read_scenario_country_selection(load_path, *, legacy_export_settings=None):
+    """Read the nations and playable recommendations needed by the setup screen."""
+    save_meta = _read_save_metadata(load_path)
+    if save_meta is None:
+        return {}, []
+    if not isinstance(save_meta, dict):
+        raise ValueError("meta.json must contain an object.")
+    migrations.check_version(save_meta.get("version"))
+    migrations.convert_scenario_interesting_countries(save_meta, legacy_export_settings)
+    metadata = queries.normalized_scenario_metadata(save_meta.get("scenario_metadata", {}))
+    entries = metadata.get("interesting_countries", [])
+    if not entries:
+        return {}, []
+
+    map_data = _read_saved_provinces(load_path)
+    migrations.upgrade_save(save_meta, map_data)
+    queries.overlay_saved_province_data(map_data, save_meta.get("provinces", {}))
+    nation_data = queries.merge_country_templates(save_meta["nation_data"])
+    return nation_data, queries.playable_interesting_countries(entries, map_data, nation_data)
 
 
 def restore_scenario_metadata(context, save_meta, scenario_path=None):

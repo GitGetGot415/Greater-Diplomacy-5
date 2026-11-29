@@ -399,7 +399,7 @@ class Menu(Screen):
             new_game_button_size,
             "green",
             "New Game",
-            lambda: self.go_to(self._standalone_new_game_state() if self.is_standalone else "NEW_GAME"),
+            self.start_standalone_game if self.is_standalone else lambda: self.go_to("NEW_GAME"),
             image=ui_elements.UI_ICONS.get("new_game"),
             font_size=new_game_text_size,
         )
@@ -666,7 +666,7 @@ class Menu(Screen):
         top = (c.SCREEN_HEIGHT - len(column) * height - (len(column) - 1) * STANDALONE_MENU_BUTTON_GAP) // 2
         self.elements = []
         for index, (attribute, text, state) in enumerate(column):
-            callback = (lambda: self.go_to(self._standalone_new_game_state())) if state is None else (
+            callback = self.start_standalone_game if state is None else (
                 lambda state=state: self.go_to(state))
             button = Button((c.SCREEN_WIDTH - width) // 2, top + index * (height + STANDALONE_MENU_BUTTON_GAP),
                             STANDALONE_MENU_BUTTON_SIZE, STANDALONE_MENU_BUTTON_COLOR, text, callback,
@@ -674,9 +674,19 @@ class Menu(Screen):
             setattr(self, attribute, button)
             self.elements.append(button)
 
-    def _standalone_new_game_state(self):
-        """A standalone game with more than one interesting country opens its country selector first."""
-        return "COUNTRY_SELECT" if len(self.standalone_settings["interesting_countries"]) > 1 else "MAP"
+    def start_standalone_game(self):
+        """Open the country selector if more than one recommendation is playable."""
+        path = standalone_game.scenario_path()
+        try:
+            nation_data, entries = standalone_game.country_selection(path)
+        except (OSError, ValueError) as error:
+            dialogs.show_error("New Game", str(error))
+            return
+        if len(entries) > 1:
+            self.country_selection = path, nation_data, entries
+            self.go_to("COUNTRY_SELECT")
+        else:
+            self.go_to("MAP")
 
     def prepare_map(self, app):
         # Only a standalone game's New Game button opens MAP from the main menu.
