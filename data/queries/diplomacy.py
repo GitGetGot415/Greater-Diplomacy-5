@@ -179,29 +179,6 @@ def get_pending_request_senders(nation, nation_data):
             if other != nation and has_unanswered_request(nation, other, nation_data)]
 
 
-def get_inbox_unread_counts(nation, nation_data):
-    """Count unread inbox entries by Mail contact, once per shared notice."""
-    from map_logic.diplomacy import diplomacy_messages
-
-    counts = {}
-    seen = set()
-    for message in nation_data.get(nation, {}).get("inbox", []):
-        sender = message.get("sender", "")
-        if message.get("read", False) or sender == nation:
-            continue
-        contact = diplomacy_messages.conversation_contact(message)
-        if contact == diplomacy_messages.GAME_NOTICE_CONTACT:
-            key = diplomacy_messages.system_notice_identity(message, nation)
-            if key:
-                if key in seen:
-                    continue
-                seen.add(key)
-        elif sender.startswith("To: "):
-            continue
-        counts[contact] = counts.get(contact, 0) + 1
-    return counts
-
-
 def get_unread_message_count(nation, nation_data):
     """Returns the total number of unread messages and unanswered requests for a nation."""
     # If the user is the spectator, count unread messages across ALL playable nations
@@ -244,7 +221,13 @@ def get_unread_message_count(nation, nation_data):
                 total_unread += sum(not choice.get("selected") for choice in tuple(n_data.get("peace_choices", {}).values()))
         return total_unread + len(unread_notices)
 
-    return sum(get_inbox_unread_counts(nation, nation_data).values()) + len(get_pending_request_senders(nation, nation_data))
+    # Standard logic for normal players
+    inbox = nation_data.get(nation, {}).get("inbox", [])
+    # Ignore messages where the sender is the nation itself
+    unread_count = sum(1 for msg in inbox if not msg.get("read", False) and msg.get("sender") != nation)
+    unread_count += len(get_pending_request_senders(nation, nation_data))
+
+    return unread_count
 
 
 def has_active_truce(nation_a, nation_b, nation_data):

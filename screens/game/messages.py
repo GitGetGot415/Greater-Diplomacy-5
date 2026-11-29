@@ -310,8 +310,10 @@ class Messages_Screen(Screen):
         self.thread_scroll.value = 0
         
         p_data = self.map_screen.world.nation_data.get(self.map_screen.session.player_country, {})
-        self._set_thread_read(p_data.get("inbox", []), True)
-
+        for msg in p_data.get("inbox", []):
+            if msg.get("sender") == target:
+                msg["read"] = True
+                
         # Load drafts and sync with the map screen
         self.drafts = []
         if not self.viewing_game_notices:
@@ -441,18 +443,14 @@ class Messages_Screen(Screen):
             self.map_screen.show_feedback(result)
         self.refresh_ui()
 
-    def _set_thread_read(self, inbox, read):
-        for msg in inbox:
-            if (diplomacy_messages.conversation_contact(msg) == self.selected_recipient
-                    and (self.viewing_game_notices or not msg.get("sender", "").startswith("To: "))):
-                msg["read"] = read
-
     def mark_thread_unread(self):
-        """Marks the selected conversation as unread and returns to the contact list."""
+        """Marks all messages from the selected contact as unread and returns to contact list."""
         if not self.selected_recipient or not self.map_screen: return
         p_data = self.map_screen.world.nation_data.get(self.map_screen.session.player_country, {})
-        self._set_thread_read(p_data.get("inbox", []), False)
-
+        for msg in p_data.get("inbox", []):
+            if msg.get("sender") == self.selected_recipient:
+                msg["read"] = False
+                
         # Deselect recipient to return to contact list
         self.save_current_draft()
         self._start_thread_exit()
@@ -723,18 +721,14 @@ class Messages_Screen(Screen):
         header_width = theme_x - MSG_LEFT_PANE_W - 2 * MSG_MARGIN - flag_space
         self.header_surface = header_font.render(text_utils.fit_text(header, header_font, header_width), True, (241, 245, 250))
         self.sidebar_title_surface = fonts.get("normal").render("Messages", True, (220, 229, 240))
-        self.empty_thread_surface = header_font.render("Select a conversation.", True, MSG_EMPTY_TEXT_COLOR)
-        previews = {}
-        # The inbox is newest first, so a contact's first entry gives its recency rank.
-        recency = {}
-        for message in inbox:
-            contact = diplomacy_messages.conversation_contact(message)
-            if contact not in previews:
-                recency[contact] = len(recency)
-                outgoing = contact != diplomacy_messages.GAME_NOTICE_CONTACT and message.get("sender", "").startswith("To: ")
-                content = diplomacy_messages.conversation_message_text(message, player, nation_data)
-                previews[contact] = ("You: " if outgoing else "") + " ".join(content.split())
-        history_contacts = set(previews)
+        self.empty_thread_surface = header_font.render("Select a nation to view communications.", True, MSG_EMPTY_TEXT_COLOR)
+        history_contacts = set()
+        for msg in inbox:
+            sender = msg.get("sender", "")
+            if sender.startswith("To: "):
+                history_contacts.add(sender[4:])
+            else:
+                history_contacts.add(sender)
 
         # These all iterate snapshots -- a turn can still be resolving while this
         # screen rebuilds, and a live iterator would trip over the changes.
@@ -775,7 +769,23 @@ class Messages_Screen(Screen):
                 contacts.add(diplomacy_messages.GAME_NOTICE_CONTACT)
         contact_names = {country: self._contact_name(country, nation_data) for country in contacts}
         display_list = sorted(contacts, key=lambda country: (contact_names[country], country))
-        unread_counts = queries.get_inbox_unread_counts(player, nation_data)
+        previews = {}
+        unread_counts = {}
+        # The inbox is newest first, so a contact's first entry gives its recency rank.
+        recency = {}
+        for message in inbox:
+            sender = message.get("sender", "")
+            outgoing = sender.startswith("To: ")
+            country = sender[4:] if outgoing else sender
+            recency.setdefault(country, len(recency))
+            if country not in previews:
+                prefix = "You: " if outgoing else ""
+                if diplomacy_messages.is_system_notice(message) and country != diplomacy_messages.GAME_NOTICE_CONTACT:
+                    prefix = f"{diplomacy_messages.SYSTEM_NOTICE_AUTHOR}: "
+                content = diplomacy_messages.conversation_message_text(message, self.map_screen.session.player_country, self.map_screen.world.nation_data)
+                previews[country] = prefix + " ".join(content.split())
+            if not outgoing and not message.get("read", False):
+                unread_counts[country] = unread_counts.get(country, 0) + 1
 
         # display_list starts in A-Z order. The Add list has no messages, so it stays A-Z.
         if not self.show_all_contacts:
@@ -1010,23 +1020,14 @@ class Messages_Screen(Screen):
 
         # 1. Build thread with historical messages (reversed so oldest is at index 0)
         for msg in reversed(inbox):
-            if diplomacy_messages.conversation_contact(msg) == self.selected_recipient:
-                sender = msg.get("sender", "")
-                is_system = self.viewing_game_notices
-                is_player = not is_system and sender.startswith("To: ")
+            if msg.get("sender") == self.selected_recipient or msg.get("sender") == f"To: {self.selected_recipient}":
+                is_player = msg["sender"].startswith("To: ")
+                is_system = diplomacy_messages.is_system_notice(msg)
                 key = diplomacy_messages.system_notice_identity(msg, player) if is_system else None
                 if key:
                     if key in seen_notices:
                         continue
                     seen_notices.add(key)
-
-                system_author = None
-                if is_system:
-                    system_author = diplomacy_messages.SYSTEM_NOTICE_AUTHOR
-                    counterpart = sender.removeprefix("To: ")
-                    if counterpart and counterpart != diplomacy_messages.GAME_NOTICE_CONTACT:
-                        name = queries.get_country_display_name(counterpart, nation_data, use_library=True)
-                        system_author = f"{system_author} · {name}"
 
                 # Detect newlines and split them back into multiple visual bubbles automatically
                 content = diplomacy_messages.conversation_message_text(msg, player, nation_data)
@@ -1050,7 +1051,7 @@ class Messages_Screen(Screen):
                         "content": sub_text,
                         "is_player": is_player,
                         "is_system": is_system,
-                        "system_author": system_author,
+                        "system_author": diplomacy_messages.message_author_name(msg, nation_data) if is_system else None,
                         "is_draft": False,
                         "is_diplo": msg.get("type") == "DIPLOMACY",
                         "date": "" if forwarded_header else show_date,
@@ -1209,7 +1210,7 @@ class Messages_Screen(Screen):
                 label = msg.get("system_author", diplomacy_messages.SYSTEM_NOTICE_AUTHOR)
                 if msg["date"]:
                     label = f"{label} · {msg['date']}"
-                headers = [(line, (151, 163, 181)) for line in text_utils.wrap_text_compact(label, font_tiny, system_max_width)]
+                headers = [(label, (151, 163, 181))]
             elif not headers and msg["date"]:
                 headers = [(msg["date"], (151, 163, 181))]
             width = max([font_small.size(line)[0] for line in lines]

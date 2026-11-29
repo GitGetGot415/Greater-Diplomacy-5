@@ -364,13 +364,6 @@ def is_system_notice(msg):
     return _is_legacy_auto_decline(msg)
 
 
-def conversation_contact(msg):
-    """Return the Mail contact while retaining the notice's stored counterpart."""
-    if is_system_notice(msg):
-        return GAME_NOTICE_CONTACT
-    return msg.get("sender", "").removeprefix("To: ")
-
-
 def _is_legacy_auto_decline(msg):
     content = msg.get("content")
     if (msg.get("type") != "DIPLOMACY" or msg.get("action") not in BILATERAL_ACTIONS
@@ -582,7 +575,7 @@ def _system_notice_entry(world, content, action, related_action):
 
 
 def send_system_notice(context, first, second, content, action, *, related_action=None):
-    """Put a shared outcome in both inboxes and record the counterpart for each."""
+    """Put a shared outcome in both inboxes with the counterpart as the thread key."""
     world = world_for(context)
     entry = _system_notice_entry(world, content, action, related_action)
     _deliver(world.nation_data, first, dict(entry, sender=second))
