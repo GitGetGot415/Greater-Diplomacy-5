@@ -234,6 +234,9 @@ class Map(StateAccess, Screen):
             self.refresh_map_layers(layer)
 
         yield "Preparing Game Controls..."
+        self.playable_interesting_countries = queries.playable_interesting_countries(
+            self.world.scenario_metadata.get("interesting_countries", []),
+            self.world.map_data, self.world.nation_data) if self.session.selection_mode else []
         map_buttons.render_buttons(self)
 
         diplomacy_lifecycle.normalize_diplomacy_channels(self.world.nation_data)

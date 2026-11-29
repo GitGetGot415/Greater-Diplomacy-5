@@ -1,4 +1,4 @@
-"""Show a scenario's interesting countries before the map opens."""
+"""Show a scenario's interesting countries during new game setup."""
 import pygame
 
 import data.constants as c
@@ -47,6 +47,7 @@ class Country_Select_Screen(Screen):
         self.entries = []
         self.selected = None
         self.chosen_country = None
+        self.clear_pending_country = False
         self.images = {}
         # The main menu's background. None before the selector first opens.
         self.background = None
@@ -54,6 +55,13 @@ class Country_Select_Screen(Screen):
         self.panel_rect = pygame.Rect(0, 0, 0, 0)
 
     def on_enter(self, app, previous):
+        if previous is app.states.get("MAP"):
+            self.back_state = "MAP"
+            self.scenario_path = None
+            self.bg_color = app.states["NEW_GAME"].bg_color
+            self.show(previous.world.nation_data, previous.playable_interesting_countries,
+                      app.states["MENU"].standalone_settings, initial_country=previous.pending_selection)
+            return
         self.scenario_path, nation_data, entries = previous.country_selection
         previous.country_selection = None
         if previous is app.states.get("NEW_GAME"):
@@ -64,13 +72,16 @@ class Country_Select_Screen(Screen):
             self.back_state = "MENU"
             self.show(nation_data, entries, previous.standalone_settings)
 
-    def show(self, nation_data, entries, settings=None):
+    def show(self, nation_data, entries, settings=None, *, initial_country=None):
         """Show the recommendations with the first country selected."""
         self.background = StandaloneBackground(settings) if settings is not None else None
         self.nation_data, self.entries = nation_data, entries
         self.images = {entry["country"]: self._images(entry["country"]) for entry in self.entries}
         self.selected = self.entries[0]["country"] if self.entries else None
+        if initial_country in self.images:
+            self.selected = initial_country
         self.chosen_country = None
+        self.clear_pending_country = False
         self.refresh_ui()
 
     def _images(self, country):
@@ -160,26 +171,34 @@ class Country_Select_Screen(Screen):
         self.go_to("MAP")
 
     def choose_on_map(self):
-        """Open the map in country selection, as a game without interesting countries does."""
+        """Go to the map so the player can choose any playable country."""
         if self.preview:
             return
         self.chosen_country = None
+        self.clear_pending_country = self.back_state == "MAP"
         self.go_to("MAP")
 
     def prepare_map(self, app):
-        map_launch.open_new_map(app, load_path=self.scenario_path, is_scenario=True)
-        if self.chosen_country:
-            player_setup.preselect_player_country(app.states["MAP"], self.chosen_country)
+        if self.back_state != "MAP":
+            map_launch.open_new_map(app, load_path=self.scenario_path, is_scenario=True)
+        self._apply_country_choice(app.states["MAP"])
         return True
 
+    def _apply_country_choice(self, map_screen):
+        if self.chosen_country:
+            player_setup.preselect_player_country(map_screen, self.chosen_country)
+        elif self.clear_pending_country and map_screen.pending_selection:
+            player_setup.cancel_selection(map_screen, sound_kind=None)
+
     def prepare_map_steps(self, app):
+        if self.back_state == "MAP":
+            return None
         steps = map_launch.open_new_map_steps(app, load_path=self.scenario_path, is_scenario=True)
-        country = self.chosen_country
 
         def load_then_preselect():
             loaded = yield from steps
-            if loaded and country:
-                player_setup.preselect_player_country(app.states["MAP"], country)
+            if loaded:
+                self._apply_country_choice(app.states["MAP"])
             return loaded
 
         return LoadingSteps(load_then_preselect(), steps.total)

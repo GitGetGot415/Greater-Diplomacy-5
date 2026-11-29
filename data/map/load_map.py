@@ -606,6 +606,12 @@ def _load_map_asset_steps(context, load_path, scenario_settings=None, *, load_pr
     yield "Reading Game Data..."
     save_meta, raw_map_data, history = read_save_files(load_path)
     yield "Preparing Game Data..."
+    if session_state.selection_mode and isinstance(save_meta, dict):
+        # Standalone export imports this loader as well.
+        from data.io import standalone_game
+        legacy_settings = standalone_game.legacy_export_settings_for_scenario(load_path)
+        if legacy_settings is not None:
+            migrations.convert_scenario_interesting_countries(save_meta, legacy_settings)
     migrations.upgrade_save(save_meta if save_meta is not None else {}, raw_map_data)
     # Other snapshots stay in their saved format. Only the selected turn becomes live state.
     if context.history_turn is not None:

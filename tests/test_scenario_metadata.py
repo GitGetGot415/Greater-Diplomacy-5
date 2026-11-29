@@ -215,7 +215,7 @@ class ScenarioMetadataTests(unittest.TestCase):
         entry = {"country": "A", "rank": "major", "description": "Old export"}
         self.game.world.nation_data["A"]["is_playable"] = True
         path, _sync = self.write_scenario("Scenario")
-        game = {"standalone_export_settings": {"interesting_countries": [entry]}}
+        game = {"scenario": path, "standalone_export_settings": {"interesting_countries": [entry]}}
         with mock.patch.object(standalone_export.standalone_game, "GAME", game):
             nations, entries = standalone_export.standalone_game.country_selection(path)
             self.assertTrue(nations["A"]["is_playable"])

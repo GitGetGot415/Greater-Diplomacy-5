@@ -37,6 +37,17 @@ def preselect_player_country(map_screen, country):
     _stage_player_country(map_screen, country, None)
 
 
+def can_open_interesting_countries(map_screen):
+    session = map_screen.session
+    return (session.selection_mode and not session.tactical_mode and not session.is_editor
+            and not session.is_networked and bool(map_screen.playable_interesting_countries))
+
+
+def open_interesting_countries(map_screen):
+    if can_open_interesting_countries(map_screen):
+        map_screen.change_state("COUNTRY_SELECT")
+
+
 def select_tactical_unit(map_screen, province, candidate_units=None):
     """Choose a tactical division from a tile or one of its rendered stacks."""
     units = list(candidate_units) if candidate_units is not None else province.get("units", [])
@@ -140,7 +151,7 @@ def confirm_player_country(map_screen):
             map_buttons.render_buttons(map_screen)
             map_screen.refresh_map_layers("relations")
 
-def cancel_selection(map_screen):
+def cancel_selection(map_screen, *, sound_kind="back"):
     # Clean up ghost units
     if map_screen.session.tactical_mode and getattr(map_screen, 'pending_unit', None):
         if map_screen.pending_unit.get("_is_tactical_ghost"):
@@ -152,7 +163,8 @@ def cancel_selection(map_screen):
     map_screen.pending_selection = None
     map_screen.pending_unit = None
     map_screen.selected_province = None
-    sound_effects.play_ui_sound("back")
+    if sound_kind is not None:
+        sound_effects.play_ui_sound(sound_kind)
 
 def settle_tactical_tile(map_screen, province):
     """After a tactical encounter changed a tile's units, update armies, captures, and the map."""

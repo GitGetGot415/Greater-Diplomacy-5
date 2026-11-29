@@ -281,6 +281,60 @@ class EditorScreenSmokeTests(unittest.TestCase):
                 else:
                     preselect.assert_not_called()
 
+    def test_map_country_selector_reopens_without_loading_another_map(self):
+        from screens.game import map_buttons
+        from screens.setup import country_select, player_setup
+
+        entries = self.interesting_entries()
+        first, second = (entry["country"] for entry in entries[:2])
+        selector = country_select.Country_Select_Screen()
+        controller = self.controller
+        game = self.map
+        with mock.patch.dict(controller.states, {"MAP": game, "COUNTRY_SELECT": selector}), \
+                mock.patch.object(controller, "active_state", game), \
+                mock.patch.multiple(game, playable_interesting_countries=entries, pending_selection=None,
+                                    selected_province=None, next_state=None, done=False), \
+                mock.patch.multiple(game.session, selection_mode=True, tactical_mode=False), \
+                mock.patch.object(controller, "release_map") as release_map, \
+                mock.patch.object(country_select.map_launch, "open_new_map") as load_map:
+            player_setup.preselect_player_country(game, first)
+            map_buttons.update_button_states(game)
+            button = game.btn_interesting_countries
+            self.assertTrue(button.visible)
+            self.assertFalse(button.disabled)
+            button.callback()
+            controller.flip_state()
+            self.assertIs(controller.active_state, selector)
+            self.assertEqual(selector.selected, first)
+            selector.select(second)
+            selector.start()
+            controller.flip_state()
+            self.assertIs(controller.active_state, game)
+            self.assertEqual(game.pending_selection, second)
+
+            button.callback()
+            controller.flip_state()
+            selector.exit_screen()
+            controller.flip_state()
+            self.assertEqual(game.pending_selection, second)
+
+            button.callback()
+            controller.flip_state()
+            selector.choose_on_map()
+            controller.flip_state()
+            self.assertIs(controller.active_state, game)
+            self.assertIsNone(game.pending_selection)
+            release_map.assert_not_called()
+            load_map.assert_not_called()
+
+            game.session.tactical_mode = True
+            map_buttons.update_button_states(game)
+            self.assertFalse(button.visible)
+            game.session.tactical_mode = False
+            game.playable_interesting_countries = []
+            map_buttons.update_button_states(game)
+            self.assertFalse(button.visible)
+
     def make_game_preview(self, entries=None):
         from screens.editors.standalone_export import Standalone_Menu_Preview
         entries = self.interesting_entries() if entries is None else entries
