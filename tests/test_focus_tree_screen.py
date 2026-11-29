@@ -10,6 +10,7 @@ from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeConfig,
 from data.session_state import MAP_EDITOR
 from data.state_access import BackendState
 from map_logic import focus_trees
+from screens.editors.focus_tree_editor import FocusTreeEditorScreen
 from screens.game import map_buttons, map_input
 from screens.game.focus_tree import NODE_STEP
 from tests import app_harness
@@ -135,6 +136,20 @@ class FocusTreeScreenTests(unittest.TestCase):
             self.assertFalse(editor.can_edit_tree())
             self.assertEqual(editor.states[child][0], "locked")
             self.assertFalse(editor.can_select())
+
+    def test_editor_tree_picker_lists_only_countries_with_territory(self):
+        game = BackendState()
+        game.session.mode = MAP_EDITOR
+        game.world.nation_data = {"Present": {"is_playable": True}, "Absent": {"is_playable": True},
+                                  "Neutral": {"is_playable": False}}
+        game.world.map_data = {1: {"owner": "Present"}, 2: {"owner": "Neutral", "cores": ["Absent"]},
+                               3: {"owner": "Unclaimed"}}
+        editor = FocusTreeEditorScreen()
+        editor.on_enter(SimpleNamespace(states={"MAP": game}), None)
+        with patch("screens.editors.focus_tree_editor.pickers.open_listbox_selector") as picker:
+            editor.pick_tree()
+        entries = picker.call_args.args[3]
+        self.assertEqual([country_id for _label, country_id in entries], [None, "Neutral", "Present"])
 
     def test_realtime_host_switch_updates_the_saved_world_and_lobby_rules(self):
         game = BackendState()
