@@ -17,7 +17,8 @@ from ui.background_styles import EDITOR_PANEL_STYLES
 from data import queries
 from ui.dialogs import pickers
 from map_logic.system32.time_handler import TimeHandler
-from map_logic.ai.scripted_events import ACTIONS, CONDITIONS, CHAIN_OPS, NUMERIC_OPS, TURN_OPS, VAR_MATH_OPS
+from map_logic import scenario_rules
+from map_logic.ai.scripted_events import ACTIONS, CONDITIONS, CHAIN_OPS, NUMERIC_OPS, TURN_OPS
 from map_logic.diplomacy import global_rules
 from ui.rendering.font_manager import fonts
 from ui import dialogs
@@ -280,7 +281,7 @@ class _VariablesScreen(_ModalScreen):
             for _nat, ev in usage:
                 for cond in ev.get("conditions", []):
                     if cond.get("type") == "Variable" and cond.get("variable") == old["name"]:
-                        if cond.get("operator") not in ("==", "!="):
+                        if cond.get("operator") not in scenario_rules.TEXT_COMPARISON_OPERATORS:
                             cond["operator"] = "=="
                 for a in ev.get("actions", []):
                     if a.get("type") == "Set Variable" and a.get("target") == old["name"]:
@@ -625,7 +626,10 @@ class _EventEditScreen(_ModalScreen):
         self.fire_once = event_data.get("fire_once", True)
         self.trigger_type = event_data.get("trigger_type", "AI Only")
 
-        self.countries = sorted(queries.get_living_nations(map_ref.world.map_data))
+        world = map_ref.world
+        country_ids = sorted(queries.get_living_nations(world.map_data))
+        self.country_items = [("None", "None"), *queries.country_picker_items(country_ids, world.nation_data)]
+        self.country_labels = {country: label for label, country in self.country_items}
         # The default library lists every unit. The world's active library omits disabled families,
         # which the Spawn Unit picker lists as disabled.
         self.unit_library = queries.get_unit_library()
@@ -640,10 +644,6 @@ class _EventEditScreen(_ModalScreen):
         self._previews = []
 
         self.refresh_ui()
-
-    @property
-    def variables(self):
-        return self.map_ref.world.script_variables
 
     @property
     def listening_for(self):
@@ -672,8 +672,8 @@ class _EventEditScreen(_ModalScreen):
         definition = CONDITIONS.get(row.type)
         field = definition.field if definition else "country"
         if field == "variable":
-            var_type = next((v["type"] for v in self.variables if v["name"] == row.variable), "string")
-            return (NUMERIC_OPS if var_type in ("int", "double") else ["==", "!="]), ""
+            record = scenario_rules.script_variable(self.map_ref.world, row.variable)
+            return scenario_rules.variable_operators(record), ""
         if field == "turn":
             dates = self._date_string(row.field.text)
             return TURN_OPS, f"({dates})" if dates else ""
@@ -682,6 +682,8 @@ class _EventEditScreen(_ModalScreen):
     # -- row edits ------------------------------------------------------ #
 
     def _set(self, row, attr, value):
+        if attr == "type" and value == "Variable" and row.type != value and row.operator in scenario_rules.RANGE_OPERATORS:
+            row.operator = "=="
         setattr(row, attr, value)
         self.refresh_ui()
 
@@ -785,14 +787,16 @@ class _EventEditScreen(_ModalScreen):
                               lambda v: self._set(row, "type", v)))
         x += 206
 
-        if row.type in CONDITIONS and CONDITIONS[row.type].field == "variable":
+        is_variable = row.type in CONDITIONS and CONDITIONS[row.type].field == "variable"
+        if is_variable:
             els.append(self.combo(x, y + 2, 170, row.variable or "-",
-                                  [v["name"] for v in self.variables], "Variable",
+                                  scenario_rules.script_variable_names(self.map_ref.world), "Variable",
                                   lambda v: self._set(row, "variable", v)))
             x += 176
 
         ops, hint = self.cond_options(row)
-        if row.operator not in ops:
+        # Keep an existing unsupported variable range until the maker replaces it.
+        if row.operator not in ops and not (is_variable and row.operator in scenario_rules.RANGE_OPERATORS):
             row.operator = ops[0]
         els.append(self.combo(x, y + 2, 155, row.operator, ops, "Operator",
                               lambda v: self._set(row, "operator", v)))
@@ -813,10 +817,14 @@ class _EventEditScreen(_ModalScreen):
         definition = ACTIONS.get(row.type)
         field = definition.field if definition else "message"
 
-        def target_combo(options, title="Target"):
+        def target_combo(options=None, title="Target"):
             nonlocal x
+            display_value = None
+            if options is None:
+                options = self.country_items
+                display_value = self.country_labels.get(row.target, row.target)
             els.append(self.combo(x, y + 2, 180, row.target, options, title,
-                                  lambda v: self._set(row, "target", v)))
+                                  lambda v: self._set(row, "target", v), display_value=display_value))
             x += 186
 
         def message_field():
@@ -835,13 +843,9 @@ class _EventEditScreen(_ModalScreen):
             x += 166
 
         if field == "variable":
-            target_combo([v["name"] for v in self.variables], "Variable")
-            var_type = next((v["type"] for v in self.variables if v["name"] == row.target), "string")
-            if var_type in ("int", "double"):
-                modes = VAR_MATH_OPS
-            else:
-                modes = ["Set"]
-                row.unit_type = "Set"
+            world = self.map_ref.world
+            target_combo(scenario_rules.script_variable_names(world), "Variable")
+            modes = scenario_rules.variable_math_operators(scenario_rules.script_variable(world, row.target))
             if row.unit_type not in modes:
                 row.unit_type = modes[0]
             els.append(self.combo(x, y + 2, 250, row.unit_type, modes, "Operation",
@@ -865,13 +869,13 @@ class _EventEditScreen(_ModalScreen):
             row.target = "None"
             message_field()
         elif field == "target":
-            target_combo(["None"] + self.countries)
+            target_combo()
         elif field == "territory":
-            target_combo(["None"] + self.countries)
+            target_combo()
             message_field()
             flag_toggle("Must Control")
         elif field == "unit":
-            target_combo(["None"] + self.countries)
+            target_combo()
             # unit_type doubles as the Set Variable operation, so a row switched over
             # from that can arrive holding "Add"/"Set"; snap it back to a real unit.
             if row.unit_type not in self.unit_types and self.unit_types:
@@ -887,12 +891,12 @@ class _EventEditScreen(_ModalScreen):
             message_field()
             flag_toggle("Must Control")
         elif field == "volunteers":
-            target_combo(["None"] + self.countries)
+            target_combo()
             message_field()
             els.append(self.toggle(x, y + 2, 200, row.send_up_to, "Use Available Capacity",
                                    lambda: self._set(row, "send_up_to", not row.send_up_to)))
         else:
-            target_combo(["None"] + self.countries)
+            target_combo()
             message_field()
             flag_toggle("AI Msg")
 

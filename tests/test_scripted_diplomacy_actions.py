@@ -222,8 +222,32 @@ class ScriptedConditionRuleTests(unittest.TestCase):
         condition = {"type": "Variable", "variable": "n"}
         self.assertTrue(self.met(run, dict(condition, operator="==", value="3")))
         self.assertTrue(self.met(run, dict(condition, operator="!=", value="4")))
-        # Existing behavior: a comma-separated value fails its single-number parse.
+        # Saved variable ranges remain unsupported.
         self.assertFalse(self.met(run, dict(condition, operator="BETWEEN (INC)", value="1,5")))
+
+    def test_editor_offers_scalar_operators_and_preserves_a_saved_variable_range(self):
+        from screens.editors.scripted_events_editor import _EventEditScreen
+
+        run = self.run_state(variables=[{"name": "n", "type": "int", "value": "3"},
+                                        {"name": "s", "type": "string", "value": "yes"}])
+        editor = _EventEditScreen.__new__(_EventEditScreen)
+        editor.map_ref = SimpleNamespace(world=run.world)
+        editor.list_x = 0
+        editor.conds, editor._hints = [], []
+        row = SimpleNamespace(type="Variable", variable="n", operator="BETWEEN (INC)",
+                              field=SimpleNamespace(rect=SimpleNamespace(), text="1,5"))
+        with patch.object(editor, "button"), patch.object(editor, "combo") as combo, \
+                patch.object(editor, "_row_controls", return_value=[]):
+            editor._build_cond_row(row, 0, 0)
+        self.assertEqual(row.operator, "BETWEEN (INC)")
+        operator_picker = combo.call_args.args
+        self.assertEqual(operator_picker[4], ("==", "!=", ">", "<", ">=", "<="))
+        row.variable = "s"
+        self.assertEqual(editor.cond_options(row)[0], ("==", "!="))
+        row.type = "Turn Number"
+        with patch.object(editor, "refresh_ui"):
+            editor._set(row, "type", "Variable")
+        self.assertEqual(row.operator, "==")
 
     def test_string_and_missing_variables_compare_as_text(self):
         run = self.run_state(variables=[{"name": "s", "type": "string", "value": "yes"}])

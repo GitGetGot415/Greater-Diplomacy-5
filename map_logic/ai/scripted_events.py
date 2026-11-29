@@ -461,7 +461,6 @@ ACTIONS = {
 CHAIN_OPS = ["AND", "OR", "XOR", "NOR", "NAND"]
 NUMERIC_OPS = [*scenario_rules.COMPARISON_OPERATORS, *scenario_rules.RANGE_OPERATORS]
 TURN_OPS = [op for op in NUMERIC_OPS if op != "!="]
-VAR_MATH_OPS = list(scenario_rules.VARIABLE_MATH_OPERATORS)
 
 
 # --- Event processing ------------------------------------------------------------------------
