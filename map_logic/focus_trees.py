@@ -1,14 +1,19 @@
-"""Own scenario focus tree definitions and country inheritance."""
+"""Own focus tree definitions, legal selections, and country progress."""
 
 from collections import deque
 from copy import deepcopy
 
 import data.constants as c
+from data import queries
 from data.queries.content import get_scenario_flag
 
 
 def enabled(world):
     return get_scenario_flag("use_focus_trees", c.DEFAULT_USE_FOCUS_TREES, world.scenario_settings)
+
+
+def has_trees(world):
+    return bool(world.default_focus_tree or any(country.get("focus_tree") for country in world.nation_data.values()))
 
 
 def tree_for(world, country_id):
@@ -17,6 +22,107 @@ def tree_for(world, country_id):
     if country_id in c.UNPLAYABLE_NATIONS or not isinstance(country, dict):
         return {}
     return country.get("focus_tree") or world.default_focus_tree
+
+
+def progress_for(world, country_id):
+    return world.nation_data.get(country_id, {}).get("focus_progress", {})
+
+
+def node_status(tree, progress, node_id):
+    """Return the node state and the reason a new selection is blocked."""
+    node = tree[node_id]
+    completed = set(progress.get("completed", []))
+    active = progress.get("active")
+    queued = progress.get("queued")
+    if node_id in completed:
+        return "completed", "Focus completed."
+    if node_id == active:
+        return "active", "Focus in progress."
+    if node_id == queued:
+        return "queued", "Focus selected for this turn."
+    chosen = completed | ({active} if active else set())
+    for other_id, other in tree.items():
+        if other_id in chosen and (other_id in node.get("exclusive", []) or node_id in other.get("exclusive", [])):
+            return "locked", f"Excluded by {other['name']}."
+    missing = [tree[target]["name"] for target in node.get("prerequisites", []) if target not in completed]
+    if missing:
+        return "locked", "Requires " + ", ".join(missing) + "."
+    if active or queued:
+        return "locked", "Only one focus can be selected at a time."
+    return "available", ""
+
+
+def validate_selection(world, country_id, node_id):
+    """Validate a focus ID against current authoritative country state."""
+    if not enabled(world):
+        raise ValueError("Focus trees are off.")
+    if country_id not in queries.get_living_nations(world.map_data):
+        raise ValueError("This country has no territory.")
+    tree = tree_for(world, country_id)
+    if not isinstance(node_id, str) or node_id not in tree:
+        raise ValueError("Unknown focus.")
+    progress = progress_for(world, country_id)
+    status, reason = node_status(tree, progress, node_id)
+    if status not in ("available", "queued"):
+        raise ValueError(reason)
+
+
+def queue_focus(world, country_id, node_id):
+    validate_selection(world, country_id, node_id)
+    world.nation_data[country_id].setdefault("focus_progress", {})["queued"] = node_id
+
+
+def undo_selection(world, country_id):
+    """Remove a selection made during planning."""
+    progress = progress_for(world, country_id)
+    if progress:
+        progress.pop("queued", None)
+        if not progress:
+            world.nation_data[country_id].pop("focus_progress")
+
+
+def queue_ai_focuses(context):
+    world = context.world
+    if not enabled(world):
+        return
+    for country_id in queries.get_active_ai_nations(context, randomize=False):
+        tree = tree_for(world, country_id)
+        progress = progress_for(world, country_id)
+        available = [node_id for node_id in tree if node_status(tree, progress, node_id)[0] == "available"]
+        if available:
+            selected = min(available, key=lambda node_id: (-tree[node_id].get("priority", 0), node_id))
+            queue_focus(world, country_id, selected)
+
+
+def tick(world):
+    """Advance one resolved turn and award each completed focus once."""
+    if not enabled(world):
+        return
+    for country_id in queries.get_living_nations(world.map_data):
+        progress = progress_for(world, country_id)
+        if not progress:
+            continue
+        tree = tree_for(world, country_id)
+        queued = progress.pop("queued", None)
+        if queued in tree and node_status(tree, progress, queued)[0] == "available":
+            progress["active"] = queued
+            progress["turns_remaining"] = tree[queued]["turns"]
+        active = progress.get("active")
+        if not active:
+            continue
+        if active not in tree:
+            progress.pop("active")
+            progress.pop("turns_remaining", None)
+            continue
+        progress["turns_remaining"] -= 1
+        if progress["turns_remaining"] > 0:
+            continue
+        progress["completed"] = [*progress.get("completed", []), active]
+        progress.pop("active")
+        progress.pop("turns_remaining")
+        country = world.nation_data[country_id]
+        for resource, amount in tree[active].get("rewards", {}).items():
+            country[resource] = country.get(resource, 0) + amount
 
 
 def validate_tree(tree):
@@ -91,4 +197,14 @@ def restore_trees(world, save_data):
                 validate_tree(country["focus_tree"])
             except ValueError as error:
                 raise ValueError(f"{country_id}: {error}") from error
+        progress = country.get("focus_progress", {})
+        if not isinstance(progress, dict):
+            raise ValueError(f"{country_id}: Invalid focus progress.")
+        completed = progress.get("completed", [])
+        if (not isinstance(completed, list) or any(not isinstance(node_id, str) for node_id in completed)
+                or len(set(completed)) != len(completed)
+                or any(field in progress and not isinstance(progress[field], str) for field in ("active", "queued"))
+                or ("active" in progress and (type(progress.get("turns_remaining")) is not int
+                                              or progress["turns_remaining"] < 1 or progress["active"] in completed))):
+            raise ValueError(f"{country_id}: Invalid focus progress.")
     world.default_focus_tree = deepcopy(default)

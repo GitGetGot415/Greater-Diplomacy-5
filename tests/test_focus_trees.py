@@ -8,6 +8,8 @@ from data import queries
 from data.map import load_map
 from data.state_access import BackendState
 from map_logic import focus_trees
+from map_logic.actions.player_actions import PlayerActionError, PlayerActions
+from map_logic.system32.turn_processor import snapshot_history
 
 
 def node(name, *, prerequisites=(), exclusive=()):
@@ -59,3 +61,69 @@ class FocusTreeDefinitionsTests(unittest.TestCase):
         self.assertNotIn("focus_tree", encoded["nation_data"]["B"])
         load_map._restore_session_properties(loaded, {"date": {"year": 2000, "month": 0, "day": 1}})
         self.assertEqual(focus_trees.tree_for(loaded.world, "B"), {})
+
+
+class FocusProgressTests(unittest.TestCase):
+    def setUp(self):
+        self.game = BackendState()
+        self.world = self.game.world
+        self.world.nation_data = {"A": {"materials": 0, "is_playable": True},
+                                  "B": {"materials": 0, "is_playable": True}}
+        self.world.map_data = {(1, 1): {"id": 1, "json_key": "A1", "owner": "A"},
+                               (1, 2): {"id": 2, "json_key": "B1", "owner": "B"}}
+        self.world.scenario_settings["use_focus_trees"] = True
+        self.tree = {"survey": node("Survey") | {"rewards": {"materials": 10}},
+                     "grants": node("Grants", prerequisites=("survey",), exclusive=("reserve",)) | {"priority": 1},
+                     "reserve": node("Reserve", prerequisites=("survey",))}
+        focus_trees.store_tree(self.world, None, self.tree)
+
+    def test_turns_complete_once_and_inherited_progress_is_independent(self):
+        with self.assertRaisesRegex(ValueError, "Requires Survey"):
+            focus_trees.queue_focus(self.world, "A", "grants")
+        focus_trees.queue_focus(self.world, "A", "survey")
+        focus_trees.undo_selection(self.world, "A")
+        focus_trees.tick(self.world)
+        self.assertEqual(focus_trees.progress_for(self.world, "A"), {})
+        focus_trees.queue_focus(self.world, "A", "survey")
+        focus_trees.tick(self.world)
+        self.assertEqual(focus_trees.progress_for(self.world, "A")["turns_remaining"], 1)
+        snapshot_history(self.game)
+        self.world.scenario_settings["use_focus_trees"] = False
+        focus_trees.tick(self.world)
+        self.assertEqual(self.world.nation_data["A"]["materials"], 0)
+        self.world.scenario_settings["use_focus_trees"] = True
+        focus_trees.tick(self.world)
+        focus_trees.tick(self.world)
+        self.assertEqual(self.world.nation_data["A"]["materials"], 10)
+        self.assertEqual(focus_trees.progress_for(self.world, "A")["completed"], ["survey"])
+        self.assertEqual(focus_trees.progress_for(self.world, "B"), {})
+        past = self.world.history["0"]["nation_data"]["A"]
+        self.assertEqual(past["focus_progress"], {"active": "survey", "turns_remaining": 1})
+
+    def test_exclusive_branch_locks_when_the_other_focus_starts(self):
+        self.world.nation_data["A"]["focus_progress"] = {"completed": ["survey"]}
+        focus_trees.queue_focus(self.world, "A", "grants")
+        focus_trees.tick(self.world)
+        with self.assertRaisesRegex(ValueError, "Excluded by Grants"):
+            focus_trees.queue_focus(self.world, "A", "reserve")
+
+    def test_ai_uses_legal_priorities_and_leaves_the_player_alone(self):
+        self.game.session.active_players = ["A"]
+        self.world.nation_data["B"]["focus_progress"] = {"completed": ["survey"]}
+        focus_trees.queue_ai_focuses(self.game)
+        self.assertEqual(focus_trees.progress_for(self.world, "B")["queued"], "grants")
+        self.assertEqual(focus_trees.progress_for(self.world, "A"), {})
+
+    def test_player_intent_accepts_only_the_focus_id_and_cannot_skip_requirements(self):
+        service = PlayerActions(self.game)
+        command = {"type": "focus_selection", "focus_id": "survey"}
+        for invalid in (command | {"turns_remaining": 0}, command | {"focus_id": "grants"},
+                        command | {"focus_id": ["survey"]}, command | {"country_id": "B"}):
+            with self.subTest(command=invalid), self.assertRaises(PlayerActionError):
+                service.validate_draft("A", [invalid])
+        with self.assertRaises(PlayerActionError):
+            service.validate_draft("A", [command, command])
+        validated = service.validate_draft("A", [command])
+        service.apply_validated_drafts({"A": validated})
+        self.assertEqual(focus_trees.progress_for(self.world, "A"), {"queued": "survey"})
+        self.assertEqual(focus_trees.progress_for(self.world, "B"), {})

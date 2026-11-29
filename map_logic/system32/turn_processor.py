@@ -9,7 +9,7 @@ from map_logic.system32 import (
     economy_processor,
     research_processor,
 )
-from map_logic import politics
+from map_logic import focus_trees, politics
 import data.constants as c
 from data import queries
 
@@ -101,6 +101,7 @@ async def prepare_turn(context):
             session_state.loading_status_text = "Running AI Research..."
             print("[SYSTEM] Running AI Research...")
             ai_research.process_ai_research(context)
+            focus_trees.queue_ai_focuses(context)
             await asyncio.sleep(0)
 
             session_state.loading_status_text = "Running AI Economy & Construction..."
@@ -293,6 +294,7 @@ async def _resolve_turn_logic(context): # Renamed from resolve_turn
     await asyncio.sleep(0)
 
     research_processor.process_national_research(context, economies=economies)
+    focus_trees.tick(world_state)
     await asyncio.sleep(0)
 
     diplomacy_processor.report_release_territory_losses(context)
