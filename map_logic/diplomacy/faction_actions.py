@@ -13,7 +13,7 @@ from map_logic.diplomacy.war_actions import (
 )
 import data.constants as c
 
-from map_logic.diplomacy import faction_records, guarantees, war_calls
+from map_logic.diplomacy import faction_records, guarantees, restrictions, war_calls
 from map_logic.diplomacy.puppet_actions import (
     pull_puppets_out_of_faction,
     pull_puppets_into_faction,
@@ -102,8 +102,8 @@ def settle_with_faction(nation_data, joiner, fac):
 def leave_faction(nation_data, leaver):
     """Strips a nation's faction membership and takes its puppets with it.
 
-    The shared body of leaving voluntarily and being kicked out. What differs
-    is only who resents whom afterwards, which stays with the two callers.
+    Callers handle the reason for departure, including any restriction on return
+    and which countries resent the departure.
     """
 
     fac = queries.get_country_faction(leaver, nation_data)
@@ -241,7 +241,7 @@ def finalize_faction_join(map_data, nation_data, host, joiner):
         return False
 
     fac = queries.get_country_faction(host, nation_data)
-    if not fac:
+    if not fac or restrictions.faction_rejoin_block_reason(host, joiner, nation_data):
         return False
 
     queries.set_country_faction(nation_data, joiner, fac)
@@ -257,8 +257,8 @@ def finalize_faction_join(map_data, nation_data, host, joiner):
 
     return True
 
-def finalize_faction_leave(nation_data, leaver):
-    """A nation walks out of its faction. Everyone left behind resents it.
+def finalize_faction_leave(nation_data, leaver, *, rejoin_block_turns=0):
+    """A nation leaves its faction. Everyone left behind resents it.
 
     A puppet cannot: it leaves when its master does, through
     pull_puppets_out_of_faction. Walking out alone would strand it outside the
@@ -271,6 +271,7 @@ def finalize_faction_leave(nation_data, leaver):
     # Read the roster before the membership is stripped.
     members = queries.get_faction_members(queries.get_country_faction(leaver, nation_data), nation_data)
 
+    restrictions.block_faction_rejoin(leaver, nation_data, rejoin_block_turns)
     fac = leave_faction(nation_data, leaver)
 
     for m in members:
@@ -348,6 +349,7 @@ def join_faction_wars(map_data, nation_data, joiner, faction_member, *, enemies=
 def finalize_faction_kick(nation_data, leader, member):
     """The leader throws a member out. Only the two of them fall out over it,
     unlike leaving voluntarily, which the whole faction takes personally."""
+    restrictions.block_faction_rejoin(member, nation_data, turns=1)
     fac = leave_faction(nation_data, member)
 
     resent_departure(nation_data, leader, member)

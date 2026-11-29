@@ -14,7 +14,7 @@ from map_logic import focus_trees, politics
 from data.game_state import WorldState
 from data.state_access import BackendState
 from data import queries
-from map_logic.diplomacy import volunteers, faction_actions, diplomacy_messages, peace_scope, diplomacy_lifecycle as lifecycle
+from map_logic.diplomacy import volunteers, faction_actions, diplomacy_messages, peace_scope, restrictions, diplomacy_lifecycle as lifecycle
 from map_logic.diplomacy.puppet_actions import canonical_puppet_release_queue
 from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, UNILATERAL_ACTIONS, availability
 from map_logic.actions import unit_actions, production_actions
@@ -776,6 +776,10 @@ class PlayerActions:
                     self.world.nation_data, country_id, target, info))
             except ValueError as error:
                 raise PlayerActionError(str(error)) from error
+            if verdict == diplomacy_messages.RESPONSE_ACCEPT:
+                reason = restrictions.faction_request_block_reason(action, target, country_id, self.world.nation_data)
+                if reason:
+                    raise PlayerActionError(reason)
             canonical_responses[target] = entry
 
         # A counteroffer relies on the decline in this same draft, even when a

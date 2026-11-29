@@ -98,6 +98,7 @@ def _factions_disabled(context):
 
 def _check_faction_invite(context, sender, target, action_type, nation_data, sender_data, target_data):
     from data import queries
+    from map_logic.diplomacy import restrictions
     if _factions_disabled(context):
         return (False, 'factions are disabled')
     leadership_error = queries.faction_request_leadership_error(sender, target, action_type, nation_data)
@@ -107,10 +108,12 @@ def _check_faction_invite(context, sender, target, action_type, nation_data, sen
         return (False, "a puppet follows its master's faction")
     if queries.get_country_faction(target, nation_data):
         return (False, 'the target is already in a faction')
-    return True, ""
+    reason = restrictions.faction_rejoin_block_reason(sender, target, nation_data)
+    return not reason, reason
 
 def _check_join_faction_req(context, sender, target, action_type, nation_data, sender_data, target_data):
     from data import queries
+    from map_logic.diplomacy import restrictions
     if _factions_disabled(context):
         return (False, 'factions are disabled')
     if not queries.can_choose_own_faction(sender, nation_data):
@@ -122,7 +125,8 @@ def _check_join_faction_req(context, sender, target, action_type, nation_data, s
         return (False, leadership_error)
     if queries.are_at_war(sender, target, nation_data):
         return (False, 'the countries are at war')
-    return True, ""
+    reason = restrictions.faction_rejoin_block_reason(target, sender, nation_data)
+    return not reason, reason
 
 def _check_create_faction(context, sender, target, action_type, nation_data, sender_data, target_data):
     from data import queries

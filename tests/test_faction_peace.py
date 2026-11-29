@@ -370,6 +370,43 @@ class MemberSeparatePeaceTests(unittest.TestCase):
         self.assertFalse(at_war(self.game, "S", "G"))
         self.assertFalse(at_war(self.game, "S", "T"))
 
+    def test_separate_peace_blocks_rejoining_through_the_truce(self):
+        game = self.game
+        game.world.scenario_settings["truce_turns"] = 3
+        data = game.world.nation_data
+        mine, theirs = peace_scope.deal_sides("S", "G", data)
+        agreement = deal.new(deal.KIND_PEACE, mine, theirs, [deal.white_peace()])
+        game.propose("S", "G", "PEACE_TREATY", parameters=agreement)
+        game.run_turn()
+        game.answer("G", "S", diplomacy_messages.RESPONSE_ACCEPT, "PEACE_TREATY")
+        game.run_turn()
+
+        self.assertTrue(queries.has_active_truce("S", "G", data))
+        truce_turns = data["S"]["truces"]["G"]
+        game.propose("S", "G", "JOIN_FACTION_REQ")
+        self.assertEqual(game.pending_action("S", "G"), "JOIN_FACTION_REQ")
+        diplomacy_messages.clear_pending(data, "S", "G")
+        prior_messages = game.inbound("S", "A")
+        for _ in range(truce_turns):
+            self.assertTrue(queries.has_active_truce("S", "G", data))
+            game.propose("S", "A", "JOIN_FACTION_REQ")
+            game.propose("A", "S", "FACTION_INVITE")
+            self.assertFalse(game.pending("S", "A"))
+            self.assertFalse(game.pending("A", "S"))
+            diplomacy_messages.set_pending(data, "S", "A", "JOIN_FACTION_REQ")
+            diplomacy_messages.set_pending(data, "A", "S", "FACTION_INVITE")
+            game.run_turn()
+            self.assertEqual(queries.get_country_faction("S", data), "")
+            self.assertFalse(game.pending("S", "A"))
+            self.assertFalse(game.pending("A", "S"))
+            self.assertEqual(game.inbound("S", "A"), prior_messages)
+
+        self.assertFalse(queries.has_active_truce("S", "G", data))
+        game.propose("S", "A", "JOIN_FACTION_REQ")
+        game.propose("A", "S", "FACTION_INVITE")
+        game.run_turn()
+        self.assertEqual(queries.get_country_faction("S", data), "Entente")
+
     def test_an_old_delivered_offer_without_exit_closes_and_refunds(self):
         data = self.game.world.nation_data
         mine, theirs = peace_scope.deal_sides("S", "G", data)

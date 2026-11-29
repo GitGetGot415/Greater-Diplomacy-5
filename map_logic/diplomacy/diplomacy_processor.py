@@ -131,6 +131,11 @@ def toggle_diplomatic_response(nation_data, player_name, sender_name, verdict, a
                 treaty_effects.withdraw_peace_offer(nation_data, player_name, sender_name, draft)
         return f"Undo {verb} {action_label}"
 
+    if verdict == RESPONSE_ACCEPT:
+        reason = restrictions.faction_request_block_reason(action, sender_name, player_name, nation_data)
+        if reason:
+            return reason
+
     extra = {"message": custom_msg}
     if parameters is not None:
         extra["parameters"] = parameters
@@ -337,14 +342,14 @@ def _resolve_simultaneous_clashes(context):
                     and not _crossing_forbidden(context, nation_a, nation_b, a_action, a_info, b_info)):
                 if finalize_faction_join(world_state.map_data, world_state.nation_data, nation_b, nation_a):
                     log_global_event(world_state.nation_data, f"{nation_a} and {nation_b} have united their factions!")
-                _resolve_cross_action(context, nation_a, nation_b, a_data, b_data, "CROSS_FACTION_JOIN")
+                    _resolve_cross_action(context, nation_a, nation_b, a_data, b_data, "CROSS_FACTION_JOIN")
 
             elif (b_action == "JOIN_FACTION_REQ" and a_action == "FACTION_INVITE"
                   and queries.can_invite_to_faction(nation_a, world_state.nation_data)
                   and not _crossing_forbidden(context, nation_b, nation_a, b_action, b_info, a_info)):
                 if finalize_faction_join(world_state.map_data, world_state.nation_data, nation_a, nation_b):
                     log_global_event(world_state.nation_data, f"{nation_a} and {nation_b} have united their factions!")
-                _resolve_cross_action(context, nation_a, nation_b, a_data, b_data, "CROSS_FACTION_JOIN")
+                    _resolve_cross_action(context, nation_a, nation_b, a_data, b_data, "CROSS_FACTION_JOIN")
 
             elif a_action == "WAR_DECLARATION" and b_action in WAR_CANCELLED_ACTIONS:
                 action_name = b_action.split('_')[0].lower()
@@ -982,7 +987,7 @@ def _resolve_queued_response(context, country_name, sender, resp):
     if not lifecycle.response_matches_request(resp, their_request):
         lifecycle.remove_response(responses, sender)
         return None
-    if _close_obsolete_war_request(context, sender, country_name, their_request):
+    if _close_obsolete_request(context, sender, country_name, their_request):
         return None
     params = (peace_scope.recorded_offer(sender, country_name, their_request, world_state.nation_data)
               if orig_action in peace_scope.PEACE_ACTIONS else their_request.get("parameters", resp.get("parameters")))
@@ -1469,14 +1474,19 @@ def _withdraw_offer(context, sender, target, action, info):
         volunteers.reject_offer(context, sender, target)
 
 
-def _close_obsolete_war_request(context, sender, target, request):
+def _close_obsolete_request(context, sender, target, request):
     action = request.get("action")
-    if action not in war_calls.WAR_REQUESTS or request.get("turns", 0) <= 0:
-        return False
+    delivered = request.get("turns", 0) > 0
     nation_data = world_for(context).nation_data
-    reason = war_calls.request_block_reason(action, sender, target, nation_data)
-    if not reason:
-        return False
+    if action in war_calls.WAR_REQUESTS:
+        reason = war_calls.request_block_reason(action, sender, target, nation_data) if delivered else ""
+        if not reason:
+            return False
+        text = war_calls.closed_request_text(action, sender, target, reason, nation_data)
+    else:
+        if not restrictions.faction_request_block_reason(action, sender, target, nation_data):
+            return False
+        text = ai_prompts.AI_FALLBACK_RESPONSES["FACTION_REJOIN_REQUEST_CLOSED"]
 
     pending = nation_data[sender]["pending_diplomacy"]
     if not lifecycle.remove_request(pending, target, request_id=request.get("request_id")):
@@ -1484,15 +1494,20 @@ def _close_obsolete_war_request(context, sender, target, request):
     if lifecycle.response_matches_request(get_response(nation_data, target, sender), request):
         clear_response(nation_data, target, sender)
     _withdraw_offer(context, sender, target, action, request)
-    text = war_calls.closed_request_text(action, sender, target, reason, nation_data)
-    send_system_notice(context, sender, target, text, SHARED_OUTCOME_ACTION, related_action=action)
+    if delivered:
+        send_system_notice(context, sender, target, text, SHARED_OUTCOME_ACTION, related_action=action)
     return True
 
 
-def _close_obsolete_war_requests(context):
-    for sender, data in world_for(context).nation_data.items():
+def _close_obsolete_requests(context):
+    nation_data = world_for(context).nation_data
+    for sender, data in nation_data.items():
         for target, request in list(data.get("pending_diplomacy", {}).items()):
-            _close_obsolete_war_request(context, sender, target, request)
+            _close_obsolete_request(context, sender, target, request)
+        queued = data.get("queued_ai_actions")
+        if queued:
+            data["queued_ai_actions"] = [entry for entry in queued if not restrictions.faction_request_block_reason(
+                entry["action"], sender, entry["target"], nation_data)]
 
 
 def _auto_decline(context, sender, target, action, info):
@@ -1722,7 +1737,7 @@ def _process_pass2_delayed_actions(context, ai_results, active_nations_list, del
             # Skip actions that were already handled in Pass 1
             if info.pop("_processed_this_turn", False):
                 continue
-            if _close_obsolete_war_request(context, country_name, target, info):
+            if _close_obsolete_request(context, country_name, target, info):
                 continue
 
             if turns == 1:
@@ -1757,6 +1772,8 @@ def _apply_delayed_responses(context, delayed_responses):
     declarations) into normal pending_diplomacy actions for next turn."""
     world_state = world_for(context)
     for sender, receiver, act, tns, msg in delayed_responses:
+        if restrictions.faction_request_block_reason(act, sender, receiver, world_state.nation_data):
+            continue
         pd = world_state.nation_data.get(sender, {}).setdefault("pending_diplomacy", {})
         if receiver not in pd or pd[receiver].get("turns", 0) == 0:
             lifecycle.put_request(world_state.nation_data, sender, receiver, act, turns=tns, message=msg)
@@ -1941,8 +1958,8 @@ def _process_diplomacy_turn(context):
     world_state = world_for(context)
     lifecycle.normalize_diplomacy_channels(world_state.nation_data)
     treaty_effects.expire_obsolete_peace(world_state.nation_data)
-    # Close offers that players could not answer before the turn changes truce lengths.
-    _close_obsolete_war_requests(context)
+    # Close blocked offers before the turn changes truce and restriction lengths.
+    _close_obsolete_requests(context)
     _decay_modifiers_and_truces(context)
     volunteers.tick(context)
     _process_scheduled_ai_attache_revocations(context)
@@ -1960,7 +1977,7 @@ def _process_diplomacy_turn(context):
 
     # --- 1. SIMULTANEOUS ACTION CLASH RESOLUTION ---
     _resolve_simultaneous_clashes(context)
-    _close_obsolete_war_requests(context)
+    _close_obsolete_requests(context)
 
     # --- 2. GATHER AI TASKS ---
     ai_tasks = _gather_ai_tasks(context)

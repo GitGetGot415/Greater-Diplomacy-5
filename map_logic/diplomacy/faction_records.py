@@ -8,6 +8,11 @@ from data.state_access import world_for
 from data.world_nations import WorldNations
 
 
+def legacy_identity(name):
+    """Return the canonical ID used for a name-only faction record."""
+    return "faction-" + hashlib.sha256(name.encode("utf-8")).hexdigest()[:24]
+
+
 def canonical_records(nation_data, records=None):
     """Read canonical factions or convert repaired country projections once."""
     if records is not None:
@@ -38,7 +43,7 @@ def canonical_records(nation_data, records=None):
         leader = next((member for member in members
                        if nation_data[member].get("is_faction_leader")), None)
         # Existing leadership repair selects a successor after loading land and units.
-        identity = "faction-" + hashlib.sha256(name.encode("utf-8")).hexdigest()[:24]
+        identity = legacy_identity(name)
         result[identity] = {"name": name, "leader": leader, "members": members,
                             "pre_war_borders": copy.deepcopy(
                                 nation_data.get("FACTION_WAR_MAPS", {}).get(name, {}))}

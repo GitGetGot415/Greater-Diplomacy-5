@@ -20,7 +20,7 @@ from data import queries
 from map_logic.ai import ai_prompts
 from map_logic.diplomacy import diplomacy_messages
 
-from map_logic.diplomacy import deal as deal_mod, global_rules, volunteers, military_attaches, peace_scope, war_actions, war_calls
+from map_logic.diplomacy import deal as deal_mod, global_rules, volunteers, military_attaches, peace_scope, restrictions, war_actions, war_calls
 
 
 def _to_int(value, default=0):
@@ -500,6 +500,10 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
                                               choices=(global_rules.Choice(True, accepting=True),))
     if forbidden:
         return Verdict(False, 1.0, forbidden)
+
+    reason = restrictions.faction_request_block_reason(action_type, sender_nation, ai_nation, nation_data)
+    if reason:
+        return Verdict(False, 1.0, reason)
 
     ai_stats = nation_data.get(ai_nation, {})
     at_war = len(ai_stats.get("at_war_with", [])) > 0

@@ -27,7 +27,7 @@ from map_logic.diplomacy import war_actions, war_calls
 
 from data import queries
 from data.state_access import session_for
-from map_logic.diplomacy import peace_scope, deal_effects, global_rules, ratification, military_attaches, volunteers
+from map_logic.diplomacy import peace_scope, deal_effects, global_rules, ratification, military_attaches, restrictions, volunteers
 from map_logic.diplomacy.peace_scope import with_separate_peace_cost  # Public compatibility alias.
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
 from map_logic.diplomacy.action_definitions import handlers_for
@@ -133,8 +133,7 @@ def _accept_faction_invite(host, action, proposer, accepter, params, escrow):
     leadership_error = queries.faction_request_leadership_error(proposer, accepter, action, nation_data)
     if leadership_error:
         return TreatyOutcome("blocked", blocked=leadership_error)
-    finalize_faction_join(host.world.map_data, nation_data, proposer, accepter)
-    return _APPLIED
+    return _join_faction(host, proposer, accepter)
 
 
 def _accept_join_request(host, action, proposer, accepter, params, escrow):
@@ -147,8 +146,15 @@ def _accept_join_request(host, action, proposer, accepter, params, escrow):
     leadership_error = queries.faction_request_leadership_error(proposer, accepter, action, nation_data)
     if leadership_error:
         return TreatyOutcome("blocked", blocked=leadership_error)
-    finalize_faction_join(host.world.map_data, nation_data, accepter, proposer)
-    return _APPLIED
+    return _join_faction(host, accepter, proposer)
+
+
+def _join_faction(context, leader, joiner):
+    nation_data = context.world.nation_data
+    if finalize_faction_join(context.world.map_data, nation_data, leader, joiner):
+        return _APPLIED
+    reason = restrictions.faction_rejoin_block_reason(leader, joiner, nation_data)
+    return TreatyOutcome("blocked", blocked=reason or _fallback("FACTION_JOIN_UNAVAILABLE"))
 
 
 def _accept_create_faction(host, action, proposer, accepter, params, escrow):

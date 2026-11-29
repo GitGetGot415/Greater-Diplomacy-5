@@ -21,7 +21,7 @@ from data.multiplayer.tournament import files as tournament_files
 from map_logic import politics
 from map_logic.actions import production_actions
 from map_logic.ai import ai_personality
-from map_logic.diplomacy import diplomacy_messages, faction_records
+from map_logic.diplomacy import diplomacy_messages, faction_actions, faction_records
 from data.session_state import REALTIME, TOURNAMENT
 
 
@@ -893,6 +893,19 @@ class TournamentMoveTests(unittest.TestCase):
                 if country_id == "Member":
                     self.assertFalse(game.world.nation_data[country_id]["is_faction_leader"])
                     self.assertEqual(game.pending_action(country_id, "Outsider"), "")
+
+    def test_host_rejects_a_move_to_rejoin_a_faction_after_a_kick(self):
+        host = Host()
+        data = host.world.nation_data
+        faction_actions.finalize_faction_kick(data, "Leader", "Member")
+        command = {"type": "country_diplomacy", "pending": {"Leader": {"action": "JOIN_FACTION_REQ"}}}
+        move = self.player_data(host, player_intents=[command])
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_move(directory, "rejoin.gd5move", "Member", move)
+            summary = self.import_moves(host, [path])
+        self.assertEqual(summary["loaded"], 0)
+        self.assertTrue(summary["rejections"])
+        self.assertFalse(diplomacy_messages.get_pending(data, "Member", "Leader"))
 
     def test_integrated_puppet_appearance_reaches_the_host(self):
         host = Host()

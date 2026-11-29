@@ -902,6 +902,8 @@ def describe(deal, viewer=None, nation_data=None):
         elif kind == FACTION_EXIT:
             faction = queries.get_country_faction(clause.get("nation"), nation_data or {})
             lines.append(f"{name(clause['nation'])} leave {faction or 'their faction'}.")
+            if queries.world_truce_turns(nation_data) > 0:
+                lines.append("Rejoining is blocked until the truce ends.")
         elif kind == WAR_EXIT:
             lines.append(f"{name(clause['nation'])} withdraw from the war "
                          f"against {name(clause.get('against', ''))}.")

@@ -6,7 +6,7 @@ from ui.dialogs import pickers
 
 from map_logic.diplomacy.puppet_actions import finalize_spectator_country_removal
 from ui import dialogs
-from map_logic.diplomacy import faction_actions, war_actions
+from map_logic.diplomacy import faction_actions, restrictions, war_actions
 
 
 def force_war_menu(map_screen): 
@@ -131,13 +131,15 @@ SPECTATOR_ACTIONS = {
     "JOIN_FACTION": SpectatorAction(
         lambda ms, src, living: sorted(
             n for n in ms.world.nation_data
-            if queries.is_faction_leader(n, ms.world.nation_data) and n != src),
+            if queries.is_faction_leader(n, ms.world.nation_data) and n != src
+            and not restrictions.faction_rejoin_block_reason(n, src, ms.world.nation_data)),
         lambda ms, src, tgt: faction_actions.finalize_faction_join(ms.world.map_data, ms.world.nation_data, tgt, src),
         "Forced Join: {src} joined {tgt}"),
     "INVITE_FACTION": SpectatorAction(
         lambda ms, src, living: sorted(
             n for n, d in ms.world.nation_data.items()
-            if d.get("is_playable") and not queries.get_country_faction(n, ms.world.nation_data) and n != src),
+            if d.get("is_playable") and not queries.get_country_faction(n, ms.world.nation_data) and n != src
+            and not restrictions.faction_rejoin_block_reason(src, n, ms.world.nation_data)),
         lambda ms, src, tgt: faction_actions.finalize_faction_join(ms.world.map_data, ms.world.nation_data, src, tgt),
         "Forced Invite: {tgt} joined {src}"),
 }
@@ -174,7 +176,12 @@ def open_spectator_action_menu(map_screen, action_type):
                 map_screen.show_feedback(leadership_error)
                 return
         if action.apply:
-            action.apply(map_screen, source_nation, target_nation)
+            if action.apply(map_screen, source_nation, target_nation) is False:
+                faction_action = "FACTION_INVITE" if action_type == "INVITE_FACTION" else "JOIN_FACTION_REQ"
+                reason = restrictions.faction_request_block_reason(faction_action, source_nation, target_nation,
+                                                                  map_screen.world.nation_data)
+                map_screen.show_feedback(reason or "The action is no longer available.")
+                return
             map_screen.show_feedback(action.feedback.format(
                 src=queries.get_country_display_name(source_nation, map_screen.world.nation_data),
                 tgt=queries.get_country_display_name(target_nation, map_screen.world.nation_data)))

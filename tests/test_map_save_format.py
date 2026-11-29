@@ -15,12 +15,42 @@ from data.map import history_io, load_map, save_map
 import data.constants as c
 from tests.stub_map_screen import state_owner, map_double, sample_map_screen
 from map_logic import politics
-from map_logic.diplomacy import faction_records
+from map_logic.diplomacy import faction_actions, faction_records, restrictions
 from map_logic.system32.turn_processor import snapshot_history
 from data.session_state import LOCAL_PLAY, MAP_EDITOR, REALTIME, TOURNAMENT
 
 
 class MapSaveFormatTests(unittest.TestCase):
+    def test_faction_rejoin_block_survives_disk_save_and_selected_history(self):
+        context = sample_map_screen()
+        world = context.world
+        data = world.nation_data
+        home = next(iter(world.map_data.values()))
+        home.update(units=[], unit_queue=[])
+        other = dict(home, id=8, json_key="(8, 0, 0)", map_color=[8, 0, 0], owner="Borland", cores=["Borland"])
+        world.map_data[(8, 0, 0)] = other
+        data["Avaria"].update(faction="Pact", is_faction_leader=True, is_playable=True)
+        data["Borland"] = {"name": "Borland", "faction": "Pact", "is_playable": True}
+        world.time_manager.get_date_string = lambda: "Fixture date"
+        before = world.time_manager.total_turns
+        snapshot_history(context)
+        world.time_manager.total_turns += 1
+        faction_actions.finalize_faction_kick(data, "Avaria", "Borland")
+        snapshot_history(context)
+
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(queries, "get_settings", return_value={}):
+            with open(os.path.join(directory, "meta.json"), "w", encoding="utf-8") as handle:
+                json.dump(queries.build_save_dict(context, include_provinces=False), handle)
+            with open(os.path.join(directory, "map_data.json"), "w", encoding="utf-8") as handle:
+                json.dump(queries.build_map_data_save(context), handle)
+            shutil.copyfile(os.path.join(c.BACKGROUNDS_DIR, "Province.png"), os.path.join(directory, "id_map.png"))
+            history_io.write(directory, world.history)
+            for turn, blocked in ((None, True), (before + 1, True), (before, False)):
+                with self.subTest(turn=turn):
+                    loaded = load_map.load_backend_state(directory, history_turn=turn, skip_initial_income=True)
+                    reason = restrictions.faction_rejoin_block_reason("Avaria", "Borland", loaded.world.nation_data)
+                    self.assertEqual(bool(reason), blocked)
+
     def test_compass_coordinates_survive_disk_load_and_selected_history(self):
         context = sample_map_screen()
         next(iter(context.world.map_data.values())).update(units=[], unit_queue=[])

@@ -362,7 +362,8 @@ def execute(context, deal, escrowed=None):
         # Settlement still needs the original faction's pre-war borders.
         for clause in deal_mod.clauses(deal):
             if clause["type"] == deal_mod.FACTION_EXIT and queries.get_country_faction(clause["nation"], nation_data):
-                finalize_faction_leave(nation_data, clause["nation"])
+                finalize_faction_leave(nation_data, clause["nation"],
+                                       rejoin_block_turns=queries.world_truce_turns(nation_data))
 
     return dropped
 

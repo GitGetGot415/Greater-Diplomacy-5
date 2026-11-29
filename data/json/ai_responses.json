@@ -142,6 +142,7 @@
   "REJECT_JOIN_WAR_NO_ALLIANCE": "We wanted to join your wars, but our lack of formal alliance prevents it.",
 
   "CROSS_FACTION_JOIN": "The matching requests united the countries in one faction.",
+  "FACTION_REJOIN_REQUEST_CLOSED": "The faction request closed because the country was recently removed from that faction.",
   "CROSS_CEASEFIRE": "Mutual ceasefire agreements signed.",
   "CROSS_CALL_TO_ARMS": "The matching requests brought the requested ally into the war.",
   "CROSS_WAR_DECLARATION": "Your diplomat proposing a {action} was executed. We are at WAR!",
@@ -151,6 +152,7 @@
   "AUTOMATIC_DECLINE": "{proposer}'s proposal to {recipient} was automatically declined because {recipient} didn't reply.",
   "ACCEPT_FACTION_ALREADY_IN": "We wanted to accept, but we are already in a faction.",
   "ACCEPT_FACTION_JOIN_ALREADY_IN": "We cannot accept as you are already in a faction.",
+  "FACTION_JOIN_UNAVAILABLE": "The country can no longer join this faction.",
   "CREATE_FACTION_CONFLICT": "The proposed faction could not be formed because one of us is already bound by other treaties.",
 
   "PUPPET_CANNOT_MAKE_PEACE": "A subject state cannot settle a war on its own authority. Take it up with our overlord.",

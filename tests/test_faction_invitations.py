@@ -7,7 +7,7 @@ from unittest import mock
 from data import queries
 from ui.dialogs import pickers
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError
-from map_logic.diplomacy import diplomacy_processor, faction_leadership, player_diplomacy_actions
+from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, faction_actions, faction_leadership, player_diplomacy_actions, treaty_effects
 from tests.stub_map_screen import state_owner, StubMapScreen
 from screens.game import spectator_controls
 from data.session_state import LOCAL_PLAY
@@ -92,6 +92,36 @@ class FactionInvitationTests(unittest.TestCase):
         player_diplomacy_actions.handle_accept_req(self.game, "Leader", "Accepted.")
         self.game.run_turn()
         self.assertEqual(self.game.world.nation_data["Outsider"]["faction"], "")
+
+    def test_kick_blocks_acceptance_for_one_planning_turn_after_rename_and_succession(self):
+        game = self.game
+        game.set_faction("Pact", "Leader", "Member", "Outsider")
+        data = game.world.nation_data
+        game.propose("Leader", "Member", "KICK_FACTION_MEMBER")
+        game.run_turn()
+        self.assertEqual(queries.get_country_faction("Member", data), "")
+        self.assertTrue(faction_actions.rename_faction(data, "Leader", "Pact", "Renamed Pact"))
+        faction_leadership.transfer(data, "Leader", "Outsider")
+
+        self.assertTrue(treaty_effects.apply_treaty_effect(game, "FACTION_INVITE", "Outsider", "Member").blocked)
+        diplomacy_messages.set_pending(data, "Outsider", "Member", "FACTION_INVITE", turns=1)
+        invitation = game.pending("Outsider", "Member")
+        self.assertTrue(invitation)
+        driver = MapRealtimeDriver(game)
+        command = {"type": "country_diplomacy", "responses": {
+            "Outsider": {"action": "FACTION_INVITE", "verdict": "ACCEPT", "request_id": invitation["request_id"]}}}
+        with self.assertRaisesRegex(RealtimeError, "rejoin"):
+            driver.validate_draft("Member", [command])
+        diplomacy_messages.set_response(data, "Member", "Outsider", "ACCEPT", "FACTION_INVITE")
+        data["Member"]["queued_ai_actions"] = [{"action": "JOIN_FACTION_REQ", "target": "Outsider"}]
+
+        game.run_turn()
+        self.assertEqual(queries.get_country_faction("Member", data), "")
+        self.assertFalse(game.pending("Outsider", "Member"))
+        self.assertFalse(game.pending("Member", "Outsider"))
+        self.assertFalse(diplomacy_messages.get_response(data, "Member", "Outsider"))
+        game.propose("Member", "Outsider", "JOIN_FACTION_REQ")
+        self.assertEqual(game.pending_action("Member", "Outsider"), "JOIN_FACTION_REQ")
 
     def test_crossing_request_cannot_bypass_the_invitation_permission(self):
         for joiner_first in (False, True):
