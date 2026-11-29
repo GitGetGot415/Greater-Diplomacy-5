@@ -158,7 +158,8 @@ def _shared_condition(rule):
     return Condition(evaluate, "scenario_rule", "", rule)
 
 
-SHARED_CONDITION_IDS = ("research_level",)
+SHARED_CONDITION_IDS = ("research_level", "resource_reserve", "political_position", "date",
+                        "owns_province", "has_claim", "owns_building")
 
 
 CONDITIONS = {
@@ -292,10 +293,9 @@ def _revoke_all_claims(run, _nation, _data, _pending, act):
                 queue.append({"prov_id": province_id, "turns_left": 1})
 
 
-def _target_provinces(run, nation, act):
-    """Yield each living target with each listed province the event may use for it."""
+def _target_provinces(run, act):
+    """Yield each living target with each listed province that exists."""
     tiles = [tile.strip() for tile in str(act.get("message", "")).split(",") if tile.strip()]
-    must_control = act.get("ai_generate", False)
     for target in _action_targets(act):
         if target not in run.active_nations:
             continue
@@ -303,20 +303,23 @@ def _target_provinces(run, nation, act):
             if not tile.isdigit():
                 continue
             province = run.world.id_to_province.get(int(tile))
-            if province and not (must_control and province.get("owner") != nation):
+            if province:
                 yield target, province
 
 
 def _give_territory(run, nation, _data, _pending, act):
-    for target, province in _target_provinces(run, nation, act):
-        ownership.transfer_scenario_province(run.context, province, target)
+    controller = nation if act.get("ai_generate", False) else None
+    for target, province in _target_provinces(run, act):
+        ownership.transfer_scenario_province(run.context, province, target, required_controller=controller)
 
 
 def _spawn_unit(run, nation, _data, _pending, act):
     library = queries.get_unit_library(run.context)
     unit_type = act.get("unit_type") or queries.get_unit_for_family_year(
         library, "Infantry Type", c.DEFAULT_EQUIPMENT_YEAR, context=run.context)
-    for target, province in _target_provinces(run, nation, act):
+    for target, province in _target_provinces(run, act):
+        if act.get("ai_generate", False) and province.get("owner") != nation:
+            continue
         province.setdefault("units", []).append(
             queries.create_unit_dict(unit_type, target, library, world_for(run.context).nation_data))
 
@@ -458,7 +461,8 @@ def _edit(key, field, *, help_text=""):
     return Action(partial(_edit_field, field=key), field, help_text, edits_identity=True)
 
 
-SHARED_ACTION_IDS = ("research_progress", "research_level")
+SHARED_ACTION_IDS = ("research_progress", "research_level", "grant_core", "transfer_province",
+                     "queue_building", "advance_building")
 
 
 ACTIONS = {
@@ -493,6 +497,7 @@ ACTIONS = {
     'Edit Flag': _edit("flag_data", 'flag'),
     'Edit Portrait': _edit("portrait_data", 'portrait'),
     **{rule.label: _shared_action(rule) for rule in map(scenario_options.REWARDS.__getitem__, SHARED_ACTION_IDS)},
+    scenario_options.GRANT_RESOURCES.label: _shared_action(scenario_options.GRANT_RESOURCES),
 }
 
 CHAIN_OPS = ["AND", "OR", "XOR", "NOR", "NAND"]

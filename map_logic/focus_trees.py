@@ -6,7 +6,7 @@ from copy import deepcopy
 import data.constants as c
 from data import queries
 from data.queries.content import get_scenario_flag
-from map_logic import focus_rules
+from map_logic import focus_rules, scenario_options
 
 
 def enabled(world):
@@ -147,9 +147,8 @@ def tick(context):
         progress["completed"] = [*progress.get("completed", []), active]
         progress.pop("active")
         progress.pop("turns_remaining")
-        country = world.nation_data[country_id]
         for resource, amount in tree[active].get("rewards", {}).items():
-            country[resource] = country.get(resource, 0) + amount
+            scenario_options.grant_resources(context, country_id, resource, amount)
         skipped = list(focus_rules.apply_rewards(context, country_id, tree[active].get("effects", [])))
         if skipped:
             progress.setdefault("skipped_rewards", {})[active] = skipped

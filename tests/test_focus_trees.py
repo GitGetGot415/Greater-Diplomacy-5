@@ -269,6 +269,13 @@ class FocusProgressTests(unittest.TestCase):
         self.assertEqual(third_tile["owner"], "A")
         self.assertIn(3, self.world.nation_data["B"]["claims"])
 
+        give_reward = {"kind": "give_province", "province": 2, "country": "B", "must_control": True}
+        self.assertTrue(list(focus_rules.apply_rewards(self.game, "B", [give_reward | {"country": "A"}])))
+        self.assertEqual(tile["owner"], "A")
+        self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [give_reward])), [])
+        self.assertEqual(tile["owner"], "B")
+        self.assertIn(2, self.world.nation_data["A"]["claims"])
+
     def test_construction_reward_uses_normal_queue_and_creates_no_refund(self):
         tile = self.world.map_data[(1, 1)]
         tile["cores"] = ["A"]

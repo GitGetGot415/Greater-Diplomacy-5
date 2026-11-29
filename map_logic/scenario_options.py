@@ -26,9 +26,10 @@ FIELD_LABELS = {
     "province": "Province", "country": "Country", "building": "Building", "turns": "Construction Turns",
     "resource": "Resource", "amount": "Amount", "axis": "Political Axis", "position": "Political Position",
     "variable": "Scenario Variable", "value": "Value", "date": "Date", "turn": "Turn", "operator": "Operator",
+    "quantity": "Amount", "must_control": "Must Control",
 }
 NUMBER_MINIMUMS = {"level": 1, "points": 1, "turns": 1, "amount": 0, "position": c.POLITICS_MIN,
-                   "turn": 0}
+                   "turn": 0, "quantity": 1}
 
 
 def _research_level(world, country, technology, level, operator):
@@ -112,6 +113,20 @@ def _transfer_province(context, country_id, province, country):
     return ownership.transfer_scenario_province(context, tile, country_id, expected_owner=country)
 
 
+def _give_province(context, country_id, province, country, must_control):
+    world = context.world
+    if country not in queries.get_living_nations(world.map_data):
+        return "The recipient no longer owns territory."
+    return ownership.transfer_scenario_province(context, world.id_to_province.get(province), country,
+                                                required_controller=country_id if must_control else None)
+
+
+def grant_resources(context, country_id, resource, quantity):
+    country = context.world.nation_data[country_id]
+    country[resource] = country.get(resource, 0) + quantity
+    return ""
+
+
 def _grant_building(context, country, province, building):
     tile = context.world.id_to_province.get(province)
     if tile is None:
@@ -154,11 +169,14 @@ REWARDS = {
     "queue_claim": Rule("Start Claim", ("province",), "Start a claim on {province}", _queue_claim),
     "grant_core": Rule("Grant Core", ("province",), "Grant a core on {province}", _grant_core),
     "transfer_province": Rule("Transfer Province", ("province", "country"), "Receive {province} from {country}", _transfer_province),
+    "give_province": Rule("Give Territory", ("province", "country", "must_control"), "Give {province} to {country} ({must_control})", _give_province),
     "queue_building": Rule("Queue Construction", ("province", "building"), "Queue {building} in {province} at no cost", _grant_building),
     "advance_building": Rule("Advance Construction", ("province", "building", "turns"), "Advance {building} in {province} by {turns} turns", _advance_building),
     "set_variable": Rule("Set Scenario Variable", ("variable", "value"), "Set {variable} to {value}",
                          lambda ctx, _, variable, value: scenario_rules.update_script_variable(ctx.world, variable, "Set", value)),
 }
+
+GRANT_RESOURCES = Rule("Grant Resources", ("resource", "quantity"), "Grant {quantity} {resource}", grant_resources)
 
 
 def validate_parameters(rule, parameters):
@@ -172,6 +190,8 @@ def validate_parameters(rule, parameters):
                 valid = valid and value <= c.POLITICS_MAX
         elif field == "province":
             valid = type(value) is int and value >= 0
+        elif field == "must_control":
+            valid = type(value) is bool
         else:
             valid = isinstance(value, str) and (field == "value" or bool(value.strip()))
             if field == "resource":
@@ -207,4 +227,6 @@ def describe_parameters(world, rule, parameters):
         fields["resource"] = fields["resource"].title()
     if "axis" in fields:
         fields["axis"] = fields["axis"].replace("_", " ").title()
+    if "must_control" in fields:
+        fields["must_control"] = "Must Control" if fields["must_control"] else "Any Owner"
     return rule.description.format(**fields)

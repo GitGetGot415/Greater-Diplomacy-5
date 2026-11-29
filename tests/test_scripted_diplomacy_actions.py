@@ -71,6 +71,38 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         self.assertEqual(country["research"]["agriculture"], 1)
         self.assertEqual(country["fired_scripted_events"], [0])
 
+    def test_date_and_reserve_requirements_gate_construction_and_resource_awards(self):
+        game = BackendState()
+        world = game.world
+        world.scenario_settings["use_scripted_events"] = True
+        tile = {"id": 1, "owner": "A", "cores": ["A"]}
+        world.map_data = {(0, 0): tile}
+        world.id_to_province = {1: tile}
+        world.time_manager.year, world.time_manager.month_index, world.time_manager.day = 1941, 8, 29
+        world.nation_data = {"A": {"materials": 8}}
+        country = world.nation_data["A"]
+        country["scripted_events"] = [{
+            "conditions": [
+                {"type": "Date", "rule_parameters": {"date": "1941-09-30", "operator": "=="}},
+                {"type": "Resource Reserve", "rule_parameters": {"resource": "materials", "amount": 8, "operator": ">="}},
+            ],
+            "actions": [
+                {"type": "Queue Construction", "rule_parameters": {"province": 1, "building": "Fixture Factory"}},
+                {"type": "Advance Construction", "rule_parameters": {"province": 1, "building": "Fixture Factory", "turns": 2}},
+                {"type": "Grant Resources", "rule_parameters": {"resource": "materials", "quantity": 3}},
+            ],
+            "fire_once": True, "trigger_type": "Both",
+        }]
+        with patch.object(queries, "get_building_library", return_value={"Fixture Factory": {"group": "industry"}}), \
+                patch.object(queries, "get_building_required_tech", return_value=("", 0)), \
+                patch.object(queries, "get_building_cost", return_value={"time": 4, "cost_materials": 10}):
+            process_scripted_events(game)
+            self.assertFalse(tile.get("building_queue"))
+            world.time_manager.process_time(1)
+            process_scripted_events(game)
+        self.assertEqual(tile["building_queue"][0]["turns_remaining"], 2)
+        self.assertEqual(country["materials"], 11)
+
     def test_guarantee_and_access_requests_are_queued_through_normal_diplomacy(self):
         self.game.world.nation_data["A"]["scripted_events"] = [
             event("Guarantee Independence", "B"),

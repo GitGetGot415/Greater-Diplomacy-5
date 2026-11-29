@@ -107,4 +107,6 @@ def field_choices(world, field):
         return [(resource.title(), resource) for resource in c.ECON_RESOURCE_KEYS]
     if field == "axis":
         return [(axis["id"].replace("_", " ").title(), axis["id"]) for axis in politics.AXES]
+    if field == "must_control":
+        return [("Must Control", True), ("Any Owner", False)]
     return sorted(scenario_rules.script_variable_names(world))
