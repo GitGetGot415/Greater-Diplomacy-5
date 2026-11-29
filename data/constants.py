@@ -346,36 +346,6 @@ AI_MODE_REENABLE_FALLBACK = get_starting_value("ai_defaults", "reenable_mode") #
 DEFAULT_AI_THREADS = get_starting_value("settings_config.json", "ai_threads")
 DEFAULT_AI_THREADS_LOCAL = get_starting_value("ai_defaults", "local_threads")
 
-# Wall-clock ceiling for one turn's LLM work, in seconds. Whatever hasn't come
-# back by then falls back. 0, the default, means no ceiling: every nation that
-# was going to be asked gets asked, however long that takes.
-#
-# The ceiling existed so a slow or unreachable provider cost a wait rather than
-# a hung turn -- but FORCE SKIP AI on the loading screen already does that, and
-# does it better, because a player watching the bar knows whether the wait is
-# worth it and a number chosen in advance does not. What the ceiling actually
-# did was cut the world's diplomacy off partway through every single turn, at a
-# point unrelated to anything happening in the game.
-#
-# What it costs, measured on the 1941 map at MAJOR with llama3 on one thread:
-# ~8s for the first director call of a turn (the world moved since the last
-# one, so the model re-reads it) and ~5s after while the prefix holds. Twelve
-# major powers plus their proposals is a two to three minute turn. Set this to
-# a number of seconds if you would rather have a short turn than a complete
-# one; nothing else in the game reads it.
-
-# How that budget is divided between the three phases that spend it, in the
-# order the turn runs them. Each takes this fraction of whatever is *left* when
-# it starts, so a phase that finishes early hands the rest forward and none of
-# them can leave the ones after it with nothing.
-#
-# Three phases used to ask for the budget separately, each measuring it from its
-# own start, so a setting that says 45 seconds bought 135 and the first phase in
-# the turn could spend a third of the model's time without the other two ever
-# knowing. Letters get the smallest share because they are the most expendable:
-# a letter that misses this turn waits unread for the next, while every nation
-# deciding and every proposal on the map waiting for an answer cannot.
-
 TARGET_FPS = get_starting_value("settings_config.json", "target_fps")
 
 # ==========================================

@@ -49,171 +49,6 @@ class VoiceRuleStatedTests(unittest.TestCase):
         self.assertIn(ai_prompts.VOICE_RULE, system)
 
 
-class ThirdPersonDetectionTests(unittest.TestCase):
-
-    NATIONS = {"Switzerland": {"name": "Swiss Confederation", "adjective": "Swiss"}}
-
-    def reads_wrong(self, message, nation="Switzerland"):
-        return ai_prompts.reads_as_third_person(message, nation, self.NATIONS)
-
-    def test_the_reported_failure_is_caught(self):
-        self.assertTrue(self.reads_wrong("Switzerland accepts your offer."))
-
-    def test_the_long_form_name_is_caught(self):
-        self.assertTrue(self.reads_wrong("Swiss Confederation rejects these terms."))
-
-    def test_the_adjective_is_caught(self):
-        self.assertTrue(self.reads_wrong("Swiss forces will not cross that border."))
-
-    def test_a_quoted_opening_is_still_caught(self):
-        self.assertTrue(self.reads_wrong('"Switzerland declines."'))
-
-    def test_first_person_passes(self):
-        self.assertFalse(self.reads_wrong("We accept your generous offer."))
-
-    def test_naming_yourself_mid_sentence_is_ordinary_prose(self):
-        self.assertFalse(self.reads_wrong("Our claim on Switzerland's borders stands."))
-
-    def test_addressing_someone_then_speaking_is_fine(self):
-        self.assertFalse(self.reads_wrong("Switzerland! We will not yield."))
-
-    def test_a_possessive_opening_is_fine(self):
-        self.assertFalse(self.reads_wrong("Switzerland's terms are these: we withdraw."))
-
-    def test_naming_a_different_country_is_fine(self):
-        self.assertFalse(self.reads_wrong("Austria has overreached, and we will answer."))
-
-    def test_a_prefix_of_the_name_is_not_the_name(self):
-        self.assertFalse(self.reads_wrong("Swit is not a country and we know it."))
-
-    def test_nothing_at_all_is_not_third_person(self):
-        self.assertFalse(self.reads_wrong(""))
-        self.assertFalse(ai_prompts.reads_as_third_person("Anything.", ""))
-
-    def test_it_works_without_a_nation_data_block(self):
-        self.assertTrue(ai_prompts.reads_as_third_person("Switzerland accepts.", "Switzerland"))
-
-    def test_we_followed_by_its_own_name_is_caught(self):
-        """"We, the German Reich, have long considered Luxembourg ours"."""
-        self.assertTrue(self.reads_wrong("We, Switzerland, will not yield."))
-        self.assertTrue(self.reads_wrong("We, the government of Switzerland, have decided."))
-        self.assertTrue(self.reads_wrong("We, the Swiss Confederation, decline."))
-        self.assertTrue(self.reads_wrong("We, the Swiss people, decline."))
-        self.assertFalse(self.reads_wrong("We, too, decline."))
-
-
-class RecipientNamedTests(unittest.TestCase):
-    """A message to a country calls it "you"."""
-
-    NATIONS = {"France": {"name": "France"}, "Ireland": {"name": "Ireland"},
-               "Northern Ireland": {"name": "Northern Ireland"},
-               "German Reich": {"name": "German Reich"}}
-
-    def names(self, message, recipient):
-        return ai_prompts.names_recipient(message, recipient, self.NATIONS)
-
-    def test_the_reported_failures_are_caught(self):
-        self.assertTrue(self.names("We request access to counter the German Reich's "
-                                   "aggressive expansion.", "German Reich"))
-        self.assertTrue(self.names("We request military access through France to let our "
-                                   "troops cross their territory.", "France"))
-
-    def test_speaking_to_the_recipient_passes(self):
-        self.assertFalse(self.names("We request passage through your territory.", "France"))
-
-    def test_an_opening_address_is_fine(self):
-        self.assertFalse(self.names("France, we ask for passage.", "France"))
-        self.assertFalse(self.names("France! Hear us.", "France"))
-        self.assertTrue(self.names("France will surely agree.", "France"))
-
-    def test_another_country_is_fine(self):
-        self.assertFalse(self.names("Our troops must reach the German Reich.", "France"))
-
-    def test_a_longer_name_containing_it_is_not_it(self):
-        self.assertFalse(self.names("We watch Northern Ireland closely.", "Ireland"))
-        self.assertTrue(self.names("We watch Ireland closely.", "Ireland"))
-
-    def test_its_adjective_and_lower_case_words_are_fine(self):
-        self.assertFalse(self.names("We admire French resolve.", "France"))
-        self.assertFalse(ai_prompts.names_recipient("We will carve the turkey.", "Turkey"))
-
-    def test_no_recipient_checks_nothing(self):
-        self.assertFalse(self.names("France will surely agree.", None))
-
-    def test_a_treaty_the_game_does_not_have_is_caught(self):
-        """The Soviet Union proposed Turkey a non-aggression pact."""
-        for text in ("We propose a non-aggression pact.", "We propose a nonaggression treaty.",
-                     "We seek a mutual defense agreement.", "A defence pact would serve us.",
-                     "We offer a neutrality pact."):
-            with self.subTest(text=text):
-                self.assertTrue(ai_prompts.invents_agreement(text))
-                self.assertTrue(ai_prompts.unusable_message(text, "Italy", self.NATIONS))
-        self.assertFalse(ai_prompts.invents_agreement("We will defend our borders."))
-
-    def test_peace_between_countries_not_at_war_is_caught(self):
-        """Italy offered peace to Vichy France, its own faction ally."""
-        data = {"Italy": {"at_war_with": ["Egypt"]}, "Vichy France": {"at_war_with": []},
-                "Egypt": {"at_war_with": ["Italy"]}}
-        for text in ("We would be willing to make peace with you if you join the Axis.",
-                     "We propose a ceasefire and negotiations.",
-                     "We will not cease fire.", "Let us discuss a separate peace."):
-            with self.subTest(text=text):
-                self.assertTrue(ai_prompts.talks_peace_without_war(text, "Italy",
-                                                                   "Vichy France", data))
-        self.assertFalse(ai_prompts.talks_peace_without_war(
-            "We propose a ceasefire.", "Italy", "Egypt", data))
-        self.assertFalse(ai_prompts.talks_peace_without_war(
-            "We value our peaceful relations.", "Italy", "Vichy France", data))
-        self.assertFalse(ai_prompts.talks_peace_without_war(
-            "We propose a ceasefire.", "Italy", None, data))
-
-    def test_a_long_copied_sentence_is_caught(self):
-        shown = ["We will not be swayed by your empty words. We will not join your faction."]
-        self.assertTrue(ai_prompts.repeats_shown(
-            "Know this: we will not be swayed by your empty words!", shown))
-        self.assertFalse(ai_prompts.repeats_shown("We will not join.", shown))
-
-    def test_unusable_message_applies_it_only_with_a_recipient(self):
-        message = "We hope France agrees."
-        self.assertFalse(ai_prompts.unusable_message(message, "Italy", self.NATIONS))
-        self.assertTrue(ai_prompts.unusable_message(message, "Italy", self.NATIONS,
-                                                    recipient="France"))
-
-
-class ReplyCopyTests(unittest.TestCase):
-    """The German Reich refused Spain with Spain's own refusal, word for word."""
-
-    REFUSAL = ("We will not be swayed by your empty words. "
-               "We will not join your faction, and we will not cease fire.")
-
-    def setUp(self):
-        from map_logic.ai import ai_evaluation
-        self.ai_evaluation = ai_evaluation
-        self.data = {
-            "German Reich": {"at_war_with": [], "inbox": [
-                {"sender": "Spain", "content": self.REFUSAL, "date": "30 August, 1941 AD"}]},
-            "Spain": {"at_war_with": [], "inbox": []},
-        }
-
-    def reply(self, text, answered=""):
-        return self.ai_evaluation._model_reply(
-            {"message": text}, "OLLAMA", lambda: "No. Our answer is no.", "German Reich",
-            self.data, accepted=False, recipient="Spain", answered=answered)["message"]
-
-    def test_a_reply_that_copies_the_thread_takes_the_canned_line(self):
-        self.assertEqual(self.reply("We will not be swayed by your empty words. Leave."),
-                         "No. Our answer is no.")
-
-    def test_a_reply_that_copies_the_message_it_answers_takes_the_canned_line(self):
-        self.assertEqual(self.reply("We respect that you seek the strength of our pact.",
-                                    answered="We respect that you seek the strength of our pact."),
-                         "No. Our answer is no.")
-
-    def test_a_reply_in_its_own_words_is_kept(self):
-        self.assertEqual(self.reply("Your request comes too late. The answer is no."),
-                         "Your request comes too late. The answer is no.")
-
-
 class ReplyActionTests(unittest.TestCase):
     def test_no_move_comes_first_and_is_called_normal(self):
         """Spain and the Reich each pressed for war on the other in refusing a
@@ -224,34 +59,11 @@ class ReplyActionTests(unittest.TestCase):
         self.assertNotIn("You MUST specify the target country", rules)
 
 
-class DirectorMessageFilterTests(unittest.TestCase):
-    """A dropped line costs one piece of flavour; a kept one reads as a bug."""
-
-    NATIONS = {"Switzerland": {"name": "Switzerland", "adjective": "Swiss"}}
-
-    def test_a_third_person_line_is_dropped(self):
-        reply = {"messages": {"0": "Switzerland proposes a truce."}}
-        self.assertEqual(ai_director.messages_from(reply, "Switzerland", self.NATIONS), {})
-
-    def test_a_first_person_line_is_kept(self):
-        reply = {"messages": {"0": "We propose a truce."}}
-        self.assertEqual(ai_director.messages_from(reply, "Switzerland", self.NATIONS),
-                         {"0": "We propose a truce."})
-
-    def test_one_bad_line_does_not_take_the_good_ones_with_it(self):
-        reply = {"messages": {"0": "Switzerland proposes a truce.", "1": "We stand ready."}}
-        kept = ai_director.messages_from(reply, "Switzerland", self.NATIONS)
-        self.assertEqual(kept, {"1": "We stand ready."})
-
-    def test_without_a_nation_nothing_is_filtered(self):
-        """parse() is called with no nation from older paths; they must not break."""
-        reply = {"messages": {"0": "Switzerland proposes a truce."}}
-        self.assertEqual(ai_director.messages_from(reply), {"0": "Switzerland proposes a truce."})
-
-    def test_parse_passes_the_nation_through(self):
-        reply = {"picks": [], "messages": {"0": "Switzerland proposes a truce."}}
-        _chosen, messages = ai_director.parse(reply, [], 3, "Switzerland", self.NATIONS)
-        self.assertEqual(messages, {})
+class DirectorMessageTests(unittest.TestCase):
+    def test_director_preserves_text_and_ignores_blank_or_nontext_fields(self):
+        text = "Switzerland proposes a truce."
+        reply = {"messages": {"0": text, "1": " ", "2": 42}}
+        self.assertEqual(ai_director.messages_from(reply), {"0": text})
 
 
 class ShouldConsultTests(unittest.TestCase):
@@ -321,9 +133,9 @@ class ProactiveWordingTests(unittest.TestCase):
     def test_an_empty_reply_falls_back_to_the_canned_line(self):
         self.assertIn(self.retaliate("")[0], ai_prompts.lines_for("PROACTIVE_CEASEFIRE"))
 
-    def test_a_third_person_reply_falls_back_too(self):
-        self.assertIn(self.retaliate("Switzerland offers a ceasefire.")[0],
-                      ai_prompts.lines_for("PROACTIVE_CEASEFIRE"))
+    def test_a_third_person_reply_keeps_its_words(self):
+        self.assertEqual(self.retaliate("Switzerland offers a ceasefire.")[0],
+                         "Switzerland offers a ceasefire.")
 
     def test_a_call_to_arms_carries_its_own_words_as_well(self):
         # Switzerland and Austria are fighting *each other* in this fixture, and

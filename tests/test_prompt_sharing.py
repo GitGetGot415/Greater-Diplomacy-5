@@ -381,12 +381,6 @@ class CustomBehaviorTests(unittest.TestCase):
                         self.assertIn("first person plural", system)
         self.assertNotIn(self.guidance, ai_evaluation.get_world_context(self.data, NATIONS, "Beta", "Alpha"))
 
-    def test_custom_voice_passes_style_check_and_preserves_game_fact_checks(self):
-        text = "Alpha is delighted to hear from you."
-        self.assertTrue(ai_prompts.unusable_message(text, "Alpha", nation_data()))
-        self.assertFalse(ai_prompts.unusable_message(text, "Alpha", self.data))
-        self.assertTrue(ai_prompts.unusable_message("Let's make peace with Delta.", "Alpha", self.data, recipient="Delta"))
-
     def test_custom_guidance_reaches_every_reply_and_cannot_change_a_fixed_verdict(self):
         rejection = ai_evaluation.Verdict(False, 1.0, "Terms are unavailable.")
         with (patch.object(ai_handler, "_aborted", return_value=False),

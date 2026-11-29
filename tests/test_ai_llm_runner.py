@@ -366,25 +366,5 @@ class DeadlineTests(unittest.TestCase):
         self.assertEqual(rec.fallbacks, ["a"])
 
 
-class TurnDeadlineTests(unittest.TestCase):
-    def test_a_zero_budget_means_unlimited(self):
-        from data import queries
-        original = queries.get_ai_turn_budget_seconds
-        try:
-            queries.get_ai_turn_budget_seconds = lambda: 0
-            self.assertIsNone(ai_llm_runner.turn_deadline())
-        finally:
-            queries.get_ai_turn_budget_seconds = original
-
-    def test_a_budget_becomes_a_stamp_in_the_future(self):
-        from data import queries
-        original = queries.get_ai_turn_budget_seconds
-        try:
-            queries.get_ai_turn_budget_seconds = lambda: 45
-            self.assertGreater(ai_llm_runner.turn_deadline(), time.monotonic())
-        finally:
-            queries.get_ai_turn_budget_seconds = original
-
-
 if __name__ == "__main__":
     unittest.main()

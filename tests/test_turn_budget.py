@@ -1,23 +1,4 @@
-"""One turn, one budget, and nobody allowed to spend it on nothing.
-
-Measured against saves/i dont think this is working HERE, a turn at MAJOR with
-a local llama3 spent 136 seconds and produced two directed nations out of ten.
-Three separate faults, each invisible on its own:
-
-  * `ai_turn_budget_seconds` was read once per phase, from that phase's own
-    start, so a setting reading 45 bought 45 three times over.
-  * A phase of several sequential requests inside one batch job could not
-    give up between them, so a job that could not finish spent the entire
-    first 45 seconds and was then discarded whole, unserved. Every turn.
-  * Giving up did not stop the request already in flight. future.cancel()
-    refuses to start a job; it does nothing to a worker blocked reading a reply.
-    Each phase's abandoned request went on streaming into the *next* phase's
-    budget -- 17 to 19 seconds of it -- and its answer was thrown away on
-    arrival because a fallback had already been recorded in its place.
-
-None of the three shows up as an error, a hang, or a failing assertion
-anywhere. They show up as the game quietly directing one nation and moving on.
-"""
+"""Tests for model batches, manual cancellation, and turn coordination."""
 
 import time
 import unittest
@@ -33,88 +14,6 @@ class Patcher(unittest.TestCase):
         original = getattr(module, name)
         setattr(module, name, value)
         self.addCleanup(lambda: setattr(module, name, original))
-
-    def budget(self, seconds):
-        from data import queries
-        self.patch(queries, "get_ai_turn_budget_seconds", lambda: seconds)
-
-
-class SharedBudgetTests(Patcher):
-    """The setting says `turn`. It has to mean a turn."""
-
-    def setUp(self):
-        self.budget(30)
-        self.screen = StubMapScreen(["A", "B"])
-
-    def phases(self, screen):
-        """The three shares in the order prepare_turn spends them."""
-        return [
-            ai_llm_runner.turn_deadline(screen, c.AI_BUDGET_SHARE_LETTERS),
-            ai_llm_runner.turn_deadline(screen, c.AI_BUDGET_SHARE_DIRECTOR),
-            ai_llm_runner.turn_deadline(screen, c.AI_BUDGET_SHARE_RESPONSES),
-        ]
-
-    def test_no_phase_may_run_past_the_end_of_the_turn(self):
-        ai_llm_runner.begin_turn(self.screen)
-        end = self.screen.llm_deadline
-        for i, deadline in enumerate(self.phases(self.screen)):
-            self.assertLessEqual(deadline, end + 0.01,
-                                 f"phase {i} was allowed past the turn's own deadline")
-
-    def test_the_phases_together_cannot_outspend_the_turn(self):
-        """The fault as it actually appeared: three phases each measuring the
-        budget from their own start, so 45 seconds bought 135."""
-        ai_llm_runner.begin_turn(self.screen)
-        start = time.monotonic()
-        self.assertLessEqual(max(self.phases(self.screen)) - start, 30 + 0.01)
-
-    def test_the_first_phase_cannot_take_the_whole_turn(self):
-        """The first phase once spent all 45 seconds serving nobody, before
-        the nations a player actually reads had been asked anything."""
-        ai_llm_runner.begin_turn(self.screen)
-        letters = ai_llm_runner.turn_deadline(self.screen, c.AI_BUDGET_SHARE_LETTERS)
-        self.assertLess(letters - time.monotonic(), 30 * 0.9)
-
-    def test_a_phase_that_finishes_early_hands_the_rest_forward(self):
-        ai_llm_runner.begin_turn(self.screen)
-        spent_nothing = ai_llm_runner.turn_deadline(self.screen, c.AI_BUDGET_SHARE_DIRECTOR)
-
-        ai_llm_runner.begin_turn(self.screen)
-        self.screen.llm_deadline -= 20      # as if an earlier phase had used 20s
-        spent_plenty = ai_llm_runner.turn_deadline(self.screen, c.AI_BUDGET_SHARE_DIRECTOR)
-
-        self.assertGreater(spent_nothing, spent_plenty,
-                           "the share is not taken against what is left")
-
-    def test_a_turn_already_over_gives_a_deadline_that_has_passed(self):
-        """Not None, which would mean "no limit" and let a phase run unbounded
-        precisely when there is no time for it."""
-        ai_llm_runner.begin_turn(self.screen)
-        self.screen.llm_deadline = time.monotonic() - 5
-        deadline = ai_llm_runner.turn_deadline(self.screen, c.AI_BUDGET_SHARE_DIRECTOR)
-        self.assertIsNotNone(deadline)
-        self.assertLessEqual(deadline, time.monotonic())
-
-    def test_a_budget_of_zero_still_means_no_limit(self):
-        self.budget(0)
-        ai_llm_runner.begin_turn(self.screen)
-        self.assertIsNone(self.screen.llm_deadline)
-        self.assertIsNone(ai_llm_runner.turn_deadline(self.screen, 0.5))
-
-    def test_a_caller_outside_a_turn_gets_the_whole_budget(self):
-        """turn_deadline is reachable without begin_turn -- from a test, or any
-        caller that is not a turn -- and must behave as it always did there."""
-        left = ai_llm_runner.turn_deadline(None) - time.monotonic()
-        self.assertAlmostEqual(left, 30, delta=0.5)
-
-    def test_the_turn_budget_is_opened_where_the_turn_starts(self):
-        """prepare_turn has to be the thing that starts the clock; a phase
-        opening it would reset it for the phases after it."""
-        import inspect
-        from map_logic.system32 import turn_processor
-        source = inspect.getsource(turn_processor.prepare_turn)
-        self.assertIn("begin_turn", source)
-
 
 class FakeClock:
     """A clock the test advances by hand.
@@ -132,24 +31,7 @@ class FakeClock:
 
 
 class NoLimitTests(Patcher):
-    """0 means the turn takes as long as the world needs, and FORCE SKIP AI is
-    what ends it early.
-
-    A ceiling chosen in advance cannot know whether a given turn's wait is
-    worth it; the player watching the loading bar can. So every mechanism that
-    exists to stop work short has to stand down completely at 0, or "no limit"
-    quietly becomes "no limit except this one".
-    """
-
-    def setUp(self):
-        self.budget(0)
-        self.screen = StubMapScreen(["A", "B"])
-        ai_llm_runner.begin_turn(self.screen)
-
-    def test_no_phase_gets_a_deadline(self):
-        for share in (c.AI_BUDGET_SHARE_LETTERS, c.AI_BUDGET_SHARE_DIRECTOR,
-                      c.AI_BUDGET_SHARE_RESPONSES):
-            self.assertIsNone(ai_llm_runner.turn_deadline(self.screen, share))
+    """Game batches wait for answers and can be stopped by Force Skip."""
 
     def test_nothing_is_declined_as_unaffordable(self):
         """The guard that hands a too-small share to the next phase has no
@@ -288,12 +170,10 @@ class ThreadsPanelTests(Patcher):
         self.assertFalse(screen.llm_threads_open)
 
 
-class LetterClockTests(Patcher):
-    """The letter sitting takes the letter share, and asks nothing once it ends."""
+class LetterSchedulingTests(Patcher):
+    """Writers sit once per turn."""
 
     def setUp(self):
-        self.DEADLINE = time.monotonic() + 10.0
-
         for module in (ai_settings, ai_handler):
             self.patch(module, "get_ai_mode", lambda: "CLAUDE")
             self.patch(module, "get_ai_immersion_level", lambda: "ABSOLUTE")
@@ -301,13 +181,6 @@ class LetterClockTests(Patcher):
         self.game = StubMapScreen(["A", "B", "C"], human_players=[])
         self.game.session.force_skip_llm = False
         self.calls = []
-        # No measured call time, so no pass is declined as unaffordable.
-        self.patch(ai_handler, "_CALL_SECONDS", [0.0])
-
-        self.clock = FakeClock(self.DEADLINE - 10.0)
-        self.patch(ai_llm_runner, "time", self.clock)
-        self.patch(ai_llm_runner, "turn_deadline",
-                   lambda screen=None, share=1.0: self.DEADLINE)
 
     def stub_provider(self):
         """A writes to B and everyone else writes to A."""
@@ -318,27 +191,12 @@ class LetterClockTests(Patcher):
                     "opinions": {}, "notebook": "notes"}
         self.patch(ai_handler, "_run_provider", fake)
 
-    def test_letters_out_of_time_ask_nothing(self):
-        self.stub_provider()
-        self.clock.now = self.DEADLINE + 1
-        ai_letters.process_letters(self.game)
-        self.assertEqual(self.calls, [])
-
     def test_each_writer_sits_once_a_turn(self):
         """Letters written this turn are not read this turn, so nobody sits twice."""
         self.stub_provider()
         ai_letters.process_letters(self.game)
         self.assertEqual(len(self.calls), 3)
         self.assertEqual((self.game.session.progress["letters"].completed, self.game.session.progress["letters"].total), (3, 3))
-
-    def test_letters_ask_for_their_own_share_and_not_the_turn(self):
-        asked = []
-        self.patch(ai_llm_runner, "turn_deadline",
-                   lambda screen=None, share=1.0: asked.append(share) or self.DEADLINE)
-        self.stub_provider()
-        ai_letters.process_letters(self.game)
-        self.assertEqual(asked, [c.AI_BUDGET_SHARE_LETTERS])
-
 
 class HangUpTests(Patcher):
     """Giving up has to end the request, not just stop waiting for it."""
@@ -630,8 +488,6 @@ class DiplomaticReplyRepairTests(Patcher):
             self.patch(module, "get_ai_mode", lambda: "OLLAMA")
             self.patch(module, "get_ai_immersion_level", lambda: "ABSOLUTE")
         self.patch(ai_handler, "_aborted", lambda _turn=None: False)
-        deadline = object()
-        self.patch(ai_llm_runner, "turn_deadline", lambda *args: deadline)
         calls = []
         deadlines = []
         responses = iter((response, repair_response))
@@ -641,7 +497,7 @@ class DiplomaticReplyRepairTests(Patcher):
             return next(responses)
 
         def batch(jobs, call, on_result, on_fallback, **kwargs):
-            deadlines.append(kwargs["deadline"])
+            deadlines.append(kwargs.get("deadline"))
             if len(deadlines) == 2 and missed_reason:
                 for job in jobs:
                     on_fallback(job)
@@ -658,29 +514,29 @@ class DiplomaticReplyRepairTests(Patcher):
         task = {"sender": "A", "target": "B", "action": "CUSTOM_MSG", "content": self.copied_text}
         replies = diplomacy_processor._execute_ai_tasks(game, [task], ["A", "B"])
         reply = replies["A", "B", "CUSTOM_MSG"]
-        self.assertTrue(all(value is deadline for value in deadlines))
+        self.assertTrue(all(value is None for value in deadlines))
         return game, replies, reply, calls
 
-    def test_repair_replaces_only_text_and_uses_the_same_deadline(self):
-        first = {"message": self.copied_text, "opinion_change": 1}
+    def test_repair_replaces_only_text(self):
+        first = {"message": " ", "opinion_change": 1}
         _, _, reply, calls = self.execute_reply(first, {"message": "We shall send an envoy.", "opinion_change": -1})
         self.assertEqual(len(calls), 2)
-        self.assertIn("copied", calls[1][0])
+        self.assertIn("no usable message text", calls[1][0])
         self.assertEqual(set(calls[1][1]["properties"]), {"message"})
         self.assertEqual(reply["message"], "We shall send an envoy.")
         self.assertEqual(reply["opinion_change"], 1)
         self.assertTrue(reply["llm"])
         self.assertNotIn("llm_diagnostic", reply)
 
-    def test_expired_repair_keeps_reason_on_the_saved_message(self):
+    def test_skipped_repair_keeps_reason_on_the_saved_message(self):
         from data import queries
         from map_logic.diplomacy import diplomacy_messages, diplomacy_processor
         from map_logic.system32.time_handler import TimeHandler
 
-        game, replies, reply, calls = self.execute_reply({"message": self.copied_text}, missed_reason="budget")
+        game, replies, reply, calls = self.execute_reply({"message": " "}, missed_reason="skipped")
         self.assertEqual(len(calls), 1)
-        self.assertIn("copied", reply["llm_diagnostic"])
-        self.assertIn("time limit", reply["llm_diagnostic"])
+        self.assertIn("no usable message text", reply["llm_diagnostic"])
+        self.assertIn("skipped", reply["llm_diagnostic"])
         game.world.time_manager = TimeHandler()
         diplomacy_processor._resolve_ai_message_reply(game, replies, ["A", "B"], [], "A", "B")
         saved = queries.build_save_dict(game, include_provinces=False)["nation_data"]["A"]
@@ -695,8 +551,16 @@ class DiplomaticReplyRepairTests(Patcher):
         self.assertIn("timed out", reply["llm_diagnostic"])
         self.assertNotIn("Private provider output", str(reply))
 
-    def test_second_rejection_uses_fallback_without_another_call(self):
-        first = {"message": self.copied_text}
+    def test_ohio_style_quotation_is_delivered_verbatim_without_rewrite(self):
+        text = 'Only in Ohio! "' + self.copied_text + '" Only in Ohio!'
+        _, _, reply, calls = self.execute_reply({"message": text})
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(reply["message"], text)
+        self.assertTrue(reply["llm"])
+        self.assertNotIn("llm_diagnostic", reply)
+
+    def test_second_empty_reply_uses_fallback_without_another_call(self):
+        first = {"message": " "}
         _, _, reply, calls = self.execute_reply(first, first)
         self.assertEqual(len(calls), 2)
         self.assertFalse(reply["llm"])

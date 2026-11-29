@@ -24,7 +24,6 @@ from data.state_access import world_for, session_for
 import json
 
 import data.constants as c
-from map_logic.ai import ai_tuning
 from data import queries
 from data.platform import IS_WEB
 from map_logic.ai import (ai_evaluation, ai_handler, ai_llm_runner, ai_personality,
@@ -126,7 +125,7 @@ def correspondents(nation_data, nation, alive, limit=None):
 
     Read from the inbox, which keeps a sent copy of everything, so a country
     counts whether it wrote or was written to. A player who writes to an AI
-    counts too. `limit` defaults to AI_CORRESPONDENTS_MAX.
+    counts too.
     """
     found = []
     for msg in (nation_data.get(nation) or {}).get("inbox") or []:

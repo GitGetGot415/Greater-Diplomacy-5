@@ -30,7 +30,6 @@ class LetterTestCase(unittest.TestCase):
 
         self.set_mode("CLAUDE", "ABSOLUTE")
         # No turn budget, whatever the local settings file says.
-        self.patch(ai_llm_runner, "turn_deadline", lambda context=None, share=1.0: None)
         self.game = StubMapScreen(["A", "B", "C"], human_players=[])
         self.game.session.force_skip_llm = False
         self.prompts = []
@@ -149,7 +148,7 @@ class DeliveryTests(LetterTestCase):
         self.run_letters()
         letters = schemas["B"]["properties"]["letters"]
         self.assertEqual(letters["items"]["properties"]["to"]["enum"], ["A", "C"])
-        self.assertEqual(letters["maxItems"], ai_tuning.AI_LETTERS_PER_CALL)
+        self.assertNotIn("maxItems", letters)
         self.assertEqual(schemas["B"]["properties"]["opinions"]["required"], ["A"])
 
     def test_the_schema_allows_no_letter_when_nobody_reads(self):
@@ -219,6 +218,12 @@ class PlayerMessageTests(LetterTestCase):
         self.assertNotIn("B", [writer for writer, _ in self.prompts])
         self.assertEqual([(t["sender"], t["target"]) for t in self.custom_tasks()], [("P", "B")])
 
+    def test_an_empty_letter_sitting_leaves_the_reply_to_the_response_phase(self):
+        self.await_answer("P", "B", "Will you stand with us?")
+        self.stub({"B": {"letters": []}})
+        self.run_letters()
+        self.assertEqual([(t["sender"], t["target"]) for t in self.custom_tasks()], [("P", "B")])
+
     def test_a_player_can_receive_letters(self):
         game = StubMapScreen(["A", "B"], human_players=["A"])
         game.session.force_skip_llm = False
@@ -240,7 +245,7 @@ class ValidationTests(LetterTestCase):
         for nation in ("A", "B", "C"):
             self.assertEqual(self.letters_to(nation), [])
 
-    def test_one_letter_per_country_and_a_cap_per_sitting(self):
+    def test_all_letters_are_delivered_including_multiple_to_the_same_country(self):
         self.game = StubMapScreen(["A", "B", "C", "D", "E"], human_players=[])
         self.game.session.force_skip_llm = False
         self.stub({"A": {"letters": [{"to": "B", "text": "One."}, {"to": "B", "text": "Two."},
@@ -248,8 +253,8 @@ class ValidationTests(LetterTestCase):
                                      {"to": "E", "text": "Five."}]}})
         self.run_letters()
         sent = [m for m in self.game.world.nation_data["A"]["inbox"] if m["sender"].startswith("To: ")]
-        self.assertEqual(len(sent), ai_tuning.AI_LETTERS_PER_CALL)
-        self.assertEqual([m["content"] for m in self.letters_to("B")], ["One."])
+        self.assertEqual(len(sent), 5)
+        self.assertCountEqual([m["content"] for m in self.letters_to("B")], ["One.", "Two."])
 
     def test_a_display_name_finds_its_country(self):
         self.game.world.nation_data["B"]["name"] = "Republic of B"
@@ -257,27 +262,18 @@ class ValidationTests(LetterTestCase):
         self.run_letters()
         self.assertEqual([m["content"] for m in self.letters_to("B")], ["Greetings."])
 
-    def test_a_letter_in_the_third_person_is_dropped(self):
+    def test_a_letter_in_the_third_person_is_delivered(self):
         self.stub({"A": {"letters": [{"to": "B", "text": "A wishes you well."}]}})
         self.run_letters()
-        self.assertEqual(self.letters_to("B"), [])
+        self.assertEqual([m["content"] for m in self.letters_to("B")], ["A wishes you well."])
 
-    def test_a_letter_with_placeholder_text_is_dropped(self):
-        self.stub({"A": {"letters": [{"to": "B", "text": "We will send you [insert resource]."},
-                                     {"to": "C", "text": "We will send you coal."}]}})
+    def test_a_letter_can_quote_the_other_country(self):
+        previous = "Our country expects a clear answer to the question."
+        self.write("B", "A", previous)
+        text = f'You wrote "{previous}" Here is our answer.'
+        self.stub({"A": {"letters": [{"to": "B", "text": text}]}})
         self.run_letters()
-        self.assertEqual(self.letters_to("B"), [])
-        self.assertEqual([m["content"] for m in self.letters_to("C")], ["We will send you coal."])
-
-    def test_a_letter_that_repeats_a_letter_it_read_is_dropped(self):
-        """The Soviet Union answered the Reich with the Reich's own sentence."""
-        self.write("B", "A", "We are concerned about your growing military presence along our border.")
-        self.stub({"A": {"letters": [
-            {"to": "B", "text": "Indeed, we are concerned about your growing military presence along our border."},
-            {"to": "C", "text": "We will send you coal."}]}})
-        self.run_letters()
-        self.assertEqual(self.letters_to("B"), [])
-        self.assertEqual([m["content"] for m in self.letters_to("C")], ["We will send you coal."])
+        self.assertEqual([m["content"] for m in self.letters_to("B")], [text])
 
     def test_a_reader_named_with_its_label_is_still_found(self):
         self.game.set_war("A", "B")
@@ -285,10 +281,11 @@ class ValidationTests(LetterTestCase):
         self.run_letters()
         self.assertEqual([m["content"] for m in self.letters_to("B")], ["Surrender."])
 
-    def test_a_letter_is_cut_to_its_length(self):
-        self.stub({"A": {"letters": [{"to": "B", "text": "w" * (ai_tuning.AI_LETTER_LENGTH + 50)}]}})
+    def test_a_long_letter_is_delivered_in_full(self):
+        text = "w" * 2400
+        self.stub({"A": {"letters": [{"to": "B", "text": text}]}})
         self.run_letters()
-        self.assertEqual(len(self.letters_to("B")[0]["content"]), ai_tuning.AI_LETTER_LENGTH)
+        self.assertEqual(self.letters_to("B")[0]["content"], text)
 
 
 class OpinionTests(LetterTestCase):
@@ -321,10 +318,11 @@ class OpinionTests(LetterTestCase):
 
 
 class NotebookTests(LetterTestCase):
-    def test_the_notebook_is_kept_and_cut_to_length(self):
-        self.stub({"A": {"letters": [], "notebook": "n" * (ai_tuning.AI_NOTEBOOK_LENGTH + 10)}})
+    def test_a_long_notebook_is_kept_in_full(self):
+        text = "n" * 3000
+        self.stub({"A": {"letters": [], "notebook": text}})
         self.run_letters()
-        self.assertEqual(len(ai_letters.notebook(self.game.world.nation_data, "A")), ai_tuning.AI_NOTEBOOK_LENGTH)
+        self.assertEqual(ai_letters.notebook(self.game.world.nation_data, "A"), text)
 
     def test_a_reply_without_a_notebook_keeps_the_old_one(self):
         self.game.world.nation_data["A"][ai_letters.NOTEBOOK] = "Trust nobody."
@@ -343,10 +341,9 @@ class NotebookTests(LetterTestCase):
         self.assertIn("B (at war with you)", readers)
         self.assertIn("From B (at war with you)", prompt)
 
-    def test_the_instructions_set_conduct_and_forbid_signatures(self):
+    def test_the_instructions_give_conduct_guidance(self):
         from map_logic.ai import ai_prompts
         self.assertIn(ai_prompts.CONDUCT_RULE, ai_letters.SYSTEM_PROMPT)
-        self.assertIn("close with a signature", ai_letters.SYSTEM_PROMPT)
 
     def test_the_writer_is_told_its_geography(self):
         self.stub({})
@@ -420,12 +417,20 @@ class PhaseTests(LetterTestCase):
         sat = len({writer for writer, _ in self.prompts})
         self.assertEqual((self.game.session.progress["letters"].completed, self.game.session.progress["letters"].total), (sat, sat))
 
+    def test_all_eligible_countries_can_write_in_the_same_turn(self):
+        writers = [f"Country {index}" for index in range(9)]
+        self.game = StubMapScreen(writers, human_players=[])
+        self.game.session.force_skip_llm = False
+        self.stub({})
+        self.run_letters()
+        self.assertCountEqual([writer for writer, _ in self.prompts], writers)
+
     def test_unread_letters_come_first_then_whoever_waited_longest(self):
         nd = self.game.world.nation_data
         nd["A"][ai_letters.LAST_SAT] = 5
         nd["B"][ai_letters.LAST_SAT] = 2
         self.write("A", "C", "Hello.")
-        self.assertEqual(ai_letters.first_sitting(nd, ["A", "B", "C"], limit=1), ["C", "B"])
+        self.assertEqual(ai_letters.first_sitting(nd, ["A", "B", "C"]), ["C", "B", "A"])
 
     def test_the_instructions_name_no_country(self):
         """The system half follows the shared world context for every writer."""
@@ -556,12 +561,13 @@ class InitiativeTests(LetterTestCase):
         self.assertTrue(ac.mirrors_waiting_proposal(data, "A", "B", "CREATE_FACTION"))
         self.assertFalse(ac.mirrors_waiting_proposal(data, "A", "B", "TRADE"))
 
-    def test_a_letter_of_peace_to_a_country_not_at_war_is_not_sent(self):
+    def test_peace_wording_can_be_delivered_without_executing_an_agreement(self):
         letters, _opinions, _notebook = ai_letters.parse_reply(
             {"letters": [{"to": "B", "text": "We would make peace with you if you join us."},
                          {"to": "C", "text": "We trust you will stand with us."}]},
             "A", ["A", "B", "C"], [], self.game.world.nation_data)
-        self.assertEqual(letters, [("C", "We trust you will stand with us.")])
+        self.assertEqual(letters, [("B", "We would make peace with you if you join us."),
+                                   ("C", "We trust you will stand with us.")])
 
     def test_a_proposal_still_being_drafted_gives_no_warning(self):
         """Only a delivered proposal counts: a draft has not reached its target."""
@@ -590,12 +596,13 @@ class InitiativeTests(LetterTestCase):
         """Notebooks read "We regard the United Kingdom as 2."."""
         self.assertIn("never as the opinion scores", ai_letters.SYSTEM_PROMPT)
 
-    def test_a_letter_that_names_its_recipient_is_not_sent(self):
+    def test_a_letter_can_name_its_recipient(self):
         letters, _opinions, _notebook = ai_letters.parse_reply(
             {"letters": [{"to": "B", "text": "We fear that B will betray the pact."},
                          {"to": "C", "text": "We trust you will stand with us."}]},
             "A", ["A", "B", "C"], [], self.game.world.nation_data)
-        self.assertEqual(letters, [("C", "We trust you will stand with us.")])
+        self.assertEqual(letters, [("B", "We fear that B will betray the pact."),
+                                   ("C", "We trust you will stand with us.")])
 
     def test_the_sitting_does_not_order_a_letter(self):
         _system, user = ai_letters.build_prompt(self.game.world, "A", [], ["A", "B"],

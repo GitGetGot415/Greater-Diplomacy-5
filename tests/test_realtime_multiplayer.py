@@ -1040,10 +1040,11 @@ class RealtimeSessionTests(unittest.TestCase):
         import copy
         from map_logic.diplomacy import diplomacy_messages as dm
 
+        long_text = "Ordinary text " * 320
         source = {"message_id": "received-id", "sender": "B", "content": "Original text", "read": False}
         game = map_double(map_data={}, id_to_province={}, nation_colors={}, nation_data={
             "A": {"inbox": [source], "pending_diplomacy": {}}, "B": {}, "C": {}})
-        dm.queue_text_message(game.world.nation_data, "A", "C", "Ordinary text")
+        dm.queue_text_message(game.world.nation_data, "A", "C", long_text)
         dm.queue_forwarded_message(game.world.nation_data, "A", "C", "A", source)
         command = next(item for item in collect_map_commands(game, "A") if item["type"] == "country_diplomacy")
         driver = MapRealtimeDriver(game)
@@ -1053,7 +1054,7 @@ class RealtimeSessionTests(unittest.TestCase):
         canonical = driver.validate_draft("A", [command])[0]
         self.assertEqual(canonical["pending"]["C"]["forwarded_message"], source)
         self.assertEqual(canonical["pending"]["C"]["forwarded_source"], "A")
-        self.assertEqual(canonical["draft_lists"], {"C": ["Ordinary text"]})
+        self.assertEqual(canonical["draft_lists"], {"C": [long_text]})
         driver.apply_validated_drafts({"A": [canonical]})
         self.assertEqual(dm.get_pending(game.world.nation_data, "A", "C")["forwarded_message"], source)
         for invalid in (None, {}, {"message_id": "not-received"}):

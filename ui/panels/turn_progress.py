@@ -128,8 +128,7 @@ def has_model_work(session_state):
     Letters belong in that list. They are the first model work of a turn and
     run before either of the other two counters has been set, so without them
     the one phase where nothing else has started yet would have no way out of
-    it -- which matters a great deal now that ai_turn_budget_seconds can be 0
-    and Force Skip is the only thing that ends a turn early.
+    it. Force Skip stops the wait for the current turn's model requests.
     """
     return (session_state.progress["proactive_llm_tasks"].total > 0
             or session_state.progress["responsive_tasks"].total > 0

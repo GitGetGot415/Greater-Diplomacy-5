@@ -284,11 +284,6 @@ AI_REQUEST_LIFETIME = 3          # turns a filed request stays worth acting on
 # enough to carry a war the nation has no appetite for.
 AI_LLM_REQUEST_BONUS = 0.25
 
-# Countries with no mail waiting that still sit down to write in a turn,
-# longest-waiting first. Countries with mail waiting always do.
-# Countries whose recent letters give the director proposals of the country's
-# own initiative, newest correspondence first.
-
 # How each action reads in a prompt or an event log.
 AI_ACTION_PHRASES = {
     "WAR_DECLARATION": "declare war on",

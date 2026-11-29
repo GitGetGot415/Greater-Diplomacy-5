@@ -158,6 +158,7 @@ class TournamentMoveTests(unittest.TestCase):
     def test_forward_and_text_move_preserve_host_message_and_reject_invalid_references(self):
         from map_logic.diplomacy import diplomacy_messages as dm
 
+        long_text = "Ordinary text " * 320
         for compatibility_projection in (False, True):
             for mode in ("valid", "missing_source", "malformed_source", "stale", "wrong_key"):
                 with self.subTest(compatibility_projection=compatibility_projection, mode=mode), tempfile.TemporaryDirectory() as directory:
@@ -165,7 +166,7 @@ class TournamentMoveTests(unittest.TestCase):
                     source = {"message_id": "received-id", "sender": "Member", "content": "Original text", "read": False}
                     host.world.nation_data["Leader"]["inbox"] = [source]
                     local = copy.deepcopy(host.world.nation_data)
-                    dm.queue_text_message(local, "Leader", "Outsider", "Ordinary text")
+                    dm.queue_text_message(local, "Leader", "Outsider", long_text)
                     dm.queue_forwarded_message(local, "Leader", "Outsider", "Leader", source)
                     request = local["Leader"]["pending_diplomacy"]["Outsider"]
                     request["forwarded_message"]["content"] = "Forged text"
@@ -195,7 +196,7 @@ class TournamentMoveTests(unittest.TestCase):
                         pending = dm.get_pending(host.world.nation_data, "Leader", "Outsider")
                         self.assertEqual(pending["forwarded_message"], source)
                         self.assertEqual(pending["forwarded_source"], "Leader")
-                        self.assertEqual(host.world.nation_data["Leader"]["draft_lists"], {"Outsider": ["Ordinary text"]})
+                        self.assertEqual(host.world.nation_data["Leader"]["draft_lists"], {"Outsider": [long_text]})
                     else:
                         self.assertEqual(dm.get_pending(host.world.nation_data, "Leader", "Outsider"), {})
 

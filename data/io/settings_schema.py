@@ -98,6 +98,7 @@ SETTINGS_FIELDS = (
     _field("kimi_api_key", "kimi_api_key"),
     _field("deepseek_model", "deepseek_model"),
     _field("kimi_model", "kimi_model"),
+    # Obsolete runtime setting. Keep its slot for readers of positional settings.
     _field("ai_turn_budget_seconds", "ai_turn_budget_seconds"),
     _field("unit_art_style", "unit_art_style"),
     _field("map_navigation_mode", "map_navigation_mode"),

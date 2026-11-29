@@ -17,7 +17,6 @@ from unittest import mock
 
 
 import data.constants as c
-from map_logic.ai import ai_tuning
 from data import queries
 from map_logic.ai import ai_evaluation, ai_handler, ai_prompts
 
@@ -217,15 +216,20 @@ class ReplyParsingTests(unittest.TestCase):
     def test_invalid_json_keeps_the_original_fallback_text(self):
         """Flagged as an error, so a letter or proactive line drops it rather
         than sending "JSON ERROR: ..." as a leader's words."""
-        for reply in (" ```json\nnot json\n``` ", "```python\nprint('hello')\n```", "ordinary text"):
+        for reply in (" ```json\nnot json\n``` ", '{"message":', "[{"):
             with self.subTest(reply=reply):
                 self.assertEqual(ai_handler._parse_reply_json(reply, lambda text: "JSON ERROR: " + text),
-                                 {"message": "JSON ERROR: " + reply, "error": True})
+                                 {"message": "JSON ERROR: " + reply, "error": True, "invalid_json": True})
 
     def test_invalid_json_without_a_fallback_is_plain_text(self):
         """A hosted model that answers in prose still said something usable."""
         self.assertEqual(ai_handler._parse_reply_json("ordinary text"),
                          {"message": "ordinary text"})
+
+    def test_plain_text_stays_usable_on_json_providers(self):
+        for words in ("[Royal Decree] Only in Ohio!", "010101", "101010"):
+            with self.subTest(words=words):
+                self.assertEqual(ai_handler._parse_reply_json(words, str), {"message": words})
 
 
 class ProviderErrorTests(NoNetworkTestCase):
@@ -258,10 +262,10 @@ class ProviderErrorTests(NoNetworkTestCase):
         self._patch(ai_handler, "_run_provider", lambda *a, **k: None)
         self.assertIsNone(self._generate_proactive())
 
-    def test_proactive_text_with_placeholder_words_takes_the_fallback(self):
+    def test_proactive_text_delivers_bracketed_words(self):
         self._patch(ai_handler, "_run_provider",
                     lambda *a, **k: {"message": "We offer [insert resource]."})
-        self.assertIsNone(self._generate_proactive())
+        self.assertEqual(self._generate_proactive(), "We offer [insert resource].")
 
     def _generate_proactive(self):
         """Runs generate_proactive_text with the canned-reply gate forced open."""
@@ -285,24 +289,25 @@ class ReplyWordsTests(NoNetworkTestCase):
         return ai_evaluation._model_reply(result, "CLAUDE", self.canned, "Avaria",
                                           self.NATIONS, accepted)
 
-    def test_placeholder_words_are_replaced_and_the_decision_kept(self):
+    def test_bracketed_words_and_the_decision_are_kept(self):
         answer = self.reply({"message": "We accept your [insert resource].",
                              "action": "CEASEFIRE", "opinion_change": 5}, accepted=False)
-        self.assertEqual((answer["message"], answer["llm"]), ("Canned line.", False))
+        self.assertEqual((answer["message"], answer["llm"]), ("We accept your [insert resource].", True))
         self.assertEqual((answer["action"], answer["opinion_change"], answer["accepted"]),
                          ("CEASEFIRE", 5, False))
 
-    def test_third_person_words_are_replaced(self):
+    def test_third_person_words_are_kept(self):
         self.assertEqual(self.reply({"message": "Avaria accepts your offer."})["message"],
-                         "Canned line.")
+                         "Avaria accepts your offer.")
 
     def test_good_words_are_kept_and_marked_as_the_models(self):
         answer = self.reply({"message": "We accept your offer."})
         self.assertEqual((answer["message"], answer["llm"]), ("We accept your offer.", True))
 
-    def test_a_provider_error_still_shows(self):
+    def test_provider_error_is_recorded_separately_from_the_message(self):
         answer = self.reply(ai_handler._provider_error("HTTP ERROR 401: bad key"))
-        self.assertIn("401", answer["message"])
+        self.assertEqual(answer["message"], "Canned line.")
+        self.assertIn("provider", answer["llm_diagnostic"])
         self.assertFalse(answer["llm"])
 
     def test_an_abandoned_call_takes_the_canned_line(self):
@@ -327,16 +332,15 @@ class ReplyWordsTests(NoNetworkTestCase):
         self.assertEqual((answer["message"], answer["accepted"]), ("We refuse.", False))
         self.assertFalse(seen["verdict"].accepted)
 
-    def test_a_message_reply_with_placeholder_words_takes_the_library_line(self):
+    def test_a_message_reply_with_brackets_is_kept(self):
         self._patch(ai_evaluation, "_use_canned_reply", lambda *a, **k: False)
         self._patch(ai_handler, "_run_provider",
                     lambda *a, **k: {"message": "Dear {country}, hello.", "opinion_change": 3})
         answer = ai_evaluation.process_custom_message(
             dict(self.NATIONS), ["Avaria", "Borland"], "Avaria", "Borland", "Hello.",
             human_players=["Borland"], turn_id=None)
-        # The library picks among several lines, so only the replacement is checked.
-        self.assertNotIn("{country}", answer["message"])
-        self.assertFalse(answer["llm"])
+        self.assertEqual(answer["message"], "Dear {country}, hello.")
+        self.assertTrue(answer["llm"])
         self.assertEqual(answer["opinion_change"], 3)
 
 
@@ -373,7 +377,7 @@ class OllamaTests(NoNetworkTestCase):
             sock = None
 
             def __init__(self, *args, **kwargs):
-                pass
+                sent["timeout"] = kwargs["timeout"]
 
             def request(self, method, path, body=None, headers=None):
                 sent["payload"] = json.loads(body)
@@ -408,45 +412,22 @@ class OllamaTests(NoNetworkTestCase):
         self.assertIn("model not found", result["message"])
 
     def test_mangled_output_is_a_provider_error(self):
-        self.connect(lines=[self.chunk("not json")])
+        self.connect(lines=[self.chunk('{"message":')])
         result = ai_handler.call_ollama("s", "u")
-        self.assertEqual(result, {"message": "JSON ERROR: not json", "error": True})
+        self.assertTrue(result["error"])
+        self.assertTrue(result["invalid_json"])
 
     def test_a_good_reply_is_parsed(self):
         self.connect(lines=[self.chunk('{"message": '), self.chunk('"We agree."}')])
         self.assertEqual(ai_handler.call_ollama("s", "u"), {"message": "We agree."})
 
-    def test_every_request_sets_the_same_context_window(self):
-        """Ollama's own default can be smaller than one world-map prompt, and
-        a value that changed between requests would reload the model."""
+    def test_ollama_has_no_game_timeout_or_output_cap(self):
         self.connect(lines=[self.chunk('{"message": "ok"}')])
         ai_handler.call_ollama("system", "world")
-        self.assertEqual(self.sent["payload"]["options"]["num_ctx"],
-                         ai_handler.OLLAMA_CONTEXT_TOKENS)
+        self.assertIsNone(self.sent["timeout"])
+        self.assertEqual(self.sent["payload"]["options"], {"num_predict": -1})
         self.assertEqual(self.sent["payload"]["messages"],
                          [{"role": "user", "content": "world\n\nsystem"}])
-
-    def test_every_request_caps_the_reply(self):
-        """Ollama's own default is no limit: the United States' reply in the
-        named save ran until the player pressed Force Skip."""
-        self.connect(lines=[self.chunk('{"message": "ok"}')])
-        ai_handler.call_ollama("s", "u")
-        self.assertEqual(self.sent["payload"]["options"]["num_predict"],
-                         ai_handler.OLLAMA_MAX_REPLY_TOKENS)
-
-    def test_a_reply_cut_off_at_the_cap_is_a_provider_error(self):
-        ended = (json.dumps({"message": {"content": ""}, "done": True,
-                             "done_reason": "length"}) + "\n").encode("utf-8")
-        self.connect(lines=[self.chunk('{"letters": [{"to": "A", "text": "and so on'), ended])
-        result = ai_handler.call_ollama("s", "u")
-        self.assertTrue(result["error"])
-        self.assertIn("ran past", result["message"])
-
-    def test_the_cap_has_room_for_the_longest_reply(self):
-        """A letter sitting: two letters and a notebook, at roughly four
-        characters to a token."""
-        longest = ai_tuning.AI_LETTERS_PER_CALL * ai_tuning.AI_LETTER_LENGTH + ai_tuning.AI_NOTEBOOK_LENGTH
-        self.assertGreater(ai_handler.OLLAMA_MAX_REPLY_TOKENS, longest / 4 * 1.25)
 
     def test_every_request_keeps_the_model_loaded(self):
         """With Ollama's five-minute default, a long planning phase unloads the
@@ -500,17 +481,11 @@ class OllamaTests(NoNetworkTestCase):
         ai_handler.call_ollama("s", "u", schema={"type": "object"})
         self.assertNotIn("format", self.sent["payload"])
 
-    def test_a_reply_that_loops_is_stopped_early(self):
-        """A looping small model otherwise writes until the context is full."""
-        for label, opening, loop in (("sentence", '{"message": "', "We will fight on. "),
-                                     ("whitespace", '{"message": "We agree."', "\n")):
-            with self.subTest(label):
-                lines = [self.chunk(opening)] + [self.chunk(loop)] * 2000
-                self.connect(lines=lines)
-                result = ai_handler.call_ollama("s", "u")
-                self.assertTrue(result["error"])
-                self.assertIn("repeating", result["message"])
-                self.assertLess(self.sent["reads"], len(lines) // 2, "the stream was read to the end")
+    def test_repetition_does_not_end_the_stream(self):
+        message = "Only in Ohio! " * 400
+        lines = [self.chunk('{"message": "')] + [self.chunk("Only in Ohio! ")] * 400 + [self.chunk('"}')]
+        self.connect(lines=lines)
+        self.assertEqual(ai_handler.call_ollama("s", "u")["message"], message)
 
     def test_a_long_ordinary_reply_is_not_stopped(self):
         letters = [{"to": f"Country{i}", "text": f"Letter {i}: our position on the border "
@@ -568,12 +543,21 @@ class ClaudeTests(NoNetworkTestCase):
             nation_data, {"Avaria", "Borland"}, "Avaria", current_date="1 May, 1939 AD")
         return ai_handler._combined_prompt("instructions", f"{context}\nChoose.")
 
-    def send(self, body):
+    def send(self, events):
         session = mock.Mock()
-        session.post.return_value.status_code = 200
-        session.post.return_value.json.return_value = body
+        session.get.return_value.json.return_value = {"max_tokens": 64000}
+        response = mock.MagicMock()
+        response.status_code = 200
+        response.__enter__.return_value = response
+        response.iter_lines.return_value = [
+            b"data: " + json.dumps(event).encode() for event in events]
+        session.post.return_value = response
+        self._patch(ai_handler, "_CLAUDE_MODEL_LIMITS", {})
         self._patch(ai_handler, "_session", lambda: session)
         result = ai_handler.call_claude("key", "model", "instructions", "world")
+        self.assertIsNone(session.get.call_args.kwargs["timeout"])
+        self.assertIsNone(session.post.call_args.kwargs["timeout"])
+        self.assertTrue(session.post.call_args.kwargs["stream"])
         return result, session.post.call_args.kwargs["json"]
 
     def test_the_shared_world_is_cached_separately(self):
@@ -591,18 +575,18 @@ class ClaudeTests(NoNetworkTestCase):
     def test_a_prompt_without_the_world_is_plain_text(self):
         self.assertEqual(ai_handler._claude_content("just a task"), "just a task")
 
-    def test_the_text_block_is_read_after_a_thinking_block(self):
-        result, payload = self.send({"content": [
-            {"type": "thinking", "thinking": ""},
-            {"type": "text", "text": '{"message": "We agree."}'}]})
+    def test_the_text_stream_uses_the_models_reported_limit(self):
+        result, payload = self.send([
+            {"delta": {"type": "thinking_delta", "thinking": "private"}},
+            {"delta": {"type": "text_delta", "text": '{"message": '}},
+            {"delta": {"type": "text_delta", "text": '"We agree."}'}}])
         self.assertEqual(result, {"message": "We agree."})
-        self.assertEqual(payload["max_tokens"], ai_handler.CLAUDE_MAX_TOKENS)
+        self.assertEqual(payload["max_tokens"], 64000)
         self.assertNotIn("system", payload, "the instructions belong after the world")
 
-    def test_a_reply_without_text_is_a_provider_error(self):
-        result, _payload = self.send({"content": [], "stop_reason": "refusal"})
-        self.assertTrue(result["error"])
-        self.assertIn("refusal", result["message"])
+    def test_a_stream_without_text_cannot_supply_a_message(self):
+        result, _payload = self.send([])
+        self.assertFalse(ai_prompts.usable_message_text(result.get("message")))
 
 
 class HostedAbortTests(unittest.TestCase):

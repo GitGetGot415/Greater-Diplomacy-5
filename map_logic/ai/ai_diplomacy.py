@@ -135,7 +135,7 @@ def start_proactive_llm_tasks(context):
         # either way. Stamping only on success would let a nation whose
         # provider keeps erroring monopolise the front of the line.
         world_state.nation_data.setdefault(choice["nation"], {})["llm_last_turn"] = choice["_turn"]
-        if not reply or reply.get("error"):
+        if not isinstance(reply, dict) or reply.get("error"):
             return
         chosen, messages = ai_director.parse(reply, choice["candidates"],
                                              ai_tuning.AI_MAX_ACTIONS_PER_TURN,

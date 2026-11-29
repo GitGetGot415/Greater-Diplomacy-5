@@ -139,6 +139,43 @@ class SendTests(unittest.TestCase):
 
 
 class TextFollowupTests(unittest.TestCase):
+    def test_the_inbox_keeps_older_messages_for_the_ai_to_read(self):
+        from map_logic.ai import ai_evaluation
+
+        game = StubMapScreen(["A", "B"], human_players=["A"])
+        for index in range(310):
+            dm.send_message(game, "A", "B", f"Message {index}")
+        thread = ai_evaluation._target_thread(game.world.nation_data, "B", "A")
+        self.assertEqual(len(thread), 310)
+        self.assertEqual(thread[0][1]["content"], "Message 0")
+
+    def test_text_sent_with_a_forward_is_answered_on_the_next_turn(self):
+        for forward_first in (True, False):
+            with self.subTest(forward_first=forward_first):
+                game = StubMapScreen(["A", "B", "C"], human_players=["A"])
+                nation_data = game.world.nation_data
+                original = dm.send_message(game, "C", "A", "News from C.")
+
+                def forward():
+                    dm.queue_forwarded_message(nation_data, "A", "B", "A", original)
+
+                if forward_first:
+                    forward()
+                dm.queue_text_message(nation_data, "A", "B", "What do you think?")
+                if not forward_first:
+                    forward()
+
+                game.run_turn()
+                received = nation_data["B"]["inbox"]
+                self.assertEqual([m["content"] for m in received].count("What do you think?"), 1)
+                self.assertEqual([m["content"] for m in received if m.get("forwarded")], ["News from C."])
+                self.assertEqual(game.pending("A", "B")["turns"], 1)
+                self.assertFalse(any(m["sender"] == "B" for m in nation_data["A"]["inbox"]))
+
+                game.run_turn()
+                self.assertEqual(sum(m["sender"] == "B" for m in nation_data["A"]["inbox"]), 1)
+                self.assertEqual(game.pending("A", "B"), {})
+
     def test_successive_turn_messages_each_receive_their_own_reply(self):
         from unittest import mock
         from map_logic.diplomacy import diplomacy_processor

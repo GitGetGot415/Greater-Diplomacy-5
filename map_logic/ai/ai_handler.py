@@ -34,6 +34,7 @@ OPENROUTER_API_URL = "https://openrouter.ai/api/v1/chat/completions"
 # Anthropic's Messages API, used for Claude -- different auth/shape than the
 # OpenAI-compatible providers above, so it gets its own caller.
 CLAUDE_API_URL = "https://api.anthropic.com/v1/messages"
+CLAUDE_MODELS_URL = "https://api.anthropic.com/v1/models"
 CLAUDE_API_VERSION = "2023-06-01"
 
 if not IS_WEB:
@@ -95,6 +96,7 @@ ACTIVE_OLLAMA_CONNECTIONS = []
 _CLIENT_LOCK = threading.Lock()
 _SESSION = None
 _GEMINI_CLIENT = {"key": None, "client": None}
+_CLAUDE_MODEL_LIMITS = {}
 
 #: Every connection the shared Session has opened. urllib3 owns them and keeps
 #: idle ones for reuse, so this set only refers to them (weakly) to let
@@ -191,6 +193,7 @@ def reset_clients():
         _SESSION = None
         _GEMINI_CLIENT["client"] = None
         _GEMINI_CLIENT["key"] = None
+        _CLAUDE_MODEL_LIMITS.clear()
 
 def abort_active_requests():
     """Drops the sockets of any request still out, leaving the model loaded.
@@ -299,24 +302,32 @@ def _parse_reply_json(text, fallback=None):
     They each spelled that out separately, and Gemini's copy had drifted into
     reporting a decode error as a failed call, which it isn't.
 
-    With `fallback`, the raw result flags invalid JSON so the diplomacy reply
-    path can ask for a rewrite. Other callers can use their existing fallback.
+    Plain text is usable as message wording. An incomplete structured reply
+    is flagged so the diplomacy reply path can ask for a rewrite.
     """
     json_text = text.strip()
+    json_fence = json_text.split("\n", 1)[0].lower() == "```json"
     # Some local models wrap valid JSON in a Markdown code block.
     if json_text.startswith("```") and json_text.endswith("```"):
         language, newline, body = json_text[3:-3].partition("\n")
         if newline and language.strip().lower() in ("", "json"):
             json_text = body.strip()
     try:
-        return json.loads(json_text)
+        reply = json.loads(json_text)
     except json.JSONDecodeError:
-        if fallback is None:
-            return {"message": text}
-        return _provider_error(fallback(text), invalid_json=True)
+        # A bracketed greeting is ordinary prose unless it starts like JSON.
+        start = json_text[:1]
+        next_character = json_text[1:].lstrip()[:1]
+        if (json_fence or (start == "{" and next_character in ("", '"', "}"))
+                or (start == "[" and next_character in ("", "{", "["))):
+            return _provider_error(fallback(text) if fallback else "Invalid JSON reply.", invalid_json=True)
+        return {"message": text}
+    if isinstance(reply, (dict, list)):
+        return reply
+    return {"message": reply if isinstance(reply, str) else text}
 
 
-def _request_json(url, payload, headers, extract, turn_id=None):
+def _request_json(url, payload, headers, extract, turn_id=None, *, streaming=False):
     """POSTs to an HTTP provider and unwraps its reply, or reports the failure.
 
     The abort checks, the HTTP-status branch and the exception branch are the
@@ -331,14 +342,24 @@ def _request_json(url, payload, headers, extract, turn_id=None):
         return None
 
     try:
-        response = _session().post(url, json=payload, headers=headers, timeout=None)
+        options = {"stream": True} if streaming else {}
+        response = _session().post(url, json=payload, headers=headers, timeout=None, **options)
         if _aborted(turn_id):
+            if streaming:
+                response.close()
             return None
 
         if response.status_code >= 400:
-            return _provider_error(f"HTTP ERROR {response.status_code}: {response.text}",
+            detail = response.text
+            if streaming:
+                response.close()
+            return _provider_error(f"HTTP ERROR {response.status_code}: {detail}",
                                    timed_out=response.status_code in (408, 504))
 
+        if streaming:
+            with response:
+                text = extract(response, turn_id)
+                return None if _aborted(turn_id) else _parse_reply_json(text)
         return _parse_reply_json(extract(response.json()))
     except Exception as e:
         if _aborted(turn_id):
@@ -354,12 +375,6 @@ OPENAI_COMPATIBLE_PROVIDERS = {
     "KIMI": (lambda: KIMI_API_URL, get_kimi_api_key, get_kimi_model),
     "OPENROUTER": (lambda: OPENROUTER_API_URL, get_openrouter_api_key, get_openrouter_model),
 }
-
-#: Room for a Claude reply. Newer models think before they answer, and that
-#: thinking counts against this limit; at 1024 it could use all of it and
-#: leave no text.
-CLAUDE_MAX_TOKENS = 16000
-
 
 def _combined_prompt(system_prompt, user_prompt):
     """The one prompt every provider receives: the world first, instructions last.
@@ -415,30 +430,59 @@ def _claude_content(prompt):
     ]
 
 
-def _claude_text(body):
-    """The text block of a Claude reply. A thinking block can come first."""
-    for block in body.get("content", []):
-        if block.get("type") == "text":
-            return block["text"]
-    raise ValueError(f"reply had no text (stop_reason: {body.get('stop_reason')})")
+def _claude_stream_text(response, turn_id):
+    """Collect the provider's text events. Thinking and status are separate."""
+    pieces = []
+    for line in response.iter_lines():
+        if _aborted(turn_id):
+            break
+        if not line.startswith(b"data:"):
+            continue
+        event = json.loads(line[5:])
+        if event.get("type") == "error":
+            raise ValueError("Claude returned a stream error.")
+        if event.get("type") == "message_stop":
+            break
+        delta = event.get("delta", {})
+        if delta.get("type") == "text_delta":
+            piece = delta["text"]
+            pieces.append(piece)
+            ai_activity.record_output(piece)
+    return "".join(pieces)
 
 
 def call_claude(api_key, model, system_prompt, user_prompt, turn_id=None):
-    """Hits Anthropic's Messages API, which uses its own auth headers and
-    request/response shape rather than the OpenAI-style ones above."""
-    payload = {
-        "model": model,
-        "max_tokens": CLAUDE_MAX_TOKENS,
-        "messages": [{"role": "user",
-                      "content": _claude_content(_combined_prompt(system_prompt, user_prompt))}],
-    }
+    """Stream Claude output up to the limit advertised by the selected model."""
     headers = {
         "Content-Type": "application/json",
         "x-api-key": api_key,
         "anthropic-version": CLAUDE_API_VERSION,
     }
-
-    return _request_json(CLAUDE_API_URL, payload, headers, _claude_text, turn_id)
+    if _aborted(turn_id):
+        return None
+    output_limit = _CLAUDE_MODEL_LIMITS.get(model)
+    if output_limit is None:
+        model_url = f"{CLAUDE_MODELS_URL}/{urllib.parse.quote(model, safe='')}"
+        try:
+            response = _session().get(model_url, headers=headers, timeout=None)
+            if _aborted(turn_id):
+                return None
+            response.raise_for_status()
+            model_info = response.json()
+            output_limit = model_info.get("max_tokens") if isinstance(model_info, dict) else None
+        except (ValueError, requests.RequestException) as error:
+            if _aborted(turn_id):
+                return None
+            return _provider_error(str(error), timed_out=isinstance(error, requests.Timeout))
+        if type(output_limit) is not int or output_limit <= 0:
+            return _provider_error("Claude did not report a valid output limit for the selected model.")
+        _CLAUDE_MODEL_LIMITS[model] = output_limit
+    payload = {
+        "model": model, "max_tokens": output_limit, "stream": True,
+        "messages": [{"role": "user",
+                      "content": _claude_content(_combined_prompt(system_prompt, user_prompt))}],
+    }
+    return _request_json(CLAUDE_API_URL, payload, headers, _claude_stream_text, turn_id, streaming=True)
 
 
 def call_gemini(system_prompt, user_prompt, turn_id=None):
@@ -640,7 +684,7 @@ def call_ollama(system_prompt, user_prompt, turn_id=None, schema=None):
 
             return _provider_error(f"OLLAMA HTTP ERROR {response.status}: {err_msg}")
 
-        full_text = ""
+        pieces = []
         # Iterate over the stream as it generates
         while True:
             if _aborted(turn_id):
@@ -655,11 +699,13 @@ def call_ollama(system_prompt, user_prompt, turn_id=None, schema=None):
             if line_str:
                 chunk = json.loads(line_str)
                 piece = chunk.get("message", {}).get("content", "")
-                full_text += piece
+                pieces.append(piece)
                 ai_activity.record_output(piece)
+                if chunk.get("done"):
+                    break
         # Parse the final reconstructed string. Its fallback is prefixed so a
         # local model's mangled output reads as such, not as a diplomatic cable.
-        return _parse_reply_json(full_text, lambda t: f"JSON ERROR: {t}")
+        return _parse_reply_json("".join(pieces), lambda t: f"JSON ERROR: {t}")
 
     except Exception as e:
         # If the connection was forcefully closed by the skip button, fail silently
