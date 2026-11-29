@@ -153,7 +153,7 @@ class Country_Select_Screen(Screen):
         self.refresh_ui()
 
     def start(self):
-        """Open the map as the selected country."""
+        """Open the map with the selected country ready to confirm."""
         if self.preview:
             return
         self.chosen_country = self.selected
@@ -169,20 +169,20 @@ class Country_Select_Screen(Screen):
     def prepare_map(self, app):
         map_launch.open_new_map(app, load_path=self.scenario_path, is_scenario=True)
         if self.chosen_country:
-            player_setup.start_as_country(app.states["MAP"], self.chosen_country)
+            player_setup.preselect_player_country(app.states["MAP"], self.chosen_country)
         return True
 
     def prepare_map_steps(self, app):
         steps = map_launch.open_new_map_steps(app, load_path=self.scenario_path, is_scenario=True)
         country = self.chosen_country
 
-        def load_then_start():
+        def load_then_preselect():
             loaded = yield from steps
             if loaded and country:
-                player_setup.start_as_country(app.states["MAP"], country)
+                player_setup.preselect_player_country(app.states["MAP"], country)
             return loaded
 
-        return LoadingSteps(load_then_start(), steps.total)
+        return LoadingSteps(load_then_preselect(), steps.total)
 
     def draw_background(self, surface):
         if self.background is None:

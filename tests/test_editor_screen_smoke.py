@@ -247,7 +247,7 @@ class EditorScreenSmokeTests(unittest.TestCase):
                     selector.exit_screen()
                     self.assertEqual(selector.next_state, "MENU")
 
-    def test_country_selector_starts_the_map_as_the_chosen_country(self):
+    def test_country_selector_opens_the_map_with_the_chosen_country_pending(self):
         from data.platform import LoadingSteps
         from screens.setup import country_select
         screen = country_select.Country_Select_Screen()
@@ -267,7 +267,7 @@ class EditorScreenSmokeTests(unittest.TestCase):
             with self.subTest(chosen=chosen), \
                     mock.patch.object(country_select.map_launch, "open_new_map_steps",
                                       return_value=LoadingSteps(loaded_map(), 1)) as open_map, \
-                    mock.patch.object(country_select.player_setup, "start_as_country") as start:
+                    mock.patch.object(country_select.player_setup, "preselect_player_country") as preselect:
                 if chosen:
                     screen.select(chosen)
                     screen.start()
@@ -277,9 +277,9 @@ class EditorScreenSmokeTests(unittest.TestCase):
                 list(screen.prepare_map_steps(self.controller))
                 open_map.assert_called_once_with(self.controller, load_path="fixture", is_scenario=True)
                 if chosen:
-                    start.assert_called_once_with(self.controller.states["MAP"], chosen)
+                    preselect.assert_called_once_with(self.controller.states["MAP"], chosen)
                 else:
-                    start.assert_not_called()
+                    preselect.assert_not_called()
 
     def make_game_preview(self, entries=None):
         from screens.editors.standalone_export import Standalone_Menu_Preview

@@ -415,18 +415,24 @@ class ScenarioMetadataTests(unittest.TestCase):
                        "D": {"is_playable": True}, "Ocean": {"is_playable": True}}
         self.assertEqual(queries.playable_start_countries(map_data, nation_data), ["A", "C"])
 
-    def test_a_country_chosen_before_the_map_opens_confirms_like_a_map_selection(self):
+    def test_a_recommended_country_stays_pending_until_confirmed_or_canceled(self):
         from screens.setup import player_setup
-        game = map_double(map_data={"a": {"owner": "A"}, "b": {"owner": "B"}},
+        game = map_double(selection_mode=True, num_players=2, pending_selection=None,
+                          map_data={"a": {"owner": "A"}, "b": {"owner": "B"}},
                           nation_data={"A": {"is_playable": True}, "B": {}}, show_feedback=mock.Mock())
-        with mock.patch.object(player_setup, "confirm_player_country") as confirm:
-            player_setup.start_as_country(game, "A")
-            confirm.assert_called_once_with(game)
+        with mock.patch.object(player_setup.sound_effects, "play_ui_sound"):
+            player_setup.preselect_player_country(game, "B")
+            self.assertIsNone(game.pending_selection)
+            player_setup.preselect_player_country(game, "A")
             self.assertEqual(game.pending_selection, "A")
-            confirm.reset_mock()
-            game.pending_selection = None
-            player_setup.start_as_country(game, "B")
-            confirm.assert_not_called()
+            self.assertTrue(game.session.selection_mode)
+            self.assertEqual(game.session.active_players, [])
+            player_setup.cancel_selection(game)
+            self.assertIsNone(game.pending_selection)
+            self.assertEqual(game.session.active_players, [])
+            player_setup.preselect_player_country(game, "A")
+            player_setup.confirm_player_country(game)
+            self.assertEqual(game.session.active_players, ["A"])
             self.assertIsNone(game.pending_selection)
 
     def test_standalone_export_settings_change_only_with_valid_values_in_an_idle_editor(self):
