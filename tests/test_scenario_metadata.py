@@ -229,14 +229,18 @@ class ScenarioMetadataTests(unittest.TestCase):
                    for country, rank in (("B", "minor"), ("C", "major"), ("A", "major"), ("D", "minor"))]
         saved = {"scenario_metadata": {"interesting_countries": entries},
                  "nation_data": {country: {"is_playable": country != "D"} for country in ("A", "B", "C", "D")},
-                 "provinces": {"p": {"owner": "A"}}}
-        map_data = {"p": {"owner": "C"}, "q": {"owner": "B"}, "r": {"owner": "D"}}
+                 "provinces": {"p": {"owner": "A"}}, "date": {"year": 1918, "month": 2, "day": 12}}
+        map_data = {"p": {"owner": "C"}, "q": {"owner": "B"}, "r": {"owner": "D"},
+                    "water": {"owner": "C", "terrain": next(iter(c.WATER_MAPPING))}}
         for filename, payload in (("meta.json", saved), ("map_data.json", map_data)):
             with open(os.path.join(self.directory, filename), "w") as stream:
                 json.dump(payload, stream)
-        with mock.patch.object(load_map.history_io, "read") as history:
-            _nations, playable = load_map.read_scenario_country_selection(self.directory)
+        with mock.patch.object(load_map.history_io, "read") as history, \
+                mock.patch.object(c, "SCENARIOS_HISTORICAL_DIR", self.directory), \
+                mock.patch.object(queries, "apply_historical_leader_timeline") as apply_leaders:
+            nations, playable = load_map.read_scenario_country_selection(self.directory)
         history.assert_not_called()
+        apply_leaders.assert_called_once_with(nations, 1918, 2, 12)
         self.assertEqual(playable, [entries[2], entries[0]])
 
     def test_existing_folder_requires_explicit_overwrite_in_the_writer(self):

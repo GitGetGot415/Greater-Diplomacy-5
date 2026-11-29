@@ -230,6 +230,7 @@ class EditorScreenSmokeTests(unittest.TestCase):
 
     def test_standalone_new_game_opens_the_country_selector_for_more_than_one_country(self):
         from screens.menus import menu
+        from screens.setup.country_select import Country_Select_Screen
         screen = menu.Menu("Fixture", {})
         entries = self.interesting_entries()
         for listed, state in ((entries, "COUNTRY_SELECT"), (entries[:1], "MAP"), ([], "MAP")):
@@ -239,12 +240,18 @@ class EditorScreenSmokeTests(unittest.TestCase):
                                       return_value=(self.map.world.nation_data, listed)):
                 screen.new_game_btn.callback()
                 self.assertEqual(screen.next_state, state)
+                if state == "COUNTRY_SELECT":
+                    selector = Country_Select_Screen()
+                    selector.on_enter(self.controller, screen)
+                    self.assertEqual(selector.entries, listed)
+                    selector.exit_screen()
+                    self.assertEqual(selector.next_state, "MENU")
 
     def test_country_selector_starts_the_map_as_the_chosen_country(self):
         from data.platform import LoadingSteps
         from screens.setup import country_select
         screen = country_select.Country_Select_Screen()
-        self.exercise(screen)  # Before on_enter it shows only Back.
+        self.exercise(screen)  # Check drawing before a scenario is selected.
         screen.scenario_path = "fixture"
         screen.nation_data = self.map.world.nation_data
         screen.entries = self.interesting_entries()
@@ -258,7 +265,7 @@ class EditorScreenSmokeTests(unittest.TestCase):
 
         for chosen in (screen.entries[0]["country"], None):
             with self.subTest(chosen=chosen), \
-                    mock.patch.object(country_select.map_launch, "open_saved_map_steps",
+                    mock.patch.object(country_select.map_launch, "open_new_map_steps",
                                       return_value=LoadingSteps(loaded_map(), 1)) as open_map, \
                     mock.patch.object(country_select.player_setup, "start_as_country") as start:
                 if chosen:
@@ -268,7 +275,7 @@ class EditorScreenSmokeTests(unittest.TestCase):
                     screen.choose_on_map()
                 self.assertEqual(screen.next_state, "MAP")
                 list(screen.prepare_map_steps(self.controller))
-                open_map.assert_called_once_with(self.controller, "fixture")
+                open_map.assert_called_once_with(self.controller, load_path="fixture", is_scenario=True)
                 if chosen:
                     start.assert_called_once_with(self.controller.states["MAP"], chosen)
                 else:

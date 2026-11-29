@@ -56,7 +56,13 @@ class Country_Select_Screen(Screen):
     def on_enter(self, app, previous):
         self.scenario_path, nation_data, entries = previous.country_selection
         previous.country_selection = None
-        self.show(nation_data, entries, previous.standalone_settings)
+        if previous is app.states.get("NEW_GAME"):
+            self.back_state = "NEW_GAME"
+            self.bg_color = previous.bg_color
+            self.show(nation_data, entries)
+        else:
+            self.back_state = "MENU"
+            self.show(nation_data, entries, previous.standalone_settings)
 
     def show(self, nation_data, entries, settings=None):
         """Show the recommendations with the first country selected."""
@@ -161,13 +167,13 @@ class Country_Select_Screen(Screen):
         self.go_to("MAP")
 
     def prepare_map(self, app):
-        map_launch.open_saved_map(app, self.scenario_path)
+        map_launch.open_new_map(app, load_path=self.scenario_path, is_scenario=True)
         if self.chosen_country:
             player_setup.start_as_country(app.states["MAP"], self.chosen_country)
         return True
 
     def prepare_map_steps(self, app):
-        steps = map_launch.open_saved_map_steps(app, self.scenario_path)
+        steps = map_launch.open_new_map_steps(app, load_path=self.scenario_path, is_scenario=True)
         country = self.chosen_country
 
         def load_then_start():

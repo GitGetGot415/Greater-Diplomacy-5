@@ -77,7 +77,12 @@ def read_scenario_country_selection(load_path, *, legacy_export_settings=None):
     map_data = _read_saved_provinces(load_path)
     migrations.upgrade_save(save_meta, map_data)
     queries.overlay_saved_province_data(map_data, save_meta.get("provinces", {}))
+    for province in map_data.values():
+        province["owner"] = _province_owner(province)
     nation_data = queries.merge_country_templates(save_meta["nation_data"])
+    date = save_meta.get("date", {})
+    if isinstance(date, dict) and all(type(date.get(key)) is int for key in ("year", "month", "day")):
+        _apply_scenario_historical_leaders(load_path, nation_data, date["year"], date["month"], date["day"])
     return nation_data, queries.playable_interesting_countries(entries, map_data, nation_data)
 
 
@@ -485,6 +490,10 @@ def _restore_tactical_player(context, save_meta):
     session.current_player_index = 0
 
 
+def _province_owner(province):
+    return c.WATER_MAPPING.get(province.get("terrain", "plains"), province.get("owner", "None"))
+
+
 def _load_provinces(context, raw_map_data, save_meta, disabled_units):
     world_state = world_for(context)
     # --- 5. Province Processing ---
@@ -501,13 +510,7 @@ def _load_provinces(context, raw_map_data, save_meta, disabled_units):
     for k, v in world_state.raw_json_data.items():
         color_tuple = tuple(map(int, k.strip("()").split(",")))
 
-        # --- THE WATER FIX ---
-        terrain = v.get("terrain", "plains")
-        if terrain in c.WATER_MAPPING:
-            v["owner"] = c.WATER_MAPPING[terrain]
-        else:
-            v["owner"] = v.get("owner", "None")
-        # ---------------------
+        v["owner"] = _province_owner(v)
 
         v["cores"] = v.get("cores", [])
         # Remove disabled units from provinces and transport cargo.
@@ -557,6 +560,12 @@ def _repair_factions(context, save_meta):
         fac = record["name"]
         if not record["pre_war_borders"] and queries.is_faction_at_war(fac, world_state.nation_data):
             queries.save_faction_pre_war_map(fac, world_state.map_data, world_state.nation_data)
+
+
+def _apply_scenario_historical_leaders(load_path, nation_data, year, month, day):
+    """Apply timeline appearances to built-in historical scenarios."""
+    if load_path and c.SCENARIOS_HISTORICAL_DIR.replace("\\", "/") in str(load_path).replace("\\", "/"):
+        queries.apply_historical_leader_timeline(nation_data, year, month, day)
 
 
 def load_map_assets(context, load_path, scenario_settings=None, *, load_presentation=True):
@@ -643,13 +652,8 @@ def _load_map_asset_steps(context, load_path, scenario_settings=None, *, load_pr
         # where the research timeline and the default starting research begin.
         world_state.time_manager.year = c.START_YEAR
 
-    # --- HISTORICAL LEADERS TIMELINE ---
-    # Only scenarios launched straight out of scenarios/historical get the
-    # Historical Leaders Editor's dated overrides -- alternate/custom/random
-    # maps and in-progress saves (which live under saves/) are untouched.
-    if load_path and c.SCENARIOS_HISTORICAL_DIR.replace("\\", "/") in str(load_path).replace("\\", "/"):
-        tm = world_state.time_manager
-        queries.apply_historical_leader_timeline(world_state.nation_data, tm.year, tm.month_index, tm.day)
+    tm = world_state.time_manager
+    _apply_scenario_historical_leaders(load_path, world_state.nation_data, tm.year, tm.month_index, tm.day)
 
     yield "Loading Provinces..."
     _load_provinces(context, raw_map_data, save_meta, disabled_units)
