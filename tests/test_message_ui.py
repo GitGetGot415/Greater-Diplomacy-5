@@ -23,6 +23,7 @@ pygame.init()
 pygame.display.set_mode((800, 600))
 
 import data.constants as c
+from data import queries
 from tests.stub_map_screen import MapDouble, fill_state_defaults, map_double
 from map_logic.diplomacy import diplomacy_messages as dm
 from ui.panels import diplomatic_popups
@@ -410,6 +411,42 @@ class ConversationInteractionTests(unittest.TestCase):
         diplomatic_popups.close_spent_popups(game)
         self.assertEqual(game.diplomatic_popups, [])
 
+    def test_shared_game_notices_remain_in_mail_after_the_alert_closes(self):
+        from screens.game.messages import ConversationRow
+
+        screen = self.make_screen()
+        game = screen.map_screen
+        game.world.time_manager = Clock()
+        data = game.world.nation_data
+        data["B"]["is_playable"] = False
+        first, second = "Matching proposals resolved.", "An old offer closed."
+        dm.send_system_notice(game, "P", "A", first, dm.SHARED_OUTCOME_ACTION)
+        dm.send_system_notice(game, "B", "P", second, dm.SHARED_OUTCOME_ACTION)
+        diplomatic_popups.spawn_popups_for_player(game)
+        self.assertEqual(len(game.diplomatic_popups), 2)
+        diplomatic_popups.clear_popups(game)
+
+        screen.start_messages(game)
+        game_row, = [row for row in screen.elements
+                     if isinstance(row, ConversationRow) and row.text == dm.SYSTEM_NOTICE_AUTHOR]
+        self.assertEqual(queries.get_inbox_unread_counts("P", data)[dm.GAME_NOTICE_CONTACT], 2)
+        game_row.callback()
+
+        self.assertFalse(screen.compose_enabled)
+        self.assertFalse(screen.offer_buttons)
+        self.assertEqual([row["msg_data"]["content"] for row in screen.processed_messages], [second, first])
+        self.assertIn("Second country", screen.processed_messages[0]["msg_data"]["system_author"])
+        self.assertTrue(all(message["read"] for message in data["P"]["inbox"][:2]))
+        self.assertFalse(data["P"]["inbox"][2]["read"])
+        self.assertFalse(data["A"]["inbox"][0]["read"])
+        self.assertNotIn(dm.GAME_NOTICE_CONTACT, queries.get_inbox_unread_counts("P", data))
+
+        screen.mark_thread_unread()
+        self.assertEqual(queries.get_inbox_unread_counts("P", data)[dm.GAME_NOTICE_CONTACT], 2)
+        screen.select_recipient("A")
+        self.assertFalse(any(row["msg_data"].get("is_system") for row in screen.processed_messages))
+        self.assertEqual(queries.get_inbox_unread_counts("P", data)[dm.GAME_NOTICE_CONTACT], 2)
+
     def test_clipped_conversation_row_does_not_select_a_country(self):
         from screens.game.messages import ConversationRow
 
@@ -576,7 +613,7 @@ class ConversationInteractionTests(unittest.TestCase):
         self.assertIsNot(screen.compose_surface, old_text)
         self.assertIs(screen.processed_messages, prepared)
 
-    def test_contact_switch_settles_system_notices_with_the_letters(self):
+    def test_contact_switch_settles_game_notices(self):
         from screens.game import messages as messages_module
 
         screen = self.make_screen()
@@ -585,7 +622,8 @@ class ConversationInteractionTests(unittest.TestCase):
         })
         screen.select_recipient("A")
         with mock.patch.object(messages_module.time, "monotonic", return_value=50.0):
-            screen.select_recipient("B")
+            screen.select_recipient(dm.GAME_NOTICE_CONTACT)
+            self.assertTrue(screen.processed_messages)
             self.assertTrue(all(row["anim_start"] <= 50.0 - messages_module.MSG_BUBBLE_ANIM_SECONDS
                                 for row in screen.processed_messages))
 
@@ -598,7 +636,7 @@ class ConversationInteractionTests(unittest.TestCase):
         old_decline = {"sender": "To: A", "type": "DIPLOMACY", "action": "TRADE", "system_notice": True,
                        "content": "Your proposal was ignored and automatically declined."}
         inbox.append(old_decline)
-        screen.select_recipient("A")
+        screen.select_recipient(dm.GAME_NOTICE_CONTACT)
 
         notices = [row for row in screen.processed_messages if row["msg_data"].get("is_system")]
         self.assertEqual(len(notices), 2)
@@ -609,6 +647,8 @@ class ConversationInteractionTests(unittest.TestCase):
             dm.canonical_forward_fields(screen.map_screen.world.nation_data, "P", {"forwarded_message": old_notice})
         text = dm.automatic_decline_text("A", "P", screen.map_screen.world.nation_data)
         self.assertTrue(any(row["msg_data"]["content"] == text for row in notices))
+        screen.mark_thread_unread()
+        self.assertEqual(queries.get_inbox_unread_counts("P", screen.map_screen.world.nation_data)[dm.GAME_NOTICE_CONTACT], 2)
 
     def test_older_named_auto_decline_does_not_get_the_current_offer_controls(self):
         screen = self.make_screen()
@@ -617,10 +657,13 @@ class ConversationInteractionTests(unittest.TestCase):
         data["P"]["inbox"].append({"sender": "A", "type": "DIPLOMACY", "action": "TRADE", "content": text})
         dm.set_pending(data, "A", "P", "TRADE", turns=1)
         screen.select_recipient("A")
+        self.assertTrue(screen.offer_buttons)
+        self.assertFalse(any(row["msg_data"]["content"] == text for row in screen.processed_messages))
+        screen.select_recipient(dm.GAME_NOTICE_CONTACT)
         notice = next(row for row in screen.processed_messages if row["msg_data"]["content"] == text)
         self.assertTrue(notice["msg_data"]["is_system"])
         self.assertFalse(notice["offer_rows"])
-        self.assertTrue(screen.offer_buttons)
+        self.assertFalse(screen.offer_buttons)
 
     def test_obsolete_war_request_shows_the_reason_instead_of_reply_buttons(self):
         screen = self.make_screen()
