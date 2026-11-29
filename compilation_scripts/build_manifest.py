@@ -88,7 +88,7 @@ HIDDEN_IMPORTS = (
     "screens.editors.unit_stats_editor",
     "map_logic.system32.unit_events",
     "map_logic.focus_trees",
-    "map_logic.focus_rules",
+    "map_logic.focus_rules", "map_logic.scenario_rules",
     "map_logic.system32.air_processor",
     "data.queries.supply",
     "map_logic.ai.ai_supply",

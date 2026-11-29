@@ -7,7 +7,7 @@ import pygame
 
 import data.constants as c
 from data import queries
-from map_logic import focus_rules, focus_trees, politics
+from map_logic import focus_rules, focus_trees, politics, scenario_rules
 from screens.game.focus_tree import FocusTreeScreen, GAP, NODE_STEP
 from screens.game import research
 from ui import dialogs
@@ -384,7 +384,7 @@ class FocusTreeEditorScreen(FocusTreeScreen):
             return [(resource.title(), resource) for resource in c.ECON_RESOURCE_KEYS]
         if field == "axis":
             return [(axis["id"].replace("_", " ").title(), axis["id"]) for axis in politics.AXES]
-        return sorted(record["name"] for record in world.script_variables)
+        return sorted(scenario_rules.script_variable_names(world))
 
     def _update_field(self, node_id, field, value):
         if value is None or node_id not in self.tree or not self.can_edit_tree():

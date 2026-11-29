@@ -5,9 +5,8 @@ from dataclasses import dataclass
 
 import data.constants as c
 from data import queries
-from map_logic import politics
+from map_logic import politics, scenario_rules
 from map_logic.actions import production_actions
-from map_logic.ai import scripted_events
 from map_logic.system32 import research_processor
 from map_logic.system32.time_handler import DAYS_PER_MONTH, MONTHS_PER_YEAR
 from map_logic.territory import ownership
@@ -34,7 +33,7 @@ NUMBER_MINIMUMS = {"level": 1, "points": 1, "turns": 1, "amount": 0, "position":
 
 def _research_level(world, country, technology, level, operator):
     current = world.nation_data[country].get("research", {}).get(technology, 0)
-    return scripted_events.compare_values(current, operator, level)
+    return scenario_rules.compare_values(current, operator, level)
 
 
 def _owns_province(world, country, province):
@@ -50,7 +49,7 @@ def _owns_building(world, country, building):
 
 
 def _resources(world, country, resource, amount, operator):
-    return scripted_events.compare_values(world.nation_data[country].get(resource, 0), operator, amount)
+    return scenario_rules.compare_values(world.nation_data[country].get(resource, 0), operator, amount)
 
 
 def _war_state(world, country_id, country, *, at_war):
@@ -60,20 +59,18 @@ def _war_state(world, country_id, country, *, at_war):
 
 def _political_position(world, country, axis, position, operator):
     actual = politics.axis_value(world.nation_data, country, axis)
-    return scripted_events.compare_values(actual, operator, position)
+    return scenario_rules.compare_values(actual, operator, position)
 
 
 def _variable_matches(world, _country, variable, value, operator):
-    record = scripted_events.script_variable(world, variable)
-    return record is not None and scripted_events.compare_script_variable(record, operator, value)
+    record = scenario_rules.script_variable(world, variable)
+    return record is not None and scenario_rules.compare_script_variable(record, operator, value)
 
 
 def condition_operators(world, variable=None):
-    if variable is not None:
-        record = scripted_events.script_variable(world, variable)
-        if record is None or record["type"] not in ("int", "double"):
-            return scripted_events.TEXT_COMPARISON_OPERATORS
-    return scripted_events.COMPARISON_OPERATORS
+    if variable is None:
+        return scenario_rules.COMPARISON_OPERATORS
+    return scenario_rules.variable_operators(scenario_rules.script_variable(world, variable))
 
 
 def date_text(time_manager):
@@ -93,17 +90,11 @@ def parse_date(value):
 
 def _date(world, _country, date, operator):
     time = world.time_manager
-    return scripted_events.compare_values((time.year, time.month_index + 1, time.day), operator, parse_date(date))
+    return scenario_rules.compare_values((time.year, time.month_index + 1, time.day), operator, parse_date(date))
 
 
 def _queue_claim(context, country, province):
-    world = context.world
-    tile = world.id_to_province.get(province)
-    if not tile or queries.is_water_province(tile) or tile.get("owner") in c.UNPLAYABLE_NATIONS:
-        return "Province is unavailable."
-    if tile.get("owner") == country:
-        return "Province is already owned by this country."
-    return scripted_events.queue_scripted_claim(world, world.nation_data[country], province)
+    return ownership.queue_scenario_claim(context.world, country, province, require_foreign=True)
 
 
 def _grant_core(context, country, province):
@@ -118,15 +109,7 @@ def _grant_core(context, country, province):
 
 def _transfer_province(context, country_id, province, country):
     tile = context.world.id_to_province.get(province)
-    if not tile or queries.is_water_province(tile):
-        return "Province is unavailable."
-    if tile.get("owner") == country_id:
-        return "Province is already owned by this country."
-    if tile.get("owner") != country:
-        return "Province changed owners before completion."
-    ownership.conquer_province(context, tile, country_id, apply_capture_rules=False)
-    tile["_turn_start_owner"] = country_id
-    return ""
+    return ownership.transfer_scenario_province(context, tile, country_id, expected_owner=country)
 
 
 def _grant_building(context, country, province, building):
@@ -161,7 +144,7 @@ CONDITIONS = {
     "scenario_variable": Rule("Scenario Variable", ("variable", "operator", "value"), "{variable} {operator} {value}", _variable_matches),
     "date": Rule("Date", ("operator", "date"), "Date {operator} {date}", _date),
     "turn": Rule("Turn", ("operator", "turn"), "Turn {operator} {turn}",
-                 lambda world, _, turn, operator: scripted_events.compare_values(world.time_manager.total_turns, operator, turn)),
+                 lambda world, _, turn, operator: scenario_rules.compare_values(world.time_manager.total_turns, operator, turn)),
 }
 REWARDS = {
     "research_progress": Rule("Research Progress", ("technology", "level", "points"), "Add {points} research points to {technology} level {level}",
@@ -174,7 +157,7 @@ REWARDS = {
     "queue_building": Rule("Queue Construction", ("province", "building"), "Queue {building} in {province} at no cost", _grant_building),
     "advance_building": Rule("Advance Construction", ("province", "building", "turns"), "Advance {building} in {province} by {turns} turns", _advance_building),
     "set_variable": Rule("Set Scenario Variable", ("variable", "value"), "Set {variable} to {value}",
-                         lambda ctx, _, variable, value: scripted_events.update_script_variable(ctx.world, variable, "Set", value)),
+                         lambda ctx, _, variable, value: scenario_rules.update_script_variable(ctx.world, variable, "Set", value)),
 }
 
 
@@ -202,7 +185,7 @@ def validate_entries(entries, rules):
                 if field == "axis":
                     valid = valid and value in politics.AXES_BY_ID
                 if field == "operator":
-                    valid = valid and value in scripted_events.COMPARISON_OPERATORS
+                    valid = valid and value in scenario_rules.COMPARISON_OPERATORS
                 if field == "date":
                     valid = valid and parse_date(value) is not None
             if not valid:
