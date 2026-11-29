@@ -161,6 +161,32 @@ class LLMBehaviorEditorTests(unittest.TestCase):
         screen.save()
         self.assertNotIn(ai_personality.LLM_BEHAVIOR_FIELD, country_data[self.country])
 
+    def test_scroll_and_drag_select_in_the_editor_then_save_the_replacement(self):
+        text = "Be calm. " + "Wide words. " * 30
+        ai_personality.set_llm_behavior(self.map.world.nation_data, self.country, text)
+        screen = Personality_Edit_Screen(self.map, self.country)
+        field = screen.behavior_field
+        font, view, line_height, _ = field._wrapped_layout()
+        y = view.top + line_height // 2
+        start = (view.left + font.size("Be ")[0], y)
+        end = (view.left + font.size("Be calm")[0], y)
+
+        screen.handle_events([pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=-1, pos=start)])
+        self.assertLess(field._text_scroll.value, 0)
+        screen.handle_events([pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=1, pos=start)])
+        self.assertEqual(field._text_scroll.value, 0)
+        screen.handle_events([
+            pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=start),
+            pygame.event.Event(pygame.MOUSEMOTION, pos=end, rel=(end[0] - start[0], 0), buttons=(1, 0, 0)),
+            pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=end),
+            *(pygame.event.Event(pygame.KEYDOWN, key=ord(char), unicode=char, mod=0) for char in "bold"),
+        ])
+
+        save_button = next(item for item in screen.elements if getattr(item, "callback", None) == screen.save)
+        self.click(screen, save_button)
+        saved = ai_personality.llm_behavior(self.map.world.nation_data, self.country)
+        self.assertEqual(saved, text.strip().replace("Be calm.", "Be bold."))
+
     def test_non_editor_sessions_cannot_write_behavior(self):
         for mode in (REALTIME, TOURNAMENT):
             with self.subTest(mode=mode):

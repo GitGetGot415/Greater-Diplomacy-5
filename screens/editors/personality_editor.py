@@ -76,8 +76,18 @@ class Personality_Edit_Screen(EditorSliderScreen):
     def handle_back_key(self):
         if self.behavior_field.active:
             self.behavior_field.active = False
+            self.behavior_field.cancel_pointer_input()
         else:
             super().handle_back_key()
+
+    def additional_events(self, event):
+        # The behavior field owns this panel's only scroll area.
+        if event.type != pygame.MOUSEWHEEL:
+            super().additional_events(event)
+
+    def cancel_pointer_input(self):
+        self.behavior_field.cancel_pointer_input()
+        super().cancel_pointer_input()
 
     def _set(self, trait, value):
         self.values[trait] = value
