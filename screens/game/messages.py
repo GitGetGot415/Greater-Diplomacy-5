@@ -1031,6 +1031,9 @@ class Messages_Screen(Screen):
 
                 # Detect newlines and split them back into multiple visual bubbles automatically
                 content = diplomacy_messages.conversation_message_text(msg, player, nation_data)
+                diagnostic = diplomacy_messages.llm_reply_diagnostic(p_data, msg)
+                if diagnostic:
+                    content += f"\nAI reply fallback. {diagnostic}"
                 lines_split = [t for t in content.split("\n") if t.strip()]
                 for idx, sub_text in enumerate(lines_split):
                     # Only append the date to the first bubble if it's a split message

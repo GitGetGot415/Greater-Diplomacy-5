@@ -29,6 +29,8 @@ from ui.panels import diplomatic_popups
 
 
 class Clock:
+    total_turns = 0
+
     @staticmethod
     def get_date_string():
         return "1 January 1939"
@@ -368,6 +370,18 @@ class ConversationInteractionTests(unittest.TestCase):
         messages = screen.map_screen.world.nation_data["P"]["inbox"]
         self.assertFalse(messages[0]["read"])
         self.assertTrue(messages[1]["read"])
+
+    def test_fallback_reason_is_shown_with_its_own_reply(self):
+        screen = self.make_screen()
+        game = screen.map_screen
+        game.world.time_manager = Clock()
+        reason = "Model provider timed out."
+        message = dm.send_message(game, "A", "P", "Noted.", llm_diagnostic=reason)
+        screen.select_recipient("A")
+        self.assertTrue(any(reason in item["msg_data"]["content"] for item in screen.processed_messages))
+        self.assertEqual(message["content"], "Noted.")
+        screen.select_recipient("B")
+        self.assertFalse(any(reason in item["msg_data"]["content"] for item in screen.processed_messages))
 
     def test_release_notices_share_a_read_only_game_conversation(self):
         from screens.game.messages import ConversationRow

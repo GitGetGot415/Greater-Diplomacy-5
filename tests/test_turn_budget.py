@@ -620,6 +620,89 @@ class PlayerFirstTests(Patcher):
         self.assertEqual(order, [("B", "C"), ("C", "B"), ("B", "A"), ("A", "C")])
 
 
+class DiplomaticReplyRepairTests(Patcher):
+    copied_text = "Our ministers expect your delegation to confirm the arrangements we discussed."
+
+    def execute_reply(self, response, repair_response=None, missed_reason=""):
+        from map_logic.diplomacy import diplomacy_processor
+
+        for module in (ai_settings, ai_handler):
+            self.patch(module, "get_ai_mode", lambda: "OLLAMA")
+            self.patch(module, "get_ai_immersion_level", lambda: "ABSOLUTE")
+        self.patch(ai_handler, "_aborted", lambda _turn=None: False)
+        deadline = object()
+        self.patch(ai_llm_runner, "turn_deadline", lambda *args: deadline)
+        calls = []
+        deadlines = []
+        responses = iter((response, repair_response))
+
+        def provider(_mode, system, user, *args, **kwargs):
+            calls.append((system, kwargs["schema"]))
+            return next(responses)
+
+        def batch(jobs, call, on_result, on_fallback, **kwargs):
+            deadlines.append(kwargs["deadline"])
+            if len(deadlines) == 2 and missed_reason:
+                for job in jobs:
+                    on_fallback(job)
+                return ai_llm_runner.BatchOutcome(len(jobs), 0, len(jobs), missed_reason)
+            for job in jobs:
+                on_result(job, call(job))
+            return ai_llm_runner.BatchOutcome(len(jobs), len(jobs), 0, "")
+
+        self.patch(ai_handler, "_run_provider", provider)
+        self.patch(ai_llm_runner, "run_llm_batch", batch)
+        self.patch(ai_llm_runner, "report_unserved", lambda *args: None)
+        game = StubMapScreen(["A", "B"], human_players=["A"])
+        game.session.force_skip_llm = False
+        task = {"sender": "A", "target": "B", "action": "CUSTOM_MSG", "content": self.copied_text}
+        replies = diplomacy_processor._execute_ai_tasks(game, [task], ["A", "B"])
+        reply = replies["A", "B", "CUSTOM_MSG"]
+        self.assertTrue(all(value is deadline for value in deadlines))
+        return game, replies, reply, calls
+
+    def test_repair_replaces_only_text_and_uses_the_same_deadline(self):
+        first = {"message": self.copied_text, "opinion_change": 1}
+        _, _, reply, calls = self.execute_reply(first, {"message": "We shall send an envoy.", "opinion_change": -1})
+        self.assertEqual(len(calls), 2)
+        self.assertIn("copied", calls[1][0])
+        self.assertEqual(set(calls[1][1]["properties"]), {"message"})
+        self.assertEqual(reply["message"], "We shall send an envoy.")
+        self.assertEqual(reply["opinion_change"], 1)
+        self.assertTrue(reply["llm"])
+        self.assertNotIn("llm_diagnostic", reply)
+
+    def test_expired_repair_keeps_reason_on_the_saved_message(self):
+        from data import queries
+        from map_logic.diplomacy import diplomacy_messages, diplomacy_processor
+        from map_logic.system32.time_handler import TimeHandler
+
+        game, replies, reply, calls = self.execute_reply({"message": self.copied_text}, missed_reason="budget")
+        self.assertEqual(len(calls), 1)
+        self.assertIn("copied", reply["llm_diagnostic"])
+        self.assertIn("time limit", reply["llm_diagnostic"])
+        game.world.time_manager = TimeHandler()
+        diplomacy_processor._resolve_ai_message_reply(game, replies, ["A", "B"], [], "A", "B")
+        saved = queries.build_save_dict(game, include_provinces=False)["nation_data"]["A"]
+        incoming = saved["inbox"][0]
+        self.assertEqual(incoming["content"], reply["message"])
+        self.assertEqual(diplomacy_messages.llm_reply_diagnostic(saved, incoming), reply["llm_diagnostic"])
+        self.assertNotIn(self.copied_text, str(saved[diplomacy_messages.LLM_REPLY_DIAGNOSTICS_FIELD]))
+
+    def test_provider_timeout_uses_diagnostic_without_sending_error_text(self):
+        _, _, reply, calls = self.execute_reply({"error": True, "timed_out": True, "message": "Private provider output"})
+        self.assertEqual(len(calls), 1)
+        self.assertIn("timed out", reply["llm_diagnostic"])
+        self.assertNotIn("Private provider output", str(reply))
+
+    def test_second_rejection_uses_fallback_without_another_call(self):
+        first = {"message": self.copied_text}
+        _, _, reply, calls = self.execute_reply(first, first)
+        self.assertEqual(len(calls), 2)
+        self.assertFalse(reply["llm"])
+        self.assertIn("Rewrite failed", reply["llm_diagnostic"])
+
+
 class ModelBudgetOnlyBoundsModelWorkTests(Patcher):
     """A deadline for the model must not starve work the model never sees."""
 

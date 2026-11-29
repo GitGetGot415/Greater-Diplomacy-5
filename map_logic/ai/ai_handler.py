@@ -270,15 +270,14 @@ def unload_ollama_models():
         _unload_ollama_model(chat_url, model, OLLAMA_UNLOAD_TIMEOUT)
     _OLLAMA_MODELS_USED.clear()
 
-def _provider_error(message):
-    """A provider failure, flagged so callers can tell it from a real answer.
-
-    The text still reaches the player on a proposal -- a bad API key showing up
-    in the reply is how you find out it is bad -- but a proactive one-liner has
-    no verdict riding on it, so generate_proactive_text drops these and uses its
-    fallback line rather than sending "API ERROR: ..." as a diplomatic cable.
-    """
-    return {"message": message, "error": True}
+def _provider_error(message, *, timed_out=False, invalid_json=False):
+    """Flag a provider failure so callers can use the proper fallback."""
+    result = {"message": message, "error": True}
+    if timed_out:
+        result["timed_out"] = True
+    if invalid_json:
+        result["invalid_json"] = True
+    return result
 
 
 def _aborted(turn_id=None):
@@ -300,11 +299,8 @@ def _parse_reply_json(text, fallback=None):
     They each spelled that out separately, and Gemini's copy had drifted into
     reporting a decode error as a failed call, which it isn't.
 
-    `fallback` formats the unparseable text (Ollama's says "JSON ERROR:" so a
-    local model's mangled output is distinguishable from a real cable). That
-    text is flagged as a provider error, like any other failure: a proposal
-    still shows it, but letters, the director and proactive lines drop it
-    rather than sending "JSON ERROR: ..." as a leader's words.
+    With `fallback`, the raw result flags invalid JSON so the diplomacy reply
+    path can ask for a rewrite. Other callers can use their existing fallback.
     """
     json_text = text.strip()
     # Some local models wrap valid JSON in a Markdown code block.
@@ -317,7 +313,7 @@ def _parse_reply_json(text, fallback=None):
     except json.JSONDecodeError:
         if fallback is None:
             return {"message": text}
-        return _provider_error(fallback(text))
+        return _provider_error(fallback(text), invalid_json=True)
 
 
 def _request_json(url, payload, headers, extract, turn_id=None):
@@ -340,13 +336,14 @@ def _request_json(url, payload, headers, extract, turn_id=None):
             return None
 
         if response.status_code >= 400:
-            return _provider_error(f"HTTP ERROR {response.status_code}: {response.text}")
+            return _provider_error(f"HTTP ERROR {response.status_code}: {response.text}",
+                                   timed_out=response.status_code in (408, 504))
 
         return _parse_reply_json(extract(response.json()))
     except Exception as e:
         if _aborted(turn_id):
             return None
-        return _provider_error(f"API ERROR: {str(e)}")
+        return _provider_error(f"API ERROR: {str(e)}", timed_out=isinstance(e, requests.Timeout))
 
 
 #: These providers share the OpenAI-style chat completions API.
@@ -470,7 +467,7 @@ def call_gemini(system_prompt, user_prompt, turn_id=None):
         if _aborted(turn_id):
             return None
         print(f"API Error: {e}")
-        return _provider_error(f"API ERROR: {str(e)}")
+        return _provider_error(f"API ERROR: {str(e)}", timed_out=isinstance(e, TimeoutError))
 
 
 #: What one request has been costing lately, in seconds. Zero until one has
@@ -731,7 +728,7 @@ def call_ollama(system_prompt, user_prompt, turn_id=None, schema=None):
         if _aborted(turn_id):
             return None
         print(f"Ollama Connection Error: {e}")
-        return _provider_error(f"OLLAMA ERROR: {str(e)}")
+        return _provider_error(f"OLLAMA ERROR: {str(e)}", timed_out=isinstance(e, TimeoutError))
     finally:
         if conn in ACTIVE_OLLAMA_CONNECTIONS:
             ACTIVE_OLLAMA_CONNECTIONS.remove(conn)

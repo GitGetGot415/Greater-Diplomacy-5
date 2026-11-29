@@ -477,7 +477,7 @@ def _get_fallback_ai_result(task, nation_data=None, world=None, map_data=None,
 
     action = task["action"]
     if action == "CUSTOM_MSG":
-        key, default = "AI_OFF_MESSAGE", "Message received."
+        key, default = "GENERIC_MESSAGE", "Message received."
     elif action in UNILATERAL_ACTIONS:
         key, default = LITE_RESPONSE_KEYS.get(action, "GENERIC_MESSAGE"), "Message received."
     else:
@@ -547,7 +547,10 @@ def _execute_ai_tasks(context, ai_tasks, active_nations_list):
     def record(task, result):
         ai_results[key_of(task)] = result
 
+    unanswered = []
+
     def record_fallback(task):
+        unanswered.append(task)
         ai_results[key_of(task)] = _get_fallback_ai_result(
             task, world_state.nation_data, verdict_world, world_state.map_data,
             scenario_settings)
@@ -611,19 +614,57 @@ def _execute_ai_tasks(context, ai_tasks, active_nations_list):
     for task in [t for t in answerable if not _needs_model(t)]:
         record(task, call(task))
 
+    deadline = ai_llm_runner.turn_deadline(context, c.AI_BUDGET_SHARE_RESPONSES)
     outcome = ai_llm_runner.run_llm_batch(
         asking, call, record, record_fallback,
         on_progress=count,
         should_abort=lambda: session_state.force_skip_llm,
         max_workers=queries.get_ai_threads(),
-        deadline=ai_llm_runner.turn_deadline(context, c.AI_BUDGET_SHARE_RESPONSES),
+        deadline=deadline,
         phase="Answering proposals",
         describe=lambda task: (
             f"{queries.get_country_display_name(task['target'], world_state.nation_data)} "
             f"answering {queries.get_country_display_name(task['sender'], world_state.nation_data)}"))
     ai_llm_runner.report_unserved(context, outcome, "Answering proposals")
 
+    for task in unanswered:
+        ai_results[key_of(task)]["llm_diagnostic"] = _llm_reply_batch_reason(outcome)
+
+    repairs = [(reply, reply.pop("_repair_llm_text")) for reply in ai_results.values()
+               if "_repair_llm_text" in reply]
+    if repairs:
+        missed = []
+        progress = session_state.progress["responsive_tasks"]
+        progress.total += len(repairs)
+        session_state.loading_status_text = f"Rewriting AI Replies ({progress.completed}/{progress.total})..."
+        count_repair = ai_llm_runner.make_progress_counter(context, "Rewriting AI Replies", "responsive_tasks")
+
+        def record_repair(job, result):
+            reply, _ = job
+            text, reason = result
+            if reason:
+                reply["llm_diagnostic"] += " Rewrite failed. " + reason
+            else:
+                reply.update(message=text, llm=True)
+                reply.pop("llm_diagnostic", None)
+                count_repair()
+
+        repair_outcome = ai_llm_runner.run_llm_batch(
+            repairs, lambda job: job[1](), record_repair, missed.append,
+            should_abort=lambda: session_state.force_skip_llm or ai_handler._aborted(my_turn_id),
+            max_workers=queries.get_ai_threads(), deadline=deadline, phase="Rewriting AI replies")
+        for reply, _ in missed:
+            reply["llm_diagnostic"] += " Rewrite unavailable. " + _llm_reply_batch_reason(repair_outcome)
+
     return ai_results
+
+
+def _llm_reply_batch_reason(outcome):
+    reason = outcome.reason if outcome else ""
+    return {"skipped": "Model batch was skipped.",
+            "budget": "Model batch reached its time limit.",
+            "unaffordable": "Too little time remained to start another model request."
+            }.get(reason, "Model task failed before producing a reply.")
 
 
 @dataclass
@@ -1475,7 +1516,7 @@ def _resolve_unilateral_replies(context, ai_results, active_nations_list, delaye
                 _react_to_reply(context, active_nations_list, delayed_responses, member, sender, reply_dict)
                 send_message(context, member, sender, msg_text, "DIPLOMACY",
                              extra={"action": action},
-                             llm=bool(reply_dict.get("llm")))
+                             llm=bool(reply_dict.get("llm")), llm_diagnostic=reply_dict.get("llm_diagnostic", ""))
 
     elif target != sender and target not in session_state.active_players:
         reply_dict = ai_results.get((sender, target, action), {})
@@ -1483,7 +1524,7 @@ def _resolve_unilateral_replies(context, ai_results, active_nations_list, delaye
         _react_to_reply(context, active_nations_list, delayed_responses, target, sender, reply_dict)
         send_message(context, target, sender, message, "DIPLOMACY",
                      extra={"action": action},
-                     llm=bool(reply_dict.get("llm")))
+                     llm=bool(reply_dict.get("llm")), llm_diagnostic=reply_dict.get("llm_diagnostic", ""))
 
 
 def _resolve_ai_message_reply(context, ai_results, active_nations_list, delayed_responses, sender, target):
@@ -1492,7 +1533,7 @@ def _resolve_ai_message_reply(context, ai_results, active_nations_list, delayed_
     _react_to_reply(context, active_nations_list, delayed_responses, target, sender, reply_dict)
     msg_type = "TEXT" if reply_dict.get("action", "NONE") == "NONE" else "DIPLOMACY"
     send_message(context, target, sender, message, msg_type,
-                 llm=bool(reply_dict.get("llm")))
+                 llm=bool(reply_dict.get("llm")), llm_diagnostic=reply_dict.get("llm_diagnostic", ""))
 
 
 def _resolve_human_answer(context, sender, target, action, info):
@@ -1537,7 +1578,7 @@ def _resolve_ai_answer(context, ai_results, active_nations_list, delayed_respons
         _decline_cooldown(context, sender, target, action)
 
     send_message(context, target, sender, message, "DIPLOMACY",
-                 extra={"action": action}, llm=wrote_it)
+                 extra={"action": action}, llm=wrote_it, llm_diagnostic=reply_dict.get("llm_diagnostic", ""))
     return outcome
 
 

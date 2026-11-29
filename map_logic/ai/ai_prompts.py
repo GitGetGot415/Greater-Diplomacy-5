@@ -550,12 +550,22 @@ def unusable_message(message, nation, nation_data=None, recipient=None):
     event lines. `recipient`, where the caller knows it, is the country the
     words are addressed to (names_recipient, talks_peace_without_war).
     """
-    default_voice_violation = not ai_personality.llm_behavior(nation_data, nation) and (
-        reads_as_third_person(message, nation, nation_data)
-        or names_recipient(message, recipient, nation_data))
-    return (default_voice_violation or reads_as_template(message)
-            or invents_agreement(message)
-            or talks_peace_without_war(message, nation, recipient, nation_data))
+    return bool(message_rejection_reason(message, nation, nation_data, recipient))
+
+
+def message_rejection_reason(message, nation, nation_data=None, recipient=None):
+    if not ai_personality.llm_behavior(nation_data, nation):
+        if reads_as_third_person(message, nation, nation_data):
+            return "Reply referred to its own country by name or in the third person."
+        if names_recipient(message, recipient, nation_data):
+            return "Reply named the recipient instead of addressing it directly."
+    if reads_as_template(message):
+        return "Reply contained placeholder text."
+    if invents_agreement(message):
+        return "Reply named an agreement that the game does not support."
+    if talks_peace_without_war(message, nation, recipient, nation_data):
+        return "Reply discussed ending a war with a country at peace."
+    return ""
 
 
 #: The actions a reply may take, in the order action_rules_and_schema lists

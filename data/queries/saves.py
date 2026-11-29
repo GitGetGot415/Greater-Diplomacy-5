@@ -6,7 +6,7 @@ from data.io import standalone_music
 from data.state_access import session_for, world_for
 from map_logic import politics
 from map_logic.ai.ai_personality import LLM_BEHAVIOR_FIELD
-from map_logic.diplomacy import faction_records, diplomacy_lifecycle, peace_scope
+from map_logic.diplomacy import faction_records, diplomacy_lifecycle, diplomacy_messages, peace_scope
 from data.queries.content import get_research_years
 from data.queries.nation_summary import get_shared_country_economy_summaries
 from data import queries
@@ -400,6 +400,7 @@ def player_snapshot_projection(context, snapshot, country_id, *, player_supply=N
         if not isinstance(country, dict):
             continue
         country.pop(LLM_BEHAVIOR_FIELD, None)
+        country.pop(diplomacy_messages.LLM_REPLY_DIAGNOSTICS_FIELD, None)
         if cid != country_id:
             peace = country.get("pending_diplomacy", {}).get(country_id, {})
             for field in PRIVATE_COUNTRY_FIELDS:

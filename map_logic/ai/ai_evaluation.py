@@ -62,33 +62,54 @@ def _reply(message, source=None, accepted=None, llm=False):
     return reply
 
 
-def _model_reply(result, mode, canned, nation, nation_data, accepted=None, recipient=None,
-                 answered=""):
-    """A model's parsed reply as an answer dict, with canned words where its own fail.
-
-    `canned` is a function returning the library line, called only when it is
-    used, since library lookups can draw random numbers. None (an abandoned
-    call) and words that fail ai_prompts.unusable_message take that line;
-    `recipient` is the country being answered. So do words that copy a long
-    sentence of the message history the prompt showed (_target_thread) or of
-    `answered`, the text being answered (ai_prompts.repeats_shown). The
-    reply's decision fields, such as its opinion change and reactive move,
-    still apply when only its words are replaced. A provider error keeps its
-    text, because a bad API key showing on a reply is how a player finds out.
-    """
+def _reply_text_issue(result, nation, nation_data, recipient, shown):
     if result is None:
-        return _reply(canned(), accepted=accepted)
-    if result.get("error") or "message" not in result:
-        return _reply(result.get("message", f"{mode} ERROR: reply had no 'message' field"),
-                      result, accepted, llm=False)
-    message = result["message"]
+        return "Model request ended without a reply."
+    if isinstance(result, dict) and result.get("error"):
+        if result.get("invalid_json"):
+            return "Model reply was not valid JSON."
+        return "Model provider timed out." if result.get("timed_out") else "Model provider returned an error."
+    message = result.get("message") if isinstance(result, dict) else None
+    if not isinstance(message, str) or not message.strip():
+        return "Model reply had no usable message text."
+    reason = ai_prompts.message_rejection_reason(message, nation, nation_data, recipient)
+    if not reason and ai_prompts.repeats_shown(message, shown):
+        return "Reply copied a long sentence from the conversation."
+    return reason
+
+
+def _model_reply(result, mode, canned, nation, nation_data, accepted=None, recipient=None,
+                 answered="", *, user_prompt=None, turn_id=None, states_verdict=True):
+    """Keep the decision fields when rejected wording needs a fallback or repair."""
+    from map_logic.ai import ai_handler
+
     shown = [answered] + ([str(msg.get("content", ""))
                            for _speaker, msg in _target_thread(nation_data, nation, recipient)]
                           if recipient and nation_data else [])
-    if (ai_prompts.unusable_message(message, nation, nation_data, recipient=recipient)
-            or ai_prompts.repeats_shown(message, shown)):
-        return _reply(canned(), result, accepted, llm=False)
-    return _reply(message, result, accepted, llm=bool(message))
+    reason = _reply_text_issue(result, nation, nation_data, recipient, shown)
+    if not reason:
+        return _reply(result["message"], result, accepted, llm=True)
+
+    provider_error = isinstance(result, dict) and result.get("error")
+    reply = _reply(canned(), result if isinstance(result, dict) and not provider_error else None, accepted)
+    reply["llm_diagnostic"] = ("Model request was canceled." if result is None and ai_handler._aborted(turn_id)
+                               else reason)
+    if result is not None and user_prompt is not None and (not provider_error or result.get("invalid_json")):
+        def repair():
+            voice = ai_prompts.voice_rule(bool(ai_personality.llm_behavior(nation_data, nation)))
+            verdict = ""
+            if accepted is not None and states_verdict:
+                verdict = f" The final decision is {'accept' if accepted else 'reject'}."
+            system = (f"You are the leader of {nation}. Rewrite only the diplomatic message to {recipient}."
+                      f"{verdict} Correct this problem: {reason}\n" + voice + ai_prompts.CONDUCT_RULE
+                      + 'Reply with a JSON object containing only the "message" string.')
+            revised = ai_handler._run_provider(mode, system, user_prompt, turn_id, None, raw=True,
+                                              schema=ai_prompts.MESSAGE_SCHEMA)
+            issue = _reply_text_issue(revised, nation, nation_data, recipient, shown)
+            return ("", issue) if issue else (revised["message"], "")
+
+        reply["_repair_llm_text"] = repair
+    return reply
 
 
 def llm_enabled_for(nation, world=None):
@@ -663,9 +684,11 @@ def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai_natio
     if ai_handler._aborted(turn_id):
         # Force Skip, or the turn moved on while this was queued. Either way the
         # model is out of reach and the rules are not -- see canned_verdict_reply.
-        return canned_verdict_reply(nation_data, map_data, ai_nation, sender_nation,
-                                    action_type, custom_msg, world=world,
-                                    scenario_settings=scenario_settings)
+        reply = canned_verdict_reply(nation_data, map_data, ai_nation, sender_nation,
+                                     action_type, custom_msg, world=world,
+                                     scenario_settings=scenario_settings)
+        reply["llm_diagnostic"] = "Model request was canceled."
+        return reply
 
     if human_players is None:
         human_players = []
@@ -719,7 +742,7 @@ def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai_natio
                                      ai_prompts.AI_FALLBACK_RESPONSES["GENERIC_ACCEPT"], accepted,
                                      raw=True,
                                      schema=ai_prompts.reply_schema(active_nations, allow_override))
-    if reply is not None and allow_override and isinstance(reply.get("accepted"), bool):
+    if isinstance(reply, dict) and not reply.get("error") and allow_override and isinstance(reply.get("accepted"), bool):
         accepted = reply["accepted"]
 
     # The rules' own wording for the decision actually taken. An abandoned
@@ -731,13 +754,16 @@ def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai_natio
                                     verdict=verdict._replace(accepted=accepted))["message"]
 
     return _model_reply(reply, mode, canned, ai_nation, nation_data, accepted,
-                        recipient=sender_nation, answered=custom_msg)
+                        recipient=sender_nation, answered=custom_msg, user_prompt=user_prompt,
+                        turn_id=turn_id, states_verdict=action_type not in UNILATERAL_ACTIONS)
 
 def process_custom_message(nation_data, active_nations, ai_nation, sender_nation, message_content, human_players=None, turn_id=None, current_date="Unknown", world=None):
     from map_logic.ai import ai_handler
 
     if ai_handler._aborted(turn_id):
-        return _reply(ai_prompts.AI_FALLBACK_RESPONSES["GENERIC_MESSAGE"])
+        reply = _reply(ai_prompts.AI_FALLBACK_RESPONSES["GENERIC_MESSAGE"])
+        reply["llm_diagnostic"] = "Model request was canceled."
+        return reply
 
     if human_players is None:
         human_players = []
@@ -761,7 +787,7 @@ def process_custom_message(nation_data, active_nations, ai_nation, sender_nation
                                       schema=ai_prompts.reply_schema(active_nations))
     return _model_reply(result, mode, lambda: ai_prompts.AI_FALLBACK_RESPONSES["GENERIC_MESSAGE"],
                         ai_nation, nation_data, recipient=sender_nation,
-                        answered=message_content)
+                        answered=message_content, user_prompt=user_prompt, turn_id=turn_id)
 
 def generate_proactive_text(nation_data, active_nations, ai_nation, target_nation, action_context, human_players=None, turn_id=None, current_date="Unknown"):
     """Generates a quick one-liner for proactive hardcoded AI actions.

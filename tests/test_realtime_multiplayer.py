@@ -1335,9 +1335,12 @@ class RealtimeStrategicCommandCoverageTests(unittest.TestCase):
     def test_projection_omits_llm_behavior_even_for_the_countrys_player(self):
         from data import queries
         from map_logic.ai import ai_personality
+        from map_logic.diplomacy import diplomacy_messages
         map_ref = self.make_map()
         country = map_ref.world.nation_data
         ai_personality.set_llm_behavior(country, "A", "Private scenario guidance.")
+        field = diplomacy_messages.LLM_REPLY_DIAGNOSTICS_FIELD
+        country["A"][field] = {"reply-id": {"turn": 4, "reason": "Model provider timed out."}}
         snapshot = {"nation_data": country}
         with (mock.patch.object(queries.SupplySnapshot, "player_summary", return_value={}),
               mock.patch.object(queries, "get_shared_country_economy_summaries", return_value={})):
@@ -1345,7 +1348,9 @@ class RealtimeStrategicCommandCoverageTests(unittest.TestCase):
                 with self.subTest(viewer=viewer):
                     projected = queries.player_snapshot_projection(map_ref, snapshot, viewer)
                     self.assertNotIn(ai_personality.LLM_BEHAVIOR_FIELD, projected["nation_data"]["A"])
+                    self.assertNotIn(field, projected["nation_data"]["A"])
         self.assertEqual(ai_personality.llm_behavior(country, "A"), "Private scenario guidance.")
+        self.assertIn(field, country["A"])
 
     def test_battle_editor_draft_is_validated_then_applied_only_by_the_server(self):
         map_ref = self.make_map()

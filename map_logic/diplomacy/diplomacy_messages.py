@@ -15,6 +15,7 @@ from map_logic.diplomacy.action_definitions import ACTION_DEFINITIONS, BILATERAL
 # are saved wholesale, so an uncapped one grows the save file for the whole
 # length of a game. Newest first, so the oldest fall off the end.
 INBOX_MAX_MESSAGES = 300
+LLM_REPLY_DIAGNOSTICS_FIELD = "llm_reply_diagnostics"
 RELEASE_FAILED_ACTION = "RELEASE_PUPPET_FAILED"
 RELEASE_LOST_TERRITORY_ACTION = "RELEASE_PUPPET_LOST_TERRITORY"
 RELEASE_NOTICE_ACTIONS = (RELEASE_FAILED_ACTION, RELEASE_LOST_TERRITORY_ACTION)
@@ -510,7 +511,7 @@ def _deliver(nation_data, owner, entry):
 
 
 def send_message(context, sender, receiver, content, msg_type="TEXT", extra=None,
-                 llm=False):
+                 llm=False, llm_diagnostic=""):
     """Delivers one message to the receiver and files a sent copy for the sender.
 
     `extra` is stamped onto both copies. It exists for the terms of a trade: the
@@ -551,6 +552,13 @@ def send_message(context, sender, receiver, content, msg_type="TEXT", extra=None
     }
     incoming.update(stamp)
     _deliver(nation_data, receiver, incoming)
+    if llm_diagnostic and nation_data.get(receiver):
+        diagnostics = nation_data[receiver].setdefault(LLM_REPLY_DIAGNOSTICS_FIELD, {})
+        if not isinstance(diagnostics, dict):
+            diagnostics = nation_data[receiver][LLM_REPLY_DIAGNOSTICS_FIELD] = {}
+        diagnostics[message_id] = {"turn": world_state.time_manager.total_turns, "reason": llm_diagnostic}
+        if len(diagnostics) > INBOX_MAX_MESSAGES:
+            diagnostics.pop(next(iter(diagnostics)))
 
     # 2. Save a "Sent" copy to the sender's inbox
     outgoing = {
@@ -561,6 +569,13 @@ def send_message(context, sender, receiver, content, msg_type="TEXT", extra=None
     outgoing.update(stamp)
     _deliver(nation_data, sender, outgoing)
     return incoming
+
+
+def llm_reply_diagnostic(country, message):
+    diagnostics = country.get(LLM_REPLY_DIAGNOSTICS_FIELD) or {}
+    record = diagnostics.get(message.get("message_id"), {}) if isinstance(diagnostics, dict) else {}
+    reason = record.get("reason") if isinstance(record, dict) else None
+    return reason if isinstance(reason, str) else ""
 
 
 def _system_notice_entry(world, content, action, related_action):
