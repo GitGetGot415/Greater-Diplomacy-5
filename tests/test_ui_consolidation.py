@@ -67,6 +67,53 @@ class TextFieldTests(SharedUiTestCase):
         self.assertFalse(field.active)
         self.assertEqual(field.text, "Rome")
 
+    def test_wrapped_field_replaces_a_keyboard_selection_at_the_length_limit(self):
+        from ui.widgets import ui_elements
+
+        changes = []
+        field = ui_elements.TextField(0, 0, 200, 60, "Be calm.", max_length=8, on_change=changes.append, wrap=True)
+        field.active = True
+        for event in (key(pygame.K_HOME), *(key(pygame.K_RIGHT) for _ in "Be ")):
+            field.handle_event(event)
+        for _ in "calm":
+            event = key(pygame.K_RIGHT)
+            event.mod = pygame.KMOD_SHIFT
+            field.handle_event(event)
+        copy = key(pygame.K_c)
+        copy.mod = pygame.KMOD_CTRL
+        paste = key(pygame.K_v)
+        paste.mod = pygame.KMOD_CTRL
+        with mock.patch.object(ui_elements, "_copy_to_clipboard", return_value=True) as copied:
+            field.handle_event(copy)
+        copied.assert_called_once_with("calm")
+        with mock.patch.object(ui_elements, "_clipboard_text", return_value="boldly"):
+            field.handle_event(paste)
+        self.assertEqual(field.text, "Be bold.")
+        self.assertEqual(changes, ["Be bold."])
+        select_all = key(pygame.K_a)
+        select_all.mod = pygame.KMOD_CTRL
+        field.handle_event(select_all)
+        field.handle_event(key(pygame.K_DELETE))
+        self.assertEqual(field.text, "")
+
+    def test_wrapped_field_scrollbar_drag_keeps_the_caret_in_place(self):
+        from ui.widgets.ui_elements import TextField
+
+        text = "word " * 30
+        field = TextField(0, 0, 130, 70, text, wrap=True)
+        field.active = True
+        field.draw(self.surface)
+        scroll = field._text_scroll
+        start = scroll.handle.center
+        end = (start[0], scroll.track.bottom)
+        field.handle_event(click(start))
+        field.handle_event(pygame.event.Event(pygame.MOUSEMOTION, pos=end, rel=(0, end[1] - start[1]), buttons=(1, 0, 0)))
+        field.handle_event(pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=end))
+        self.assertEqual(scroll.value, scroll.limit)
+        self.assertTrue(field.active)
+        field.handle_event(key(pygame.K_a, "a"))
+        self.assertEqual(field.text, text + "a")
+
 
 class PickerSearchFocusTests(SharedUiTestCase):
     """The picker's search box opens the phone keyboard only while focused."""
