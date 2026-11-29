@@ -53,7 +53,7 @@ class Editor_Metadata_Screen(EditorFormScreen):
 
         # disabled for now
         
-        # self.elements.append(export_button)
+        self.elements.append(export_button)
 
     def open_standalone_export(self):
         """Close this form and open the separate Standalone Export screen."""
