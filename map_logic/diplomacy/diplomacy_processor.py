@@ -55,7 +55,18 @@ def toggle_diplomacy_action(context, player_name, target_name, action_type, cust
         lifecycle.remove_request(pending, target_name)
         return f"Undo {action_type.replace('_', ' ').title()}"
 
-    elif current_action is not None:
+    reason = draft_diplomacy_action(context, player_name, target_name, action_type, custom_msg, timer, parameters)
+    return reason or "Message drafted. Will send at end of turn."
+
+
+def draft_diplomacy_action(context, player_name, target_name, action_type, custom_msg="", timer=0, parameters=None):
+    """Queue an outgoing action. Return a reason if the draft cannot be created."""
+    nation_data = world_for(context).nation_data
+    pending = nation_data[player_name].get("pending_diplomacy", {})
+    current_action = get_pending_action(nation_data, player_name, target_name)
+    if current_action == action_type:
+        return "This diplomatic action is already pending with this nation."
+    if current_action is not None:
         # NEW: Allow upgrading a drafted text message into a formal diplomatic action
         info = pending.get(target_name, {})
         is_unilateral = current_action in UNILATERAL_ACTIONS
@@ -94,7 +105,7 @@ def toggle_diplomacy_action(context, player_name, target_name, action_type, cust
                                   timer=timer, message=custom_msg)
     if parameters:
         entry["parameters"] = parameters
-    return "Message drafted. Will send at end of turn."
+    return ""
 
 def toggle_diplomatic_response(nation_data, player_name, sender_name, verdict, action, custom_msg="", parameters=None):
     """Queues (or undoes) an answer to sender_name's incoming proposal.

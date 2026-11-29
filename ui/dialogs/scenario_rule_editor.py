@@ -83,7 +83,7 @@ def edit_fields(map_screen, country_id, rule, entry, save, back, *, choose, redr
             redraw()
             dialogs.ask_integer(rule.label, label, accept, initial=initial,
                                 minvalue=scenario_options.NUMBER_MINIMUMS[field], maxvalue=maximum)
-        elif field == "value":
+        elif field in ("value", "message"):
             redraw()
             dialogs.ask_string(rule.label, label, accept, initial=initial if initial is not None else "")
         else:
@@ -112,4 +112,6 @@ def field_choices(world, field):
         return [(axis["id"].replace("_", " ").title(), axis["id"]) for axis in politics.AXES]
     if field == "must_control":
         return [("Must Control", True), ("Any Owner", False)]
+    if field == "request":
+        return [(label, action) for action, label in scenario_options.DIPLOMATIC_ACTIONS.items()]
     return sorted(scenario_rules.script_variable_names(world))

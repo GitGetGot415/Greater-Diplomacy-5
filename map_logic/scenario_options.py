@@ -7,7 +7,7 @@ import data.constants as c
 from data import queries
 from map_logic import politics, scenario_rules
 from map_logic.actions import production_actions
-from map_logic.diplomacy import guarantees, military_attaches
+from map_logic.diplomacy import diplomacy_processor, guarantees, military_attaches
 from map_logic.system32 import research_processor
 from map_logic.system32.time_handler import DAYS_PER_MONTH, MONTHS_PER_YEAR
 from map_logic.territory import ownership
@@ -28,10 +28,16 @@ FIELD_LABELS = {
     "resource": "Resource", "amount": "Amount", "axis": "Political Axis", "position": "Political Position",
     "variable": "Scenario Variable", "value": "Value", "date": "Date", "turn": "Turn", "operator": "Operator",
     "quantity": "Amount", "must_control": "Must Control",
-    "operation": "Operation",
+    "operation": "Operation", "request": "Diplomatic Action", "message": "Message",
 }
 NUMBER_MINIMUMS = {"level": 1, "points": 1, "turns": 1, "amount": 0, "position": c.POLITICS_MIN,
                    "turn": 0, "quantity": 1}
+DIPLOMATIC_ACTIONS = {
+    "WAR_DECLARATION": "Declare War", "CEASEFIRE": "Send Ceasefire",
+    "CREATE_FACTION": "Create Faction", "JOIN_FACTION_REQ": "Request to Join Faction",
+    "FACTION_INVITE": "Invite to Faction", "GUARANTEE": "Guarantee Independence",
+    "REQ_MILITARY_ACCESS": "Request Military Access", "SEND_MILITARY_ATTACHE": "Send Military Attaché",
+}
 
 
 def _research_level(world, country, technology, level, operator):
@@ -140,6 +146,13 @@ def grant_resources(context, country_id, resource, quantity):
     return ""
 
 
+def _draft_diplomacy(context, actor, request, country, message):
+    world = context.world
+    if country == actor or country not in queries.get_politically_active_nations(world.map_data, world.nation_data):
+        return "Choose another active country."
+    return diplomacy_processor.draft_diplomacy_action(context, actor, country, request, custom_msg=message)
+
+
 def _grant_building(context, country, province, building):
     tile = context.world.id_to_province.get(province)
     if tile is None:
@@ -208,6 +221,7 @@ REWARDS = {
                          lambda ctx, _, variable, value: scenario_rules.update_script_variable(ctx.world, variable, "Set", value)),
     "modify_variable": Rule("Modify Scenario Variable", ("variable", "operation", "value"), "{operation} {variable} with {value}",
                             lambda ctx, _, variable, operation, value: scenario_rules.update_script_variable(ctx.world, variable, operation, value)),
+    "draft_diplomacy": Rule("Queue Diplomatic Action", ("request", "country", "message"), "{request} ({country})", _draft_diplomacy),
 }
 
 GRANT_RESOURCES = Rule("Grant Resources", ("resource", "quantity"), "Grant {quantity} {resource}", grant_resources)
@@ -227,7 +241,7 @@ def validate_parameters(rule, parameters):
         elif field == "must_control":
             valid = type(value) is bool
         else:
-            valid = isinstance(value, str) and (field == "value" or bool(value.strip()))
+            valid = isinstance(value, str) and (field in ("value", "message") or bool(value.strip()))
             if field == "resource":
                 valid = valid and value in c.ECON_RESOURCE_KEYS
             if field == "axis":
@@ -238,6 +252,8 @@ def validate_parameters(rule, parameters):
                 valid = valid and parse_date(value) is not None
             if field == "operation":
                 valid = valid and value in scenario_rules.VARIABLE_MATH_OPERATORS
+            if field == "request":
+                valid = valid and value in DIPLOMATIC_ACTIONS
         if not valid:
             raise ValueError(f"{rule.label} has an invalid {FIELD_LABELS[field]}.")
 
@@ -265,4 +281,6 @@ def describe_parameters(world, rule, parameters):
         fields["axis"] = fields["axis"].replace("_", " ").title()
     if "must_control" in fields:
         fields["must_control"] = "Must Control" if fields["must_control"] else "Any Owner"
+    if "request" in fields:
+        fields["request"] = DIPLOMATIC_ACTIONS[fields["request"]]
     return rule.description.format(**fields)
