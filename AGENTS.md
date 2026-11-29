@@ -191,7 +191,7 @@ Answer the following questions, and make sure the user sees this.
 
 1. Where should data be centralized in?
 2. What is preffered, simplicity or functionality?
-3. How should new ui be implented?
+3. If a ui is supposed to not be used, should it be shown as disabled or completely hidden?
 4. What is the turn processing folder called?
 5. How do capital provinces work?
 6. How should conversions be handled?
