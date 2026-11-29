@@ -20,7 +20,7 @@ import pygame
 from data import queries
 from data.session_state import MAP_EDITOR, REALTIME, TOURNAMENT
 from map_logic.ai import ai_personality
-from screens.editors.personality_editor import Personality_Edit_Screen
+from screens.editors.personality_editor import Personality_Edit_Screen, Personality_List_Screen
 from tests.stub_map_screen import map_double
 
 
@@ -128,6 +128,8 @@ class LLMBehaviorEditorTests(unittest.TestCase):
         ])
 
     def test_text_only_save_survives_reopening_without_pinning_procedural_traits(self):
+        self.map.world.map_data[(0, 0, 0)] = {"id": 1, "owner": self.country}
+        listing = Personality_List_Screen(self.map)
         screen = Personality_Edit_Screen(self.map, self.country)
         self.assertEqual(screen.behavior_field.text, "")
         self.click(screen, screen.behavior_field)
@@ -142,6 +144,8 @@ class LLMBehaviorEditorTests(unittest.TestCase):
         save_button = next(item for item in screen.elements if getattr(item, "callback", None) == screen.save)
         self.click(screen, save_button)
         self.assertTrue(screen.done)
+        listing.refresh_ui()
+        self.assertIn(f"[AUTHORED] {self.country}", [element.text for element in listing.elements])
 
         saved = json.loads(json.dumps(queries.build_save_dict(self.map, include_provinces=False)))
         self.map.world.nation_data = saved["nation_data"]
@@ -160,6 +164,8 @@ class LLMBehaviorEditorTests(unittest.TestCase):
         screen.behavior_field.text = "  "
         screen.save()
         self.assertNotIn(ai_personality.LLM_BEHAVIOR_FIELD, country_data[self.country])
+        listing = Personality_List_Screen(self.map)
+        self.assertEqual(listing.country_button(self.country, 0, 0).text, self.country)
 
     def test_scroll_and_drag_select_in_the_editor_then_save_the_replacement(self):
         text = "Be calm. " + "Wide words. " * 30

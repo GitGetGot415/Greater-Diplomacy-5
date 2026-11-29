@@ -143,13 +143,15 @@ class Personality_List_Screen(NationListOverlayScreen):
     PANEL_BG, PANEL_BORDER, PANEL_BORDER_WIDTH = c.PANEL_THEME_SPECIAL
     PANEL_STYLE = EDITOR_PANEL_STYLES["personality_list"]
     PANEL_TITLE = "AI Personalities"
-    LIST_NOTE = "Unmarked nations use procedural traits, seeded from the scenario."
+    LIST_NOTE = "Unmarked nations use procedural traits and have no custom LLM guidance."
     EDIT_SCREEN = Personality_Edit_Screen
 
     def country_button(self, country_id, x, y):
-        stored = self.map_screen.world.nation_data.get(country_id, {}).get("personality") or {}
-        authored = stored.get("_source") in ai_personality.AUTHORED_SOURCES
-        country_name = queries.get_country_display_name(country_id, self.map_screen.world.nation_data)
+        nation_data = self.map_screen.world.nation_data
+        stored = nation_data.get(country_id, {}).get("personality") or {}
+        authored = (stored.get("_source") in ai_personality.AUTHORED_SOURCES
+                    or bool(ai_personality.llm_behavior(nation_data, country_id)))
+        country_name = queries.get_country_display_name(country_id, nation_data)
         label = f"[AUTHORED] {country_name}" if authored else country_name
         return Button(x, y, "list_row", "green" if authored else "blue", label,
                       lambda cid=country_id: self.edit(cid))
