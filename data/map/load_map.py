@@ -732,6 +732,8 @@ def apply_authoritative_snapshot(context, snapshot):
             }
 
     nation_data = copy.deepcopy(snapshot.get("nation_data", world_state.nation_data))
+    default_tree = copy.deepcopy(snapshot.get("default_focus_tree", {}))
+    migrations.convert_focus_conditions(default_tree, nation_data)
     if "nation_data" in snapshot:
         research_snapshot = {"nation_data": nation_data}
         if "research_years" in snapshot:
@@ -746,7 +748,7 @@ def apply_authoritative_snapshot(context, snapshot):
         if saved_state:
             message.update(saved_state)
     replace_mapping(world_for(context), "nation_data", nation_data)
-    focus_trees.restore_trees(world_state, snapshot)
+    focus_trees.restore_trees(world_state, {"default_focus_tree": default_tree})
     faction_records.restore(context, snapshot.get("factions"))
     context.country_economy_summaries = copy.deepcopy(snapshot.get("country_economy_summaries", {}))
     by_json_key = {province.get("json_key"): province for province in world_state.map_data.values()}

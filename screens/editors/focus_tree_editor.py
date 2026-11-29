@@ -30,7 +30,8 @@ FOCUS_TREE_HELP = (
     "2. Select Add Focus. Drag the focus into place. Select it to set its duration and rewards.\n\n"
     "3. Open Prerequisites and choose the focuses that must be complete first. "
     "Arrows point to the focus they unlock. Use Exclusive Choices for paths that cannot both be taken.\n\n"
-    "4. Add Start Conditions or Completion Rewards. Select research levels on the research tree. "
+    "4. Add Start Conditions or Completion Rewards. Select a comparison for numeric conditions and enter dates as YYYY-MM-DD. "
+    "Select research levels on the research tree. "
     "If a reward cannot apply, the focus still completes.\n\n"
     "5. Select Preview to check the tree. Return to the map and save it. Enable Focus Trees in the country picker when you start the map."
 )
@@ -336,6 +337,21 @@ class FocusTreeEditorScreen(FocusTreeScreen):
                 level = revised.get("level", entry.get("level"))
                 research.pick_research_node(self.map_screen, select_node, country_id=self.country_id,
                                             initial=(initial, level) if initial is not None else None)
+            elif field == "operator":
+                operators = focus_rules.condition_operators(self.map_screen.world, revised.get("variable"))
+                self._pick_rule_option(rule.label, label, operators, accept, go_back)
+            elif field == "date":
+                def accept_date(value):
+                    if value is None or focus_rules.parse_date(value) is not None:
+                        accept(value)
+                    else:
+                        self._redraw_rule_background()
+                        dialogs.show_error("Invalid Date", "Use YYYY-MM-DD. In GD5 every month has 30 days.",
+                                           on_result=lambda: edit(index))
+
+                self._redraw_rule_background()
+                dialogs.ask_string(rule.label, "Date (YYYY-MM-DD)", accept_date,
+                                   initial=initial or focus_rules.date_text(self.map_screen.world.time_manager))
             elif field in focus_rules.NUMBER_MINIMUMS:
                 maximum = c.POLITICS_MAX if field == "position" else None
                 self._redraw_rule_background()

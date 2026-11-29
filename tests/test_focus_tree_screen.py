@@ -177,9 +177,10 @@ class FocusTreeScreenTests(unittest.TestCase):
             pick.call_args.args[3](None)
             pick.call_args.args[3]("resource_reserve")
             pick.call_args.args[3]("materials")
+            pick.call_args.args[3]("<")
             number.call_args.args[2](15)
         self.assertEqual(game.world.default_focus_tree["survey"]["conditions"],
-                         [{"kind": "resource_reserve", "resource": "materials", "amount": 15}])
+                         [{"kind": "resource_reserve", "resource": "materials", "operator": "<", "amount": 15}])
 
     def test_focus_rule_cancel_returns_one_menu_at_a_time_without_saving(self):
         game = map_double(feedback_text="")
@@ -190,7 +191,7 @@ class FocusTreeScreenTests(unittest.TestCase):
 
         def select(value):
             modal = modal_stack.active()
-            modal.screen.select(next(item for item in modal.screen.items if item[1] == value))
+            modal.screen.select(next(item for item in modal.screen.items if (item[1] if isinstance(item, tuple) else item) == value))
             modal.update()
 
         def cancel():
@@ -204,6 +205,9 @@ class FocusTreeScreenTests(unittest.TestCase):
             select(None)
             select("resource_reserve")
             select("materials")
+            select(">=")
+            cancel()
+            self.assertIn(">=", modal_stack.active().screen.items)
             cancel()
             self.assertIn("materials", {item[1] for item in modal_stack.active().screen.items})
             cancel()
@@ -248,9 +252,12 @@ class FocusTreeScreenTests(unittest.TestCase):
             select_button.callback()
             details.update()
             modal_stack.active().update()
+            operator_menu = modal_stack.active()
+            operator_menu.screen.select(">=")
+            operator_menu.update()
             self.assertTrue(modal_stack.is_empty())
         self.assertEqual(game.world.default_focus_tree["survey"]["conditions"],
-                         [{"kind": "research_level", "technology": "fixture", "level": 2}])
+                         [{"kind": "research_level", "technology": "fixture", "level": 2, "operator": ">="}])
         self.assertEqual(game.world.nation_data, {})
 
     def test_completion_rewards_list_includes_and_edits_existing_resource_rewards(self):

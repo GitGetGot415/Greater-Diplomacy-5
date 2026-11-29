@@ -34,6 +34,13 @@ _ORDER_COMPARISONS = {"==": operator.eq, ">": operator.gt, "<": operator.lt,
                       ">=": operator.ge, "<=": operator.le}
 # Turn Number and Random conditions do not support "!=". The editor does not offer it for them.
 _ALL_COMPARISONS = {**_ORDER_COMPARISONS, "!=": operator.ne}
+COMPARISON_OPERATORS = tuple(_ALL_COMPARISONS)
+TEXT_COMPARISON_OPERATORS = ("==", "!=")
+
+
+def compare_values(current, op, target, comparisons=_ALL_COMPARISONS):
+    compare = comparisons.get(op)
+    return compare(current, target) if compare else False
 
 
 def _int_value(text):
@@ -53,8 +60,7 @@ def _numeric_condition(current, op, value, parse, comparisons=_ALL_COMPARISONS):
         target = parse(text.strip())
     except ValueError:
         return False
-    compare = comparisons.get(op)
-    return compare(current, target) if compare else False
+    return compare_values(current, op, target, comparisons)
 
 
 def _turn_number(run, _nation, condition):
@@ -78,14 +84,14 @@ def _variable(run, _nation, condition):
 def compare_script_variable(record, op, value):
     kind, current = (record["type"], record["value"]) if record else ("string", "0")
     if kind not in ("int", "double"):
-        return {"==": str(current) == str(value), "!=": str(current) != str(value)}.get(op, False)
+        return op in TEXT_COMPARISON_OPERATORS and compare_values(str(current), op, str(value))
     parse = _int_value if kind == "int" else float  # An int variable truncates when compared.
     try:
         current = parse(current)
         # Existing behavior: the whole value must be one number, even for BETWEEN.
         # A range such as "1,5" fails this parse, so numeric-variable BETWEEN is always false.
         parse(str(value).strip())
-    except ValueError:
+    except (ValueError, OverflowError):
         return False
     return _numeric_condition(current, op, value, parse)
 

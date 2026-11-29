@@ -9,6 +9,7 @@ from map_logic import politics
 from map_logic.actions import production_actions
 from map_logic.ai import scripted_events
 from map_logic.system32 import research_processor
+from map_logic.system32.time_handler import DAYS_PER_MONTH, MONTHS_PER_YEAR
 from map_logic.territory import ownership
 
 
@@ -25,14 +26,15 @@ FIELD_LABELS = {
     "technology": "Technology", "level": "Research Level", "points": "Research Points",
     "province": "Province", "country": "Country", "building": "Building", "turns": "Construction Turns",
     "resource": "Resource", "amount": "Amount", "axis": "Political Axis", "position": "Political Position",
-    "variable": "Scenario Variable", "value": "Value", "year": "Year", "turn": "Turn",
+    "variable": "Scenario Variable", "value": "Value", "date": "Date", "turn": "Turn", "operator": "Operator",
 }
-NUMBER_MINIMUMS = {"level": 1, "points": 1, "turns": 1, "amount": 1, "position": c.POLITICS_MIN,
-                   "year": 1, "turn": 0}
+NUMBER_MINIMUMS = {"level": 1, "points": 1, "turns": 1, "amount": 0, "position": c.POLITICS_MIN,
+                   "turn": 0}
 
 
-def _research_level(world, country, technology, level):
-    return world.nation_data[country].get("research", {}).get(technology, 0) >= level
+def _research_level(world, country, technology, level, operator):
+    current = world.nation_data[country].get("research", {}).get(technology, 0)
+    return scripted_events.compare_values(current, operator, level)
 
 
 def _owns_province(world, country, province):
@@ -47,8 +49,8 @@ def _owns_building(world, country, building):
     return any(tile.get("owner") == country and building in tile.get("buildings", []) for tile in world.map_data.values())
 
 
-def _resources(world, country, resource, amount):
-    return world.nation_data[country].get(resource, 0) >= amount
+def _resources(world, country, resource, amount, operator):
+    return scripted_events.compare_values(world.nation_data[country].get(resource, 0), operator, amount)
 
 
 def _war_state(world, country_id, country, *, at_war):
@@ -56,14 +58,42 @@ def _war_state(world, country_id, country, *, at_war):
             and (country in queries.get_enemies(country_id, world.nation_data)) == at_war)
 
 
-def _political_position(world, country, axis, position):
+def _political_position(world, country, axis, position, operator):
     actual = politics.axis_value(world.nation_data, country, axis)
-    return actual <= position if position < 0 else actual >= position
+    return scripted_events.compare_values(actual, operator, position)
 
 
-def _variable_matches(world, _country, variable, value):
+def _variable_matches(world, _country, variable, value, operator):
     record = scripted_events.script_variable(world, variable)
-    return record is not None and scripted_events.compare_script_variable(record, "==", value)
+    return record is not None and scripted_events.compare_script_variable(record, operator, value)
+
+
+def condition_operators(world, variable=None):
+    if variable is not None:
+        record = scripted_events.script_variable(world, variable)
+        if record is None or record["type"] not in ("int", "double"):
+            return scripted_events.TEXT_COMPARISON_OPERATORS
+    return scripted_events.COMPARISON_OPERATORS
+
+
+def date_text(time_manager):
+    return f"{time_manager.year:04d}-{time_manager.month_index + 1:02d}-{time_manager.day:02d}"
+
+
+def parse_date(value):
+    try:
+        year, month, day = map(int, value.split("-"))
+    except ValueError:
+        return None
+    if (1 <= year and 1 <= month <= MONTHS_PER_YEAR and 1 <= day <= DAYS_PER_MONTH
+            and value == f"{year:04d}-{month:02d}-{day:02d}"):
+        return year, month, day
+    return None
+
+
+def _date(world, _country, date, operator):
+    time = world.time_manager
+    return scripted_events.compare_values((time.year, time.month_index + 1, time.day), operator, parse_date(date))
 
 
 def _queue_claim(context, country, province):
@@ -120,17 +150,18 @@ def _advance_building(context, country, province, building, turns):
 
 
 CONDITIONS = {
-    "research_level": Rule("Research Level", ("technology", "level"), "{technology} at level {level}", _research_level),
+    "research_level": Rule("Research Level", ("technology", "level", "operator"), "{technology} level {operator} {level}", _research_level),
     "owns_province": Rule("Owns Province", ("province",), "Own {province}", _owns_province),
     "has_claim": Rule("Has Claim", ("province",), "Hold a claim on {province}", _has_claim),
     "owns_building": Rule("Owns Building", ("building",), "Own a province with {building}", _owns_building),
-    "resource_reserve": Rule("Resource Reserve", ("resource", "amount"), "Have {amount} {resource}", _resources),
+    "resource_reserve": Rule("Resource Reserve", ("resource", "operator", "amount"), "{resource} {operator} {amount}", _resources),
     "at_war": Rule("At War", ("country",), "Be at war with {country}", lambda ctx, actor, **args: _war_state(ctx, actor, at_war=True, **args)),
     "at_peace": Rule("At Peace", ("country",), "Be at peace with {country}", lambda ctx, actor, **args: _war_state(ctx, actor, at_war=False, **args)),
-    "political_position": Rule("Political Position", ("axis", "position"), "{axis} {comparison} {position}", _political_position),
-    "scenario_variable": Rule("Scenario Variable", ("variable", "value"), "{variable} equals {value}", _variable_matches),
-    "year": Rule("Year", ("year",), "Reach year {year}", lambda world, _, year: world.time_manager.year >= year),
-    "turn": Rule("Turn", ("turn",), "Reach turn {turn}", lambda world, _, turn: world.time_manager.total_turns >= turn),
+    "political_position": Rule("Political Position", ("axis", "operator", "position"), "{axis} {operator} {position}", _political_position),
+    "scenario_variable": Rule("Scenario Variable", ("variable", "operator", "value"), "{variable} {operator} {value}", _variable_matches),
+    "date": Rule("Date", ("operator", "date"), "Date {operator} {date}", _date),
+    "turn": Rule("Turn", ("operator", "turn"), "Turn {operator} {turn}",
+                 lambda world, _, turn, operator: scripted_events.compare_values(world.time_manager.total_turns, operator, turn)),
 }
 REWARDS = {
     "research_progress": Rule("Research Progress", ("technology", "level", "points"), "Add {points} research points to {technology} level {level}",
@@ -170,6 +201,10 @@ def validate_entries(entries, rules):
                     valid = valid and value in c.ECON_RESOURCE_KEYS
                 if field == "axis":
                     valid = valid and value in politics.AXES_BY_ID
+                if field == "operator":
+                    valid = valid and value in scripted_events.COMPARISON_OPERATORS
+                if field == "date":
+                    valid = valid and parse_date(value) is not None
             if not valid:
                 raise ValueError(f"{rule.label} has an invalid {FIELD_LABELS[field]}.")
 
@@ -191,7 +226,6 @@ def describe(world, entry, rules):
         fields["resource"] = fields["resource"].title()
     if "axis" in fields:
         fields["axis"] = fields["axis"].replace("_", " ").title()
-        fields["comparison"] = "at most" if fields["position"] < 0 else "at least"
     return rules[entry["kind"]].description.format(**fields)
 
 

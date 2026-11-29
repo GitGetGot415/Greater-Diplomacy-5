@@ -1,5 +1,8 @@
 import data.constants as c
 
+DAYS_PER_MONTH = 30
+MONTHS_PER_YEAR = 12
+
 class TimeHandler:
     def __init__(self, start_year=c.START_YEAR):
         self.day = c.DEFAULT_DAYS_PER_TURN
@@ -18,14 +21,14 @@ class TimeHandler:
         self.total_turns += 1
         
         # Check for Month overflow (30 days per month)
-        if self.day > 30:
-            added_months = (self.day - 1) // 30
-            self.day = ((self.day - 1) % 30) + 1
+        if self.day > DAYS_PER_MONTH:
+            added_months = (self.day - 1) // DAYS_PER_MONTH
+            self.day = ((self.day - 1) % DAYS_PER_MONTH) + 1
             
             self.month_index += added_months
             
-            added_years = self.month_index // 12
-            self.month_index = self.month_index % 12
+            added_years = self.month_index // MONTHS_PER_YEAR
+            self.month_index = self.month_index % MONTHS_PER_YEAR
             
             self.year += added_years
 

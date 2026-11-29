@@ -106,6 +106,7 @@ def convert_save(save_meta, map_data):
     convert_scenario_settings(save_meta.get("scenario_settings"))
     aliases = {**LEGACY_UNIT_NAMES, **equipment_stage_aliases()}
     nation_data = container(save_meta, "nation_data", dict, "meta", repair=True)
+    convert_focus_conditions(save_meta.get("default_focus_tree"), nation_data)
     _nations(nation_data, aliases)
     for key, province in list(map_data.items()):
         if not isinstance(province, dict):
@@ -132,10 +133,37 @@ def convert_history_turn(snapshot, map_data):
     expect(map_data, dict, "map_data")
     aliases = {**LEGACY_UNIT_NAMES, **equipment_stage_aliases()}
     nation_data = container(snapshot, "nation_data", dict, "history", repair=True)
+    convert_focus_conditions(snapshot.get("default_focus_tree"), nation_data)
     _nations(nation_data, aliases, "history.nation_data")
     _province_overlays(snapshot, map_data, aliases, "history")
     _convert_legacy_release_notices(nation_data)
     _recover_integrated_release_sources(nation_data, map_data, snapshot.get("provinces", {}))
+
+
+def convert_focus_conditions(default_tree, nation_data):
+    """Translate the original focus comparisons to explicit operators and dates."""
+    trees = [default_tree, *(country.get("focus_tree") for country in nation_data.values() if isinstance(country, dict))]
+    for tree in trees:
+        if not isinstance(tree, dict):
+            continue
+        for node in tree.values():
+            conditions = node.get("conditions") if isinstance(node, dict) else None
+            if not isinstance(conditions, list):
+                continue
+            for entry in conditions:
+                if not isinstance(entry, dict):
+                    continue
+                kind = entry.get("kind")
+                if kind == "year" and type(entry.get("year")) is int:
+                    entry["kind"] = "date"
+                    entry["date"] = f"{entry.pop('year'):04d}-01-01"
+                    entry["operator"] = ">="
+                elif kind in ("research_level", "resource_reserve", "turn"):
+                    entry.setdefault("operator", ">=")
+                elif kind == "political_position" and type(entry.get("position")) is int:
+                    entry.setdefault("operator", "<=" if entry["position"] < 0 else ">=")
+                elif kind == "scenario_variable":
+                    entry.setdefault("operator", "==")
 
 
 def _convert_legacy_release_notices(nation_data):

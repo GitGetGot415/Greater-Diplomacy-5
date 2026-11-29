@@ -223,6 +223,7 @@ async def _resolve_turn_logic(context): # Renamed from resolve_turn
         world_state.map_data, world_state.nation_data)
     queries.cleanup_ghost_wars(world_state.nation_data, active_nations)
 
+    focus_trees.start_queued(context)
     days_to_advance = queries.get_days_per_turn(world_state.scenario_settings)
     world_state.time_manager.process_time(days_to_advance)
 

@@ -106,17 +106,17 @@ def queue_ai_focuses(context):
             queue_focus(world, country_id, selected)
 
 
-def tick(context):
-    """Advance one resolved turn and award each completed focus once."""
+def start_queued(context):
+    """Start legal choices using the date and turn on which they were queued."""
     world = context.world
     if not enabled(world):
         return
-    for country_id in sorted(queries.get_living_nations(world.map_data)):
+    for country_id in queries.get_living_nations(world.map_data):
         progress = progress_for(world, country_id)
-        if not progress:
+        queued = progress.pop("queued", None)
+        if queued is None:
             continue
         tree = tree_for(world, country_id)
-        queued = progress.pop("queued", None)
         if queued in tree:
             status, reason = node_status(tree, progress, queued, world=world, country_id=country_id)
             if status == "available":
@@ -124,9 +124,19 @@ def tick(context):
                 progress["turns_remaining"] = tree[queued]["turns"]
             elif country_id == context.session.player_country:
                 context.show_feedback(f"{tree[queued]['name']}: {reason}")
+
+
+def tick(context):
+    """Advance one resolved turn and award each completed focus once."""
+    world = context.world
+    if not enabled(world):
+        return
+    for country_id in sorted(queries.get_living_nations(world.map_data)):
+        progress = progress_for(world, country_id)
         active = progress.get("active")
         if not active:
             continue
+        tree = tree_for(world, country_id)
         if active not in tree:
             progress.pop("active")
             progress.pop("turns_remaining", None)

@@ -5,7 +5,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from data import queries
+from data import migrations, queries
 from data.map import load_map
 from data.state_access import BackendState
 from map_logic import focus_rules, focus_trees
@@ -64,6 +64,28 @@ class FocusTreeDefinitionsTests(unittest.TestCase):
         load_map._restore_session_properties(loaded, {"date": {"year": 2000, "month": 0, "day": 1}})
         self.assertEqual(focus_trees.tree_for(loaded.world, "B"), {})
 
+    def test_legacy_comparisons_convert_in_saves_and_selected_history(self):
+        legacy = {"survey": node("Survey") | {"conditions": [
+            {"kind": "year", "year": 1941},
+            {"kind": "political_position", "axis": "political", "position": -2},
+            {"kind": "scenario_variable", "variable": "flag", "value": "yes"},
+            {"kind": "turn", "turn": 12, "operator": "<"},
+        ]}}
+        save = {"default_focus_tree": copy.deepcopy(legacy), "nation_data": {"A": {"focus_tree": copy.deepcopy(legacy)}}}
+        history = {"nation_data": copy.deepcopy(save["nation_data"])}
+        migrations.upgrade_save(save, {})
+        migrations.upgrade_history_turn(history, {})
+        current = save["default_focus_tree"]
+        self.assertEqual(current, save["nation_data"]["A"]["focus_tree"])
+        self.assertEqual(current, history["nation_data"]["A"]["focus_tree"])
+        entries = current["survey"]["conditions"]
+        self.assertEqual(entries[0], {"kind": "date", "date": "1941-01-01", "operator": ">="})
+        self.assertEqual([entry["operator"] for entry in entries], [">=", "<=", "==", "<"])
+        focus_trees.validate_tree(current)
+        copy_current = copy.deepcopy(current)
+        migrations.convert_focus_conditions(current, {})
+        self.assertEqual(current, copy_current)
+
 
 class FocusProgressTests(unittest.TestCase):
     def setUp(self):
@@ -79,23 +101,58 @@ class FocusProgressTests(unittest.TestCase):
                      "reserve": node("Reserve", prerequisites=("survey",))}
         focus_trees.store_tree(self.world, None, self.tree)
 
+    def resolve_focuses(self):
+        focus_trees.start_queued(self.game)
+        focus_trees.tick(self.game)
+
+    def test_exact_date_and_turn_are_checked_before_the_clock_advances(self):
+        time = self.world.time_manager
+        time.year, time.month_index, time.day, time.total_turns = 1941, 8, 30, 9
+        self.tree["survey"]["turns"] = 1
+        self.tree["survey"]["conditions"] = [
+            {"kind": "date", "date": "1941-09-30", "operator": "=="},
+            {"kind": "turn", "turn": 9, "operator": "<="},
+        ]
+        focus_trees.store_tree(self.world, None, self.tree)
+        focus_trees.queue_focus(self.world, "A", "survey")
+        focus_trees.start_queued(self.game)
+        time.process_time(1)
+        focus_trees.tick(self.game)
+        self.assertEqual(focus_trees.progress_for(self.world, "A")["completed"], ["survey"])
+        with self.assertRaises(ValueError):
+            focus_trees.queue_focus(self.world, "B", "survey")
+        self.assertIsNone(focus_rules.parse_date("1941-01-31"))
+
+    def test_comparisons_use_scripted_variable_and_numeric_rules(self):
+        self.world.nation_data["A"]["materials"] = 8
+        self.world.script_variables = [{"name": "support", "type": "int", "value": "4"},
+                                       {"name": "flag", "type": "string", "value": "yes"}]
+        for entry in (
+            {"kind": "resource_reserve", "resource": "materials", "operator": "<", "amount": 9},
+            {"kind": "scenario_variable", "variable": "support", "operator": ">", "value": "3"},
+            {"kind": "scenario_variable", "variable": "flag", "operator": "!=", "value": "no"},
+        ):
+            with self.subTest(entry=entry):
+                self.assertEqual(focus_rules.first_unmet(self.world, "A", [entry]), "")
+        self.assertEqual(focus_rules.condition_operators(self.world, "flag"), ("==", "!="))
+
     def test_turns_complete_once_and_inherited_progress_is_independent(self):
         with self.assertRaisesRegex(ValueError, "Requires Survey"):
             focus_trees.queue_focus(self.world, "A", "grants")
         focus_trees.queue_focus(self.world, "A", "survey")
         focus_trees.undo_selection(self.world, "A")
-        focus_trees.tick(self.game)
+        self.resolve_focuses()
         self.assertEqual(focus_trees.progress_for(self.world, "A"), {})
         focus_trees.queue_focus(self.world, "A", "survey")
-        focus_trees.tick(self.game)
+        self.resolve_focuses()
         self.assertEqual(focus_trees.progress_for(self.world, "A")["turns_remaining"], 1)
         snapshot_history(self.game)
         self.world.scenario_settings["use_focus_trees"] = False
-        focus_trees.tick(self.game)
+        self.resolve_focuses()
         self.assertEqual(self.world.nation_data["A"]["materials"], 0)
         self.world.scenario_settings["use_focus_trees"] = True
-        focus_trees.tick(self.game)
-        focus_trees.tick(self.game)
+        self.resolve_focuses()
+        self.resolve_focuses()
         self.assertEqual(self.world.nation_data["A"]["materials"], 10)
         self.assertEqual(focus_trees.progress_for(self.world, "A")["completed"], ["survey"])
         self.assertEqual(focus_trees.progress_for(self.world, "B"), {})
@@ -104,7 +161,7 @@ class FocusProgressTests(unittest.TestCase):
 
     def test_start_conditions_are_shared_by_players_host_and_ai(self):
         self.game.session.active_players = ["B"]
-        self.tree["survey"]["conditions"] = [{"kind": "resource_reserve", "resource": "materials", "amount": 20}]
+        self.tree["survey"]["conditions"] = [{"kind": "resource_reserve", "resource": "materials", "operator": ">=", "amount": 20}]
         focus_trees.store_tree(self.world, None, self.tree)
         with self.assertRaises(ValueError):
             focus_trees.queue_focus(self.world, "A", "survey")
@@ -133,8 +190,8 @@ class FocusProgressTests(unittest.TestCase):
         tree = {"industry": {"max_lvl": 1, "cost": 8}}
         with patch.object(queries, "get_tech_tree", return_value=tree):
             focus_trees.queue_focus(self.world, "A", "survey")
-            focus_trees.tick(self.game)
-            focus_trees.tick(self.game)
+            self.resolve_focuses()
+            self.resolve_focuses()
 
         progress = focus_trees.progress_for(self.world, "A")
         self.assertEqual(len(progress["skipped_rewards"]["survey"]), 2)
@@ -199,7 +256,7 @@ class FocusProgressTests(unittest.TestCase):
     def test_exclusive_branch_locks_when_the_other_focus_starts(self):
         self.world.nation_data["A"]["focus_progress"] = {"completed": ["survey"]}
         focus_trees.queue_focus(self.world, "A", "grants")
-        focus_trees.tick(self.game)
+        self.resolve_focuses()
         with self.assertRaisesRegex(ValueError, "Excluded by Grants"):
             focus_trees.queue_focus(self.world, "A", "reserve")
 
