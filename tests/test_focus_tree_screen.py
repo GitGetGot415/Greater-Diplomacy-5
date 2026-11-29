@@ -183,6 +183,37 @@ class FocusTreeScreenTests(unittest.TestCase):
         self.assertEqual(game.world.default_focus_tree["survey"]["conditions"],
                          [{"kind": "resource_reserve", "resource": "materials", "operator": "<", "amount": 15}])
 
+    def test_prerequisite_dialog_applies_mode_and_links_together(self):
+        game = map_double(feedback_text="")
+        game.session.mode = MAP_EDITOR
+        tree = {
+            "a": {"name": "A", "turns": 1, "exclusive": ["b"]},
+            "b": {"name": "B", "turns": 1},
+            "join": {"name": "Join", "turns": 1},
+        }
+        focus_trees.store_tree(game.world, None, tree)
+        editor = FocusTreeEditorScreen()
+        editor.on_enter(SimpleNamespace(states={"MAP": game}), None)
+
+        with patch.object(modal_stack, "_stack", []):
+            for confirm in (False, True):
+                editor.edit_links("join", "prerequisites", "Prerequisites")
+                modal = modal_stack.active()
+                mode_label = modal.screen.extra_buttons[0][0]
+                next(button for button in modal.screen.elements if button.text == mode_label).callback()
+                for item in modal.screen.items:
+                    modal.screen.toggle(item)
+                callback = modal.screen._confirm if confirm else modal.screen.exit_screen
+                next(button for button in modal.screen.elements if button.callback == callback).callback()
+                modal.update()
+                self.assertTrue(modal_stack.is_empty())
+                if not confirm:
+                    self.assertEqual(game.world.default_focus_tree, tree)
+
+        saved = game.world.default_focus_tree["join"]
+        self.assertEqual(saved["prerequisite_mode"], "any")
+        self.assertEqual(saved["prerequisites"], ["a", "b"])
+
     def test_focus_rule_cancel_returns_one_menu_at_a_time_without_saving(self):
         game = map_double(feedback_text="")
         game.session.mode = MAP_EDITOR

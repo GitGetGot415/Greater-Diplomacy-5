@@ -130,7 +130,8 @@ class FocusTreeEditorScreen(FocusTreeScreen):
             (f"Name: {node['name']}", lambda: self.edit_text(node_id, "name", "Name"), "blue"),
             ("Description", lambda: self.edit_text(node_id, "description", "Description"), "blue"),
             (f"Duration: {node['turns']}", lambda: self.edit_number(node_id, "turns", "Duration in Turns", minimum=1), "blue"),
-            (f"Prerequisites: {len(node.get('prerequisites', []))}", lambda: self.edit_links(node_id, "prerequisites", "Prerequisites"), "blue"),
+            (f"Prerequisites ({focus_trees.prerequisite_mode(node).title()}): {len(node.get('prerequisites', []))}",
+             lambda: self.edit_links(node_id, "prerequisites", "Prerequisites"), "blue"),
             (f"Exclusive Choices: {len(focus_trees.exclusive_nodes(self.tree, node_id))}", lambda: self.edit_links(node_id, "exclusive", "Exclusive Choices"), "blue"),
             (f"AI Priority: {node.get('priority', 0)}", lambda: self.edit_number(node_id, "priority", "AI Priority"), "blue"),
         ]
@@ -192,8 +193,30 @@ class FocusTreeEditorScreen(FocusTreeScreen):
                     else self.tree[node_id].get(field, []))
         items = [CheckboxItem(key, node["name"], checked=key in selected)
                  for key, node in self.tree.items() if key != node_id]
-        pickers.open_checkbox_list(self, label, "", items, lambda value: self._update_field(node_id, field, value),
-                                   show_select_all=False)
+        if field != "prerequisites":
+            pickers.open_checkbox_list(self, label, "", items, lambda value: self._update_field(node_id, field, value),
+                                       show_select_all=False)
+            return
+
+        mode = focus_trees.prerequisite_mode(self.tree[node_id])
+
+        def mode_button():
+            return focus_trees.PREREQUISITE_MODES[mode], "light_blue", toggle_mode
+
+        def toggle_mode(screen):
+            nonlocal mode
+            mode = "all" if mode == "any" else "any"
+            screen.extra_buttons[0] = mode_button()
+            screen.refresh_ui()
+
+        def save_prerequisites(value):
+            if value is None or node_id not in self.tree or not self.can_edit_tree():
+                return
+            node = self.tree[node_id] | {"prerequisites": value, "prerequisite_mode": mode}
+            self._store(self.tree | {node_id: node}, node_id)
+
+        pickers.open_checkbox_list(self, label, "", items, save_prerequisites, show_select_all=False,
+                                   extra_buttons=[mode_button()])
 
     def edit_reward(self, node_id, resource, back):
         rewards = self.tree[node_id].get("rewards", {})

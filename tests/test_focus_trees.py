@@ -52,8 +52,13 @@ class FocusTreeDefinitionsTests(unittest.TestCase):
             self.assertEqual(self.world.default_focus_tree, saved)
 
     def test_serialized_default_and_custom_trees_restore_with_legacy_defaults(self):
-        focus_trees.store_tree(self.world, None, {"survey": node("Survey")})
-        focus_trees.store_tree(self.world, "A", {"reserve": node("Reserve")})
+        default = {
+            "survey": node("Survey"), "reserve": node("Reserve"),
+            "grants": node("Grants", prerequisites=("survey", "reserve")) | {"prerequisite_mode": "any"},
+        }
+        focus_trees.store_tree(self.world, None, default)
+        custom = default | {"grants": default["grants"] | {"name": "Custom Grants"}}
+        focus_trees.store_tree(self.world, "A", custom)
         encoded = json.loads(json.dumps(queries.build_save_dict(self.game, include_provinces=False)))
         loaded = BackendState()
         loaded.world.nation_data = copy.deepcopy(encoded["nation_data"])
@@ -61,9 +66,33 @@ class FocusTreeDefinitionsTests(unittest.TestCase):
 
         for country in ("A", "B"):
             self.assertEqual(focus_trees.tree_for(loaded.world, country), focus_trees.tree_for(self.world, country))
+        self.assertEqual(focus_trees.prerequisite_mode(focus_trees.tree_for(loaded.world, "B")["grants"]), "any")
+        self.assertEqual(focus_trees.prerequisite_mode(focus_trees.tree_for(loaded.world, "A")["reserve"]), "all")
         self.assertNotIn("focus_tree", encoded["nation_data"]["B"])
+        snapshot_history(self.game)
+        encoded["nation_data"]["A"].pop("focus_tree")
+        self.assertTrue(load_map._apply_history_snapshot(encoded, self.world.history, self.world.time_manager.total_turns))
+        loaded.world.nation_data = encoded["nation_data"]
+        load_map._restore_session_properties(loaded, encoded)
+        self.assertEqual(focus_trees.tree_for(loaded.world, "A"), custom)
+        self.assertEqual(focus_trees.tree_for(loaded.world, "B"), default)
         load_map._restore_session_properties(loaded, {"date": {"year": 2000, "month": 0, "day": 1}})
         self.assertEqual(focus_trees.tree_for(loaded.world, "B"), {})
+
+    def test_alternatives_can_rejoin_and_later_require_one_specific_branch(self):
+        tree = {
+            "a": node("A", exclusive=("b",)),
+            "b": node("B"),
+            "join": node("Join", prerequisites=("a", "b")) | {"prerequisite_mode": "any"},
+            "later": node("Later", prerequisites=("join", "b")),
+        }
+        focus_trees.validate_tree(tree)
+        with self.assertRaises(ValueError):
+            focus_trees.validate_tree(tree | {"join": node("Join", prerequisites=("a", "b"))})
+        with self.assertRaises(ValueError):
+            focus_trees.validate_tree(tree | {"later": node("Later", prerequisites=("join",), exclusive=("a", "b"))})
+        with self.assertRaises(ValueError):
+            focus_trees.validate_tree(tree | {"join": tree["join"] | {"prerequisite_mode": []}})
 
     def test_legacy_comparisons_convert_in_saves_and_selected_history(self):
         legacy = {"survey": node("Survey") | {"conditions": [
@@ -105,6 +134,28 @@ class FocusProgressTests(unittest.TestCase):
     def resolve_focuses(self):
         focus_trees.start_queued(self.game)
         focus_trees.tick(self.game)
+
+    def test_either_completed_focus_unlocks_the_same_authoritative_selection(self):
+        tree = {
+            "a": node("A", exclusive=("b",)),
+            "b": node("B"),
+            "join": node("Join", prerequisites=("a", "b")) | {"prerequisite_mode": "any", "priority": 1},
+        }
+        focus_trees.store_tree(self.world, None, tree)
+        service = PlayerActions(self.game)
+        choice = {"type": "focus_selection", "focus_id": "join"}
+        with self.assertRaises(PlayerActionError):
+            service.validate_draft("A", [choice])
+        for completed in ("a", "b"):
+            with self.subTest(completed=completed):
+                self.world.nation_data["A"]["focus_progress"] = {"completed": [completed]}
+                service.apply_validated_drafts({"A": service.validate_draft("A", [choice])})
+                focus_trees.start_queued(self.game)
+                self.assertEqual(focus_trees.progress_for(self.world, "A")["active"], "join")
+
+        self.world.nation_data["B"]["focus_progress"] = {"completed": ["b"]}
+        focus_trees.queue_ai_focuses(self.game)
+        self.assertEqual(focus_trees.progress_for(self.world, "B")["queued"], "join")
 
     def test_exact_date_and_turn_are_checked_before_the_clock_advances(self):
         time = self.world.time_manager

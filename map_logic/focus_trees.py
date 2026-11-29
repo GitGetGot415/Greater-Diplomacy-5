@@ -9,6 +9,9 @@ from data.queries.content import get_scenario_flag
 from map_logic import focus_rules, scenario_options
 
 
+PREREQUISITE_MODES = {"all": "Require All", "any": "Require Any"}
+
+
 def enabled(world):
     return get_scenario_flag("use_focus_trees", c.DEFAULT_USE_FOCUS_TREES, world.scenario_settings)
 
@@ -34,6 +37,10 @@ def exclusive_nodes(tree, node_id):
     return [key for key, node in tree.items() if key in exclusions or node_id in node.get("exclusive", [])]
 
 
+def prerequisite_mode(node):
+    return node.get("prerequisite_mode", "all")
+
+
 def node_status(tree, progress, node_id, *, world=None, country_id=None):
     """Return the node state and the reason a new selection is blocked."""
     node = tree[node_id]
@@ -51,9 +58,12 @@ def node_status(tree, progress, node_id, *, world=None, country_id=None):
         for other_id in exclusive_nodes(tree, node_id):
             if other_id in chosen:
                 return "locked", f"Excluded by {tree[other_id]['name']}."
-    missing = [tree[target]["name"] for target in node.get("prerequisites", []) if target not in completed]
-    if missing:
-        return "locked", "Requires " + ", ".join(missing) + "."
+    prerequisites = node.get("prerequisites", [])
+    requires_any = prerequisite_mode(node) == "any"
+    missing = [target for target in prerequisites if target not in completed]
+    if missing and (not requires_any or len(missing) == len(prerequisites)):
+        requirement = "Requires one of " if requires_any and len(prerequisites) > 1 else "Requires "
+        return "locked", requirement + ", ".join(tree[target]["name"] for target in missing) + "."
     if active or queued:
         return "locked", "Only one focus can be selected at a time."
     if country_id is not None:
@@ -171,6 +181,9 @@ def validate_tree(tree):
         position = node.get("position", [0, 0])
         if not isinstance(position, list) or len(position) != 2 or any(type(axis) is not int for axis in position):
             raise ValueError(f"{node['name']} needs a valid position.")
+        mode = prerequisite_mode(node)
+        if not isinstance(mode, str) or mode not in PREREQUISITE_MODES:
+            raise ValueError(f"{node['name']} has an invalid prerequisite mode.")
         rewards = node.get("rewards", {})
         if (not isinstance(rewards, dict)
                 or any(resource not in c.ECON_RESOURCE_KEYS or type(amount) is not int or amount <= 0
@@ -195,21 +208,49 @@ def validate_tree(tree):
         for target in targets:
             children[target].append(node_id)
     ready = deque(node_id for node_id, count in pending.items() if not count)
-    paths = {node_id: {node_id} for node_id in tree}
-    visited = 0
+    ordered = []
     while ready:
         node_id = ready.popleft()
-        visited += 1
-        path = paths[node_id]
-        if any(exclusive[target] & path for target in path):
-            raise ValueError(f"{tree[node_id]['name']} requires mutually exclusive focuses.")
+        ordered.append(node_id)
         for child in children[node_id]:
-            paths[child].update(path)
             pending[child] -= 1
             if not pending[child]:
                 ready.append(child)
-    if visited != len(tree):
+    if len(ordered) != len(tree):
         raise ValueError("Focus prerequisites form a loop.")
+
+    if any(exclusive.values()):
+        for node_id, targets in exclusive.items():
+            for target in targets:
+                exclusive[target].add(node_id)
+        for node_id in ordered:
+            if not _has_compatible_path(tree, prerequisites, exclusive, node_id):
+                raise ValueError(f"{tree[node_id]['name']} requires mutually exclusive focuses.")
+
+
+def _has_compatible_path(tree, prerequisites, exclusive, node_id):
+    """Check mandatory links first, then search alternatives until one path works."""
+    paths = [({node_id}, set(), [])]
+    while paths:
+        pending, included, alternatives = paths.pop()
+        while pending:
+            focus = pending.pop()
+            if exclusive[focus] & included:
+                break
+            included.add(focus)
+            targets = prerequisites[focus]
+            if targets and prerequisite_mode(tree[focus]) == "any":
+                alternatives.append(targets)
+            else:
+                pending.update(targets - included)
+        else:
+            remaining = [targets for targets in alternatives if targets.isdisjoint(included)]
+            if not remaining:
+                return True
+            choices = remaining.pop()
+            paths.extend(({choice}, included.copy(), remaining.copy())
+                         for choice in choices if exclusive[choice].isdisjoint(included))
+    return False
 
 
 def store_tree(world, country_id, tree):

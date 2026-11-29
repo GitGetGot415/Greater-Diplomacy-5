@@ -197,7 +197,9 @@ class FocusTreeScreen(Screen):
         parts = [node["name"], node.get("description", ""), f"Duration: {node['turns']} turns"]
         if state == "active":
             parts.append(f"Turns remaining: {self.progress['turns_remaining']}")
-        requirements = ", ".join(self.tree[key]["name"] for key in node.get("prerequisites", []))
+        requires_any = focus_trees.prerequisite_mode(node) == "any"
+        separator = " or " if requires_any else ", "
+        requirements = separator.join(self.tree[key]["name"] for key in node.get("prerequisites", []))
         excluded = ", ".join(self.tree[key]["name"] for key in focus_trees.exclusive_nodes(self.tree, self.selected))
         rewards = ", ".join(f"+{amount:,} {resource.title()}" for resource, amount in node.get("rewards", {}).items())
         if requirements:
