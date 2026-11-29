@@ -1,5 +1,6 @@
 """Native pygame replacements for the map editor's date and starting-economy
 tkinter tool windows -- see screens/editors/__init__.py."""
+import copy
 import pygame
 import data.constants as c
 from ui.background_styles import EDITOR_PANEL_STYLES
@@ -22,6 +23,7 @@ class Editor_Metadata_Screen(EditorFormScreen):
     PANEL_WIDTH, PANEL_HEIGHT = 780, 360
     FIELD_LEFT, FIELD_HEIGHT = 205, 40
     FIELD_CENTER_OFFSET = FIELD_LEFT - PANEL_WIDTH // 2
+    DESCRIPTION_LABEL_CHARS = 72
     ACTION_LABEL = "Apply Metadata"
     ACTION_BUTTON_GAP = 10
 
@@ -29,18 +31,38 @@ class Editor_Metadata_Screen(EditorFormScreen):
         super().__init__(map_screen, pygame.Rect(0, 0, self.PANEL_WIDTH, self.PANEL_HEIGHT))
         metadata = queries.normalized_scenario_metadata(map_screen.world.scenario_metadata)
         self.interesting_countries = metadata.get("interesting_countries", [])
-        values = (("name", "Scenario Name:", map_screen.session.editor_scenario_name),
-                  ("author", "Author:", metadata["author"]),
-                  ("description", "Description:", metadata["description"]))
+        self.description = metadata["description"]
+        self.orig_name = map_screen.session.editor_scenario_name
+        self.orig_author = metadata["author"]
+        self.orig_description = self.description
+        self.orig_interesting_countries = copy.deepcopy(self.interesting_countries)
+        values = (("name", "Scenario Name:", self.orig_name),
+                  ("author", "Author:", self.orig_author))
         self.fields = {key: TextField(0, 0, self.PANEL_WIDTH - self.FIELD_LEFT - 30,
                                      self.FIELD_HEIGHT, value, label=label)
                        for key, label, value in values}
         self.refresh_ui()
 
+    def has_unsaved_changes(self):
+        return (self.fields["name"].text != self.orig_name
+                or self.fields["author"].text != self.orig_author
+                or self.description != self.orig_description
+                or self.interesting_countries != self.orig_interesting_countries)
+
+    def exit_screen(self):
+        if self.has_unsaved_changes():
+            dialogs.ask_yes_no(
+                "Unsaved Changes",
+                "Your changes will not be saved unless you click Apply Metadata. Discard unsaved changes?",
+                lambda confirmed: super(Editor_Metadata_Screen, self).exit_screen() if confirmed else None,
+                yes_label="Discard", no_label="Cancel")
+        else:
+            super().exit_screen()
+
     def apply(self):
         try:
-            queries.set_editor_metadata(self.map_screen, *(self.fields[key].text
-                                        for key in ("name", "author", "description")),
+            queries.set_editor_metadata(self.map_screen, self.fields["name"].text,
+                                        self.fields["author"].text, self.description,
                                         interesting_countries=self.interesting_countries)
         except ValueError as error:
             dialogs.show_error("Metadata", str(error))
@@ -50,6 +72,14 @@ class Editor_Metadata_Screen(EditorFormScreen):
 
     def refresh_ui(self):
         super().refresh_ui()
+        p = self.panel_rect
+        description_label = text_utils.truncate_chars(self.description, self.DESCRIPTION_LABEL_CHARS) or "Set Description"
+        self.description_button = Button(
+            p.centerx + self.FIELD_CENTER_OFFSET, p.y + self.FIELD_TOP + len(self.fields) * self.FIELD_GAP,
+            (self.PANEL_WIDTH - self.FIELD_LEFT - 30, self.FIELD_HEIGHT), "blue", description_label,
+            self.edit_description)
+        self.description_button.fit_text = True
+        self.elements.append(self.description_button)
         action = self.action_button.rect
         countries_button = Button(action.left - c.SIZES["medium"][0] - self.ACTION_BUTTON_GAP, action.y,
                                   "medium", "blue", "Interesting Countries", self.open_interesting_countries)
@@ -63,6 +93,21 @@ class Editor_Metadata_Screen(EditorFormScreen):
         export_button.apply_state(enabled=not IS_WEB, color="blue")
 
         self.elements.append(export_button)
+
+    def draw_content(self, surface):
+        super().draw_content(surface)
+        label_surf = fonts.get("normal").render("Description:", True, c.UI_TEXT_BRIGHT)
+        surface.blit(label_surf, label_surf.get_rect(
+            midright=(self.description_button.rect.x - 10, self.description_button.rect.centery)))
+
+    def edit_description(self):
+        def answered(text):
+            if text is not None:
+                self.description = text
+                self.refresh_ui()
+
+        dialogs.ask_multiline_string("Scenario Description", self.fields["name"].text.strip(), answered,
+                                     initial=self.description)
 
     def open_interesting_countries(self):
         if queries.can_bulk_edit_map(self.map_screen):
@@ -185,8 +230,9 @@ class Editor_Interesting_Countries_Screen(EditorOverlayScreen):
             if text is not None:
                 self.update_country(country, description=text)
 
-        dialogs.ask_string("Country Description", queries.get_country_display_name(country, self.map_screen.world.nation_data),
-                           answered, initial=entry["description"], max_length=self.DESCRIPTION_MAX_LENGTH)
+        dialogs.ask_multiline_string(
+            "Country Description", queries.get_country_display_name(country, self.map_screen.world.nation_data),
+            answered, initial=entry["description"], max_length=self.DESCRIPTION_MAX_LENGTH)
 
 # ==========================================
 # SET START DATE

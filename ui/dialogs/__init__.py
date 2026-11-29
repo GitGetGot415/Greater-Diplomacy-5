@@ -27,7 +27,7 @@ name directly (`from ui.dialogs import show_person_info`), so every
 public name is re-exported here at package level.
 """
 from ui.dialogs.yes_no import ask_yes_no
-from ui.dialogs.text_input import ask_integer, ask_string
+from ui.dialogs.text_input import ask_integer, ask_multiline_string, ask_string
 from ui.dialogs.message_box import (
     _KIND_ACCENTS,
     show_message,

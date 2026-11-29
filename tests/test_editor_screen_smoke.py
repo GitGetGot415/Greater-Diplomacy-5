@@ -152,10 +152,29 @@ class EditorScreenSmokeTests(unittest.TestCase):
     def test_metadata_country_editor_updates_the_draft_until_apply(self):
         from data.session_state import MAP_EDITOR
         from screens.editors import date_economy_screens as metadata
+        from ui.navigation import modal_stack
+
+        def finish_multiline(text):
+            wrapper = modal_stack.active()
+            modal = wrapper.screen
+            self.assertTrue(modal.field.wrap)
+            modal.draw(self.surface)
+            modal.handle_events([
+                *(pygame.event.Event(pygame.KEYDOWN, key=ord(ch), unicode=ch, mod=0, scancode=0) for ch in text),
+                pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN, unicode="", mod=0, scancode=0),
+            ])
+            wrapper.update()
+
         with mock.patch.object(self.map.session, "mode", MAP_EDITOR), \
                 mock.patch.dict(self.map.world.scenario_metadata, clear=True), \
                 mock.patch.object(metadata.screen_runner, "_run_pygame_sub_screen") as launch:
             form = metadata.Editor_Metadata_Screen(self.map)
+            self.exercise(form)
+            next(button for button in form.elements if getattr(button, "callback", None) ==
+                 form.edit_description).callback()
+            finish_multiline("Scenario summary")
+            self.assertEqual(form.description, "Scenario summary")
+            self.assertEqual(form.description_button.text, "Scenario summary")
             next(button for button in form.elements if getattr(button, "callback", None) ==
                  form.open_interesting_countries).callback()
             child = launch.call_args.args[1]
@@ -165,19 +184,63 @@ class EditorScreenSmokeTests(unittest.TestCase):
                 child.add_country("minor")
                 picker.call_args.args[4](country)
             child.update_country(country, rank="major")
-            with mock.patch.object(metadata.dialogs, "ask_string") as ask:
-                child.edit_description(country)
-                ask.call_args.args[2]("A recommendation")
+            child.edit_description(country)
+            finish_multiline("A recommendation")
             self.exercise(child)
             child.exit_screen()
             self.assertEqual(self.map.world.scenario_metadata, {})
             self.assertEqual(form.interesting_countries,
                              [{"country": country, "rank": "major", "description": "A recommendation"}])
             form.apply()
+            self.assertEqual(self.map.world.scenario_metadata["description"], "Scenario summary")
             self.assertEqual(self.map.world.scenario_metadata["interesting_countries"], form.interesting_countries)
             child.remove_country(country)
             self.assertEqual(form.interesting_countries, [])
             self.assertEqual(len(self.map.world.scenario_metadata["interesting_countries"]), 1)
+
+    def test_metadata_back_warns_only_when_changes_are_unsaved(self):
+        from data.session_state import MAP_EDITOR
+        from screens.editors import date_economy_screens as metadata
+        from ui.navigation import modal_stack
+
+        with mock.patch.object(self.map.session, "mode", MAP_EDITOR), \
+                mock.patch.dict(self.map.world.scenario_metadata, clear=True):
+            clean = metadata.Editor_Metadata_Screen(self.map)
+            clean.exit_screen()
+            self.assertTrue(clean.done)
+            self.assertTrue(modal_stack.is_empty())
+
+            dirty = metadata.Editor_Metadata_Screen(self.map)
+            self.assertFalse(dirty.has_unsaved_changes())
+            dirty.description = "New description"
+            self.assertTrue(dirty.has_unsaved_changes())
+            dirty.description = dirty.orig_description
+            dirty.interesting_countries.append({"country": "A", "rank": "minor", "description": ""})
+            self.assertTrue(dirty.has_unsaved_changes())
+            dirty.interesting_countries.clear()
+            dirty.fields["author"].text = "Changed Author"
+            dirty.exit_screen()
+            self.assertFalse(dirty.done)
+            wrapper = modal_stack.active()
+            self.assertIsNotNone(wrapper)
+            modal = wrapper.screen
+            modal.handle_events([
+                pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=modal.no_rect.center, button=1),
+                pygame.event.Event(pygame.MOUSEBUTTONUP, pos=modal.no_rect.center, button=1),
+            ])
+            wrapper.update()
+            self.assertFalse(dirty.done)
+
+            dirty.exit_screen()
+            wrapper = modal_stack.active()
+            modal = wrapper.screen
+            modal.handle_events([
+                pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=modal.yes_rect.center, button=1),
+                pygame.event.Event(pygame.MOUSEBUTTONUP, pos=modal.yes_rect.center, button=1),
+            ])
+            wrapper.update()
+            self.assertTrue(dirty.done)
+            self.assertEqual(self.map.world.scenario_metadata, {})
 
     def test_window_preview_redraws_only_when_the_background_changes(self):
         from screens.editors.standalone_export import Standalone_Export_Screen

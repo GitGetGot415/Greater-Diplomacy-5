@@ -985,6 +985,16 @@ class TextField:
         elif status == "CANCEL":
             self.active = False
 
+    def set_text(self, text):
+        """Replace the field text and reset wrapped caret and scroll state."""
+        text = str(text)
+        if self.wrap:
+            self._caret = self._anchor = len(text)
+            self._caret_row = None
+            self._text_scroll.value = 0
+            self._line_cache = None
+        self._set_text(text)
+
     def _set_text(self, text):
         if text != self.text:
             self.text = text

@@ -224,6 +224,32 @@ class DialogTests(unittest.TestCase):
         self.settle()
         self.assertEqual(self.answers, ["abc"])
 
+    def test_ask_multiline_string_wraps_clears_scrolls_and_submits(self):
+        initial = "First sentence. " + "Long description text. " * 60
+        dialogs.ask_multiline_string("Country Description", "Germany", self.answers.append,
+                                     initial=initial, max_length=2000)
+        modal = self.dialog()
+        self.assertTrue(modal.field.wrap)
+        self.assertTrue(modal.field.active)
+        modal.draw(self.surface)
+        modal.handle_events([pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=-1, pos=modal.field.rect.center)])
+        self.assertLess(modal.field._text_scroll.value, 0)
+        modal.handle_events([*press(modal.clear_rect.center), *(typed(ch) for ch in "New text"),
+                             key(pygame.K_RETURN)])
+        self.settle()
+        self.assertEqual(self.answers, ["New text"])
+
+    def test_ask_multiline_string_cancel_and_empty_validation(self):
+        dialogs.ask_multiline_string("Scenario Description", "", self.answers.append, allow_empty=False)
+        modal = self.dialog()
+        modal.handle_events([key(pygame.K_RETURN)])
+        self.assertFalse(modal.done)
+        self.assertNotEqual(modal.error_text, "")
+        self.assertTrue(modal.field.active)
+        modal.handle_events([key(pygame.K_ESCAPE)])
+        self.settle()
+        self.assertEqual(self.answers, [None])
+
     def test_ask_integer_accepts_digits(self):
         dialogs.ask_integer("T", "How many?", self.answers.append)
         modal = self.dialog()
