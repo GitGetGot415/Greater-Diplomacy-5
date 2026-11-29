@@ -151,6 +151,16 @@ class FocusTreeScreenTests(unittest.TestCase):
         entries = picker.call_args.args[3]
         self.assertEqual([country_id for _label, country_id in entries], [None, "Neutral", "Present"])
 
+    def test_focus_editor_help_button_opens_the_shared_info_dialog(self):
+        game = BackendState()
+        game.session.mode = MAP_EDITOR
+        editor = FocusTreeEditorScreen()
+        editor.on_enter(SimpleNamespace(states={"MAP": game}), None)
+        help_button = next(element for element in editor.elements if element.callback == editor.show_help)
+        with patch("screens.editors.focus_tree_editor.dialogs.show_info") as show_info:
+            help_button.callback()
+        show_info.assert_called_once()
+
     def test_realtime_host_switch_updates_the_saved_world_and_lobby_rules(self):
         game = BackendState()
         config = RealtimeConfig("test", {"use_focus_trees": False}, max_players=2)

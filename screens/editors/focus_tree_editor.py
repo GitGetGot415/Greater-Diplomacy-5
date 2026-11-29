@@ -13,7 +13,7 @@ from ui import dialogs
 from ui.dialogs import pickers
 from ui.dialogs.checkbox_list_screen import CheckboxItem
 from ui.sound_effects import play_ui_sound
-from ui.widgets.ui_elements import Button
+from ui.widgets.ui_elements import Button, make_info_button
 
 
 TOOLBAR_HEIGHT = 28
@@ -21,6 +21,14 @@ EDITOR_ROW_HEIGHT = 36
 EDITOR_ROW_GAP = 7
 DRAG_THRESHOLD = 6
 NEW_NODE_COLUMNS = 4
+FOCUS_TREE_HELP = (
+    "1. Choose Default Tree for all countries that share it. For a country with its own tree, "
+    "choose that country. Use Create Custom Tree to copy the default for that country.\n\n"
+    "2. Select Add Focus. Drag the focus into place. Select it to set its duration and rewards.\n\n"
+    "3. Open Prerequisites and choose the focuses that must be complete first. "
+    "Use Exclusive Choices for paths that cannot both be taken.\n\n"
+    "4. Select Preview to check the tree. Return to the map and save it. Enable Focus Trees in the country picker when you start the map."
+)
 
 
 class FocusTreeEditorScreen(FocusTreeScreen):
@@ -57,8 +65,14 @@ class FocusTreeEditorScreen(FocusTreeScreen):
         y = self.board.top - TOOLBAR_HEIGHT - 5
         self._button(self.board.x, y, 240, TOOLBAR_HEIGHT, name, self.pick_tree)
         self._button(self.board.right - 165, y, 165, TOOLBAR_HEIGHT, "Edit" if self.preview else "Preview", self.toggle_preview)
+        info_width, info_height = c.SIZES["scenario_setting_info"]
+        self.elements.append(make_info_button(self.details.right - info_width, y, self.show_help,
+                                              y_offset=(TOOLBAR_HEIGHT - info_height) // 2))
         if self.can_edit_tree():
             self._button(self.board.right - 305, y, 130, TOOLBAR_HEIGHT, "Add Focus", self.ask_add_node)
+
+    def show_help(self):
+        dialogs.show_info("Focus Tree Editor Help", FOCUS_TREE_HELP, align="left")
 
     def _tree_name(self, country_id):
         if country_id is None:
