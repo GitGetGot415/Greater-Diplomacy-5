@@ -204,6 +204,18 @@ class EditorPaintInputTests(unittest.TestCase):
         self.assertEqual(self.game.session.editor_history, [])
         self.assertEqual(self.game.session.editor_redo_history, ["previous stroke"])
 
+    def test_resource_picker_reopens_with_the_active_amount_and_type(self):
+        from screens.editors.brush_screens import Resource_Brush_Screen
+        from screens.editors.menus import active_brush_label
+
+        screen = Resource_Brush_Screen(self.game)
+        screen.selected_resource = "Oil"
+        screen.amount_field.text = "37"
+        screen.confirm()
+        self.assertEqual(active_brush_label(self.game), "Resource: Oil (37)")
+        reopened = Resource_Brush_Screen(self.game)
+        self.assertEqual((reopened.selected_resource, reopened.amount_field.text), ("Oil", "37"))
+
     def test_claim_drag_is_one_undoable_change(self):
         self.game.editor_mode = "CLAIM"
         self.game.editor_selection_tool = "BRUSH"

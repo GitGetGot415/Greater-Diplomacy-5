@@ -480,7 +480,7 @@ class PickerTests(unittest.TestCase):
                 editor_menus.spec_select_research_country(self.map)
                 picker = launch.call_args.args[1]
                 self.assertEqual(picker.items, queries.country_picker_items(
-                    sorted(queries.get_living_nations(self.map.world.map_data)), self.map.world.nation_data))
+                    queries.get_living_nations(self.map.world.map_data), self.map.world.nation_data, sort_by_name=True))
                 picker.set_mode(mode)
                 picker.select(picker.items[0])
                 self.assertEqual(self.map.viewing_research_country, picker.items[0][1])

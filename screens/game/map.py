@@ -140,6 +140,8 @@ class Map(StateAccess, Screen):
     viewing_focus_country = ""
     viewing_research_mode = "VIEW"
     btn_realtime_details = None
+    brush_resource_type = "Iron"
+    brush_resource_amount = 50
     _viewport_scale_cache = None
     _minimap_image_cache = None
     _hover_glow_scale_cache = None
@@ -1496,6 +1498,9 @@ class Map(StateAccess, Screen):
                 else:
                     element.draw(surface)
 
+        if self.session.is_editor and self.btn_ed_stats.visible:
+            map_buttons.draw_editor_brush_label(self, surface)
+
         visible_actions = [button for button in country_actions if button.visible]
         if not visible_actions:
             return
@@ -1643,7 +1648,7 @@ class Map(StateAccess, Screen):
 
     def set_editor_selection_tool(self, tool):
         """Select the local territory and core painting tool."""
-        if not self.session.is_editor or self.editor_mode not in ("NATION", "CORE"):
+        if not self.session.is_editor or not queries.editor_brush_supports_fill(self.editor_mode):
             return
         if tool not in ("BRUSH", "PAINT"):
             raise ValueError("Unknown editor selection tool.")

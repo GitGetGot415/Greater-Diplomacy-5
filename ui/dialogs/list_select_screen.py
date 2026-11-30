@@ -44,6 +44,10 @@ class ListSelectScreen(ModalScreen):
         self.search_rect = pygame.Rect(self.panel_rect.x + 20, self.panel_rect.y + self.SEARCH_BOX_Y,
                                        self.panel_rect.width - 40, self.SEARCH_BOX_HEIGHT)
         self.visible_items = self.items
+        if selected_value is not None:
+            selected_row = next((index for index, item in enumerate(self.items)
+                                 if self._item_value(item) == selected_value), None)
+            self.scroll.ensure_row_visible(selected_row, self.ROW_HEIGHT, self.panel_rect.height - self.ROW_TOP - 30)
         self.refresh_ui()
 
     @property

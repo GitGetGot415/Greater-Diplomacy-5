@@ -186,6 +186,7 @@ class MapEditorUnitDefaultsTests(unittest.TestCase):
         from screens.editors import menus
         from screens.game import map_input
         game, family = self.map_screen()
+        game.brush_unit = "None"
         _family, names = real_family_units()
         game.world.scenario_settings["map_defaults"] = {"unit_disabled": [family]}
         rebuild(game)

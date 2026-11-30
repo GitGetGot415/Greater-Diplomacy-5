@@ -1,5 +1,4 @@
 import os
-import unicodedata
 import re
 from datetime import datetime
 import data.constants as c
@@ -116,40 +115,54 @@ def prepare_editor_save(context, on_ready):
                                           title="Save Scenario", directory=True, allow_copy=True)
 
 
-def _select_brush(map_screen, mode, attr, items, title, prompt, feedback_label="Brush", is_enabled=None):
+def active_brush_label(map_screen):
+    mode = map_screen.editor_mode
+    if mode in ("NATION", "CORE", "CLAIM"):
+        country = queries.get_country_display_name(map_screen.brush_nation, map_screen.world.nation_data)
+        return f"{mode.title()} Brush: {country}"
+    if mode == "BUILDING":
+        building = map_screen.brush_building
+        return "Building: Erase" if building == "None" else f"Building: {building}"
+    if mode == "UNIT":
+        unit = map_screen.brush_unit
+        if unit == "None":
+            return "Unit: Erase"
+        return f"Unit: {queries.get_unit_display_name(unit, context=map_screen)}"
+    if mode == "RESOURCE":
+        resource = map_screen.brush_resource_type
+        return "Resource: Erase" if resource == "None" else f"Resource: {resource} ({map_screen.brush_resource_amount})"
+    return ""
+
+
+def _select_brush(map_screen, mode, attr, items, title, prompt, is_enabled=None):
     """Opens a listbox, stores the pick on `attr` and arms the matching editor mode."""
     def cb(val):
         setattr(map_screen, attr, val)
         map_screen.editor_mode = mode
-        display = (queries.get_country_display_name(val, map_screen.world.nation_data)
-                   if val in map_screen.world.nation_data else val)
-        if mode == "UNIT":
-            display = queries.get_unit_display_name(val, context=map_screen)
-        map_screen.show_feedback(f"{feedback_label}: {display}")
-    pickers.open_listbox_selector(map_screen, title, prompt, items, cb, is_enabled=is_enabled)
+    pickers.open_listbox_selector(map_screen, title, prompt, items, cb, is_enabled=is_enabled,
+                                  selected_value=getattr(map_screen, attr))
 
 def _paintable_nations(map_screen):
-    """The nation list every nation-painting brush offers, sorted accent-insensitively."""
-    nations = sorted(map_screen.world.nation_data.keys(), key=lambda k: unicodedata.normalize('NFKD', k).encode('ascii', 'ignore').decode('utf-8').lower())
-    country_ids = [n for n in nations if n not in ["Unclaimed", "The Rot"]
+    """The nation list offered by the Nation, Core, and Claim brushes."""
+    country_ids = [n for n in map_screen.world.nation_data if n not in ["Unclaimed", "The Rot"]
                    and (n not in c.UNPLAYABLE_NATIONS or n == "None")]
     return ["Unclaimed", "The Rot", "----------"] + queries.country_picker_items(
-        country_ids, map_screen.world.nation_data)
+        country_ids, map_screen.world.nation_data, sort_by_name=True)
 
 def select_brush_nation(map_screen):
-    """Opens a Tkinter selection window and sets mode to NATION."""
+    """Choose a country for the Nation Brush."""
     _select_brush(map_screen, "NATION", "brush_nation", _paintable_nations(map_screen),
                   "Select Nation", "Select Paint Nation:")
 
 def select_core_brush(map_screen):
-    """Opens a Tkinter selection window and sets mode to CORE."""
+    """Choose a country for the Core Brush."""
     _select_brush(map_screen, "CORE", "brush_nation", _paintable_nations(map_screen),
-                  "Select Core Nation", "Select Nation to Add Cores:", "Core Brush")
+                  "Select Core Nation", "Select Nation to Add Cores:")
 
 def select_claim_brush(map_screen):
-    """Opens a Tkinter selection window and sets mode to CLAIM."""
+    """Choose a country for the Claim Brush."""
     _select_brush(map_screen, "CLAIM", "brush_nation", _paintable_nations(map_screen),
-                  "Select Claim Nation", "Select Nation to Add Claims:", "Claim Brush")
+                  "Select Claim Nation", "Select Nation to Add Claims:")
 
 def select_building_brush(map_screen):
     """Opens a selection window for building types and sets mode to BUILDING."""

@@ -684,7 +684,7 @@ def _handle_editor_brush(map_screen, event):
 
     editor_changed = False
     editor_layers = set()
-    fill_active = (map_screen.editor_mode in ("NATION", "CORE")
+    fill_active = (queries.editor_brush_supports_fill(map_screen.editor_mode)
                    and map_screen.editor_selection_tool == "PAINT")
     # Paint runs once per click. Dragging must not fill a second region.
     if event.type == pygame.MOUSEBUTTONDOWN:
@@ -695,7 +695,7 @@ def _handle_editor_brush(map_screen, event):
         left_pressed, _, right_pressed = pygame.mouse.get_pressed()
 
     if left_pressed:
-        if map_screen.editor_mode in ("NATION", "CORE"):
+        if queries.editor_brush_supports_fill(map_screen.editor_mode):
             editor_layers.update(ownership.apply_editor_territory_brush(map_screen, province, before_change=before_change))
             editor_changed = bool(editor_layers)
         elif map_screen.editor_mode == "CLAIM":

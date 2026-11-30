@@ -156,8 +156,8 @@ class Resource_Brush_Screen(EditorOverlayScreen):
 
     def __init__(self, map_screen):
         super().__init__(map_screen, pygame.Rect(0, 0, 400, 300))
-        self.selected_resource = "Iron"
-        self.amount_field = TextField(0, 0, 150, 40, "50", numeric=True)
+        self.selected_resource = map_screen.brush_resource_type
+        self.amount_field = TextField(0, 0, 150, 40, map_screen.brush_resource_amount, numeric=True)
         self.refresh_ui()
 
     def refresh_ui(self):
@@ -185,11 +185,6 @@ class Resource_Brush_Screen(EditorOverlayScreen):
         self.map_screen.brush_resource_type = self.selected_resource
         self.map_screen.brush_resource_amount = amt
         self.map_screen.editor_mode = "RESOURCE"
-
-        if self.selected_resource == "None":
-            self.map_screen.show_feedback("Brush: Erase Resources")
-        else:
-            self.map_screen.show_feedback(f"Brush: {self.selected_resource} ({amt})")
 
         self.done = True
 

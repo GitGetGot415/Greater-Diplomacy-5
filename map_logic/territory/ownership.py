@@ -16,7 +16,7 @@ def apply_editor_territory_brush(context, province, remove=False, *, before_chan
     session_state = session_for(context)
 
     mode = context.editor_mode
-    if (not session_state.is_editor or mode not in ("NATION", "CORE")
+    if (not session_state.is_editor or not queries.editor_brush_supports_fill(mode)
             or not province or province.get("owner") in c.WATER_NATIONS):
         return set()
     # Collect the full region before changing its owner or cores.

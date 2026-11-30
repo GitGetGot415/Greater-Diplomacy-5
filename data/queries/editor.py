@@ -17,9 +17,13 @@ from data.queries.files import validated_scenario_name
 MAX_EDITOR_HISTORY = 30
 
 
+def editor_brush_supports_fill(mode):
+    return mode in ("NATION", "CORE")
+
+
 def get_editor_paint_region(province, id_to_province, mode):
     """Return connected land with the same owner or core set as the clicked tile."""
-    if mode not in ("NATION", "CORE") or province.get("owner") in c.WATER_NATIONS:
+    if not editor_brush_supports_fill(mode) or province.get("owner") in c.WATER_NATIONS:
         return []
 
     def tile_type(tile):
