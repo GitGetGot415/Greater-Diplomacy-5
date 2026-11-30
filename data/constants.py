@@ -1347,10 +1347,7 @@ def default_mouse_button_actions():
 
 
 def normalize_mouse_button_actions(value):
-    """Validate mouse controls after the shared older-format conversion."""
-    # Migrations import constants. Load this adapter after constants initialize.
-    from data.migrations import migrate_mouse_button_actions
-    value = migrate_mouse_button_actions(value)
+    """Validate mouse controls and fill missing actions from the defaults."""
     normalized = default_mouse_button_actions()
     if not isinstance(value, dict):
         return normalized

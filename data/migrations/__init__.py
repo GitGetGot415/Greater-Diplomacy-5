@@ -41,7 +41,6 @@ from data.migrations.settings import (
     controller_setting_values,
     normalize_ai_mode,
     migrate_setting_names,
-    migrate_mouse_button_actions,
 )
 from data.migrations.research import (
     LEGACY_INFANTRY_RESEARCH_YEARS,
@@ -61,9 +60,8 @@ from data.migrations.units import (
     equipment_stage_aliases,
 )
 # Queries import these rules. tournament.py below imports queries, so export the rules first.
-from data.migrations.conversions import (convert_focus_trees, convert_historical_leader_images,
-                                         convert_scenario_interesting_countries, convert_scenario_settings,
-                                         remove_legacy_game_setup_preferences)
+from data.migrations.conversions import (convert_historical_leader_images, convert_scenario_interesting_countries,
+                                         convert_scenario_settings, remove_legacy_game_setup_preferences)
 from data.migrations.repairs import (
     clamp_building_level,
     clamp_building_queue,

@@ -231,19 +231,23 @@ class RoundTripTests(unittest.TestCase):
         values = settings_schema.from_json_dict({})
         self.assertEqual(values, settings_schema.defaults())
 
-    def test_mouse_actions_migrate_partial_or_invalid_saved_data(self):
+    def test_mouse_actions_normalize_partial_or_invalid_saved_data(self):
         values = settings_schema.from_json_dict({
             "mouse_button_actions": {
-                "left": {"box_select_units": False, "unknown": True},
+                "left": {"box_select_units": False, "pan_map": True, "exclude_orders": True, "unknown": True},
                 "middle": "not an action mapping",
-                "right": {"pan_map_outside_orders": True},
+                "right": {"pan_map": False, "exclude_orders": True},
             }})
         actions = values["mouse_button_actions"]
+        defaults = c.default_mouse_button_actions()
         self.assertFalse(actions["left"]["box_select_units"])
-        self.assertTrue(actions["left"]["select_units"])
-        self.assertTrue(actions["middle"]["pan_map"])
-        self.assertTrue(actions["right"]["pan_map"])
-        self.assertTrue(actions["right"]["exclude_orders"])
+        self.assertEqual(actions["left"]["select_units"], defaults["left"]["select_units"])
+        self.assertTrue(actions["left"]["pan_map"])
+        self.assertTrue(actions["left"]["exclude_orders"])
+        self.assertNotIn("unknown", actions["left"])
+        self.assertEqual(actions["middle"], defaults["middle"])
+        self.assertFalse(actions["right"]["pan_map"])
+        self.assertFalse(actions["right"]["exclude_orders"])
 
     def test_legacy_key_names_are_still_read(self):
         """Settings files in the wild still use these older names."""

@@ -1,4 +1,4 @@
-"""Older settings names and mouse-button controls.
+"""Older settings names.
 
 Current settings fields and defaults stay in data/io/settings_schema.py.
 """
@@ -56,21 +56,3 @@ def migrate_setting_names(saved):
     if "ai_mode" in saved:
         saved["ai_mode"] = normalize_ai_mode(saved["ai_mode"])
     return saved
-
-
-def migrate_mouse_button_actions(value):
-    """Convert older pan controls without changing the caller's mapping."""
-    # pan_map_outside_orders was the first saved form of Pan + Exclude Orders.
-    # An explicit current checkbox takes priority when both fields exist.
-    if not isinstance(value, dict):
-        return value
-    result = dict(value)
-    for button, actions in value.items():
-        if not isinstance(actions, dict):
-            continue
-        legacy = actions.get("pan_map_outside_orders")
-        if isinstance(legacy, bool) and "exclude_orders" not in actions:
-            result[button] = dict(actions, exclude_orders=legacy)
-            if legacy:
-                result[button]["pan_map"] = True
-    return result

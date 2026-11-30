@@ -59,6 +59,7 @@ class FocusTreeDefinitionsTests(unittest.TestCase):
             "survey": node("Survey"), "reserve": node("Reserve"),
             "grants": node("Grants", prerequisites=("survey", "reserve")) | {
                 "prerequisite_mode": "any",
+                "conditions": [{"kind": "date", "date": "1941-01-01", "operator": ">="}],
                 "start_effects": [MATERIALS_REWARD, {"kind": "transfer_province", "province": 2, "country": None}],
                 "effects": [{"kind": "grant_core", "province": 2}, MATERIALS_REWARD],
             },
@@ -67,6 +68,7 @@ class FocusTreeDefinitionsTests(unittest.TestCase):
         custom = default | {"grants": default["grants"] | {"name": "Custom Grants"}}
         focus_trees.store_tree(self.world, "A", custom)
         encoded = json.loads(json.dumps(queries.build_save_dict(self.game, include_provinces=False)))
+        migrations.upgrade_save(encoded, {})
         loaded = BackendState()
         loaded.world.nation_data = copy.deepcopy(encoded["nation_data"])
         load_map._restore_session_properties(loaded, encoded)
@@ -76,9 +78,17 @@ class FocusTreeDefinitionsTests(unittest.TestCase):
         self.assertEqual(focus_trees.prerequisite_mode(focus_trees.tree_for(loaded.world, "B")["grants"]), "any")
         self.assertEqual(focus_trees.prerequisite_mode(focus_trees.tree_for(loaded.world, "A")["reserve"]), "all")
         self.assertNotIn("focus_tree", encoded["nation_data"]["B"])
+
+        client = BackendState()
+        load_map.apply_authoritative_snapshot(client, encoded)
+        self.assertEqual(focus_trees.tree_for(client.world, "A"), custom)
+        self.assertEqual(focus_trees.tree_for(client.world, "B"), default)
+
         snapshot_history(self.game)
+        turn = self.world.time_manager.total_turns
+        migrations.upgrade_history_turn(self.world.history[str(turn)], {})
         encoded["nation_data"]["A"].pop("focus_tree")
-        self.assertTrue(load_map._apply_history_snapshot(encoded, self.world.history, self.world.time_manager.total_turns))
+        self.assertTrue(load_map._apply_history_snapshot(encoded, self.world.history, turn))
         loaded.world.nation_data = encoded["nation_data"]
         load_map._restore_session_properties(loaded, encoded)
         self.assertEqual(focus_trees.tree_for(loaded.world, "A"), custom)
@@ -100,32 +110,6 @@ class FocusTreeDefinitionsTests(unittest.TestCase):
             focus_trees.validate_tree(tree | {"later": node("Later", prerequisites=("join",), exclusive=("a", "b"))})
         with self.assertRaises(ValueError):
             focus_trees.validate_tree(tree | {"join": tree["join"] | {"prerequisite_mode": []}})
-
-    def test_legacy_comparisons_and_rewards_convert_in_saves_and_selected_history(self):
-        effect = {"kind": "grant_core", "province": 1}
-        legacy = {"survey": node("Survey") | {"rewards": {"materials": 10}, "effects": [effect], "conditions": [
-            {"kind": "year", "year": 1941},
-            {"kind": "political_position", "axis": "political", "position": -2},
-            {"kind": "scenario_variable", "variable": "flag", "value": "yes"},
-            {"kind": "turn", "turn": 12, "operator": "<"},
-        ]}}
-        save = {"default_focus_tree": copy.deepcopy(legacy), "nation_data": {"A": {"focus_tree": copy.deepcopy(legacy)}}}
-        history = {"nation_data": copy.deepcopy(save["nation_data"])}
-        migrations.upgrade_save(save, {})
-        migrations.upgrade_history_turn(history, {})
-        current = save["default_focus_tree"]
-        self.assertEqual(current, save["nation_data"]["A"]["focus_tree"])
-        self.assertEqual(current, history["nation_data"]["A"]["focus_tree"])
-        entries = current["survey"]["conditions"]
-        self.assertEqual(entries[0], {"kind": "date", "date": "1941-01-01", "operator": ">="})
-        self.assertEqual([entry["operator"] for entry in entries], [">=", "<=", "==", "<"])
-        self.assertEqual(current["survey"]["effects"], [MATERIALS_REWARD, effect])
-        self.assertNotIn("rewards", current["survey"])
-        self.assertNotIn("start_effects", current["survey"])
-        focus_trees.validate_tree(current)
-        copy_current = copy.deepcopy(current)
-        migrations.convert_focus_trees(current, {})
-        self.assertEqual(current, copy_current)
 
 
 class FocusProgressTests(unittest.TestCase):
