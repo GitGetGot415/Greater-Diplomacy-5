@@ -160,7 +160,7 @@ class Politics_List_Screen(NationListOverlayScreen):
 
     def country_button(self, country_id, x, y):
         nation_data = self.map_screen.world.nation_data
-        country_name = queries.get_country_display_name(country_id, nation_data)
+        country_name = self.country_label(country_id)
         positions = "  |  ".join(
             f"{politics.axis_label(axis['id'], value)} {value:+d}"
             for axis in politics.AXES

@@ -12,7 +12,8 @@ from ui.information import feedback_text
 from ui.panels import turn_progress
 from map_logic.diplomacy import diplomacy_processor
 from ui.widgets.scroll_state import ScrollPaneOwner
-from ui.widgets.ui_elements import Button, make_back_button
+from ui.widgets import text_utils
+from ui.widgets.ui_elements import Button, TextField, make_back_button
 from ui.sound_effects import play_ui_sound
 from ui.rendering.font_manager import fonts
 
@@ -1132,6 +1133,10 @@ class NationListOverlayScreen(EditorOverlayScreen):
     LIST_BOTTOM_MARGIN = 20
     LIST_SCROLLBAR_WIDTH = 15
     LIST_NOTE_POS = (24, 58)
+    SEARCH_INSET = 100
+    SEARCH_RIGHT_INSET = 24
+    SEARCH_HEIGHT = 34
+    SEARCH_GAP = 8
     #: Explanatory text above the rows, or None for no note.
     LIST_NOTE = None
     #: The screen edit() opens, built as EDIT_SCREEN(map_screen, country_id).
@@ -1139,8 +1144,36 @@ class NationListOverlayScreen(EditorOverlayScreen):
 
     def __init__(self, map_screen):
         super().__init__(map_screen, pygame.Rect(0, 0, *self.LIST_PANEL_SIZE))
-        self.active_countries = sorted(queries.get_living_nations(map_screen.world.map_data))
+        countries = queries.get_living_nations(map_screen.world.map_data)
+        self.country_items = queries.country_picker_items(countries, map_screen.world.nation_data, sort_by_name=True)
+        self.country_labels = {country_id: label for label, country_id in self.country_items}
+        self.active_countries = list(self.country_labels)
+        panel = self.panel_rect
+        self.search_field = TextField(panel.x + self.SEARCH_INSET, panel.y + self.LIST_HEADER_HEIGHT,
+                                      panel.width - self.SEARCH_INSET - self.SEARCH_RIGHT_INSET,
+                                      self.SEARCH_HEIGHT, label="Search:", on_change=self.update_search)
+        self.list_top = self.search_field.rect.bottom + self.SEARCH_GAP * 2
         self.refresh_ui()
+
+    @property
+    def listening_for(self):
+        return self.search_field.active
+
+    def update_search(self, _text):
+        self.scroll.value = 0
+        self.refresh_ui()
+
+    def handle_back_key(self):
+        if self.search_field.active or self.search_field.text:
+            self.search_field.active = False
+            self.search_field.set_text("")
+        else:
+            super().handle_back_key()
+
+    def country_label(self, country_id):
+        if country_id in self.country_labels:
+            return self.country_labels[country_id]
+        return queries.get_country_display_name(country_id, self.map_screen.world.nation_data)
 
     def list_header_elements(self):
         """Fixed controls in the panel header, excluding the shared Back button."""
@@ -1166,21 +1199,19 @@ class NationListOverlayScreen(EditorOverlayScreen):
                                 self.panel_rect.y + self.LIST_NOTE_POS[1]))
 
     def refresh_ui(self):
-
         panel = self.panel_rect
-        self.elements = [make_back_button(self.exit_screen, style="map")] + self.list_header_elements()
-
-        row_top = panel.y + self.LIST_HEADER_HEIGHT
-        view_h = panel.height - self.LIST_HEADER_HEIGHT - self.LIST_BOTTOM_MARGIN
+        self.elements = [make_back_button(self.exit_screen, style="map"), self.search_field] + self.list_header_elements()
+        self.visible_countries = text_utils.filter_picker_items(self.country_items, self.search_field.text)
+        view_h = panel.bottom - self.list_top - self.LIST_BOTTOM_MARGIN
         row_x = panel.centerx - (c.SIZES["list_row"][0] // 2)
-        cull_top = panel.y + self.LIST_HEADER_HEIGHT - 10
+        cull_top = self.list_top - self.SEARCH_GAP
         cull_bottom = panel.bottom - self.LIST_BOTTOM_MARGIN
         self.scroll.content_rect = pygame.Rect(panel.x, cull_top, panel.width, cull_bottom - cull_top)
 
-        for index, y in self.layout_list_rows(len(self.active_countries), self.LIST_ROW_HEIGHT,
-                                              row_top, view_h=view_h, cull_top=cull_top,
+        for index, y in self.layout_list_rows(len(self.visible_countries), self.LIST_ROW_HEIGHT,
+                                              self.list_top, view_h=view_h, cull_top=cull_top,
                                               cull_bottom=cull_bottom):
-            button = self.country_button(self.active_countries[index], row_x, y)
+            button = self.country_button(self.visible_countries[index][1], row_x, y)
             button.sound_kind = "select_category"
             self.add_list_row(button)
 
@@ -1189,6 +1220,10 @@ class NationListOverlayScreen(EditorOverlayScreen):
     def draw_content(self, surface):
         self.draw_panel(surface)
         self.draw_list_scrollbar(surface, self.panel_rect.right - self.LIST_SCROLLBAR_WIDTH,
-                                 self.panel_rect.y + self.LIST_HEADER_HEIGHT,
+                                 self.list_top,
                                  self.list_view_h, width=self.LIST_SCROLLBAR_WIDTH)
         self.draw_list_header(surface)
+        if not self.visible_countries:
+            message = "No matches found." if self.search_field.text else "Nothing to show."
+            label = fonts.get("normal").render(message, True, c.UI_TEXT_LIGHT)
+            surface.blit(label, label.get_rect(center=(self.panel_rect.centerx, self.list_top + self.list_view_h // 2)))

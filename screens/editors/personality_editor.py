@@ -154,7 +154,7 @@ class Personality_List_Screen(NationListOverlayScreen):
         stored = nation_data.get(country_id, {}).get("personality") or {}
         authored = (stored.get("_source") in ai_personality.AUTHORED_SOURCES
                     or bool(ai_personality.llm_behavior(nation_data, country_id)))
-        country_name = queries.get_country_display_name(country_id, nation_data)
+        country_name = self.country_label(country_id)
         label = f"[AUTHORED] {country_name}" if authored else country_name
         return Button(x, y, "list_row", "green" if authored else "blue", label,
                       lambda cid=country_id: self.edit(cid))

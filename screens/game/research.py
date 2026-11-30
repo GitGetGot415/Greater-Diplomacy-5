@@ -170,8 +170,8 @@ class ResearchCountrySelectScreen(ListSelectScreen):
 
     def __init__(self, map_screen):
         self.mode = "VIEW"
-        items = queries.country_picker_items(sorted(queries.get_living_nations(map_screen.world.map_data)),
-                                             map_screen.world.nation_data)
+        items = queries.country_picker_items(queries.get_living_nations(map_screen.world.map_data),
+                                             map_screen.world.nation_data, sort_by_name=True)
         super().__init__(map_screen, "Select Nation's Research", "Select Nation to View or Edit Research:",
                          items, self.open_country)
 

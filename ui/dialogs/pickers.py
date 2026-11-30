@@ -11,12 +11,13 @@ from ui import dialogs
 
 
 def open_listbox_selector(game_state, title, prompt, items, on_confirm_callback, *, is_enabled=None,
-                          close_on_select=True, background_draw=None):
+                          close_on_select=True, background_draw=None, selected_value=None):
     """Show a modal list, optionally redrawing its cached background after selections."""
     from ui.dialogs.list_select_screen import ListSelectScreen
     from ui.navigation.screen_runner import _run_pygame_sub_screen
     screen = ListSelectScreen(game_state, title, prompt, items, on_confirm_callback,
-                              is_enabled=is_enabled, close_on_select=close_on_select, background_draw=background_draw)
+                              is_enabled=is_enabled, close_on_select=close_on_select,
+                              background_draw=background_draw, selected_value=selected_value)
     _run_pygame_sub_screen(game_state, screen)
 
 
@@ -25,7 +26,8 @@ def open_attribute_picker(screen, attr, title, prompt, items):
     def on_pick(value):
         setattr(screen, attr, value)
         screen.refresh_ui()
-    open_listbox_selector(screen.map_screen, title, prompt, items, on_pick)
+    open_listbox_selector(screen.map_screen, title, prompt, items, on_pick,
+                          selected_value=getattr(screen, attr))
 
 
 def _clear_phantom_hover(game_state):

@@ -325,7 +325,7 @@ class Starting_Economy_List_Screen(NationListOverlayScreen):
     def country_button(self, country_id, x, y):
         is_modified = any(self.map_screen.world.nation_data.get(country_id, {}).get(res, 0) != 0
                           for res in c.ECON_RESOURCE_KEYS)
-        country_name = queries.get_country_display_name(country_id, self.map_screen.world.nation_data)
+        country_name = self.country_label(country_id)
         label = f"[MODIFIED] {country_name}" if is_modified else country_name
         return Button(x, y, "list_row", "blue", label,
                       lambda cid=country_id: self.edit(cid))
