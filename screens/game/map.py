@@ -1524,6 +1524,8 @@ class Map(StateAccess, Screen):
         if not (self.show_exit_confirmation or self.show_player_ready_screen or self.session.viewing_ai_moves
                 or self.session.ai_is_thinking or self.session.is_refreshing or self.session.is_saving):
             ui_info_popup.draw_relation_indicators(self, surface)
+            if self.selected_province and not self.hide_tooltip:
+                map_buttons.draw_bilateral_response_tooltip(self, surface)
 
         realtime_status_panel.draw(self, surface)
         army_panel.draw(self, surface)

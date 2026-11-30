@@ -497,6 +497,7 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
         return Verdict(False, 1.0, reason)
 
     accepted = False
+    responses = ai_prompts.AI_FALLBACK_RESPONSES
 
     # Volunteers are welcome unless the donor is supporting one of the host's
     # enemies through another volunteer mission or military attaché.
@@ -504,7 +505,7 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
         accepted, reason = volunteers.ai_can_accept(
             sender_nation, ai_nation, nation_data)
         return Verdict(accepted, 1.0 if accepted else 0.0,
-                       "volunteer divisions are always welcome" if accepted else reason)
+                       responses["AI_ACCEPT_VOLUNTEERS_REASON"] if accepted else reason)
 
     # The host is otherwise happy to share battlefield intelligence, except with
     # a country supporting one of the other side's war effort.
@@ -512,24 +513,24 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
         accepted, reason = military_attaches.ai_can_accept(
             sender_nation, ai_nation, nation_data)
         return Verdict(accepted, 1.0 if accepted else 0.0,
-                       "military attachés are always welcome" if accepted else reason)
+                       responses["AI_ACCEPT_ATTACHE_REASON"] if accepted else reason)
 
     if action_type in ai_opinion.FACTION_PROPOSALS:
         my_master = nation_data.get(ai_nation, {}).get("master", "")
         if my_master == sender_nation:
-            return Verdict(True, 1.0, "")
+            return Verdict(True, 1.0, responses["AI_FACTION_OVERLORD"])
         if action_type != "CREATE_FACTION" and not (
                 queries.can_choose_own_faction(ai_nation, nation_data)
                 and queries.can_choose_own_faction(sender_nation, nation_data)):
-            return Verdict(False, 1.0, ai_prompts.AI_FALLBACK_RESPONSES["PUPPET_CANNOT_CHOOSE_FACTION"])
+            return Verdict(False, 1.0, responses["PUPPET_CANNOT_CHOOSE_FACTION"])
         if action_type == "JOIN_FACTION_REQ":
             if not queries.is_faction_leader(ai_nation, nation_data):
                 return Verdict(False, 1.0, "")
         elif queries.get_country_faction(ai_nation, nation_data):
             return Verdict(False, 1.0, "")
         id_to_province = None if world is not None else {prov["id"]: prov for prov in map_data.values()}
-        reason = ai_opinion.faction_alignment_refusal(ai_nation, sender_nation, nation_data, id_to_province, world=world)
-        return Verdict(not reason, 1.0, reason)
+        accepted, reason = ai_opinion.faction_alignment(ai_nation, sender_nation, nation_data, id_to_province, world=world)
+        return Verdict(accepted, 1.0, reason)
 
     if action_type in war_calls.WAR_REQUESTS:
         reason = war_calls.request_block_reason(action_type, sender_nation, ai_nation, nation_data)
@@ -540,14 +541,15 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
                                              {prov["id"]: prov for prov in map_data.values()},
                                              scenario_settings=scenario_settings)
             if not ai_opinion.wars_to_join(world, sender_nation, ai_nation):
-                return Verdict(False, 1.0, ai_prompts.AI_FALLBACK_RESPONSES["WAR_REQUEST_RECENT_PEACE"])
-        return Verdict(True, 1.0, "")
+                return Verdict(False, 1.0, responses["WAR_REQUEST_RECENT_PEACE"])
+            return Verdict(True, 1.0, responses["AI_ACCEPT_CALL_TO_ARMS_REASON"])
+        return Verdict(True, 1.0, responses["AI_ACCEPT_JOIN_WARS_REASON"])
 
     # Accept Military Access requests from nations fighting the same enemies as us,
     # even across faction lines, so co-belligerents can cross each other's territory.
     if action_type == "REQ_MILITARY_ACCESS":
         enemies, reason = war_actions.shared_war_access(sender_nation, ai_nation, nation_data)
-        return Verdict(bool(enemies), 1.0, ai_prompts.AI_FALLBACK_RESPONSES.get(reason, ""))
+        return Verdict(bool(enemies), 1.0, responses["AI_ACCEPT_ACCESS_REASON" if enemies else reason])
 
     # 3. Evaluate peace deals dynamically using the centralized query
     if action_type in ["PEACE_TREATY", "CEASEFIRE"]:

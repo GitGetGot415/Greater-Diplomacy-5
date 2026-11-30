@@ -680,17 +680,24 @@ def faction_truce_active(nation, other, nation_data):
 
 def faction_alignment_refusal(nation, other, nation_data, id_to_province=None, *, world=None):
     """Why this country would decline to align with the other country."""
+    accepted, reason = faction_alignment(nation, other, nation_data, id_to_province, world=world)
+    return "" if accepted else reason
+
+
+def faction_alignment(nation, other, nation_data, id_to_province=None, *, world=None):
+    """Decide whether this country would align and return the reason."""
+    responses = ai_prompts.AI_FALLBACK_RESPONSES
     if queries.are_at_war(nation, other, nation_data):
-        return ai_prompts.AI_FALLBACK_RESPONSES["AI_FACTION_AT_WAR"]
+        return False, responses["AI_FACTION_AT_WAR"]
     if faction_truce_active(nation, other, nation_data):
-        return ai_prompts.AI_FALLBACK_RESPONSES["AI_FACTION_TRUCE"]
+        return False, responses["AI_FACTION_TRUCE"]
     if set(queries.get_enemies(nation, nation_data)).intersection(queries.get_enemies(other, nation_data)):
-        return ""
+        return True, responses["AI_FACTION_SHARED_ENEMY"]
     relation = (world.relation(nation, other) if world is not None
                 else queries.get_relation_score(nation, other, nation_data, id_to_province))
     if relation < ai_tuning.AI_RELATION_FACTION_THRESHOLD:
-        return ai_prompts.AI_FALLBACK_RESPONSES["AI_FACTION_NO_COMMON_INTEREST"]
-    return ""
+        return False, responses["AI_FACTION_NO_COMMON_INTEREST"]
+    return True, responses["AI_FACTION_GOOD_RELATIONS"]
 
 
 def alliance_appetite(world, nation, other, scenario_settings=None):

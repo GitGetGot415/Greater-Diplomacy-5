@@ -3,6 +3,7 @@
 screens/game/map.py builds these buttons with render_buttons and refreshes them with update_button_states.
 Callers reach these helpers through this module so a replaced helper applies to every caller.
 """
+from functools import lru_cache
 from importlib import import_module
 import os
 
@@ -14,7 +15,7 @@ from data.io import standalone_game
 from data.multiplayer.tournament import files as tournament_files
 from map_logic import focus_trees
 from map_logic.ai.ai_evaluation import evaluate_verdict
-from map_logic.ai.scripted_events import scripted_event_response_preview
+from map_logic.ai.scripted_events import scripted_event_response_forecast
 from map_logic.diplomacy import guarantees, military_attaches, peace_scope, player_diplomacy_actions, volunteers
 from map_logic.diplomacy.action_definitions import UNILATERAL_ACTIONS, availability
 from map_logic.system32 import turn_manager, unit_events
@@ -27,11 +28,13 @@ from screens.setup import player_setup
 from ui import dialogs
 from ui.bars import resource_hud, top_bar_text
 from ui.dialogs import file_exchange, pickers
+from ui.information import tooltip
 from ui.navigation import screen_runner
 from ui.panels import realtime_status_panel
 from ui.panels.multiplayer_host_panel import export_next_turn, manage_keys_panel, manage_players_panel, show_move_rejection
 from ui.rendering.font_manager import fonts
 from ui.widgets import ui_elements
+from ui.widgets.text_utils import wrap_text
 from ui.widgets.ui_elements import Button, Slider
 
 # ============================================================================ #
@@ -120,6 +123,7 @@ ACTION_SCROLL_WIDTH = 215
 # The diplomacy buttons are only 30px high, so their response prediction uses
 # a compact image at the right edge and the smaller shared button font.
 AI_RESPONSE_INDICATOR_SIZE = 20
+AI_RESPONSE_TOOLTIP_WIDTH = 360
 
 PROVINCE_BTN_X = 280
 BTN_ORDERS_Y = 603
@@ -513,6 +517,7 @@ def _add_country_action_button(map_screen, attr, x, row, color, label, action, *
     base_y = ACTION_BTN_START_Y + ACTION_BTN_STEP_Y * row
     button = Button(x, base_y, "diplomatic", color, label, action, **appearance)
     button.country_action_base_y = base_y
+    button.right_image_tooltip = ""
     setattr(map_screen, attr, button)
     map_screen.country_action_buttons.append(button)
 
@@ -759,8 +764,8 @@ def layout_country_action_buttons(map_screen):
         button.click_guard = lambda r=rect: r.collidepoint(pygame.mouse.get_pos())
 
 
-def bilateral_response_indicator(map_screen, target, action):
-    """Return the response icon an outgoing bilateral proposal should show.
+def bilateral_response_forecast(map_screen, target, action):
+    """Return the response icon and reason for an outgoing bilateral proposal.
 
     This is deliberately a view of ``evaluate_verdict`` rather than a second
     set of AI rules. Leadership restrictions produce NO before prediction.
@@ -769,12 +774,13 @@ def bilateral_response_indicator(map_screen, target, action):
     including in multiplayer and hotseat.
     """
     if target not in map_screen.world.nation_data:
-        return None
-    if not availability(map_screen, map_screen.session.player_country, target, action).allowed:
-        return "NO"
+        return None, ""
+    result = availability(map_screen, map_screen.session.player_country, target, action)
+    if not result.allowed:
+        return "NO", result.reason
     human_players = set(map_screen.session.active_players or ())
     if target in human_players:
-        return "MAYBE"
+        return "MAYBE", ""
 
     scenario_settings = map_screen.world.scenario_settings
     scripted_events_enabled = queries.get_scenario_flag(
@@ -797,25 +803,27 @@ def bilateral_response_indicator(map_screen, target, action):
 
         cache_key = (target, map_screen.session.player_country, action)
         if cache_key not in cache["responses"]:
-
-            cache["responses"][cache_key] = scripted_event_response_preview(
+            cache["responses"][cache_key] = scripted_event_response_forecast(
                 map_screen, target, map_screen.session.player_country, action)
         scripted_response = cache["responses"][cache_key]
-        if scripted_response is not None:
+        if scripted_response[0] is not None:
             return scripted_response
-
 
     verdict = evaluate_verdict(map_screen.world.nation_data, map_screen.world.map_data,
                                target, map_screen.session.player_country, action,
                                scenario_settings=scenario_settings)
-    return "YES" if verdict.accepted else "NO"
+    return ("YES" if verdict.accepted else "NO"), verdict.reason
 
 
-def cached_bilateral_response_indicator(map_screen, target, action):
+def bilateral_response_indicator(map_screen, target, action):
+    return bilateral_response_forecast(map_screen, target, action)[0]
+
+
+def cached_bilateral_response_forecast(map_screen, target, action):
     """Reuse proposal availability and forecasts until input or world state changes."""
     revision = map_screen._presentation_cache_revision
     if revision is None or not hasattr(map_screen, "world"):
-        return bilateral_response_indicator(map_screen, target, action)
+        return bilateral_response_forecast(map_screen, target, action)
     world = map_screen.world
     stamp = (revision, world.diplomacy_revision, world.runtime_rules.revision,
              world.time_manager.total_turns, map_screen.session.player_country, tuple(map_screen.session.active_players))
@@ -825,20 +833,40 @@ def cached_bilateral_response_indicator(map_screen, target, action):
         map_screen._bilateral_response_indicator_cache = cache
     key = (target, action)
     if key not in cache[1]:
-        cache[1][key] = bilateral_response_indicator(map_screen, target, action)
+        cache[1][key] = bilateral_response_forecast(map_screen, target, action)
     return cache[1][key]
+
+
+def cached_bilateral_response_indicator(map_screen, target, action):
+    return cached_bilateral_response_forecast(map_screen, target, action)[0]
 
 
 def set_bilateral_response_indicator(map_screen, button, target, action,
                                     applicable=True):
-    """Attach or remove one outgoing-proposal response image from a button."""
-    button.right_image = None
-    if not applicable:
+    """Set the response image and its reason together."""
+    response, reason = cached_bilateral_response_forecast(map_screen, target, action) if applicable else (None, "")
+    button.right_image = map_screen.ai_response_images.get(response)
+    button.right_image_tooltip = reason
+
+
+@lru_cache(maxsize=32)
+def _render_response_tooltip(font, reason):
+    return tuple(font.render(line, True, (255, 255, 255))
+                 for line in wrap_text(reason, font, AI_RESPONSE_TOOLTIP_WIDTH))
+
+
+def draw_bilateral_response_tooltip(map_screen, surface):
+    position = pygame.mouse.get_pos()
+    pane = map_screen.scroll_state("country_actions").content_rect
+    if pane is None or not pane.collidepoint(position):
         return
-    response = cached_bilateral_response_indicator(map_screen, target, action)
-    if response:
-        button.right_image = map_screen.ai_response_images.get(
-            response)
+    for button in map_screen.country_action_buttons:
+        if button.visible and button.right_image_tooltip:
+            image_rect = button.right_image_rect()
+            if image_rect is not None and image_rect.collidepoint(position):
+                lines = _render_response_tooltip(map_screen.small_font, button.right_image_tooltip)
+                tooltip.draw_text_tooltip(surface, lines, position)
+                return
 
 
 def set_btn(btn, visible, enabled, text, color="green"):
@@ -1400,6 +1428,7 @@ def _update_player_province_buttons(map_screen, owner):
         if is_tactical:
             # Disable all foreign interactions
             for button in _foreign_action_buttons(map_screen):
+                set_bilateral_response_indicator(map_screen, button, owner, None, applicable=False)
                 set_btn(button, True, False, "Tactical: Disabled", "grey")
             return
         _update_foreign_country_buttons(map_screen, owner)

@@ -523,16 +523,24 @@ def _scripted_event_response(actions, sender_nation, request_action):
 
 def scripted_event_response_preview(context, nation, sender, action):
     """Predict a scripted response without mutating state or consuming RNG."""
+    response, _reason = scripted_event_response_forecast(context, nation, sender, action)
+    return response
+
+
+def scripted_event_response_forecast(context, nation, sender, action):
+    """Return the scripted response and the rule that determined it."""
+    responses = ai_prompts.AI_FALLBACK_RESPONSES
     if (action == "TRADE" and nation not in session_for(context).active_players
             and queries.are_at_war(nation, sender, world_for(context).nation_data)):
-        return "NO"
+        return "NO", responses["TRADE_AT_WAR"]
     response = process_scripted_events(context, preview_request=(nation, sender, action))
     # An accepting event cannot break a global rule that binds scripted events.
-    choice = global_rules.Choice(global_rules.is_ai_controlled(context, nation), accepting=True, scripted=True)
-    if response in ("YES", "MAYBE") and global_rules.forbidden_reason(context, sender, nation, action,
-                                                                      choices=(choice,)):
-        return "NO"
-    return response
+    if response in ("YES", "MAYBE"):
+        choice = global_rules.Choice(global_rules.is_ai_controlled(context, nation), accepting=True, scripted=True)
+        reason = global_rules.forbidden_reason(context, sender, nation, action, choices=(choice,))
+        if reason:
+            return "NO", reason
+    return response, responses["SCRIPTED_RESPONSE_REASON"] if response in ("YES", "NO") else ""
 
 
 def _event_can_fire(event, index, fired_events, nation, human_players):

@@ -105,15 +105,17 @@ class RuntimeOwnerTests(unittest.TestCase):
             self.assertEqual(buildable_units(research, queries.get_unit_library(first)), ["Fixture"])
             self.assertEqual(buildable_units(research, queries.get_unit_library(second)), [])
     def test_planning_frames_reuse_forecasts_until_state_changes(self):
-        from screens.game.map_buttons import cached_bilateral_response_indicator
+        from screens.game.map_buttons import cached_bilateral_response_forecast, cached_bilateral_response_indicator
         context = game()
         context._presentation_cache_revision = 0
-        with patch("screens.game.map_buttons.bilateral_response_indicator", return_value="YES") as forecast:
+        result = ("YES", "Fixture acceptance reason")
+        with patch("screens.game.map_buttons.bilateral_response_forecast", return_value=result) as forecast:
             for _ in range(3):
-                self.assertEqual(cached_bilateral_response_indicator(context, "B", "TRADE"), "YES")
+                self.assertEqual(cached_bilateral_response_forecast(context, "B", "TRADE"), result)
+                self.assertEqual(cached_bilateral_response_indicator(context, "B", "TRADE"), result[0])
             self.assertEqual(forecast.call_count, 1)
             queries.set_country_faction(context.world.nation_data, "A", "Pact")
-            cached_bilateral_response_indicator(context, "B", "TRADE")
+            cached_bilateral_response_forecast(context, "B", "TRADE")
             self.assertEqual(forecast.call_count, 2)
 
     def test_world_libraries_indexes_and_draft_copies_are_independent(self):

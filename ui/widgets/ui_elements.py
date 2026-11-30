@@ -469,6 +469,10 @@ class Button:
         surface.blit(text_surf, text_rect)
         return text_rect
 
+    def right_image_rect(self):
+        if self.right_image is not None:
+            return self.right_image.get_rect(midright=(self.rect.right - 5, self.rect.centery))
+
     def draw(self, surface):
         if not self.visible: return
 
@@ -487,11 +491,7 @@ class Button:
         # Some compact action buttons pair their label with a small status
         # image at the far edge. Keep this separate from ``image``: that one
         # is the button's primary icon and participates in its own layouts.
-        right_image = self.right_image
-        right_image_rect = None
-        if right_image:
-            right_image_rect = right_image.get_rect(
-                midright=(self.rect.right - 5, self.rect.centery))
+        right_image_rect = self.right_image_rect()
 
         if self.image:
             if not labelled:
@@ -530,7 +530,7 @@ class Button:
                 self.draw_label(surface, self.text, fit_width, center=self.rect.center)
 
         if right_image_rect:
-            surface.blit(right_image, right_image_rect)
+            surface.blit(self.right_image, right_image_rect)
 
         badge_text = self.notification_text
         if not badge_text and self.notification_count > 0:
