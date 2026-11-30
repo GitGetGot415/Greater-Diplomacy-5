@@ -98,7 +98,9 @@ class Editor_Metadata_Screen(EditorFormScreen):
         # The web build cannot write a game folder for players to run.
         export_button.apply_state(enabled=not IS_WEB, color="blue")
 
-        self.elements.append(export_button)
+        # disabled for now
+
+        # self.elements.append(export_button)
 
     def open_interesting_countries(self):
         if queries.can_bulk_edit_map(self.map_screen):
