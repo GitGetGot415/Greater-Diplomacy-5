@@ -180,9 +180,11 @@ class FocusTreeEditorScreen(FocusTreeScreen):
         self._store(tree, node_id)
 
     def edit_text(self, node_id, field, label):
-        dialogs.ask_string(label, label, lambda value: self._update_field(node_id, field, value),
-                           initial=self.tree[node_id].get(field, ""), allow_empty=field != "name",
-                           max_length=80 if field == "name" else 500)
+        prompt = dialogs.ask_multiline_string if field == "description" else dialogs.ask_string
+        message = self.tree[node_id]["name"] if field == "description" else label
+        prompt(label, message, lambda value: self._update_field(node_id, field, value),
+               initial=self.tree[node_id].get(field, ""), allow_empty=field != "name",
+               max_length=80 if field == "name" else 500)
 
     def edit_number(self, node_id, field, label, minimum=None):
         dialogs.ask_integer(label, label, lambda value: self._update_field(node_id, field, value),

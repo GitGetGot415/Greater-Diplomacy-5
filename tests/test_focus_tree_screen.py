@@ -343,6 +343,34 @@ class FocusTreeScreenTests(unittest.TestCase):
             number.call_args.args[2](20)
         self.assertEqual(game.world.default_focus_tree["survey"]["rewards"], {"materials": 20, "fuel": 15})
 
+    def test_focus_editor_uses_multiline_box_for_description_and_single_line_for_name(self):
+        game = map_double(feedback_text="")
+        game.session.mode = MAP_EDITOR
+        focus_trees.store_tree(game.world, None, TREE)
+        editor = FocusTreeEditorScreen()
+        editor.on_enter(SimpleNamespace(states={"MAP": game}), None)
+
+        with patch.object(modal_stack, "_stack", []):
+            desc_button = next(element for element in editor.elements if getattr(element, "text", None) == "Description")
+            desc_button.callback()
+            wrapper = modal_stack.active()
+            modal = wrapper.screen
+            self.assertTrue(modal.field.wrap)
+            self.assertEqual(modal.lines, ["Industrial Survey"])
+            modal.draw(self.surface)
+            modal.handle_events([
+                *(pygame.event.Event(pygame.KEYDOWN, key=ord(ch), unicode=ch, mod=0, scancode=0)
+                  for ch in "Detailed focus description."),
+                pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN, unicode="", mod=0, scancode=0),
+            ])
+            wrapper.update()
+            self.assertTrue(modal_stack.is_empty())
+            self.assertEqual(game.world.default_focus_tree["survey"]["description"], "Detailed focus description.")
+
+            editor.edit_text("survey", "name", "Name")
+            name_wrapper = modal_stack.active()
+            self.assertFalse(hasattr(name_wrapper.screen, "field"))
+
     def test_realtime_host_switch_updates_the_saved_world_and_lobby_rules(self):
         game = BackendState()
         config = RealtimeConfig("test", {"use_focus_trees": False}, max_players=2)
