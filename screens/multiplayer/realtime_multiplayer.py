@@ -11,6 +11,7 @@ import pygame
 
 import data.constants as c
 from data import queries
+from data.io import starting_defaults
 from map_logic import focus_trees
 from ui.dialogs import pickers
 from data.multiplayer.realtime.session import (
@@ -321,12 +322,13 @@ class Realtime_Host_Setup(_RealtimeScreen):
             self.local_address = default_advertised_address()
             if self._address_is_detected:
                 self.address = self.local_address
-            server_map = load_backend_state(self.scenario_path, is_scenario=True,
-                                            scenario_settings=copy.deepcopy(self.settings))
+            settings = copy.deepcopy(self.settings)
+            settings.update(starting_defaults.get_starting_default("game_setup"))
+            server_map = load_backend_state(self.scenario_path, is_scenario=True, scenario_settings=settings)
             countries = queries.get_active_playable_nations(server_map.world.map_data, server_map.world.nation_data)
             if self.capacity is None:
                 self.capacity = min(MAX_PLAYER_CAPACITY, len(countries))
-            config = RealtimeConfig(self.scenario_path, copy.deepcopy(self.settings), self.capacity,
+            config = RealtimeConfig(self.scenario_path, settings, self.capacity,
                                     self.max_turns, self.turn_minutes, self.address, self.port)
             session = RealtimeSession(config, countries, self.host_name,
                                       MapRealtimeDriver(server_map), self.password)

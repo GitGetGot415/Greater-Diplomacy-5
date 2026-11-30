@@ -82,6 +82,13 @@ def convert_historical_leader_images(timeline):
                 convert_appearance_images(entry)
 
 
+def remove_legacy_game_setup_preferences(settings):
+    """Discard installation preferences for rules chosen per game."""
+    if isinstance(settings, dict):
+        settings.pop("use_scripted_events", None)
+        settings.pop("use_focus_trees", None)
+
+
 def convert_scenario_settings(settings):
     """Keep the player's values in older scenario settings, which have no Use Defaults settings.
 

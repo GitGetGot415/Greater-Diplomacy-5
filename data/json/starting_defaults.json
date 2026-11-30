@@ -3,8 +3,6 @@
         "fog_of_war": true,
         "casus_belli_required": true,
         "days_per_turn": "Default",
-        "use_scripted_events": true,
-        "use_focus_trees": true,
         "ai_disabled": false,
         "force_time_appropriate_research": false,
         "unit_turn_overrides": {},
@@ -142,6 +140,10 @@
         "gradient_stepped": false,
         "gradient_bands": 10,
         "gradient_dithering": false
+    },
+    "game_setup": {
+        "use_scripted_events": true,
+        "use_focus_trees": true
     },
     "random_setup": {
         "custom_battle_terrain": "plains",

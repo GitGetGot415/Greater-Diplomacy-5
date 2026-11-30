@@ -6,7 +6,7 @@ import json
 import os
 import copy
 from map_logic.system32.time_handler import TimeHandler
-from data.io import country_io
+from data.io import country_io, starting_defaults
 import data.constants as c
 from data import migrations, queries
 # Preserve older imports without duplicate conversion rules.
@@ -233,9 +233,11 @@ def _store_scenario_settings(context, scenario_settings):
         "fog_of_war_strength": c.DEFAULT_FOG_OF_WAR_STRENGTH,
         "casus_belli_required": c.DEFAULT_CASUS_BELLI,
         "truce_turns": c.DEFAULT_TRUCE_TURNS,
-        "use_focus_trees": c.DEFAULT_USE_FOCUS_TREES,
         "force_time_appropriate_research": c.DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH,
     })
+    if session_for(context).selection_mode:
+        for key, default in starting_defaults.get_starting_default("game_setup").items():
+            world_state.scenario_settings.setdefault(key, default)
 
 
 def _load_procedural_world(context, load_presentation):
@@ -343,8 +345,6 @@ def _apply_saved_scenario_settings(context, save_meta):
             # Inject built-in scenario constants that shouldn't be wiped by the user's UI settings
             if "base_days_per_turn" in save_meta["scenario_settings"]:
                 world_state.scenario_settings["base_days_per_turn"] = save_meta["scenario_settings"]["base_days_per_turn"]
-            if "use_scripted_events" in save_meta["scenario_settings"]:
-                world_state.scenario_settings["use_scripted_events"] = save_meta["scenario_settings"]["use_scripted_events"]
             if "force_time_appropriate_research" in save_meta["scenario_settings"]:
                 world_state.scenario_settings["force_time_appropriate_research"] = save_meta["scenario_settings"]["force_time_appropriate_research"]
     elif save_meta and not session_state.selection_mode:

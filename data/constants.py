@@ -216,8 +216,8 @@ DEFAULT_CASUS_BELLI = get_starting_value("scenario_settings.json", "casus_belli_
 DEFAULT_SURPRISE_ATTACK = get_starting_value("scenario_settings.json", "surprise_attack")
 
 # --- SCRIPTED EVENTS & AI ---
-DEFAULT_USE_SCRIPTED_EVENTS = get_starting_value("scenario_settings.json", "use_scripted_events")
-DEFAULT_USE_FOCUS_TREES = get_starting_value("scenario_settings.json", "use_focus_trees")
+DEFAULT_USE_SCRIPTED_EVENTS = get_starting_value("game_setup", "use_scripted_events")
+DEFAULT_USE_FOCUS_TREES = get_starting_value("game_setup", "use_focus_trees")
 DEFAULT_AI_DISABLED = get_starting_value("scenario_settings.json", "ai_disabled")
 
 # --- RESEARCH ---

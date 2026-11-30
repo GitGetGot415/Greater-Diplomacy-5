@@ -166,7 +166,7 @@ class Scenario_Settings(Screen):
     def default_settings(self):
         """Return starting values for this screen. Keep separate editor settings."""
         keys = [key for key, _default, _label, _tip in TOGGLE_ROWS] + [
-            "fog_of_war_strength", "use_scripted_events", "use_focus_trees", "days_per_turn",
+            "fog_of_war_strength", "days_per_turn",
             "truce_turns", "ai_disabled", "turns_to_wait_before_war",
             "ai_war_declaration_chance", "damage_at_zero_health",
             "defense_at_zero_health", "force_time_appropriate_research",

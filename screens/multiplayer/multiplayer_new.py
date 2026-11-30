@@ -111,7 +111,7 @@ class Multiplayer_New(MenuListScreen):
                         dialogs.ask_yes_no("Focus Trees", "Enable focus trees for this tournament?", export,
                                            yes_label="Enable", no_label="Disable", back_label="Cancel")
                     else:
-                        export(False)
+                        export(focus_trees.enabled(temp_map.world))
 
                 path = os.path.join(directory, scenario_name)
                 total = Map.loading_step_count(load_path=path)

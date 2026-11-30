@@ -62,7 +62,8 @@ from data.migrations.units import (
 )
 # Queries import these rules. tournament.py below imports queries, so export the rules first.
 from data.migrations.conversions import (convert_focus_trees, convert_historical_leader_images,
-                                         convert_scenario_interesting_countries, convert_scenario_settings)
+                                         convert_scenario_interesting_countries, convert_scenario_settings,
+                                         remove_legacy_game_setup_preferences)
 from data.migrations.repairs import (
     clamp_building_level,
     clamp_building_queue,

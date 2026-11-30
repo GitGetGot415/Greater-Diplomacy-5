@@ -8,7 +8,8 @@ import os
 import pygame
 from data.state_access import world_for
 from data.world_nations import WorldNations
-from data.migrations import convert_historical_leader_images, convert_scenario_settings, normalize_cached_json_names
+from data.migrations import (convert_historical_leader_images, convert_scenario_settings,
+                             normalize_cached_json_names, remove_legacy_game_setup_preferences)
 from data.runtime_rules import ActiveLibrary, for_world
 from data.io import settings_schema, starting_defaults
 from data import queries
@@ -195,12 +196,14 @@ def scenario_has_construction_customizations(settings):
 
 def save_scenario_settings(data):
     cache_obj = queries._JSON_CACHE["scenario_settings"]
-    
-    # 1. Keep full data in memory cache so 'Data Refresh' doesn't wipe custom turn rates
-    cache_obj["data"] = data 
-    
-    # 2. Strip scenario-specific variables before writing to the global file
-    safe_data = data.copy()
+
+    preferences = data.copy()
+    remove_legacy_game_setup_preferences(preferences)
+    # Keep references to the current preferences and keep custom turn rates in memory.
+    cache_obj["data"] = data if preferences == data else preferences
+
+    # Strip map-owned values before writing the local preferences.
+    safe_data = preferences.copy()
     safe_data.pop("base_days_per_turn", None)
     safe_data.pop(MAP_DEFAULTS_KEY, None)
     
@@ -247,6 +250,7 @@ def _load_cached_json(cache_key, *, reload=False):
         if cache_key == "scenario_settings":
             # The player's file can predate the Use Defaults settings, as saves can.
             convert_scenario_settings(cache_obj["data"])
+            remove_legacy_game_setup_preferences(cache_obj["data"])
         elif cache_key == "historical_leaders":
             # Older Historical Leaders Editor files hold raw-pixel flags and portraits.
             convert_historical_leader_images(cache_obj["data"])

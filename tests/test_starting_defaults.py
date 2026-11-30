@@ -12,6 +12,8 @@ from unittest import mock
 
 from data import queries
 from data.io import keybind_io, settings_schema, starting_defaults
+from data.map import load_map
+from data.state_access import BackendState
 from screens.setup.scenario_settings import Scenario_Settings
 
 
@@ -79,7 +81,7 @@ class StartingDefaultsTests(unittest.TestCase):
 
     def test_scenario_reset_uses_starting_values_and_keeps_editor_values(self):
         screen = object.__new__(Scenario_Settings)
-        screen.settings = {"fog_of_war": True, "use_focus_trees": False, "unit_turn_overrides": {"Fixture": 3}}
+        screen.settings = {"fog_of_war": True, "unit_turn_overrides": {"Fixture": 3}}
         screen._save_settings = mock.Mock()
         screen.refresh_ui = mock.Mock()
         defaults = queries.get_default_scenario_settings()
@@ -87,9 +89,51 @@ class StartingDefaultsTests(unittest.TestCase):
         with mock.patch.object(queries, "get_default_scenario_settings", return_value=defaults):
             screen.reset_defaults()
         self.assertFalse(screen.settings["fog_of_war"])
-        self.assertTrue(screen.settings["use_focus_trees"])
+        self.assertNotIn("use_focus_trees", screen.settings)
+        self.assertNotIn("use_scripted_events", screen.settings)
         self.assertEqual(screen.settings["unit_turn_overrides"], {"Fixture": 3})
         screen._save_settings.assert_called_once_with()
+
+    def test_local_scenario_preferences_cannot_store_per_game_rules(self):
+        legacy = {"use_focus_trees": False, "use_scripted_events": False, "fog_of_war": False}
+        preferences = {"fog_of_war": False}
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary, "scenario_settings.json")
+            path.write_text(json.dumps(legacy), encoding="utf-8")
+            entry = dict(queries._JSON_CACHE["scenario_settings"], path=str(path), data=None)
+            with mock.patch.dict(queries._JSON_CACHE, {"scenario_settings": entry}):
+                self.assertEqual(queries.get_scenario_settings(), preferences)
+                queries.save_scenario_settings(legacy)
+                self.assertEqual(queries.get_scenario_settings(), preferences)
+                self.assertEqual(json.loads(path.read_text(encoding="utf-8")), preferences)
+                self.assertIs(legacy["use_focus_trees"], False)
+                self.assertIs(legacy["use_scripted_events"], False)
+
+    def test_new_scenarios_start_with_both_rules_on_and_saved_games_keep_their_choices(self):
+        context = BackendState()
+        meta = {"scenario_settings": {"use_focus_trees": False, "use_scripted_events": False}}
+        for new_game in (True, False):
+            with self.subTest(new_game=new_game):
+                context.session.selection_mode = new_game
+                load_map._store_scenario_settings(context, {"fog_of_war": False})
+                load_map._apply_saved_scenario_settings(context, copy.deepcopy(meta))
+                self.assertIs(context.world.scenario_settings["use_focus_trees"], new_game)
+                self.assertIs(context.world.scenario_settings["use_scripted_events"], new_game)
+
+    def test_new_realtime_lobby_does_not_inherit_the_previous_lobbys_game_rules(self):
+        from screens.multiplayer import realtime_multiplayer
+
+        host = object.__new__(realtime_multiplayer.Realtime_Host_Setup)
+        host._address_is_detected = False
+        host.scenario_path = "fixture"
+        host.settings = {"use_focus_trees": False, "use_scripted_events": False, "fog_of_war": False}
+        with mock.patch.object(realtime_multiplayer, "IS_WEB", False), \
+                mock.patch.object(realtime_multiplayer, "default_advertised_address", return_value="127.0.0.1"), \
+                mock.patch.object(realtime_multiplayer, "load_backend_state", side_effect=OSError("Stop after map setup")) as load, \
+                mock.patch.object(realtime_multiplayer.dialogs, "show_error"):
+            host.open_lobby()
+        load.assert_called_once_with("fixture", is_scenario=True, scenario_settings={
+            "use_focus_trees": True, "use_scripted_events": True, "fog_of_war": False})
 
     def test_schema_defaults_and_partial_legacy_settings_read_distribution_values(self):
         config = self.defaults["settings_config.json"]
