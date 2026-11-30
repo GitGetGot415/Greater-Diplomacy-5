@@ -82,23 +82,43 @@ class FocusTreeScreenTests(unittest.TestCase):
             self.controller.flip_state()
             self.assertIs(self.controller.active_state, game)
 
-    def test_spectator_picks_another_country_and_cannot_select_a_focus(self):
+    def test_spectator_views_a_country_and_goes_back_to_the_focus_tree_picker(self):
         game = self.game
         country = game.session.player_country
         with patch.object(game.world, "default_focus_tree", TREE), patch.object(game.session, "player_country", "Spectator"), \
                 patch.dict(game.world.scenario_settings, use_focus_trees=True), \
-                patch("screens.game.focus_tree.pickers.open_listbox_selector") as pick:
+                patch.object(modal_stack, "_stack", []):
             self.controller.active_state = game
             game.btn_gp_focus.callback()
-            entries, open_country = pick.call_args.args[3:5]
-            self.assertIn(country, {key for _label, key in entries})
-            open_country(country)
-            self.controller.flip_state()
-            screen = self.controller.active_state
+            picker = modal_stack.active()
+            item = next(item for item in picker.screen.items if item[1] == country)
+            picker.screen.search_text = item[0]
+            picker.screen.refresh_ui()
+            picker.screen.select(item)
+
+            board = modal_stack.active()
+            screen = board.screen
             self.assertEqual(screen.country_id, country)
             self.assertFalse(screen.can_select())
             screen.change_focus()
             self.assertEqual(focus_trees.progress_for(game.world, country), {})
+
+            back = next(button for button in screen.elements if button.callback == screen.exit_screen)
+            back.callback()
+            board.update()
+            self.assertIs(modal_stack.active(), picker)
+            self.assertEqual(picker.screen.search_text, item[0])
+
+            picker.screen.select(item)
+            board = modal_stack.active()
+            board.screen.handle_back_key()
+            board.update()
+            self.assertIs(modal_stack.active(), picker)
+            picker.screen.exit_screen()
+            picker.update()
+            self.assertTrue(modal_stack.is_empty())
+            self.assertIs(self.controller.active_state, game)
+            self.assertFalse(game.done)
 
     def test_map_editor_can_author_the_default_and_copy_it_to_a_country(self):
         game = self.game

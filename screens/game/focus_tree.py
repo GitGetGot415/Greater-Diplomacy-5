@@ -6,6 +6,7 @@ import data.constants as c
 from data import queries
 from map_logic import focus_rules, focus_trees
 from ui.dialogs import pickers
+from ui.navigation import screen_runner
 from ui.navigation.screen import Screen
 from ui.rendering.font_manager import fonts
 from ui.widgets import ui_elements
@@ -88,8 +89,14 @@ def open_focus_tree(map_screen):
         items = queries.country_picker_items(sorted(country_ids), map_screen.world.nation_data)
         items = [item for item in items if focus_trees.tree_for(map_screen.world, item[1])]
         if items:
+            def view_country(country_id):
+                screen = FocusTreeScreen()
+                screen.back_state = None
+                screen.open_board(map_screen, country_id)
+                screen_runner._run_pygame_sub_screen(map_screen, screen)
+
             pickers.open_listbox_selector(map_screen, "Focus Trees", "Select Country", items,
-                                          lambda country: _open_country_tree(map_screen, country))
+                                          view_country, close_on_select=False)
     else:
         _open_country_tree(map_screen, map_screen.session.player_country)
 
