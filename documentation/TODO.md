@@ -33,6 +33,14 @@
 - El salvador and Belize having one extra tile 
 - Also some of africa border look pretty weird (specifically the area around burkina faso looks kinda of weird)
 
+## Zombie mode?
+- World War Z
+- Zombie gamemode/Unique Tag
+- Each unit that you loose become one of there's
+- There weaker then militias
+- however each province they take, they're able to spawn a bunch of units
+- (Like if a province has 283 manpower, they could be able to spawn 28 zombies. If a province has 1354 manpower, then it will spawn 135 zombies)
+- `(now obviously the above is blatantly overpowered buuut i get what she's going for)`
 ## Check First
 
 - check why refreshing country data can show countries that don't exist anymore
