@@ -331,6 +331,23 @@ class DeclareIndependenceFieldTests(SharedUiTestCase):
 
 
 class EditorWindowTests(SharedUiTestCase):
+    def test_invalid_starting_economy_keeps_all_values_in_the_draft(self):
+        from screens.editors.date_economy_screens import Starting_Economy_Edit_Screen
+
+        country = {"materials": 3, "fuel": 7}
+        screen = Starting_Economy_Edit_Screen(mock_map(player_country="Editor", nation_data={"Alpha": country}), "Alpha")
+        screen.fields["materials"].text = "12"
+        screen.fields["fuel"].text = ""
+        with mock.patch("ui.dialogs.show_error") as error:
+            screen.action_button.callback()
+        error.assert_called_once()
+        self.assertEqual(country, {"materials": 3, "fuel": 7})
+        self.assertFalse(screen.done)
+        screen.fields["fuel"].text = "8"
+        screen.action_button.callback()
+        self.assertEqual((country["materials"], country["fuel"]), (12, 8))
+        self.assertTrue(screen.done)
+
     def test_date_form_writes_its_fields(self):
         from screens.editors.date_economy_screens import Editor_Date_Screen
 

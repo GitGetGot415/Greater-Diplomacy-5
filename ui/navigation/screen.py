@@ -166,6 +166,7 @@ class Screen(ScrollPaneOwner):
     map_screen = None
     # Where exit_screen() sends the state machine. None just closes the screen.
     back_state = None
+    discard_draft_message = "Discard unsaved changes?"
     # Truthy while a field must receive every key, BACK and FULLSCREEN included.
     # A screen sets it or overrides it with a property.
     listening_for = None
@@ -280,6 +281,20 @@ class Screen(ScrollPaneOwner):
 
     def exit_screen(self):
         """Closes this screen, handing off to back_state when one is declared."""
+        if self.has_unsaved_changes():
+            # Dialogs use Screen through the modal runner.
+            from ui import dialogs
+            dialogs.ask_yes_no("Unsaved Changes", self.discard_draft_message,
+                               lambda confirmed: self.finish_exit() if confirmed else None,
+                               yes_label="Discard", no_label="Cancel")
+        else:
+            self.finish_exit()
+
+    def has_unsaved_changes(self):
+        return False
+
+    def finish_exit(self):
+        """Close after saving or after the player confirms discard."""
         if self.back_state:
             self.next_state = self.back_state
         self.done = True
@@ -1017,6 +1032,7 @@ class EditorFormScreen(EditorOverlayScreen):
     FIELD_GAP = 70
     ACTION_LABEL = "Apply"
     ACTION_COLOR = "green"
+    initial_fields = None
 
     @property
     def listening_for(self):
@@ -1025,7 +1041,24 @@ class EditorFormScreen(EditorOverlayScreen):
     def apply(self):
         raise NotImplementedError
 
+    def field_values(self):
+        return {key: field.text for key, field in self.fields.items()}
+
+    def has_unsaved_changes(self):
+        return self.field_values() != self.initial_fields
+
+    def handle_back_key(self):
+        if not self.listening_for:
+            super().handle_back_key()
+            return
+        for field in self.fields.values():
+            if field.active:
+                field.active = False
+                field.cancel_pointer_input()
+
     def refresh_ui(self):
+        if self.initial_fields is None:
+            self.initial_fields = self.field_values()
         p = self.panel_rect
         for row, field in enumerate(self.fields.values()):
             field.rect.topleft = (p.centerx + self.FIELD_CENTER_OFFSET, p.y + self.FIELD_TOP + row * self.FIELD_GAP)

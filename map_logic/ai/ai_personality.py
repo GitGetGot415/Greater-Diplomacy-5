@@ -65,7 +65,7 @@ def procedural(nation_name, scenario_seed):
     return {trait: _trait_from(digest[i * 4:(i + 1) * 4]) for i, trait in enumerate(TRAITS)}
 
 
-def scenario_seed(scenario_settings):
+def scenario_seed(scenario_settings, *, persist=True):
     """The seed personalities are derived from, created and stored on first use.
 
     Stored rather than derived fresh each time so that editing a scenario later
@@ -77,11 +77,12 @@ def scenario_seed(scenario_settings):
     seed = scenario_settings.get("ai_personality_seed")
     if not seed:
         seed = c.DEFAULT_AI_PERSONALITY_SEED
-        scenario_settings["ai_personality_seed"] = seed
+        if persist:
+            scenario_settings["ai_personality_seed"] = seed
     return seed
 
 
-def get(nation_data, nation_name, scenario_settings=None):
+def get(nation_data, nation_name, scenario_settings=None, *, persist=True):
     """This nation's traits, seeded and stored on first ask.
 
     Resolution order, highest first:
@@ -95,12 +96,20 @@ def get(nation_data, nation_name, scenario_settings=None):
     Persisting on first access means an old save with no personalities gets them
     once, deterministically, and identically on every later load.
     """
-    block = nation_data.setdefault(nation_name, {})
+    block = nation_data.get(nation_name, {})
     existing = block.get("personality")
     if isinstance(existing, dict) and existing.get("_source") in AUTHORED_SOURCES:
         return existing
 
-    seed = scenario_seed(scenario_settings)
+    traits = generated_traits(nation_name, scenario_settings, persist_seed=persist)
+    if persist:
+        nation_data.setdefault(nation_name, {})["personality"] = traits
+    return traits
+
+
+def generated_traits(nation_name, scenario_settings=None, *, persist_seed=False):
+    """Generate the default traits and apply any scenario overrides."""
+    seed = scenario_seed(scenario_settings, persist=persist_seed)
     traits = procedural(nation_name, seed)
     source = "procedural"
 
@@ -114,7 +123,6 @@ def get(nation_data, nation_name, scenario_settings=None):
 
     traits["_seed"] = seed
     traits["_source"] = source
-    block["personality"] = traits
     return traits
 
 

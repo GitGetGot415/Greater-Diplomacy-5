@@ -681,6 +681,8 @@ class EditorScreenSmokeTests(unittest.TestCase):
         with mock.patch("ui.dialogs.ask_yes_no", side_effect=lambda _title, _text, cb: cb(True)), \
                 mock.patch("ui.dialogs.show_success"):
             reopened.reset_to_defaults()
+            self.assertTrue(settings.get("conversion_turn_overrides"))
+            reopened.save_all()
         self.assertFalse(settings.get("conversion_turn_overrides"))
         self.assertFalse(queries.scenario_has_construction_customizations(settings))
 
@@ -727,6 +729,8 @@ class EditorScreenSmokeTests(unittest.TestCase):
         with mock.patch("ui.dialogs.ask_yes_no", side_effect=lambda _title, _text, cb: cb(True)), \
                 mock.patch("ui.dialogs.show_success"):
             reopened.reset_to_defaults()
+            self.assertTrue(queries.scenario_has_construction_customizations(settings))
+            reopened.save_all()
         self.assertFalse(queries.scenario_has_construction_customizations(settings))
 
     def test_list_select_screen(self):

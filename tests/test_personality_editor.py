@@ -160,9 +160,11 @@ class LLMBehaviorEditorTests(unittest.TestCase):
         screen = Personality_Edit_Screen(self.map, self.country)
         screen.reset()
         self.assertEqual(screen.behavior_field.text, "Speak in rhyme.")
-        self.assertEqual(country_data[self.country]["personality"]["_source"], "procedural")
+        self.assertEqual(country_data[self.country]["personality"]["_source"], "editor")
+        self.assertTrue(screen.has_unsaved_changes())
         screen.behavior_field.text = "  "
         screen.save()
+        self.assertEqual(country_data[self.country]["personality"]["_source"], "procedural")
         self.assertNotIn(ai_personality.LLM_BEHAVIOR_FIELD, country_data[self.country])
         listing = Personality_List_Screen(self.map)
         self.assertEqual(listing.country_button(self.country, 0, 0).text, self.country)

@@ -45,7 +45,12 @@ class Personality_Edit_Screen(EditorSliderScreen):
     def __init__(self, map_screen, country_id):
         super().__init__(map_screen, pygame.Rect(0, 0, 520, 520))
         self.country_id = country_id
-        self._load_traits()
+        world = map_screen.world
+        traits = ai_personality.get(world.nation_data, country_id, world.scenario_settings, persist=False)
+        self.authored_traits = traits.get("_source") in ai_personality.AUTHORED_SOURCES
+        self.saved_values = {trait: float(traits.get(trait, 0.5)) for trait in ai_personality.TRAITS}
+        self.values = self.saved_values.copy()
+        self.reset_values = None
         self.saved_behavior = ai_personality.llm_behavior(map_screen.world.nation_data, country_id)
         self.behavior_field = TextField(0, 0, self.panel_rect.width - 2 * self.BEHAVIOR_X,
                                         self.BEHAVIOR_HEIGHT, self.saved_behavior,
@@ -55,15 +60,6 @@ class Personality_Edit_Screen(EditorSliderScreen):
     @property
     def listening_for(self):
         return self.behavior_field.active
-
-    def _load_traits(self):
-        # Reading through ai_personality rather than nation_data means a nation
-        # that has never been asked gets its procedural traits seeded here, so
-        # the sliders open where the AI would actually have played it.
-        world = self.map_screen.world
-        traits = ai_personality.get(world.nation_data, self.country_id, world.scenario_settings)
-        self.saved_values = {t: float(traits.get(t, 0.5)) for t in ai_personality.TRAITS}
-        self.values = self.saved_values.copy()
 
     def refresh_ui(self):
         super().refresh_ui()
@@ -101,23 +97,31 @@ class Personality_Edit_Screen(EditorSliderScreen):
         return rows
 
     def reset(self):
-        """Back to the seeded values, and back to being regenerated on load."""
-        nation_data = self.map_screen.world.nation_data
-        block = nation_data.setdefault(self.country_id, {})
-        block.pop("personality", None)
-        self._load_traits()
-        self.map_screen.show_feedback(queries.get_country_display_name(
-            self.country_id, self.map_screen.world.nation_data) + " reset to procedural traits")
+        traits = ai_personality.generated_traits(self.country_id, self.map_screen.world.scenario_settings)
+        self.reset_values = {trait: traits[trait] for trait in ai_personality.TRAITS}
+        self.values = self.reset_values.copy()
         self.refresh_ui()
 
+    def has_unsaved_changes(self):
+        return (self.values != self.saved_values or (self.reset_values is not None and self.authored_traits)
+                or ai_personality.normalize_llm_behavior(self.behavior_field.text) != self.saved_behavior)
+
     def save(self):
-        nation_data = self.map_screen.world.nation_data
+        if not queries.can_bulk_edit_map(self.map_screen):
+            return
+        world = self.map_screen.world
+        nation_data = world.nation_data
         behavior = ai_personality.normalize_llm_behavior(self.behavior_field.text)
         behavior_changed = behavior != self.saved_behavior
-        if behavior_changed and queries.can_bulk_edit_map(self.map_screen):
+        if behavior_changed:
             ai_personality.set_llm_behavior(nation_data, self.country_id, behavior)
-        if self.values != self.saved_values or not behavior_changed:
+        if self.reset_values is not None and self.values == self.reset_values:
+            nation_data.setdefault(self.country_id, {}).pop("personality", None)
+            ai_personality.get(nation_data, self.country_id, world.scenario_settings)
+        elif self.values != self.saved_values or not behavior_changed:
             ai_personality.set_authored(nation_data, self.country_id, self.values)
+        else:
+            ai_personality.get(nation_data, self.country_id, world.scenario_settings)
         self.map_screen.show_feedback("Saved personality for " + queries.get_country_display_name(
             self.country_id, nation_data))
         self.done = True

@@ -45,7 +45,11 @@ class Politics_Edit_Screen(EditorSliderScreen):
         self.country_id = country_id
         self.values = {axis["id"]: politics.axis_value(map_screen.world.nation_data, country_id, axis["id"])
                        for axis in politics.AXES}
+        self.saved_values = self.values.copy()
         self.refresh_ui()
+
+    def has_unsaved_changes(self):
+        return self.values != self.saved_values
 
     @property
     def value(self):

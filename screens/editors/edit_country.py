@@ -476,7 +476,7 @@ class Edit_Country_Screen(Screen):
             self.map_screen.session.pending_subject_appearances[self.editing_country] = queries.country_appearance_draft(p_data)
         
         self.map_screen.show_feedback("Country Data Saved!")
-        self.close_editor()
+        self.finish_exit()
 
     def execute_draw(self, mx, my, is_click):
         """Handles applying the brush or fill onto the proper surface"""
@@ -610,15 +610,3 @@ class Edit_Country_Screen(Screen):
         id_text = f"Country ID: {self.editing_country}"
         id_surf = normal_font.render(id_text, True, c.UI_TEXT_MUTED)
         surface.blit(id_surf, (id_display_x, id_display_y))
-
-    def exit_screen(self):
-        # Backing out with pending edits asks before discarding them.
-        if self.has_unsaved_changes():
-            dialogs.ask_yes_no("Unsaved Changes", "Discard Unsaved Changes?",
-                               lambda confirmed: self.close_editor() if confirmed else None,
-                               yes_label="Discard", no_label="Cancel")
-        else:
-            self.close_editor()
-
-    def close_editor(self):
-        super().exit_screen()
