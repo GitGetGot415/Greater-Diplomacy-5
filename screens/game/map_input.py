@@ -99,7 +99,7 @@ def _select_map_province(map_screen, position, navigate=True):
     if province is None or not _can_inspect_province(map_screen, province):
         return False
     map_screen.selected_province = province
-    sidebar_info.prepare_unit_roster(map_screen, province)
+    sidebar_info.prepare_province_sidebar(map_screen, province)
     ui_info_popup.prepare_relation_indicators(map_screen)
     camera_handler.center_camera_on_province(
         map_screen.camera, province["center"], c.SCREEN_WIDTH, c.SCREEN_HEIGHT,

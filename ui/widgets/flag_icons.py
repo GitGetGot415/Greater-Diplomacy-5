@@ -15,6 +15,8 @@ queries.decode_b64_to_surf caches the full-size decode, but only at c.FLAG_SIZE
 small one directly. This is the layer that turns it into a row icon.
 """
 
+from functools import lru_cache
+
 import pygame
 
 import data.constants as c
@@ -51,9 +53,15 @@ def draw_flag(surface, nation, nation_data, x, y, size=ROW_FLAG_SIZE):
     same line the way draw_icon_row does.
     """
     flag = flag_surface(nation, nation_data, size)
-    surface.blit(flag, (x, y))
-    pygame.draw.rect(surface, (100, 100, 100), (x, y, size[0], size[1]), 1)
+    surface.blit(_framed_flag(flag), (x, y))
     return x + size[0] + 6
+
+
+@lru_cache(maxsize=256)
+def _framed_flag(flag):
+    framed = flag.copy()
+    pygame.draw.rect(framed, (100, 100, 100), framed.get_rect(), 1)
+    return framed
 
 
 def draw_flag_centered(surface, nation, nation_data, x, y, line_h, size=ROW_FLAG_SIZE):

@@ -146,17 +146,18 @@ class Map(StateAccess, Screen):
     _minimap_image_cache = None
     _hover_glow_scale_cache = None
     _badge_state_cache = None
+    _province_sidebar = None
 
     def refresh_ui(self):
         # Screen can refresh during construction before Map has a selection.
         province = getattr(self, "selected_province", None)
         if province is not None:
-            sidebar_info.prepare_unit_roster(self, province)
+            sidebar_info.prepare_province_sidebar(self, province)
             ui_info_popup.prepare_relation_indicators(self)
 
     def on_enter(self, app, previous):
         queries.prepare_presentation_supply(self)
-        ui_info_popup.prepare_relation_indicators(self)
+        self.refresh_ui()
         self._resource_hud_economy_key = None
         self._refresh_resource_hud_economy()
 
@@ -828,6 +829,8 @@ class Map(StateAccess, Screen):
 
         self.selected_province = None
         self.hovered_province = self.hover_glow_surf = self.last_hovered_id = None
+        self._province_sidebar = None
+        self.scroll_state("sidebar").content_rect = None
         self._relation_indicator_cache = None
         self.hovered_unit_stack = None
         # Back keys run before queued mouse events. Cancel presses and hide
@@ -918,11 +921,11 @@ class Map(StateAccess, Screen):
         self._combat_unit_view_cache = None
         self._unit_render_index_cache = None
         self._unit_roster_cache = {}
+        self._province_sidebar = None
         army_panel.prepare(self)
         unit_events.refresh_presentation(self)
         queries.prepare_presentation_supply(self)
-        # The inspector projects aircraft caught in ground combat as casualties.
-        # Build its roster at this boundary, never during the frame draw.
+        # Refresh the inspector with the new turn and fog state.
         if self.selected_province is not None:
             self.refresh_ui()
         map_renderer.clear_viewport_scale_cache(self)

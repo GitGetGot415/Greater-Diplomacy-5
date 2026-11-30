@@ -18,6 +18,7 @@ from tests import app_harness
 from screens.game import map_input
 from ui.information import ui_info_popup
 from ui.navigation import modal_stack
+from ui.panels import sidebar_info
 from tests.stub_map_screen import map_double
 def wheel(y, pos):
     pygame.mouse.get_pos = lambda: pos
@@ -56,6 +57,23 @@ class MapPanelScrollTests(unittest.TestCase):
         self.map.session.selection_mode = True
         self.assertFalse(map_input._panels_are_live(self.map))
         self.map.session.selection_mode = False
+
+    def test_sidebar_reuses_prepared_rows_until_visibility_changes(self):
+        province = self.map.selected_province
+        with (app_harness.patch_map(self.map, visible_provinces={province["id"]}),
+              mock.patch.object(sidebar_info, "draw_unit_roster", wraps=sidebar_info.draw_unit_roster) as roster):
+            self.map.refresh_ui()
+            self.assertTrue(roster.call_args.args[4])
+            sidebar_info.draw_sidebar_info(self.map, self.surface)
+            sidebar_info.draw_owner_portrait(self.map, self.surface)
+            sidebar_info.draw_sidebar_info(self.map, self.surface)
+            roster.assert_called_once()
+
+            self.map.visible_provinces = set()
+            self.map.refresh_ui()
+            self.assertFalse(roster.call_args.args[4])
+            sidebar_info.draw_sidebar_info(self.map, self.surface)
+            self.assertEqual(roster.call_count, 2)
 
     def test_wheel_over_a_panel_scrolls_it_and_not_the_others(self):
         for name in map_input.MAP_PANELS:
@@ -206,7 +224,7 @@ class RelationIndicatorTests(unittest.TestCase):
         )
         with (mock.patch.object(map_input, "map_ui_bar_at_position", return_value=False),
               mock.patch.object(map_input.queries, "get_clicked_province", return_value=foreign_tile),
-              mock.patch.object(map_input.sidebar_info, "prepare_unit_roster"),
+              mock.patch.object(map_input.sidebar_info, "prepare_province_sidebar"),
               mock.patch.object(map_input.camera_handler, "center_camera_on_province"),
               mock.patch.object(map_input.sound_effects, "play_ui_sound")):
             self.assertTrue(map_input._select_map_province(game, (400, 200), navigate=False))
@@ -236,9 +254,10 @@ class ExitConfirmationTests(unittest.TestCase):
 
     def setUp(self):
         self.enterContext(app_harness.patch_map(self.map, done=False, next_state=None, diplomatic_popups=[]))
+        self.parent = modal_stack.active()
         self.map.exit_to_menu()
         self.modal = modal_stack.active()
-        self.assertIsNotNone(self.modal)
+        self.assertIsNot(self.modal, self.parent)
 
     def tearDown(self):
         if modal_stack.active() is self.modal:
@@ -252,7 +271,7 @@ class ExitConfirmationTests(unittest.TestCase):
             pygame.event.Event(pygame.MOUSEBUTTONUP, pos=pos, button=1),
         ])
         self.modal.update()
-        self.assertIsNone(modal_stack.active())
+        self.assertIs(modal_stack.active(), self.parent)
         self.assertFalse(self.map.done)
         self.assertIs(self.map.selected_province, province)
 
@@ -260,14 +279,14 @@ class ExitConfirmationTests(unittest.TestCase):
         province = self.map.selected_province
         self.modal.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)])
         self.modal.update()
-        self.assertIsNone(modal_stack.active())
+        self.assertIs(modal_stack.active(), self.parent)
         self.assertFalse(self.map.done)
         self.assertIs(self.map.selected_province, province)
 
     def test_confirm_exits_to_the_menu(self):
         self.modal.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_y)])
         self.modal.update()
-        self.assertIsNone(modal_stack.active())
+        self.assertIs(modal_stack.active(), self.parent)
         self.assertTrue(self.map.done)
         self.assertEqual(self.map.next_state, "MENU")
 
