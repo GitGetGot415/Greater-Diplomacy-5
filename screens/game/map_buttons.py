@@ -34,7 +34,7 @@ from ui.panels import realtime_status_panel
 from ui.panels.multiplayer_host_panel import export_next_turn, manage_keys_panel, manage_players_panel, show_move_rejection
 from ui.rendering.font_manager import fonts
 from ui.widgets import ui_elements
-from ui.widgets.text_utils import wrap_text
+from ui.widgets.text_utils import fit_text, wrap_text
 from ui.widgets.ui_elements import Button, Slider
 
 # ============================================================================ #
@@ -992,7 +992,7 @@ def _update_editor_buttons(map_screen, is_sel):
 
     for tool, btn in (("BRUSH", map_screen.btn_ed_brush),
                       ("PAINT", map_screen.btn_ed_paint)):
-        btn.disabled = map_screen.editor_mode not in ("NATION", "CORE")
+        btn.disabled = not queries.editor_brush_supports_fill(map_screen.editor_mode)
         btn.is_selected = (not btn.disabled and map_screen.editor_selection_tool == tool)
 
     # A painted province may be selected, but the editor is not a player
@@ -1001,6 +1001,20 @@ def _update_editor_buttons(map_screen, is_sel):
     map_screen.btn_exit_to_menu.visible = True
     map_screen.btn_close_info.visible = is_sel
     map_screen.btn_realtime_details.visible = False
+
+
+@lru_cache(maxsize=32)
+def _editor_brush_caption(font, label, width):
+    return font.render(fit_text(label, font, width), True, c.UI_TEXT_BRIGHT)
+
+
+def draw_editor_brush_label(map_screen, surface):
+    stats = map_screen.btn_ed_stats.rect
+    left = stats.right + TOP_BAR_BUTTON_GAP * 2
+    width = map_screen.btn_global_econ_overview.rect.left - left - TOP_BAR_BUTTON_GAP
+    if width > 0:
+        caption = _editor_brush_caption(fonts.get("small"), editor_menus.active_brush_label(map_screen), width)
+        surface.blit(caption, caption.get_rect(midleft=(left, stats.centery)))
 
 
 def _update_unit_view_buttons(map_screen, is_sel, is_thinking):

@@ -30,6 +30,7 @@ class CountryDisplayNameTests(unittest.TestCase):
 
         picked = []
         screen = ListSelectScreen.__new__(ListSelectScreen)
+        screen.done = False
         screen.on_confirm = picked.append
         screen.is_enabled = None
         screen.close_on_select = True

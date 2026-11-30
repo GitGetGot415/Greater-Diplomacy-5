@@ -230,7 +230,6 @@ def map_message_popups_visible(map_screen):
         map_screen.selected_province,
         map_screen.session.selection_mode,
         map_screen.show_player_ready_screen,
-        map_screen.show_exit_confirmation,
         map_screen.session.is_saving,
         map_screen.session.thread_error,
     ))

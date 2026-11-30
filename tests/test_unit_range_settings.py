@@ -243,16 +243,15 @@ class UnitRangeEditorTests(unittest.TestCase):
                     mock.patch("ui.dialogs.show_success"), \
                     mock.patch.object(queries, "save_scenario_settings") as save:
                 screen.reset_to_defaults()
-            # A confirmed reset saves but keeps the editor open with the reset values.
-            self.assertFalse(screen.done)
-            if answer:
-                save.assert_called_once_with(settings)
-                self.assertFalse(settings.get("unit_range_overrides"))
-                self.assertEqual(screen.values["Fixture Wing"]["air_range_start"],
-                                 f"{self.defaults['Fixture Wing']['air_range_start']:g}")
-            else:
+                self.assertFalse(screen.done)
                 save.assert_not_called()
                 self.assertTrue(settings["unit_range_overrides"])
+                if answer:
+                    self.assertEqual(screen.values["Fixture Wing"]["air_range_start"],
+                                     f"{self.defaults['Fixture Wing']['air_range_start']:g}")
+                    screen.save_all()
+                    save.assert_called_once_with(settings)
+                    self.assertFalse(settings.get("unit_range_overrides"))
 
     def test_scenario_button_refreshes_badge_and_uses_lobby_settings(self):
         from screens.setup.scenario_settings import Scenario_Settings

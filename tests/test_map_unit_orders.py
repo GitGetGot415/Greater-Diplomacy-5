@@ -159,10 +159,12 @@ class MapOrderTests(unittest.TestCase):
         game.can_select_map_units = lambda: True
         game.select_map_units = Mock()
         game.focus_camera_on_army = Mock()
+        game.refresh_ui = Mock()
 
         self.assertTrue(Map.select_army(game, "army-a", open_orders=False))
 
         game.select_map_units.assert_called_once_with([unit, second_unit])
+        game.refresh_ui.assert_called_once_with()
         self.assertIs(game.selected_province, origin)
         game.focus_camera_on_army.assert_called_once_with([
             (unit, origin), (second_unit, second_origin)])
@@ -710,7 +712,7 @@ class MapOrderGestureTests(unittest.TestCase):
             nation_data={}, secondary_mode="BLANK")
         with (patch.object(map_input, "map_ui_bar_at_position", return_value=False),
               patch.object(queries, "get_clicked_province", return_value=tile) as clicked,
-              patch.object(map_input.sidebar_info, "prepare_unit_roster"),
+              patch.object(map_input.sidebar_info, "prepare_province_sidebar"),
               patch.object(camera_handler, "center_camera_on_province"),
               patch.object(queries, "get_message_draft", return_value=""),
               patch.object(sound_effects, "play_ui_sound") as sound):

@@ -6,6 +6,7 @@ within their limits; conversions remain enabled.
 In Scenario Settings, each category has a Use Defaults row. While it is on, the category uses the map's defaults.
 The map editor uses the same categories to edit the map's defaults.
 """
+import copy
 import json
 
 import pygame
@@ -160,7 +161,17 @@ class UnitStatsEditorScreen(ModalScreen):
         self.active_category = self.CATEGORIES[0][0]
         self.list_top = self.panel_rect.y + self.LIST_TOP_OFF
         self.list_view_h = self.panel_rect.bottom - 66 - self.list_top
+        self.reset_requested = False
+        self.initial_draft = copy.deepcopy(self.draft_values())
         self.refresh_ui()
+
+    def draft_values(self):
+        return (self.use_defaults, self.values, self.building_values,
+                {group: (tab["values"], tab["disabled_set"]) for group, tab in self.turn_tabs.items()})
+
+    def has_unsaved_changes(self):
+        self.sync_entries()
+        return self.reset_requested or self.draft_values() != self.initial_draft
 
     def _load_ranges(self, unit_library):
         self.defaults = queries.get_unit_range_defaults(unit_library)
@@ -337,7 +348,7 @@ class UnitStatsEditorScreen(ModalScreen):
 
     def save_all(self):
         if self._save():
-            self.exit_screen()
+            self.finish_exit()
 
     def _save(self):
         """Write the draft of every category. Return False when an invalid value blocks the save."""
@@ -359,6 +370,11 @@ class UnitStatsEditorScreen(ModalScreen):
         # Turn text cannot block a save, so a rejected range or stat leaves the turns unsaved too.
         changes.update(self._read_turns())
         if self.target_settings is not None:
+            if self.reset_requested:
+                # Locked categories do not write new overrides.
+                for keys in queries.EDITOR_CATEGORY_SETTINGS.values():
+                    for key in keys:
+                        self.target_settings.pop(key, None)
             self.target_settings.update(changes)
         if self.persist:
             queries.save_scenario_settings(self.target_settings if self.target_settings is not None else changes)
@@ -379,18 +395,13 @@ class UnitStatsEditorScreen(ModalScreen):
                 tab["values"] = {name: str(default) for name, default in tab["defaults"].items()}
             self.building_values = {family: {key: _number_text(value) for key, value in fields.items()}
                                     for family, fields in self.building_defaults.items()}
-            # Remove fields before saving so old text cannot replace reset values.
+            # Remove fields before rebuilding so old text cannot replace reset values.
             self.elements = []
             if self.HAS_USE_DEFAULTS:
                 self.use_defaults = {key: queries.uses_map_defaults({}, key) for key in self.use_defaults}
-            if self.target_settings is not None:
-                # _save skips locked categories, so clear their saved values here.
-                for keys in queries.EDITOR_CATEGORY_SETTINGS.values():
-                    for key in keys:
-                        self.target_settings.pop(key, None)
-            # Stay in the editor and show the reset values.
-            if self._save():
-                self.refresh_ui()
+            self.reset_requested = any(key in self.target_settings
+                                       for keys in queries.EDITOR_CATEGORY_SETTINGS.values() for key in keys)
+            self.refresh_ui()
 
         dialogs.ask_yes_no("Confirm Reset", self.RESET_MESSAGE, on_confirm)
 

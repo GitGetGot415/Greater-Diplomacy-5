@@ -26,6 +26,7 @@ class Editor_Metadata_Screen(EditorFormScreen):
     DESCRIPTION_HEIGHT = 160
     ACTION_LABEL = "Apply Metadata"
     ACTION_BUTTON_GAP = 10
+    discard_draft_message = "Your changes will not be saved unless you click Apply Metadata. Discard unsaved changes?"
 
     def __init__(self, map_screen):
         super().__init__(map_screen, pygame.Rect(0, 0, self.PANEL_WIDTH, self.PANEL_HEIGHT))
@@ -45,33 +46,11 @@ class Editor_Metadata_Screen(EditorFormScreen):
         self.refresh_ui()
 
     def has_unsaved_changes(self):
-        return (self.fields["name"].text != self.orig_name
-                or self.fields["author"].text != self.orig_author
-                or self.fields["description"].text != self.orig_description
-                or self.interesting_countries != self.orig_interesting_countries)
-
-    def handle_back_key(self):
-        active_fields = [field for field in self.fields.values() if field.active]
-        if active_fields:
-            for field in active_fields:
-                field.active = False
-                field.cancel_pointer_input()
-        else:
-            super().handle_back_key()
+        return super().has_unsaved_changes() or self.interesting_countries != self.orig_interesting_countries
 
     def cancel_pointer_input(self):
         self.fields["description"].cancel_pointer_input()
         super().cancel_pointer_input()
-
-    def exit_screen(self):
-        if self.has_unsaved_changes():
-            dialogs.ask_yes_no(
-                "Unsaved Changes",
-                "Your changes will not be saved unless you click Apply Metadata. Discard unsaved changes?",
-                lambda confirmed: super(Editor_Metadata_Screen, self).exit_screen() if confirmed else None,
-                yes_label="Discard", no_label="Cancel")
-        else:
-            super().exit_screen()
 
     def apply(self):
         try:
@@ -313,14 +292,18 @@ class Starting_Economy_Edit_Screen(EditorFormScreen):
 
     def apply(self):
         data = self.map_screen.world.nation_data.get(self.country_id)
-        if data:
-            for res, field in self.fields.items():
-                try:
-                    data[res] = int(field.text)
-                except ValueError:
-                    pass
-            self.map_screen.show_feedback("Saved economy for " + queries.get_country_display_name(
-                self.country_id, self.map_screen.world.nation_data))
+        if data is None:
+            return
+        values = {}
+        for resource, text in self.field_values().items():
+            try:
+                values[resource] = int(text)
+            except ValueError:
+                dialogs.show_error("Starting Economy", f"Enter a whole number for {resource.capitalize()}.")
+                return
+        data.update(values)
+        self.map_screen.show_feedback("Saved economy for " + queries.get_country_display_name(
+            self.country_id, self.map_screen.world.nation_data))
         self.done = True
 
     def get_panel_title(self):
@@ -342,7 +325,7 @@ class Starting_Economy_List_Screen(NationListOverlayScreen):
     def country_button(self, country_id, x, y):
         is_modified = any(self.map_screen.world.nation_data.get(country_id, {}).get(res, 0) != 0
                           for res in c.ECON_RESOURCE_KEYS)
-        country_name = queries.get_country_display_name(country_id, self.map_screen.world.nation_data)
+        country_name = self.country_label(country_id)
         label = f"[MODIFIED] {country_name}" if is_modified else country_name
         return Button(x, y, "list_row", "blue", label,
                       lambda cid=country_id: self.edit(cid))

@@ -211,14 +211,19 @@ def draw_translucent_panel(surface, rect, rgba, border_color=None, border_width=
     border at all. This is that variant, kept separate so neither call site has
     to pass arguments it doesn't use.
     """
-    panel_surf = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
+    surface.blit(_translucent_panel_surface(rect.size, tuple(rgba), radius), rect.topleft)
+    if border_color:
+        pygame.draw.rect(surface, border_color, rect, border_width, border_radius=radius)
+
+
+@lru_cache(maxsize=64)
+def _translucent_panel_surface(size, rgba, radius):
+    panel_surf = pygame.Surface(size, pygame.SRCALPHA)
     if radius:
         pygame.draw.rect(panel_surf, rgba, panel_surf.get_rect(), border_radius=radius)
     else:
         panel_surf.fill(rgba)
-    surface.blit(panel_surf, rect.topleft)
-    if border_color:
-        pygame.draw.rect(surface, border_color, rect, border_width, border_radius=radius)
+    return panel_surf
 
 
 def draw_confirm_prompt(surface, box_rect, question, subtitle=None,

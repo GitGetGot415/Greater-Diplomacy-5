@@ -1,3 +1,6 @@
+from dataclasses import dataclass
+from functools import lru_cache
+
 import pygame
 import data.constants as c
 from ui.rendering.font_manager import fonts
@@ -32,6 +35,22 @@ DETAIL_HIGHLIGHT_RIGHT_INSET = 10
 
 # Define the area for the sidebar info panel utilizing constants
 info_rect = pygame.Rect(SIDEBAR_INFO_X, SIDEBAR_INFO_Y, SIDEBAR_INFO_WIDTH, SIDEBAR_INFO_HEIGHT)
+
+
+class _Blits(list):
+    """Store prepared images and positions for the next frame."""
+
+    def blit(self, source, position):
+        self.append((source, position))
+
+
+@dataclass
+class _ProvinceSidebar:
+    province: dict
+    header: list
+    rows: list
+    scroll_rect: pygame.Rect
+    portrait: list
 
 
 def unit_roster_row(profile, province, nation_data, is_combat, *, library=None):
@@ -103,6 +122,7 @@ def prepare_unit_roster(map_screen, province):
     if cache is None:
         cache = map_screen._unit_roster_cache = {}
     cache[province["id"]] = (is_combat, battle, rows)
+    return units
 
 
 def draw_unit_roster(map_screen, surface, province, units, is_visible, x, y, width):
@@ -188,8 +208,7 @@ def draw_unit_roster(map_screen, surface, province, units, is_visible, x, y, wid
             """
             nonlocal current_y
 
-            side_data = map_screen.world.nation_data.get(side_id, {})
-            side_display = side_data.get("name", side_id)
+            side_display = queries.get_country_display_name(side_id, map_screen.world.nation_data)
             side_color = map_screen.nation_colors.get(side_id, (200, 200, 200))
 
             # Flag next to the side/category name -- individual unit rows below stay as-is
@@ -224,9 +243,8 @@ def draw_unit_roster(map_screen, surface, province, units, is_visible, x, y, wid
                 in_front = id(u) in engaged_ids
                 if in_front:
                     highlight_w = right_edge - (text_x + 5) - 10
-                    highlight_surf = pygame.Surface((highlight_w, row_height), pygame.SRCALPHA)
-                    highlight_surf.fill((*c.COLOR_SUCCESS_GREEN, 55))
-                    surface.blit(highlight_surf, (text_x + 5, current_y - 1))
+                    ui_bars.draw_translucent_panel(surface, pygame.Rect(text_x + 5, current_y - 1, highlight_w, row_height),
+                                                   (*c.COLOR_SUCCESS_GREEN, 55))
 
                 row_x = text_x + 10
 
@@ -339,159 +357,109 @@ def draw_unit_roster(map_screen, surface, province, units, is_visible, x, y, wid
     return current_y
 
 
+@lru_cache(maxsize=32)
+def _terrain_picture(terrain):
+    original = ui_bars.get_ui_image(f"{terrain.title()}.png", directory=TERRAINS_DIR)
+    width = SIDEBAR_INFO_WIDTH - 20
+    picture = pygame.transform.scale(original, (width, width // 3))
+    pygame.draw.rect(picture, (100, 100, 100), picture.get_rect(), 2)
+    return picture
+
+
+def _prepare_owner_portrait(map_screen, owner_id):
+    portrait = _Blits()
+    if owner_id in c.UNPLAYABLE_NATIONS:
+        return portrait
+
+    owner = map_screen.world.nation_data.get(owner_id, {})
+    name = owner.get("leader_name", "Unknown Leader")
+    title = owner.get("leader_title", "Unknown Title").strip()
+    pixels = queries.decode_b64_to_surf(owner.get("portrait_data", "DEFAULT"), c.PORTRAIT_SIZE,
+                                       is_portrait=True, country_name=owner_id)
+    size = 160 if name or title else 200
+    picture = pygame.transform.scale(pixels, (size, size))
+    pygame.draw.rect(picture, (200, 200, 200), picture.get_rect(), 2)
+    x, y = c.UI_LEFT_OFFSET + 20, 80
+    portrait.blit(picture, (x, y))
+    fonts.draw_text_with_shadow(portrait, name, x, y + size + 5, "heading2")
+    if title:
+        fonts.draw_text_with_shadow(portrait, title, x, y + size + 35, "normal", text_color=(200, 200, 200))
+    return portrait
+
+
+def prepare_province_sidebar(map_screen, province):
+    """Prepare the province readout, including only the details visible to this player."""
+    units = prepare_unit_roster(map_screen, province)
+    visible = queries.is_province_visible(map_screen, province["id"])
+    owner_id = province.get("owner", "Unclaimed")
+    owner = queries.get_country_display_name(owner_id, map_screen.world.nation_data)
+    terrain = province.get("terrain", "Unknown")
+    font = map_screen.small_font
+
+    header, rows = _Blits(), _Blits()
+    picture = _terrain_picture(terrain)
+    x, y = info_rect.x + 10, info_rect.y + 10
+    header.blit(picture, (x, y))
+    y += picture.get_height() + 10
+    for line in (f"Province ID: {province['id']}", f"Owner: {owner.upper()}",
+                 f"Terrain: {terrain.replace('_', ' ').upper()}"):
+        header.blit(font.render(line, True, (255, 255, 255)), (x, y))
+        y += 25
+
+    y += 10
+    scroll_rect = pygame.Rect(info_rect.x, y, info_rect.width, info_rect.bottom - y)
+    rows.blit(map_screen.font.render("--- BUILDINGS ---", True, (255, 255, 255)), (x, y))
+    y += 25
+    buildings = province.get("buildings", ())
+    if visible and buildings:
+        for building in buildings:
+            rows.blit(font.render(f"- {building}", True, c.UI_TEXT_LIGHT), (x + 5, y))
+            y += 20
+    else:
+        label = "(None)" if visible else "(Hidden by Fog of War)"
+        rows.blit(font.render(label, True, c.UI_TEXT_MUTED), (x + 5, y))
+        y += 25
+
+    bottom = draw_unit_roster(map_screen, rows, province, units, visible, info_rect.x, y + 10, info_rect.width)
+    scroll_max = max(0, bottom - scroll_rect.bottom)
+    presentation = _ProvinceSidebar(province, header, rows, scroll_rect,
+                                   _prepare_owner_portrait(map_screen, owner_id))
+    map_screen._province_sidebar = presentation
+    map_screen.sidebar_scroll_max = scroll_max
+    scroll = map_screen.scroll_state("sidebar")
+    scroll.content_rect = scroll_rect
+    scroll.value = max(0, min(scroll.value, scroll_max))
+    return presentation
+
+
+def _selected_sidebar(map_screen):
+    province = map_screen.selected_province
+    if province is None:
+        return None
+    presentation = map_screen._province_sidebar
+    if presentation is None or presentation.province is not province:
+        # A tool may assign the selection directly before drawing its first frame.
+        presentation = prepare_province_sidebar(map_screen, province)
+    return presentation
+
+
 def draw_sidebar_info(map_screen, surface):
-    """
-    Draws the left-hand sidebar containing province information
-    and active combat data.
-    """
-    # 1. Draw the Panel Background and Border
+    """Draw the cached province header and scrollable details."""
     ui_bars.draw_translucent_panel(surface, info_rect, (30, 30, 30, 200),
                                    border_color=c.UI_TEXT_LIGHT, border_width=1)
-
-    # 2. Extract Province Data
-    province = map_screen.selected_province
-    if not province:
-        map_screen.scroll_state("sidebar").content_rect = None
+    presentation = _selected_sidebar(map_screen)
+    if presentation is None:
         return
-
-    # --- FOG OF WAR VISIBILITY CHECK ---
-    is_visible = queries.is_province_visible(map_screen, province["id"])
-
-    owner_id = province.get("owner", "Unclaimed")
-    terrain = province.get("terrain", "Unknown")
-    # Submarines we're not allied with and aren't currently fighting stay off
-    # this list entirely -- same rule the map icons and tooltip follow.
-    units = queries.filter_visible_units(
-        province.get("units", []), map_screen.session.player_country, province, map_screen.world.nation_data)
-
-    # 3. Resolve Display Name for the Owner
-    owner_data = map_screen.world.nation_data.get(owner_id, {})
-    owner_display = owner_data.get("name", owner_id).upper()
-
-    # --- Terrain Image Loading ---
-    terrain_filename = f"{terrain.title()}.png"
-
-    try:
-        terrain_img = ui_bars.get_ui_image(terrain_filename, directory=TERRAINS_DIR)
-    except FileNotFoundError:
-        terrain_img = ui_bars.get_ui_image("Unknown.png", directory=TERRAINS_DIR)
-
-    # Scale to fit the sidebar width with a small padding
-    img_width = SIDEBAR_INFO_WIDTH - 20
-    img_height = img_width / 3
-    terrain_img = pygame.transform.scale(terrain_img, (img_width, img_height))
-
-    img_x = info_rect.x + 10
-    img_y = info_rect.y + 10
-
-    surface.blit(terrain_img, (img_x, img_y))
-    pygame.draw.rect(surface, (100, 100, 100), (img_x, img_y, img_width,  img_height), 2)
-
-    # 4. Render Basic Information Lines
-    info_lines = [
-        f"Province ID: {province['id']}",
-        f"Owner: {owner_display}",
-        f"Terrain: {terrain.replace('_', ' ').upper()}"
-    ]
-
-    current_y = img_y + img_height + 10
-    text_x = SIDEBAR_INFO_X + 10
-
-    for i, line in enumerate(info_lines):
-        tsurf = map_screen.small_font.render(line, True, (255, 255, 255))
-        surface.blit(tsurf, (text_x, current_y))
-        current_y += 25
-
-    current_y += 10 # Padding
-
-    # --- SCROLLABLE REGION (Buildings + Garrison/Combat Zone) ---
-    # Everything below this point can run arbitrarily long (building lists,
-    # garrisons, combat rosters), so it's clipped to the remaining panel space
-    # and scrolled with the mouse wheel instead of being truncated with a
-    # "+N more" line.
-    scroll_rect = pygame.Rect(info_rect.x, current_y, info_rect.width, info_rect.bottom - current_y)
-    map_screen.scroll_state("sidebar").content_rect = scroll_rect
-
-    scroll_max = map_screen.sidebar_scroll_max
-    scroll_offset = max(0, min(map_screen.scroll_state("sidebar").value, scroll_max))
-
-    scroll_top = current_y
-    current_y -= scroll_offset
-
-    with ui_bars.clip_scroll_region(surface, scroll_rect,
-                                    draw_top=scroll_offset != 0, draw_bottom=scroll_offset < scroll_max):
-
-        # Buildings Section
-        header = map_screen.font.render("--- BUILDINGS ---", True, (255, 255, 255))
-        surface.blit(header, (text_x, current_y))
-        current_y += 25
-
-        if not is_visible:
-            txt = map_screen.small_font.render("(Hidden by Fog of War)", True, c.UI_TEXT_MUTED)
-            surface.blit(txt, (text_x + 5, current_y))
-            current_y += 25
-        else:
-            buildings = province.get("buildings", [])
-            if not buildings:
-                txt = map_screen.small_font.render("(None)", True, c.UI_TEXT_MUTED)
-                surface.blit(txt, (text_x + 5, current_y))
-                current_y += 25
-            else:
-                for b in buildings:
-                    txt = map_screen.small_font.render(f"- {b}", True, c.UI_TEXT_LIGHT)
-                    surface.blit(txt, (text_x + 5, current_y))
-                    current_y += 20
-
-        current_y += 10 # Padding before next section
-
-        current_y = draw_unit_roster(map_screen, surface, province, units, is_visible,
-                                     info_rect.x, current_y, info_rect.width)
+    surface.blits(presentation.header, doreturn=False)
+    rect = presentation.scroll_rect
+    offset = map_screen.scroll_state("sidebar").value
+    visible_rows = [(image, (x, y - offset)) for image, (x, y) in presentation.rows
+                    if y - offset < rect.bottom and y - offset + image.get_height() > rect.top]
+    with ui_bars.clip_scroll_region(surface, rect):
+        surface.blits(visible_rows, doreturn=False)
 
 
-    # Re-derive the scroll limit from what was actually drawn this frame, and
-    # settle on the offset so a shrinking list (units dying, etc.) doesn't
-    # leave the view stuck scrolled past the new bottom.
-    content_height = (current_y + scroll_offset) - scroll_top
-    map_screen.sidebar_scroll_max = max(0, content_height - scroll_rect.height)
-    map_screen.scroll_state("sidebar").value = min(scroll_offset, map_screen.sidebar_scroll_max)
-
-# --- MODIFIED FUNCTION FOR PORTRAIT ---
 def draw_owner_portrait(map_screen, surface):
-    """
-    Draws the portrait, name, and title of the selected province's owner in the top left.
-    Dynamically scales the image slightly larger if the leader title is empty.
-    """
-    province = map_screen.selected_province
-    if not province: return
-
-    owner_id = province.get("owner", "Unclaimed")
-    if owner_id in c.UNPLAYABLE_NATIONS: return
-
-    owner_data = map_screen.world.nation_data.get(owner_id, {})
-    leader_name = owner_data.get("leader_name", "Unknown Leader")
-    leader_title = owner_data.get("leader_title", "Unknown Title").strip()
-    portrait_str = owner_data.get("portrait_data", "DEFAULT")
-
-    # Position safely beside the Left UI Bar and below the Top UI Bar
-    start_x = c.UI_LEFT_OFFSET + 20
-    start_y = 80
-
-    # Determine the size
-    has_title = bool(leader_title)
-    has_name = bool(leader_name)
-    portrait_dim = 160 if has_title or has_name else 200
-
-    # Draw Portrait
-    portrait_surf = queries.decode_b64_to_surf(portrait_str, c.PORTRAIT_SIZE, is_portrait=True, country_name=owner_id)
-    portrait_surf = pygame.transform.scale(portrait_surf, (portrait_dim, portrait_dim)) # Scale dynamically
-    surface.blit(portrait_surf, (start_x, start_y))
-    pygame.draw.rect(surface, (200, 200, 200), (start_x, start_y, portrait_dim, portrait_dim), 2)
-
-    # Shift the text downwards cleanly based on whichever dimension we just used
-    text_x = start_x
-    text_y = start_y + portrait_dim - 5
-
-    # Blit Name and Title using the unified shadow helper
-    fonts.draw_text_with_shadow(surface, leader_name, text_x, text_y + 10, "heading2")
-    if has_title:
-        fonts.draw_text_with_shadow(surface, leader_title, text_x, text_y + 40, "normal", text_color=(200, 200, 200))
+    presentation = _selected_sidebar(map_screen)
+    if presentation is not None:
+        surface.blits(presentation.portrait, doreturn=False)

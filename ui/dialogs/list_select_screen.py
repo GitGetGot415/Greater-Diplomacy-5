@@ -1,6 +1,6 @@
 import pygame
 import data.constants as c
-from ui import mobile_keyboard
+from ui import mobile_keyboard, sound_effects
 from ui.widgets import ui_elements
 from ui.widgets import text_utils
 from ui.navigation.modal_screen import ModalScreen
@@ -29,7 +29,7 @@ class ListSelectScreen(ModalScreen):
     SEARCH_MAX_CHARS = 40
 
     def __init__(self, game_state, title, prompt, items, on_confirm, *, is_enabled=None,
-                 close_on_select=True, background_draw=None):
+                 close_on_select=True, background_draw=None, selected_value=None):
         super().__init__(game_state, title)
         self.prompt = prompt
         self.items = list(items)
@@ -37,12 +37,17 @@ class ListSelectScreen(ModalScreen):
         self.is_enabled = is_enabled
         self.close_on_select = close_on_select
         self.background_draw = background_draw
+        self.selected_value = selected_value
         self.search_text = ""
         # Set by tapping the search box. See search_active.
         self.search_focused = False
         self.search_rect = pygame.Rect(self.panel_rect.x + 20, self.panel_rect.y + self.SEARCH_BOX_Y,
                                        self.panel_rect.width - 40, self.SEARCH_BOX_HEIGHT)
         self.visible_items = self.items
+        if selected_value is not None:
+            selected_row = next((index for index, item in enumerate(self.items)
+                                 if self._item_value(item) == selected_value), None)
+            self.scroll.ensure_row_visible(selected_row, self.ROW_HEIGHT, self.panel_rect.height - self.ROW_TOP - 30)
         self.refresh_ui()
 
     @property
@@ -56,9 +61,10 @@ class ListSelectScreen(ModalScreen):
         return self.search_focused or not mobile_keyboard.uses_phone_keyboard()
 
     def select(self, item):
-        if not self._item_enabled(item):
+        if self.done or not self._item_enabled(item):
             return
-        self.on_confirm(item[1] if isinstance(item, tuple) else item)
+        sound_effects.play_ui_sound("select_sub_category")
+        self.on_confirm(self._item_value(item))
         if self.close_on_select:
             self.exit_screen()
         elif self.background_draw is not None and self.background is not None:
@@ -72,20 +78,17 @@ class ListSelectScreen(ModalScreen):
         self.refresh_ui()
 
     def _item_enabled(self, item):
-        return self._item_label(item) != self.SEPARATOR and (self.is_enabled is None or self.is_enabled(item))
+        return text_utils.picker_item_label(item) != self.SEPARATOR and (self.is_enabled is None or self.is_enabled(item))
 
     @staticmethod
-    def _item_label(item):
-        """The visible half of an optional ``(label, value)`` picker row."""
-        return item[0] if isinstance(item, tuple) else str(item)
+    def _item_value(item):
+        return item[1] if isinstance(item, tuple) else item
 
     def _filtered_items(self):
         if not self.search_text:
             return self.items
-        query = self.search_text.lower()
-        return [item for item in self.items
-                if self._item_label(item) != self.SEPARATOR
-                and query in self._item_label(item).lower()]
+        return [item for item in text_utils.filter_picker_items(self.items, self.search_text)
+                if text_utils.picker_item_label(item) != self.SEPARATOR]
 
     def refresh_ui(self):
         self.elements = [Button(self.panel_rect.x + 20, self.panel_rect.y + 20, "small", "red",
@@ -107,10 +110,11 @@ class ListSelectScreen(ModalScreen):
         for i, y in self.layout_list_rows(len(self.visible_items), self.ROW_HEIGHT, row_top, view_h=view_h,
                                           cull_top=cull_top, cull_bottom=cull_bottom):
             item = self.visible_items[i]
-            item_label = self._item_label(item)
+            item_label = text_utils.picker_item_label(item)
             label = text_utils.truncate_chars(item_label, self.ROW_LABEL_MAX_CHARS)
             btn = Button(row_x, y, "list_row", "blue", label, lambda it=item: self.select(it),
-                         sound_kind="select_sub_category")
+                         sound_kind=None)
+            btn.is_selected = self.selected_value is not None and self.selected_value == self._item_value(item)
             btn.apply_state(enabled=self._item_enabled(item), color="blue")
             self.add_list_row(btn)
 

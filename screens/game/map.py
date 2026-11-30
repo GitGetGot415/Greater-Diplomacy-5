@@ -140,23 +140,24 @@ class Map(StateAccess, Screen):
     viewing_focus_country = ""
     viewing_research_mode = "VIEW"
     btn_realtime_details = None
-    exit_yes_rect = None
-    exit_no_rect = None
+    brush_resource_type = "Iron"
+    brush_resource_amount = 50
     _viewport_scale_cache = None
     _minimap_image_cache = None
     _hover_glow_scale_cache = None
     _badge_state_cache = None
+    _province_sidebar = None
 
     def refresh_ui(self):
         # Screen can refresh during construction before Map has a selection.
         province = getattr(self, "selected_province", None)
         if province is not None:
-            sidebar_info.prepare_unit_roster(self, province)
+            sidebar_info.prepare_province_sidebar(self, province)
             ui_info_popup.prepare_relation_indicators(self)
 
     def on_enter(self, app, previous):
         queries.prepare_presentation_supply(self)
-        ui_info_popup.prepare_relation_indicators(self)
+        self.refresh_ui()
         self._resource_hud_economy_key = None
         self._refresh_resource_hud_economy()
 
@@ -302,6 +303,7 @@ class Map(StateAccess, Screen):
         # when the stroke ends, while invalidating the displayed cache at the
         # first changed tile so it can never keep showing old pixels.
         self._editor_visual_refresh_layers = set()
+        self.editor_stroke_recorded = False
         self.error_copied = False
         self.random_settings = None
 
@@ -475,7 +477,6 @@ class Map(StateAccess, Screen):
         self.feedback_text = ""
         self.feedback_timer = 0
 
-        self.show_exit_confirmation = False
         self.confirm_box_rect = pygame.Rect(0, 0, 400, 200)
 
     def open_tactical_battle(self):
@@ -534,7 +535,7 @@ class Map(StateAccess, Screen):
     # --- Properties ---
     @property
     def text_input_active(self):
-        return bool(self.mail_input_active or self.army_editor_state) or super().text_input_active
+        return bool(self.mail_input_active) or super().text_input_active
 
     @property
     def player_manpower(self):
@@ -796,7 +797,7 @@ class Map(StateAccess, Screen):
         if (self.session.is_realtime
                 and next_state in {"PRODUCTION", "ORDERS", "TACTICAL_ORDERS", "RESEARCH", "ECONOMY", "EDIT_COUNTRY",
                                   "MESSAGES", "FACTION", "FACTION_TERRITORIES", "POLITICS",
-                                  "AUTOMATION", "PUPPETS", "CLAIMS", "DECLARE_INDEPENDENCE"}):
+                                  "AUTOMATION", "CLAIMS", "DECLARE_INDEPENDENCE"}):
             player = self.realtime_session.players.get(self.realtime_player_id)
             if (self.realtime_session.phase != "TURN" or not player
                     or player.submitted or player.eliminated):
@@ -828,6 +829,8 @@ class Map(StateAccess, Screen):
 
         self.selected_province = None
         self.hovered_province = self.hover_glow_surf = self.last_hovered_id = None
+        self._province_sidebar = None
+        self.scroll_state("sidebar").content_rect = None
         self._relation_indicator_cache = None
         self.hovered_unit_stack = None
         # Back keys run before queued mouse events. Cancel presses and hide
@@ -918,11 +921,11 @@ class Map(StateAccess, Screen):
         self._combat_unit_view_cache = None
         self._unit_render_index_cache = None
         self._unit_roster_cache = {}
+        self._province_sidebar = None
         army_panel.prepare(self)
         unit_events.refresh_presentation(self)
         queries.prepare_presentation_supply(self)
-        # The inspector projects aircraft caught in ground combat as casualties.
-        # Build its roster at this boundary, never during the frame draw.
+        # Refresh the inspector with the new turn and fog state.
         if self.selected_province is not None:
             self.refresh_ui()
         map_renderer.clear_viewport_scale_cache(self)
@@ -1065,8 +1068,9 @@ class Map(StateAccess, Screen):
                                       "Leaving stops the server for every player. End this match?",
                                       close_match, yes_label="End Match", no_label="Cancel")
             return
-        self.show_exit_confirmation = True
-        for el in self.elements: el.visible = False
+        dialogs.ask_yes_no("Quit to Main Menu?", "Unsaved progress will be lost.",
+                           lambda confirmed: self.confirm_exit() if confirmed else self.cancel_exit(),
+                           yes_label="Exit", no_label="Stay", destructive=True)
 
     def _destroy_temporary_relay(self):
         """Delete the host-owned, memory-only temporary relay after shutdown."""
@@ -1082,7 +1086,6 @@ class Map(StateAccess, Screen):
             pass
 
     def cancel_exit(self):
-        self.show_exit_confirmation = False
         self.show_feedback("Exit cancelled")
 
     def confirm_exit(self):
@@ -1121,7 +1124,7 @@ class Map(StateAccess, Screen):
         map_input.handle_map_events(self, event)
 
     def touch_map_at(self, position):
-        if (self.session.thread_error or self.show_player_ready_screen or self.show_exit_confirmation
+        if (self.session.thread_error or self.show_player_ready_screen
                 or self.session.is_saving or self.session.ai_is_thinking
                 or map_input._map_position_is_on_ui(self, position)
                 or army_panel.blocks_map_touch(self, position)):
@@ -1138,6 +1141,7 @@ class Map(StateAccess, Screen):
 
     def cancel_pointer_input(self):
         super().cancel_pointer_input()
+        self.editor_stroke_recorded = False
         for popup in self.diplomatic_popups:
             popup.is_dragging = False
         if self.navigation_intro_popup is not None:
@@ -1429,8 +1433,6 @@ class Map(StateAccess, Screen):
         print(f"[MAP SCRUBBER] {updated_count} entities updated, {removed_count} obsolete entities vaporized.")
 
     def handle_back_key(self):
-        if army_panel.handle_back_key(self):
-            return
         if self.pending_selection:
             player_setup.cancel_selection(self)
             return
@@ -1497,6 +1499,9 @@ class Map(StateAccess, Screen):
                 else:
                     element.draw(surface)
 
+        if self.session.is_editor and self.btn_ed_stats.visible:
+            map_buttons.draw_editor_brush_label(self, surface)
+
         visible_actions = [button for button in country_actions if button.visible]
         if not visible_actions:
             return
@@ -1521,7 +1526,7 @@ class Map(StateAccess, Screen):
     def draw(self, surface):
         super().draw(surface)
         map_renderer.draw_badges(self, surface)
-        if not (self.show_exit_confirmation or self.show_player_ready_screen or self.session.viewing_ai_moves
+        if not (self.show_player_ready_screen or self.session.viewing_ai_moves
                 or self.session.ai_is_thinking or self.session.is_refreshing or self.session.is_saving):
             ui_info_popup.draw_relation_indicators(self, surface)
             if self.selected_province and not self.hide_tooltip:
@@ -1644,7 +1649,7 @@ class Map(StateAccess, Screen):
 
     def set_editor_selection_tool(self, tool):
         """Select the local territory and core painting tool."""
-        if not self.session.is_editor or self.editor_mode not in ("NATION", "CORE"):
+        if not self.session.is_editor or not queries.editor_brush_supports_fill(self.editor_mode):
             return
         if tool not in ("BRUSH", "PAINT"):
             raise ValueError("Unknown editor selection tool.")

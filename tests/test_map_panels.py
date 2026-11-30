@@ -17,6 +17,8 @@ import data.constants as c
 from tests import app_harness
 from screens.game import map_input
 from ui.information import ui_info_popup
+from ui.navigation import modal_stack
+from ui.panels import sidebar_info
 from tests.stub_map_screen import map_double
 def wheel(y, pos):
     pygame.mouse.get_pos = lambda: pos
@@ -55,6 +57,23 @@ class MapPanelScrollTests(unittest.TestCase):
         self.map.session.selection_mode = True
         self.assertFalse(map_input._panels_are_live(self.map))
         self.map.session.selection_mode = False
+
+    def test_sidebar_reuses_prepared_rows_until_visibility_changes(self):
+        province = self.map.selected_province
+        with (app_harness.patch_map(self.map, visible_provinces={province["id"]}),
+              mock.patch.object(sidebar_info, "draw_unit_roster", wraps=sidebar_info.draw_unit_roster) as roster):
+            self.map.refresh_ui()
+            self.assertTrue(roster.call_args.args[4])
+            sidebar_info.draw_sidebar_info(self.map, self.surface)
+            sidebar_info.draw_owner_portrait(self.map, self.surface)
+            sidebar_info.draw_sidebar_info(self.map, self.surface)
+            roster.assert_called_once()
+
+            self.map.visible_provinces = set()
+            self.map.refresh_ui()
+            self.assertFalse(roster.call_args.args[4])
+            sidebar_info.draw_sidebar_info(self.map, self.surface)
+            self.assertEqual(roster.call_count, 2)
 
     def test_wheel_over_a_panel_scrolls_it_and_not_the_others(self):
         for name in map_input.MAP_PANELS:
@@ -205,7 +224,7 @@ class RelationIndicatorTests(unittest.TestCase):
         )
         with (mock.patch.object(map_input, "map_ui_bar_at_position", return_value=False),
               mock.patch.object(map_input.queries, "get_clicked_province", return_value=foreign_tile),
-              mock.patch.object(map_input.sidebar_info, "prepare_unit_roster"),
+              mock.patch.object(map_input.sidebar_info, "prepare_province_sidebar"),
               mock.patch.object(map_input.camera_handler, "center_camera_on_province"),
               mock.patch.object(map_input.sound_effects, "play_ui_sound")):
             self.assertTrue(map_input._select_map_province(game, (400, 200), navigate=False))
@@ -228,50 +247,49 @@ class RelationIndicatorTests(unittest.TestCase):
 
 
 class ExitConfirmationTests(unittest.TestCase):
-    """The quit-to-menu dialog is drawn by ui/rendering/map_renderer.py
-    and clicked in screens/game/map_input.py. Its button geometry used to be written
-    out in both, in two different coordinate frames, agreeing only by accident
-    of the box's height."""
-
     @classmethod
     def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
+        app_harness.boot()
         cls.map = app_harness.boot_map()
-        cls.real_get_pos = pygame.mouse.get_pos
 
     def setUp(self):
-        self.map.show_exit_confirmation = True
-        self.map.refresh_ui()
-        self.map.draw(self.surface)
+        self.enterContext(app_harness.patch_map(self.map, done=False, next_state=None, diplomatic_popups=[]))
+        self.parent = modal_stack.active()
+        self.map.exit_to_menu()
+        self.modal = modal_stack.active()
+        self.assertIsNot(self.modal, self.parent)
 
     def tearDown(self):
-        pygame.mouse.get_pos = self.real_get_pos
-        self.map.show_exit_confirmation = False
+        if modal_stack.active() is self.modal:
+            modal_stack.pop()
 
-    def press(self, pos):
-        pygame.mouse.get_pos = lambda: pos
-        map_input.handle_map_events(
-            self.map, pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=pos, button=1))
+    def test_stay_closes_only_the_dialog(self):
+        province = self.map.selected_province
+        pos = self.modal.screen.no_rect.center
+        self.modal.handle_events([
+            pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=pos, button=1),
+            pygame.event.Event(pygame.MOUSEBUTTONUP, pos=pos, button=1),
+        ])
+        self.modal.update()
+        self.assertIs(modal_stack.active(), self.parent)
+        self.assertFalse(self.map.done)
+        self.assertIs(self.map.selected_province, province)
 
-    def test_drawing_publishes_both_button_rects(self):
-        self.assertIsNotNone(getattr(self.map, "exit_yes_rect", None))
-        self.assertIsNotNone(getattr(self.map, "exit_no_rect", None))
+    def test_escape_closes_only_the_dialog(self):
+        province = self.map.selected_province
+        self.modal.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)])
+        self.modal.update()
+        self.assertIs(modal_stack.active(), self.parent)
+        self.assertFalse(self.map.done)
+        self.assertIs(self.map.selected_province, province)
 
-    def test_clicking_anywhere_in_the_drawn_stay_button_cancels(self):
-        """Every corner of the painted button has to answer, which is exactly
-        what the two-coordinate-frame version could not guarantee."""
-        rect = self.map.exit_no_rect
-        for pos in (rect.center, (rect.left + 1, rect.top + 1), (rect.right - 1, rect.top + 1),
-                    (rect.left + 1, rect.bottom - 1), (rect.right - 1, rect.bottom - 1)):
-            with self.subTest(pos=pos):
-                self.map.show_exit_confirmation = True
-                self.press(pos)
-                self.assertFalse(self.map.show_exit_confirmation,
-                                 f"click at {pos} missed the drawn STAY button")
+    def test_confirm_exits_to_the_menu(self):
+        self.modal.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_y)])
+        self.modal.update()
+        self.assertIs(modal_stack.active(), self.parent)
+        self.assertTrue(self.map.done)
+        self.assertEqual(self.map.next_state, "MENU")
 
-    def test_clicking_outside_both_buttons_does_nothing(self):
-        self.press((self.map.exit_no_rect.right + 40, self.map.exit_no_rect.centery))
-        self.assertTrue(self.map.show_exit_confirmation)
 
 if __name__ == "__main__":
     unittest.main()

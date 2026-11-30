@@ -159,7 +159,7 @@ class Research_List_Screen(NationListOverlayScreen):
         p = self.panel_rect
         c_res = self.map_screen.world.nation_data.get(country_id, {}).get("research", {})
         is_diff = any(c_res.get(k, v) != v for k, v in self.default_research.items())
-        name = queries.get_country_display_name(country_id, self.map_screen.world.nation_data)
+        name = self.country_label(country_id)
         label = f"[MODIFIED] {name}" if is_diff else name
         btn = Button(p.x + self.ROW_INSET, y, "list_row", "blue", label, lambda cc=country_id: self.edit_country(cc))
         btn.rect.width = p.width - 2 * self.ROW_INSET

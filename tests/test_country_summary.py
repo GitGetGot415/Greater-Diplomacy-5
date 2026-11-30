@@ -31,7 +31,7 @@ def world():
     game = StubMapScreen(["A", "B", "C"])
     game.selected_province = None
     game.hide_top_info = game.hide_flag = game.session.selection_mode = False
-    game.show_player_ready_screen = game.show_exit_confirmation = game.session.is_saving = False
+    game.show_player_ready_screen = game.session.is_saving = False
     game.session.ai_is_thinking = game.session.viewing_ai_moves = False
     game.feedback_text = ""
     game.world.scenario_settings = {"fog_of_war": True}
@@ -294,7 +294,7 @@ class CountrySummaryTests(unittest.TestCase):
     def test_hidden_flags_and_blocked_map_phases_have_no_summary_hitbox(self):
         game = world()
         for field in ("hide_flag", "hide_top_info", "selection_mode", "show_player_ready_screen",
-                      "show_exit_confirmation", "is_saving", "ai_is_thinking", "viewing_ai_moves"):
+                      "is_saving", "ai_is_thinking", "viewing_ai_moves"):
             with self.subTest(field=field):
                 setattr(state_owner(game, field), field, True)
                 self.assertIsNone(flag_renderer.flag_button_rect(game))

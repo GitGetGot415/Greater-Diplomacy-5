@@ -10,13 +10,13 @@ from data import queries
 from map_logic.diplomacy import faction_leadership, faction_records
 
 
-def apply_editor_territory_brush(context, province, remove=False):
+def apply_editor_territory_brush(context, province, remove=False, *, before_change=None):
     """Apply Brush or Paint to territory or cores. Return changed map layers."""
     world_state = world_for(context)
     session_state = session_for(context)
 
     mode = context.editor_mode
-    if (not session_state.is_editor or mode not in ("NATION", "CORE")
+    if (not session_state.is_editor or not queries.editor_brush_supports_fill(mode)
             or not province or province.get("owner") in c.WATER_NATIONS):
         return set()
     # Collect the full region before changing its owner or cores.
@@ -28,6 +28,8 @@ def apply_editor_territory_brush(context, province, remove=False):
     for index, target in enumerate(targets):
         if mode == "NATION":
             if not remove and target.get("owner") != nation:
+                if before_change and not layers:
+                    before_change()
                 # A fill has one previous owner. Check its remaining land once.
                 conquer_province(context, target, nation,
                                  refresh_visuals=not fill,
@@ -38,15 +40,21 @@ def apply_editor_territory_brush(context, province, remove=False):
             if remove:
                 if nation not in cores:
                     continue
-                remove_core(context, target, nation, refresh_visuals=not fill)
+                change = remove_core
             elif nation in c.UNOWNED_LAND_OWNERS:
                 if not cores:
                     continue
-                clear_cores(context, target, refresh_visuals=not fill)
+                change = None
             else:
                 if nation in cores:
                     continue
-                add_core(context, target, nation, refresh_visuals=not fill)
+                change = add_core
+            if before_change and not layers:
+                before_change()
+            if change is None:
+                clear_cores(context, target, refresh_visuals=not fill)
+            else:
+                change(context, target, nation, refresh_visuals=not fill)
             context.centers_need_update = True
             layers.add("cores")
     return layers

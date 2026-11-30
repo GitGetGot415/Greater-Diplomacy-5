@@ -331,6 +331,23 @@ class DeclareIndependenceFieldTests(SharedUiTestCase):
 
 
 class EditorWindowTests(SharedUiTestCase):
+    def test_invalid_starting_economy_keeps_all_values_in_the_draft(self):
+        from screens.editors.date_economy_screens import Starting_Economy_Edit_Screen
+
+        country = {"materials": 3, "fuel": 7}
+        screen = Starting_Economy_Edit_Screen(mock_map(player_country="Editor", nation_data={"Alpha": country}), "Alpha")
+        screen.fields["materials"].text = "12"
+        screen.fields["fuel"].text = ""
+        with mock.patch("ui.dialogs.show_error") as error:
+            screen.action_button.callback()
+        error.assert_called_once()
+        self.assertEqual(country, {"materials": 3, "fuel": 7})
+        self.assertFalse(screen.done)
+        screen.fields["fuel"].text = "8"
+        screen.action_button.callback()
+        self.assertEqual((country["materials"], country["fuel"]), (12, 8))
+        self.assertTrue(screen.done)
+
     def test_date_form_writes_its_fields(self):
         from screens.editors.date_economy_screens import Editor_Date_Screen
 
@@ -369,6 +386,20 @@ class EditorWindowTests(SharedUiTestCase):
         self.assertIsInstance(opened, Starting_Economy_Edit_Screen)
         self.assertEqual(opened.country_id, "Alpha")
         self.assertEqual(run.call_args.kwargs["on_done"], screen.refresh_ui)
+
+    def test_editor_picker_sorts_and_searches_by_disambiguated_country_name(self):
+        from screens.editors.date_economy_screens import Starting_Economy_List_Screen
+
+        game = mock_map(player_country="Editor", map_data={}, nation_data={
+            "A": {"name": "Zulu"}, "B": {"name": "Alpha"}, "C": {"name": "Alpha"}})
+        with mock.patch("ui.navigation.screen.queries.get_living_nations", return_value={"A", "B", "C"}):
+            screen = Starting_Economy_List_Screen(game)
+        self.assertEqual(screen.visible_countries, [("Alpha (B)", "B"), ("Alpha (C)", "C"), ("Zulu", "A")])
+        screen.search_field.set_text("ALPHA")
+        self.assertEqual(screen.visible_countries, [("Alpha (B)", "B"), ("Alpha (C)", "C")])
+        with mock.patch.object(screen, "edit") as edit:
+            button_named(screen, "Alpha (C)").callback()
+        edit.assert_called_once_with("C")
 
     def test_attribute_picker_stores_the_value_and_rebuilds(self):
         from ui.dialogs import pickers
@@ -602,12 +633,10 @@ class BackKeySoundTests(SharedUiTestCase):
     def test_map_only_sounds_when_it_closes_something(self):
         from screens.game.map import Map
         from screens.setup import player_setup
-        from ui.panels import army_panel
         from ui import sound_effects
 
         game = mock.Mock(selected_province=None, pending_selection=None)
-        with mock.patch.object(army_panel, "handle_back_key", return_value=False), \
-                mock.patch.object(sound_effects, "play_ui_sound") as sound:
+        with mock.patch.object(sound_effects, "play_ui_sound") as sound:
             Map.handle_back_key(game)
             sound.assert_not_called()
             game.pending_selection = "CountryA"
@@ -687,6 +716,13 @@ class OneSoundPerClickTests(SharedUiTestCase):
         screen = ListSelectScreen(self.controller, "Pick", "Choose", [("Choice", "value")], picked.append)
         self.assertEqual(self.click_sounds(button_named(screen, "Choice")), ["select_sub_category"])
         self.assertEqual(picked, ["value"])
+        self.assertTrue(screen.done)
+
+        screen = ListSelectScreen(self.controller, "Pick", "Choose", [("Choice", "other")], picked.append)
+        with mock.patch("ui.sound_effects.play_ui_sound") as sound:
+            screen.handle_events([key(pygame.K_RETURN)])
+        sound.assert_called_once_with("select_sub_category")
+        self.assertEqual(picked, ["value", "other"])
         self.assertTrue(screen.done)
 
         item = CheckboxItem("value", "Choice")

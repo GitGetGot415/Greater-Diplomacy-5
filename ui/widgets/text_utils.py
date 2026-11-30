@@ -23,6 +23,16 @@ import data.constants as c
 INLINE_ICON_GAP = 6
 
 
+def picker_item_label(item):
+    return item[0] if isinstance(item, tuple) else str(item)
+
+
+def filter_picker_items(items, search_text):
+    """Match the visible labels of picker rows."""
+    query = search_text.casefold()
+    return [item for item in items if query in picker_item_label(item).casefold()] if query else items
+
+
 def render_inline_text(parts, font, max_width, color, *, wrap=False, icon_gap=INLINE_ICON_GAP):
     """Cache text lines with optional icons. Each part contains text and a cached icon."""
     if max_width <= 0:

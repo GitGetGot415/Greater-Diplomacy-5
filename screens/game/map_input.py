@@ -99,7 +99,7 @@ def _select_map_province(map_screen, position, navigate=True):
     if province is None or not _can_inspect_province(map_screen, province):
         return False
     map_screen.selected_province = province
-    sidebar_info.prepare_unit_roster(map_screen, province)
+    sidebar_info.prepare_province_sidebar(map_screen, province)
     ui_info_popup.prepare_relation_indicators(map_screen)
     camera_handler.center_camera_on_province(
         map_screen.camera, province["center"], c.SCREEN_WIDTH, c.SCREEN_HEIGHT,
@@ -251,8 +251,7 @@ def _handle_map_unit_selection(map_screen, event, on_ui):
 
 def _handle_blocking_state(map_screen, event, mx, my):
     """Screens that take over the map. Returns True when one of them is showing."""
-    if (getattr(event, "mobile_drag", False)
-            and (map_screen.show_player_ready_screen or map_screen.show_exit_confirmation)):
+    if getattr(event, "mobile_drag", False) and map_screen.show_player_ready_screen:
         return True
     # --- HOTSEAT MULTIPLAYER HIJACK ---
     if map_screen.show_player_ready_screen:
@@ -266,19 +265,6 @@ def _handle_blocking_state(map_screen, event, mx, my):
                 map_screen.show_feedback("Turn started for " + queries.get_country_display_name(
                     map_screen.session.player_country, map_screen.world.nation_data))
         return True # Block all other map events!
-
-    # --- CONFIRMATION LOGIC HIJACK ---
-    if map_screen.show_exit_confirmation:
-        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            # Hit-tests the rects map_renderer published while drawing the
-            # dialog, rather than re-deriving them here in a different frame.
-            yes_rect = map_screen.exit_yes_rect
-            no_rect = map_screen.exit_no_rect
-            if yes_rect and yes_rect.collidepoint(mx, my):
-                map_screen.confirm_exit()
-            elif no_rect and no_rect.collidepoint(mx, my):
-                map_screen.cancel_exit()
-        return True # Block all other map events while confirming
 
     # --- SAVING HIJACK ---
     if map_screen.session.is_saving:
@@ -541,19 +527,20 @@ def _handle_editor_undo(map_screen, event):
     return False
 
 
-def _paint_claim(map_screen, province):
+def _paint_claim(map_screen, province, before_change):
     if province.get("owner") in c.WATER_NATIONS:
         return False
     if map_screen.brush_nation in c.UNOWNED_LAND_OWNERS:
         province_id = province["id"]
         if any(province_id in data.get("claims", [])
                for data in map_screen.world.nation_data.values()):
+            before_change()
             ownership.clear_claims(map_screen, province)
             return True
         return False
-    claims = map_screen.world.nation_data.setdefault(
-        map_screen.brush_nation, {}).setdefault("claims", [])
+    claims = map_screen.world.nation_data.get(map_screen.brush_nation, {}).get("claims", [])
     if province["id"] not in claims:
+        before_change()
         ownership.add_claim(map_screen, province, map_screen.brush_nation)
         return True
     return False
@@ -587,10 +574,11 @@ def _buildings_after_brush(current_buildings, brush_building):
     return new_list
 
 
-def _paint_building(map_screen, province):
+def _paint_building(map_screen, province, before_change):
     current_buildings = province.get("buildings", [])
     if map_screen.brush_building == "None":
         if current_buildings:
+            before_change()
             province["buildings"] = []
             return True
         return False
@@ -603,41 +591,44 @@ def _paint_building(map_screen, province):
 
     new_list = _buildings_after_brush(current_buildings, map_screen.brush_building)
     if new_list != current_buildings:
+        before_change()
         province["buildings"] = new_list
         return True
     return False
 
 
-def _paint_resource(map_screen, province):
+def _paint_resource(map_screen, province, before_change):
     if map_screen.brush_resource_type == "None":
         # Wipe all resources if the "None" brush is used
         if province.get("resources"):
+            before_change()
             province["resources"] = {}
             return True
         return False
 
-    # Ensure resources is a dictionary
-    if not isinstance(province.get("resources"), dict):
-        province["resources"] = {}
-
-    if province["resources"].get(map_screen.brush_resource_type) != map_screen.brush_resource_amount:
-        province["resources"][map_screen.brush_resource_type] = map_screen.brush_resource_amount
+    resources = province.get("resources")
+    if not isinstance(resources, dict) or resources.get(map_screen.brush_resource_type) != map_screen.brush_resource_amount:
+        before_change()
+        if not isinstance(resources, dict):
+            resources = province["resources"] = {}
+        resources[map_screen.brush_resource_type] = map_screen.brush_resource_amount
         return True
     return False
 
 
-def _erase_or_pick_with_brush(map_screen, province, editor_layers):
+def _erase_or_pick_with_brush(map_screen, province, editor_layers, before_change):
     """The right mouse button: removes a core or claim, or picks the tile's owner."""
     if province.get("owner") in c.WATER_NATIONS:
         return False
     if map_screen.editor_mode == "CORE":
-        changed_layers = ownership.apply_editor_territory_brush(map_screen, province, remove=True)
+        changed_layers = ownership.apply_editor_territory_brush(map_screen, province, remove=True, before_change=before_change)
         editor_layers.update(changed_layers)
         return bool(changed_layers)
     if map_screen.editor_mode == "CLAIM":
         claims = map_screen.world.nation_data.get(
             map_screen.brush_nation, {}).get("claims", [])
         if province["id"] in claims:
+            before_change()
             ownership.remove_claim(map_screen, province, map_screen.brush_nation)
             return True
         return False
@@ -647,9 +638,11 @@ def _erase_or_pick_with_brush(map_screen, province, editor_layers):
     return False
 
 
-def _place_unit_with_brush(map_screen, province):
+def _place_unit_with_brush(map_screen, province, before_change=None):
     if map_screen.brush_unit == "None":
         if province.get("units"):
+            if before_change:
+                before_change()
             province["units"] = []
             map_screen.show_feedback("Units cleared from province")
             return True
@@ -668,7 +661,7 @@ def _place_unit_with_brush(map_screen, province):
         map_screen.show_feedback("Cannot place units in unowned territory!")
         return False
     try:
-        unit_actions.place_units(map_screen, province, owner, map_screen.brush_unit)
+        unit_actions.place_units(map_screen, province, owner, map_screen.brush_unit, before_change=before_change)
     except ValueError as error:
         map_screen.show_feedback(str(error))
         return False
@@ -680,42 +673,42 @@ def _place_unit_with_brush(map_screen, province):
 
 def _handle_editor_brush(map_screen, event):
     """Editor painting. It runs after hover logic, which finds the tile to paint."""
+    province = map_screen.hovered_province
+    if province is None or event.type not in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEMOTION):
+        return
+
+    def before_change():
+        if not map_screen.editor_stroke_recorded:
+            queries.save_editor_state(map_screen)
+            map_screen.editor_stroke_recorded = True
+
     editor_changed = False
     editor_layers = set()
-
-    # Capture the map state right before a new paint stroke begins
-    if event.type == pygame.MOUSEBUTTONDOWN and event.button in (1, 3):
-        queries.save_editor_state(map_screen)
-
-    fill_active = (map_screen.editor_mode in ("NATION", "CORE")
+    fill_active = (queries.editor_brush_supports_fill(map_screen.editor_mode)
                    and map_screen.editor_selection_tool == "PAINT")
-    pressed = pygame.mouse.get_pressed()
     # Paint runs once per click. Dragging must not fill a second region.
-    left_pressed = (event.type == pygame.MOUSEBUTTONDOWN and event.button == 1
-                    if fill_active else pressed[0])
-    right_pressed = (event.type == pygame.MOUSEBUTTONDOWN and event.button == 3
-                     if fill_active else pressed[2])
+    if event.type == pygame.MOUSEBUTTONDOWN:
+        left_pressed, right_pressed = event.button == 1, event.button == 3
+    elif fill_active:
+        return
+    else:
+        left_pressed, _, right_pressed = pygame.mouse.get_pressed()
 
-    province = map_screen.hovered_province
-    if province:
-        if left_pressed:
-            if map_screen.editor_mode in ("NATION", "CORE"):
-                editor_layers.update(ownership.apply_editor_territory_brush(map_screen, province))
-                editor_changed = bool(editor_layers)
-            elif map_screen.editor_mode == "CLAIM":
-                editor_changed = _paint_claim(map_screen, province)
-            elif map_screen.editor_mode == "BUILDING":
-                editor_changed = _paint_building(map_screen, province)
-            elif map_screen.editor_mode == "RESOURCE":
-                editor_changed = _paint_resource(map_screen, province)
+    if left_pressed:
+        if queries.editor_brush_supports_fill(map_screen.editor_mode):
+            editor_layers.update(ownership.apply_editor_territory_brush(map_screen, province, before_change=before_change))
+            editor_changed = bool(editor_layers)
+        elif map_screen.editor_mode == "CLAIM":
+            editor_changed = _paint_claim(map_screen, province, before_change)
+        elif map_screen.editor_mode == "BUILDING":
+            editor_changed = _paint_building(map_screen, province, before_change)
+        elif map_screen.editor_mode == "RESOURCE":
+            editor_changed = _paint_resource(map_screen, province, before_change)
+        elif map_screen.editor_mode == "UNIT" and event.type == pygame.MOUSEBUTTONDOWN:
+            editor_changed = _place_unit_with_brush(map_screen, province, before_change)
 
-        if right_pressed:
-            editor_changed = _erase_or_pick_with_brush(map_screen, province, editor_layers) or editor_changed
-
-        # Unit placement logic
-        if (event.type == pygame.MOUSEBUTTONDOWN and event.button == 1
-                and map_screen.editor_mode == "UNIT"):
-            editor_changed = _place_unit_with_brush(map_screen, province) or editor_changed
+    if right_pressed:
+        editor_changed = _erase_or_pick_with_brush(map_screen, province, editor_layers, before_change) or editor_changed
 
     if editor_changed:
         map_screen.queue_editor_visual_refresh(*editor_layers)
@@ -835,6 +828,9 @@ def handle_map_events(map_screen, event):
     if event_pos is None:
         event_pos = pygame.mouse.get_pos()
     mx, my = event_pos
+    if (map_screen.session.is_editor and event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP)
+            and event.button in EDITOR_BRUSH_MOUSE_BUTTONS):
+        map_screen.editor_stroke_recorded = False
 
     if diplomatic_popups.handle_events(map_screen, event):
         return

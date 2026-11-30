@@ -251,6 +251,7 @@ class Edit_Country_Screen(Screen):
         self.palette = EDITOR_COLOR_PALETTE
 
     def on_enter(self, app, previous):
+        self.back_state = "PUPPETS" if previous is not None and previous is app.states.get("PUPPETS") else "MAP"
         self.start_editor(app.states["MAP"])
 
     def start_editor(self, map_ref):
@@ -475,7 +476,7 @@ class Edit_Country_Screen(Screen):
             self.map_screen.session.pending_subject_appearances[self.editing_country] = queries.country_appearance_draft(p_data)
         
         self.map_screen.show_feedback("Country Data Saved!")
-        self.force_exit_to_map()
+        self.finish_exit()
 
     def execute_draw(self, mx, my, is_click):
         """Handles applying the brush or fill onto the proper surface"""
@@ -609,15 +610,3 @@ class Edit_Country_Screen(Screen):
         id_text = f"Country ID: {self.editing_country}"
         id_surf = normal_font.render(id_text, True, c.UI_TEXT_MUTED)
         surface.blit(id_surf, (id_display_x, id_display_y))
-
-    def exit_screen(self):
-        # Backing out with pending edits asks before discarding them.
-        if self.has_unsaved_changes():
-            dialogs.ask_yes_no("Unsaved Changes", "Discard Unsaved Changes?",
-                               lambda confirmed: self.force_exit_to_map() if confirmed else None,
-                               yes_label="Discard", no_label="Cancel")
-        else:
-            self.force_exit_to_map()
-
-    def force_exit_to_map(self):
-        super().exit_screen()

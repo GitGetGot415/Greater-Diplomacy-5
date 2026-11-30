@@ -654,7 +654,7 @@ class PuppetManagementControlTests(unittest.TestCase):
         self.screen.set_siphon("Core", "manpower", c.MAX_PUPPET_SIPHON)
         self.assertFalse(self.map.world.nation_data["Master"]["pending_diplomacy"])
         self.assertEqual(self.map.world.nation_data["Core"]["siphon_rates"]["manpower"], 0)
-        self.map.change_state.assert_not_called()
+        self.assertFalse(self.screen.done)
 
     def test_submitted_realtime_player_cannot_change_an_open_screen(self):
         self.map.session.mode = REALTIME
@@ -679,8 +679,26 @@ class PuppetManagementControlTests(unittest.TestCase):
         self.click(self.button("Undo Take"))
         self.click(self.button("Edit"))
         self.assertEqual(self.map.editing_country, "Core")
-        self.map.change_state.assert_called_once_with("EDIT_COUNTRY")
+        self.assertEqual(self.screen.next_state, "EDIT_COUNTRY")
         self.assertTrue(self.screen.done)
+
+    def test_country_editor_returns_to_the_selected_subject(self):
+        from screens.editors.edit_country import Edit_Country_Screen
+
+        controller, _ = app_harness.boot()
+        editor = Edit_Country_Screen()
+        self.map.world.nation_data["Master"]["puppets"].reverse()
+        with mock.patch.dict(controller.states, {"MAP": self.map, "PUPPETS": self.screen, "EDIT_COUNTRY": editor}), \
+                mock.patch.object(controller, "active_state", self.screen):
+            self.screen.select_subject("Core")
+            self.screen.edit_puppet("Core")
+            controller.flip_state()
+            self.assertIs(controller.active_state, editor)
+            self.assertEqual(editor.editing_country, "Core")
+            editor.exit_screen()
+            controller.flip_state()
+            self.assertIs(controller.active_state, self.screen)
+            self.assertEqual(self.screen.selected_subject, "Core")
 
     def test_empty_subject_list_can_still_open_release_and_back_returns_to_map(self):
         self.map.world.nation_data["Master"]["puppets"] = []
@@ -739,9 +757,9 @@ class PuppetReleaseControlTests(unittest.TestCase):
         self.assertEqual(self.map.world.nation_data["Master"]["release_puppet_queue"], [])
 
     def test_normal_player_still_opens_the_subject_manager(self):
-        with mock.patch.object(puppets_screen, "_run_pygame_sub_screen") as launch:
-            puppets_screen.open_puppets_menu(self.map)
-        self.assertIsInstance(launch.call_args.args[1], puppets_screen.Puppets_Screen)
+        self.map.change_state = mock.Mock()
+        puppets_screen.open_puppets_menu(self.map)
+        self.map.change_state.assert_called_once_with("PUPPETS")
 
     def click_button(self, modal, button):
         pos = button.rect.center

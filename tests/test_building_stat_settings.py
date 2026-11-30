@@ -258,6 +258,8 @@ class BuildingStatEditorTests(unittest.TestCase):
         with mock.patch("ui.dialogs.ask_yes_no", side_effect=lambda _t, _m, cb: cb(True)), \
                 mock.patch("ui.dialogs.show_success"):
             screen.reset_to_defaults()
+            self.assertEqual(settings["building_stat_overrides"], PLAYER_STATS)
+            screen.save_all()
         self.assertFalse(settings.get("building_stat_overrides"))
         self.assertFalse(settings.get("unit_range_overrides"))
         # Reset turns every Use Defaults back to its starting value.
@@ -387,6 +389,8 @@ class BuildingStatEditorTests(unittest.TestCase):
         with mock.patch("ui.dialogs.ask_yes_no", side_effect=lambda _t, _m, cb: cb(True)), \
                 mock.patch("screens.editors.unit_stats_editor.rebuild"):
             screen.reset_to_defaults()
+            self.assertTrue(map_screen.world.scenario_settings["map_defaults"]["building_stat_overrides"])
+            screen.save_all()
         self.assertEqual(map_screen.world.scenario_settings["map_defaults"]["building_stat_overrides"], {})
 
 

@@ -11,10 +11,11 @@ from ui.rendering.font_manager import fonts
 from ui.panels import map_top_right_layout
 from ui.widgets.ui_elements import process_text_input
 from ui.widgets import ui_elements
-from ui import mobile_keyboard, sound_effects
+from ui import mobile_keyboard
 
 from screens.game.defense_area_screen import DefenseAreaScreen
 from ui.navigation import screen_runner
+from ui.navigation.modal_screen import ModalScreen
 
 
 TRAY_BG = (15, 22, 42, 225)
@@ -95,7 +96,7 @@ def _editor_state(map_screen):
     return state
 
 
-def _open_editor(map_screen, army):
+def _open_editor(map_screen, army, on_done=None):
     if army["id"] == c.UNASSIGNED_ARMY_ID:
         return
     map_screen.army_editor_state = {
@@ -113,6 +114,7 @@ def _open_editor(map_screen, army):
         "color_channel": None,
         "name_active": False,
     }
+    screen_runner._run_pygame_sub_screen(map_screen, _ArmyEditorModal(map_screen), on_done=on_done)
 
 
 def _name_field_rect(rect):
@@ -250,7 +252,7 @@ def _draw_emblem(surface, symbol, custom_symbol, color, rotation, center, size, 
 
 def _save_editor(map_screen):
     state = _editor_state(map_screen)
-    if state is None:
+    if state is None or not queries.realtime_turn_open(map_screen):
         return False
     army = queries.update_army_presentation(
         map_screen.session.player_country, state["army_id"], state["name"],
@@ -274,6 +276,7 @@ def _open_custom_symbol_editor(map_screen, editor_state):
         "pixels": _custom_symbol_pixels(editor_state["custom_symbol"]),
         "brush": c.ARMY_CUSTOM_SYMBOL_RED,
     }
+    screen_runner._run_pygame_sub_screen(map_screen, _ArmyEditorModal(map_screen, custom=True))
 
 
 def _custom_symbol_editor_state(map_screen):
@@ -311,24 +314,26 @@ def _set_custom_pixel(custom_state, canvas, position):
     return True
 
 
-def _handle_custom_symbol_event(map_screen, event):
+def _apply_custom_symbol(map_screen, custom_state):
+    custom_symbol = _custom_symbol_rows(custom_state["pixels"])
+    if custom_symbol is None:
+        map_screen.show_feedback("Draw at least one red or black pixel")
+        return
+    editor_state = map_screen.army_editor_state
+    editor_state["symbol"] = ""
+    editor_state["custom_symbol"] = custom_symbol
+    map_screen.army_custom_symbol_state = None
+
+
+def _handle_custom_symbol_event(map_screen, event, cancel_editor):
     custom_state = _custom_symbol_editor_state(map_screen)
     if custom_state is None:
         return False
     rect = _custom_symbol_editor_rect()
     canvas = _custom_canvas_rect(rect)
     if event.type == pygame.KEYDOWN:
-        if event.key == pygame.K_ESCAPE:
-            handle_back_key(map_screen)
-        elif event.key == pygame.K_RETURN:
-            custom_symbol = _custom_symbol_rows(custom_state["pixels"])
-            if custom_symbol is None:
-                map_screen.show_feedback("Draw at least one red or black pixel")
-            else:
-                editor_state = _editor_state(map_screen)
-                editor_state["symbol"] = ""
-                editor_state["custom_symbol"] = custom_symbol
-                map_screen.army_custom_symbol_state = None
+        if event.key == pygame.K_RETURN:
+            _apply_custom_symbol(map_screen, custom_state)
         return True
     if event.type == pygame.MOUSEMOTION and event.buttons[0]:
         _set_custom_pixel(custom_state, canvas, event.pos)
@@ -352,34 +357,13 @@ def _handle_custom_symbol_event(map_screen, event):
     cancel = pygame.Rect(rect.right - 120, rect.bottom - 42, 94, 26)
     done = pygame.Rect(rect.right - 224, rect.bottom - 42, 94, 26)
     if cancel.collidepoint(event.pos):
-        map_screen.army_custom_symbol_state = None
+        cancel_editor()
     elif done.collidepoint(event.pos):
-        custom_symbol = _custom_symbol_rows(custom_state["pixels"])
-        if custom_symbol is None:
-            map_screen.show_feedback("Draw at least one red or black pixel")
-        else:
-            editor_state = _editor_state(map_screen)
-            editor_state["symbol"] = ""
-            editor_state["custom_symbol"] = custom_symbol
-            map_screen.army_custom_symbol_state = None
+        _apply_custom_symbol(map_screen, custom_state)
     return True
 
 
-def handle_back_key(map_screen):
-    """Close the foremost army editor layer, returning whether one was open."""
-    if _custom_symbol_editor_state(map_screen) is not None:
-        sound_effects.play_ui_sound("back")
-        map_screen.army_custom_symbol_state = None
-        return True
-    if _editor_state(map_screen) is not None:
-        sound_effects.play_ui_sound("back")
-        map_screen.army_editor_state = None
-        map_screen.army_custom_symbol_state = None
-        return True
-    return False
-
-
-def _handle_editor_event(map_screen, event):
+def _handle_editor_event(map_screen, event, cancel_editor):
     state = _editor_state(map_screen)
     if state is None:
         return False
@@ -388,9 +372,7 @@ def _handle_editor_event(map_screen, event):
         state["name_active"] = False
         return True
     if event.type == pygame.KEYDOWN:
-        if event.key == pygame.K_ESCAPE:
-            handle_back_key(map_screen)
-        elif event.key == pygame.K_RETURN:
+        if event.key == pygame.K_RETURN:
             _save_editor(map_screen)
         elif not state["name_active"]:
             return True
@@ -422,9 +404,7 @@ def _handle_editor_event(map_screen, event):
         return True
     close = pygame.Rect(rect.right - 30, rect.y + 10, 18, 18)
     if close.collidepoint(event.pos):
-        sound_effects.play_ui_sound("back")
-        map_screen.army_editor_state = None
-        map_screen.army_custom_symbol_state = None
+        cancel_editor()
         return True
     for symbol, symbol_rect in _symbol_rects(rect):
         if symbol_rect.collidepoint(event.pos):
@@ -452,8 +432,7 @@ def _handle_editor_event(map_screen, event):
     if save.collidepoint(event.pos):
         _save_editor(map_screen)
     elif cancel.collidepoint(event.pos):
-        map_screen.army_editor_state = None
-        map_screen.army_custom_symbol_state = None
+        cancel_editor()
     return True
 
 
@@ -462,12 +441,6 @@ def _draw_editor(map_screen, surface):
     if state is None:
         return
     rect = _editor_rect()
-    shade = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
-    shade.fill((0, 0, 0, 105))
-    surface.blit(shade, (0, 0))
-    style = ARMY_EDITOR_STYLES["main"]
-    ui_elements.draw_pixel_panel(surface, rect, style["color"], EDITOR_BORDER,
-                                 gradient_strength=style["gradient_strength"])
     title_font, text_font = fonts.get("button"), fonts.get("tiny")
     title = title_font.render("EDIT ARMY", True, (235, 245, 255))
     surface.blit(title, (rect.x + 18, rect.y + 11))
@@ -540,12 +513,6 @@ def _draw_custom_symbol_editor(map_screen, surface):
     if custom_state is None:
         return
     rect = _custom_symbol_editor_rect()
-    shade = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
-    shade.fill((0, 0, 0, 130))
-    surface.blit(shade, (0, 0))
-    style = ARMY_EDITOR_STYLES["main"]
-    ui_elements.draw_pixel_panel(surface, rect, style["color"], EDITOR_BORDER,
-                                 gradient_strength=style["gradient_strength"])
     title_font, text_font = fonts.get("button"), fonts.get("tiny")
     title = title_font.render("DRAW CUSTOM EMBLEM", True, (235, 245, 255))
     surface.blit(title, (rect.x + 18, rect.y + 15))
@@ -587,6 +554,52 @@ def _draw_custom_symbol_editor(map_screen, surface):
         ui_elements.draw_pixel_button(surface, button, color)
         label = text_font.render(text, True, (245, 245, 250))
         surface.blit(label, label.get_rect(center=button.center))
+
+
+class _ArmyEditorModal(ModalScreen):
+    """Give each army editing layer its own input and return to its parent."""
+    PANEL_STYLE = ARMY_EDITOR_STYLES["main"]
+    PANEL_BORDER = EDITOR_BORDER
+    PANEL_BORDER_WIDTH = 2
+
+    def __init__(self, map_screen, *, custom=False):
+        rect = _custom_symbol_editor_rect() if custom else _editor_rect()
+        super().__init__(map_screen, None, panel_size=rect.size)
+        self.OVERLAY_ALPHA = 130 if custom else 105
+        self.custom = custom
+
+    @property
+    def listening_for(self):
+        state = self.map_screen.army_editor_state
+        return bool(not self.custom and state and state["name_active"])
+
+    def handle_back_key(self):
+        if self.custom:
+            self.map_screen.army_custom_symbol_state = None
+        else:
+            self.map_screen.army_editor_state = None
+        self.go_back()
+
+    def handle_events(self, events):
+        handle = _handle_custom_symbol_event if self.custom else _handle_editor_event
+        for event in events:
+            if self.done or (not self.custom and self.map_screen.army_custom_symbol_state is not None):
+                return
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                self.handle_back_key()
+            else:
+                handle(self.map_screen, event, self.handle_back_key)
+                self.update()
+
+    def update(self):
+        state = _custom_symbol_editor_state if self.custom else _editor_state
+        if state(self.map_screen) is None:
+            self.finish_exit()
+
+    def draw_body(self, surface):
+        draw_editor = _draw_custom_symbol_editor if self.custom else _draw_editor
+        draw_editor(self.map_screen, surface)
+        self.draw_feedback(surface)
 
 
 def _visible(map_screen, orders_screen=None):
@@ -662,9 +675,7 @@ def _orders_can_use_selection(map_screen, orders_screen):
 
 
 def blocks_map_touch(map_screen, position, orders_screen=None):
-    """Keep map gestures out of the army tray and its editors."""
-    if map_screen.army_editor_state or map_screen.army_custom_symbol_state:
-        return True
+    """Keep map gestures out of the army tray."""
     if not _visible(map_screen, orders_screen):
         return False
     tray, armies = _layout(map_screen, show_create=orders_screen is not None,
@@ -684,8 +695,7 @@ def _assignment_target_at(map_screen, position, tray, armies, orders_screen):
 
 def has_secondary_action_at(map_screen, position, orders_screen=None):
     """Whether a hold on this card can assign selected units to a different army."""
-    if (map_screen is None or map_screen.army_editor_state
-            or map_screen.army_custom_symbol_state or not _visible(map_screen, orders_screen)):
+    if map_screen is None or not _visible(map_screen, orders_screen):
         return False
     tray, armies = _layout(map_screen, show_create=orders_screen is not None,
                             orders_screen=orders_screen)
@@ -696,10 +706,6 @@ def has_secondary_action_at(map_screen, position, orders_screen=None):
 
 def handle_event(map_screen, event, orders_screen=None):
     """Consume army-card input before it can select a province underneath."""
-    if _handle_custom_symbol_event(map_screen, event):
-        return True
-    if _handle_editor_event(map_screen, event):
-        return True
     # Orders uses right-button release to issue movement.  A press on an army
     # card is instead an assignment action, so retain it through its matching
     # release even when the pointer is now over the map behind the tray.
@@ -777,7 +783,7 @@ def handle_event(map_screen, event, orders_screen=None):
         elif _target_area_rect(rect).collidepoint(event.pos):
             _open_target_area(map_screen, army)
         elif _edit_rect(rect).collidepoint(event.pos):
-            _open_editor(map_screen, army)
+            _open_editor(map_screen, army, orders_screen.refresh_ui if orders_screen is not None else None)
         else:
             map_screen.select_army(army["id"], open_orders=orders_screen is None)
             if orders_screen is not None:
@@ -786,7 +792,7 @@ def handle_event(map_screen, event, orders_screen=None):
     return True
 
 
-def draw(map_screen, surface, orders_screen=None, draw_editors=True, selected_ids=None):
+def draw(map_screen, surface, orders_screen=None, selected_ids=None):
     if orders_screen is not None and getattr(orders_screen, "battle_screen", None) is not None:
         return
     show_create = orders_screen is not None
@@ -873,11 +879,3 @@ def draw(map_screen, surface, orders_screen=None, draw_editors=True, selected_id
         ratio = map_screen.scroll_state("army_panel").value / map_screen.scroll_state("army_panel").limit
         handle = pygame.Rect(track.x, track.y + int(travel * ratio), track.width, handle_h)
         ui_elements.draw_slider(surface, track, handle)
-    if draw_editors:
-        draw_editors_over_map(map_screen, surface)
-
-
-def draw_editors_over_map(map_screen, surface):
-    """Draw army editing modals above any owning screen's normal controls."""
-    _draw_editor(map_screen, surface)
-    _draw_custom_symbol_editor(map_screen, surface)

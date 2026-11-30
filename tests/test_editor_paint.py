@@ -197,9 +197,37 @@ class EditorPaintInputTests(unittest.TestCase):
         self.assertEqual(self.provinces[3]["cores"], ["A"])
 
     def test_right_click_still_picks_a_territory_owner(self):
+        self.game.session.editor_redo_history.append("previous stroke")
         self.send(1, pygame.MOUSEBUTTONDOWN, button=3)
         self.assertEqual(self.game.brush_nation, "A")
         self.assertEqual(self.provinces[2]["owner"], "A")
+        self.assertEqual(self.game.session.editor_history, [])
+        self.assertEqual(self.game.session.editor_redo_history, ["previous stroke"])
+
+    def test_resource_picker_reopens_with_the_active_amount_and_type(self):
+        from screens.editors.brush_screens import Resource_Brush_Screen
+        from screens.editors.menus import active_brush_label
+
+        screen = Resource_Brush_Screen(self.game)
+        screen.selected_resource = "Oil"
+        screen.amount_field.text = "37"
+        screen.confirm()
+        self.assertEqual(active_brush_label(self.game), "Resource: Oil (37)")
+        reopened = Resource_Brush_Screen(self.game)
+        self.assertEqual((reopened.selected_resource, reopened.amount_field.text), ("Oil", "37"))
+
+    def test_claim_drag_is_one_undoable_change(self):
+        self.game.editor_mode = "CLAIM"
+        self.game.editor_selection_tool = "BRUSH"
+        self.send(1, pygame.MOUSEBUTTONDOWN)
+        self.send(2, pygame.MOUSEMOTION, held=(True, False, False))
+        self.send(2, pygame.MOUSEBUTTONUP, on_ui=True)
+        self.assertEqual(len(self.game.session.editor_history), 1)
+        with mock.patch.object(self.game, "refresh_all_maps"):
+            queries.restore_editor_state(self.game)
+            self.assertEqual(self.game.world.nation_data["C"].get("claims", []), [])
+            queries.redo_editor_state(self.game)
+            self.assertEqual(self.game.world.nation_data["C"]["claims"], [1, 2])
 
     def test_fill_does_not_click_through_the_toolbar(self):
         self.send(1, pygame.MOUSEBUTTONDOWN, on_ui=True)

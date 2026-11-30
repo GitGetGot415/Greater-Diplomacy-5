@@ -3,7 +3,10 @@
 import collections
 import data.constants as c
 import random
+from collections import Counter
 import re
+import unicodedata
+
 from data.state_access import session_for, viewer_context, world_for
 from data.queries.geometry import is_water_province
 from map_logic.diplomacy import faction_records
@@ -25,15 +28,22 @@ def get_country_display_name(country_id, nation_data, *, use_library=False):
     return name.strip() if isinstance(name, str) and name.strip() else str(country_id)
 
 
-def country_picker_items(country_ids, nation_data):
+def country_picker_items(country_ids, nation_data, *, sort_by_name=False):
     """Build (label, ID) picker rows, exposing IDs only to disambiguate names."""
     country_ids = list(country_ids)
     names = [get_country_display_name(country_id, nation_data) for country_id in country_ids]
-    duplicates = {name for name in names if names.count(name) > 1}
-    return [
-        (f"{name} ({country_id})" if name in duplicates else name, country_id)
+    counts = Counter(names)
+    items = [
+        (f"{name} ({country_id})" if counts[name] > 1 else name, country_id)
         for country_id, name in zip(country_ids, names)
     ]
+    if sort_by_name:
+        def sort_key(item):
+            label = unicodedata.normalize("NFKD", item[0].casefold())
+            return "".join(char for char in label if not unicodedata.combining(char)), item[1]
+
+        items.sort(key=sort_key)
+    return items
 
 
 def _apply_vision_radius(prov, id_to_province, visible_set, partial_set):

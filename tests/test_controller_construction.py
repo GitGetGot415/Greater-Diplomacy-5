@@ -21,7 +21,7 @@ EXPECTED_STATES = {
     "MENU", "NEW_GAME", "RANDOM_SETUP", "LOAD_GAME", "SETTINGS", "UNIT_ART", "CREDITS",
     "MUSIC_PLAYER", "VIEW_ASSETS", "MODS", "MAP_EDITOR_MENU", "NEW_MAP", "SELECT_BASE_MAP", "MAP",
     "PRODUCTION", "ORDERS", "TACTICAL_ORDERS", "BATTLE_EDITOR", "CUSTOM_BATTLE", "TACTICAL_RETREAT", "RESEARCH", "FOCUS_TREE", "ECONOMY", "EDIT_COUNTRY", "STANDALONE_EXPORT", "COUNTRY_SELECT", "MESSAGES",
-    "FACTION", "FACTION_TERRITORIES", "FOCUS_TREE_EDITOR", "SCENARIO_SETTINGS", "MULTIPLAYER_MENU",
+    "FACTION", "FACTION_TERRITORIES", "PUPPETS", "FOCUS_TREE_EDITOR", "SCENARIO_SETTINGS", "MULTIPLAYER_MENU",
     "MULTIPLAYER_HUB", "MULTIPLAYER_HOST", "MULTIPLAYER_JOIN", "MULTIPLAYER_NEW",
     "REAL_TIME_MULTIPLAYER", "REALTIME_HOST_SETUP", "REALTIME_SCENARIO_SELECT", "REALTIME_LOBBY",
     "REALTIME_JOIN", "REALTIME_LAN_BROWSER", "REALTIME_REMOTE_LOBBY", "REALTIME_RELAY_SETUP",
@@ -383,15 +383,17 @@ class GlobalKeyDispatchTests(unittest.TestCase):
 
     def test_keybinds_do_not_fire_while_an_army_name_editor_is_open(self):
         from ui.navigation.screen import dispatch_global_keys
+        from ui.panels.army_panel import _ArmyEditorModal
 
-        state = self.State()
-        state.map_screen = mock.Mock(army_editor_state={"name": "Northern Command"})
+        game = mock.Mock(map_screen=None, army_editor_state={"name_active": True})
+        state = _ArmyEditorModal(game)
+        state.handle_clear_orders_key = mock.Mock()
         event = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DELETE)
         with mock.patch("ui.navigation.screen.queries.get_keybind",
                         side_effect=lambda _action, default: default):
             dispatch_global_keys(state, event)
 
-        self.assertEqual(state.cleared, 0)
+        state.handle_clear_orders_key.assert_not_called()
 
 
 if __name__ == "__main__":
