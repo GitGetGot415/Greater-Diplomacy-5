@@ -6,10 +6,12 @@ from data.map import load_map, save_map
 from data import queries
 from data.state_access import session_for
 from ui.dialogs import file_exchange, pickers
+from ui.dialogs.list_select_screen import ListSelectScreen
 from ui import dialogs
 
 from data.io import country_io
 from screens import editors as editor_screens
+from screens.editors.edit_country import Edit_Country_Screen
 from ui.widgets import text_utils
 from ui.widgets.table_screen import TableScreen, TableColumn
 from screens.game.research import ResearchCountrySelectScreen
@@ -172,15 +174,30 @@ def select_building_brush(map_screen):
                   "Select Building", "Select Building to Place:")
 
 def spec_select_edit_country(map_screen):
-    """Opens a Tkinter window for a Spectator to select which nation to edit."""
+    """Choose a country to edit in the map editor or as a spectator."""
     if not _has_active_countries(map_screen):
         return
-    items = queries.country_picker_items(sorted(queries.get_living_nations(map_screen.world.map_data)),
-                                         map_screen.world.nation_data)
-    def cb(val):
-        map_screen.editing_country = val
-        map_screen.next_state, map_screen.done = "EDIT_COUNTRY", True
-    pickers.open_listbox_selector(map_screen, "Select Nation to Edit", "Select Nation to Edit:", items, cb)
+    country_ids = sorted(queries.get_living_nations(map_screen.world.map_data))
+
+    def refresh_picker():
+        map_screen.refresh_ui()
+        picker.items = queries.country_picker_items(country_ids, map_screen.world.nation_data)
+        picker.refresh_ui()
+
+    def open_country(country_id):
+        map_screen.editing_country = country_id
+        if map_screen.session.is_editor:
+            screen = Edit_Country_Screen()
+            screen.back_state = None
+            screen.start_editor(map_screen)
+            screen_runner._run_pygame_sub_screen(map_screen, screen, on_done=refresh_picker)
+        else:
+            map_screen.next_state, map_screen.done = "EDIT_COUNTRY", True
+
+    items = queries.country_picker_items(country_ids, map_screen.world.nation_data)
+    picker = ListSelectScreen(map_screen, "Select Nation to Edit", "Select Nation to Edit:", items, open_country,
+                              close_on_select=not map_screen.session.is_editor)
+    _launch(map_screen, picker)
 
 def spec_select_research_country(map_screen):
     """Choose View or Edit and a country for the spectator research tree."""

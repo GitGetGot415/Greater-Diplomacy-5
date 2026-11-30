@@ -255,6 +255,48 @@ class LobbyTests(SharedUiTestCase):
 
 
 class EditCountryFieldTests(SharedUiTestCase):
+    def test_map_editor_identity_returns_to_the_same_country_picker(self):
+        from data import queries
+        from screens.editors import menus
+        from ui.navigation import modal_stack
+
+        game = map_double(mode=MAP_EDITOR, player_country="Spectator", done=False,
+                          map_data={1: {"owner": "Alpha"}, 2: {"owner": "Beta"}},
+                          nation_data={"Alpha": {"name": "Alphaland", "color": [1, 2, 3]},
+                                       "Beta": {"name": "Betaland", "color": [4, 5, 6]}},
+                          refresh_ui=mock.Mock(), show_feedback=mock.Mock())
+        with mock.patch.object(modal_stack, "_stack", []), \
+                mock.patch.object(queries, "decode_b64_to_surf", return_value=pygame.Surface((2, 2))), \
+                mock.patch.object(queries, "scrub_default_images"):
+            menus.spec_select_edit_country(game)
+            picker_modal = modal_stack.active()
+            picker = picker_modal.screen
+            picker.search_text = "land"
+            picker.refresh_ui()
+
+            button_named(picker, "Alphaland").callback()
+            editor_modal = modal_stack.active()
+            self.assertIsNot(editor_modal, picker_modal)
+            self.assertEqual(editor_modal.screen.editing_country, "Alpha")
+            editor_modal.screen.country_name = "New Alphaland"
+            editor_modal.screen.btn_save.callback()
+            editor_modal.update()
+            self.assertIs(modal_stack.active(), picker_modal)
+            self.assertEqual(picker.search_text, "land")
+            self.assertIn(("New Alphaland", "Alpha"), picker.visible_items)
+
+            button_named(picker, "Betaland").callback()
+            editor_modal = modal_stack.active()
+            self.assertEqual(editor_modal.screen.editing_country, "Beta")
+            editor_modal.screen.btn_cancel.callback()
+            editor_modal.update()
+            self.assertIs(modal_stack.active(), picker_modal)
+
+            button_named(picker, "Cancel").callback()
+            picker_modal.update()
+            self.assertTrue(modal_stack.is_empty())
+            self.assertFalse(game.done)
+
     def test_typing_reaches_the_clicked_field_and_captures_the_keyboard(self):
         from screens.editors.edit_country import Edit_Country_Screen
         from ui.navigation.screen import keyboard_input_is_captured
