@@ -26,6 +26,18 @@ def order_refund(unit):
     return dict(order.get("refund", {})) if isinstance(order, dict) else {}
 
 
+def place_units(context, province, country, unit_type, quantity=1):
+    """Place units directly for an editor brush or an authored scenario reward."""
+    world = world_for(context)
+    library = queries.get_unit_library(context)
+    if unit_type not in library:
+        raise ValueError("This unit's family is disabled in the map's defaults.")
+    if queries.is_water_province(province) and queries.is_air_unit({"type": unit_type}, context=context):
+        raise ValueError("Aircraft need a land base.")
+    province.setdefault("units", []).extend(
+        queries.create_unit_dict(unit_type, country, library, world.nation_data) for _ in range(quantity))
+
+
 def unit_permission(context, country_id, unit, *, authority="player"):
     if unit.get("owner") != country_id:
         return False

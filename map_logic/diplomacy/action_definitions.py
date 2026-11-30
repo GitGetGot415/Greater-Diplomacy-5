@@ -361,10 +361,11 @@ def handlers_for(field, namespace):
     return handlers
 
 
-def availability(context, sender, target, action, *, phase="draft", scripted=False, responses=None):
+def availability(context, sender, target, action, *, phase="draft", scripted=False, responses=None, allow_member_disband=False):
     """Check game rules independently of selection, player authority, and AI preference.
 
     `scripted` says a scripted event chose this action, which global rules may exempt.
+    A focus reward can allow a member to disband its own faction at delivery.
     """
     from map_logic.diplomacy import global_rules, peace_scope
     world = world_for(context)
@@ -379,7 +380,12 @@ def availability(context, sender, target, action, *, phase="draft", scripted=Fal
     definition = ACTION_DEFINITIONS.get(action)
     if definition is None:
         return Availability(False, "unknown diplomatic action")
-    allowed, reason = definition.legality(context, sender, target, action, nation_data, sender_data, target_data)
+    if allow_member_disband and action == "DISBAND_FACTION" and phase == "send" and sender == target:
+        from data import queries
+        allowed = bool(queries.get_country_faction(sender, nation_data))
+        reason = "" if allowed else "the sender is outside a faction"
+    else:
+        allowed, reason = definition.legality(context, sender, target, action, nation_data, sender_data, target_data)
     if allowed and action in ("PEACE_TREATY", "CEASEFIRE"):
         send_turn = world.time_manager.total_turns if phase == "send" else None
         reason = peace_scope.offer_block_reason(sender, target, nation_data, responses=responses, send_turn=send_turn)

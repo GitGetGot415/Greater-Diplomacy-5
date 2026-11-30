@@ -25,7 +25,9 @@ def first_unmet(world, country, conditions):
 def apply_rewards(context, country, rewards):
     for entry in rewards:
         rule = REWARDS[entry["kind"]]
-        reason = (rule.apply(context, country, **{field: entry[field] for field in rule.fields})
+        parameters = {field: entry[field] for field in rule.fields
+                      if field not in rule.optional_fields or field in entry}
+        reason = (rule.apply(context, country, **parameters)
                   if country in context.world.nation_data else "This country is unavailable.")
         if reason:
             yield f"{describe(context.world, entry, REWARDS)}. {reason}"

@@ -667,16 +667,11 @@ def _place_unit_with_brush(map_screen, province):
     if owner in c.UNPLAYABLE_NATIONS:
         map_screen.show_feedback("Cannot place units in unowned territory!")
         return False
-    unit_library = queries.get_unit_library(map_screen)
-    # The map's defaults can disable the brush's family after it was picked.
-    if map_screen.brush_unit not in unit_library:
-        map_screen.show_feedback("This unit's family is disabled in the map's defaults.")
+    try:
+        unit_actions.place_units(map_screen, province, owner, map_screen.brush_unit)
+    except ValueError as error:
+        map_screen.show_feedback(str(error))
         return False
-    new_unit = queries.create_unit_dict(map_screen.brush_unit, owner, unit_library, map_screen.world.nation_data)
-    if queries.is_air_unit(new_unit, context=map_screen) and queries.is_water_province(province):
-        map_screen.show_feedback("Aircraft need a land base.")
-        return False
-    province.setdefault("units", []).append(new_unit)
     owner_name = queries.get_country_display_name(owner, map_screen.world.nation_data)
     label = queries.get_unit_display_name(map_screen.brush_unit, context=map_screen)
     map_screen.show_feedback(f"Placed {label} for {owner_name}")

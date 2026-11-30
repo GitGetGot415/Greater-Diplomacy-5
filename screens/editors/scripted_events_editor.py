@@ -718,8 +718,8 @@ class _EventEditScreen(_ModalScreen):
             if surface is not None:
                 self.draw(surface)
 
-        def choose(title, prompt, items, select, back):
-            scenario_rule_editor.choose_option(self, title, prompt, items, select, back, redraw=redraw)
+        def choose(title, prompt, items, select, back, *, is_enabled=None):
+            scenario_rule_editor.choose_option(self, title, prompt, items, select, back, redraw=redraw, is_enabled=is_enabled)
 
         scenario_rule_editor.edit_fields(
             self.map_ref, self.target, rule, row.parameters if isinstance(row.parameters, dict) else {},

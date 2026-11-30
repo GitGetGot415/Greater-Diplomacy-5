@@ -64,13 +64,14 @@ def draft_diplomacy_action(context, player_name, target_name, action_type, custo
     return _submit_diplomacy_action(context, player_name, target_name, action_type, custom_msg, timer, parameters)
 
 
-def send_diplomacy_action(context, sender, target, action, custom_msg=""):
+def send_diplomacy_action(context, sender, target, action, custom_msg="", *, allow_member_disband=False):
     """Deliver a focus reward now. Keep the normal answer window for proposals."""
-    return _submit_diplomacy_action(context, sender, target, action, custom_msg, send_now=True)
+    return _submit_diplomacy_action(context, sender, target, action, custom_msg, send_now=True,
+                                    allow_member_disband=allow_member_disband)
 
 
 def _submit_diplomacy_action(context, player_name, target_name, action_type, custom_msg, timer=0, parameters=None,
-                            *, send_now=False):
+                            *, send_now=False, allow_member_disband=False):
     nation_data = world_for(context).nation_data
     pending = nation_data[player_name].get("pending_diplomacy", {})
     current_action = get_pending_action(nation_data, player_name, target_name)
@@ -91,7 +92,8 @@ def _submit_diplomacy_action(context, player_name, target_name, action_type, cus
             # Prevents declaring war while an alliance request is pending, etc.
             return "A diplomatic action is already pending with this nation!"
 
-    available = availability(context, player_name, target_name, action_type, phase="send" if send_now else "draft")
+    available = availability(context, player_name, target_name, action_type, phase="send" if send_now else "draft",
+                             allow_member_disband=allow_member_disband)
     if not available.allowed:
         return available.reason
     leadership_error = queries.faction_request_leadership_error(
@@ -1292,8 +1294,12 @@ def _announce_to_former_faction(send, event):
 
 
 def _send_disband_faction(send):
-    _announce_to_former_faction(send, f"The faction led by {send.country} has been disbanded.")
-    finalize_disband_faction(send.world.nation_data, send.country)
+    nation_data = send.world.nation_data
+    faction = queries.get_country_faction(send.country, nation_data)
+    leader = queries.get_faction_leader(faction, nation_data)
+    event = f"The faction led by {leader} has been disbanded." if leader else f"{faction} has been disbanded."
+    _announce_to_former_faction(send, event)
+    finalize_disband_faction(nation_data, leader or send.country)
     return False
 
 

@@ -7,11 +7,11 @@ from unittest.mock import patch
 
 from data import migrations, queries
 from data.state_access import BackendState
-from map_logic import focus_rules, focus_trees
+from map_logic import focus_rules, focus_trees, scenario_options
 from tests.stub_map_screen import StubMapScreen
 from map_logic.ai import scripted_events
 from map_logic.ai.scripted_events import process_scripted_events
-from map_logic.diplomacy import diplomacy_messages, guarantees, military_attaches, volunteers
+from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, guarantees, military_attaches, volunteers
 
 
 def event(action, target, message="", conditions=None, **action_fields):
@@ -196,6 +196,93 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         self.game.run_turn()
         self.assertEqual(len(self.game.inbound("A", "C")), 1)
         self.assertEqual(self.game.inbound("A", "A"), [])
+
+    def test_only_the_authored_disband_option_allows_a_faction_member_to_disband(self):
+        world = self.game.world
+        self.game.set_faction("Fixture Alliance", "B", "A", "C")
+        reward = {"kind": "disband_faction", "require_leader": False}
+        self.assertTrue(diplomacy_processor.draft_diplomacy_action(
+            self.game, "A", "A", "DISBAND_FACTION", parameters={"require_leader": False}))
+        self.assertTrue(list(focus_rules.apply_rewards(self.game, "A", [{"kind": "disband_faction"}])))
+        self.assertTrue(list(focus_rules.apply_rewards(self.game, "D", [reward])))
+        self.assertEqual(queries.get_country_faction("B", world.nation_data), "Fixture Alliance")
+
+        tree = {"disband": {"name": "Disband", "turns": 1, "effects": [reward]}}
+        focus_trees.store_tree(world, "A", json.loads(json.dumps(tree)))
+        focus_trees.queue_focus(world, "A", "disband")
+        focus_trees.start_queued(self.game)
+        focus_trees.tick(self.game)
+
+        for country in ("A", "B", "C"):
+            self.assertFalse(queries.get_country_faction(country, world.nation_data))
+        for country in ("B", "C"):
+            self.assertEqual(len(self.game.inbound(country, "A")), 1)
+
+    def test_focus_rewards_and_scripted_events_edit_matching_units_on_one_tile(self):
+        unit_type = "Fixture Division I"
+        library = {unit_type: {"health": 20, "attack": 3, "defense": 2, "speed": 1}}
+        for scripted in (False, True):
+            with self.subTest(scripted=scripted), patch.object(queries, "get_unit_library", return_value=library):
+                game = StubMapScreen(["A", "B", "C"], human_players=("A",))
+                game.world.scenario_settings["use_scripted_events"] = True
+                tile = game.home_of("B")
+                other_tile = game.home_of("C")
+                tile["units"] = [queries.create_unit_dict(unit_type, "C", library)]
+                other_tile["units"] = [queries.create_unit_dict(unit_type, "A", library)]
+                untouched = tile["units"][0]
+                elsewhere = other_tile["units"][0]
+                position = {"province": tile["id"], "unit_type": unit_type}
+                rules = [
+                    {"kind": "add_units", **position, "country": "A", "quantity": 2},
+                    {"kind": "transfer_units", **position, "source_country": "A", "country": "B", "quantity": 1},
+                    {"kind": "remove_units", **position, "source_country": "A", "unit_type": None, "quantity": 3},
+                ]
+                if scripted:
+                    authored = event("Add Units", "A")
+                    authored["actions"] = [{"type": scenario_options.REWARDS[rule["kind"]].label,
+                                            "rule_parameters": {key: value for key, value in rule.items() if key != "kind"}}
+                                           for rule in rules]
+                    game.world.nation_data["A"]["scripted_events"] = json.loads(json.dumps([authored]))
+                    process_scripted_events(game)
+                else:
+                    focus_trees.store_tree(game.world, "A", {"units": {"name": "Units", "turns": 1, "effects": rules}})
+                    focus_trees.queue_focus(game.world, "A", "units")
+                    focus_trees.start_queued(game)
+                    focus_trees.tick(game)
+                    self.assertFalse(focus_trees.progress_for(game.world, "A").get("skipped_rewards"))
+
+                self.assertEqual([unit["owner"] for unit in tile["units"]], ["C", "B"])
+                self.assertIs(tile["units"][0], untouched)
+                self.assertIs(other_tile["units"][0], elsewhere)
+                transferred = tile["units"][1]
+                self.assertEqual(transferred["type"], unit_type)
+                self.assertTrue(transferred["unit_id"])
+                self.assertEqual(transferred["order"], {})
+
+    def test_shared_editor_can_choose_member_disband_and_transfer_units_on_water(self):
+        from ui.dialogs import scenario_rule_editor
+
+        game = self.game
+        province_id = max(game.world.id_to_province) + 1
+        game.world.id_to_province[province_id] = {"terrain": "ocean", "owner": "Unclaimed"}
+        choices = [False, province_id, None, None, "B"]
+        saved = []
+
+        def choose(_title, _label, items, accept, _back):
+            selected = choices.pop(0)
+            self.assertIn(selected, [item[1] for item in items])
+            accept(selected)
+
+        def unexpected_back():
+            self.fail("The selected option was treated as Cancel.")
+
+        for rule_id in ("disband_faction", "transfer_units"):
+            with patch.object(queries, "get_unit_library", return_value={}), \
+                    patch.object(scenario_rule_editor.dialogs, "ask_integer", side_effect=lambda _title, _label, accept, **_: accept(2)):
+                scenario_rule_editor.edit_fields(game, "A", scenario_options.REWARDS[rule_id], {}, saved.append,
+                                                unexpected_back, choose=choose, redraw=lambda: None)
+        self.assertEqual(saved, [{"require_leader": False}, {"province": province_id, "source_country": None,
+                                                             "unit_type": None, "country": "B", "quantity": 2}])
 
     def test_guarantee_and_access_requests_are_queued_through_normal_diplomacy(self):
         self.game.world.nation_data["A"]["scripted_events"] = [

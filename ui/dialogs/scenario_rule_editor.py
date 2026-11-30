@@ -33,7 +33,7 @@ def edit_fields(map_screen, country_id, rule, entry, save, back, *, choose, redr
             save(revised)
             return
         field = fields[index]
-        allow_any_owner = field == "country" and rule.allow_any_owner
+        allow_any = scenario_options.allows_any(rule, field)
         label = scenario_options.FIELD_LABELS[field]
         initial = revised.get(field, entry.get(field))
 
@@ -44,7 +44,7 @@ def edit_fields(map_screen, country_id, rule, entry, save, back, *, choose, redr
                 back()
 
         def accept(value):
-            if value is None and not allow_any_owner:
+            if value is None and not allow_any:
                 go_back()
             else:
                 revised[field] = value
@@ -88,10 +88,13 @@ def edit_fields(map_screen, country_id, rule, entry, save, back, *, choose, redr
             redraw()
             dialogs.ask_string(rule.label, label, accept, initial=initial if initial is not None else "")
         else:
-            options = field_choices(map_screen.world, field)
-            if allow_any_owner:
+            options = field_choices(map_screen.world, field, include_water="unit_type" in rule.fields)
+            if allow_any:
                 options = [("Any", None), *options]
-            if options:
+            if options and field == "unit_type" and not allow_any:
+                active = queries.get_unit_library(map_screen.world)
+                choose(rule.label, label, options, accept, go_back, is_enabled=lambda item: item[1] in active)
+            elif options:
                 choose(rule.label, label, options, accept, go_back)
             else:
                 redraw()
@@ -100,13 +103,19 @@ def edit_fields(map_screen, country_id, rule, entry, save, back, *, choose, redr
     edit(0)
 
 
-def field_choices(world, field):
+def field_choices(world, field, *, include_water=False):
     if field == "country":
         ids = sorted(queries.get_living_nations(world.map_data) & world.nation_data.keys())
         return queries.country_picker_items(ids, world.nation_data)
     if field == "province":
         return [(scenario_options.province_label(world, key), key) for key, tile in sorted(world.id_to_province.items())
-                if not queries.is_water_province(tile)]
+                if include_water or not queries.is_water_province(tile)]
+    if field == "source_country":
+        ids = sorted(queries.get_politically_active_nations(world.map_data, world.nation_data) & world.nation_data.keys())
+        return queries.country_picker_items(ids, world.nation_data)
+    if field == "unit_type":
+        library = queries.get_unit_library()
+        return queries.unit_picker_items(library, library, context=world)
     if field == "building":
         return sorted(queries.get_building_library(world))
     if field == "resource":
@@ -115,6 +124,8 @@ def field_choices(world, field):
         return [(axis["id"].replace("_", " ").title(), axis["id"]) for axis in politics.AXES]
     if field == "must_control":
         return [("Must Control", True), ("Any Owner", False)]
+    if field == "require_leader":
+        return [("Leader Only", True), ("Any Member", False)]
     if field == "request":
         return [(label, action) for action, label in scenario_options.DIPLOMATIC_ACTIONS.items()]
     return sorted(scenario_rules.script_variable_names(world))

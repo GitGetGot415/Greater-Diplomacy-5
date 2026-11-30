@@ -6,8 +6,8 @@ from dataclasses import dataclass
 import data.constants as c
 from data import queries
 from map_logic import politics, scenario_rules
-from map_logic.actions import production_actions
-from map_logic.diplomacy import diplomacy_processor, guarantees, military_attaches
+from map_logic.actions import production_actions, unit_actions
+from map_logic.diplomacy import diplomacy_processor, guarantees, military_attaches, volunteers
 from map_logic.system32 import research_processor
 from map_logic.system32.time_handler import DAYS_PER_MONTH, MONTHS_PER_YEAR
 from map_logic.territory import ownership
@@ -20,6 +20,7 @@ class Rule:
     description: str
     apply: Callable
     allow_any_owner: bool = False
+    optional_fields: tuple[str, ...] = ()
 
 
 # The editor uses the same field names, choices, and bounds as the validator.
@@ -30,6 +31,7 @@ FIELD_LABELS = {
     "variable": "Scenario Variable", "value": "Value", "date": "Date", "turn": "Turn", "operator": "Operator",
     "quantity": "Amount", "must_control": "Must Control",
     "operation": "Operation", "request": "Diplomatic Action", "message": "Message",
+    "require_leader": "Require Faction Leader", "unit_type": "Unit Type", "source_country": "Current Unit Owner",
 }
 NUMBER_MINIMUMS = {"level": 1, "points": 1, "turns": 1, "amount": 0, "position": c.POLITICS_MIN,
                    "turn": 0, "quantity": 1}
@@ -154,6 +156,56 @@ def _send_diplomacy(context, actor, request, country, message):
     return diplomacy_processor.send_diplomacy_action(context, actor, country, request, custom_msg=message)
 
 
+def _disband_faction(context, actor, require_leader=True):
+    return diplomacy_processor.send_diplomacy_action(
+        context, actor, actor, "DISBAND_FACTION", allow_member_disband=not require_leader)
+
+
+def _add_units(context, _actor, province, country, unit_type, quantity):
+    world = context.world
+    tile = world.id_to_province.get(province)
+    if tile is None:
+        return "Province is unavailable."
+    if country not in queries.get_politically_active_nations(world.map_data, world.nation_data):
+        return "The new unit owner is unavailable."
+    try:
+        unit_actions.place_units(context, tile, country, unit_type, quantity)
+    except ValueError as error:
+        return str(error)
+    return ""
+
+
+def _edit_tile_units(context, _actor, province, source_country, unit_type, quantity, country=None):
+    world = context.world
+    tile = world.id_to_province.get(province)
+    if tile is None:
+        return "Province is unavailable."
+    if country is not None and country not in queries.get_politically_active_nations(world.map_data, world.nation_data):
+        return "The new unit owner is unavailable."
+    units = tile.get("units", [])
+    selected = [unit for unit in units if (source_country is None or unit.get("owner") == source_country)
+                and (country is None or unit.get("owner") != country)
+                and (unit_type is None or queries.get_base_unit_type(unit) == unit_type)][:quantity]
+    if not selected:
+        return "There are no matching units on this province."
+
+    old_owners = {unit["owner"] for unit in selected}
+    if country is None:
+        removed = {id(unit) for unit in selected}
+        units[:] = [unit for unit in units if id(unit) not in removed]
+    else:
+        for unit in selected:
+            queries.set_unit_owner(unit, country, context=context)
+            for member in queries.units_with_air_cargo([unit]):
+                member["order"] = {}
+                for field in ("lane_target", "combat_stance", "volunteer_host", "volunteer_origin_id"):
+                    member.pop(field, None)
+    queries.normalize_armies(world.nation_data, world.map_data)
+    for owner in sorted(old_owners):
+        volunteers.reconcile_deployed_missions(context, owner)
+    return ""
+
+
 def _grant_building(context, country, province, building):
     tile = context.world.id_to_province.get(province)
     if tile is None:
@@ -223,6 +275,12 @@ REWARDS = {
     "give_province": Rule("Give Territory", ("province", "country", "must_control"), "Give {province} to {country} ({must_control})", _give_province),
     "queue_building": Rule("Queue Construction", ("province", "building"), "Queue {building} in {province} at no cost", _grant_building),
     "advance_building": Rule("Advance Construction", ("province", "building", "turns"), "Advance {building} in {province} by {turns} turns", _advance_building),
+    "add_units": Rule("Add Units", ("province", "country", "unit_type", "quantity"),
+                      "Add {quantity} × {unit_type} for {country} in {province}", _add_units),
+    "remove_units": Rule("Remove Units", ("province", "source_country", "unit_type", "quantity"),
+                         "Remove up to {quantity} × {unit_type} ({source_country}) from {province}", _edit_tile_units),
+    "transfer_units": Rule("Transfer Units", ("province", "source_country", "unit_type", "country", "quantity"),
+                           "Transfer up to {quantity} × {unit_type} ({source_country}) in {province} to {country}", _edit_tile_units),
     "set_variable": Rule("Set Scenario Variable", ("variable", "value"), "Set {variable} to {value}",
                          lambda ctx, _, variable, value: scenario_rules.update_script_variable(ctx.world, variable, "Set", value)),
     "modify_variable": Rule("Modify Scenario Variable", ("variable", "operation", "value"), "{operation} {variable} with {value}",
@@ -231,24 +289,30 @@ REWARDS = {
     "draft_diplomacy": Rule("Take Diplomatic Action", ("request", "country", "message"), "{request} ({country})", _send_diplomacy),
     "leave_faction": Rule("Leave Faction", (), "Leave the faction",
                           lambda ctx, actor: diplomacy_processor.send_diplomacy_action(ctx, actor, actor, "LEAVE_FACTION")),
-    "disband_faction": Rule("Disband Faction", (), "Disband the faction",
-                            lambda ctx, actor: diplomacy_processor.send_diplomacy_action(ctx, actor, actor, "DISBAND_FACTION")),
+    "disband_faction": Rule("Disband Faction", ("require_leader",), "Disband the faction ({require_leader})",
+                            _disband_faction, optional_fields=("require_leader",)),
 }
 
+
+def allows_any(rule, field):
+    return ((field == "country" and rule.allow_any_owner)
+            or (field in ("source_country", "unit_type") and "source_country" in rule.fields))
+
+
 def validate_parameters(rule, parameters):
-    if not isinstance(parameters, dict) or set(parameters) != set(rule.fields):
+    fields = set(rule.fields)
+    if not isinstance(parameters, dict) or not fields.difference(rule.optional_fields) <= parameters.keys() <= fields:
         raise ValueError(f"{rule.label} has missing or invalid fields.")
-    for field in rule.fields:
-        value = parameters[field]
+    for field, value in parameters.items():
         if field in NUMBER_MINIMUMS:
             valid = type(value) is int and value >= NUMBER_MINIMUMS[field]
             if field == "position":
                 valid = valid and value <= c.POLITICS_MAX
         elif field == "province":
             valid = type(value) is int and value >= 0
-        elif field == "must_control":
+        elif field in ("must_control", "require_leader"):
             valid = type(value) is bool
-        elif field == "country" and rule.allow_any_owner and value is None:
+        elif value is None and allows_any(rule, field):
             valid = True
         else:
             valid = isinstance(value, str) and (field in ("value", "message") or bool(value.strip()))
@@ -286,12 +350,20 @@ def describe_parameters(world, rule, parameters):
     if "country" in fields:
         fields["country"] = ("Any Owner" if rule.allow_any_owner and fields["country"] is None
                              else queries.get_country_display_name(fields["country"], world.nation_data))
+    if "source_country" in fields:
+        fields["source_country"] = ("Any Owner" if fields["source_country"] is None
+                                    else queries.get_country_display_name(fields["source_country"], world.nation_data))
+    if "unit_type" in fields:
+        fields["unit_type"] = ("Any Unit Type" if fields["unit_type"] is None
+                               else queries.get_unit_display_name(fields["unit_type"], context=world))
     if "resource" in fields:
         fields["resource"] = fields["resource"].title()
     if "axis" in fields:
         fields["axis"] = fields["axis"].replace("_", " ").title()
     if "must_control" in fields:
         fields["must_control"] = "Must Control" if fields["must_control"] else "Any Owner"
+    if "require_leader" in rule.fields:
+        fields["require_leader"] = "Leader Only" if fields.get("require_leader", True) else "Any Member"
     if "request" in fields:
         fields["request"] = DIPLOMATIC_ACTIONS[fields["request"]]
     return rule.description.format(**fields)
