@@ -23,7 +23,7 @@ def summary_country(map_screen):
     if session.selection_mode or session.is_saving or session.ai_is_thinking or session.viewing_ai_moves:
         return None
     # Optional attributes support map-input test doubles and older tool screens.
-    blocked = ("hide_top_info", "hide_flag", "show_player_ready_screen", "show_exit_confirmation")
+    blocked = ("hide_top_info", "hide_flag", "show_player_ready_screen")
     if any(getattr(map_screen, name, False) for name in blocked):
         return None
     country = displayed_country(map_screen)
@@ -46,8 +46,7 @@ def _highlighted_flag(flag):
 
 def country_header_hidden(map_screen):
     """True while the flag and the country name beside it are not shown."""
-    return (map_screen.hide_flag or map_screen.show_player_ready_screen
-            or map_screen.show_exit_confirmation)
+    return map_screen.hide_flag or map_screen.show_player_ready_screen
 
 
 def draw_flag(map_screen, surface):

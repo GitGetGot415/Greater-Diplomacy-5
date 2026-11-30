@@ -138,7 +138,6 @@ class ThreadsPanelTests(Patcher):
         import pygame
         from screens.game import map_input
         screen.show_player_ready_screen = False
-        screen.show_exit_confirmation = False
         event = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=pos)
         return map_input._handle_blocking_state(screen, event, *pos)
 

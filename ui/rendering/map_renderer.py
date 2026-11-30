@@ -394,24 +394,8 @@ def draw_map_screen(map_screen, surface):
                       and (map_screen.secondary_mode == "ECONOMY" or map_screen.base_layer == "RELATIONS")))
     if show_hover and not map_screen.hide_tooltip:
         tooltip.draw_tooltip(map_screen, surface)
-        
-    # --- LAYER 7: EXIT CONFIRMATION MODAL ---
-    if map_screen.show_exit_confirmation:
-        box_rect = pygame.Rect(0, 0, 450, 200)
-        box_rect.center = (surface.get_width() // 2, surface.get_height() // 2)
 
-        # Published rather than recomputed by the click handler. These used to be
-        # written out again in screens/game/map_input.py in a different coordinate
-        # frame (centre-relative rather than box-relative); the two agreed only
-        # because the box happened to be 200 tall, so resizing it here would
-        # have silently moved the buttons out from under their own hitboxes.
-        style = ui_bars.MAP_CONFIRM_STYLES["exit"]
-        map_screen.exit_yes_rect, map_screen.exit_no_rect = ui_bars.draw_confirm_prompt(
-            surface, box_rect, "Quit to Main Menu?", "Unsaved progress will be lost.",
-            yes_label="EXIT", no_label="STAY",
-            yes_color=(150, 0, 0), no_color=(0, 150, 0), hover=True,
-            bg=style["color"], gradient_strength=style["gradient_strength"])
-    
+
 def draw_badges(map_screen, surface):
     """Draws notification badges on top of buttons after the main UI renders."""
     if not map_screen.session.selection_mode and not map_screen.hide_raised_rect:

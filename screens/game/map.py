@@ -140,8 +140,6 @@ class Map(StateAccess, Screen):
     viewing_focus_country = ""
     viewing_research_mode = "VIEW"
     btn_realtime_details = None
-    exit_yes_rect = None
-    exit_no_rect = None
     _viewport_scale_cache = None
     _minimap_image_cache = None
     _hover_glow_scale_cache = None
@@ -476,7 +474,6 @@ class Map(StateAccess, Screen):
         self.feedback_text = ""
         self.feedback_timer = 0
 
-        self.show_exit_confirmation = False
         self.confirm_box_rect = pygame.Rect(0, 0, 400, 200)
 
     def open_tactical_battle(self):
@@ -1066,8 +1063,9 @@ class Map(StateAccess, Screen):
                                       "Leaving stops the server for every player. End this match?",
                                       close_match, yes_label="End Match", no_label="Cancel")
             return
-        self.show_exit_confirmation = True
-        for el in self.elements: el.visible = False
+        dialogs.ask_yes_no("Quit to Main Menu?", "Unsaved progress will be lost.",
+                           lambda confirmed: self.confirm_exit() if confirmed else self.cancel_exit(),
+                           yes_label="Exit", no_label="Stay", destructive=True)
 
     def _destroy_temporary_relay(self):
         """Delete the host-owned, memory-only temporary relay after shutdown."""
@@ -1083,7 +1081,6 @@ class Map(StateAccess, Screen):
             pass
 
     def cancel_exit(self):
-        self.show_exit_confirmation = False
         self.show_feedback("Exit cancelled")
 
     def confirm_exit(self):
@@ -1122,7 +1119,7 @@ class Map(StateAccess, Screen):
         map_input.handle_map_events(self, event)
 
     def touch_map_at(self, position):
-        if (self.session.thread_error or self.show_player_ready_screen or self.show_exit_confirmation
+        if (self.session.thread_error or self.show_player_ready_screen
                 or self.session.is_saving or self.session.ai_is_thinking
                 or map_input._map_position_is_on_ui(self, position)
                 or army_panel.blocks_map_touch(self, position)):
@@ -1523,7 +1520,7 @@ class Map(StateAccess, Screen):
     def draw(self, surface):
         super().draw(surface)
         map_renderer.draw_badges(self, surface)
-        if not (self.show_exit_confirmation or self.show_player_ready_screen or self.session.viewing_ai_moves
+        if not (self.show_player_ready_screen or self.session.viewing_ai_moves
                 or self.session.ai_is_thinking or self.session.is_refreshing or self.session.is_saving):
             ui_info_popup.draw_relation_indicators(self, surface)
             if self.selected_province and not self.hide_tooltip:

@@ -251,8 +251,7 @@ def _handle_map_unit_selection(map_screen, event, on_ui):
 
 def _handle_blocking_state(map_screen, event, mx, my):
     """Screens that take over the map. Returns True when one of them is showing."""
-    if (getattr(event, "mobile_drag", False)
-            and (map_screen.show_player_ready_screen or map_screen.show_exit_confirmation)):
+    if getattr(event, "mobile_drag", False) and map_screen.show_player_ready_screen:
         return True
     # --- HOTSEAT MULTIPLAYER HIJACK ---
     if map_screen.show_player_ready_screen:
@@ -266,19 +265,6 @@ def _handle_blocking_state(map_screen, event, mx, my):
                 map_screen.show_feedback("Turn started for " + queries.get_country_display_name(
                     map_screen.session.player_country, map_screen.world.nation_data))
         return True # Block all other map events!
-
-    # --- CONFIRMATION LOGIC HIJACK ---
-    if map_screen.show_exit_confirmation:
-        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            # Hit-tests the rects map_renderer published while drawing the
-            # dialog, rather than re-deriving them here in a different frame.
-            yes_rect = map_screen.exit_yes_rect
-            no_rect = map_screen.exit_no_rect
-            if yes_rect and yes_rect.collidepoint(mx, my):
-                map_screen.confirm_exit()
-            elif no_rect and no_rect.collidepoint(mx, my):
-                map_screen.cancel_exit()
-        return True # Block all other map events while confirming
 
     # --- SAVING HIJACK ---
     if map_screen.session.is_saving:

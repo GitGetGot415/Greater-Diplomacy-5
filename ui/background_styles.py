@@ -27,7 +27,6 @@ MAP_BAR_STYLES = {
 
 MAP_CONFIRM_STYLES = {
     "country": {"color": (40, 40, 40), "gradient_strength": 0.5},
-    "exit": {"color": (60, 40, 40), "gradient_strength": 0.5},
 }
 
 TEXT_INPUT_STYLES = {

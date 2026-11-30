@@ -32,7 +32,7 @@ UI_STATE = {
     "selected_province": None, "selected_unit_ids": (), "unit_stack_hitboxes": (),
     "unit_view_filter": queries.DEFAULT_UNIT_VIEW_FILTER, "partial_visible_provinces": None,
     "extreme_hidden_provinces": frozenset(), "bg_color": c.OCEAN_DARK_BLUE,
-    "show_player_ready_screen": False, "show_exit_confirmation": False,
+    "show_player_ready_screen": False,
     "multiplayer_host_mode": False, "multiplayer_player_key": "",
     "army_panel_visible_in_orders": False, "army_group_transition_states": None,
     "army_editor_state": None, "btn_realtime_details": None,
