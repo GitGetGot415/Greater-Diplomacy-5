@@ -146,11 +146,11 @@ def grant_resources(context, country_id, resource, quantity):
     return ""
 
 
-def _draft_diplomacy(context, actor, request, country, message):
+def _send_diplomacy(context, actor, request, country, message):
     world = context.world
     if country == actor or country not in queries.get_politically_active_nations(world.map_data, world.nation_data):
         return "Choose another active country."
-    return diplomacy_processor.draft_diplomacy_action(context, actor, country, request, custom_msg=message)
+    return diplomacy_processor.send_diplomacy_action(context, actor, country, request, custom_msg=message)
 
 
 def _grant_building(context, country, province, building):
@@ -221,7 +221,12 @@ REWARDS = {
                          lambda ctx, _, variable, value: scenario_rules.update_script_variable(ctx.world, variable, "Set", value)),
     "modify_variable": Rule("Modify Scenario Variable", ("variable", "operation", "value"), "{operation} {variable} with {value}",
                             lambda ctx, _, variable, operation, value: scenario_rules.update_script_variable(ctx.world, variable, operation, value)),
-    "draft_diplomacy": Rule("Queue Diplomatic Action", ("request", "country", "message"), "{request} ({country})", _draft_diplomacy),
+    # Keep the stored reward identifier used by existing trees.
+    "draft_diplomacy": Rule("Take Diplomatic Action", ("request", "country", "message"), "{request} ({country})", _send_diplomacy),
+    "leave_faction": Rule("Leave Faction", (), "Leave the faction",
+                          lambda ctx, actor: diplomacy_processor.send_diplomacy_action(ctx, actor, actor, "LEAVE_FACTION")),
+    "disband_faction": Rule("Disband Faction", (), "Disband the faction",
+                            lambda ctx, actor: diplomacy_processor.send_diplomacy_action(ctx, actor, actor, "DISBAND_FACTION")),
 }
 
 GRANT_RESOURCES = Rule("Grant Resources", ("resource", "quantity"), "Grant {quantity} {resource}", grant_resources)

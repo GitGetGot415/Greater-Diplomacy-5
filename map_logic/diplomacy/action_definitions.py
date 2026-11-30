@@ -207,7 +207,7 @@ ACTION_DEFINITIONS = {
     "LEAVE_FACTION": ActionDefinition(
         "unilateral", "send", _check_leave_faction,
         send_handler="_send_leave_faction", retaliation_handler="_retaliate_leave_faction",
-        announcement=("FACTION_ABANDONED", "We will not forget your abandonment."),
+        announcement=("FACTION_DEPARTURE_NOTICE", "We have left the faction."),
         lite_response="FACTION_ABANDONED",
         unilateral_notice="{sender} has abandoned our faction!",
     ),

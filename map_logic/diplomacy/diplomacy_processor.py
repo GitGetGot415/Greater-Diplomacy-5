@@ -61,6 +61,16 @@ def toggle_diplomacy_action(context, player_name, target_name, action_type, cust
 
 def draft_diplomacy_action(context, player_name, target_name, action_type, custom_msg="", timer=0, parameters=None):
     """Queue an outgoing action. Return a reason if the draft cannot be created."""
+    return _submit_diplomacy_action(context, player_name, target_name, action_type, custom_msg, timer, parameters)
+
+
+def send_diplomacy_action(context, sender, target, action, custom_msg=""):
+    """Deliver a focus reward now. Keep the normal answer window for proposals."""
+    return _submit_diplomacy_action(context, sender, target, action, custom_msg, send_now=True)
+
+
+def _submit_diplomacy_action(context, player_name, target_name, action_type, custom_msg, timer=0, parameters=None,
+                            *, send_now=False):
     nation_data = world_for(context).nation_data
     pending = nation_data[player_name].get("pending_diplomacy", {})
     current_action = get_pending_action(nation_data, player_name, target_name)
@@ -81,8 +91,7 @@ def draft_diplomacy_action(context, player_name, target_name, action_type, custo
             # Prevents declaring war while an alliance request is pending, etc.
             return "A diplomatic action is already pending with this nation!"
 
-    # Cancelling an unsent request above needs no leadership check.
-    available = availability(context, player_name, target_name, action_type)
+    available = availability(context, player_name, target_name, action_type, phase="send" if send_now else "draft")
     if not available.allowed:
         return available.reason
     leadership_error = queries.faction_request_leadership_error(
@@ -101,11 +110,23 @@ def draft_diplomacy_action(context, player_name, target_name, action_type, custo
                 return "You already have a pending faction request!"
     # ------------------------------------------------
 
-    entry = lifecycle.put_request(nation_data, player_name, target_name, action_type,
-                                  timer=timer, message=custom_msg)
+    request = {"action": action_type, "message": custom_msg}
     if parameters:
-        entry["parameters"] = parameters
+        request["parameters"] = parameters
+    if (send_now and action_type in peace_scope.PEACE_ACTIONS
+            and not _prepare_peace_request(nation_data, player_name, target_name, request)):
+        return ai_prompts.AI_FALLBACK_RESPONSES["PEACE_TERMS_CHANGED"]
+    entry = lifecycle.put_request(nation_data, player_name, target_name, request.pop("action"), timer=timer, **request)
+    if send_now:
+        # Focuses complete after the diplomacy passes. The next pass may
+        # process replies to this delivery, but must never send it again.
+        if _send_diplomatic_request(context, player_name, target_name, entry, {}):
+            lifecycle.remove_request(nation_data[player_name]["pending_diplomacy"], target_name,
+                                     request_id=entry["request_id"])
+        else:
+            lifecycle.advance_request(entry)
     return ""
+
 
 def toggle_diplomatic_response(nation_data, player_name, sender_name, verdict, action, custom_msg="", parameters=None):
     """Queues (or undoes) an answer to sender_name's incoming proposal.
@@ -460,14 +481,14 @@ def _gather_ai_tasks(context):
                           and not ai_letters.answered_by_letter(context, country_name, target)):
                         ai_tasks.append({"sender": country_name, "target": target, "action": "CUSTOM_MSG", "content": action[4:]})
 
-                # Special self-targeting actions for Factions
+                # Reply as the members who received the notice at departure.
                 if action in ["LEAVE_FACTION", "DISBAND_FACTION"]:
-                    fac = queries.get_country_faction(country_name, world_state.nation_data)
-                    members = queries.get_faction_members(fac, world_state.nation_data) if fac else []
-                    info["cached_members"] = members
-                    for m in members:
+                    if "cached_members" not in info:
+                        fac = queries.get_country_faction(country_name, world_state.nation_data)
+                        info["cached_members"] = queries.get_faction_members(fac, world_state.nation_data) if fac else []
+                    for m in info["cached_members"]:
                         if m != country_name and m not in session_state.active_players:
-                            ai_tasks.append({"sender": country_name, "target": m, "action": action})
+                            ai_tasks.append({"sender": country_name, "target": m, "action": action, "content": custom_msg})
 
     return ai_tasks
 
@@ -1324,6 +1345,25 @@ def _send_leadership_claim(send):
 _SEND_HANDLERS = handlers_for("send_handler", globals())
 
 
+def _prepare_peace_request(nation_data, sender, target, request):
+    agreement = peace_scope.prepare_offer(sender, target, request, nation_data)
+    if agreement is None:
+        return False
+    if request["action"] == "CEASEFIRE":
+        request["action"] = peace_scope.action_for(agreement)
+    request["parameters"] = agreement
+    return True
+
+
+def _send_diplomatic_request(context, country, target, request, leadership_winners):
+    action = request["action"]
+    # Bilateral actions without a send handler still need to reach the inbox.
+    handler = _SEND_HANDLERS.get(action, _send_announcement if action in BILATERAL_ACTIONS else None)
+    return bool(handler and handler(_OutgoingAction(
+        context, world_for(context), session_for(context), country, target, action, request,
+        request.get("message", ""), bool(request.get("llm")), leadership_winners)))
+
+
 def _leadership_contest_winners(context):
     # Leadership claims that execute in this pass are a single contest. Choose
     # winners before iterating nations so dictionary order cannot hand the
@@ -1371,18 +1411,11 @@ def _process_pass1_immediate_actions(context):
             action = info.get("action", "")
             turns = info.get("turns", 0)
             timer = info.get("timer", 0)
-            custom_msg = info.get("message", "")
-            # Set beside `message` by whoever queued it, so the flag travels
-            # with the text it belongs to rather than being guessed at here.
-            wrote_it = bool(info.get("llm"))
-
             if turns > 0 and action.startswith("MSG:") and has_queued_forward(info):
                 if availability(context, country_name, target, FORWARD_ACTION, phase="send").allowed:
                     forward_message(context, country_name, target, info["forwarded_message"],
                                     source_owner=info["forwarded_source"])
                 cancel_queued_forward(world_state.nation_data, country_name, target)
-
-            is_unilateral = action in UNILATERAL_ACTIONS
 
             # --- NEW: COUNTDOWN TIMERS ---
             if timer > 0:
@@ -1393,13 +1426,10 @@ def _process_pass1_immediate_actions(context):
 
             if turns == 0:
                 if action in peace_scope.PEACE_ACTIONS:
-                    agreement = peace_scope.prepare_offer(country_name, target, info, world_state.nation_data)
-                    if agreement is None:
+                    if not _prepare_peace_request(world_state.nation_data, country_name, target, info):
                         treaty_effects.withdraw_peace_offer(world_state.nation_data, country_name, target, info)
                         continue
-                    if action == "CEASEFIRE":
-                        action = info["action"] = peace_scope.action_for(agreement)
-                    info["parameters"] = agreement
+                    action = info["action"]
                 available = availability(context, country_name, target, action, phase="send",
                                          scripted=info.get("scripted", False))
                 if not available.allowed:
@@ -1421,18 +1451,10 @@ def _process_pass1_immediate_actions(context):
                 if action.startswith("MSG:"):
                     send_message(context, country_name, target, action[4:], "TEXT")
                     msg_delivered.add(target)
-                else:
-                    # An action added to the bilateral list without its own handler
-                    # still reaches the other side's inbox instead of silently
-                    # advancing to turns=1 with no message.
-                    handler = _SEND_HANDLERS.get(
-                        action, _send_announcement if action in BILATERAL_ACTIONS else None)
-                    if handler and handler(_OutgoingAction(
-                            context, world_state, session_state, country_name, target, action, info,
-                            custom_msg, wrote_it, leadership_winners)):
-                        actions_to_clear.append(target)
-                        if action == FORWARD_ACTION:
-                            forwards_sent.add(target)
+                elif _send_diplomatic_request(context, country_name, target, info, leadership_winners):
+                    actions_to_clear.append(target)
+                    if action == FORWARD_ACTION:
+                        forwards_sent.add(target)
 
                 # Cleanup or increment
                 if target in actions_to_clear:

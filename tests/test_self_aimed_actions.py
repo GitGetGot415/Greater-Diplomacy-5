@@ -8,8 +8,11 @@ turn wrote "No. Our answer is no." to itself.
 """
 
 import unittest
+from unittest.mock import patch
 
-from map_logic.diplomacy import diplomacy_processor
+from data import queries
+from map_logic.ai import ai_prompts
+from map_logic.diplomacy import diplomacy_messages, diplomacy_processor
 from tests.stub_map_screen import StubMapScreen
 
 
@@ -37,6 +40,26 @@ class SelfAimedActionTests(unittest.TestCase):
         self.assertNotIn(("TUR", "TUR", "LEAVE_FACTION"), tasks)
         for member in ("ROM", "EST"):
             self.assertIn(("TUR", member, "LEAVE_FACTION"), tasks)
+
+    def test_departure_notice_and_replies_have_the_correct_senders(self):
+        self.game.propose("TUR", "TUR", "LEAVE_FACTION")
+        replies = ai_prompts.AI_FALLBACK_RESPONSES
+        with patch.object(replies, "get", wraps=replies.get) as fallback:
+            self.game.run_turn()
+        self.assertNotIn("FACTION_ABANDONED", [call.args[0] for call in fallback.call_args_list])
+
+        self.assertFalse(queries.get_country_faction("TUR", self.game.world.nation_data))
+        departure = diplomacy_messages.announcement_for("LEAVE_FACTION")
+        for member in ("ROM", "EST"):
+            self.assertEqual(self.game.inbound(member, "TUR"), [departure])
+            self.assertEqual(self.game.inbound("TUR", member), [])
+
+        reply = "This betrayal will be remembered."
+        with patch.object(ai_prompts, "resolve", return_value=reply):
+            self.game.run_turn()
+        for member in ("ROM", "EST"):
+            self.assertEqual(self.game.inbound("TUR", member), [reply])
+        self.assertEqual(self.game.inbound("TUR", "TUR"), [])
 
     def test_the_claimant_sends_itself_no_reply(self):
         info = self.queue_self_action("CLAIM_FACTION_LEADERSHIP")

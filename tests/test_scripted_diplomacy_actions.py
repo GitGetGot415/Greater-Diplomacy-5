@@ -126,7 +126,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
                 self.assertEqual(not focus_rules.first_unmet(world, "A", [entry]), expected)
                 self.assertEqual(scripted_events.CONDITIONS[event_type].evaluate(run, "A", condition), expected)
 
-    def test_focus_request_waits_for_send_and_event_can_answer_after_delivery(self):
+    def test_focus_delivers_request_on_completion_and_event_can_answer_it(self):
         world = self.game.world
         world.scenario_settings.update(use_focus_trees=True, use_scripted_events=True)
         reward = {"kind": "draft_diplomacy", "request": "REQ_MILITARY_ACCESS", "country": "B", "message": ""}
@@ -141,27 +141,61 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         self.game.run_turn()
         focus_trees.tick(self.game)
         request = self.game.pending("A", "B")
-        self.assertEqual(request["turns"], 0)
-        self.assertEqual(self.game.inbound("B", "A"), [])
-
-        process_scripted_events(self.game)
-        self.assertFalse(diplomacy_messages.get_response(world.nation_data, "B", "A"))
-        self.game.run_turn()
-        self.assertTrue(self.game.inbound("B", "A"))
+        self.assertEqual(request["turns"], 1)
+        self.assertEqual(len(self.game.inbound("B", "A")), 1)
         process_scripted_events(self.game)
         response = diplomacy_messages.get_response(world.nation_data, "B", "A")
         self.assertEqual(response["request_id"], request["request_id"])
         self.assertFalse(queries.has_military_access("A", "B", world.nation_data))
         self.game.run_turn()
         self.assertTrue(queries.has_military_access("A", "B", world.nation_data))
+        self.assertEqual(len(self.game.inbound("B", "A")), 1)
 
-    def test_focus_draft_preserves_an_existing_outgoing_proposal(self):
+    def test_focus_action_preserves_an_existing_outgoing_proposal(self):
         self.game.propose("A", "B", "REQ_MILITARY_ACCESS")
         request = self.game.pending("A", "B").copy()
         for action in ("REQ_MILITARY_ACCESS", "GUARANTEE"):
             reward = {"kind": "draft_diplomacy", "request": action, "country": "B", "message": ""}
             self.assertTrue(list(focus_rules.apply_rewards(self.game, "A", [reward])))
             self.assertEqual(self.game.pending("A", "B"), request)
+
+    def test_focus_declaration_takes_effect_on_completion(self):
+        world = self.game.world
+        world.scenario_settings["use_focus_trees"] = True
+        reward = {"kind": "draft_diplomacy", "request": "WAR_DECLARATION", "country": "B", "message": ""}
+        focus_trees.store_tree(world, "A", {"war": {"name": "Declare War", "turns": 1, "effects": [reward]}})
+        focus_trees.queue_focus(world, "A", "war")
+        focus_trees.start_queued(self.game)
+        self.game.run_turn()
+        self.assertFalse(queries.are_at_war("A", "B", world.nation_data))
+
+        focus_trees.tick(self.game)
+
+        self.assertTrue(queries.are_at_war("A", "B", world.nation_data))
+        self.assertFalse(self.game.pending("A", "B"))
+        self.assertEqual(len(self.game.inbound("B", "A")), 1)
+
+    def test_focus_faction_actions_apply_without_selecting_a_target(self):
+        world = self.game.world
+        world.scenario_settings["use_focus_trees"] = True
+        self.game.set_faction("Fixture Alliance", "B", "A", "C")
+        for kind, country in (("leave_faction", "A"), ("disband_faction", "B")):
+            focus_trees.store_tree(world, country, {kind: {"name": kind, "turns": 1, "effects": [{"kind": kind}]}})
+            focus_trees.queue_focus(world, country, kind)
+        focus_trees.start_queued(self.game)
+        self.game.run_turn()
+
+        focus_trees.tick(self.game)
+
+        for country in ("A", "B", "C"):
+            self.assertFalse(queries.get_country_faction(country, world.nation_data))
+        self.assertEqual(len(self.game.inbound("B", "A")), 1)
+        self.assertEqual(len(self.game.inbound("C", "A")), 1)
+        self.assertEqual(len(self.game.inbound("C", "B")), 1)
+        self.assertEqual(self.game.inbound("A", "B"), [])
+        self.game.run_turn()
+        self.assertEqual(len(self.game.inbound("A", "C")), 1)
+        self.assertEqual(self.game.inbound("A", "A"), [])
 
     def test_guarantee_and_access_requests_are_queued_through_normal_diplomacy(self):
         self.game.world.nation_data["A"]["scripted_events"] = [

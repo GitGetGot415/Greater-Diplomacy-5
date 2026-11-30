@@ -124,6 +124,7 @@
                                  "We have outgrown the hand that leads this pact. The chair is ours."],
 
   "ALLIANCE_BROKEN": ["We won't forget this.", "So much for our word to one another."],
+  "FACTION_DEPARTURE_NOTICE": "We have left the faction.",
   "FACTION_ABANDONED": ["We will not forget your abandonment.", "You walked out. That will be remembered."],
   "FACTION_DISBANDED": ["It is a shame to see our alliance broken.", "So the pact is dust. A waste."],
   "KICKED_FROM_FACTION": ["We will not forget being expelled from the alliance.",
