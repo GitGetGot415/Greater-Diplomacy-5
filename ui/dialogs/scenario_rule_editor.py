@@ -5,6 +5,7 @@ from data import queries
 from map_logic import politics, scenario_options, scenario_rules
 from screens.game import research
 from ui import dialogs
+from ui.dialogs import province_picker
 from ui.dialogs.list_select_screen import ListSelectScreen
 from ui.navigation import screen_runner
 
@@ -61,6 +62,10 @@ def edit_fields(map_screen, country_id, rule, entry, save, back, *, choose, redr
             level = revised.get("level", entry.get("level"))
             research.pick_research_node(map_screen, select_node, country_id=country_id,
                                         initial=(initial, level) if initial is not None else None)
+        elif field == "province":
+            province_picker.pick_provinces(map_screen, lambda ids: accept(ids[0] if ids else None),
+                                           initial_ids=() if initial is None else (initial,),
+                                           include_water="unit_type" in rule.fields)
         elif field == "operator":
             operators = scenario_options.condition_operators(map_screen.world, revised.get("variable"))
             choose(rule.label, label, operators, accept, go_back)
@@ -88,7 +93,7 @@ def edit_fields(map_screen, country_id, rule, entry, save, back, *, choose, redr
             redraw()
             dialogs.ask_string(rule.label, label, accept, initial=initial if initial is not None else "")
         else:
-            options = field_choices(map_screen.world, field, include_water="unit_type" in rule.fields)
+            options = field_choices(map_screen.world, field)
             if allow_any:
                 options = [("Any", None), *options]
             if options and field == "unit_type" and not allow_any:
@@ -103,13 +108,10 @@ def edit_fields(map_screen, country_id, rule, entry, save, back, *, choose, redr
     edit(0)
 
 
-def field_choices(world, field, *, include_water=False):
+def field_choices(world, field):
     if field == "country":
         ids = sorted(queries.get_living_nations(world.map_data) & world.nation_data.keys())
         return queries.country_picker_items(ids, world.nation_data)
-    if field == "province":
-        return [(scenario_options.province_label(world, key), key) for key, tile in sorted(world.id_to_province.items())
-                if include_water or not queries.is_water_province(tile)]
     if field == "source_country":
         ids = sorted(queries.get_politically_active_nations(world.map_data, world.nation_data) & world.nation_data.keys())
         return queries.country_picker_items(ids, world.nation_data)

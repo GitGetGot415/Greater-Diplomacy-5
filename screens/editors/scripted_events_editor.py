@@ -15,7 +15,7 @@ from ui.navigation.screen import Screen
 import data.constants as c
 from ui.background_styles import EDITOR_PANEL_STYLES
 from data import queries
-from ui.dialogs import pickers, scenario_rule_editor
+from ui.dialogs import pickers, province_picker, scenario_rule_editor
 from map_logic.system32.time_handler import TimeHandler
 from map_logic import scenario_options, scenario_rules
 from map_logic.ai.scripted_events import ACTIONS, CONDITIONS, CHAIN_OPS, NUMERIC_OPS, TURN_OPS
@@ -52,8 +52,26 @@ CONDITION_FIELDS = {
     "received_action": (RECEIVED_ACTIONS, "(Sender Nation ID)"),
     "none": (["=="], ""),
     "compare_countries": (["==", "!="], "(Target Nation IDs, comma separated)"),
-    "compare_tiles": (["==", "!="], "(Tile IDs, comma separated)"),
+    "compare_tiles": (["==", "!="], ""),
 }
+
+
+def _province_ids(text, *, condition=False):
+    """Read the IDs that the condition or action will use from its saved field."""
+    ids = []
+    for part in text.split(","):
+        part = part.strip()
+        if condition or part.isdigit():
+            try:
+                ids.append(int(part))
+            except ValueError:
+                continue
+    return tuple(ids)
+
+
+def _province_count(ids):
+    count = len(set(ids))
+    return f"{count} {'province' if count == 1 else 'provinces'}"
 
 
 def _option_text(world, rule, parameters):
@@ -725,6 +743,22 @@ class _EventEditScreen(_ModalScreen):
             self.map_ref, self.target, rule, row.parameters if isinstance(row.parameters, dict) else {},
             lambda parameters: self._set(row, "parameters", parameters), redraw, choose=choose, redraw=redraw)
 
+    def _province_button(self, row, x, y, width, *, include_water=False, condition=False):
+        initial = _province_ids(row.field.text, condition=condition)
+        label = f"Pick on Map ({len(set(initial))})" if initial else "Pick on Map"
+
+        def picked(ids):
+            if ids is not None and ids != initial:
+                row.field.text = ", ".join(map(str, ids))
+                self.refresh_ui()
+
+        def open_picker():
+            row.field.active = False
+            province_picker.pick_provinces(self.map_ref, picked, initial_ids=initial,
+                                           multiple=True, include_water=include_water)
+
+        return self.button(x, y, width, "light_blue", label, open_picker)
+
     def _move_row(self, rows, row, delta, pin_first):
         idx = rows.index(row)
         new_idx = idx + delta
@@ -854,11 +888,12 @@ class _EventEditScreen(_ModalScreen):
                               lambda v: self._set(row, "operator", v)))
         x += 161
 
-        row.field.rect.topleft = (x, y + 3)
-        els.append(row.field)
-        x += 146
-
-        self._hints.append((hint, x, y))
+        if definition and definition.field == "compare_tiles":
+            els.append(self._province_button(row, x, y + 2, row.field.rect.width, include_water=True, condition=True))
+        else:
+            row.field.rect.topleft = (x, y + 3)
+            els.append(row.field)
+            self._hints.append((hint, x + 146, y))
         els += self._row_controls(self.conds, row, index, y, pin_first=True)
         return els
 
@@ -886,6 +921,11 @@ class _EventEditScreen(_ModalScreen):
             nonlocal x
             row.field.rect.topleft = (x, y + 3)
             els.append(row.field)
+            x += 226
+
+        def province_field(*, include_water=False):
+            nonlocal x
+            els.append(self._province_button(row, x, y + 2, row.field.rect.width, include_water=include_water))
             x += 226
 
         def flag_toggle(text):
@@ -923,11 +963,14 @@ class _EventEditScreen(_ModalScreen):
         elif field == "text":
             row.target = "None"
             message_field()
+        elif field == "provinces":
+            row.target = "None"
+            province_field()
         elif field == "target":
             target_combo()
         elif field == "territory":
             target_combo()
-            message_field()
+            province_field(include_water=True)
             flag_toggle("Must Control")
         elif field == "unit":
             target_combo()
@@ -943,7 +986,7 @@ class _EventEditScreen(_ModalScreen):
                                                                               context=self.map_ref),
                                   is_enabled=lambda item: item[1] in self.enabled_unit_types))
             x += 256
-            message_field()
+            province_field(include_water=True)
             flag_toggle("Must Control")
         elif field == "volunteers":
             target_combo()
@@ -1117,6 +1160,8 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
             elif c_dict.get("type") == "Variable":
                 cond_strs.append(f"{prefix}Var {c_dict.get('variable', '')} "
                                  f"{c_dict.get('operator', '==')} {c_dict.get('value')}")
+            elif definition and definition.field == "compare_tiles":
+                cond_strs.append(f"{prefix}{c_dict['type']} ({_province_count(_province_ids(str(c_dict.get('value', '')), condition=True))})")
             else:
                 cond_strs.append(f"{prefix}{c_dict.get('type')} {c_dict.get('value')}")
 
@@ -1134,10 +1179,8 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
                 act_strs.append(f"MSG to '{a.get('target')}'")
             elif a_type in ACTIONS and ACTIONS[a_type].edits_identity:
                 act_strs.append(f"{a_type}: '{a.get('message')}'")
-            elif a_type == "Queue Claims":
-                act_strs.append(f"Queue Claims on Provs: '{a.get('message')}'")
-            elif a_type == "Revoke Claims":
-                act_strs.append(f"Revoke Claims on Provs: '{a.get('message')}'")
+            elif definition and definition.field == "provinces":
+                act_strs.append(f"{a_type} ({_province_count(_province_ids(str(a.get('message', ''))))})")
             elif a_type == "Revoke All Claims":
                 act_strs.append(f"Revoke All Claims for '{a.get('target')}'")
             elif a_type == "Give Territory":

@@ -265,7 +265,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         game = self.game
         province_id = max(game.world.id_to_province) + 1
         game.world.id_to_province[province_id] = {"terrain": "ocean", "owner": "Unclaimed"}
-        choices = [False, province_id, None, None, "B"]
+        choices = [False, None, None, "B"]
         saved = []
 
         def choose(_title, _label, items, accept, _back):
@@ -276,8 +276,15 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         def unexpected_back():
             self.fail("The selected option was treated as Cancel.")
 
+        def pick_province(map_screen, on_result, *, initial_ids, include_water):
+            self.assertIs(map_screen, game)
+            self.assertEqual(initial_ids, ())
+            self.assertTrue(include_water)
+            on_result((province_id,))
+
         for rule_id in ("disband_faction", "transfer_units"):
             with patch.object(queries, "get_unit_library", return_value={}), \
+                    patch.object(scenario_rule_editor.province_picker, "pick_provinces", side_effect=pick_province), \
                     patch.object(scenario_rule_editor.dialogs, "ask_integer", side_effect=lambda _title, _label, accept, **_: accept(2)):
                 scenario_rule_editor.edit_fields(game, "A", scenario_options.REWARDS[rule_id], {}, saved.append,
                                                 unexpected_back, choose=choose, redraw=lambda: None)

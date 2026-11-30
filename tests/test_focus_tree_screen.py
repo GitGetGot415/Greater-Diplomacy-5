@@ -18,6 +18,7 @@ from screens.game.focus_tree import NODE_STEP
 from screens.game.research import ResearchNodePicker
 from tests import app_harness
 from tests.stub_map_screen import map_double
+from ui.dialogs import province_picker
 from ui.navigation import modal_stack
 
 
@@ -368,11 +369,12 @@ class FocusTreeScreenTests(unittest.TestCase):
         focus_trees.store_tree(game.world, None, TREE)
         editor = FocusTreeEditorScreen()
         editor.on_enter(SimpleNamespace(states={"MAP": game}), None)
-        with patch.object(editor, "_pick_rule_option") as pick:
+        with patch.object(editor, "_pick_rule_option") as pick, patch.object(province_picker, "pick_provinces") as pick_map:
             editor.edit_rules("survey", "effects", "Completion Rewards", focus_rules.REWARDS)
             pick.call_args.args[3](None)
             pick.call_args.args[3]("transfer_province")
-            pick.call_args.args[3](1)
+            self.assertFalse(pick_map.call_args.kwargs["include_water"])
+            pick_map.call_args.args[1]((1,))
             self.assertIn(("Any", None), pick.call_args.args[2])
             self.assertIn("B", {key for _, key in pick.call_args.args[2]})
             pick.call_args.args[3](None)
