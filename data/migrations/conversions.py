@@ -119,7 +119,7 @@ def convert_save(save_meta, map_data):
     convert_scenario_settings(save_meta.get("scenario_settings"))
     aliases = {**LEGACY_UNIT_NAMES, **equipment_stage_aliases()}
     nation_data = container(save_meta, "nation_data", dict, "meta", repair=True)
-    convert_focus_conditions(save_meta.get("default_focus_tree"), nation_data)
+    convert_focus_trees(save_meta.get("default_focus_tree"), nation_data)
     _nations(nation_data, aliases)
     for key, province in list(map_data.items()):
         if not isinstance(province, dict):
@@ -146,21 +146,29 @@ def convert_history_turn(snapshot, map_data):
     expect(map_data, dict, "map_data")
     aliases = {**LEGACY_UNIT_NAMES, **equipment_stage_aliases()}
     nation_data = container(snapshot, "nation_data", dict, "history", repair=True)
-    convert_focus_conditions(snapshot.get("default_focus_tree"), nation_data)
+    convert_focus_trees(snapshot.get("default_focus_tree"), nation_data)
     _nations(nation_data, aliases, "history.nation_data")
     _province_overlays(snapshot, map_data, aliases, "history")
     _convert_legacy_release_notices(nation_data)
     _recover_integrated_release_sources(nation_data, map_data, snapshot.get("provinces", {}))
 
 
-def convert_focus_conditions(default_tree, nation_data):
-    """Translate the original focus comparisons to explicit operators and dates."""
+def convert_focus_trees(default_tree, nation_data):
+    """Convert old comparisons and move resource grants into the ordered rewards."""
     trees = [default_tree, *(country.get("focus_tree") for country in nation_data.values() if isinstance(country, dict))]
     for tree in trees:
         if not isinstance(tree, dict):
             continue
         for node in tree.values():
-            conditions = node.get("conditions") if isinstance(node, dict) else None
+            if not isinstance(node, dict):
+                continue
+            rewards = node.get("rewards")
+            effects = node.get("effects", [])
+            if isinstance(rewards, dict) and isinstance(effects, list):
+                node["effects"] = [{"kind": "grant_resources", "resource": resource, "quantity": amount}
+                                   for resource, amount in rewards.items()] + effects
+                del node["rewards"]
+            conditions = node.get("conditions")
             if not isinstance(conditions, list):
                 continue
             for entry in conditions:

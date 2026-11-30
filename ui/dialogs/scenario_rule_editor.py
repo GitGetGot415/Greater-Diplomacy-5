@@ -9,10 +9,10 @@ from ui.dialogs.list_select_screen import ListSelectScreen
 from ui.navigation import screen_runner
 
 
-def choose_option(parent, title, prompt, items, select, back, *, redraw):
+def choose_option(parent, title, prompt, items, select, back, *, redraw, is_enabled=None):
     picked = []
     redraw()
-    screen = ListSelectScreen(parent, title, prompt, items, picked.append)
+    screen = ListSelectScreen(parent, title, prompt, items, picked.append, is_enabled=is_enabled)
 
     def closed():
         if picked:
@@ -33,6 +33,7 @@ def edit_fields(map_screen, country_id, rule, entry, save, back, *, choose, redr
             save(revised)
             return
         field = fields[index]
+        allow_any_owner = field == "country" and rule.allow_any_owner
         label = scenario_options.FIELD_LABELS[field]
         initial = revised.get(field, entry.get(field))
 
@@ -43,7 +44,7 @@ def edit_fields(map_screen, country_id, rule, entry, save, back, *, choose, redr
                 back()
 
         def accept(value):
-            if value is None:
+            if value is None and not allow_any_owner:
                 go_back()
             else:
                 revised[field] = value
@@ -88,6 +89,8 @@ def edit_fields(map_screen, country_id, rule, entry, save, back, *, choose, redr
             dialogs.ask_string(rule.label, label, accept, initial=initial if initial is not None else "")
         else:
             options = field_choices(map_screen.world, field)
+            if allow_any_owner:
+                options = [("Any", None), *options]
             if options:
                 choose(rule.label, label, options, accept, go_back)
             else:

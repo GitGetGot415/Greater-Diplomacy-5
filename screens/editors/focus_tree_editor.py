@@ -27,7 +27,7 @@ FOCUS_TREE_HELP = (
     "2. Select Add Focus. Drag the focus into place. Select it to set its duration and rewards.\n\n"
     "3. Open Prerequisites and choose the focuses that must be complete first. "
     "Arrows point to the focus they unlock. Use Exclusive Choices for paths that cannot both be taken.\n\n"
-    "4. Add Start Conditions or Completion Rewards. Select a comparison for numeric conditions and enter dates as YYYY-MM-DD. "
+    "4. Add Start Conditions, Starting Rewards, or Completion Rewards. Select a comparison for numeric conditions and enter dates as YYYY-MM-DD. "
     "Select research levels on the research tree. "
     "If a reward cannot apply, the focus still completes.\n\n"
     "5. Select Preview to check the tree. Return to the map and save it. Enable Focus Trees in the country picker when you start the map."
@@ -135,10 +135,10 @@ class FocusTreeEditorScreen(FocusTreeScreen):
             (f"Exclusive Choices: {len(focus_trees.exclusive_nodes(self.tree, node_id))}", lambda: self.edit_links(node_id, "exclusive", "Exclusive Choices"), "blue"),
             (f"AI Priority: {node.get('priority', 0)}", lambda: self.edit_number(node_id, "priority", "AI Priority"), "blue"),
         ]
-        reward_count = len(node.get("rewards", {})) + len(node.get("effects", []))
         rows.extend((
             (f"Start Conditions: {len(node.get('conditions', []))}", lambda: self.edit_rules(node_id, "conditions", "Start Conditions", focus_rules.CONDITIONS), "blue"),
-            (f"Completion Rewards: {reward_count}", lambda: self.edit_rules(node_id, "effects", "Completion Rewards", focus_rules.REWARDS), "blue"),
+            (f"Starting Rewards: {len(node.get('start_effects', []))}", lambda: self.edit_rules(node_id, "start_effects", "Starting Rewards", focus_rules.REWARDS), "blue"),
+            (f"Completion Rewards: {len(node.get('effects', []))}", lambda: self.edit_rules(node_id, "effects", "Completion Rewards", focus_rules.REWARDS), "blue"),
         ))
         rows.append(("Remove Focus", lambda: self.confirm_remove(node_id), "red"))
         if self.country_id is not None and self.map_screen.world.default_focus_tree:
@@ -220,31 +220,24 @@ class FocusTreeEditorScreen(FocusTreeScreen):
         pickers.open_checkbox_list(self, label, "", items, save_prerequisites, show_select_all=False,
                                    extra_buttons=[mode_button()])
 
-    def edit_reward(self, node_id, resource, back):
-        rewards = self.tree[node_id].get("rewards", {})
-        label = f"{resource.title()} Reward"
+    def edit_resource_reward(self, entry, save, back):
+        label = f"{entry['resource'].title()} Reward"
 
         def apply(amount):
             if amount is None:
                 back()
                 return
-            revised = dict(rewards)
-            if amount:
-                revised[resource] = amount
-            else:
-                revised.pop(resource, None)
-            self._update_field(node_id, "rewards", revised)
+            save(entry | {"quantity": amount} if amount else None)
 
         self._redraw_rule_background()
-        dialogs.ask_integer(label, "Amount (0 to clear)", apply, minvalue=0, initial=rewards.get(resource, 0))
+        dialogs.ask_integer(label, "Amount (0 to clear)", apply, minvalue=0, initial=entry["quantity"])
 
     def edit_rules(self, node_id, field, title, rules):
         node = self.tree[node_id]
         entries = node.get(field, [])
-        resource_rewards = node.get("rewards", {}) if field == "effects" else {}
+        is_reward = rules is focus_rules.REWARDS
         world = self.map_screen.world
         items = [("Add", None)]
-        items.extend((f"+{resource_rewards[key]:,} {key.title()}", key) for key in c.ECON_RESOURCE_KEYS if key in resource_rewards)
         items.extend((focus_rules.describe(world, entry, rules), index) for index, entry in enumerate(entries))
 
         def select(index):
@@ -257,44 +250,62 @@ class FocusTreeEditorScreen(FocusTreeScreen):
             self._pick_rule_option(title, "Select an entry", items, select)
 
         def show_types():
-            kinds = [(rule.label, kind) for kind, rule in rules.items()]
-            if field == "effects":
+            kinds = [(rule.label, kind) for kind, rule in rules.items() if kind != "grant_resources"]
+            if is_reward:
                 kinds = [(f"Grant {key.title()}", key) for key in c.ECON_RESOURCE_KEYS] + kinds
 
             def add(kind):
                 if kind in c.ECON_RESOURCE_KEYS:
-                    self.edit_reward(node_id, kind, show_types)
+                    index = next((i for i, entry in enumerate(entries)
+                                  if entry["kind"] == "grant_resources" and entry["resource"] == kind), None)
+                    entry = ({"kind": "grant_resources", "resource": kind, "quantity": 0}
+                             if index is None else entries[index])
+                    self.edit_resource_reward(entry, lambda revised: save(revised, index), show_types)
                 else:
                     self._edit_rule_fields(rules[kind], {"kind": kind}, save, show_types)
 
             self._pick_rule_option(title, "Select Type", kinds, add, show_entries)
 
         def show_actions(index):
-            if isinstance(index, str):
-                def resource_action(choice):
-                    if choice == "edit":
-                        self.edit_reward(node_id, index, lambda: show_actions(index))
-                    else:
-                        self._update_field(node_id, "rewards", {key: amount for key, amount in resource_rewards.items() if key != index})
-
-                self._pick_rule_option(title, f"+{resource_rewards[index]:,} {index.title()}",
-                                       [("Edit", "edit"), ("Remove", "remove")], resource_action, show_entries)
-                return
             entry = entries[index]
             options = [("Edit", "edit"), ("Remove", "remove")]
+            if is_reward:
+                options.extend((("Move Up", -1), ("Move Down", 1)))
+
+            def can_choose(item):
+                choice = item[1]
+                return type(choice) is not int or 0 <= index + choice < len(entries)
 
             def action(choice):
                 if choice == "edit":
-                    self._edit_rule_fields(rules[entry["kind"]], entry, lambda revised: save(revised, index),
-                                           lambda: show_actions(index))
-                else:
-                    self._update_field(node_id, field, entries[:index] + entries[index + 1:])
+                    def save_edit(revised):
+                        save(revised, index)
 
-            self._pick_rule_option(title, focus_rules.describe(world, entry, rules), options, action, show_entries)
+                    def back():
+                        show_actions(index)
+
+                    if entry["kind"] == "grant_resources":
+                        self.edit_resource_reward(entry, save_edit, back)
+                    else:
+                        self._edit_rule_fields(rules[entry["kind"]], entry, save_edit, back)
+                elif choice == "remove":
+                    save(None, index)
+                elif 0 <= index + choice < len(entries):
+                    revised = list(entries)
+                    revised.insert(index + choice, revised.pop(index))
+                    if self._update_field(node_id, field, revised):
+                        self.edit_rules(node_id, field, title, rules)
+
+            self._pick_rule_option(title, focus_rules.describe(world, entry, rules), options, action, show_entries,
+                                   is_enabled=can_choose)
 
         def save(entry, index=None):
             revised = list(entries)
-            if index is None:
+            if entry is None:
+                if index is None:
+                    return
+                revised.pop(index)
+            elif index is None:
                 revised.append(entry)
             else:
                 revised[index] = entry
@@ -302,8 +313,9 @@ class FocusTreeEditorScreen(FocusTreeScreen):
 
         show_entries()
 
-    def _pick_rule_option(self, title, prompt, items, select, back=None):
-        scenario_rule_editor.choose_option(self, title, prompt, items, select, back, redraw=self._redraw_rule_background)
+    def _pick_rule_option(self, title, prompt, items, select, back=None, *, is_enabled=None):
+        scenario_rule_editor.choose_option(self, title, prompt, items, select, back, redraw=self._redraw_rule_background,
+                                           is_enabled=is_enabled)
 
     def _redraw_rule_background(self):
         # The previous modal has closed, but its frame is still on the display.
@@ -319,14 +331,14 @@ class FocusTreeEditorScreen(FocusTreeScreen):
 
     def _update_field(self, node_id, field, value):
         if value is None or node_id not in self.tree or not self.can_edit_tree():
-            return
+            return False
         tree = dict(self.tree)
         if field == "exclusive":
             for key, node in tree.items():
                 if node_id in node.get(field, []):
                     tree[key] = node | {field: [target for target in node[field] if target != node_id]}
         tree[node_id] = tree[node_id] | {field: value}
-        self._store(tree, node_id)
+        return self._store(tree, node_id)
 
     def confirm_remove(self, node_id):
         def remove(confirmed):

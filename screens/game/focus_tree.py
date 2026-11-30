@@ -201,16 +201,14 @@ class FocusTreeScreen(Screen):
         separator = " or " if requires_any else ", "
         requirements = separator.join(self.tree[key]["name"] for key in node.get("prerequisites", []))
         excluded = ", ".join(self.tree[key]["name"] for key in focus_trees.exclusive_nodes(self.tree, self.selected))
-        rewards = ", ".join(f"+{amount:,} {resource.title()}" for resource, amount in node.get("rewards", {}).items())
         if requirements:
             parts.append(f"Prerequisites: {requirements}")
         if excluded:
             parts.append(f"Mutually exclusive: {excluded}")
-        if rewards:
-            parts.append(f"Reward: {rewards}")
         world = self.map_screen.world
         parts.extend(f"Requires: {focus_rules.describe(world, entry, focus_rules.CONDITIONS)}" for entry in node.get("conditions", []))
-        parts.extend(f"Reward: {focus_rules.describe(world, entry, focus_rules.REWARDS)}" for entry in node.get("effects", []))
+        for field, label in (("start_effects", "Starting reward"), ("effects", "Completion reward")):
+            parts.extend(f"{label}: {focus_rules.describe(world, entry, focus_rules.REWARDS)}" for entry in node.get(field, []))
         parts.extend(f"Skipped: {message}" for message in self.progress.get("skipped_rewards", {}).get(self.selected, []))
         if reason:
             parts.append(reason)

@@ -19,6 +19,9 @@ def node(name, *, prerequisites=(), exclusive=()):
     return {"name": name, "turns": 2, "prerequisites": list(prerequisites), "exclusive": list(exclusive)}
 
 
+MATERIALS_REWARD = {"kind": "grant_resources", "resource": "materials", "quantity": 10}
+
+
 class FocusTreeDefinitionsTests(unittest.TestCase):
     def setUp(self):
         self.game = BackendState()
@@ -54,7 +57,11 @@ class FocusTreeDefinitionsTests(unittest.TestCase):
     def test_serialized_default_and_custom_trees_restore_with_legacy_defaults(self):
         default = {
             "survey": node("Survey"), "reserve": node("Reserve"),
-            "grants": node("Grants", prerequisites=("survey", "reserve")) | {"prerequisite_mode": "any"},
+            "grants": node("Grants", prerequisites=("survey", "reserve")) | {
+                "prerequisite_mode": "any",
+                "start_effects": [MATERIALS_REWARD, {"kind": "transfer_province", "province": 2, "country": None}],
+                "effects": [{"kind": "grant_core", "province": 2}, MATERIALS_REWARD],
+            },
         }
         focus_trees.store_tree(self.world, None, default)
         custom = default | {"grants": default["grants"] | {"name": "Custom Grants"}}
@@ -94,8 +101,9 @@ class FocusTreeDefinitionsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             focus_trees.validate_tree(tree | {"join": tree["join"] | {"prerequisite_mode": []}})
 
-    def test_legacy_comparisons_convert_in_saves_and_selected_history(self):
-        legacy = {"survey": node("Survey") | {"conditions": [
+    def test_legacy_comparisons_and_rewards_convert_in_saves_and_selected_history(self):
+        effect = {"kind": "grant_core", "province": 1}
+        legacy = {"survey": node("Survey") | {"rewards": {"materials": 10}, "effects": [effect], "conditions": [
             {"kind": "year", "year": 1941},
             {"kind": "political_position", "axis": "political", "position": -2},
             {"kind": "scenario_variable", "variable": "flag", "value": "yes"},
@@ -111,9 +119,12 @@ class FocusTreeDefinitionsTests(unittest.TestCase):
         entries = current["survey"]["conditions"]
         self.assertEqual(entries[0], {"kind": "date", "date": "1941-01-01", "operator": ">="})
         self.assertEqual([entry["operator"] for entry in entries], [">=", "<=", "==", "<"])
+        self.assertEqual(current["survey"]["effects"], [MATERIALS_REWARD, effect])
+        self.assertNotIn("rewards", current["survey"])
+        self.assertNotIn("start_effects", current["survey"])
         focus_trees.validate_tree(current)
         copy_current = copy.deepcopy(current)
-        migrations.convert_focus_conditions(current, {})
+        migrations.convert_focus_trees(current, {})
         self.assertEqual(current, copy_current)
 
 
@@ -126,7 +137,7 @@ class FocusProgressTests(unittest.TestCase):
         self.world.map_data = {(1, 1): {"id": 1, "json_key": "A1", "owner": "A"},
                                (1, 2): {"id": 2, "json_key": "B1", "owner": "B"}}
         self.world.scenario_settings["use_focus_trees"] = True
-        self.tree = {"survey": node("Survey") | {"rewards": {"materials": 10}},
+        self.tree = {"survey": node("Survey") | {"effects": [MATERIALS_REWARD]},
                      "grants": node("Grants", prerequisites=("survey",), exclusive=("reserve",)) | {"priority": 1},
                      "reserve": node("Reserve", prerequisites=("survey",))}
         focus_trees.store_tree(self.world, None, self.tree)
@@ -243,6 +254,33 @@ class FocusProgressTests(unittest.TestCase):
         focus_trees.queue_ai_focuses(self.game)
         self.assertEqual(focus_trees.progress_for(self.world, "A")["queued"], "survey")
 
+    def test_ordered_starting_and_completion_rewards_apply_once_at_each_stage(self):
+        self.world.script_variables = [{"name": "support", "type": "int", "value": "0"}]
+        set_value = {"kind": "set_variable", "variable": "support", "value": "2"}
+        multiply = {"kind": "modify_variable", "variable": "support", "operation": "Multiply", "value": "3"}
+        skipped = {"kind": "grant_core", "province": 999}
+        self.tree["survey"]["start_effects"] = [set_value, skipped, multiply]
+        self.tree["survey"]["effects"] = [multiply, skipped, set_value]
+        focus_trees.store_tree(self.world, None, self.tree)
+        focus_trees.queue_focus(self.world, "A", "survey")
+        support = self.world.script_variables[0]
+        self.assertEqual(support["value"], "0")
+
+        focus_trees.start_queued(self.game)
+        self.assertEqual(support["value"], "6")
+        progress = focus_trees.progress_for(self.world, "A")
+        self.assertEqual(len(progress["skipped_rewards"]["survey"]), 1)
+        focus_trees.restore_trees(self.world, {"default_focus_tree": self.world.default_focus_tree})
+        support["value"] = "7"
+        self.resolve_focuses()
+        self.assertEqual(support["value"], "7")
+        self.resolve_focuses()
+        self.assertEqual(support["value"], "2")
+        self.assertEqual(len(progress["skipped_rewards"]["survey"]), 2)
+        support["value"] = "9"
+        self.resolve_focuses()
+        self.assertEqual(support["value"], "9")
+
     def test_skipped_rewards_do_not_prevent_other_rewards_or_follow_ups(self):
         country = self.world.nation_data["A"]
         country["research"] = {"industry": 1}
@@ -251,7 +289,7 @@ class FocusProgressTests(unittest.TestCase):
         self.world.id_to_province = {tile["id"]: tile for tile in self.world.map_data.values()}
         self.world.script_variables = [{"name": "settlement", "type": "int", "value": "0"}]
         self.tree["survey"]["turns"] = 1
-        self.tree["survey"]["effects"] = [
+        self.tree["survey"]["effects"] += [
             {"kind": "grant_core", "province": 1},
             {"kind": "research_level", "technology": "industry", "level": 1},
             {"kind": "set_variable", "variable": "settlement", "value": "1"},
@@ -331,6 +369,28 @@ class FocusProgressTests(unittest.TestCase):
         self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [give_reward])), [])
         self.assertEqual(tile["owner"], "B")
         self.assertIn(2, self.world.nation_data["A"]["claims"])
+
+    def test_transfer_from_any_owner_uses_the_same_settlement_for_focuses_and_events(self):
+        self.world.nation_data["C"] = {}
+        tile = self.world.map_data[(1, 2)]
+        tile["owner"] = "C"
+        other_tile = {"id": 3, "owner": "B"}
+        self.world.map_data[(1, 3)] = other_tile
+        self.world.id_to_province = {province["id"]: province for province in self.world.map_data.values()}
+        reward = {"kind": "transfer_province", "province": 2, "country": None}
+        focus_rules.validate_entries([reward], focus_rules.REWARDS)
+        self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [reward])), [])
+        self.assertTrue(list(focus_rules.apply_rewards(self.game, "A", [reward])))
+        run = scripted_events.EventRun(self.game, self.world, {"A", "B", "C"}, [], 1, None)
+        scripted_events.ACTIONS["Transfer Province"].run(
+            run, "A", self.world.nation_data["A"], None, {"rule_parameters": {"province": 3, "country": None}})
+        for province, previous in ((tile, "C"), (other_tile, "B")):
+            self.assertEqual(province["owner"], "A")
+            self.assertEqual(province["_turn_start_owner"], "A")
+            self.assertNotIn(province["id"], self.world.nation_data[previous].get("claims", []))
+        with self.assertRaises(ValueError):
+            focus_rules.validate_entries([{"kind": "give_province", "province": 2, "country": None,
+                                           "must_control": True}], focus_rules.REWARDS)
 
     def test_construction_reward_uses_normal_queue_and_creates_no_refund(self):
         tile = self.world.map_data[(1, 1)]

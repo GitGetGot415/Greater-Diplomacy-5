@@ -771,7 +771,7 @@ def apply_authoritative_snapshot(context, snapshot):
 
     nation_data = copy.deepcopy(snapshot.get("nation_data", world_state.nation_data))
     default_tree = copy.deepcopy(snapshot.get("default_focus_tree", {}))
-    migrations.convert_focus_conditions(default_tree, nation_data)
+    migrations.convert_focus_trees(default_tree, nation_data)
     if "nation_data" in snapshot:
         research_snapshot = {"nation_data": nation_data}
         if "research_years" in snapshot:

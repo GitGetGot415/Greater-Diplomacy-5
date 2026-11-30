@@ -117,7 +117,7 @@ class FocusTreeScreenTests(unittest.TestCase):
             editor.add_node("Grants")
             child = editor.selected
             editor._update_field(child, "prerequisites", [root])
-            editor._update_field(child, "rewards", {"materials": 10})
+            editor._update_field(child, "effects", [{"kind": "grant_resources", "resource": "materials", "quantity": 10}])
             with patch("screens.editors.focus_tree_editor.dialogs.show_error") as show_error:
                 editor._update_field(root, "prerequisites", [child])
                 show_error.assert_called_once()
@@ -322,26 +322,62 @@ class FocusTreeScreenTests(unittest.TestCase):
                          [{"type": "Research Level", "chain": "AND",
                            "rule_parameters": {"technology": "fixture", "level": 2, "operator": ">="}}])
 
-    def test_completion_rewards_list_includes_and_edits_existing_resource_rewards(self):
+    def test_reward_lists_edit_and_reorder_resources_and_other_rewards(self):
         game = map_double(feedback_text="")
         game.session.mode = MAP_EDITOR
-        tree = TREE | {"survey": TREE["survey"] | {"rewards": {"materials": 10}}}
+        materials = {"kind": "grant_resources", "resource": "materials", "quantity": 10}
+        core = {"kind": "grant_core", "province": 1}
+        tree = TREE | {"survey": TREE["survey"] | {"start_effects": [materials, core], "effects": [materials, core]}}
         focus_trees.store_tree(game.world, None, tree)
         editor = FocusTreeEditorScreen()
         editor.on_enter(SimpleNamespace(states={"MAP": game}), None)
-        with patch.object(editor, "_pick_rule_option") as pick, \
-                patch("screens.editors.focus_tree_editor.dialogs.ask_integer") as number:
+        for field, title in (("start_effects", "Starting Rewards"), ("effects", "Completion Rewards")):
+            with self.subTest(field=field), patch.object(editor, "_pick_rule_option") as pick, \
+                    patch("screens.editors.focus_tree_editor.dialogs.ask_integer") as number:
+                editor.edit_rules("survey", field, title, focus_rules.REWARDS)
+                pick.call_args.args[3](None)
+                pick.call_args.args[3]("fuel")
+                number.call_args.args[2](15)
+                editor.edit_rules("survey", field, title, focus_rules.REWARDS)
+                pick.call_args.args[3](0)
+                pick.call_args.args[3]("edit")
+                number.call_args.args[2](20)
+                editor.edit_rules("survey", field, title, focus_rules.REWARDS)
+                pick.call_args.args[3](0)
+                enabled = pick.call_args.kwargs["is_enabled"]
+                self.assertFalse(enabled(("Move Up", -1)))
+                self.assertTrue(enabled(("Move Down", 1)))
+                pick.call_args.args[3](1)
+                pick.call_args.args[3](2)
+                enabled = pick.call_args.kwargs["is_enabled"]
+                self.assertTrue(enabled(("Move Up", -1)))
+                self.assertFalse(enabled(("Move Down", 1)))
+                pick.call_args.args[3](-1)
+            self.assertEqual(game.world.default_focus_tree["survey"][field], [
+                core, {"kind": "grant_resources", "resource": "fuel", "quantity": 15},
+                materials | {"quantity": 20},
+            ])
+
+    def test_transfer_reward_picker_can_select_any_owner(self):
+        game = map_double(feedback_text="")
+        game.session.mode = MAP_EDITOR
+        tile = {"id": 1, "name": "Sample Province", "owner": "B"}
+        game.world.map_data = {1: tile}
+        game.world.id_to_province = {1: tile}
+        game.world.nation_data = {"B": {}}
+        focus_trees.store_tree(game.world, None, TREE)
+        editor = FocusTreeEditorScreen()
+        editor.on_enter(SimpleNamespace(states={"MAP": game}), None)
+        with patch.object(editor, "_pick_rule_option") as pick:
             editor.edit_rules("survey", "effects", "Completion Rewards", focus_rules.REWARDS)
-            self.assertIn("materials", {value for _label, value in pick.call_args.args[2]})
             pick.call_args.args[3](None)
-            self.assertIn("fuel", {value for _label, value in pick.call_args.args[2]})
-            pick.call_args.args[3]("fuel")
-            number.call_args.args[2](15)
-            editor.edit_rules("survey", "effects", "Completion Rewards", focus_rules.REWARDS)
-            pick.call_args.args[3]("materials")
-            pick.call_args.args[3]("edit")
-            number.call_args.args[2](20)
-        self.assertEqual(game.world.default_focus_tree["survey"]["rewards"], {"materials": 20, "fuel": 15})
+            pick.call_args.args[3]("transfer_province")
+            pick.call_args.args[3](1)
+            self.assertIn(("Any", None), pick.call_args.args[2])
+            self.assertIn("B", {key for _, key in pick.call_args.args[2]})
+            pick.call_args.args[3](None)
+        self.assertEqual(game.world.default_focus_tree["survey"]["effects"],
+                         [{"kind": "transfer_province", "province": 1, "country": None}])
 
     def test_focus_editor_uses_multiline_box_for_description_and_single_line_for_name(self):
         game = map_double(feedback_text="")

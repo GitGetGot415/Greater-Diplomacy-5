@@ -122,21 +122,21 @@ def conquer_province(context, province, new_owner, *, refresh_visuals=True, chec
                 retire_landless_nation(context, old_owner)
 
 
-def transfer_scenario_province(context, province, recipient, *, expected_owner=None, required_controller=None):
-    """Apply a scripted capture or an exact transfer from a named owner."""
+def transfer_scenario_province(context, province, recipient, *, settlement=False, expected_owner=None, required_controller=None):
+    """Apply a scripted capture or an exact transfer with an optional owner check."""
     if not province:
         return "Province is unavailable."
     if required_controller is not None and province.get("owner") != required_controller:
         return "This country does not control the province."
-    settlement = expected_owner is not None
+    settlement = settlement or expected_owner is not None
     if settlement:
         if queries.is_water_province(province):
             return "Province is unavailable."
         owner = province.get("owner")
         if owner == recipient:
             return "Province is already owned by this country."
-        if owner != expected_owner:
-            return "Province changed owners before completion."
+        if expected_owner is not None and owner != expected_owner:
+            return "Province has changed owners."
     conquer_province(context, province, recipient, apply_capture_rules=not settlement)
     if settlement:
         province["_turn_start_owner"] = recipient

@@ -19,6 +19,7 @@ class Rule:
     fields: tuple[str, ...]
     description: str
     apply: Callable
+    allow_any_owner: bool = False
 
 
 # The editor uses the same field names, choices, and bounds as the validator.
@@ -129,7 +130,7 @@ def _grant_core(context, country, province):
 
 def _transfer_province(context, country_id, province, country):
     tile = context.world.id_to_province.get(province)
-    return ownership.transfer_scenario_province(context, tile, country_id, expected_owner=country)
+    return ownership.transfer_scenario_province(context, tile, country_id, settlement=True, expected_owner=country)
 
 
 def _give_province(context, country_id, province, country, must_control):
@@ -206,14 +207,19 @@ CONDITIONS = {
     "has_attache": _country_relationship("Has Military Attaché", "Have a military attaché in {country}",
                                          lambda world, actor, country: country in military_attaches.hosts_for(actor, world.nation_data)),
 }
+GRANT_RESOURCES = Rule("Grant Resources", ("resource", "quantity"), "Grant {quantity} {resource}", grant_resources)
+
+
 REWARDS = {
+    "grant_resources": GRANT_RESOURCES,
     "research_progress": Rule("Research Progress", ("technology", "level", "points"), "Add {points} research points to {technology} level {level}",
                               lambda ctx, actor, technology, level, points: research_processor.grant_research(ctx, actor, technology, level, points)),
     "research_level": Rule("Grant Research Level", ("technology", "level"), "Complete {technology} level {level}",
                            lambda ctx, actor, technology, level: research_processor.grant_research(ctx, actor, technology, level)),
     "queue_claim": Rule("Start Claim", ("province",), "Start a claim on {province}", _queue_claim),
     "grant_core": Rule("Grant Core", ("province",), "Grant a core on {province}", _grant_core),
-    "transfer_province": Rule("Transfer Province", ("province", "country"), "Receive {province} from {country}", _transfer_province),
+    "transfer_province": Rule("Transfer Province", ("province", "country"), "Receive {province} from {country}", _transfer_province,
+                              allow_any_owner=True),
     "give_province": Rule("Give Territory", ("province", "country", "must_control"), "Give {province} to {country} ({must_control})", _give_province),
     "queue_building": Rule("Queue Construction", ("province", "building"), "Queue {building} in {province} at no cost", _grant_building),
     "advance_building": Rule("Advance Construction", ("province", "building", "turns"), "Advance {building} in {province} by {turns} turns", _advance_building),
@@ -229,9 +235,6 @@ REWARDS = {
                             lambda ctx, actor: diplomacy_processor.send_diplomacy_action(ctx, actor, actor, "DISBAND_FACTION")),
 }
 
-GRANT_RESOURCES = Rule("Grant Resources", ("resource", "quantity"), "Grant {quantity} {resource}", grant_resources)
-
-
 def validate_parameters(rule, parameters):
     if not isinstance(parameters, dict) or set(parameters) != set(rule.fields):
         raise ValueError(f"{rule.label} has missing or invalid fields.")
@@ -245,6 +248,8 @@ def validate_parameters(rule, parameters):
             valid = type(value) is int and value >= 0
         elif field == "must_control":
             valid = type(value) is bool
+        elif field == "country" and rule.allow_any_owner and value is None:
+            valid = True
         else:
             valid = isinstance(value, str) and (field in ("value", "message") or bool(value.strip()))
             if field == "resource":
@@ -279,7 +284,8 @@ def describe_parameters(world, rule, parameters):
     if "province" in fields:
         fields["province"] = province_label(world, fields["province"])
     if "country" in fields:
-        fields["country"] = queries.get_country_display_name(fields["country"], world.nation_data)
+        fields["country"] = ("Any Owner" if rule.allow_any_owner and fields["country"] is None
+                             else queries.get_country_display_name(fields["country"], world.nation_data))
     if "resource" in fields:
         fields["resource"] = fields["resource"].title()
     if "axis" in fields:

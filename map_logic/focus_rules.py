@@ -1,4 +1,4 @@
-"""Focus tree condition checks and completion rewards."""
+"""Focus tree condition checks and ordered rewards."""
 
 from map_logic.scenario_options import (
     CONDITIONS, REWARDS, condition_operators, describe, parse_date, validate_parameters,
@@ -25,6 +25,7 @@ def first_unmet(world, country, conditions):
 def apply_rewards(context, country, rewards):
     for entry in rewards:
         rule = REWARDS[entry["kind"]]
-        reason = rule.apply(context, country, **{field: entry[field] for field in rule.fields})
+        reason = (rule.apply(context, country, **{field: entry[field] for field in rule.fields})
+                  if country in context.world.nation_data else "This country is unavailable.")
         if reason:
             yield f"{describe(context.world, entry, REWARDS)}. {reason}"

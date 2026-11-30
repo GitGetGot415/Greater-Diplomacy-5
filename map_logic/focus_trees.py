@@ -6,7 +6,7 @@ from copy import deepcopy
 import data.constants as c
 from data import queries
 from data.queries.content import get_scenario_flag
-from map_logic import focus_rules, scenario_options
+from map_logic import focus_rules
 
 
 PREREQUISITE_MODES = {"all": "Require All", "any": "Require Any"}
@@ -121,19 +121,24 @@ def start_queued(context):
     world = context.world
     if not enabled(world):
         return
-    for country_id in queries.get_living_nations(world.map_data):
+    for country_id in sorted(queries.get_living_nations(world.map_data)):
         progress = progress_for(world, country_id)
         queued = progress.pop("queued", None)
         if queued is None:
             continue
         tree = tree_for(world, country_id)
-        if queued in tree:
-            status, reason = node_status(tree, progress, queued, world=world, country_id=country_id)
-            if status == "available":
-                progress["active"] = queued
-                progress["turns_remaining"] = tree[queued]["turns"]
-            elif country_id == context.session.player_country:
-                context.show_feedback(f"{tree[queued]['name']}: {reason}")
+        if queued not in tree:
+            continue
+        node = tree[queued]
+        try:
+            validate_selection(world, country_id, queued)
+        except ValueError as error:
+            if country_id == context.session.player_country:
+                context.show_feedback(f"{node['name']}: {error}")
+            continue
+        progress["active"] = queued
+        progress["turns_remaining"] = node["turns"]
+        _award_rewards(context, country_id, node, queued, progress, starting=True)
 
 
 def tick(context):
@@ -150,6 +155,8 @@ def tick(context):
         if active not in tree:
             progress.pop("active")
             progress.pop("turns_remaining", None)
+            if "skipped_rewards" in progress:
+                progress["skipped_rewards"].pop(active, None)
             continue
         progress["turns_remaining"] -= 1
         if progress["turns_remaining"] > 0:
@@ -157,13 +164,17 @@ def tick(context):
         progress["completed"] = [*progress.get("completed", []), active]
         progress.pop("active")
         progress.pop("turns_remaining")
-        for resource, amount in tree[active].get("rewards", {}).items():
-            scenario_options.grant_resources(context, country_id, resource, amount)
-        skipped = list(focus_rules.apply_rewards(context, country_id, tree[active].get("effects", [])))
-        if skipped:
-            progress.setdefault("skipped_rewards", {})[active] = skipped
-            if country_id == context.session.player_country:
-                context.show_feedback(f"{tree[active]['name']} completed. Rewards skipped: {len(skipped)}.")
+        _award_rewards(context, country_id, tree[active], active, progress)
+
+
+def _award_rewards(context, country, node, node_id, progress, *, starting=False):
+    field = "start_effects" if starting else "effects"
+    skipped = list(focus_rules.apply_rewards(context, country, node.get(field, [])))
+    if skipped:
+        progress.setdefault("skipped_rewards", {}).setdefault(node_id, []).extend(skipped)
+        if country == context.session.player_country:
+            status = "started" if starting else "completed"
+            context.show_feedback(f"{node['name']} {status}. Rewards skipped: {len(skipped)}.")
 
 
 def validate_tree(tree):
@@ -184,13 +195,11 @@ def validate_tree(tree):
         mode = prerequisite_mode(node)
         if not isinstance(mode, str) or mode not in PREREQUISITE_MODES:
             raise ValueError(f"{node['name']} has an invalid prerequisite mode.")
-        rewards = node.get("rewards", {})
-        if (not isinstance(rewards, dict)
-                or any(resource not in c.ECON_RESOURCE_KEYS or type(amount) is not int or amount <= 0
-                       for resource, amount in rewards.items())):
+        if "rewards" in node:
             raise ValueError(f"{node['name']} has an invalid resource reward.")
         try:
             focus_rules.validate_entries(node.get("conditions", []), focus_rules.CONDITIONS)
+            focus_rules.validate_entries(node.get("start_effects", []), focus_rules.REWARDS)
             focus_rules.validate_entries(node.get("effects", []), focus_rules.REWARDS)
         except ValueError as error:
             raise ValueError(f"{node['name']}: {error}") from error
@@ -278,14 +287,15 @@ def restore_trees(world, save_data):
         if not isinstance(progress, dict):
             raise ValueError(f"{country_id}: Invalid focus progress.")
         completed = progress.get("completed", [])
+        active = progress.get("active")
         if (not isinstance(completed, list) or any(not isinstance(node_id, str) for node_id in completed)
                 or len(set(completed)) != len(completed)
                 or any(field in progress and not isinstance(progress[field], str) for field in ("active", "queued"))
                 or ("active" in progress and (type(progress.get("turns_remaining")) is not int
-                                              or progress["turns_remaining"] < 1 or progress["active"] in completed))):
+                                              or progress["turns_remaining"] < 1 or active in completed))):
             raise ValueError(f"{country_id}: Invalid focus progress.")
         skipped = progress.get("skipped_rewards", {})
-        if (not isinstance(skipped, dict) or any(node_id not in completed or not isinstance(notes, list)
+        if (not isinstance(skipped, dict) or any((node_id not in completed and node_id != active) or not isinstance(notes, list)
                 or any(not isinstance(note, str) for note in notes) for node_id, notes in skipped.items())):
             raise ValueError(f"{country_id}: Invalid skipped focus rewards.")
     world.default_focus_tree = deepcopy(default)
