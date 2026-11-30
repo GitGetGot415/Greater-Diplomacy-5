@@ -276,10 +276,12 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         def unexpected_back():
             self.fail("The selected option was treated as Cancel.")
 
-        def pick_province(map_screen, on_result, *, initial_ids, include_water):
+        def pick_province(map_screen, on_result, *, initial_ids, multiple, include_water, allow_empty):
             self.assertIs(map_screen, game)
             self.assertEqual(initial_ids, ())
+            self.assertTrue(multiple)
             self.assertTrue(include_water)
+            self.assertFalse(allow_empty)
             on_result((province_id,))
 
         for rule_id in ("disband_faction", "transfer_units"):

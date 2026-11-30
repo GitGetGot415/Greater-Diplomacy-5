@@ -61,9 +61,13 @@ class FocusTreeDefinitionsTests(unittest.TestCase):
                 "prerequisite_mode": "any",
                 "conditions": [{"kind": "date", "date": "1941-01-01", "operator": ">="}],
                 "start_effects": [MATERIALS_REWARD, {"kind": "transfer_province", "province": 2, "country": None}],
-                "effects": [{"kind": "grant_core", "province": 2, "must_control": False}, MATERIALS_REWARD],
+                "effects": [{"kind": "grant_core", "province": 2, "additional_provinces": [3], "must_control": False},
+                            MATERIALS_REWARD],
             },
         }
+        events = [{"conditions": [{"type": "Has Claim", "rule_parameters": {"province": 2, "additional_provinces": [3]}}],
+                   "actions": [{"type": "Grant Core", "rule_parameters": {"province": 1}}]}]
+        self.world.nation_data["A"]["scripted_events"] = events
         focus_trees.store_tree(self.world, None, default)
         custom = default | {"grants": default["grants"] | {"name": "Custom Grants"}}
         focus_trees.store_tree(self.world, "A", custom)
@@ -75,6 +79,7 @@ class FocusTreeDefinitionsTests(unittest.TestCase):
 
         for country in ("A", "B"):
             self.assertEqual(focus_trees.tree_for(loaded.world, country), focus_trees.tree_for(self.world, country))
+        self.assertEqual(loaded.world.nation_data["A"]["scripted_events"], events)
         self.assertEqual(focus_trees.prerequisite_mode(focus_trees.tree_for(loaded.world, "B")["grants"]), "any")
         self.assertEqual(focus_trees.prerequisite_mode(focus_trees.tree_for(loaded.world, "A")["reserve"]), "all")
         self.assertNotIn("focus_tree", encoded["nation_data"]["B"])
@@ -93,6 +98,7 @@ class FocusTreeDefinitionsTests(unittest.TestCase):
         load_map._restore_session_properties(loaded, encoded)
         self.assertEqual(focus_trees.tree_for(loaded.world, "A"), custom)
         self.assertEqual(focus_trees.tree_for(loaded.world, "B"), default)
+        self.assertEqual(loaded.world.nation_data["A"]["scripted_events"], events)
         load_map._restore_session_properties(loaded, {"date": {"year": 2000, "month": 0, "day": 1}})
         self.assertEqual(focus_trees.tree_for(loaded.world, "B"), {})
 
@@ -340,15 +346,16 @@ class FocusProgressTests(unittest.TestCase):
         self.world.map_data[(1, 3)] = {"id": 3, "owner": "B"}
         self.world.map_data[(1, 4)] = {"id": 4, "owner": "B"}
         self.world.id_to_province = {tile["id"]: tile for tile in self.world.map_data.values()}
-        claim = {"kind": "queue_claim", "province": 2}
+        claim = {"kind": "queue_claim", "province": 2, "additional_provinces": [4]}
         transfer = {"kind": "transfer_province", "province": 2, "country": "B"}
         self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [claim])), [])
         run = scripted_events.EventRun(self.game, self.world, {"A", "B"}, [], 1, None)
         country = self.world.nation_data["A"]
-        queued_claim = country["claim_queue"][0]
-        scripted_events.ACTIONS["Queue Claims"].run(run, "A", country, None, {"message": "2"})
-        self.assertEqual(country["claim_queue"], [queued_claim])
-        self.assertEqual(len(list(focus_rules.apply_rewards(self.game, "A", [claim]))), 1)
+        queued_claims = list(country["claim_queue"])
+        self.assertEqual([item["prov_id"] for item in queued_claims], [2, 4])
+        scripted_events.ACTIONS["Queue Claims"].run(run, "A", country, None, {"message": "2, 4"})
+        self.assertEqual(country["claim_queue"], queued_claims)
+        self.assertEqual(len(list(focus_rules.apply_rewards(self.game, "A", [claim]))), 2)
         tile = self.world.id_to_province[2]
         tile["owner"] = "C"
         self.assertEqual(len(list(focus_rules.apply_rewards(self.game, "A", [transfer]))), 1)
@@ -374,6 +381,43 @@ class FocusProgressTests(unittest.TestCase):
         self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [give_reward])), [])
         self.assertEqual(tile["owner"], "B")
         self.assertIn(2, self.world.nation_data["A"]["claims"])
+
+    def test_grouped_province_rules_require_every_condition_and_apply_each_eligible_reward(self):
+        country = self.world.nation_data["A"]
+        own = self.world.map_data[(1, 1)]
+        second = {"id": 3, "owner": "A"}
+        self.world.map_data[(1, 3)] = second
+        self.world.id_to_province = {tile["id"]: tile for tile in self.world.map_data.values()}
+        claims = {"province": 2, "additional_provinces": [3]}
+        core = {"province": 2, "additional_provinces": [1, 3]}
+        condition = {"kind": "has_claim", **claims}
+        reward = {"kind": "grant_core", **core}
+        self.tree["survey"].update(turns=1, conditions=[condition], effects=[reward])
+        focus_trees.store_tree(self.world, None, self.tree)
+        country["claims"] = [2]
+        with self.assertRaises(ValueError):
+            focus_trees.queue_focus(self.world, "A", "survey")
+        country["claims"].append(3)
+        focus_trees.queue_focus(self.world, "A", "survey")
+        self.resolve_focuses()
+        self.assertEqual(own["cores"], ["A"])
+        self.assertEqual(second["cores"], ["A"])
+        self.assertEqual(len(focus_trees.progress_for(self.world, "A")["skipped_rewards"]["survey"]), 1)
+
+        own["cores"].clear()
+        second["cores"].clear()
+        self.world.scenario_settings["use_scripted_events"] = True
+        country["scripted_events"] = json.loads(json.dumps([{
+            "trigger_type": "Both",
+            "conditions": [{"type": "Has Claim", "rule_parameters": claims}],
+            "actions": [{"type": "Grant Core", "rule_parameters": core}],
+        }]))
+        country["claims"].remove(3)
+        scripted_events.process_scripted_events(self.game)
+        self.assertEqual((own["cores"], second["cores"]), ([], []))
+        country["claims"].append(3)
+        scripted_events.process_scripted_events(self.game)
+        self.assertEqual((own["cores"], second["cores"]), (["A"], ["A"]))
 
     def test_transfer_from_any_owner_uses_the_same_settlement_for_focuses_and_events(self):
         self.world.nation_data["C"] = {}

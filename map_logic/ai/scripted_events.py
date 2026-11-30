@@ -146,7 +146,7 @@ def _shared_condition(rule):
             scenario_options.validate_parameters(rule, parameters)
         except ValueError:
             return False
-        return rule.apply(run.world, nation, **parameters)
+        return scenario_options.condition_met(run.world, nation, rule, parameters)
 
     return Condition(evaluate, "scenario_rule", "", rule)
 
@@ -413,11 +413,13 @@ def _shared_action(rule):
         try:
             scenario_options.validate_parameters(rule, parameters)
         except ValueError as error:
-            reason = str(error)
+            print(f"[SCRIPTED EVENT] Skipping {rule.label} for {nation}: {error}")
         else:
-            reason = rule.apply(run.context, nation, **parameters)
-        if reason:
-            print(f"[SCRIPTED EVENT] Skipping {rule.label} for {nation}: {reason}")
+            for target, reason in scenario_options.reward_failures(run.context, nation, rule, parameters):
+                label = rule.label
+                if parameters.get("additional_provinces"):
+                    label = scenario_options.describe_parameters(run.world, rule, target)
+                print(f"[SCRIPTED EVENT] Skipping {label} for {nation}: {reason}")
 
     return Action(perform, "scenario_rule", option=rule)
 

@@ -1,7 +1,8 @@
 """Focus tree condition checks and ordered rewards."""
 
 from map_logic.scenario_options import (
-    CONDITIONS, REWARDS, condition_operators, describe, parse_date, validate_parameters,
+    CONDITIONS, REWARDS, condition_met, condition_operators, describe, describe_parameters, parse_date, reward_failures,
+    validate_parameters,
 )
 
 
@@ -17,17 +18,15 @@ def validate_entries(entries, rules):
 def first_unmet(world, country, conditions):
     for entry in conditions:
         rule = CONDITIONS[entry["kind"]]
-        if not rule.apply(world, country, **{field: entry[field] for field in rule.fields}):
-            return describe(world, entry, CONDITIONS)
+        parameters = {field: value for field, value in entry.items() if field != "kind"}
+        if not condition_met(world, country, rule, parameters):
+            return describe_parameters(world, rule, parameters)
     return ""
 
 
 def apply_rewards(context, country, rewards):
     for entry in rewards:
         rule = REWARDS[entry["kind"]]
-        parameters = {field: entry[field] for field in rule.fields
-                      if field not in rule.optional_fields or field in entry}
-        reason = (rule.apply(context, country, **parameters)
-                  if country in context.world.nation_data else "This country is unavailable.")
-        if reason:
-            yield f"{describe(context.world, entry, REWARDS)}. {reason}"
+        parameters = {field: value for field, value in entry.items() if field != "kind"}
+        for target, reason in reward_failures(context, country, rule, parameters):
+            yield f"{describe_parameters(context.world, rule, target)}. {reason}"

@@ -359,13 +359,14 @@ class FocusTreeScreenTests(unittest.TestCase):
                 materials | {"quantity": 20},
             ])
 
-    def test_transfer_reward_picker_can_select_any_owner(self):
+    def test_transfer_reward_picker_can_select_multiple_provinces_from_any_owner(self):
         game = map_double(feedback_text="")
         game.session.mode = MAP_EDITOR
         tile = {"id": 1, "name": "Sample Province", "owner": "B"}
-        game.world.map_data = {1: tile}
-        game.world.id_to_province = {1: tile}
-        game.world.nation_data = {"B": {}}
+        second = {"id": 2, "owner": "C"}
+        game.world.map_data = {1: tile, 2: second}
+        game.world.id_to_province = {1: tile, 2: second}
+        game.world.nation_data = {"B": {}, "C": {}}
         focus_trees.store_tree(game.world, None, TREE)
         editor = FocusTreeEditorScreen()
         editor.on_enter(SimpleNamespace(states={"MAP": game}), None)
@@ -373,13 +374,14 @@ class FocusTreeScreenTests(unittest.TestCase):
             editor.edit_rules("survey", "effects", "Completion Rewards", focus_rules.REWARDS)
             pick.call_args.args[3](None)
             pick.call_args.args[3]("transfer_province")
+            self.assertTrue(pick_map.call_args.kwargs["multiple"])
             self.assertFalse(pick_map.call_args.kwargs["include_water"])
-            pick_map.call_args.args[1]((1,))
+            pick_map.call_args.args[1]((1, 2))
             self.assertIn(("Any", None), pick.call_args.args[2])
             self.assertIn("B", {key for _, key in pick.call_args.args[2]})
             pick.call_args.args[3](None)
         self.assertEqual(game.world.default_focus_tree["survey"]["effects"],
-                         [{"kind": "transfer_province", "province": 1, "country": None}])
+                         [{"kind": "transfer_province", "province": 1, "additional_provinces": [2], "country": None}])
 
     def test_focus_editor_uses_multiline_box_for_description_and_single_line_for_name(self):
         game = map_double(feedback_text="")

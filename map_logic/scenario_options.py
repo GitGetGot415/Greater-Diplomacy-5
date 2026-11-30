@@ -304,9 +304,16 @@ def allows_any(rule, field):
 
 def validate_parameters(rule, parameters):
     fields = set(rule.fields)
-    if not isinstance(parameters, dict) or not fields.difference(rule.optional_fields) <= parameters.keys() <= fields:
+    required = fields.difference(rule.optional_fields)
+    if "province" in fields:
+        fields.add("additional_provinces")
+    if not isinstance(parameters, dict) or not required <= parameters.keys() <= fields:
         raise ValueError(f"{rule.label} has missing or invalid fields.")
+    if "additional_provinces" in parameters and not province_ids(parameters):
+        raise ValueError(f"{rule.label} has invalid additional provinces.")
     for field, value in parameters.items():
+        if field == "additional_provinces":
+            continue
         if field in NUMBER_MINIMUMS:
             valid = type(value) is int and value >= NUMBER_MINIMUMS[field]
             if field == "position":
@@ -335,6 +342,40 @@ def validate_parameters(rule, parameters):
             raise ValueError(f"{rule.label} has an invalid {FIELD_LABELS[field]}.")
 
 
+def province_ids(parameters):
+    """Read the required province and any additional province targets."""
+    additional = parameters.get("additional_provinces", [])
+    if not isinstance(additional, list):
+        return ()
+    ids = (parameters.get("province"), *additional)
+    if any(type(province_id) is not int or province_id < 0 for province_id in ids) or len(set(ids)) != len(ids):
+        return ()
+    return ids
+
+
+def _target_parameters(parameters):
+    if "additional_provinces" not in parameters:
+        yield parameters
+        return
+    single = dict(parameters)
+    additional = single.pop("additional_provinces")
+    yield single
+    for province in additional:
+        yield single | {"province": province}
+
+
+def condition_met(world, country, rule, parameters):
+    return all(rule.apply(world, country, **target) for target in _target_parameters(parameters))
+
+
+def reward_failures(context, country, rule, parameters):
+    for target in _target_parameters(parameters):
+        reason = (rule.apply(context, country, **target)
+                  if country in context.world.nation_data else "This country is unavailable.")
+        if reason:
+            yield target, reason
+
+
 def province_label(world, province_id):
     province = world.id_to_province.get(province_id, {})
     return province.get("name") or f"Province {province_id}"
@@ -349,7 +390,8 @@ def describe_parameters(world, rule, parameters):
     if "technology" in fields:
         fields["technology"] = queries.get_tech_display_name(fields["technology"], context=world)
     if "province" in fields:
-        fields["province"] = province_label(world, fields["province"])
+        count = len(province_ids(fields))
+        fields["province"] = f"{count} provinces" if count > 1 else province_label(world, fields["province"])
     if "country" in fields:
         fields["country"] = ("Any Owner" if rule.allow_any_owner and fields["country"] is None
                              else queries.get_country_display_name(fields["country"], world.nation_data))

@@ -24,12 +24,13 @@ class ProvincePickerScreen(MapOverlayScreen):
     SELECTION_MARKER_RADIUS = 7
     MIN_SELECTION_MARKER_PIXELS = 4
 
-    def __init__(self, map_screen, initial_ids, *, multiple, include_water):
+    def __init__(self, map_screen, initial_ids, *, multiple, include_water, allow_empty=True):
         panel = pygame.Rect(0, self.PANEL_TOP, *self.PANEL_SIZE)
         panel.centerx = c.SCREEN_WIDTH // 2
         super().__init__(map_screen, panel)
         self.multiple = multiple
         self.include_water = include_water
+        self.allow_empty = multiple and allow_empty
         self.selected_ids = list(initial_ids) if multiple else list(initial_ids)[:1]
         self.result = None
         self._pick_pressed = False
@@ -56,7 +57,7 @@ class ProvincePickerScreen(MapOverlayScreen):
         font = fonts.get("normal")
         label = text_utils.fit_text(label, font, self.panel_rect.width - 48)
         self.selection_label = font.render(label, True, c.UI_TEXT_LIGHT)
-        self.confirm_button.apply_state(enabled=self.multiple or bool(count))
+        self.confirm_button.apply_state(enabled=self.allow_empty or bool(count))
         self.clear_button.apply_state(enabled=bool(count))
 
     def clear_selection(self):
@@ -79,7 +80,7 @@ class ProvincePickerScreen(MapOverlayScreen):
         self.refresh_selection()
 
     def confirm(self):
-        if self.multiple or self.selected_ids:
+        if self.allow_empty or self.selected_ids:
             self.result = tuple(self.selected_ids)
             self.exit_screen()
 
@@ -120,9 +121,9 @@ class ProvincePickerScreen(MapOverlayScreen):
         surface.blit(self.selection_label, (self.panel_rect.left + 24, self.panel_rect.top + 58))
 
 
-def pick_provinces(map_screen, on_result, *, initial_ids=(), multiple=False, include_water=False):
+def pick_provinces(map_screen, on_result, *, initial_ids=(), multiple=False, include_water=False, allow_empty=True):
     """Return the chosen IDs on Confirm and None on Cancel."""
-    picker = ProvincePickerScreen(map_screen, initial_ids, multiple=multiple, include_water=include_water)
+    picker = ProvincePickerScreen(map_screen, initial_ids, multiple=multiple, include_water=include_water, allow_empty=allow_empty)
     previous_camera = map_screen.camera
     map_screen.camera = deepcopy(previous_camera)
 

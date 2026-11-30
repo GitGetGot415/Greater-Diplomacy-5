@@ -5,6 +5,7 @@ from unittest.mock import Mock, patch
 
 import pygame
 
+from map_logic import scenario_options
 from screens.editors.scripted_events_editor import _EventEditScreen
 from tests.stub_map_screen import map_double
 from ui.camera.camera_handler import MapCamera
@@ -65,6 +66,42 @@ class ProvincePickerTests(unittest.TestCase):
             for event in (pressed, released, pressed, released):
                 picker.additional_events(event)
             hit.assert_not_called()
+
+    def test_required_multi_selection_cannot_confirm_an_empty_picker(self):
+        picker = province_picker.ProvincePickerScreen(self.game, (12,), multiple=True, include_water=False, allow_empty=False)
+        picker.clear_selection()
+        self.assertTrue(picker.confirm_button.disabled)
+        picker.confirm()
+        self.assertFalse(picker.done)
+        picker.select(self.land)
+        self.assertFalse(picker.confirm_button.disabled)
+        picker.confirm()
+        self.assertEqual(picker.result, (12,))
+
+    def test_scripted_grant_core_reopens_all_provinces_and_can_return_to_one(self):
+        one = {"province": 12, "must_control": False}
+        group = one | {"additional_provinces": [36]}
+        revised = one | {"province": 36}
+        self.game.world.nation_data["A"]["scripted_events"] = [{"actions": [
+            {"type": "Grant Core", "rule_parameters": one},
+        ]}]
+        editor = _EventEditScreen(self.game, self.game, "A", 0)
+        row = editor.acts[0]
+
+        with patch.object(province_picker, "pick_provinces") as opened, \
+                patch("ui.dialogs.scenario_rule_editor.choose_option") as choose:
+            for initial, selection, expected in (((12,), (12, 36), group), ((12, 36), None, group), ((12, 36), (36,), revised)):
+                editor._edit_option(row, scenario_options.REWARDS["grant_core"])
+                self.assertEqual(opened.call_args.kwargs,
+                                 dict(initial_ids=initial, multiple=True, include_water=False, allow_empty=False))
+                opened.call_args.args[1](selection)
+                if selection is not None:
+                    choose.call_args.args[4](False)
+                self.assertEqual(row.parameters, expected)
+
+        editor.save_event()
+        self.assertEqual(self.game.world.nation_data["A"]["scripted_events"][0]["actions"],
+                         [{"type": "Grant Core", "rule_parameters": revised}])
 
     def test_scripted_event_buttons_keep_the_saved_province_list_format(self):
         old = "12, 12"
