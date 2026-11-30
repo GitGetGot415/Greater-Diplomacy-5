@@ -45,28 +45,37 @@ def get_editor_paint_region(province, id_to_province, mode):
 
 def _get_current_map_state(context):
     world_state = world_for(context)
-    state = {}
+    provinces = {}
     for color_key, prov in world_state.map_data.items():
-        state[color_key] = {
+        provinces[color_key] = {
             "owner": prov.get("owner"),
             "cores": copy.deepcopy(prov.get("cores", [])),
             "buildings": copy.deepcopy(prov.get("buildings", [])),
             "resources": copy.deepcopy(prov.get("resources", {})),
             "units": copy.deepcopy(prov.get("units", []))
         }
-    return state
+        if "building_queue" in prov:
+            provinces[color_key]["building_queue"] = copy.deepcopy(prov["building_queue"])
+    countries = {country_id: {key: copy.deepcopy(country[key]) for key in ("claims", "armies") if key in country}
+                 for country_id, country in world_state.nation_data.items() if isinstance(country, dict)}
+    return provinces, countries
 
 
 def _apply_map_state(context, state):
     world_state = world_for(context)
-    for color_key, saved_prov in state.items():
+    provinces, countries = state
+    for color_key, saved_prov in provinces.items():
         prov = world_state.map_data.get(color_key)
         if prov:
-            prov["owner"] = saved_prov["owner"]
-            prov["cores"] = copy.deepcopy(saved_prov["cores"])
-            prov["buildings"] = copy.deepcopy(saved_prov["buildings"])
-            prov["resources"] = copy.deepcopy(saved_prov["resources"])
-            prov["units"] = copy.deepcopy(saved_prov["units"])
+            prov.update(copy.deepcopy(saved_prov))
+    for country_id, saved_country in countries.items():
+        country = world_state.nation_data.get(country_id)
+        if country is not None:
+            for key in ("claims", "armies"):
+                if key in saved_country:
+                    country[key] = copy.deepcopy(saved_country[key])
+                else:
+                    country.pop(key, None)
             
     # Apply the changes visually
     context.refresh_all_maps()
@@ -75,7 +84,7 @@ def _apply_map_state(context, state):
 def save_editor_state(context):
     """Snapshots the current map data for the undo feature, clearing redo history."""
     # Any new physical edit destroys the active redo-timeline
-    context.session.editor_redo_history = []
+    context.session.editor_redo_history.clear()
         
     context.session.editor_history.append(_get_current_map_state(context))
     
@@ -281,11 +290,17 @@ def transfer_editor_units(context, units, country_id):
     world_state = world_for(context)
     if country_id not in world_state.nation_data or country_id in c.UNPLAYABLE_NATIONS:
         raise ValueError("Select a country that can own units.")
+    units = [unit for unit in units if unit.get("order") or any(
+        member.get("owner") != country_id for member in units_with_air_cargo([unit]))]
+    if not units:
+        return 0
+    save_editor_state(context)
     for unit in units:
         queries.set_unit_owner(unit, country_id, context=context)
         unit["order"] = {}
     queries.normalize_armies(world_state.nation_data, world_state.map_data)
     context.queue_editor_visual_refresh()
+    return len(units)
 
 
 def reset_editor_diplomacy(context):

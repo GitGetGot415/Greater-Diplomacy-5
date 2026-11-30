@@ -302,6 +302,7 @@ class Map(StateAccess, Screen):
         # when the stroke ends, while invalidating the displayed cache at the
         # first changed tile so it can never keep showing old pixels.
         self._editor_visual_refresh_layers = set()
+        self.editor_stroke_recorded = False
         self.error_copied = False
         self.random_settings = None
 
@@ -1138,6 +1139,7 @@ class Map(StateAccess, Screen):
 
     def cancel_pointer_input(self):
         super().cancel_pointer_input()
+        self.editor_stroke_recorded = False
         for popup in self.diplomatic_popups:
             popup.is_dragging = False
         if self.navigation_intro_popup is not None:

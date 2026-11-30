@@ -88,20 +88,20 @@ class Convoy_Converter_Screen(_ProvinceUnitChecklistScreen):
 
     def save(self):
         units = self.province.get("units", [])
-        changed = False
-        for i, unit in enumerate(units):
-            want = i in self.selected
-            if want and not queries.is_in_transport(unit):
+        changes = [(unit, index in self.selected) for index, unit in enumerate(units)
+                   if (index in self.selected) != queries.is_in_transport(unit)]
+        if changes:
+            queries.save_editor_state(self.map_screen)
+        for unit, want in changes:
+            if want:
                 name = unit.get("type", "Unknown")
                 is_naval = self.unit_lib.get(name, {}).get("naval_unit", False)
                 target = "Truck" if is_naval else "Convoy"
                 queries.load_transport(unit, target, context=self.map_screen)
-                changed = True
-            elif not want and queries.is_in_transport(unit):
+            else:
                 queries.revert_transport(unit, context=self.map_screen)
-                changed = True
 
-        if changed:
+        if changes:
             self.map_screen.queue_editor_visual_refresh()
         self.map_screen.show_feedback("Unit transport status updated!")
         self.done = True
@@ -132,13 +132,13 @@ class Unit_Transfer_Screen(_ProvinceUnitChecklistScreen):
 
         def picked(country_id):
             try:
-                queries.transfer_editor_units(self.map_screen, chosen, country_id)
+                count = queries.transfer_editor_units(self.map_screen, chosen, country_id)
             except ValueError as error:
                 dialogs.show_error("Transfer Units", str(error))
                 return
             name = queries.get_country_display_name(country_id, self.map_screen.world.nation_data)
-            noun = "unit" if len(chosen) == 1 else "units"
-            self.map_screen.show_feedback(f"Transferred {len(chosen)} {noun} to {name}")
+            noun = "unit" if count == 1 else "units"
+            self.map_screen.show_feedback(f"Transferred {count} {noun} to {name}" if count else "No units changed.")
             self.done = True
 
         pickers.open_listbox_selector(self.map_screen, "Transfer Units", "Choose the new owner:",
