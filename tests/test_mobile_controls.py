@@ -492,9 +492,6 @@ class SecondaryActionAvailabilityTests(unittest.TestCase):
         row.click_guard = None
         row.disabled = True
         self.assertFalse(screen.has_secondary_action_at((20, 20)))
-        row.disabled = False
-        self.game.army_editor_state = {"open": True}
-        self.assertFalse(screen.has_secondary_action_at((20, 20)))
 
     def test_army_hint_only_offers_a_real_reassignment_and_uses_existing_callback(self):
         self.game.army_panel_visible_in_orders = True
@@ -574,8 +571,7 @@ class MobileWorkspaceTests(unittest.TestCase):
     def test_live_map_and_orders_expose_map_but_not_controls(self):
         from tests import app_harness
         with app_harness.patch_map(self.map, selected_province=None,
-                navigation_intro_popup=None, diplomatic_popups=[], army_editor_state=None,
-                army_custom_symbol_state=None, show_player_ready_screen=False,
+                navigation_intro_popup=None, diplomatic_popups=[], show_player_ready_screen=False,
                 is_saving=False, ai_is_thinking=False):
             point = (c.SCREEN_WIDTH // 2, c.SCREEN_HEIGHT // 2)
             self.assertIs(self.map.touch_map_at(point), self.map)

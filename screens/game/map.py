@@ -535,7 +535,7 @@ class Map(StateAccess, Screen):
     # --- Properties ---
     @property
     def text_input_active(self):
-        return bool(self.mail_input_active or self.army_editor_state) or super().text_input_active
+        return bool(self.mail_input_active) or super().text_input_active
 
     @property
     def player_manpower(self):
@@ -1433,8 +1433,6 @@ class Map(StateAccess, Screen):
         print(f"[MAP SCRUBBER] {updated_count} entities updated, {removed_count} obsolete entities vaporized.")
 
     def handle_back_key(self):
-        if army_panel.handle_back_key(self):
-            return
         if self.pending_selection:
             player_setup.cancel_selection(self)
             return

@@ -940,8 +940,7 @@ class UnitCommandControls:
             self.map_screen.cancel_pointer_input()
 
     def _secondary_input_blocked(self):
-        return (self.map_screen is None or bool(self.map_screen.army_editor_state
-                                               or self.map_screen.army_custom_symbol_state))
+        return self.map_screen is None
 
     def has_secondary_action_at(self, position):
         if self._secondary_input_blocked():

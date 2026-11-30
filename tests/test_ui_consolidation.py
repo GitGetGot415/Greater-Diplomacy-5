@@ -633,12 +633,10 @@ class BackKeySoundTests(SharedUiTestCase):
     def test_map_only_sounds_when_it_closes_something(self):
         from screens.game.map import Map
         from screens.setup import player_setup
-        from ui.panels import army_panel
         from ui import sound_effects
 
         game = mock.Mock(selected_province=None, pending_selection=None)
-        with mock.patch.object(army_panel, "handle_back_key", return_value=False), \
-                mock.patch.object(sound_effects, "play_ui_sound") as sound:
+        with mock.patch.object(sound_effects, "play_ui_sound") as sound:
             Map.handle_back_key(game)
             sound.assert_not_called()
             game.pending_selection = "CountryA"

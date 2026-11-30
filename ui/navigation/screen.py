@@ -199,11 +199,9 @@ class Screen(ScrollPaneOwner):
 
         While it is true, rebindable keys other than BACK do not fire and do not
         synthesize mouse clicks. A screen with its own text state overrides this
-        and includes super().text_input_active. The army-name editor on the host
-        map counts for every screen layered over that map. A modal opened from a
-        menu hosts on that menu, which has no army editor; hence the getattr.
+        and includes super().text_input_active.
         """
-        return bool(self.listening_for or getattr(self.map_screen, "army_editor_state", None))
+        return bool(self.listening_for)
 
     def on_enter(self, app, previous):
         """Prepare this screen when the controller makes it the active screen."""

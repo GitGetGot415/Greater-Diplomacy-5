@@ -178,11 +178,6 @@ class Orders_Screen(UnitCommandControls, Screen):
             self.map_screen.army_panel_visible_in_orders = False
         super().exit_screen()
 
-    def handle_back_key(self):
-        if self.map_screen and army_panel.handle_back_key(self.map_screen):
-            return
-        super().handle_back_key()
-
     def _secondary_row_at(self, position):
         return next((element for element in self.elements
                      if isinstance(element, _OrdersRowHitbox)
@@ -1055,22 +1050,14 @@ class Orders_Screen(UnitCommandControls, Screen):
 
         resource_hud.draw_resource_bar(surface, self.map_screen,
                                        start_x=view_mode_buttons.RESOURCE_BAR_OFFSET_X)
-        army_panel.draw(self.map_screen, surface, orders_screen=self,
-                        draw_editors=False, selected_ids=self._selected_display_ids)
+        army_panel.draw(self.map_screen, surface, orders_screen=self, selected_ids=self._selected_display_ids)
 
         if self.battle_screen is not None:
             self.battle_screen.draw_embedded(surface)
 
     def draw(self, surface):
-        """Draw the portrait tooltip and army editing modals above the buttons.
-
-        Screen draws elements after ``additional_draw``.  The army tray is
-        map content, but its editor is modal UI and must sit over the command
-        buttons rather than behind them.
-        """
+        """Draw the portrait tooltip above the buttons."""
         super().draw(surface)
-        if self.map_screen and not (self.map_screen.army_editor_state or self.map_screen.army_custom_symbol_state
-                                    or self.map_screen.unit_selection_drag):
+        if self.map_screen and not self.map_screen.unit_selection_drag:
             position = pygame.mouse.get_pos()
             tooltip.draw_text_tooltip(surface, self._hovered_portrait_tooltip(position), position)
-        army_panel.draw_editors_over_map(self.map_screen, surface)
