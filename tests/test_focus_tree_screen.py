@@ -431,3 +431,77 @@ class FocusTreeScreenTests(unittest.TestCase):
                 lobby.toggle_focus_trees()
                 self.assertIs(focus_trees.enabled(game.world), expected)
                 self.assertIs(session.public_state()["config"]["scenario_settings"]["use_focus_trees"], expected)
+
+    def test_detail_panel_renders_sections_inline_resource_icons_and_scrolls(self):
+        game = self.game
+        country = game.session.player_country
+        long_tree = {
+            "root": {"name": "Industrial Survey", "turns": 1, "position": [0, 0]},
+            "rival": {"name": "Agricultural Plan", "turns": 1, "position": [2, 0]},
+            "deep": {
+                "name": "National Mobilization and Heavy Industry Program",
+                "description": "\n".join(f"Paragraph {index}: build logistics and industry." for index in range(1, 10)),
+                "turns": 3,
+                "position": [1, 1],
+                "prerequisites": ["root"],
+                "exclusive": ["rival"],
+                "conditions": [{"kind": "resource_reserve", "resource": "materials", "operator": ">=", "amount": 5}],
+                "start_effects": [{"kind": "grant_resources", "resource": "manpower", "quantity": 10}],
+                "effects": [
+                    {"kind": "grant_resources", "resource": "materials", "quantity": 25},
+                    {"kind": "grant_resources", "resource": "fuel", "quantity": 15},
+                ],
+            },
+        }
+        progress = {"completed": ["root"], "active": "deep", "turns_remaining": 2,
+                    "skipped_rewards": {"deep": ["Example skipped notice."]}}
+        icon_surface = pygame.Surface((16, 16), pygame.SRCALPHA)
+        with patch.object(game.world, "default_focus_tree", long_tree), patch.object(game.session, "selection_mode", False), \
+                patch.dict(game.world.scenario_settings, use_focus_trees=True), \
+                patch.dict(game.world.nation_data[country], focus_progress=progress), \
+                patch("ui.widgets.ui_elements.scale_icon", return_value=icon_surface) as scaled_icon:
+            self.controller.active_state = game
+            game.btn_gp_focus.callback()
+            self.controller.flip_state()
+            screen = self.controller.active_state
+            screen.select("deep")
+            screen.draw(self.surface)
+            self.assertTrue(screen.detail_items)
+            self.assertLess(screen.details_scroll.limit, 0)
+            self.assertIsNotNone(screen.details_scroll.track)
+            self.assertIsNotNone(screen.details_scroll.handle)
+            self.assertGreaterEqual(scaled_icon.call_count, 3)
+
+            screen.additional_events(pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=-2))
+            with patch("pygame.mouse.get_pos", return_value=screen.details.center):
+                screen.additional_events(pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=-2))
+            self.assertLess(screen.details_scroll.value, 0)
+            self.assertGreaterEqual(screen.details_scroll.value, screen.details_scroll.limit)
+
+            track_bottom = (screen.details_scroll.track.centerx, screen.details_scroll.track.bottom - 2)
+            screen.additional_events(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=track_bottom))
+            self.assertLess(screen.details_scroll.value, 0)
+            screen.additional_events(pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=track_bottom))
+
+    def test_editor_clears_detail_items_and_scroll_limit_outside_preview(self):
+        game = map_double(feedback_text="")
+        game.session.mode = MAP_EDITOR
+        long_tree = {
+            "survey": {
+                "name": "Industrial Survey",
+                "description": "\n".join(f"Line {index}" for index in range(30)),
+                "turns": 2,
+                "position": [0, 0],
+            },
+        }
+        focus_trees.store_tree(game.world, None, long_tree)
+        editor = FocusTreeEditorScreen()
+        editor.on_enter(SimpleNamespace(states={"MAP": game}), None)
+        self.assertEqual(editor.detail_items, [])
+        self.assertEqual(editor.details_scroll.limit, 0)
+        editor.toggle_preview()
+        self.assertTrue(editor.detail_items)
+        self.assertLess(editor.details_scroll.limit, 0)
+        editor.toggle_preview()
+        self.assertEqual(editor.detail_items, [])
+        self.assertEqual(editor.details_scroll.limit, 0)

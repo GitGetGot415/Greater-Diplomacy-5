@@ -114,8 +114,8 @@ class FocusTreeEditorScreen(FocusTreeScreen):
         if self.preview:
             super()._detail_panel()
             return
-        self.detail_lines = []
-        self.detail_line_height = 0
+        self.detail_items = []
+        self.details_scroll.limit = 0
         if self.inherited:
             self._detail_buttons((
                 ("Edit Default Tree", lambda: self.select_tree(None), "blue"),
