@@ -327,8 +327,7 @@ class ScenarioMetadataTests(unittest.TestCase):
         screen = object.__new__(Editor_Metadata_Screen)
         screen.map_screen = self.game
         screen.fields = {key: SimpleNamespace(text=value, active=False)
-                         for key, value in (("name", "Name"), ("author", "Author"))}
-        screen.description = "Description"
+                         for key, value in (("name", "Name"), ("author", "Author"), ("description", "Description"))}
         screen.interesting_countries = [{"country": "A", "rank": "minor", "description": ""}]
         screen.done = False
         self.assertEqual(self.game.world.scenario_metadata, {})

@@ -170,11 +170,19 @@ class EditorScreenSmokeTests(unittest.TestCase):
                 mock.patch.object(metadata.screen_runner, "_run_pygame_sub_screen") as launch:
             form = metadata.Editor_Metadata_Screen(self.map)
             self.exercise(form)
-            next(button for button in form.elements if getattr(button, "callback", None) ==
-                 form.edit_description).callback()
-            finish_multiline("Scenario summary")
-            self.assertEqual(form.description, "Scenario summary")
-            self.assertEqual(form.description_button.text, "Scenario summary")
+            desc_field = form.fields["description"]
+            self.assertTrue(desc_field.wrap)
+            form.handle_events([
+                pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=desc_field.rect.center, button=1),
+                pygame.event.Event(pygame.MOUSEBUTTONUP, pos=desc_field.rect.center, button=1),
+                *(pygame.event.Event(pygame.KEYDOWN, key=ord(ch), unicode=ch, mod=0, scancode=0)
+                  for ch in "Scenario summary"),
+            ])
+            self.assertTrue(desc_field.active)
+            form.handle_back_key()
+            self.assertFalse(desc_field.active)
+            self.assertFalse(form.done)
+            self.assertEqual(desc_field.text, "Scenario summary")
             next(button for button in form.elements if getattr(button, "callback", None) ==
                  form.open_interesting_countries).callback()
             child = launch.call_args.args[1]
@@ -212,9 +220,9 @@ class EditorScreenSmokeTests(unittest.TestCase):
 
             dirty = metadata.Editor_Metadata_Screen(self.map)
             self.assertFalse(dirty.has_unsaved_changes())
-            dirty.description = "New description"
+            dirty.fields["description"].text = "New description"
             self.assertTrue(dirty.has_unsaved_changes())
-            dirty.description = dirty.orig_description
+            dirty.fields["description"].text = dirty.orig_description
             dirty.interesting_countries.append({"country": "A", "rank": "minor", "description": ""})
             self.assertTrue(dirty.has_unsaved_changes())
             dirty.interesting_countries.clear()
