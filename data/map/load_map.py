@@ -233,6 +233,7 @@ def _store_scenario_settings(context, scenario_settings):
         "fog_of_war_strength": c.DEFAULT_FOG_OF_WAR_STRENGTH,
         "casus_belli_required": c.DEFAULT_CASUS_BELLI,
         "truce_turns": c.DEFAULT_TRUCE_TURNS,
+        "use_focus_trees": c.DEFAULT_USE_FOCUS_TREES,
         "force_time_appropriate_research": c.DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH,
     })
 

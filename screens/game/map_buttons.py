@@ -624,13 +624,15 @@ def _build_general_buttons(map_screen):
     def toggle_focus_trees_action():
         if not focus_trees.has_trees(map_screen.world):
             return
-        enabled = queries.toggle_scenario_flag(map_screen.world.scenario_settings, "use_focus_trees", c.DEFAULT_USE_FOCUS_TREES)
+        enabled = queries.toggle_scenario_flag(
+            map_screen.world.scenario_settings, "use_focus_trees", c.DEFAULT_USE_FOCUS_TREES, persist=False)
         map_screen.show_feedback(f"Focus Trees: {'ON' if enabled else 'OFF'}")
 
     def toggle_scripted_events_action():
         if not queries.scenario_has_scripted_events(map_screen.world.nation_data):
             return
-        enabled = queries.toggle_scenario_flag(map_screen.world.scenario_settings, "use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS)
+        enabled = queries.toggle_scenario_flag(
+            map_screen.world.scenario_settings, "use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS, persist=False)
         map_screen.show_feedback(f"Scripted Events: {'ON' if enabled else 'OFF'}")
 
     map_screen.btn_spectator = Button(LEFT_UI_BAR_X, BTN_SPECTATOR_Y, SELECTION_MODE_BTN_SIZE, "grey", "Spectator Mode", start_spectator_action)

@@ -79,7 +79,7 @@ class StartingDefaultsTests(unittest.TestCase):
 
     def test_scenario_reset_uses_starting_values_and_keeps_editor_values(self):
         screen = object.__new__(Scenario_Settings)
-        screen.settings = {"fog_of_war": True, "unit_turn_overrides": {"Fixture": 3}}
+        screen.settings = {"fog_of_war": True, "use_focus_trees": False, "unit_turn_overrides": {"Fixture": 3}}
         screen._save_settings = mock.Mock()
         screen.refresh_ui = mock.Mock()
         defaults = queries.get_default_scenario_settings()
@@ -87,6 +87,7 @@ class StartingDefaultsTests(unittest.TestCase):
         with mock.patch.object(queries, "get_default_scenario_settings", return_value=defaults):
             screen.reset_defaults()
         self.assertFalse(screen.settings["fog_of_war"])
+        self.assertTrue(screen.settings["use_focus_trees"])
         self.assertEqual(screen.settings["unit_turn_overrides"], {"Fixture": 3})
         screen._save_settings.assert_called_once_with()
 

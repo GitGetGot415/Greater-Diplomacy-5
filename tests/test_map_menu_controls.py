@@ -202,7 +202,8 @@ class MapMenuControlTests(unittest.TestCase):
         game.session.active_players = []
 
         with (mock.patch.object(map_buttons.focus_trees, "has_trees", return_value=True),
-              mock.patch.object(queries, "scenario_has_scripted_events", return_value=True)):
+              mock.patch.object(queries, "scenario_has_scripted_events", return_value=True),
+              mock.patch.object(queries, "save_scenario_settings") as save_settings):
             map_buttons.update_button_states(game)
             self.assertTrue(game.btn_setup_focus_trees.visible)
             self.assertFalse(game.btn_setup_focus_trees.disabled)
@@ -219,6 +220,7 @@ class MapMenuControlTests(unittest.TestCase):
             self.assertEqual(
                 queries.get_scenario_flag("use_scripted_events", False, game.world.scenario_settings),
                 not before_events)
+            save_settings.assert_not_called()
 
         with (mock.patch.object(map_buttons.focus_trees, "has_trees", return_value=False),
               mock.patch.object(queries, "scenario_has_scripted_events", return_value=False)):

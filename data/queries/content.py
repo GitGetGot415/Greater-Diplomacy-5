@@ -91,15 +91,16 @@ def context_nation_data(context):
     return world_for(context).nation_data
 
 
-def toggle_scenario_flag(scenario_settings, flag_name, default=False):
-    """Flips a scenario flag in-place, saves it, and returns the new value.
+def toggle_scenario_flag(scenario_settings, flag_name, default=False, *, persist=True):
+    """Flips a scenario flag in-place, optionally saves it, and returns the new value.
 
     Counterpart to get_scenario_flag, so the settings screens never have to
     re-derive the current value themselves before inverting it.
     """
     new_value = not queries.get_scenario_flag(flag_name, default, scenario_settings)
     scenario_settings[flag_name] = new_value
-    queries.save_scenario_settings(scenario_settings)
+    if persist:
+        queries.save_scenario_settings(scenario_settings)
     return new_value
 
 
