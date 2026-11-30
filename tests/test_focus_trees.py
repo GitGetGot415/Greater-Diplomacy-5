@@ -61,7 +61,7 @@ class FocusTreeDefinitionsTests(unittest.TestCase):
                 "prerequisite_mode": "any",
                 "conditions": [{"kind": "date", "date": "1941-01-01", "operator": ">="}],
                 "start_effects": [MATERIALS_REWARD, {"kind": "transfer_province", "province": 2, "country": None}],
-                "effects": [{"kind": "grant_core", "province": 2}, MATERIALS_REWARD],
+                "effects": [{"kind": "grant_core", "province": 2, "must_control": False}, MATERIALS_REWARD],
             },
         }
         focus_trees.store_tree(self.world, None, default)
@@ -298,6 +298,27 @@ class FocusProgressTests(unittest.TestCase):
         self.assertTrue(load_map._apply_history_snapshot(meta, self.world.history, 0))
         self.assertEqual(meta["nation_data"]["A"]["focus_progress"], progress)
         self.assertEqual(meta["script_variables"], self.world.script_variables)
+
+    def test_core_reward_can_grant_a_core_without_changing_the_tiles_owner(self):
+        foreign = self.world.map_data[(1, 2)]
+        foreign["cores"] = ["B"]
+        unclaimed = {"id": 3, "owner": "Unclaimed", "cores": []}
+        self.world.id_to_province = {2: foreign, 3: unclaimed}
+        reward = {"kind": "grant_core", "province": 2}
+
+        for guarded in (reward, reward | {"must_control": True}):
+            self.assertTrue(list(focus_rules.apply_rewards(self.game, "A", [guarded])))
+            self.assertEqual(foreign["cores"], ["B"])
+
+        rewards = [reward | {"province": target, "must_control": False} for target in (2, 3)]
+        self.tree["survey"].update(turns=1, effects=rewards)
+        focus_trees.store_tree(self.world, None, self.tree)
+        focus_trees.queue_focus(self.world, "A", "survey")
+        self.resolve_focuses()
+
+        self.assertEqual((foreign["owner"], foreign["cores"]), ("B", ["B", "A"]))
+        self.assertEqual((unclaimed["owner"], unclaimed["cores"]), ("Unclaimed", ["A"]))
+        self.assertFalse(focus_trees.progress_for(self.world, "A").get("skipped_rewards"))
 
     def test_research_progress_uses_normal_prerequisites_and_completion(self):
         country = self.world.nation_data["A"]

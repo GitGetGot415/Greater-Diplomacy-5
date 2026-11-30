@@ -120,9 +120,11 @@ def _queue_claim(context, country, province):
     return ownership.queue_scenario_claim(context.world, country, province, require_foreign=True)
 
 
-def _grant_core(context, country, province):
+def _grant_core(context, country, province, must_control=True):
     tile = context.world.id_to_province.get(province)
-    if not tile or tile.get("owner") != country:
+    if tile is None:
+        return "Province is unavailable."
+    if must_control and tile.get("owner") != country:
         return "Province is no longer owned by this country."
     if country in tile.get("cores", []):
         return "Province is already a core."
@@ -269,7 +271,8 @@ REWARDS = {
     "research_level": Rule("Grant Research Level", ("technology", "level"), "Complete {technology} level {level}",
                            lambda ctx, actor, technology, level: research_processor.grant_research(ctx, actor, technology, level)),
     "queue_claim": Rule("Start Claim", ("province",), "Start a claim on {province}", _queue_claim),
-    "grant_core": Rule("Grant Core", ("province",), "Grant a core on {province}", _grant_core),
+    "grant_core": Rule("Grant Core", ("province", "must_control"), "Grant a core on {province} ({must_control})",
+                       _grant_core, optional_fields=("must_control",)),
     "transfer_province": Rule("Transfer Province", ("province", "country"), "Receive {province} from {country}", _transfer_province,
                               allow_any_owner=True),
     "give_province": Rule("Give Territory", ("province", "country", "must_control"), "Give {province} to {country} ({must_control})", _give_province),
@@ -360,8 +363,8 @@ def describe_parameters(world, rule, parameters):
         fields["resource"] = fields["resource"].title()
     if "axis" in fields:
         fields["axis"] = fields["axis"].replace("_", " ").title()
-    if "must_control" in fields:
-        fields["must_control"] = "Must Control" if fields["must_control"] else "Any Owner"
+    if "must_control" in rule.fields:
+        fields["must_control"] = "Must Control" if fields.get("must_control", True) else "Any Owner"
     if "require_leader" in rule.fields:
         fields["require_leader"] = "Leader Only" if fields.get("require_leader", True) else "Any Member"
     if "request" in fields:
