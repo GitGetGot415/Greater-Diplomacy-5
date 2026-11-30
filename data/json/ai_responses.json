@@ -145,7 +145,7 @@
   "CANT_JOIN_FACTION": "We cannot join a new faction while we are already bound to our own treaties.",
   "AI_FACTION_AT_WAR": "We cannot form an alliance while we are at war with you.",
   "AI_FACTION_TRUCE": "We will consider an alliance after our truce ends.",
-  "AI_FACTION_NO_COMMON_INTEREST": "We need better relations or a common enemy before we can agree to an alliance.",
+  "AI_FACTION_NO_COMMON_INTEREST": "We need better relations (+50) or a common enemy before we can agree to an alliance.",
   "AI_FACTION_SHARED_ENEMY": "We share an enemy, so we are willing to form an alliance.",
   "AI_FACTION_GOOD_RELATIONS": "Our relations are good enough for an alliance.",
   "AI_FACTION_OVERLORD": "You are our overlord, so we accept your faction proposal.",
