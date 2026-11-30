@@ -97,7 +97,7 @@ def _import_project_modules():
     global CustomBattleScreen, Tactical_Retreat_Screen, standalone_game
     global Research_Screen, FocusTreeScreen, FocusTreeEditorScreen, Economy_Screen, Edit_Country_Screen, Production_Screen, Standalone_Export_Screen
     global Country_Select_Screen
-    global Faction_Screen, Faction_Territories_Screen
+    global Faction_Screen, Faction_Territories_Screen, Puppets_Screen
     global Map_Editor_Menu, Select_Base_Map, Random_Setup, Scenario_Settings
     global Multiplayer_Menu, Real_Time_Multiplayer
     global Multiplayer_Hub, Multiplayer_Host, Multiplayer_Join, Multiplayer_New
@@ -184,6 +184,7 @@ def _import_project_modules():
     from screens.setup.country_select import Country_Select_Screen
     from screens.game.production import Production_Screen
     from screens.game.faction import Faction_Screen, Faction_Territories_Screen
+    from screens.game.puppets_screen import Puppets_Screen
     from screens.setup.select_base_map import Map_Editor_Menu, Select_Base_Map
     from screens.setup.random_setup import Random_Setup
     from screens.setup.scenario_settings import Scenario_Settings
@@ -418,6 +419,7 @@ class Controller:
             "COUNTRY_SELECT": Country_Select_Screen(),
             "MESSAGES": Messages_Screen(),
             "FACTION": Faction_Screen(),
+            "PUPPETS": Puppets_Screen(),
             "FACTION_TERRITORIES": Faction_Territories_Screen(),
             "SCENARIO_SETTINGS": Scenario_Settings(),
             "MULTIPLAYER_MENU": Multiplayer_Menu(),

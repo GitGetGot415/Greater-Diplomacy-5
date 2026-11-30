@@ -18,6 +18,7 @@ from map_logic.diplomacy import puppet_actions
 
 
 class Puppets_Screen(Screen):
+    back_state = "MAP"
     PANEL_BG, PANEL_BORDER, PANEL_BORDER_WIDTH = c.PANEL_THEME_INFO
     PANEL_STYLE = PUPPET_PANEL_STYLES["subjects"]
     TITLE_PRESET = "heading1"
@@ -52,11 +53,9 @@ class Puppets_Screen(Screen):
         ("Take Puppets", "TAKE_PUPPETS", "purple", "queue_take_puppets"),
     )
 
-    def __init__(self, map_screen):
+    def __init__(self, map_screen=None):
         super().__init__()
-        self.map_screen = map_screen
-        self.player = map_screen.session.player_country
-        self.back_state = "MAP"
+        self.player = None
         self.bg_color = (25, 30, 40)
         self.panel_rect = pygame.Rect((0, 0), self.PANEL_SIZE)
         self.panel_rect.center = (c.SCREEN_WIDTH // 2, c.SCREEN_HEIGHT // 2)
@@ -72,6 +71,23 @@ class Puppets_Screen(Screen):
         self.scroll.value = 0
         self._projection = None
         self.resource_totals = []
+        if map_screen is not None:
+            self.start_puppets(map_screen)
+
+    def on_enter(self, app, previous):
+        map_screen = app.states["MAP"]
+        if (previous is app.states["EDIT_COUNTRY"] and self.map_screen is map_screen
+                and self.player == map_screen.session.player_country):
+            self.return_from_release()
+        else:
+            self.start_puppets(map_screen)
+
+    def start_puppets(self, map_screen):
+        self.map_screen = map_screen
+        self.player = map_screen.session.player_country
+        self.selected_subject = None
+        self.scroll.value = 0
+        self._projection = None
         self.refresh_ui()
 
     def subjects(self):
@@ -270,8 +286,7 @@ class Puppets_Screen(Screen):
         if not self.can_edit_subject(puppet, integrated=True):
             return
         self.map_screen.editing_country = puppet
-        self.map_screen.change_state("EDIT_COUNTRY")
-        self.done = True
+        self.go_to("EDIT_COUNTRY")
 
     def queue_annex(self, puppet):
         if not self.can_edit_subject(puppet, integrated=True):
@@ -615,4 +630,4 @@ def open_puppets_menu(map_screen):
                                       queries.country_picker_items(countries, map_screen.world.nation_data), selected,
                                       close_on_select=False)
         return
-    _run_pygame_sub_screen(map_screen, Puppets_Screen(map_screen))
+    map_screen.change_state("PUPPETS")
