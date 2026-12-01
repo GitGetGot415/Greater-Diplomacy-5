@@ -232,7 +232,8 @@ def stage_distributed_files(repo_root, dist_dir, platform_name, *,
 def run_pyinstaller_build(*, repo_root, dist_relative, platform_name, label,
                           pyinstaller_args, archive_base, archive_format, archive_ext,
                           executable_mode=None, python_executable=None, run_cmd=subprocess.run,
-                          files_fn=distributed_files, reset_fn=reset_runtime_files):
+                          files_fn=distributed_files, reset_fn=reset_runtime_files,
+                          post_stage_fn=None):
     """Clean dist output, run PyInstaller, stage files, and write the release archive."""
     os.chdir(repo_root)
     dist_dir = verified_build_path(repo_root, dist_relative)
@@ -246,6 +247,8 @@ def run_pyinstaller_build(*, repo_root, dist_relative, platform_name, label,
     print("PyInstaller finished successfully.")
     stage_distributed_files(repo_root, dist_dir, platform_name,
                             files_fn=files_fn, reset_fn=reset_fn)
+    if post_stage_fn is not None:
+        post_stage_fn(dist_dir)
     if executable_mode is not None:
         executable = os.path.join(dist_dir, "main")
         if os.path.exists(executable):

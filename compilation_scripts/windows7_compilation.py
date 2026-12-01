@@ -12,8 +12,12 @@ PyInstaller, and builds dist/windows7.
 """
 
 import argparse
+import base64
+from contextlib import ExitStack
 import hashlib
 import io
+import json
+import math
 import os
 import re
 import shutil
@@ -296,6 +300,134 @@ def _ensure_dependencies(build_python, requirements_path, *, reinstall=False):
         handle.write(digest)
 
 
+def _find_ffmpeg_exe():
+    system_ffmpeg = shutil.which("ffmpeg")
+    if system_ffmpeg:
+        return system_ffmpeg
+    tools_dir = os.path.join(_cache_root(), "ffmpeg-tools")
+    for search_root in (None, tools_dir):
+        if search_root and os.path.isdir(search_root) and search_root not in sys.path:
+            sys.path.insert(0, search_root)
+        try:
+            import imageio_ffmpeg
+            return imageio_ffmpeg.get_ffmpeg_exe()
+        except ImportError:
+            pass
+    os.makedirs(tools_dir, exist_ok=True)
+    print("Installing imageio-ffmpeg for Windows 7 audio rendering...", flush=True)
+    subprocess.run(
+        [sys.executable, "-m", "pip", "install", "--upgrade", "--target", tools_dir, "imageio-ffmpeg"],
+        check=True,
+    )
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    import imageio_ffmpeg
+    return imageio_ffmpeg.get_ffmpeg_exe()
+
+
+def _open_js_synth_context(beepbox_audio, song, synth_source):
+    if beepbox_audio.is_available():
+        stack = ExitStack()
+        context, _ = stack.enter_context(beepbox_audio._native_js_context())
+        context.eval(synth_source)
+        context.eval(beepbox_audio._JS_BRIDGE)
+        return stack, context
+    import quickjs
+    context = quickjs.Context()
+    context.eval(synth_source)
+    context.eval(beepbox_audio._JS_BRIDGE)
+    return ExitStack(), context
+
+
+def _render_song_pcm(beepbox_audio, context, song):
+    samples = beepbox_audio._native_sample_data(song) if song["format"] == "UltraBox" else None
+    if samples is not None:
+        context.eval("globalThis.gd5NativeSamples = " + json.dumps(samples))
+    song_literal = json.dumps(json.dumps(song))
+    info = json.loads(context.eval(f"gd5Init({song_literal}, {beepbox_audio.SAMPLE_RATE}, 1.0, 0.0)"))
+    while not context.eval("gd5SamplesReady()"):
+        pass
+    total_frames = max(1, int(math.ceil(info["length"] * beepbox_audio.SAMPLE_RATE)))
+    chunks = []
+    rendered = 0
+    while rendered < total_frames:
+        frames = min(16384, total_frames - rendered)
+        chunks.append(base64.b64decode(context.eval(f"gd5Render({frames})")))
+        rendered += frames
+    return b"".join(chunks)
+
+
+def _encode_pcm_to_ogg(ffmpeg_exe, pcm_bytes, sample_rate, output_path):
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    temporary = output_path + ".tmp.ogg"
+    try:
+        result = subprocess.run(
+            [ffmpeg_exe, "-y", "-f", "s16le", "-ar", str(sample_rate), "-ac", "2",
+             "-i", "pipe:0", "-c:a", "libvorbis", "-q:a", "4", temporary],
+            input=pcm_bytes,
+            capture_output=True,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f"ffmpeg OGG encoding failed: {result.stderr.decode(errors='replace')}")
+        os.replace(temporary, output_path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def _staged_beepbox_songs(music_dir, beepbox_audio):
+    songs = []
+    for root, _, filenames in os.walk(music_dir):
+        for filename in sorted(filenames):
+            if filename.lower().endswith(".json"):
+                path = os.path.join(root, filename)
+                if beepbox_audio.is_beepbox_song(path):
+                    songs.append(path)
+    return songs
+
+
+def render_win7_beepbox_music(dist_dir):
+    """Pre-render staged BeepBox/UltraBox JSON tracks to OGG for Windows 7."""
+    import beepbox_audio
+
+    music_dir = os.path.join(dist_dir, "assets", "music")
+    if not os.path.isdir(music_dir):
+        return
+    song_paths = _staged_beepbox_songs(music_dir, beepbox_audio)
+    if not song_paths:
+        return
+
+    cache_dir = os.path.join(_cache_root(), "music-cache")
+    os.makedirs(cache_dir, exist_ok=True)
+    ffmpeg_exe = None
+    contexts = {}
+    synth_hashes = {}
+    try:
+        print(f"Preparing {len(song_paths)} Windows 7 OGG music tracks...", flush=True)
+        for index, json_path in enumerate(song_paths, 1):
+            song = beepbox_audio._read_song(json_path)
+            fmt = song["format"]
+            if fmt not in synth_hashes:
+                synth_hashes[fmt] = hashlib.sha256(beepbox_audio._synth_source(song).encode("utf-8")).hexdigest()[:16]
+            with open(json_path, "rb") as handle:
+                track_hash = hashlib.sha256(handle.read() + synth_hashes[fmt].encode("ascii")).hexdigest()
+            cached_ogg = os.path.join(cache_dir, f"{track_hash}.ogg")
+            if not os.path.isfile(cached_ogg):
+                if ffmpeg_exe is None:
+                    ffmpeg_exe = _find_ffmpeg_exe()
+                if fmt not in contexts:
+                    contexts[fmt] = _open_js_synth_context(beepbox_audio, song, beepbox_audio._synth_source(song))
+                _, context = contexts[fmt]
+                print(f"  [{index}/{len(song_paths)}] Rendering {os.path.basename(json_path)}...", flush=True)
+                pcm = _render_song_pcm(beepbox_audio, context, song)
+                _encode_pcm_to_ogg(ffmpeg_exe, pcm, beepbox_audio.SAMPLE_RATE, cached_ogg)
+            shutil.copy2(cached_ogg, os.path.splitext(json_path)[0] + ".ogg")
+            os.remove(json_path)
+    finally:
+        for stack, _ in contexts.values():
+            stack.close()
+
+
 def _parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Build GD5 for Windows 7 SP1.")
     parser.add_argument("--python", default=None, help=f"Path to Windows 7-compatible Python 3.11-3.13 (or set {WIN7_PYTHON_ENV}).")
@@ -339,6 +471,7 @@ def main(argv=None):
         run_cmd=subprocess.run,
         files_fn=distributed_files,
         reset_fn=reset_runtime_files,
+        post_stage_fn=render_win7_beepbox_music,
     )
 
 

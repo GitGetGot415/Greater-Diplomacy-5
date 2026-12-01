@@ -434,6 +434,58 @@ class BuildManifestTests(unittest.TestCase):
             finally:
                 os.chdir(original_directory)
 
+    def test_windows7_music_rendering_caches_ogg_and_preserves_metadata(self):
+        from compilation_scripts import windows7_compilation
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            dist_dir = root / "dist"
+            album_dir = dist_dir / "assets/music/Album"
+            album_dir.mkdir(parents=True)
+            song_json = album_dir / "Track.json"
+            song_payload = json.dumps({"format": "BeepBox", "channels": []})
+            song_json.write_text(song_payload, encoding="utf-8")
+            volumes_json = album_dir / "volumes.json"
+            volumes_json.write_text('{"Track": 0.7}', encoding="utf-8")
+            icon_png = album_dir / "icon.png"
+            icon_png.write_bytes(b"\x89PNG\r\n\x1a\nfixture")
+            cache_root = root / "localappdata"
+
+            render_calls = []
+
+            def fake_render(beepbox_audio, context, song):
+                render_calls.append(song["format"])
+                return b"\x00\x00\x00\x00"
+
+            def fake_encode(ffmpeg_exe, pcm_bytes, sample_rate, output_path):
+                Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+                Path(output_path).write_bytes(b"OggSfixture")
+
+            class _NoopStack:
+                def close(self):
+                    pass
+
+            with patch.dict(os.environ, {"LOCALAPPDATA": str(cache_root)}), \
+                    patch("beepbox_audio._synth_source", return_value="/* synth */"), \
+                    patch.object(windows7_compilation, "_find_ffmpeg_exe", return_value="ffmpeg.exe"), \
+                    patch.object(windows7_compilation, "_open_js_synth_context",
+                                 return_value=(_NoopStack(), object())), \
+                    patch.object(windows7_compilation, "_render_song_pcm", side_effect=fake_render), \
+                    patch.object(windows7_compilation, "_encode_pcm_to_ogg", side_effect=fake_encode):
+                windows7_compilation.render_win7_beepbox_music(str(dist_dir))
+                self.assertEqual(len(render_calls), 1)
+                self.assertFalse(song_json.exists())
+                self.assertEqual((album_dir / "Track.ogg").read_bytes(), b"OggSfixture")
+                self.assertEqual(volumes_json.read_text(encoding="utf-8"), '{"Track": 0.7}')
+                self.assertTrue(icon_png.is_file())
+
+                # Second run with the same song content must hit the OGG cache.
+                (album_dir / "Track.ogg").unlink()
+                song_json.write_text(song_payload, encoding="utf-8")
+                windows7_compilation.render_win7_beepbox_music(str(dist_dir))
+                self.assertEqual(len(render_calls), 1)
+                self.assertEqual((album_dir / "Track.ogg").read_bytes(), b"OggSfixture")
+
     def test_web_export_preserves_siblings_and_separates_archive_from_runtime(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
