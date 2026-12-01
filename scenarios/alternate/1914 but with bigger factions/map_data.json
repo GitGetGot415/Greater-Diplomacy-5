@@ -186,7 +186,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "9e207989375f4e9ca991947f70fff51f"
@@ -303,7 +306,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "08c4f0759e1346db9b225313acff51c1"
@@ -454,7 +460,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "fee9e63130c34f1088d357bbe2265910"
@@ -503,7 +512,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "4b0c73174f054096a342ecec478711ef"
@@ -1215,7 +1227,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "db00e3880f7c43ec81750492226393dd"
@@ -1281,7 +1296,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "3f9da16498ac430b9ef343b99b917986"
@@ -1704,7 +1722,10 @@
         "attack": 1200,
         "defense": 200,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Destroyer (I)",
         "naval_unit": true,
         "unit_id": "85ed5e17115c41d69a63cc6c690163d0"
@@ -1855,7 +1876,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "091ceda638894cd3aeeb77f0f9de9147"
@@ -1921,7 +1945,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "7182964584cd4a3ca3b5a56293d8c0e9"
@@ -1953,7 +1980,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "d92efa5bc8d54da980adf46bcc504fe5"
@@ -1961,7 +1991,9 @@
     ],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["United Kingdom"],
     "json_key": "(107, 0, 0)",
     "map_color": [107, 0, 0],
@@ -2012,7 +2044,9 @@
     "units": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Norway"],
     "json_key": "(110, 0, 0)",
     "map_color": [110, 0, 0],
@@ -2058,27 +2092,7 @@
     "terrain": "inland_sea",
     "is_coastal": false,
     "center": [1192, 237],
-    "neighbors": [
-      134,
-      136,
-      148,
-      150,
-      158,
-      161,
-      175,
-      178,
-      179,
-      182,
-      194,
-      202,
-      212,
-      218,
-      224,
-      99,
-      103,
-      106,
-      111
-    ],
+    "neighbors": [134, 136, 148, 150, 158, 161, 175, 178, 179, 182, 194, 202, 212, 218, 224, 99, 103, 106, 111],
     "owner": "Ocean",
     "units": [],
     "orders": [],
@@ -2515,7 +2529,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "32048a538a274f3db90bf22f8ebb2f1a"
@@ -2819,7 +2836,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "3c51b3e6de524557adfedaa4982059b4"
@@ -2868,7 +2888,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "06ad6fb658b6404fb73e48e7585ef73c"
@@ -2900,7 +2923,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "9364a5adc14245fdacf96576079ea5f9"
@@ -2932,7 +2958,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "a0dfdd4190994988b5f0723661549964"
@@ -3032,7 +3061,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "9ff1d53ec2ee492ea701d6a6baae4e4e"
@@ -3115,7 +3147,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "5f2c21d5d039427bbe3e0f01ad7becd1"
@@ -3283,7 +3318,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "50e9742a2ed64a749d042cc01df2fa67"
@@ -3349,7 +3387,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "6th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "d8e5a42e481f4650baf35c46fbff4a13"
@@ -3381,7 +3422,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "f5ad40b15c2b432183b05e9978ad006d"
@@ -3413,7 +3457,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "e39063ab30a1407581d54a75afe88fe9"
@@ -3462,7 +3509,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "c6cd332a01304796b7e2fa378b098657"
@@ -3562,7 +3612,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "6th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "23d82d125e3e4907b10322b4cd745973"
@@ -3628,7 +3681,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "5e2cd97438104480ad90e9d73a440c88"
@@ -3745,7 +3801,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "7th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "938396a9b2a74e95b5574e47a837f98a"
@@ -3794,7 +3853,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "8th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "08b91d6fd0a54ed0a9daee67d053990a"
@@ -3853,7 +3915,9 @@
     "units": [],
     "orders": [],
     "buildings": ["Factory Lvl 1", "Recruitment Building Lvl 2"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["German Empire"],
     "json_key": "(203, 0, 0)",
     "map_color": [203, 0, 0],
@@ -3877,7 +3941,10 @@
         "attack": 1200,
         "defense": 200,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Destroyer (I)",
         "naval_unit": true,
         "unit_id": "410535921f054ce38cb240a0e2026d92"
@@ -3960,7 +4027,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "7th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "9c45cbf43eea4cf7b410d1c03e5537f0"
@@ -4111,7 +4181,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "9th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "037ef9f965b54390a8949d34ae116b29"
@@ -4143,7 +4216,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "1e1ae891fba7491eb37cc06dcb6f2874"
@@ -4151,7 +4227,9 @@
     ],
     "orders": [],
     "buildings": ["Factory Lvl 2", "Recruitment Building Lvl 2"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["German Empire"],
     "json_key": "(217, 0, 0)",
     "map_color": [217, 0, 0],
@@ -4175,7 +4253,10 @@
         "attack": 1200,
         "defense": 200,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Destroyer (I)",
         "naval_unit": true,
         "unit_id": "5bcff5656f0d4897a4e23a2ba7095590"
@@ -4207,7 +4288,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "6th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "196f834ae08d4eb4834ba5df94808785"
@@ -4239,7 +4323,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "277aa0a67f12445d90d53d8d71440290"
@@ -4247,7 +4334,10 @@
     ],
     "orders": [],
     "buildings": ["Basic Factory"],
-    "resources": {"Oil": 50, "Iron": 0},
+    "resources": {
+      "Oil": 50,
+      "Iron": 0
+    },
     "cores": ["Netherlands"],
     "json_key": "(220, 0, 0)",
     "map_color": [220, 0, 0],
@@ -4264,7 +4354,9 @@
     "units": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["United Kingdom"],
     "json_key": "(221, 0, 0)",
     "map_color": [221, 0, 0],
@@ -4288,7 +4380,10 @@
         "attack": 1200,
         "defense": 200,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Destroyer (I)",
         "naval_unit": true,
         "unit_id": "36cad60b6cc7478e8cb38b50bd386b7e"
@@ -4302,7 +4397,10 @@
         "attack": 3000,
         "defense": 400,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Dreadnought",
         "naval_unit": true,
         "unit_id": "f0d8eed885e04fafb2eef301b5a1dbaa"
@@ -4402,7 +4500,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "7th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "8421b9ac55644cae8209f90b1ace8d2c"
@@ -4468,7 +4569,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "8th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "d219d0e0420b40879f01f86302668f48"
@@ -4517,7 +4621,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "10th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "27d99fc2b0dd489aabaff61618c27478"
@@ -4566,7 +4673,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "8th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "efbd06c064d14ef1b1f0514eb4e5bef0"
@@ -4625,7 +4735,9 @@
     "units": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Russia"],
     "json_key": "(237, 0, 0)",
     "map_color": [237, 0, 0],
@@ -4683,7 +4795,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "c69cb35c5e9141049456e11b2115e5e1"
@@ -4732,7 +4847,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "9th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "c2b2cb38529649578272f62d1823aa27"
@@ -4849,7 +4967,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "11th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "3ddc62c78a2f43a4983bf9a3807d412d"
@@ -4983,7 +5104,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "12th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "ad2c4988c30447b3a4da17a491152ec3"
@@ -5015,7 +5139,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "10th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "0655c21369d24cd8b174b709dd246567"
@@ -5023,7 +5150,9 @@
     ],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["German Empire"],
     "json_key": "(0, 1, 0)",
     "map_color": [0, 1, 0],
@@ -5047,7 +5176,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "9th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "d533288162b1401988c67e049da6ee29"
@@ -5061,7 +5193,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "10th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "6c9e6280d1e9486e9aa35e5485b23ba1"
@@ -5212,7 +5347,10 @@
         "attack": 1200,
         "defense": 200,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Destroyer (I)",
         "naval_unit": true,
         "unit_id": "7641575f19324813a846e60623024e88"
@@ -5261,7 +5399,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "478157f39b58463c96dd93d3bc758bc0"
@@ -5327,7 +5468,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "13th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "83b4bc8014c94a00b318f345b2b0d7fd"
@@ -5335,7 +5479,9 @@
     ],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["United Kingdom"],
     "json_key": "(14, 1, 0)",
     "map_color": [14, 1, 0],
@@ -5359,7 +5505,10 @@
         "attack": 1500,
         "defense": 100,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Ww1 Tank Division",
         "naval_unit": false,
         "unit_id": "28907a2992da40b18749f4a2e5f3d9fe"
@@ -5442,7 +5591,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "11th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "a1ef7d0dcd0441f886f7a00d24e99728"
@@ -5456,7 +5608,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "12th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "23cc2101419544648ff8669f808aae19"
@@ -5573,7 +5728,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "14th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "cfdf7fde4b7d409abd5014beeb90ee46"
@@ -5605,7 +5763,10 @@
         "attack": 1500,
         "defense": 100,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Ww1 Tank Division",
         "naval_unit": false,
         "unit_id": "f3a99fb9c46443f8bf2c9d9659596ac3"
@@ -5705,7 +5866,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "11th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "672ad67a2d474e539527c0e530dcf062"
@@ -5788,7 +5952,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "12th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "2aac5a35845b4626a92279cf6a96b24a"
@@ -5854,7 +6021,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "618f93be838e43d09c439d383bba85d1"
@@ -5886,7 +6056,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "13th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "d7fd27be13b543f4ad754a827f95b729"
@@ -5900,7 +6073,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "14th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "0d756f3151d94c9ca557d19b8bd7258c"
@@ -5925,7 +6101,9 @@
     "units": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Poland", "Russia"],
     "json_key": "(40, 1, 0)",
     "map_color": [40, 1, 0],
@@ -6034,7 +6212,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "d0d0a91a8d164042a084d6f82111e095"
@@ -6117,7 +6298,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "15th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "d1b4e942c1e14fa6ad18bc32d37bba93"
@@ -6131,7 +6315,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "16th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "8ea88275f96440f9b38784dd07a4d4d1"
@@ -6231,7 +6418,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "24ff4af806274fdea9b0e347285c1517"
@@ -6297,7 +6487,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "13th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "95b7e16c7cf545879012de46b56a3576"
@@ -6305,7 +6498,9 @@
     ],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["German Empire"],
     "json_key": "(58, 1, 0)",
     "map_color": [58, 1, 0],
@@ -6397,7 +6592,10 @@
         "attack": 1500,
         "defense": 100,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Ww1 Tank Division",
         "naval_unit": false,
         "unit_id": "16950ac4c1e44894a5e6a2fca7253bc9"
@@ -6429,7 +6627,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "17th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "c05a0e99ae9d4efc9074ac57d70d4079"
@@ -6478,7 +6679,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "9204d3d37b1d4036ab1755524264ad03"
@@ -6544,7 +6748,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "f08f5f9890764a8e8546d8600440566c"
@@ -6627,7 +6834,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "14th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "ff0751644ad94da797ce07eaeab69c6f"
@@ -6659,7 +6869,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "18th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "c5e651d485c94d2ea2f8b019b5fb0688"
@@ -6673,7 +6886,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "19th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "9db6bb85aaaf4b54aa19abe00b7e4391"
@@ -6722,7 +6938,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "20th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "c0336aedbe34414c9d4f4e51152e4f8e"
@@ -6764,7 +6983,9 @@
     "units": [],
     "orders": [],
     "buildings": ["Factory Lvl 2", "Recruitment Building Lvl 1"],
-    "resources": {"Iron": 50},
+    "resources": {
+      "Iron": 50
+    },
     "cores": ["Czechia", "Austria-Hungary"],
     "json_key": "(78, 1, 0)",
     "map_color": [78, 1, 0],
@@ -6856,7 +7077,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "21st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "623c16cce02d4aa98490031b96972c42"
@@ -6888,7 +7112,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "15th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "82f903ddc55d4e08a1fba05bd2bf4d86"
@@ -6896,7 +7123,9 @@
     ],
     "orders": [],
     "buildings": ["Factory Lvl 2", "Recruitment Building Lvl 2"],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["German Empire"],
     "json_key": "(84, 1, 0)",
     "map_color": [84, 1, 0],
@@ -6920,7 +7149,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "aa3f76237e4b4207a9725bee995a9f55"
@@ -7003,7 +7235,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "d59cf360d4f04341a938a1ec4771026a"
@@ -7035,7 +7270,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "22nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "8ffa935f7f1649ecb0cf58be31045a40"
@@ -7118,7 +7356,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "abda5e909cc7474dab1d064d161397a4"
@@ -7126,7 +7367,9 @@
     ],
     "orders": [],
     "buildings": [],
-    "resources": {"Iron": 50},
+    "resources": {
+      "Iron": 50
+    },
     "cores": ["France"],
     "json_key": "(94, 1, 0)",
     "map_color": [94, 1, 0],
@@ -7235,7 +7478,10 @@
         "attack": 1200,
         "defense": 200,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Destroyer (I)",
         "naval_unit": true,
         "unit_id": "a4eef406b5464a3eb3cbf2f1e0f10d93"
@@ -7267,7 +7513,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "8ae312d629d343f38fee3ea402e678d8"
@@ -7275,7 +7524,9 @@
     ],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["France"],
     "json_key": "(101, 1, 0)",
     "map_color": [101, 1, 0],
@@ -7384,7 +7635,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "c3ec263d5b684a57993458dc93f4447d"
@@ -7467,7 +7721,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "16th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "75f7f67d915447ed9dc9cdbcf39683c0"
@@ -7499,7 +7756,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "fc6582a2641341399933ba859a310f54"
@@ -7582,7 +7842,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "81e399f50b534b91bc43e6b2611d8234"
@@ -7590,7 +7853,9 @@
     ],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["France"],
     "json_key": "(116, 1, 0)",
     "map_color": [116, 1, 0],
@@ -7648,7 +7913,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "70b132d0a72f4400a6357df6ae25b7a8"
@@ -7707,7 +7975,9 @@
     "units": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Czechia", "Austria-Hungary"],
     "json_key": "(122, 1, 0)",
     "map_color": [122, 1, 0],
@@ -7731,7 +8001,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "b873b6eb718844ec9af03645a366b611"
@@ -7763,7 +8036,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "6th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "26e6202aced34044b766b6837b422a97"
@@ -7812,7 +8088,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "f6293ce6e1aa44809f17f72595b6d218"
@@ -7844,7 +8123,10 @@
         "attack": 1500,
         "defense": 100,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Ww1 Tank Division",
         "naval_unit": false,
         "unit_id": "45af7ba214a747b38d13269a95cd8194"
@@ -7876,7 +8158,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "17th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "7f957c4acfd2475c83aa010c53c9341b"
@@ -7942,7 +8227,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "23rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "86410b6abac944449e8c1b5626f4c53c"
@@ -8263,7 +8551,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "6th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "55c14c732a1b4f8593c551caf7f863e6"
@@ -8329,7 +8620,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "24th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "46ab339ca8b046afb5964bffd072688b"
@@ -8361,7 +8655,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "18th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "bad6a816afc343e28e17e26d097eea39"
@@ -8410,7 +8707,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "7th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "3e38b435fff74b5e8dece768510243ed"
@@ -8442,7 +8742,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "d0dea12ada134ea284678867d53f3118"
@@ -8559,7 +8862,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "c8f7749a3fc24711be78c9be3c092a1c"
@@ -8591,7 +8897,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "da9bdc333cc147f2b78d9a640d650999"
@@ -8640,7 +8949,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "25th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "0065bdb8ff934a36bb0315475cefcd5d"
@@ -8706,7 +9018,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "19th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "cb3a95e652d4441f90a95e002d110125"
@@ -8772,7 +9087,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "504d9f768cb6426c93b7e66bef156ea2"
@@ -8889,7 +9207,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "a7e00ddebd4248f3ba278a800aca960b"
@@ -8938,7 +9259,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "26th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "018982cdd2b34503a499aa28237f929e"
@@ -8997,7 +9321,9 @@
     "units": [],
     "orders": [],
     "buildings": ["Factory Lvl 1", "Recruitment Building Lvl 1"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Hungary", "Austria-Hungary"],
     "json_key": "(182, 1, 0)",
     "map_color": [182, 1, 0],
@@ -9038,7 +9364,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "7th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "a463a591c5b849f4bb73663945248631"
@@ -9070,7 +9399,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "8th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "90d36db77a5e4da1874f612251623a71"
@@ -9153,7 +9485,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "e6670fc90be7408c93b6608500b9e59e"
@@ -9202,7 +9537,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "9th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "3d1cfaab1b1d4c1da6cc3132e6c22f8f"
@@ -9285,7 +9623,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "b587073147a744b78c503a5b3b39ef5e"
@@ -9317,7 +9658,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "27th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "eb4ca5587564465eb39f5dc80c5e0f25"
@@ -9366,7 +9710,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "c13161e9b441471a8e21ad3344ff4d8f"
@@ -9398,7 +9745,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "dabf9b96649040f1904b53d03c74f35b"
@@ -9430,7 +9780,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "10th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "8eb9f07d75b64b53b979bea626ef1407"
@@ -9496,7 +9849,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "028b8968e6644b8091ad6256da42d0e5"
@@ -9528,7 +9884,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "28th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "f2e3fd234e094473aa8a76be529da72d"
@@ -9560,7 +9919,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "11th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "7e73fed1997f49e48e2ed5efeea8bcdc"
@@ -9609,7 +9971,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "29th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "5833ee5fa15e47aba862d5a0d9e07d9b"
@@ -9641,7 +10006,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "8th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "7e0ff05713214589a1eb5827f61fb323"
@@ -9673,7 +10041,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "12th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "5c1d7010027544a5a9ed185f6dd6bf68"
@@ -9722,7 +10093,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "13th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "fc0b0cd45ab042e9a7eefd39520a0473"
@@ -9822,7 +10196,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "14th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "f8b3bd97c90b49fca6ed8edf9873f620"
@@ -9854,7 +10231,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "15th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "7a885947fc864f9a907cb6ccee03d6a1"
@@ -9920,7 +10300,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "781c3f0db64f421c902988d0b3c944e0"
@@ -9986,7 +10369,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "b6c86e4fa449435da9a9e9c51971c171"
@@ -10018,7 +10404,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "b921fb4c4ea04bc2814fecc56be29ae0"
@@ -10050,7 +10439,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "a23cc52797c8481a99e0d1203cebfc07"
@@ -10082,7 +10474,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "e83d9a633e674da3b10f54c661cd9be8"
@@ -10114,7 +10509,10 @@
         "attack": 1200,
         "defense": 200,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Destroyer (I)",
         "naval_unit": true,
         "unit_id": "65ee75c939ee42a38d05481b2a569a74"
@@ -10146,7 +10544,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "60dae41be9754130bbb9a28bacd94924"
@@ -10297,7 +10698,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "c9dc37aecd0844f6911fe0c8e876da35"
@@ -10346,7 +10750,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "02e589441ad6477486320ea3322f3a14"
@@ -10378,7 +10785,10 @@
         "attack": 1200,
         "defense": 200,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Destroyer (I)",
         "naval_unit": true,
         "unit_id": "6ff1f191c955428689103abdc6802c0a"
@@ -10444,7 +10854,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "16th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "69c92f6582f140fa9dcc21990eefc562"
@@ -10476,7 +10889,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "30th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "2d296bc4879f4c8787f2746e93d9d47a"
@@ -10525,7 +10941,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "7db21c5d129d42d586250f8ccd934219"
@@ -10533,7 +10952,9 @@
     ],
     "orders": [],
     "buildings": ["Recruitment Building Lvl 1", "Factory Lvl 1"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Romania"],
     "json_key": "(245, 1, 0)",
     "map_color": [245, 1, 0],
@@ -10574,7 +10995,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "6th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "af1283b73c724b3ba791fe571ca6f3cc"
@@ -10623,7 +11047,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "bee96b1cff934f0fb7c779cd0b945679"
@@ -10655,7 +11082,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "6th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "1f9d3da5b4014af0aff45bacf3eef31e"
@@ -10721,7 +11151,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "17th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "da152f9031c74cabb19155db73221a67"
@@ -10753,7 +11186,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "9th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "b7869b732c114abd84976447530efc97"
@@ -10785,7 +11221,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "dbe92dbdad6e4c7396d80bb78d2c2335"
@@ -10851,7 +11290,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "c35db9ca93bd434c8b5be1426c1e20e8"
@@ -10883,7 +11325,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "6th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "d9d0f0961ee848adacb5d8e0868af591"
@@ -10915,7 +11360,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "7th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "2727154a2a1e4a8c80e1c9b76645a2e1"
@@ -10947,7 +11395,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "35031080b8f346eea2796d13d39c73b1"
@@ -10979,7 +11430,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "18th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "a38ef6b17c90417095f176c55bfff48f"
@@ -11028,7 +11482,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "0fc2c3edad304263ac2a77f0b77cad69"
@@ -11036,7 +11493,9 @@
     ],
     "orders": [],
     "buildings": [],
-    "resources": {"Iron": 50},
+    "resources": {
+      "Iron": 50
+    },
     "cores": ["Italy"],
     "json_key": "(8, 2, 0)",
     "map_color": [8, 2, 0],
@@ -11077,7 +11536,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "271f39122bee48f1902dda2ecf7848c7"
@@ -11126,7 +11588,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "6eac97b60e924031aa7ae757c8037999"
@@ -11192,7 +11657,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "7th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "39e6fd96bf874c89b6f6e59e687c6fb7"
@@ -11241,7 +11709,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "7th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "3f9cfddc0e6f4b1ab19d383144a51d57"
@@ -11341,7 +11812,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "19th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "85577cc26ad4425bb83d93b013a661d4"
@@ -11407,7 +11881,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "8th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "a4ad23be00e04d74bb0c039e85425d2c"
@@ -11456,7 +11933,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "340970270b9941daaccf12e0bbd15d70"
@@ -11539,7 +12019,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "3f7153f0cea04ac88b1eb17691be34e9"
@@ -11622,7 +12105,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "0074b65f3f314e339be48b9e30b90f6e"
@@ -11722,7 +12208,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "10th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "f3b7bcfbcdf54a23bc00935be4899843"
@@ -11754,7 +12243,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "1bfdbbe1a3dc41dca04a9abcfcc9e0d6"
@@ -11786,7 +12278,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "31st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "1b253477c86a4c11b68dd45499cf5c19"
@@ -11869,7 +12364,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "11th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "3522656d7fd04ba48e73cb24a2b60d05"
@@ -11986,7 +12484,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "86e6ecea428e4adc91dae540a8dbd134"
@@ -12069,7 +12570,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "20th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "84fa11afeee74af0afb9a5297dc1655a"
@@ -12101,7 +12605,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "a36e4a95a71441609a5c2fc1fd243751"
@@ -12184,7 +12691,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "adbaf67f3eac4e0f824db4c14c193768"
@@ -12233,7 +12743,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "32nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "5a669f6d9cb047a291c8f22380eb5a48"
@@ -12282,7 +12795,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "12th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "d83288c7b64342fb87eb68f409454b9b"
@@ -12331,7 +12847,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "317ded2c2af64afcb7bfa733b354f840"
@@ -12363,7 +12882,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "0dea57557f01446cb64241e8846ffd0f"
@@ -12463,7 +12985,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "5cf8dc01060f4097a133770df5d8dad5"
@@ -12495,7 +13020,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "9f2a51f7cff04ba9ad3a1746e453a551"
@@ -12544,7 +13072,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "92e23723882d426089562d0dbe2e5ca5"
@@ -12678,7 +13209,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "72fea03bdd3a41bf897d5755291a54f5"
@@ -12710,7 +13244,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "13th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "ed18a18ca4e04be6a24261decd27a81d"
@@ -12742,7 +13279,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "78de6fdbca1e4dc6b0e3df56f69a6910"
@@ -12774,7 +13314,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "6th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "bf490be06d404d949a4f3509fea3b64d"
@@ -12806,7 +13349,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "e8f2dafc374e4865a5c9ffe7a8ae1e87"
@@ -12838,7 +13384,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "0837fd3d777a48bd901626b39bd1c408"
@@ -12870,7 +13419,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "0e79d7d64f6f46f696754adb5179ea63"
@@ -12970,7 +13522,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "6th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "eee5b7f9320b47869f7074bacdbd9438"
@@ -13121,7 +13676,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "f37129622f5f41299499534ac911469b"
@@ -13170,7 +13728,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "21st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "401d83ed06404855bffd9ebd6db9d2e1"
@@ -13236,7 +13797,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "7th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "0d06dcd6de9f4f769d2c459d9ff6a77b"
@@ -13268,7 +13832,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "83721e1cda8c43098d8a7b7d2af1e8bb"
@@ -13300,7 +13867,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "6th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "4ae53e45c691407982eb376b80484dd8"
@@ -13417,7 +13987,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "04cb253bbbce4faf9f83aaf032e4e338"
@@ -13449,7 +14022,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "7th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "06f802dc96b84d9485be97832b438041"
@@ -13498,7 +14074,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "33rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "79a1a8d8833c4721b4ec7df3b9bef529"
@@ -13530,7 +14109,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "34th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "e57ca9fe43a346a5a530a3263ee0f9f6"
@@ -13596,7 +14178,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "7th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "44779b30d8bc4863b39ff9d3e785910e"
@@ -13655,7 +14240,9 @@
     "units": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Iron": 50},
+    "resources": {
+      "Iron": 50
+    },
     "cores": ["Spain"],
     "json_key": "(125, 2, 0)",
     "map_color": [125, 2, 0],
@@ -13679,7 +14266,10 @@
         "attack": 1200,
         "defense": 200,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Destroyer (I)",
         "naval_unit": true,
         "unit_id": "c4f84fefb0054cd0993780d9ec82cdca"
@@ -13693,7 +14283,10 @@
         "attack": 1500,
         "defense": 100,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Ww1 Tank Division",
         "naval_unit": false,
         "unit_id": "f36c2848456342c7868e5545ae82766f"
@@ -13810,7 +14403,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "6th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "c6006a965b9846478c2e2d99582256a7"
@@ -13961,7 +14557,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "35th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "5edb752bfda5412187544162d6520f02"
@@ -13969,7 +14568,9 @@
     ],
     "orders": [],
     "buildings": ["Basic Factory"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Iran", "Azerbaijan", "Russia"],
     "json_key": "(140, 2, 0)",
     "map_color": [140, 2, 0],
@@ -13993,7 +14594,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "b7f586d877474c96874ba4983b00a3d9"
@@ -14042,7 +14646,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "7b2ddfa8daaf4467b9db7dd5b7306f85"
@@ -14142,7 +14749,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "2b6aa3dd0e3c4cc1ad28ff7a066da9d7"
@@ -14276,7 +14886,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "8th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "259284b02e3b4edfb07b0cc13eeb06d5"
@@ -14546,7 +15159,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "75bfe9b4e0c14ae8be354ad7b05af78c"
@@ -14646,7 +15262,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "9856986f3ed544b1a467a13f90136293"
@@ -14695,7 +15314,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "1c7374eaf5674885a61602cfc7e9da62"
@@ -14863,7 +15485,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "9cd9c9e8d9734515953619102801fe64"
@@ -14929,7 +15554,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "7th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "c7f3709b026649dbb254ba84951a03c0"
@@ -14961,7 +15589,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "8th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "6c3a18bda24840a6a246a55002d49665"
@@ -15054,7 +15685,9 @@
     "units": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Iran"],
     "json_key": "(195, 2, 0)",
     "map_color": [195, 2, 0],
@@ -15384,7 +16017,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "9th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "f07e05bf319e412c966ddaad361911dc"
@@ -15426,7 +16062,9 @@
     "units": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Syria"],
     "json_key": "(216, 2, 0)",
     "map_color": [216, 2, 0],
@@ -15484,7 +16122,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "9th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "33017f8d2b164dda8ede91328c83a224"
@@ -15492,7 +16133,9 @@
     ],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Ottoman Empire", "Iraq"],
     "json_key": "(219, 2, 0)",
     "map_color": [219, 2, 0],
@@ -15567,7 +16210,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "15th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "0094b22746924ea7b755fd27c43859f0"
@@ -15837,7 +16483,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "14th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "e67c37ec3315475b8972373f13199ad8"
@@ -15896,7 +16545,9 @@
     "units": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Iron": 50},
+    "resources": {
+      "Iron": 50
+    },
     "cores": ["Algeria"],
     "json_key": "(241, 2, 0)",
     "map_color": [241, 2, 0],
@@ -16005,7 +16656,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "10th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "15401a16c1964cd383a324a2ba1d9545"
@@ -16258,7 +16912,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "15th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "803c7b1fe8ce4d63ba18d1b5c10d4615"
@@ -16358,7 +17015,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "10th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "b96996df3cc14aa391a2af1356ecee15"
@@ -16696,7 +17356,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "16th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "16962123aedb49369f1f7b0ce1132151"
@@ -16728,7 +17391,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "11th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "562fa058eb82465194d2e3fb06f8df11"
@@ -16896,7 +17562,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "6th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "9c0808a3bdc14e309dd0b82c7e4dbebe"
@@ -16955,7 +17624,9 @@
     "units": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Algeria"],
     "json_key": "(42, 3, 0)",
     "map_color": [42, 3, 0],
@@ -17013,7 +17684,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "7th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "ebf799cc3b914854b5089c4daf5c4ab3"
@@ -17045,7 +17719,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "17th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "94581a36594043ca9f3d4f1914365c60"
@@ -17121,7 +17798,9 @@
     "units": [],
     "orders": [],
     "buildings": ["Basic Factory"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Iran"],
     "json_key": "(50, 3, 0)",
     "map_color": [50, 3, 0],
@@ -17189,7 +17868,9 @@
     "units": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Iraq"],
     "json_key": "(54, 3, 0)",
     "map_color": [54, 3, 0],
@@ -17213,7 +17894,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "12th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "38df47283367454d8925937ab81c6bbe"
@@ -17313,7 +17997,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "8th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "bb51858f4a714aeb9a841a96147e987d"
@@ -17345,7 +18032,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "16th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "27202325cc094ff2a15af2a21e45e190"
@@ -17377,7 +18067,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "13th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "a4a70016f8cd4e62a598b3bca85cb3a9"
@@ -17443,7 +18136,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "17th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "3df5826ed370422aa6badf8afb171300"
@@ -17526,7 +18222,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "18th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "a446517639a74ca685e916cba82627f8"
@@ -17653,7 +18352,9 @@
     "units": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Libya"],
     "json_key": "(76, 3, 0)",
     "map_color": [76, 3, 0],
@@ -17762,7 +18463,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "19th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "d4faeca3748b42b38347e731dbf68ff3"
@@ -17906,7 +18610,9 @@
     "units": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Egypt"],
     "json_key": "(90, 3, 0)",
     "map_color": [90, 3, 0],
@@ -18127,7 +18833,9 @@
     "units": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["United States of America"],
     "json_key": "(103, 3, 0)",
     "map_color": [103, 3, 0],
@@ -18168,7 +18876,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "18th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "f421e9e044284687860dcbf684c09060"
@@ -18438,7 +19149,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "11th Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "6a281164c1cd4543a382e016fa44d388"
@@ -18742,7 +19456,10 @@
         "attack": 140,
         "defense": 0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Division (1914)",
         "naval_unit": false,
         "unit_id": "636a93b92d154a06bf210ac9722e7318"

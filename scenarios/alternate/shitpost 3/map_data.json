@@ -204,7 +204,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -315,7 +318,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Proto-Finnish Holy Roman Khaganate"],
     "json_key": "(18, 0, 0)",
     "map_color": [18, 0, 0]
@@ -406,7 +411,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -425,31 +433,7 @@
     "terrain": "inland_sea",
     "is_coastal": false,
     "center": [950, 32],
-    "neighbors": [
-      135,
-      23,
-      152,
-      25,
-      29,
-      32,
-      162,
-      43,
-      47,
-      61,
-      62,
-      72,
-      73,
-      74,
-      84,
-      89,
-      92,
-      96,
-      103,
-      114,
-      117,
-      121,
-      126
-    ],
+    "neighbors": [135, 23, 152, 25, 29, 32, 162, 43, 47, 61, 62, 72, 73, 74, 84, 89, 92, 96, 103, 114, 117, 121, 126],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -547,7 +531,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Destroyer (X)",
         "naval_unit": true
       }
@@ -556,7 +543,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 1", "Recruitment Building Lvl 2"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Proto-Finnish Holy Roman Khaganate"],
     "json_key": "(29, 0, 0)",
     "map_color": [29, 0, 0]
@@ -613,7 +602,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -747,7 +739,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -898,7 +893,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -930,7 +928,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -944,7 +945,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -958,7 +962,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -972,7 +979,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -986,7 +996,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Monoplane Bomber Division (IV)",
         "naval_unit": false
       }
@@ -1018,7 +1031,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -1101,7 +1117,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -1133,7 +1152,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -1165,7 +1187,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -1367,7 +1392,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -1376,7 +1404,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Proto-Finnish Holy Roman Khaganate"],
     "json_key": "(66, 0, 0)",
     "map_color": [66, 0, 0]
@@ -1416,7 +1446,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "6th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -1448,7 +1481,10 @@
         "attack": 750,
         "defense": 260,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Aircraft Carrier (IV)",
         "naval_unit": true
       }
@@ -1457,7 +1493,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 8", "Recruitment Building Lvl 16"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Proto-Finnish Holy Roman Khaganate"],
     "json_key": "(69, 0, 0)",
     "map_color": [69, 0, 0]
@@ -1514,7 +1552,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "7th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -1597,7 +1638,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "8th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -1663,7 +1707,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Destroyer (X)",
         "naval_unit": true
       }
@@ -1672,7 +1719,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 2", "Recruitment Building Lvl 4"],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Proto-Finnish Holy Roman Khaganate"],
     "json_key": "(79, 0, 0)",
     "map_color": [79, 0, 0]
@@ -1695,7 +1744,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Destroyer (X)",
         "naval_unit": true
       }
@@ -1744,7 +1796,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -1776,7 +1831,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "9th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -1808,7 +1866,10 @@
         "attack": 750,
         "defense": 260,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Aircraft Carrier (IV)",
         "naval_unit": true
       }
@@ -1840,7 +1901,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -1872,7 +1936,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "10th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -1908,31 +1975,7 @@
     "terrain": "inland_sea",
     "is_coastal": false,
     "center": [650, 81],
-    "neighbors": [
-      134,
-      11,
-      139,
-      140,
-      142,
-      160,
-      165,
-      181,
-      187,
-      189,
-      69,
-      199,
-      206,
-      209,
-      212,
-      86,
-      90,
-      92,
-      223,
-      224,
-      101,
-      230,
-      116
-    ],
+    "neighbors": [134, 11, 139, 140, 142, 160, 165, 181, 187, 189, 69, 199, 206, 209, 212, 86, 90, 92, 223, 224, 101, 230, 116],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -1979,7 +2022,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Destroyer (X)",
         "naval_unit": true
       }
@@ -2011,7 +2057,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "11th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -2030,36 +2079,7 @@
     "terrain": "inland_sea",
     "is_coastal": false,
     "center": [811, 82],
-    "neighbors": [
-      128,
-      133,
-      261,
-      134,
-      267,
-      278,
-      24,
-      157,
-      162,
-      170,
-      171,
-      190,
-      68,
-      72,
-      202,
-      76,
-      79,
-      80,
-      83,
-      88,
-      90,
-      91,
-      95,
-      225,
-      231,
-      117,
-      253,
-      127
-    ],
+    "neighbors": [128, 133, 261, 134, 267, 278, 24, 157, 162, 170, 171, 190, 68, 72, 202, 76, 79, 80, 83, 88, 90, 91, 95, 225, 231, 117, 253, 127],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -2106,7 +2126,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -2138,7 +2161,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "12th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -2249,7 +2275,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 4", "Recruitment Building Lvl 8"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Sweden"],
     "json_key": "(101, 0, 0)",
     "map_color": [101, 0, 0]
@@ -2357,7 +2385,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -2400,7 +2431,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Burkina Faso"],
     "json_key": "(109, 0, 0)",
     "map_color": [109, 0, 0]
@@ -2440,7 +2473,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -2557,7 +2593,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Destroyer (X)",
         "naval_unit": true
       }
@@ -2657,7 +2696,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Destroyer (X)",
         "naval_unit": true
       }
@@ -2829,29 +2871,7 @@
     "terrain": "inland_sea",
     "is_coastal": false,
     "center": [469, 115],
-    "neighbors": [
-      131,
-      259,
-      145,
-      158,
-      164,
-      297,
-      172,
-      313,
-      197,
-      332,
-      205,
-      206,
-      341,
-      349,
-      232,
-      107,
-      111,
-      241,
-      242,
-      249,
-      254
-    ],
+    "neighbors": [131, 259, 145, 158, 164, 297, 172, 313, 197, 332, 205, 206, 341, 349, 232, 107, 111, 241, 242, 249, 254],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -2881,7 +2901,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Destroyer (X)",
         "naval_unit": true
       }
@@ -2947,7 +2970,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -2956,7 +2982,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Sweden"],
     "json_key": "(136, 0, 0)",
     "map_color": [136, 0, 0]
@@ -2979,7 +3007,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -2993,7 +3024,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -3007,7 +3041,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Monoplane Bomber Division (IV)",
         "naval_unit": false
       }
@@ -3033,7 +3070,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 2", "Recruitment Building Lvl 4"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Sweden", "Norway"],
     "json_key": "(138, 0, 0)",
     "map_color": [138, 0, 0]
@@ -3073,7 +3112,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Destroyer (X)",
         "naval_unit": true
       }
@@ -3082,7 +3124,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 2", "Recruitment Building Lvl 4"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Proto-Finnish Holy Roman Khaganate", "Estonia"],
     "json_key": "(140, 0, 0)",
     "map_color": [140, 0, 0]
@@ -3092,26 +3136,7 @@
     "terrain": "ocean",
     "is_coastal": false,
     "center": [57, 184],
-    "neighbors": [
-      1,
-      289,
-      323,
-      387,
-      613,
-      419,
-      420,
-      675,
-      361,
-      427,
-      463,
-      208,
-      312,
-      25,
-      186,
-      763,
-      445,
-      446
-    ],
+    "neighbors": [1, 289, 323, 387, 613, 419, 420, 675, 361, 427, 463, 208, 312, 25, 186, 763, 445, 446],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -3141,7 +3166,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -3173,7 +3201,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -3187,7 +3218,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -3201,7 +3235,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Monoplane Bomber Division (IV)",
         "naval_unit": false
       }
@@ -3386,7 +3423,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -3400,7 +3440,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -3414,7 +3457,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Monoplane Bomber Division (IV)",
         "naval_unit": false
       }
@@ -3423,7 +3469,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["South Korea", "North Korea"],
     "json_key": "(153, 0, 0)",
     "map_color": [153, 0, 0]
@@ -3480,7 +3528,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -3494,7 +3545,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -3508,7 +3562,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Monoplane Bomber Division (IV)",
         "naval_unit": false
       }
@@ -3574,7 +3631,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -3627,42 +3687,7 @@
     "terrain": "inland_sea",
     "is_coastal": false,
     "center": [921, 132],
-    "neighbors": [
-      135,
-      270,
-      278,
-      24,
-      152,
-      293,
-      167,
-      168,
-      300,
-      173,
-      174,
-      175,
-      176,
-      433,
-      178,
-      179,
-      180,
-      316,
-      317,
-      454,
-      455,
-      200,
-      207,
-      469,
-      215,
-      343,
-      217,
-      219,
-      92,
-      225,
-      354,
-      236,
-      381,
-      255
-    ],
+    "neighbors": [135, 270, 278, 24, 152, 293, 167, 168, 300, 173, 174, 175, 176, 433, 178, 179, 180, 316, 317, 454, 455, 200, 207, 469, 215, 343, 217, 219, 92, 225, 354, 236, 381, 255],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -3805,7 +3830,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Proto-Finnish Holy Roman Khaganate", "Estonia"],
     "json_key": "(170, 0, 0)",
     "map_color": [170, 0, 0]
@@ -3879,7 +3906,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Destroyer (X)",
         "naval_unit": true
       }
@@ -3888,7 +3918,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 1", "Recruitment Building Lvl 2"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Burkina Faso"],
     "json_key": "(174, 0, 0)",
     "map_color": [174, 0, 0]
@@ -3898,32 +3930,7 @@
     "terrain": "coastal_sea",
     "is_coastal": false,
     "center": [1068, 140],
-    "neighbors": [
-      397,
-      144,
-      277,
-      150,
-      25,
-      283,
-      288,
-      162,
-      300,
-      301,
-      184,
-      322,
-      200,
-      204,
-      208,
-      215,
-      344,
-      220,
-      234,
-      365,
-      240,
-      251,
-      252,
-      382
-    ],
+    "neighbors": [397, 144, 277, 150, 25, 283, 288, 162, 300, 301, 184, 322, 200, 204, 208, 215, 344, 220, 234, 365, 240, 251, 252, 382],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -4038,7 +4045,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -4087,7 +4097,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -4140,39 +4153,7 @@
     "terrain": "ocean",
     "is_coastal": false,
     "center": [164, 168],
-    "neighbors": [
-      1,
-      257,
-      392,
-      520,
-      522,
-      141,
-      272,
-      273,
-      279,
-      535,
-      411,
-      289,
-      290,
-      291,
-      420,
-      675,
-      428,
-      304,
-      561,
-      306,
-      447,
-      192,
-      324,
-      456,
-      459,
-      213,
-      346,
-      358,
-      238,
-      497,
-      371
-    ],
+    "neighbors": [1, 257, 392, 520, 522, 141, 272, 273, 279, 535, 411, 289, 290, 291, 420, 675, 428, 304, 561, 306, 447, 192, 324, 456, 459, 213, 346, 358, 238, 497, 371],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -4287,7 +4268,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -4296,7 +4280,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Scotland"],
     "json_key": "(192, 0, 0)",
     "map_color": [192, 0, 0]
@@ -4313,7 +4299,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Scotland"],
     "json_key": "(193, 0, 0)",
     "map_color": [193, 0, 0]
@@ -4404,7 +4392,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "6th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -4436,7 +4427,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -4485,7 +4479,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Destroyer (X)",
         "naval_unit": true
       }
@@ -4534,7 +4531,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "7th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -4566,7 +4566,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Destroyer (X)",
         "naval_unit": true
       }
@@ -4598,7 +4601,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "8th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -4617,31 +4623,7 @@
     "terrain": "inland_sea",
     "is_coastal": false,
     "center": [588, 136],
-    "neighbors": [
-      132,
-      268,
-      286,
-      298,
-      299,
-      308,
-      181,
-      309,
-      314,
-      326,
-      332,
-      333,
-      336,
-      337,
-      212,
-      342,
-      88,
-      221,
-      350,
-      224,
-      233,
-      248,
-      249
-    ],
+    "neighbors": [132, 268, 286, 298, 299, 308, 181, 309, 314, 326, 332, 333, 336, 337, 212, 342, 88, 221, 350, 224, 233, 248, 249],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -4675,29 +4657,7 @@
     "terrain": "ocean",
     "is_coastal": false,
     "center": [1217, 174],
-    "neighbors": [
-      262,
-      391,
-      141,
-      271,
-      528,
-      276,
-      277,
-      25,
-      288,
-      301,
-      175,
-      567,
-      440,
-      322,
-      590,
-      344,
-      227,
-      484,
-      229,
-      613,
-      505
-    ],
+    "neighbors": [262, 391, 141, 271, 528, 276, 277, 25, 288, 301, 175, 567, 440, 322, 590, 344, 227, 484, 229, 613, 505],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -4744,7 +4704,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -4758,7 +4721,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -4772,7 +4738,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Monoplane Bomber Division (IV)",
         "naval_unit": false
       }
@@ -4798,7 +4767,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Burkina Faso"],
     "json_key": "(211, 0, 0)",
     "map_color": [211, 0, 0]
@@ -4855,7 +4826,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -4869,7 +4843,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -4883,7 +4860,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Monoplane Bomber Division (IV)",
         "naval_unit": false
       }
@@ -4949,7 +4929,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Destroyer (X)",
         "naval_unit": true
       }
@@ -4981,7 +4964,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -4990,7 +4976,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Proto-Finnish Holy Roman Khaganate", "Latvia"],
     "json_key": "(218, 0, 0)",
     "map_color": [218, 0, 0]
@@ -5013,7 +5001,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Destroyer (X)",
         "naval_unit": true
       }
@@ -5062,7 +5053,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -5247,7 +5241,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -5273,7 +5270,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 4", "Recruitment Building Lvl 8"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Denmark"],
     "json_key": "(232, 0, 0)",
     "map_color": [232, 0, 0]
@@ -5296,7 +5295,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -5464,7 +5466,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -5547,7 +5552,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -5658,7 +5666,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Hokkaido"],
     "json_key": "(252, 0, 0)",
     "map_color": [252, 0, 0]
@@ -5681,7 +5691,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -5713,7 +5726,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -5727,7 +5743,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -5741,7 +5760,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Monoplane Bomber Division (IV)",
         "naval_unit": false
       }
@@ -5841,7 +5863,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Destroyer (X)",
         "naval_unit": true
       }
@@ -5873,7 +5898,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -5939,7 +5967,10 @@
         "attack": 5000,
         "defense": 250,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Main Battle Tank Division (I)",
         "naval_unit": false
       }
@@ -5988,7 +6019,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -6002,7 +6036,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -6016,7 +6053,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Monoplane Bomber Division (IV)",
         "naval_unit": false
       }
@@ -6048,7 +6088,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -6097,7 +6140,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -6129,7 +6175,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -6212,7 +6261,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -6244,7 +6296,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -6253,7 +6308,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 2", "Recruitment Building Lvl 4"],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["England", "Scotland"],
     "json_key": "(18, 1, 0)",
     "map_color": [18, 1, 0]
@@ -6310,7 +6367,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Destroyer (X)",
         "naval_unit": true
       }
@@ -6353,7 +6413,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Scotland"],
     "json_key": "(23, 1, 0)",
     "map_color": [23, 1, 0]
@@ -6393,7 +6455,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -6493,7 +6558,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -6525,7 +6593,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -6534,7 +6605,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Lithuania"],
     "json_key": "(31, 1, 0)",
     "map_color": [31, 1, 0]
@@ -6568,7 +6641,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Ireland"],
     "json_key": "(33, 1, 0)",
     "map_color": [33, 1, 0]
@@ -6608,7 +6683,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Destroyer (X)",
         "naval_unit": true
       }
@@ -6640,7 +6718,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -6706,7 +6787,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -6755,7 +6839,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -6889,7 +6976,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -6955,7 +7045,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -7004,7 +7097,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -7070,7 +7166,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Destroyer (X)",
         "naval_unit": true
       }
@@ -7102,7 +7201,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -7128,7 +7230,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 2", "Recruitment Building Lvl 4"],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Pomerania"],
     "json_key": "(58, 1, 0)",
     "map_color": [58, 1, 0]
@@ -7151,7 +7255,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -7217,7 +7324,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -7283,7 +7393,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -7349,7 +7462,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -7358,7 +7474,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["England"],
     "json_key": "(68, 1, 0)",
     "map_color": [68, 1, 0]
@@ -7381,7 +7499,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -7413,7 +7534,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -7479,7 +7603,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -7528,7 +7655,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -7594,7 +7724,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -7608,7 +7741,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -7622,7 +7758,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Monoplane Bomber Division (IV)",
         "naval_unit": false
       }
@@ -7631,7 +7770,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["South Korea", "North Korea"],
     "json_key": "(78, 1, 0)",
     "map_color": [78, 1, 0]
@@ -7671,7 +7812,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -7703,7 +7847,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -7888,7 +8035,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -7937,7 +8087,10 @@
         "attack": 5000,
         "defense": 250,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Main Battle Tank Division (I)",
         "naval_unit": false
       }
@@ -7986,7 +8139,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "6th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -7995,7 +8151,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Prussia"],
     "json_key": "(95, 1, 0)",
     "map_color": [95, 1, 0]
@@ -8035,7 +8193,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -8044,7 +8205,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["England"],
     "json_key": "(97, 1, 0)",
     "map_color": [97, 1, 0]
@@ -8067,7 +8230,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Destroyer (X)",
         "naval_unit": true
       }
@@ -8099,7 +8265,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -8113,7 +8282,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -8127,7 +8299,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Monoplane Bomber Division (IV)",
         "naval_unit": false
       }
@@ -8176,7 +8351,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -8208,7 +8386,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -8240,7 +8421,10 @@
         "attack": 5000,
         "defense": 250,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Main Battle Tank Division (I)",
         "naval_unit": false
       }
@@ -8272,7 +8456,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -8281,7 +8468,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Netherlands", "North German Confederation"],
     "json_key": "(104, 1, 0)",
     "map_color": [104, 1, 0]
@@ -8321,7 +8510,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Destroyer (X)",
         "naval_unit": true
       }
@@ -8353,7 +8545,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -8436,7 +8631,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -8468,7 +8666,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -8534,7 +8735,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Destroyer (X)",
         "naval_unit": true
       }
@@ -8566,7 +8770,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -8632,7 +8839,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "6th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -8698,7 +8908,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -8712,7 +8925,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -8726,7 +8942,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Monoplane Bomber Division (IV)",
         "naval_unit": false
       }
@@ -8775,7 +8994,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -8811,28 +9033,7 @@
     "terrain": "coastal_sea",
     "is_coastal": false,
     "center": [1054, 224],
-    "neighbors": [
-      512,
-      645,
-      775,
-      397,
-      794,
-      553,
-      300,
-      175,
-      434,
-      692,
-      699,
-      575,
-      705,
-      717,
-      600,
-      474,
-      731,
-      737,
-      612,
-      623
-    ],
+    "neighbors": [512, 645, 775, 397, 794, 553, 300, 175, 434, 692, 699, 575, 705, 717, 600, 474, 731, 737, 612, 623],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -8947,7 +9148,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -9013,7 +9217,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Destroyer (X)",
         "naval_unit": true
       }
@@ -9022,7 +9229,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 1", "Recruitment Building Lvl 2"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Japan", "Commune of Japan"],
     "json_key": "(135, 1, 0)",
     "map_color": [135, 1, 0]
@@ -9045,7 +9254,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -9077,7 +9289,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -9126,7 +9341,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "7th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -9158,7 +9376,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "8th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -9224,7 +9445,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -9256,7 +9480,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -9322,7 +9549,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -9422,7 +9652,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -9431,7 +9664,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["England", "Wales"],
     "json_key": "(152, 1, 0)",
     "map_color": [152, 1, 0]
@@ -9454,7 +9689,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -9497,7 +9735,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Ireland"],
     "json_key": "(155, 1, 0)",
     "map_color": [155, 1, 0]
@@ -9514,7 +9754,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["England"],
     "json_key": "(156, 1, 0)",
     "map_color": [156, 1, 0]
@@ -9588,7 +9830,10 @@
         "attack": 750,
         "defense": 260,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Aircraft Carrier (IV)",
         "naval_unit": true
       }
@@ -9597,7 +9842,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 1", "Recruitment Building Lvl 2"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["England"],
     "json_key": "(160, 1, 0)",
     "map_color": [160, 1, 0]
@@ -9671,7 +9918,10 @@
         "attack": 750,
         "defense": 260,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Aircraft Carrier (IV)",
         "naval_unit": true
       }
@@ -9697,7 +9947,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Netherlands"],
     "json_key": "(165, 1, 0)",
     "map_color": [165, 1, 0]
@@ -9737,7 +9989,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "9th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -9837,7 +10092,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -9937,7 +10195,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -9986,7 +10247,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -9995,7 +10259,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 1", "Recruitment Building Lvl 2"],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["England"],
     "json_key": "(179, 1, 0)",
     "map_color": [179, 1, 0]
@@ -10137,7 +10403,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -10151,7 +10420,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -10165,7 +10437,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Monoplane Bomber Division (IV)",
         "naval_unit": false
       }
@@ -10248,7 +10523,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -10399,7 +10677,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -10408,7 +10689,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 4", "Recruitment Building Lvl 8"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Burkina Faso", "Ukraine"],
     "json_key": "(199, 1, 0)",
     "map_color": [199, 1, 0]
@@ -10431,7 +10714,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "6th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -10531,7 +10817,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -10540,7 +10829,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 4", "Recruitment Building Lvl 8"],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Poland"],
     "json_key": "(205, 1, 0)",
     "map_color": [205, 1, 0]
@@ -10580,7 +10871,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Destroyer (X)",
         "naval_unit": true
       }
@@ -10589,7 +10883,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 2", "Recruitment Building Lvl 4"],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Ireland"],
     "json_key": "(207, 1, 0)",
     "map_color": [207, 1, 0]
@@ -10697,7 +10993,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -10729,7 +11028,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "naval_unit": false,
         "custom_name": "1st Monoplane Bomber Division (IV)"
       },
@@ -10743,7 +11045,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "naval_unit": false,
         "custom_name": "2nd Monoplane Bomber Division (IV)"
       },
@@ -10757,7 +11062,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "naval_unit": false,
         "custom_name": "3rd Monoplane Bomber Division (IV)"
       },
@@ -10771,7 +11079,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "naval_unit": false,
         "custom_name": "4th Monoplane Bomber Division (IV)"
       },
@@ -10785,7 +11096,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "naval_unit": false,
         "custom_name": "5th Monoplane Bomber Division (IV)"
       }
@@ -10868,7 +11182,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -10951,7 +11268,10 @@
         "attack": 5000,
         "defense": 250,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Main Battle Tank Division (I)",
         "naval_unit": false
       }
@@ -11147,7 +11467,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["England"],
     "json_key": "(233, 1, 0)",
     "map_color": [233, 1, 0]
@@ -11221,7 +11543,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -11304,7 +11629,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "7th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -11336,7 +11664,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Destroyer (X)",
         "naval_unit": true
       }
@@ -11396,7 +11727,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Japan", "Commune of Japan"],
     "json_key": "(245, 1, 0)",
     "map_color": [245, 1, 0]
@@ -11470,7 +11803,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Destroyer (X)",
         "naval_unit": true
       }
@@ -11502,7 +11838,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -11602,7 +11941,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Destroyer (X)",
         "naval_unit": true
       }
@@ -11719,7 +12061,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "8th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -11728,7 +12073,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["England"],
     "json_key": "(5, 2, 0)",
     "map_color": [5, 2, 0]
@@ -11785,7 +12132,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Armored Car Division (IX)",
         "naval_unit": false
       },
@@ -11799,7 +12149,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "naval_unit": false,
         "custom_name": "1st Armored Car Division (IX)"
       }
@@ -11808,7 +12161,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["England", "Corsica"],
     "json_key": "(8, 2, 0)",
     "map_color": [8, 2, 0]
@@ -11848,7 +12203,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       },
@@ -11862,7 +12220,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       },
@@ -11876,7 +12237,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "naval_unit": false,
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)"
       }
@@ -11908,7 +12272,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Destroyer (X)",
         "naval_unit": true
       }
@@ -12025,7 +12392,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -12057,7 +12427,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -12144,28 +12517,7 @@
     "terrain": "coastal_sea",
     "is_coastal": false,
     "center": [234, 239],
-    "neighbors": [
-      517,
-      646,
-      520,
-      522,
-      523,
-      529,
-      280,
-      675,
-      680,
-      681,
-      561,
-      693,
-      186,
-      572,
-      604,
-      489,
-      618,
-      498,
-      506,
-      507
-    ],
+    "neighbors": [517, 646, 520, 522, 523, 529, 280, 675, 680, 681, 561, 693, 186, 572, 604, 489, 618, 498, 506, 507],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -12314,7 +12666,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -12328,7 +12683,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -12342,7 +12700,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Monoplane Bomber Division (IV)",
         "naval_unit": false
       }
@@ -12442,7 +12803,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -12678,7 +13042,10 @@
         "attack": 5000,
         "defense": 250,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "naval_unit": false,
         "custom_name": "1st Main Battle Tank Division (I)"
       }
@@ -13169,7 +13536,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -13201,7 +13571,10 @@
         "attack": 750,
         "defense": 260,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Aircraft Carrier (IV)",
         "naval_unit": true
       }
@@ -13380,7 +13753,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Japan", "Commune of Japan"],
     "json_key": "(88, 2, 0)",
     "map_color": [88, 2, 0]
@@ -13594,26 +13969,7 @@
     "terrain": "ocean",
     "is_coastal": false,
     "center": [1200, 325],
-    "neighbors": [
-      1088,
-      617,
-      585,
-      1115,
-      1033,
-      653,
-      590,
-      718,
-      208,
-      141,
-      1041,
-      755,
-      1010,
-      665,
-      634,
-      763,
-      1053,
-      670
-    ],
+    "neighbors": [1088, 617, 585, 1115, 1033, 653, 590, 718, 208, 141, 1041, 755, 1010, 665, 634, 763, 1053, 670],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -13660,7 +14016,10 @@
         "attack": 5000,
         "defense": 250,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Main Battle Tank Division (I)",
         "naval_unit": false
       }
@@ -13811,7 +14170,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Destroyer (X)",
         "naval_unit": true
       }
@@ -14030,7 +14392,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -14215,7 +14580,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -14247,7 +14615,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -14568,7 +14939,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -14582,7 +14956,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -14596,7 +14973,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Monoplane Bomber Division (IV)",
         "naval_unit": false
       }
@@ -14605,7 +14985,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Burkina Faso", "Ukraine"],
     "json_key": "(152, 2, 0)",
     "map_color": [152, 2, 0]
@@ -14645,7 +15027,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -14728,7 +15113,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -14815,25 +15203,7 @@
     "terrain": "ocean",
     "is_coastal": false,
     "center": [176, 308],
-    "neighbors": [
-      954,
-      960,
-      898,
-      963,
-      805,
-      967,
-      936,
-      141,
-      856,
-      693,
-      950,
-      535,
-      728,
-      186,
-      955,
-      733,
-      763
-    ],
+    "neighbors": [954, 960, 898, 963, 805, 967, 936, 141, 856, 693, 950, 535, 728, 186, 955, 733, 763],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -14965,7 +15335,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -15150,7 +15523,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -15159,7 +15535,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Japan", "Commune of Japan"],
     "json_key": "(180, 2, 0)",
     "map_color": [180, 2, 0]
@@ -15199,7 +15577,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -15299,7 +15680,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -15535,7 +15919,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -15652,7 +16039,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -15712,7 +16102,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Ukraine"],
     "json_key": "(209, 2, 0)",
     "map_color": [209, 2, 0]
@@ -15735,7 +16127,10 @@
         "attack": 5000,
         "defense": 250,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Main Battle Tank Division (I)",
         "naval_unit": false
       }
@@ -15890,27 +16285,7 @@
     "terrain": "coastal_sea",
     "is_coastal": false,
     "center": [967, 312],
-    "neighbors": [
-      771,
-      794,
-      932,
-      804,
-      821,
-      822,
-      705,
-      838,
-      721,
-      852,
-      855,
-      858,
-      860,
-      755,
-      758,
-      889,
-      890,
-      891,
-      382
-    ],
+    "neighbors": [771, 794, 932, 804, 821, 822, 705, 838, 721, 852, 855, 858, 860, 755, 758, 889, 890, 891, 382],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -15940,7 +16315,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "naval_unit": false,
         "custom_name": "1st Armored Car Division (IX)"
       }
@@ -15972,7 +16350,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -16072,7 +16453,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -16081,7 +16465,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 1", "Recruitment Building Lvl 2"],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["France"],
     "json_key": "(226, 2, 0)",
     "map_color": [226, 2, 0]
@@ -16291,7 +16677,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -16368,7 +16757,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Ukraine"],
     "json_key": "(242, 2, 0)",
     "map_color": [242, 2, 0]
@@ -16378,33 +16769,7 @@
     "terrain": "coastal_sea",
     "is_coastal": false,
     "center": [1070, 329],
-    "neighbors": [
-      775,
-      905,
-      789,
-      791,
-      794,
-      932,
-      812,
-      825,
-      962,
-      838,
-      839,
-      718,
-      722,
-      978,
-      731,
-      732,
-      994,
-      995,
-      613,
-      870,
-      749,
-      1010,
-      762,
-      891,
-      764
-    ],
+    "neighbors": [775, 905, 789, 791, 794, 932, 812, 825, 962, 838, 839, 718, 722, 978, 731, 732, 994, 995, 613, 870, 749, 1010, 762, 891, 764],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -16468,7 +16833,10 @@
         "attack": 750,
         "defense": 260,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Aircraft Carrier (IV)",
         "naval_unit": true
       }
@@ -16551,7 +16919,10 @@
         "attack": 750,
         "defense": 260,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Aircraft Carrier (IV)",
         "naval_unit": true
       }
@@ -16600,7 +16971,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -16614,7 +16988,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -16628,7 +17005,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Monoplane Bomber Division (IV)",
         "naval_unit": false
       }
@@ -16824,7 +17204,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Japan", "Commune of Japan"],
     "json_key": "(7, 3, 0)",
     "map_color": [7, 3, 0]
@@ -17102,7 +17484,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "naval_unit": true,
         "custom_name": "1st Destroyer (X)"
       }
@@ -17338,7 +17723,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -17370,7 +17758,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -17402,7 +17793,10 @@
         "attack": 5000,
         "defense": 250,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Main Battle Tank Division (I)",
         "naval_unit": false
       }
@@ -17513,7 +17907,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 4", "Recruitment Building Lvl 8"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Japan", "Commune of Japan"],
     "json_key": "(44, 3, 0)",
     "map_color": [44, 3, 0]
@@ -17689,7 +18085,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -17755,7 +18154,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Destroyer (X)",
         "naval_unit": true
       }
@@ -18008,7 +18410,10 @@
         "attack": 3900,
         "defense": 380,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Destroyer (X)",
         "naval_unit": true
       }
@@ -18017,7 +18422,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 4", "Recruitment Building Lvl 8"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Kyushu"],
     "json_key": "(71, 3, 0)",
     "map_color": [71, 3, 0]
@@ -18295,7 +18702,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -18327,7 +18737,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -18341,7 +18754,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -18355,7 +18771,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Monoplane Bomber Division (IV)",
         "naval_unit": false
       }
@@ -18364,7 +18783,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 4", "Recruitment Building Lvl 8"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["France"],
     "json_key": "(88, 3, 0)",
     "map_color": [88, 3, 0]
@@ -18908,7 +19329,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 4", "Recruitment Building Lvl 8"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Ukraine", "Crimea"],
     "json_key": "(120, 3, 0)",
     "map_color": [120, 3, 0]
@@ -19084,7 +19507,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -19511,24 +19937,7 @@
     "terrain": "inland_sea",
     "is_coastal": false,
     "center": [398, 370],
-    "neighbors": [
-      931,
-      933,
-      1065,
-      1001,
-      939,
-      1069,
-      926,
-      1012,
-      949,
-      886,
-      919,
-      927,
-      985,
-      1017,
-      894,
-      895
-    ],
+    "neighbors": [931, 933, 1065, 1001, 939, 1069, 926, 1012, 949, 886, 919, 927, 985, 1017, 894, 895],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -19762,7 +20171,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "5th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -19815,27 +20227,7 @@
     "terrain": "inland_sea",
     "is_coastal": false,
     "center": [500, 411],
-    "neighbors": [
-      1165,
-      1039,
-      919,
-      923,
-      1191,
-      1065,
-      1196,
-      1069,
-      1070,
-      1199,
-      959,
-      1093,
-      1097,
-      1103,
-      985,
-      988,
-      1132,
-      1012,
-      1020
-    ],
+    "neighbors": [1165, 1039, 919, 923, 1191, 1065, 1196, 1069, 1070, 1199, 959, 1093, 1097, 1103, 985, 988, 1132, 1012, 1020],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -20035,7 +20427,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -20118,7 +20513,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -20150,7 +20548,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -20250,7 +20651,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -20316,7 +20720,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -20330,7 +20737,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -20344,7 +20754,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Monoplane Bomber Division (IV)",
         "naval_unit": false
       }
@@ -20410,7 +20823,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -20419,7 +20835,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Spain", "Galicia"],
     "json_key": "(198, 3, 0)",
     "map_color": [198, 3, 0]
@@ -20442,7 +20860,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -20451,7 +20872,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Spain"],
     "json_key": "(199, 3, 0)",
     "map_color": [199, 3, 0]
@@ -20474,7 +20897,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -20625,7 +21051,10 @@
         "attack": 5000,
         "defense": 250,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Main Battle Tank Division (I)",
         "naval_unit": false
       }
@@ -20657,7 +21086,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -20666,7 +21098,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Spain"],
     "json_key": "(209, 3, 0)",
     "map_color": [209, 3, 0]
@@ -20791,7 +21225,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -20993,7 +21430,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -21025,7 +21465,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -21057,7 +21500,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -21293,7 +21739,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -21370,7 +21819,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 4", "Recruitment Building Lvl 8"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Georgia"],
     "json_key": "(246, 3, 0)",
     "map_color": [246, 3, 0]
@@ -21414,24 +21865,7 @@
     "terrain": "inland_sea",
     "is_coastal": false,
     "center": [329, 431],
-    "neighbors": [
-      1190,
-      1160,
-      1001,
-      1210,
-      1035,
-      1036,
-      1068,
-      1069,
-      1135,
-      1106,
-      1175,
-      1240,
-      1241,
-      1146,
-      923,
-      1246
-    ],
+    "neighbors": [1190, 1160, 1001, 1210, 1035, 1036, 1068, 1069, 1135, 1106, 1175, 1240, 1241, 1146, 923, 1246],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -21461,7 +21895,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -21493,7 +21930,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -21593,7 +22033,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -21625,7 +22068,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -21657,7 +22103,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -21791,7 +22240,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -22061,7 +22513,10 @@
         "attack": 5000,
         "defense": 250,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Main Battle Tank Division (I)",
         "naval_unit": false
       }
@@ -22144,7 +22599,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -22295,7 +22753,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -22412,7 +22873,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -22421,7 +22885,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Armenia"],
     "json_key": "(42, 4, 0)",
     "map_color": [42, 4, 0]
@@ -22444,7 +22910,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -22480,28 +22949,7 @@
     "terrain": "inland_sea",
     "is_coastal": false,
     "center": [440, 453],
-    "neighbors": [
-      1280,
-      1297,
-      923,
-      1065,
-      939,
-      1196,
-      1199,
-      1222,
-      1097,
-      1227,
-      1228,
-      1230,
-      1232,
-      1233,
-      1237,
-      1241,
-      1124,
-      1258,
-      1260,
-      1017
-    ],
+    "neighbors": [1280, 1297, 923, 1065, 939, 1196, 1199, 1222, 1097, 1227, 1228, 1230, 1232, 1233, 1237, 1241, 1124, 1258, 1260, 1017],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -22603,27 +23051,7 @@
     "terrain": "inland_sea",
     "is_coastal": false,
     "center": [733, 426],
-    "neighbors": [
-      903,
-      1031,
-      1159,
-      1040,
-      1047,
-      1176,
-      1180,
-      1055,
-      1057,
-      1062,
-      1063,
-      1193,
-      1080,
-      1085,
-      1090,
-      1104,
-      1109,
-      1125,
-      1147
-    ],
+    "neighbors": [903, 1031, 1159, 1040, 1047, 1176, 1180, 1055, 1057, 1062, 1063, 1193, 1080, 1085, 1090, 1104, 1109, 1125, 1147],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -22653,7 +23081,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -22662,7 +23093,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 2", "Recruitment Building Lvl 4"],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Portugal"],
     "json_key": "(52, 4, 0)",
     "map_color": [52, 4, 0]
@@ -22866,7 +23299,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Factory Lvl 4", "Recruitment Building Lvl 8"],
-    "resources": {"Oil": 150},
+    "resources": {
+      "Oil": 150
+    },
     "cores": ["Azerbaijan"],
     "json_key": "(64, 4, 0)",
     "map_color": [64, 4, 0]
@@ -22940,7 +23375,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -23129,27 +23567,7 @@
     "terrain": "inland_sea",
     "is_coastal": false,
     "center": [611, 451],
-    "neighbors": [
-      1154,
-      1159,
-      1165,
-      1180,
-      1061,
-      1191,
-      1192,
-      939,
-      1197,
-      1206,
-      1079,
-      1212,
-      964,
-      1093,
-      1094,
-      1228,
-      1120,
-      1126,
-      1132
-    ],
+    "neighbors": [1154, 1159, 1165, 1180, 1061, 1191, 1192, 939, 1197, 1206, 1079, 1212, 964, 1093, 1094, 1228, 1120, 1126, 1132],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -23332,7 +23750,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -23368,30 +23789,7 @@
     "terrain": "ocean",
     "is_coastal": false,
     "center": [1188, 483],
-    "neighbors": [
-      1156,
-      1172,
-      1300,
-      1189,
-      1087,
-      1088,
-      1344,
-      1226,
-      1101,
-      1359,
-      1112,
-      1113,
-      1121,
-      1122,
-      613,
-      1255,
-      1383,
-      1130,
-      1134,
-      1139,
-      763,
-      1151
-    ],
+    "neighbors": [1156, 1172, 1300, 1189, 1087, 1088, 1344, 1226, 1101, 1359, 1112, 1113, 1121, 1122, 613, 1255, 1383, 1130, 1134, 1139, 763, 1151],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -23540,7 +23938,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "1st Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -23554,7 +23955,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Monoplane Bomber Division (IV)",
         "naval_unit": false
       },
@@ -23568,7 +23972,10 @@
         "attack": 1300,
         "defense": 180,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "3rd Monoplane Bomber Division (IV)",
         "naval_unit": false
       }
@@ -23702,7 +24109,10 @@
         "attack": 660.0,
         "defense": 132.0,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "4th Infantry Fighting Vehicle Division (1950)",
         "naval_unit": false
       }
@@ -24346,7 +24756,10 @@
         "attack": 1200,
         "defense": 140,
         "level": 0,
-        "order": {"type": "MOVE", "path": []},
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
         "custom_name": "2nd Armored Car Division (IX)",
         "naval_unit": false
       }
@@ -24433,28 +24846,7 @@
     "terrain": "ocean",
     "is_coastal": false,
     "center": [63, 545],
-    "neighbors": [
-      1158,
-      1290,
-      1167,
-      1311,
-      1446,
-      1194,
-      1198,
-      1208,
-      1337,
-      1210,
-      1344,
-      1217,
-      1347,
-      1369,
-      1115,
-      1244,
-      1380,
-      1265,
-      1400,
-      763
-    ],
+    "neighbors": [1158, 1290, 1167, 1311, 1446, 1194, 1198, 1208, 1337, 1210, 1344, 1217, 1347, 1369, 1115, 1244, 1380, 1265, 1400, 763],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -24903,7 +25295,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Coal": 50},
+    "resources": {
+      "Coal": 50
+    },
     "cores": ["Portugal"],
     "json_key": "(174, 4, 0)",
     "map_color": [174, 4, 0]
@@ -25100,23 +25494,7 @@
     "terrain": "inland_sea",
     "is_coastal": false,
     "center": [236, 485],
-    "neighbors": [
-      1218,
-      1252,
-      1284,
-      1286,
-      1225,
-      1291,
-      1265,
-      1266,
-      1204,
-      1172,
-      1175,
-      1017,
-      1244,
-      1246,
-      1278
-    ],
+    "neighbors": [1218, 1252, 1284, 1286, 1225, 1291, 1265, 1266, 1204, 1172, 1175, 1017, 1244, 1246, 1278],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -25422,25 +25800,7 @@
     "terrain": "inland_sea",
     "is_coastal": false,
     "center": [584, 527],
-    "neighbors": [
-      1281,
-      1417,
-      1451,
-      1260,
-      1069,
-      1358,
-      1199,
-      1103,
-      1328,
-      1420,
-      1387,
-      1434,
-      1301,
-      1206,
-      1398,
-      1370,
-      1212
-    ],
+    "neighbors": [1281, 1417, 1451, 1260, 1069, 1358, 1199, 1103, 1328, 1420, 1387, 1434, 1301, 1206, 1398, 1370, 1212],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -26460,24 +26820,7 @@
     "terrain": "inland_sea",
     "is_coastal": false,
     "center": [873, 547],
-    "neighbors": [
-      1408,
-      1315,
-      1379,
-      1316,
-      1443,
-      1449,
-      1264,
-      1425,
-      1424,
-      1426,
-      1364,
-      1429,
-      1238,
-      1306,
-      1340,
-      1277
-    ],
+    "neighbors": [1408, 1315, 1379, 1316, 1443, 1449, 1264, 1425, 1424, 1426, 1364, 1429, 1238, 1306, 1340, 1277],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -26630,22 +26973,7 @@
     "terrain": "inland_sea",
     "is_coastal": false,
     "center": [454, 564],
-    "neighbors": [
-      1280,
-      1313,
-      1314,
-      1346,
-      1345,
-      1413,
-      1385,
-      1258,
-      1069,
-      1366,
-      1463,
-      1339,
-      1437,
-      1502
-    ],
+    "neighbors": [1280, 1313, 1314, 1346, 1345, 1413, 1385, 1258, 1069, 1366, 1463, 1339, 1437, 1502],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -27461,22 +27789,7 @@
     "terrain": "coastal_sea",
     "is_coastal": false,
     "center": [345, 605],
-    "neighbors": [
-      1312,
-      1380,
-      1319,
-      1351,
-      1353,
-      1550,
-      1329,
-      1330,
-      1297,
-      1366,
-      1304,
-      1529,
-      1307,
-      1502
-    ],
+    "neighbors": [1312, 1380, 1319, 1351, 1353, 1550, 1329, 1330, 1297, 1366, 1304, 1529, 1307, 1502],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -28700,27 +29013,7 @@
     "terrain": "inland_sea",
     "is_coastal": false,
     "center": [685, 598],
-    "neighbors": [
-      1421,
-      1428,
-      1434,
-      1445,
-      1451,
-      1468,
-      1476,
-      1477,
-      1228,
-      1492,
-      1493,
-      1496,
-      1504,
-      1510,
-      1511,
-      1522,
-      1395,
-      1277,
-      1406
-    ],
+    "neighbors": [1421, 1428, 1434, 1445, 1451, 1468, 1476, 1477, 1228, 1492, 1493, 1496, 1504, 1510, 1511, 1522, 1395, 1277, 1406],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],
@@ -29264,23 +29557,7 @@
     "terrain": "inland_sea",
     "is_coastal": false,
     "center": [902, 639],
-    "neighbors": [
-      1443,
-      1539,
-      1288,
-      1513,
-      1482,
-      1453,
-      1486,
-      1454,
-      1435,
-      1429,
-      1494,
-      1462,
-      1498,
-      1563,
-      1470
-    ],
+    "neighbors": [1443, 1539, 1288, 1513, 1482, 1453, 1486, 1454, 1435, 1429, 1494, 1462, 1498, 1563, 1470],
     "owner": "Ocean",
     "units": [],
     "building_queue": [],

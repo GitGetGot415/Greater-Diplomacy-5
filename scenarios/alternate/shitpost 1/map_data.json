@@ -1692,7 +1692,9 @@
     "units": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
+    "resources": {
+      "Oil": 50
+    },
     "cores": ["Polish-Lithuanian Commonwealth"],
     "json_key": "(100, 0, 0)",
     "map_color": [100, 0, 0],
@@ -2526,12 +2528,7 @@
     "orders": [],
     "buildings": ["Basic Factory"],
     "resources": {},
-    "cores": [
-      "Omsk",
-      "Byzantine Empire",
-      "Anarchist Commune of America",
-      "Czechochechnyaslovenoslovakia"
-    ],
+    "cores": ["Omsk", "Byzantine Empire", "Anarchist Commune of America", "Czechochechnyaslovenoslovakia"],
     "json_key": "(149, 0, 0)",
     "map_color": [149, 0, 0],
     "unit_queue": [],
@@ -2565,12 +2562,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [
-      "White Kaganate",
-      "Byzantine Empire",
-      "Anarchist Commune of America",
-      "Czechochechnyaslovenoslovakia"
-    ],
+    "cores": ["White Kaganate", "Byzantine Empire", "Anarchist Commune of America", "Czechochechnyaslovenoslovakia"],
     "json_key": "(151, 0, 0)",
     "map_color": [151, 0, 0],
     "unit_queue": [],
@@ -2740,13 +2732,7 @@
     "orders": [],
     "buildings": ["Basic Factory"],
     "resources": {},
-    "cores": [
-      "Totalist Italy",
-      "Austria-Hungary",
-      "Ohio",
-      "Czechochechnyaslovenoslovakia",
-      "Australia-Hungary"
-    ],
+    "cores": ["Totalist Italy", "Austria-Hungary", "Ohio", "Czechochechnyaslovenoslovakia", "Australia-Hungary"],
     "json_key": "(161, 0, 0)",
     "map_color": [161, 0, 0],
     "unit_queue": [],
@@ -2779,13 +2765,10 @@
     "units": [],
     "orders": [],
     "buildings": [],
-    "resources": {"Oil": 50},
-    "cores": [
-      "Omsk",
-      "Byzantine Empire",
-      "Anarchist Commune of America",
-      "Czechochechnyaslovenoslovakia"
-    ],
+    "resources": {
+      "Oil": 50
+    },
+    "cores": ["Omsk", "Byzantine Empire", "Anarchist Commune of America", "Czechochechnyaslovenoslovakia"],
     "json_key": "(163, 0, 0)",
     "map_color": [163, 0, 0],
     "unit_queue": [],
@@ -2887,13 +2870,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [
-      "Totalist Italy",
-      "Austria-Hungary",
-      "Ohio",
-      "Czechochechnyaslovenoslovakia",
-      "Australia-Hungary"
-    ],
+    "cores": ["Totalist Italy", "Austria-Hungary", "Ohio", "Czechochechnyaslovenoslovakia", "Australia-Hungary"],
     "json_key": "(169, 0, 0)",
     "map_color": [169, 0, 0],
     "unit_queue": [],
@@ -3131,13 +3108,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [
-      "Totalist Italy",
-      "Australia-Hungary",
-      "Albania",
-      "Czechochechnyaslovenoslovakia",
-      "Austria-Hungary"
-    ],
+    "cores": ["Totalist Italy", "Australia-Hungary", "Albania", "Czechochechnyaslovenoslovakia", "Austria-Hungary"],
     "json_key": "(183, 0, 0)",
     "map_color": [183, 0, 0],
     "unit_queue": [],
@@ -4820,13 +4791,7 @@
     "orders": [],
     "buildings": ["Basic Factory"],
     "resources": {},
-    "cores": [
-      "League of Eight Provinces",
-      "Scary Russian Empire",
-      "Reno",
-      "Afrika Korps",
-      "Mega City One"
-    ],
+    "cores": ["League of Eight Provinces", "Scary Russian Empire", "Reno", "Afrika Korps", "Mega City One"],
     "json_key": "(26, 1, 0)",
     "map_color": [26, 1, 0],
     "unit_queue": [],
@@ -5098,13 +5063,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [
-      "League of Eight Provinces",
-      "Scary Russian Empire",
-      "Reno",
-      "Afrika Korps",
-      "Mega City One"
-    ],
+    "cores": ["League of Eight Provinces", "Scary Russian Empire", "Reno", "Afrika Korps", "Mega City One"],
     "json_key": "(42, 1, 0)",
     "map_color": [42, 1, 0],
     "unit_queue": [],

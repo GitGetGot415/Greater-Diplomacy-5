@@ -1,6 +1,6 @@
 {
   "version": "v52",
-  "generated_at": "2026-11-30T21:31:10.643902",
+  "generated_at": "2026-11-30T22:14:27.626587",
   "date": {
     "day": 15,
     "month": 0,
@@ -4335,6 +4335,5 @@
         }
       ]
     }
-  },
-  "conversation_colors": {}
+  }
 }
