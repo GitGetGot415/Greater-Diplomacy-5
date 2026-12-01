@@ -225,6 +225,22 @@ def get_historical_owner(province, faction_name, nation_data):
     return recorded or next(iter(province.get("cores") or ()), None)
 
 
+def resolve_integrated_puppet_owner(province, new_owner, nation_data):
+    """Route an integrated subject's non-starting conquest to its overlord."""
+    visited = set()
+    while new_owner in nation_data and new_owner not in visited:
+        visited.add(new_owner)
+        nation = nation_data[new_owner]
+        if (nation.get("puppet_type") == c.PUPPET_TYPE_INTEGRATED
+                and province["id"] not in nation.get("spawned_territories", ())):
+            master = nation.get("master")
+            if master and master in nation_data:
+                new_owner = master
+                continue
+        break
+    return new_owner
+
+
 def get_faction_core_transfer_target(capturer, province, nation_data):
     """
     Determines if a captured territory should be transferred to a faction member
@@ -234,23 +250,30 @@ def get_faction_core_transfer_target(capturer, province, nation_data):
     if capturer in c.UNPLAYABLE_NATIONS:
         return capturer
 
+    # Integrated puppets pass non-starting conquests to their master before faction transfer runs.
+    capturer = resolve_integrated_puppet_owner(province, capturer, nation_data)
+
     faction_name = get_country_faction(capturer, nation_data)
     if not faction_name:
         return capturer
 
     faction_members = get_faction_members(faction_name, nation_data)
-    recorded = faction_records.recorded_pre_war_owner(nation_data, province["id"])
-    if recorded:
-        return recorded if recorded in faction_members else capturer
+    pre_war = faction_records.pre_war_map(nation_data, faction_name)
+    if isinstance(pre_war, dict):
+        recorded = pre_war.get(str(province["id"])) or pre_war.get(province["id"])
+        if recorded:
+            return recorded if recorded in faction_members else capturer
 
     tile_cores = province.get("cores", [])
+    if capturer in tile_cores:
+        return capturer
     if tile_cores and tile_cores[0] in faction_members:
         return tile_cores[0]
     faction_cores_on_tile = [m for m in faction_members if m in tile_cores]
 
     if len(faction_cores_on_tile) == 1:
         return faction_cores_on_tile[0]
-    
+
     return capturer
 
 

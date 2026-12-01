@@ -65,12 +65,7 @@ def conquest_owner(context, province, new_owner):
     nations = world_for(context).nation_data
     if session_for(context).is_editor or new_owner not in nations:
         return new_owner
-    nation = nations[new_owner]
-    if nation.get("puppet_type") == c.PUPPET_TYPE_INTEGRATED and province["id"] not in nation.get("spawned_territories", ()):
-        master = nation.get("master")
-        if master and master in nations:
-            return master
-    return new_owner
+    return queries.resolve_integrated_puppet_owner(province, new_owner, nations)
 
 
 def conquer_province(context, province, new_owner, *, refresh_visuals=True, check_landless=True,

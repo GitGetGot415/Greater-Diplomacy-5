@@ -18,10 +18,10 @@ import unittest
 import data.constants as c
 from data import queries
 from data.map import load_map
-from map_logic.diplomacy import faction_actions, faction_records, puppet_actions, treaty_effects
+from map_logic.diplomacy import faction_actions, faction_records, puppet_actions, treaty_effects, war_actions
 from map_logic.territory import ownership as own
-from map_logic.system32 import movement_processor
-from tests.stub_map_screen import MapDouble, fill_state_defaults
+from map_logic.system32 import combat_processor, movement_processor
+from tests.stub_map_screen import MapDouble, StubMapScreen, fill_state_defaults
 from data.session_state import LOCAL_PLAY, MAP_EDITOR
 
 
@@ -438,6 +438,66 @@ class RosterRepairTests(unittest.TestCase):
         self.nation_data["FACTION_WAR_MAPS"] = {}
         self.repair()
         self.assertIn("FACTION_WAR_MAPS", self.nation_data)
+
+
+class FactionCoreTransferTests(unittest.TestCase):
+    """Faction core transfer with autonomous and integrated puppets."""
+
+    def test_autonomous_puppet_in_faction_transfers_ally_core_despite_enemy_war_map(self):
+        game = StubMapScreen(["Master", "Ally", "Puppet", "Enemy", "EnemyAlly"])
+        game.set_faction("Pact", "Master", "Ally", "Puppet")
+        game.set_faction("Rivals", "Enemy", "EnemyAlly")
+        nations = game.world.nation_data
+        nations["Master"]["puppets"] = ["Puppet"]
+        nations["Puppet"].update(master="Master", puppet_type=c.PUPPET_TYPE_AUTONOMOUS)
+
+        target = game.add_province("Enemy", cores=["Enemy", "Ally"])
+        queries.save_faction_pre_war_map("Pact", game.world.map_data, nations)
+        queries.save_faction_pre_war_map("Rivals", game.world.map_data, nations)
+        war_actions.save_own_pre_war_map(game.world.map_data, nations, "Enemy")
+
+        self.assertEqual(queries.get_faction_core_transfer_target("Puppet", target, nations), "Ally")
+
+        game.set_war("Puppet", "Enemy")
+        target["_turn_start_owner"] = "Enemy"
+        target["units"] = [{"owner": "Puppet", "type": "TestUnit", "health": 100, "max_health": 100}]
+        combat_processor.check_for_post_combat_captures(game)
+        self.assertEqual(target["owner"], "Ally")
+
+    def test_autonomous_puppet_outside_faction_keeps_captured_territory(self):
+        game = StubMapScreen(["Master", "Ally", "Puppet", "Enemy"])
+        game.set_faction("Pact", "Master", "Ally")
+        nations = game.world.nation_data
+        nations["Master"]["puppets"] = ["Puppet"]
+        nations["Puppet"].update(master="Master", puppet_type=c.PUPPET_TYPE_AUTONOMOUS)
+
+        target = game.add_province("Enemy", cores=["Ally"])
+        self.assertEqual(queries.get_faction_core_transfer_target("Puppet", target, nations), "Puppet")
+
+    def test_integrated_puppet_routes_to_master_before_faction_core_transfer(self):
+        game = StubMapScreen(["Master", "Ally", "Puppet", "Enemy"])
+        game.set_faction("Pact", "Master", "Ally")
+        nations = game.world.nation_data
+        nations["Master"]["puppets"] = ["Puppet"]
+        nations["Puppet"].update(master="Master", puppet_type=c.PUPPET_TYPE_INTEGRATED, spawned_territories=[])
+
+        master_and_ally = game.add_province("Enemy", cores=["Ally", "Master"])
+        ally_only = game.add_province("Enemy", cores=["Ally"])
+        neither = game.add_province("Enemy", cores=["Enemy"])
+
+        self.assertEqual(queries.get_faction_core_transfer_target("Puppet", master_and_ally, nations), "Master")
+        self.assertEqual(queries.get_faction_core_transfer_target("Puppet", ally_only, nations), "Ally")
+        self.assertEqual(queries.get_faction_core_transfer_target("Puppet", neither, nations), "Master")
+
+    def test_capturer_with_core_keeps_territory_even_when_ally_core_is_first(self):
+        game = StubMapScreen(["Capturer", "Ally", "Enemy"])
+        game.set_faction("Pact", "Capturer", "Ally")
+        target = game.add_province("Enemy", cores=["Ally", "Capturer"])
+
+        self.assertEqual(
+            queries.get_faction_core_transfer_target("Capturer", target, game.world.nation_data),
+            "Capturer",
+        )
 
 
 if __name__ == "__main__":
