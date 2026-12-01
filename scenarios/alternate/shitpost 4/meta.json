@@ -1,6 +1,6 @@
 {
   "version": "v52",
-  "generated_at": "2026-11-30T01:35:52.003616",
+  "generated_at": "2026-11-30T21:06:23.376777",
   "date": {
     "day": 15,
     "month": 0,
@@ -2067,14 +2067,14 @@
               "quantity": 10000
             },
             {
-              "kind": "transfer_province",
-              "provinces": [1063],
-              "country": null
-            },
-            {
               "kind": "grant_core",
               "provinces": [1063, 1109, 1028, 1229, 1223, 1315],
               "must_control": false
+            },
+            {
+              "kind": "transfer_province",
+              "provinces": [1063],
+              "country": null
             },
             {
               "kind": "transfer_province",
@@ -3960,28 +3960,12 @@
           "effects": [
             {
               "kind": "queue_claim",
-              "provinces": [734]
-            },
-            {
-              "kind": "queue_claim",
-              "provinces": [770]
-            },
-            {
-              "kind": "queue_claim",
-              "provinces": [809]
+              "provinces": [734, 770, 809, 832, 853]
             },
             {
               "kind": "grant_core",
               "provinces": [558, 588, 652, 643, 672],
               "must_control": false
-            },
-            {
-              "kind": "queue_claim",
-              "provinces": [832]
-            },
-            {
-              "kind": "queue_claim",
-              "provinces": [853]
             }
           ]
         },
