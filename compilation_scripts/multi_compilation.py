@@ -18,6 +18,7 @@ MULTI_BUILD_PLATFORMS = ["web", "android", "windows"]
 # running this script on that operating system.
 PLATFORM_SCRIPTS = {
     "windows": "windows_compilation.py",
+    "windows7": "windows7_compilation.py",
     "linux": "linux_compilation.py",
     "web": "html_compilation.py",
     "android": "android_compilation.py",

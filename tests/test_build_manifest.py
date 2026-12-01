@@ -71,9 +71,9 @@ class BuildManifestTests(unittest.TestCase):
         tree = ast.parse(Path(ROOT, "screens/game/map_buttons.py").read_text(encoding="utf-8"))
         needed = set(_sub_screen_opener_module_paths(tree))
         self.assertTrue(needed)
-        args = manifest.windows_arguments()
-        hidden = {args[i + 1] for i, arg in enumerate(args[:-1]) if arg == "--hidden-import"}
-        self.assertFalse(needed - hidden)
+        for args in (manifest.windows_arguments(), manifest.windows7_arguments()):
+            hidden = {args[i + 1] for i, arg in enumerate(args[:-1]) if arg == "--hidden-import"}
+            self.assertFalse(needed - hidden)
         for module in needed:
             self.assertTrue(Path(ROOT, module.replace(".", "/") + ".py").is_file())
         self.assertFalse(needed - set(manifest.MAC_INCLUDES))
@@ -83,6 +83,11 @@ class BuildManifestTests(unittest.TestCase):
         for package in ("dragoman", "cryptography", "quickjs", "py_mini_racer"):
             self.assertEqual(args[args.index(package) - 1], "--collect-all")
             self.assertIn(package, manifest.NATIVE_PACKAGES)
+        win7_args = manifest.windows7_arguments()
+        self.assertEqual(win7_args[win7_args.index("--distpath") + 1], manifest.WINDOWS7_DIST_DIR)
+        self.assertEqual(win7_args[win7_args.index("quickjs") - 1], "--collect-all")
+        excluded = {win7_args[i + 1] for i, arg in enumerate(win7_args[:-1]) if arg == "--exclude-module"}
+        self.assertEqual(excluded, set(manifest.WINDOWS7_EXCLUDED_MODULES))
         self.assertEqual(set(manifest.DESKTOP_SOURCE_FILES) - set(manifest.WEB_SOURCE_FILES), {"soloud.py"})
         self.assertIn("libdragoman.so", manifest.WEB_SOURCE_FILES)
         self.assertIn("soloud", manifest.MAC_INCLUDES)
@@ -106,8 +111,8 @@ class BuildManifestTests(unittest.TestCase):
 
     def test_build_entry_points_are_import_safe(self):
         original = os.getcwd()
-        for module in ("html_compilation", "windows_compilation", "macos_compilation", "setup",
-                       "android_tools", "android_compilation", "test_android_build", "multi_compilation"):
+        for module in ("html_compilation", "windows_compilation", "windows7_compilation", "macos_compilation",
+                       "setup", "android_tools", "android_compilation", "test_android_build", "multi_compilation"):
             with patch("subprocess.run", side_effect=AssertionError("process during import")):
                 importlib.import_module("compilation_scripts." + module)
             self.assertEqual(os.getcwd(), original)
@@ -130,7 +135,7 @@ class BuildManifestTests(unittest.TestCase):
                 (assets / relative).write_text("fixture", encoding="utf-8")
             for name in ("fallback.json", "full.json"):
                 (assets / name).write_text(json.dumps({"format": "BeepBox", "channels": []}), encoding="utf-8")
-            for platform in ("web", "windows", "macos"):
+            for platform in ("web", "windows", "windows7", "macos"):
                 with self.subTest(platform=platform), patch.object(
                         support.subprocess, "run", wraps=subprocess.run) as run:
                     inventory = {relative.as_posix() for _, relative in support.distributed_files(root, platform)}
@@ -142,8 +147,8 @@ class BuildManifestTests(unittest.TestCase):
                 self.assertIn("assets/full.json", inventory)
                 self.assertNotIn("assets/ignored.tmp", inventory)
                 self.assertNotIn("assets/fallback.json", inventory)
-                self.assertNotIn("assets/full.mp3", inventory)
-                self.assertEqual("assets/fallback.mp3" in inventory, platform == "web")
+                self.assertEqual("assets/full.mp3" in inventory, platform == "windows7")
+                self.assertEqual("assets/fallback.mp3" in inventory, platform in ("web", "windows7"))
             (root / ".gitignore").write_text("", encoding="utf-8")
             inventory = {relative.as_posix() for _, relative in support.distributed_files(root, "web")}
             self.assertIn("assets/ignored.tmp", inventory)
@@ -194,7 +199,7 @@ class BuildManifestTests(unittest.TestCase):
             image = source / "assets/image.png"
             image.parent.mkdir(parents=True)
             image.write_bytes(b"\x89PNG\r\n\x1a\nfixture")
-            for platform in ("web", "windows", "macos"):
+            for platform in ("web", "windows", "windows7", "macos"):
                 destination = Path(temporary, platform)
                 with patch.object(support, "git_ignored_paths", return_value=set()):
                     support.stage_release(source, destination, platform)
@@ -229,10 +234,12 @@ class BuildManifestTests(unittest.TestCase):
         with patch("beepbox_audio.has_beepbox_replacement", return_value=True):
             with patch.object(support, "is_git_ignored", side_effect=lambda p: str(p).endswith(".json")):
                 self.assertTrue(support.include_asset(audio, "web"))
+                self.assertTrue(support.include_asset(audio, "windows7"))
                 self.assertFalse(support.include_asset(audio, "windows"))
                 self.assertFalse(support.include_asset(audio, "macos"))
             with patch.object(support, "is_git_ignored", return_value=False):
                 self.assertFalse(support.include_asset(audio, "web"))
+                self.assertTrue(support.include_asset(audio, "windows7"))
 
     def test_cleanup_paths_are_contained(self):
         with self.assertRaises(ValueError):
@@ -330,6 +337,63 @@ class BuildManifestTests(unittest.TestCase):
                 self.assertFalse((work / "obsolete.dat").exists())
                 self.assertEqual(len(list(output.glob("*.zip"))), 1)
                 self.assertTrue((output / "package/README.txt").is_file())
+            finally:
+                os.chdir(original_directory)
+
+    def test_windows7_build_validates_python_and_preserves_other_platform_outputs(self):
+        from compilation_scripts import multi_compilation, windows7_compilation
+
+        self.assertEqual(multi_compilation.PLATFORM_SCRIPTS["windows7"], "windows7_compilation.py")
+        original_directory = os.getcwd()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            output = root / "packages/windows7"
+            output.mkdir(parents=True)
+            (output / "obsolete.dat").write_bytes(b"old Windows 7 output")
+            windows_keep = root / "packages/windows/main.exe"
+            windows_keep.parent.mkdir(parents=True)
+            windows_keep.write_bytes(b"keep Windows output")
+            source = root / "runtime.py"
+            source.write_text("# fixture\n", encoding="utf-8")
+            fake_python = root / "win7_python.exe"
+            fake_python.write_bytes(b"fixture")
+
+            def compile_fixture(command):
+                self.assertEqual(command[0], str(fake_python))
+                destination = root / command[command.index("--distpath") + 1]
+                destination.mkdir(parents=True, exist_ok=True)
+                (destination / "main.exe").write_bytes(b"compiled Windows 7 executable")
+                return subprocess.CompletedProcess(command, 0)
+
+            try:
+                with patch.object(windows7_compilation.sys, "platform", "win32"), \
+                        patch.object(windows7_compilation, "_python_runtime_info", return_value=((3, 13), str(root))), \
+                        patch.object(windows7_compilation, "find_python_dll", return_value="python313.dll"), \
+                        patch.object(windows7_compilation, "windows8_python_dll_imports",
+                                     return_value=["api-ms-win-core-path-l1-1-0.dll"]):
+                    with self.assertRaises(SystemExit) as exited:
+                        windows7_compilation.main(["--python", str(fake_python)])
+                    self.assertEqual(exited.exception.code, 1)
+
+                with patch.object(windows7_compilation.sys, "platform", "win32"), \
+                        patch.object(windows7_compilation, "REPO_ROOT", str(root)), \
+                        patch.object(manifest, "WINDOWS7_DIST_DIR", "packages/windows7"), \
+                        patch.object(windows7_compilation, "_python_runtime_info", return_value=((3, 13), str(root))), \
+                        patch.object(windows7_compilation, "find_python_dll", return_value="python313.dll"), \
+                        patch.object(windows7_compilation, "windows8_python_dll_imports",
+                                     return_value=["api-ms-win-core-path-l1-1-0.dll"]), \
+                        patch.object(windows7_compilation.subprocess, "run", side_effect=compile_fixture), \
+                        patch.object(windows7_compilation, "distributed_files", return_value=[
+                            (source, Path("runtime.py"))]), \
+                        patch.object(windows7_compilation, "reset_runtime_files"):
+                    windows7_compilation.main(["--python", str(fake_python), "--allow-host-python"])
+                self.assertEqual(windows_keep.read_bytes(), b"keep Windows output")
+                self.assertFalse((output / "obsolete.dat").exists())
+                self.assertEqual((output / "main.exe").read_bytes(), b"compiled Windows 7 executable")
+                archives = list(output.glob("GD5 WINDOWS 7 *.zip"))
+                self.assertEqual(len(archives), 1)
+                with zipfile.ZipFile(archives[0]) as archive:
+                    self.assertEqual(set(archive.namelist()), {"main.exe", "runtime.py"})
             finally:
                 os.chdir(original_directory)
 

@@ -45,6 +45,8 @@ def include_asset(path, platform, *, ignore_check=None):
     if ignore_check(path):
         return False
     if has_beepbox_replacement(str(path)):
+        if platform == "windows7":
+            return True
         # Web cannot use a replacement JSON which its own filter excludes.
         return platform == "web" and ignore_check(Path(path).with_suffix(".json"))
     return True
@@ -69,7 +71,7 @@ def include_file(path, relative, platform, *, ignore_check=None):
     if root == "data":
         # Windows and Linux both ship a PyInstaller one-file executable with
         # loose sources beside it, so both carry the same data inventory.
-        return path.suffix in (".py", ".json") if platform in ("windows", "linux") else (
+        return path.suffix in (".py", ".json") if platform in ("windows", "windows7", "linux") else (
             path.suffix == ".py" or relative.as_posix().startswith("data/json/"))
     if root in manifest.SOURCE_PACKAGES:
         return path.suffix == ".py"
@@ -78,7 +80,7 @@ def include_file(path, relative, platform, *, ignore_check=None):
 
 def distributed_files(root, platform):
     """Yield source and relative paths. Do not read local save directories."""
-    if platform not in ("windows", "linux", "macos", "web"):
+    if platform not in ("windows", "windows7", "linux", "macos", "web"):
         raise ValueError(f"Unknown build platform: {platform}")
     root = Path(root).resolve()
     sources = manifest.WEB_SOURCE_FILES if platform == "web" else manifest.DESKTOP_SOURCE_FILES
@@ -229,7 +231,7 @@ def stage_distributed_files(repo_root, dist_dir, platform_name, *,
 
 def run_pyinstaller_build(*, repo_root, dist_relative, platform_name, label,
                           pyinstaller_args, archive_base, archive_format, archive_ext,
-                          executable_mode=None, run_cmd=subprocess.run,
+                          executable_mode=None, python_executable=None, run_cmd=subprocess.run,
                           files_fn=distributed_files, reset_fn=reset_runtime_files):
     """Clean dist output, run PyInstaller, stage files, and write the release archive."""
     os.chdir(repo_root)
@@ -237,7 +239,7 @@ def run_pyinstaller_build(*, repo_root, dist_relative, platform_name, label,
     if os.path.exists(dist_dir):
         print(f"Cleaning {label} output folder: {dist_dir}...")
         shutil.rmtree(dist_dir)
-    result = run_cmd([sys.executable, "-m", "PyInstaller"] + pyinstaller_args)
+    result = run_cmd([python_executable or sys.executable, "-m", "PyInstaller"] + pyinstaller_args)
     if result.returncode != 0:
         print("PyInstaller failed.")
         sys.exit(result.returncode)

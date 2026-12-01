@@ -7,6 +7,7 @@ from data.io.game_files import DESKTOP_SOURCE_FILES, EXPORTS_DIR, NATIVE_BINARIE
 from data.io.starting_defaults import PREFERENCE_FILES, STARTING_DEFAULTS_PATH, read_starting_defaults
 
 WINDOWS_DIST_DIR = "dist/windows"
+WINDOWS7_DIST_DIR = "dist/windows7"
 LINUX_DIST_DIR = "dist/linux"
 MACOS_DIST_DIR = "dist/macos"
 MACOS_BUILD_DIR = "build/macos"
@@ -124,12 +125,17 @@ RUNTIME_PACKAGES = (
     "data.multiplayer.tournament", "data.multiplayer.realtime",
 )
 NATIVE_PACKAGES = ("dragoman", "cryptography", "quickjs", "py_mini_racer")
+WINDOWS7_NATIVE_PACKAGES = ("quickjs",)
+WINDOWS7_EXCLUDED_MODULES = (
+    "dragoman", "cryptography", "py_mini_racer",
+    "google.genai", "pydantic", "pydantic_core",
+)
 MAC_INCLUDES = tuple(dict.fromkeys(("soloud", "pygame", "tkinter") + HIDDEN_IMPORTS))
 RUNTIME_JSON_DEFAULTS = {name: value for name, value in read_starting_defaults().items()
                         if name in PREFERENCE_FILES}
 
 
-def frozen_arguments(dist_dir, binary_separator):
+def frozen_arguments(dist_dir, binary_separator, *, native_packages=NATIVE_PACKAGES, excluded_modules=()):
     """Return explicit PyInstaller arguments, preserving native dependencies.
 
     PyInstaller separates an --add-binary source from its destination with the
@@ -138,8 +144,10 @@ def frozen_arguments(dist_dir, binary_separator):
     system that caller builds on, because neither PyInstaller build cross-compiles.
     """
     args = ["--clean", "--onefile", "--distpath", dist_dir]
-    for package in NATIVE_PACKAGES:
+    for package in native_packages:
         args.extend(("--collect-all", package))
+    for module in excluded_modules:
+        args.extend(("--exclude-module", module))
     for module in HIDDEN_IMPORTS:
         args.extend(("--hidden-import", module))
     for binary in NATIVE_BINARIES:
@@ -150,6 +158,16 @@ def frozen_arguments(dist_dir, binary_separator):
 def windows_arguments():
     """Return the PyInstaller arguments for the Windows build, which runs on Windows."""
     return frozen_arguments(WINDOWS_DIST_DIR, ";")
+
+
+def windows7_arguments():
+    """Return PyInstaller arguments for Windows 7, omitting Windows 8+ packages."""
+    return frozen_arguments(
+        WINDOWS7_DIST_DIR,
+        ";",
+        native_packages=WINDOWS7_NATIVE_PACKAGES,
+        excluded_modules=WINDOWS7_EXCLUDED_MODULES,
+    )
 
 
 def linux_arguments():
