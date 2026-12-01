@@ -130,12 +130,20 @@ WINDOWS7_EXCLUDED_MODULES = (
     "dragoman", "cryptography", "py_mini_racer",
     "google.genai", "pydantic", "pydantic_core",
 )
+WINDOWS7_EXCLUDED_DISTRIBUTIONS = frozenset({
+    "cryptography", "google-genai", "open-dragoman", "mini-racer",
+})
+WINDOWS7_PATH_SHIM_URL = "https://github.com/nalexandru/api-ms-win-core-path-HACK/releases/download/0.3.1/api-ms-win-core-path-blender-0.3.1.zip"
+WINDOWS7_PATH_SHIM_ZIP_SHA256 = "2cff5e3dc3b0a5e9241c1091230959cded50e3d2ff543308b68c6fba653a3bb6"
+WINDOWS7_PATH_SHIM_ENTRY = "api-ms-win-core-path-blender/x64/api-ms-win-core-path-l1-1-0.dll"
+WINDOWS7_PATH_SHIM_DLL_SHA256 = "a1f02f8f2b90f89d0bfae554d2ebd61d07c7454eabbc53236738143180e030ce"
 MAC_INCLUDES = tuple(dict.fromkeys(("soloud", "pygame", "tkinter") + HIDDEN_IMPORTS))
 RUNTIME_JSON_DEFAULTS = {name: value for name, value in read_starting_defaults().items()
                         if name in PREFERENCE_FILES}
 
 
-def frozen_arguments(dist_dir, binary_separator, *, native_packages=NATIVE_PACKAGES, excluded_modules=()):
+def frozen_arguments(dist_dir, binary_separator, *, native_packages=NATIVE_PACKAGES,
+                     excluded_modules=(), extra_binaries=()):
     """Return explicit PyInstaller arguments, preserving native dependencies.
 
     PyInstaller separates an --add-binary source from its destination with the
@@ -150,7 +158,7 @@ def frozen_arguments(dist_dir, binary_separator, *, native_packages=NATIVE_PACKA
         args.extend(("--exclude-module", module))
     for module in HIDDEN_IMPORTS:
         args.extend(("--hidden-import", module))
-    for binary in NATIVE_BINARIES:
+    for binary in NATIVE_BINARIES + tuple(extra_binaries):
         args.extend(("--add-binary", binary + binary_separator + "."))
     return args + ["main.py"]
 
@@ -160,13 +168,14 @@ def windows_arguments():
     return frozen_arguments(WINDOWS_DIST_DIR, ";")
 
 
-def windows7_arguments():
+def windows7_arguments(extra_binaries=()):
     """Return PyInstaller arguments for Windows 7, omitting Windows 8+ packages."""
     return frozen_arguments(
         WINDOWS7_DIST_DIR,
         ";",
         native_packages=WINDOWS7_NATIVE_PACKAGES,
         excluded_modules=WINDOWS7_EXCLUDED_MODULES,
+        extra_binaries=extra_binaries,
     )
 
 

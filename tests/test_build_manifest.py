@@ -344,6 +344,13 @@ class BuildManifestTests(unittest.TestCase):
         from compilation_scripts import multi_compilation, windows7_compilation
 
         self.assertEqual(multi_compilation.PLATFORM_SCRIPTS["windows7"], "windows7_compilation.py")
+        specs = windows7_compilation.filtered_win7_requirements(os.path.join(ROOT, "requirements.txt"))
+        self.assertIn("pyinstaller", specs)
+        self.assertTrue(any(spec.startswith("pygame-ce") for spec in specs))
+        self.assertTrue(any(spec.startswith("quickjs-ng") for spec in specs))
+        for excluded in ("cryptography", "google-genai", "open-dragoman", "mini-racer"):
+            self.assertFalse(any(spec.lower().startswith(excluded) for spec in specs))
+
         original_directory = os.getcwd()
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
@@ -357,6 +364,29 @@ class BuildManifestTests(unittest.TestCase):
             source.write_text("# fixture\n", encoding="utf-8")
             fake_python = root / "win7_python.exe"
             fake_python.write_bytes(b"fixture")
+            cache_root = root / "localappdata"
+            req_file = root / "requirements.txt"
+            req_file.write_text("pygame-ce==2.5.7\nmini-racer==0.14.1\n", encoding="utf-8")
+
+            venv_calls = []
+
+            def fake_env_run(command, **kwargs):
+                venv_calls.append(command)
+                if command[1:3] == ["-m", "venv"]:
+                    venv_python = Path(command[3]) / "Scripts/python.exe"
+                    venv_python.parent.mkdir(parents=True, exist_ok=True)
+                    venv_python.write_bytes(b"venv python")
+                return subprocess.CompletedProcess(command, 0)
+
+            with patch.dict(os.environ, {"LOCALAPPDATA": str(cache_root)}), \
+                    patch.object(windows7_compilation.subprocess, "run", side_effect=fake_env_run):
+                venv_python = windows7_compilation._ensure_build_venv(str(fake_python), (3, 11), str(root), str(root))
+                windows7_compilation._ensure_dependencies(venv_python, str(req_file))
+                windows7_compilation._ensure_dependencies(venv_python, str(req_file))
+            self.assertEqual(len(venv_calls), 2)
+            self.assertEqual(venv_calls[0][1:3], ["-m", "venv"])
+            self.assertEqual(venv_calls[1][1:4], ["-m", "pip", "install"])
+            self.assertEqual(venv_calls[1][4:], ["pygame-ce==2.5.7", "pyinstaller"])
 
             def compile_fixture(command):
                 self.assertEqual(command[0], str(fake_python))
@@ -365,28 +395,35 @@ class BuildManifestTests(unittest.TestCase):
                 (destination / "main.exe").write_bytes(b"compiled Windows 7 executable")
                 return subprocess.CompletedProcess(command, 0)
 
+            shim_file = root / "api-ms-win-core-path-l1-1-0.dll"
+            shim_file.write_bytes(b"shim")
+
             try:
                 with patch.object(windows7_compilation.sys, "platform", "win32"), \
-                        patch.object(windows7_compilation, "_python_runtime_info", return_value=((3, 13), str(root))), \
+                        patch.object(windows7_compilation, "_python_runtime_info",
+                                     return_value=((3, 13), str(root), str(root))), \
                         patch.object(windows7_compilation, "find_python_dll", return_value="python313.dll"), \
                         patch.object(windows7_compilation, "windows8_python_dll_imports",
-                                     return_value=["api-ms-win-core-path-l1-1-0.dll"]):
+                                     return_value=["KERNEL32.dll!CopyFile2"]):
                     with self.assertRaises(SystemExit) as exited:
-                        windows7_compilation.main(["--python", str(fake_python)])
+                        windows7_compilation.main(["--python", str(fake_python), "--skip-install"])
                     self.assertEqual(exited.exception.code, 1)
 
                 with patch.object(windows7_compilation.sys, "platform", "win32"), \
                         patch.object(windows7_compilation, "REPO_ROOT", str(root)), \
                         patch.object(manifest, "WINDOWS7_DIST_DIR", "packages/windows7"), \
-                        patch.object(windows7_compilation, "_python_runtime_info", return_value=((3, 13), str(root))), \
-                        patch.object(windows7_compilation, "find_python_dll", return_value="python313.dll"), \
+                        patch.object(windows7_compilation, "_python_runtime_info",
+                                     return_value=((3, 11), str(root), str(root))), \
+                        patch.object(windows7_compilation, "find_python_dll", return_value="python311.dll"), \
                         patch.object(windows7_compilation, "windows8_python_dll_imports",
-                                     return_value=["api-ms-win-core-path-l1-1-0.dll"]), \
-                        patch.object(windows7_compilation.subprocess, "run", side_effect=compile_fixture), \
+                                     return_value=["api-ms-win-core-path-l1-1-0.dll",
+                                                   "api-ms-win-core-path-l1-1-0.dll!PathCchCombineEx"]), \
+                        patch.object(windows7_compilation.subprocess, "run", side_effect=compile_fixture) as run_mock, \
                         patch.object(windows7_compilation, "distributed_files", return_value=[
                             (source, Path("runtime.py"))]), \
                         patch.object(windows7_compilation, "reset_runtime_files"):
-                    windows7_compilation.main(["--python", str(fake_python), "--allow-host-python"])
+                    windows7_compilation.main(["--python", str(fake_python), "--path-shim", str(shim_file), "--skip-install"])
+                self.assertIn(f"{shim_file};.", run_mock.call_args.args[0])
                 self.assertEqual(windows_keep.read_bytes(), b"keep Windows output")
                 self.assertFalse((output / "obsolete.dat").exists())
                 self.assertEqual((output / "main.exe").read_bytes(), b"compiled Windows 7 executable")
