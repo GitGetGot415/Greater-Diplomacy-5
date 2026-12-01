@@ -499,6 +499,26 @@ class FactionCoreTransferTests(unittest.TestCase):
             "Capturer",
         )
 
+    def test_single_ally_core_after_enemy_core_transfers_to_ally(self):
+        game = StubMapScreen(["Capturer", "Ally", "Enemy"])
+        game.set_faction("Pact", "Capturer", "Ally")
+        target = game.add_province("Enemy", cores=["Enemy", "Ally"])
+
+        self.assertEqual(
+            queries.get_faction_core_transfer_target("Capturer", target, game.world.nation_data),
+            "Ally",
+        )
+
+    def test_two_other_faction_cores_leave_territory_with_capturer(self):
+        game = StubMapScreen(["AllyA", "AllyB", "Capturer", "Enemy"])
+        game.set_faction("Pact", "AllyA", "AllyB", "Capturer")
+        first_ally_core = game.add_province("Enemy", cores=["AllyA", "AllyB"])
+        later_ally_cores = game.add_province("Enemy", cores=["Enemy", "AllyA", "AllyB"])
+
+        nations = game.world.nation_data
+        self.assertEqual(queries.get_faction_core_transfer_target("Capturer", first_ally_core, nations), "Capturer")
+        self.assertEqual(queries.get_faction_core_transfer_target("Capturer", later_ally_cores, nations), "Capturer")
+
 
 if __name__ == "__main__":
     unittest.main()

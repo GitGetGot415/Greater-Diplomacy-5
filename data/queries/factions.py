@@ -267,8 +267,6 @@ def get_faction_core_transfer_target(capturer, province, nation_data):
     tile_cores = province.get("cores", [])
     if capturer in tile_cores:
         return capturer
-    if tile_cores and tile_cores[0] in faction_members:
-        return tile_cores[0]
     faction_cores_on_tile = [m for m in faction_members if m in tile_cores]
 
     if len(faction_cores_on_tile) == 1:
