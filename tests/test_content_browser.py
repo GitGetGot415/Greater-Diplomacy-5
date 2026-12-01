@@ -777,3 +777,52 @@ class ContentBrowserTests(unittest.TestCase):
         (path / "map_data.json").unlink()
         (path / "meta.json").unlink()
         self.assertTrue(queries.read_saved_content_summary(str(path))["error"])
+
+    def test_web_image_loading_uses_file_paths_instead_of_streams(self):
+        from data import queries
+        from data.queries import images
+        from screens.setup.country_select import Country_Select_Screen
+
+        flag_surface = pygame.Surface(self.constants.FLAG_SIZE, pygame.SRCALPHA)
+        flag_surface.fill((20, 80, 180, 255))
+        flag_b64 = queries.encode_surf_to_b64(flag_surface)
+        real_load = pygame.image.load
+        loaded_paths = []
+
+        def path_only_load(source, *args, **kwargs):
+            if not isinstance(source, (str, os.PathLike)):
+                raise RuntimeError("can't access resource on platform")
+            loaded_paths.append(os.fspath(source))
+            return real_load(source, *args, **kwargs)
+
+        images.clear_image_cache()
+        self.addCleanup(images.clear_image_cache)
+        entry = {"country": "Scenario country", "rank": "minor", "description": "A recommended start"}
+        nation_data = {entry["country"]: {"is_playable": True, "flag_data": flag_b64}}
+        directory = self.bundle("Preview Map", "SCENARIOS_CUSTOM_DIR")
+        shutil.copyfile(self.constants.DEFAULT_FLAG_PATH, directory / "terrain.png")
+
+        with mock.patch.object(images, "IS_WEB", True), \
+                mock.patch("pygame.image.load", side_effect=path_only_load):
+            with tempfile.TemporaryDirectory() as temp_dir, \
+                    mock.patch.object(images.tempfile, "gettempdir", return_value=temp_dir):
+                selector = Country_Select_Screen()
+                selector.show(nation_data, [entry])
+                decoded = selector.images[entry["country"]]["flag"]
+                self.assertEqual(pygame.image.tobytes(decoded, "RGBA"), pygame.image.tobytes(flag_surface, "RGBA"))
+                self.assertTrue(any(path.startswith(temp_dir) and path.endswith(".png") for path in loaded_paths))
+                self.assertEqual(os.listdir(temp_dir), [])
+
+            loaded_paths.clear()
+            browser = self.new_game_screen()
+            browser.set_sub_state("MAP_EDITOR")
+            self.click(browser, button_named(browser, "Preview Map"))
+            self.assertIsNotNone(browser.detail_preview)
+            self.assertEqual(loaded_paths, [str(directory / "terrain.png")])
+
+            with tempfile.TemporaryDirectory() as temp_dir, \
+                    mock.patch.object(images.tempfile, "gettempdir", return_value=temp_dir), \
+                    mock.patch("pygame.image.load", side_effect=pygame.error("unreadable")):
+                with self.assertRaises(pygame.error):
+                    images.load_png_b64(flag_b64)
+                self.assertEqual(os.listdir(temp_dir), [])

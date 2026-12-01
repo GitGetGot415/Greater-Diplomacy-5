@@ -311,12 +311,13 @@ class ContentBrowserScreen(ScrollPanes, RefreshingMenuListScreen, FolderListStat
             preview = None
             try:
                 with open(path, "rb") as source:
-                    if source.read(8) == b"\x89PNG\r\n\x1a\n":
-                        source.seek(0)
-                        image = pygame.image.load(source, "terrain.png")
-                        scale = min(bounds[0] / image.get_width(), bounds[1] / image.get_height(), 1)
-                        size = (max(1, int(image.get_width() * scale)), max(1, int(image.get_height() * scale)))
-                        preview = pygame.transform.scale(image, size)
+                    is_png = source.read(8) == b"\x89PNG\r\n\x1a\n"
+                if is_png:
+                    # Pass the path string instead of an open stream; the web wheel rejects stream loads.
+                    image = pygame.image.load(path)
+                    scale = min(bounds[0] / image.get_width(), bounds[1] / image.get_height(), 1)
+                    size = (max(1, int(image.get_width() * scale)), max(1, int(image.get_height() * scale)))
+                    preview = pygame.transform.scale(image, size)
             except (OSError, pygame.error):
                 pass
             self.preview_cache[key] = preview

@@ -5,11 +5,13 @@ import binascii
 import io
 import os
 import struct
+import tempfile
 import zlib
 
 import pygame
 
 import data.constants as c
+from data.platform import IS_WEB
 
 
 #: Every PNG file starts with these bytes. Saved flags and portraits are
@@ -138,6 +140,16 @@ def load_png_b64(text):
     png = base64.b64decode(text, validate=True)
     if not png.startswith(PNG_SIGNATURE):
         raise ValueError("Saved image text is not a PNG image.")
+    if IS_WEB:
+        # The Emscripten/WASM wheel rejects BytesIO streams with RuntimeError, while file paths in MEMFS load cleanly.
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as target:
+            target.write(png)
+            temp_path = target.name
+        try:
+            return pygame.image.load(temp_path)
+        finally:
+            if os.path.exists(temp_path):
+                os.unlink(temp_path)
     return pygame.image.load(io.BytesIO(png), "image.png")
 
 
