@@ -1,6 +1,6 @@
 {
   "version": "v52",
-  "generated_at": "2026-11-30T21:27:47.680870",
+  "generated_at": "2026-11-30T21:31:10.643902",
   "date": {
     "day": 15,
     "month": 0,
@@ -3769,7 +3769,7 @@
             {
               "kind": "grant_resources",
               "resource": "materials",
-              "quantity": 20000
+              "quantity": 50000
             }
           ]
         },
@@ -3807,7 +3807,7 @@
               "turns": 18
             }
           ],
-          "description": "yeah"
+          "description": "yeah its a cool factory"
         },
         "ca2939663bd64c4997c5caeb5a4824d4": {
           "name": "more materials",
@@ -3820,7 +3820,39 @@
             {
               "kind": "grant_resources",
               "resource": "materials",
-              "quantity": 20000
+              "quantity": 50000
+            }
+          ]
+        },
+        "a2d41fba127e48eba6dc3ea68abf34a2": {
+          "name": "another few",
+          "turns": 1,
+          "position": [1, 3],
+          "description": "more factories for this lovely ship",
+          "prerequisites": ["b85f8b4f8e294ceab0aaf09d50e82bd4"],
+          "prerequisite_mode": "all",
+          "effects": [
+            {
+              "kind": "queue_building",
+              "provinces": [296],
+              "building": "Basic Factory"
+            },
+            {
+              "kind": "queue_building",
+              "provinces": [320],
+              "building": "Basic Factory"
+            },
+            {
+              "kind": "advance_building",
+              "provinces": [320],
+              "building": "Basic Factory",
+              "turns": 18
+            },
+            {
+              "kind": "advance_building",
+              "provinces": [296],
+              "building": "Basic Factory",
+              "turns": 16
             }
           ]
         }
