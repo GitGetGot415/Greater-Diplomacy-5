@@ -39,11 +39,11 @@ def dump_compact_text(obj):
 def dump_save_text(obj):
     """Serialize save and map JSON readably without one line per value.
 
-    Nested values are indented by SAVE_INDENT spaces. A list or object stays on
-    one line when that line, with its indentation and key, fits within
-    SAVE_LINE_WIDTH. json.loads reads the same value as from json.dumps(obj).
+    Nested dicts and non-flat lists are indented by SAVE_INDENT spaces. Flat
+    primitive lists stay on one line. json.loads reads the same value as from
+    json.dumps(obj).
     """
-    return _save_text(obj, 0, 0)
+    return _save_text(obj, 0)
 
 
 # json.dumps builds a new encoder for each call with non-default separators.
@@ -59,26 +59,18 @@ def _save_key(key):
     raise TypeError(f"keys must be str, int, float, bool or None, not {type(key).__name__}")
 
 
-def _save_text(value, depth, prefix_length):
-    """Format one value. prefix_length counts the key text before it on its line."""
+def _save_text(value, depth):
+    """Format one value, keeping flat primitive lists on one line."""
     if not isinstance(value, (dict, list, tuple)) or not value:
         return json.dumps(value)
-    available = c.SAVE_LINE_WIDTH - c.SAVE_INDENT * depth - prefix_length
-    # Each entry needs at least three characters on one line. Larger
-    # containers cannot fit, so do not serialize them only to discard the text.
-    if 3 * len(value) <= available:
-        line = _LINE_ENCODER.encode(value)
-        if len(line) <= available:
-            return line
+    if isinstance(value, (list, tuple)) and all(not isinstance(item, (dict, list, tuple)) for item in value):
+        return _LINE_ENCODER.encode(value)
     if isinstance(value, dict):
         opening, closing = "{", "}"
-        items = []
-        for key, item in value.items():
-            key_text = _save_key(key) + ": "
-            items.append(key_text + _save_text(item, depth + 1, len(key_text)))
+        items = [_save_key(key) + ": " + _save_text(item, depth + 1) for key, item in value.items()]
     else:
         opening, closing = "[", "]"
-        items = [_save_text(item, depth + 1, 0) for item in value]
+        items = [_save_text(item, depth + 1) for item in value]
     indent = " " * (c.SAVE_INDENT * depth)
     separator = ",\n" + indent + " " * c.SAVE_INDENT
     return opening + separator[1:] + separator.join(items) + "\n" + indent + closing

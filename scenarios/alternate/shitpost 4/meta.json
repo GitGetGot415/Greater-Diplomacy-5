@@ -1,7 +1,12 @@
 {
   "version": "v52",
   "generated_at": "2026-11-30T01:35:52.003616",
-  "date": {"day": 15, "month": 0, "year": 1936, "total_turns": 0},
+  "date": {
+    "day": 15,
+    "month": 0,
+    "year": 1936,
+    "total_turns": 0
+  },
   "loop_map": true,
   "player_country": "Editor",
   "active_players": [],
@@ -43,7 +48,11 @@
         "rank": "major",
         "description": "Friendship and Tolerance is what the German Reich is all about! Worry not about their name and it's connotations with a certain ideology, worry not about their puppet names, and worry not about their faction members! (WARNING - YOU WILL BE GAMERUINED BY BURGUNDY - SEE THEIR FOCUS TREE FOR MORE INFO)"
       },
-      {"country": "Islamic Republic of Japan", "rank": "major", "description": "Mashallah uohhhhh"},
+      {
+        "country": "Islamic Republic of Japan",
+        "rank": "major",
+        "description": "Mashallah uohhhhh"
+      },
       {
         "country": "Holy Britannian Empire",
         "rank": "major",
@@ -54,8 +63,16 @@
         "rank": "major",
         "description": "yes. the ship. the SHIP is a MAJOR"
       },
-      {"country": "Ohio", "rank": "minor", "description": "only in ohio"},
-      {"country": "49ers", "rank": "minor", "description": "niners"},
+      {
+        "country": "Ohio",
+        "rank": "minor",
+        "description": "only in ohio"
+      },
+      {
+        "country": "49ers",
+        "rank": "minor",
+        "description": "niners"
+      },
       {
         "country": "Proto-Finnish Holy Roman Khaganate",
         "rank": "major",
@@ -66,7 +83,11 @@
         "rank": "minor",
         "description": "AWAY DOWN SOUTH IN THE LAND OF TRAITORS RATTLESNAKES AND ALLIGATORS RIDE AWAY (RIDE AWAY) COME AWAY (COME AWAY) RIDE AWAY (RIDE AWAY) COME AWAY (COME AWAY) WHERE COTTON'S KING AND MEN ARE CHATTELS UNION BOYS WILL WIN THE BATTLES RIDE AWAY (RIDE AWAY) COME AWAY (COME AWAY) RIDE AWAY (RIDE AWAY) COME AWAY (COME AWAY)"
       },
-      {"country": "Burkina Faso", "rank": "minor", "description": "burkina faso"},
+      {
+        "country": "Burkina Faso",
+        "rank": "minor",
+        "description": "burkina faso"
+      },
       {
         "country": "Hokkaido",
         "rank": "minor",
@@ -89,7 +110,13 @@
     "background_image": "",
     "image_fit": "fill",
     "image_smoothing": true,
-    "music": {"album_name": "", "starting_song": "", "icon": "", "songs": [], "base_albums": []}
+    "music": {
+      "album_name": "",
+      "starting_song": "",
+      "icon": "",
+      "songs": [],
+      "base_albums": []
+    }
   },
   "script_variables": [],
   "global_rules": [],
@@ -169,383 +196,10 @@
     "jet_transport": 0
   },
   "research_years": {
-    "infantry_type": [
-      1800,
-      1805,
-      1810,
-      1815,
-      1820,
-      1825,
-      1830,
-      1835,
-      1840,
-      1845,
-      1850,
-      1855,
-      1860,
-      1865,
-      1870,
-      1875,
-      1880,
-      1885,
-      1890,
-      1894,
-      1898,
-      1902,
-      1906,
-      1910,
-      1914,
-      1918,
-      1922,
-      1925,
-      1928,
-      1931,
-      1934,
-      1937,
-      1940,
-      1943,
-      1946,
-      1949,
-      1952,
-      1955,
-      1958,
-      1961,
-      1964,
-      1967,
-      1970,
-      1973,
-      1976,
-      1979,
-      1982,
-      1985,
-      1988,
-      1991,
-      1994,
-      1997,
-      2000,
-      2003,
-      2006,
-      2009,
-      2012,
-      2015,
-      2018,
-      2021,
-      2024,
-      2027,
-      2030,
-      2032,
-      2034,
-      2036,
-      2038,
-      2040,
-      2042,
-      2044,
-      2046,
-      2048,
-      2050,
-      2052,
-      2054,
-      2056,
-      2058,
-      2060,
-      2062,
-      2064,
-      2066,
-      2068,
-      2070,
-      2072,
-      2074,
-      2076,
-      2078,
-      2080,
-      2082,
-      2084,
-      2086,
-      2088,
-      2090,
-      2092,
-      2094,
-      2096,
-      2098,
-      2100,
-      2102,
-      2104,
-      2106,
-      2108,
-      2110,
-      2112,
-      2114,
-      2116,
-      2118,
-      2120,
-      2122,
-      2124,
-      2126,
-      2128,
-      2130,
-      2132,
-      2134,
-      2136,
-      2138,
-      2140,
-      2142,
-      2144,
-      2146,
-      2148,
-      2150,
-      2152,
-      2154,
-      2156,
-      2158,
-      2160,
-      2162,
-      2164,
-      2166,
-      2168,
-      2170,
-      2172,
-      2174,
-      2176,
-      2178,
-      2180,
-      2182,
-      2184,
-      2186,
-      2188,
-      2190,
-      2192,
-      2194,
-      2196,
-      2198,
-      2200
-    ],
-    "cavalry": [
-      1800,
-      1805,
-      1810,
-      1815,
-      1820,
-      1825,
-      1830,
-      1835,
-      1840,
-      1845,
-      1850,
-      1854,
-      1858,
-      1862,
-      1866,
-      1870,
-      1874,
-      1878,
-      1882,
-      1886,
-      1890,
-      1894,
-      1898,
-      1902,
-      1906,
-      1910,
-      1914,
-      1918,
-      1922,
-      1926,
-      1930,
-      1934,
-      1938,
-      1942,
-      1946,
-      1950
-    ],
-    "militia": [
-      1800,
-      1805,
-      1810,
-      1815,
-      1820,
-      1825,
-      1830,
-      1835,
-      1840,
-      1845,
-      1850,
-      1855,
-      1860,
-      1865,
-      1870,
-      1875,
-      1880,
-      1885,
-      1890,
-      1895,
-      1900,
-      1904,
-      1908,
-      1912,
-      1916,
-      1920,
-      1924,
-      1928,
-      1932,
-      1936,
-      1940,
-      1944,
-      1948,
-      1952,
-      1956,
-      1960,
-      1964,
-      1968,
-      1972,
-      1976,
-      1980,
-      1984,
-      1988,
-      1992,
-      1996,
-      2000,
-      2004,
-      2008,
-      2012,
-      2016,
-      2020,
-      2024,
-      2028,
-      2032,
-      2036,
-      2040,
-      2044,
-      2048,
-      2052,
-      2056,
-      2060,
-      2064,
-      2068,
-      2072,
-      2076,
-      2080,
-      2084,
-      2088,
-      2092,
-      2096,
-      2100,
-      2104,
-      2108,
-      2112,
-      2116,
-      2120,
-      2124,
-      2128,
-      2132,
-      2136,
-      2140,
-      2144,
-      2148,
-      2152,
-      2156,
-      2160,
-      2164,
-      2168,
-      2172,
-      2176,
-      2180,
-      2184,
-      2188,
-      2192,
-      2196,
-      2200
-    ],
-    "artillery": [
-      1800,
-      1805,
-      1810,
-      1815,
-      1820,
-      1825,
-      1830,
-      1835,
-      1840,
-      1845,
-      1850,
-      1855,
-      1860,
-      1865,
-      1870,
-      1875,
-      1880,
-      1885,
-      1890,
-      1895,
-      1900,
-      1905,
-      1910,
-      1915,
-      1920,
-      1925,
-      1930,
-      1935,
-      1940,
-      1945,
-      1950,
-      1955,
-      1960,
-      1965,
-      1970,
-      1975,
-      1980,
-      1985,
-      1990,
-      1995,
-      2000,
-      2005,
-      2010,
-      2015,
-      2020,
-      2025,
-      2030,
-      2035,
-      2040,
-      2044,
-      2048,
-      2052,
-      2056,
-      2060,
-      2064,
-      2068,
-      2072,
-      2076,
-      2080,
-      2084,
-      2088,
-      2092,
-      2096,
-      2100,
-      2104,
-      2108,
-      2112,
-      2116,
-      2120,
-      2124,
-      2128,
-      2132,
-      2136,
-      2140,
-      2144,
-      2148,
-      2152,
-      2156,
-      2160,
-      2164,
-      2168,
-      2172,
-      2176,
-      2180,
-      2184,
-      2188,
-      2192,
-      2196,
-      2200
-    ]
+    "infantry_type": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1894, 1898, 1902, 1906, 1910, 1914, 1918, 1922, 1925, 1928, 1931, 1934, 1937, 1940, 1943, 1946, 1949, 1952, 1955, 1958, 1961, 1964, 1967, 1970, 1973, 1976, 1979, 1982, 1985, 1988, 1991, 1994, 1997, 2000, 2003, 2006, 2009, 2012, 2015, 2018, 2021, 2024, 2027, 2030, 2032, 2034, 2036, 2038, 2040, 2042, 2044, 2046, 2048, 2050, 2052, 2054, 2056, 2058, 2060, 2062, 2064, 2066, 2068, 2070, 2072, 2074, 2076, 2078, 2080, 2082, 2084, 2086, 2088, 2090, 2092, 2094, 2096, 2098, 2100, 2102, 2104, 2106, 2108, 2110, 2112, 2114, 2116, 2118, 2120, 2122, 2124, 2126, 2128, 2130, 2132, 2134, 2136, 2138, 2140, 2142, 2144, 2146, 2148, 2150, 2152, 2154, 2156, 2158, 2160, 2162, 2164, 2166, 2168, 2170, 2172, 2174, 2176, 2178, 2180, 2182, 2184, 2186, 2188, 2190, 2192, 2194, 2196, 2198, 2200],
+    "cavalry": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1854, 1858, 1862, 1866, 1870, 1874, 1878, 1882, 1886, 1890, 1894, 1898, 1902, 1906, 1910, 1914, 1918, 1922, 1926, 1930, 1934, 1938, 1942, 1946, 1950],
+    "militia": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1895, 1900, 1904, 1908, 1912, 1916, 1920, 1924, 1928, 1932, 1936, 1940, 1944, 1948, 1952, 1956, 1960, 1964, 1968, 1972, 1976, 1980, 1984, 1988, 1992, 1996, 2000, 2004, 2008, 2012, 2016, 2020, 2024, 2028, 2032, 2036, 2040, 2044, 2048, 2052, 2056, 2060, 2064, 2068, 2072, 2076, 2080, 2084, 2088, 2092, 2096, 2100, 2104, 2108, 2112, 2116, 2120, 2124, 2128, 2132, 2136, 2140, 2144, 2148, 2152, 2156, 2160, 2164, 2168, 2172, 2176, 2180, 2184, 2188, 2192, 2196, 2200],
+    "artillery": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1895, 1900, 1905, 1910, 1915, 1920, 1925, 1930, 1935, 1940, 1945, 1950, 1955, 1960, 1965, 1970, 1975, 1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020, 2025, 2030, 2035, 2040, 2044, 2048, 2052, 2056, 2060, 2064, 2068, 2072, 2076, 2080, 2084, 2088, 2092, 2096, 2100, 2104, 2108, 2112, 2116, 2120, 2124, 2128, 2132, 2136, 2140, 2144, 2148, 2152, 2156, 2160, 2164, 2168, 2172, 2176, 2180, 2184, 2188, 2192, 2196, 2200]
   },
   "nation_data": {
     "Ocean": {
@@ -779,13 +433,7 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "puppets": [
-        "Reichskommissariat Ukraine",
-        "Reichskommissariat Ungarn",
-        "Reichskommissariat Moskowien",
-        "Reichskommissariat Kaukasien",
-        "Reichskommissariat Skandinavien"
-      ],
+      "puppets": ["Reichskommissariat Ukraine", "Reichskommissariat Ungarn", "Reichskommissariat Moskowien", "Reichskommissariat Kaukasien", "Reichskommissariat Skandinavien"],
       "faction": "Friendship and Tolerance Pact",
       "is_faction_leader": true,
       "master": "",
@@ -807,7 +455,11 @@
           "position": [0, 0],
           "description": "omg industry focus!!!",
           "effects": [
-            {"kind": "queue_building", "provinces": [1141], "building": "Basic Factory"},
+            {
+              "kind": "queue_building",
+              "provinces": [1141],
+              "building": "Basic Factory"
+            },
             {
               "kind": "advance_building",
               "provinces": [1141],
@@ -822,7 +474,13 @@
           "position": [1, 1],
           "prerequisites": ["5eaf31a4612c45a6bffe21ce06c60c5c"],
           "prerequisite_mode": "all",
-          "effects": [{"kind": "grant_resources", "resource": "fuel", "quantity": 1000}],
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "fuel",
+              "quantity": 1000
+            }
+          ],
           "description": "oil"
         },
         "b619971afa1046028d457eef34a456f2": {
@@ -830,7 +488,11 @@
           "turns": 1,
           "position": [0, 1],
           "effects": [
-            {"kind": "queue_building", "provinces": [1148], "building": "Basic Factory"},
+            {
+              "kind": "queue_building",
+              "provinces": [1148],
+              "building": "Basic Factory"
+            },
             {
               "kind": "advance_building",
               "provinces": [1148],
@@ -1075,7 +737,13 @@
           "turns": 1,
           "position": [0, 0],
           "description": "use your imagination",
-          "effects": [{"kind": "grant_resources", "resource": "manpower", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "manpower",
+              "quantity": 1000
+            }
+          ]
         },
         "f08d54b5bd544fb289a6376f7071abdf": {
           "name": "get materials",
@@ -1084,7 +752,13 @@
           "description": "materials!!!",
           "prerequisites": ["5eaf31a4612c45a6bffe21ce06c60c5c"],
           "prerequisite_mode": "all",
-          "effects": [{"kind": "grant_resources", "resource": "materials", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "materials",
+              "quantity": 1000
+            }
+          ]
         },
         "4f965b371d7140a79a47170606c63b56": {
           "name": "get fuel",
@@ -1092,7 +766,13 @@
           "position": [0, 2],
           "prerequisites": ["f08d54b5bd544fb289a6376f7071abdf"],
           "prerequisite_mode": "all",
-          "effects": [{"kind": "grant_resources", "resource": "fuel", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "fuel",
+              "quantity": 1000
+            }
+          ]
         },
         "586c1155014944ed8e06b60b43c0ab23": {
           "name": "i give up i cant make names anymore",
@@ -1100,8 +780,16 @@
           "position": [1, 0],
           "description": "mmpfhfhhhh men",
           "effects": [
-            {"kind": "grant_resources", "resource": "manpower", "quantity": 999999},
-            {"kind": "grant_resources", "resource": "materials", "quantity": 9999}
+            {
+              "kind": "grant_resources",
+              "resource": "manpower",
+              "quantity": 999999
+            },
+            {
+              "kind": "grant_resources",
+              "resource": "materials",
+              "quantity": 9999
+            }
           ]
         }
       },
@@ -1262,25 +950,7 @@
           "effects": [
             {
               "kind": "grant_core",
-              "provinces": [
-                354,
-                377,
-                317,
-                364,
-                334,
-                305,
-                293,
-                285,
-                270,
-                283,
-                240,
-                215,
-                207,
-                219,
-                251,
-                335,
-                255
-              ],
+              "provinces": [354, 377, 317, 364, 334, 305, 293, 285, 270, 283, 240, 215, 207, 219, 251, 335, 255],
               "must_control": false
             }
           ]
@@ -1295,28 +965,7 @@
           "effects": [
             {
               "kind": "grant_core",
-              "provinces": [
-                200,
-                152,
-                180,
-                204,
-                177,
-                153,
-                184,
-                144,
-                122,
-                123,
-                150,
-                121,
-                97,
-                96,
-                50,
-                43,
-                74,
-                120,
-                118,
-                255
-              ],
+              "provinces": [200, 152, 180, 204, 177, 153, 184, 144, 122, 123, 150, 121, 97, 96, 50, 43, 74, 120, 118, 255],
               "must_control": false
             }
           ]
@@ -1328,8 +977,20 @@
           "prerequisites": ["36769428d3b945fea49e8c8056092f2e"],
           "prerequisite_mode": "all",
           "description": "what",
-          "effects": [{"kind": "grant_core", "provinces": [1408], "must_control": false}],
-          "start_effects": [{"kind": "grant_resources", "resource": "manpower", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_core",
+              "provinces": [1408],
+              "must_control": false
+            }
+          ],
+          "start_effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "manpower",
+              "quantity": 1000
+            }
+          ]
         },
         "c12cfa5ff6cd46ffb9ecefcec4001570": {
           "name": "resource procurement",
@@ -1338,7 +999,13 @@
           "prerequisites": ["4f965b371d7140a79a47170606c63b56"],
           "prerequisite_mode": "all",
           "description": "This will be very useful for the development of our nation.",
-          "effects": [{"kind": "grant_resources", "resource": "materials", "quantity": 10000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "materials",
+              "quantity": 10000
+            }
+          ]
         },
         "614f09aea5b0493db91e58554283dfaf": {
           "name": "manpower procurement",
@@ -1347,7 +1014,13 @@
           "prerequisites": ["4f965b371d7140a79a47170606c63b56"],
           "prerequisite_mode": "all",
           "description": "I do beleive it's best that you're not informed on how we get more commoners...",
-          "effects": [{"kind": "grant_resources", "resource": "manpower", "quantity": 10000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "manpower",
+              "quantity": 10000
+            }
+          ]
         },
         "db21f0846fd04a1b83e40eb9b65b18f2": {
           "name": "fuel procurement",
@@ -1356,13 +1029,25 @@
           "prerequisites": ["c12cfa5ff6cd46ffb9ecefcec4001570"],
           "prerequisite_mode": "all",
           "description": "This will be helpful for more advanced weaponry.",
-          "effects": [{"kind": "grant_resources", "resource": "fuel", "quantity": 10000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "fuel",
+              "quantity": 10000
+            }
+          ]
         }
       },
       "scripted_events": [
         {
           "conditions": [
-            {"chain": "AND", "type": "Turn Number", "variable": "", "operator": "==", "value": "6"},
+            {
+              "chain": "AND",
+              "type": "Turn Number",
+              "variable": "",
+              "operator": "==",
+              "value": "6"
+            },
             {
               "chain": "AND",
               "type": "Not In Faction",
@@ -1877,7 +1562,13 @@
           "turns": 1,
           "position": [0, 0],
           "description": "use your imagination (OHIO)",
-          "effects": [{"kind": "grant_resources", "resource": "manpower", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "manpower",
+              "quantity": 1000
+            }
+          ]
         },
         "f08d54b5bd544fb289a6376f7071abdf": {
           "name": "get ohio mats",
@@ -1886,7 +1577,13 @@
           "description": "materials!!!",
           "prerequisites": ["5eaf31a4612c45a6bffe21ce06c60c5c"],
           "prerequisite_mode": "all",
-          "effects": [{"kind": "grant_resources", "resource": "materials", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "materials",
+              "quantity": 1000
+            }
+          ]
         },
         "4f965b371d7140a79a47170606c63b56": {
           "name": "get ohio fuel",
@@ -1894,7 +1591,13 @@
           "position": [0, 2],
           "prerequisites": ["f08d54b5bd544fb289a6376f7071abdf"],
           "prerequisite_mode": "all",
-          "effects": [{"kind": "grant_resources", "resource": "fuel", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "fuel",
+              "quantity": 1000
+            }
+          ]
         },
         "b14c4d023a1544df87b8650fb109dfbb": {
           "name": "only in ohio!!!",
@@ -1913,7 +1616,13 @@
       "scripted_events": [
         {
           "conditions": [
-            {"chain": "AND", "type": "Turn Number", "variable": "", "operator": "==", "value": "1"}
+            {
+              "chain": "AND",
+              "type": "Turn Number",
+              "variable": "",
+              "operator": "==",
+              "value": "1"
+            }
           ],
           "actions": [
             {
@@ -2105,7 +1814,13 @@
           "turns": 1,
           "position": [0, 0],
           "description": "use your imagination",
-          "effects": [{"kind": "grant_resources", "resource": "manpower", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "manpower",
+              "quantity": 1000
+            }
+          ]
         },
         "f08d54b5bd544fb289a6376f7071abdf": {
           "name": "get materials",
@@ -2114,7 +1829,13 @@
           "description": "materials!!!",
           "prerequisites": ["5eaf31a4612c45a6bffe21ce06c60c5c"],
           "prerequisite_mode": "all",
-          "effects": [{"kind": "grant_resources", "resource": "materials", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "materials",
+              "quantity": 1000
+            }
+          ]
         },
         "4f965b371d7140a79a47170606c63b56": {
           "name": "get fuel",
@@ -2122,7 +1843,13 @@
           "position": [0, 2],
           "prerequisites": ["f08d54b5bd544fb289a6376f7071abdf"],
           "prerequisite_mode": "all",
-          "effects": [{"kind": "grant_resources", "resource": "fuel", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "fuel",
+              "quantity": 1000
+            }
+          ]
         },
         "5c035603b2554584a40c3e1f1d87ab04": {
           "name": "future tech",
@@ -2130,15 +1857,51 @@
           "position": [1, 0],
           "description": "your enemies will fear you with this",
           "effects": [
-            {"kind": "research_level", "technology": "landkreuzer_p1000_ratte", "level": 1},
-            {"kind": "grant_resources", "resource": "materials", "quantity": 99999},
-            {"kind": "grant_resources", "resource": "fuel", "quantity": 9999},
-            {"kind": "grant_resources", "resource": "manpower", "quantity": 9999},
-            {"kind": "queue_building", "provinces": [190], "building": "Basic Factory"},
-            {"kind": "queue_building", "provinces": [174], "building": "Basic Factory"},
-            {"kind": "queue_building", "provinces": [61], "building": "Basic Factory"},
-            {"kind": "queue_building", "provinces": [89], "building": "Basic Factory"},
-            {"kind": "queue_building", "provinces": [135], "building": "Basic Factory"}
+            {
+              "kind": "research_level",
+              "technology": "landkreuzer_p1000_ratte",
+              "level": 1
+            },
+            {
+              "kind": "grant_resources",
+              "resource": "materials",
+              "quantity": 99999
+            },
+            {
+              "kind": "grant_resources",
+              "resource": "fuel",
+              "quantity": 9999
+            },
+            {
+              "kind": "grant_resources",
+              "resource": "manpower",
+              "quantity": 9999
+            },
+            {
+              "kind": "queue_building",
+              "provinces": [190],
+              "building": "Basic Factory"
+            },
+            {
+              "kind": "queue_building",
+              "provinces": [174],
+              "building": "Basic Factory"
+            },
+            {
+              "kind": "queue_building",
+              "provinces": [61],
+              "building": "Basic Factory"
+            },
+            {
+              "kind": "queue_building",
+              "provinces": [89],
+              "building": "Basic Factory"
+            },
+            {
+              "kind": "queue_building",
+              "provinces": [135],
+              "building": "Basic Factory"
+            }
           ]
         }
       },
@@ -2288,21 +2051,60 @@
           "position": [1, 0],
           "description": "use your imagination (i have no explanation for this one)",
           "effects": [
-            {"kind": "grant_resources", "resource": "manpower", "quantity": 10000},
-            {"kind": "grant_resources", "resource": "materials", "quantity": 10000},
-            {"kind": "grant_resources", "resource": "fuel", "quantity": 10000},
-            {"kind": "transfer_province", "provinces": [1063], "country": null},
+            {
+              "kind": "grant_resources",
+              "resource": "manpower",
+              "quantity": 10000
+            },
+            {
+              "kind": "grant_resources",
+              "resource": "materials",
+              "quantity": 10000
+            },
+            {
+              "kind": "grant_resources",
+              "resource": "fuel",
+              "quantity": 10000
+            },
+            {
+              "kind": "transfer_province",
+              "provinces": [1063],
+              "country": null
+            },
             {
               "kind": "grant_core",
               "provinces": [1063, 1109, 1028, 1229, 1223, 1315],
               "must_control": false
             },
-            {"kind": "transfer_province", "provinces": [1109], "country": null},
-            {"kind": "transfer_province", "provinces": [1028], "country": null},
-            {"kind": "transfer_province", "provinces": [1229], "country": null},
-            {"kind": "transfer_province", "provinces": [1223], "country": null},
-            {"kind": "transfer_province", "provinces": [1315], "country": null},
-            {"kind": "disband_faction", "require_leader": false},
+            {
+              "kind": "transfer_province",
+              "provinces": [1109],
+              "country": null
+            },
+            {
+              "kind": "transfer_province",
+              "provinces": [1028],
+              "country": null
+            },
+            {
+              "kind": "transfer_province",
+              "provinces": [1229],
+              "country": null
+            },
+            {
+              "kind": "transfer_province",
+              "provinces": [1223],
+              "country": null
+            },
+            {
+              "kind": "transfer_province",
+              "provinces": [1315],
+              "country": null
+            },
+            {
+              "kind": "disband_faction",
+              "require_leader": false
+            },
             {
               "kind": "draft_diplomacy",
               "request": "WAR_DECLARATION",
@@ -2502,7 +2304,13 @@
           "turns": 1,
           "position": [0, 0],
           "description": "use your imagination",
-          "effects": [{"kind": "grant_resources", "resource": "manpower", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "manpower",
+              "quantity": 1000
+            }
+          ]
         },
         "f08d54b5bd544fb289a6376f7071abdf": {
           "name": "get materials",
@@ -2511,7 +2319,13 @@
           "description": "materials!!!",
           "prerequisites": ["5eaf31a4612c45a6bffe21ce06c60c5c"],
           "prerequisite_mode": "all",
-          "effects": [{"kind": "grant_resources", "resource": "materials", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "materials",
+              "quantity": 1000
+            }
+          ]
         },
         "4f965b371d7140a79a47170606c63b56": {
           "name": "get fuel",
@@ -2519,7 +2333,13 @@
           "position": [0, 2],
           "prerequisites": ["f08d54b5bd544fb289a6376f7071abdf"],
           "prerequisite_mode": "all",
-          "effects": [{"kind": "grant_resources", "resource": "fuel", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "fuel",
+              "quantity": 1000
+            }
+          ]
         },
         "997ddcd733884bbe8c169b4fcf9cc119": {
           "name": "we need to defend ourselves",
@@ -2527,9 +2347,21 @@
           "position": [1, 0],
           "description": "here take these resources",
           "effects": [
-            {"kind": "grant_resources", "resource": "materials", "quantity": 10000},
-            {"kind": "grant_resources", "resource": "manpower", "quantity": 10000},
-            {"kind": "queue_building", "provinces": [237], "building": "Basic Factory"},
+            {
+              "kind": "grant_resources",
+              "resource": "materials",
+              "quantity": 10000
+            },
+            {
+              "kind": "grant_resources",
+              "resource": "manpower",
+              "quantity": 10000
+            },
+            {
+              "kind": "queue_building",
+              "provinces": [237],
+              "building": "Basic Factory"
+            },
             {
               "kind": "advance_building",
               "provinces": [237],
@@ -2663,7 +2495,13 @@
           "turns": 1,
           "position": [0, 1],
           "description": "use your imagination (finnish version)",
-          "effects": [{"kind": "grant_resources", "resource": "manpower", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "manpower",
+              "quantity": 1000
+            }
+          ]
         },
         "f08d54b5bd544fb289a6376f7071abdf": {
           "name": "get materials",
@@ -2672,7 +2510,13 @@
           "description": "materials!!!",
           "prerequisites": ["4f965b371d7140a79a47170606c63b56"],
           "prerequisite_mode": "all",
-          "effects": [{"kind": "grant_resources", "resource": "materials", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "materials",
+              "quantity": 1000
+            }
+          ]
         },
         "4f965b371d7140a79a47170606c63b56": {
           "name": "get fuel",
@@ -2680,7 +2524,13 @@
           "position": [0, 3],
           "prerequisites": ["a8d2217f91714a37ae1de0ad26a7f316"],
           "prerequisite_mode": "all",
-          "effects": [{"kind": "grant_resources", "resource": "fuel", "quantity": 1000}],
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "fuel",
+              "quantity": 1000
+            }
+          ],
           "description": ""
         },
         "a8d2217f91714a37ae1de0ad26a7f316": {
@@ -2706,7 +2556,13 @@
       "scripted_events": [
         {
           "conditions": [
-            {"chain": "AND", "type": "Turn Number", "variable": "", "operator": "==", "value": "4"}
+            {
+              "chain": "AND",
+              "type": "Turn Number",
+              "variable": "",
+              "operator": "==",
+              "value": "4"
+            }
           ],
           "actions": [
             {
@@ -3040,7 +2896,13 @@
           "turns": 1,
           "position": [0, 0],
           "description": "use your imagination",
-          "effects": [{"kind": "grant_resources", "resource": "manpower", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "manpower",
+              "quantity": 1000
+            }
+          ]
         },
         "f08d54b5bd544fb289a6376f7071abdf": {
           "name": "get materials",
@@ -3049,7 +2911,13 @@
           "description": "materials!!!",
           "prerequisites": ["5eaf31a4612c45a6bffe21ce06c60c5c"],
           "prerequisite_mode": "all",
-          "effects": [{"kind": "grant_resources", "resource": "materials", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "materials",
+              "quantity": 1000
+            }
+          ]
         },
         "4f965b371d7140a79a47170606c63b56": {
           "name": "get fuel",
@@ -3057,7 +2925,13 @@
           "position": [0, 2],
           "prerequisites": ["f08d54b5bd544fb289a6376f7071abdf"],
           "prerequisite_mode": "all",
-          "effects": [{"kind": "grant_resources", "resource": "fuel", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "fuel",
+              "quantity": 1000
+            }
+          ]
         },
         "3412934d9b5f42f9bcae81b2e8c45e85": {
           "name": "niners",
@@ -3065,8 +2939,16 @@
           "position": [1, 0],
           "description": "niners",
           "effects": [
-            {"kind": "grant_resources", "resource": "materials", "quantity": 99999},
-            {"kind": "grant_resources", "resource": "manpower", "quantity": 99999},
+            {
+              "kind": "grant_resources",
+              "resource": "materials",
+              "quantity": 99999
+            },
+            {
+              "kind": "grant_resources",
+              "resource": "manpower",
+              "quantity": 99999
+            },
             {
               "kind": "add_units",
               "provinces": [153],
@@ -3572,7 +3454,13 @@
           "turns": 1,
           "position": [0, 0],
           "description": "thank you abe schizo",
-          "effects": [{"kind": "grant_resources", "resource": "manpower", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "manpower",
+              "quantity": 1000
+            }
+          ]
         },
         "f08d54b5bd544fb289a6376f7071abdf": {
           "name": "get mat!!!",
@@ -3581,7 +3469,13 @@
           "description": "materials!!! yaya!!!",
           "prerequisites": ["5eaf31a4612c45a6bffe21ce06c60c5c"],
           "prerequisite_mode": "all",
-          "effects": [{"kind": "grant_resources", "resource": "materials", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "materials",
+              "quantity": 1000
+            }
+          ]
         },
         "4f965b371d7140a79a47170606c63b56": {
           "name": "get fuel",
@@ -3589,7 +3483,13 @@
           "position": [0, 2],
           "prerequisites": ["3904f37d399449b197d2029bc25a2ae6"],
           "prerequisite_mode": "all",
-          "effects": [{"kind": "grant_resources", "resource": "fuel", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "fuel",
+              "quantity": 1000
+            }
+          ]
         },
         "3904f37d399449b197d2029bc25a2ae6": {
           "name": "hokaiiii",
@@ -3598,24 +3498,7 @@
           "effects": [
             {
               "kind": "grant_core",
-              "provinces": [
-                322,
-                301,
-                288,
-                277,
-                252,
-                271,
-                234,
-                220,
-                226,
-                247,
-                243,
-                237,
-                227,
-                229,
-                262,
-                276
-              ],
+              "provinces": [322, 301, 288, 277, 252, 271, 234, 220, 226, 247, 243, 237, 227, 229, 262, 276],
               "must_control": false
             }
           ],
@@ -3627,7 +3510,13 @@
       "scripted_events": [
         {
           "conditions": [
-            {"chain": "AND", "type": "Turn Number", "variable": "", "operator": "==", "value": "2"}
+            {
+              "chain": "AND",
+              "type": "Turn Number",
+              "variable": "",
+              "operator": "==",
+              "value": "2"
+            }
           ],
           "actions": [
             {
@@ -3813,7 +3702,13 @@
           "turns": 1,
           "position": [0, 0],
           "description": "use your imagination",
-          "effects": [{"kind": "grant_resources", "resource": "manpower", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "manpower",
+              "quantity": 1000
+            }
+          ]
         },
         "f08d54b5bd544fb289a6376f7071abdf": {
           "name": "get materials",
@@ -3822,7 +3717,13 @@
           "description": "materials!!!",
           "prerequisites": ["5eaf31a4612c45a6bffe21ce06c60c5c"],
           "prerequisite_mode": "all",
-          "effects": [{"kind": "grant_resources", "resource": "materials", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "materials",
+              "quantity": 1000
+            }
+          ]
         },
         "4f965b371d7140a79a47170606c63b56": {
           "name": "get fuel",
@@ -3830,7 +3731,13 @@
           "position": [0, 2],
           "prerequisites": ["f08d54b5bd544fb289a6376f7071abdf"],
           "prerequisite_mode": "all",
-          "effects": [{"kind": "grant_resources", "resource": "fuel", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "fuel",
+              "quantity": 1000
+            }
+          ]
         },
         "b85f8b4f8e294ceab0aaf09d50e82bd4": {
           "name": "cool factory",
@@ -3839,7 +3746,11 @@
           "prerequisites": ["f08d54b5bd544fb289a6376f7071abdf"],
           "prerequisite_mode": "all",
           "effects": [
-            {"kind": "queue_building", "provinces": [253], "building": "Basic Factory"},
+            {
+              "kind": "queue_building",
+              "provinces": [253],
+              "building": "Basic Factory"
+            },
             {
               "kind": "advance_building",
               "provinces": [253],
@@ -4000,8 +3911,16 @@
           "position": [1, 2],
           "description": "im hearting it im hearting it",
           "effects": [
-            {"kind": "grant_resources", "resource": "manpower", "quantity": 1000},
-            {"kind": "queue_building", "provinces": [669], "building": "Basic Factory"},
+            {
+              "kind": "grant_resources",
+              "resource": "manpower",
+              "quantity": 1000
+            },
+            {
+              "kind": "queue_building",
+              "provinces": [669],
+              "building": "Basic Factory"
+            },
             {
               "kind": "advance_building",
               "provinces": [669],
@@ -4025,7 +3944,13 @@
           "position": [0, 2],
           "prerequisites": ["77e93cd925564d9ea481ebb57943e5cb"],
           "prerequisite_mode": "all",
-          "effects": [{"kind": "grant_resources", "resource": "fuel", "quantity": 1000}]
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "fuel",
+              "quantity": 1000
+            }
+          ]
         },
         "77e93cd925564d9ea481ebb57943e5cb": {
           "name": "they will know fear",
@@ -4033,12 +3958,31 @@
           "position": [1, 1],
           "description": "HEART HEART HEART",
           "effects": [
-            {"kind": "queue_claim", "provinces": [734]},
-            {"kind": "queue_claim", "provinces": [770]},
-            {"kind": "queue_claim", "provinces": [809]},
-            {"kind": "grant_core", "provinces": [558, 588, 652, 643, 672], "must_control": false},
-            {"kind": "queue_claim", "provinces": [832]},
-            {"kind": "queue_claim", "provinces": [853]}
+            {
+              "kind": "queue_claim",
+              "provinces": [734]
+            },
+            {
+              "kind": "queue_claim",
+              "provinces": [770]
+            },
+            {
+              "kind": "queue_claim",
+              "provinces": [809]
+            },
+            {
+              "kind": "grant_core",
+              "provinces": [558, 588, 652, 643, 672],
+              "must_control": false
+            },
+            {
+              "kind": "queue_claim",
+              "provinces": [832]
+            },
+            {
+              "kind": "queue_claim",
+              "provinces": [853]
+            }
           ]
         },
         "451b9e44b1ce47c5b82e9481be8a8547": {
@@ -4062,19 +4006,27 @@
           "turns": 1,
           "position": [1, 3],
           "description": "the ship is next",
-          "prerequisites": [
-            "5eaf31a4612c45a6bffe21ce06c60c5c",
-            "4f965b371d7140a79a47170606c63b56",
-            "451b9e44b1ce47c5b82e9481be8a8547"
-          ],
+          "prerequisites": ["5eaf31a4612c45a6bffe21ce06c60c5c", "4f965b371d7140a79a47170606c63b56", "451b9e44b1ce47c5b82e9481be8a8547"],
           "prerequisite_mode": "all",
-          "effects": [{"kind": "grant_core", "provinces": [430, 405], "must_control": false}]
+          "effects": [
+            {
+              "kind": "grant_core",
+              "provinces": [430, 405],
+              "must_control": false
+            }
+          ]
         }
       },
       "scripted_events": [
         {
           "conditions": [
-            {"chain": "AND", "type": "Turn Number", "variable": "", "operator": "==", "value": "3"}
+            {
+              "chain": "AND",
+              "type": "Turn Number",
+              "variable": "",
+              "operator": "==",
+              "value": "3"
+            }
           ],
           "actions": [
             {
@@ -4091,8 +4043,20 @@
         },
         {
           "conditions": [
-            {"chain": "AND", "type": "Turn Number", "variable": "", "operator": "==", "value": "10"},
-            {"chain": "AND", "type": "Is At Peace", "variable": "", "operator": "==", "value": ""}
+            {
+              "chain": "AND",
+              "type": "Turn Number",
+              "variable": "",
+              "operator": "==",
+              "value": "10"
+            },
+            {
+              "chain": "AND",
+              "type": "Is At Peace",
+              "variable": "",
+              "operator": "==",
+              "value": ""
+            }
           ],
           "actions": [
             {
@@ -4209,16 +4173,7 @@
     "faction-d0ffe3c23eb44900849bc3d116e72644": {
       "name": "Friendship and Tolerance Pact",
       "leader": "German Reich",
-      "members": [
-        "German Reich",
-        "Crimea",
-        "Reichskommissariat Moskowien",
-        "Reichskommissariat Ukraine",
-        "Ordensstaat Burgund",
-        "Reichskommissariat Kaukasien",
-        "Reichskommissariat Skandinavien",
-        "Reichskommissariat Ungarn"
-      ],
+      "members": ["German Reich", "Crimea", "Reichskommissariat Moskowien", "Reichskommissariat Ukraine", "Ordensstaat Burgund", "Reichskommissariat Kaukasien", "Reichskommissariat Skandinavien", "Reichskommissariat Ungarn"],
       "pre_war_borders": {}
     },
     "faction-103e180a24e44c9c9463f6937e4b530a": {
@@ -4252,7 +4207,10 @@
       "pre_war_borders": {}
     }
   },
-  "unit_event_log": {"turn": 0, "events": []},
+  "unit_event_log": {
+    "turn": 0,
+    "events": []
+  },
   "unit_event_read_turns": {},
   "default_focus_tree": {
     "5eaf31a4612c45a6bffe21ce06c60c5c": {
@@ -4260,7 +4218,13 @@
       "turns": 1,
       "position": [0, 0],
       "description": "use your imagination",
-      "effects": [{"kind": "grant_resources", "resource": "manpower", "quantity": 1000}]
+      "effects": [
+        {
+          "kind": "grant_resources",
+          "resource": "manpower",
+          "quantity": 1000
+        }
+      ]
     },
     "f08d54b5bd544fb289a6376f7071abdf": {
       "name": "get materials",
@@ -4269,7 +4233,13 @@
       "description": "materials!!!",
       "prerequisites": ["5eaf31a4612c45a6bffe21ce06c60c5c"],
       "prerequisite_mode": "all",
-      "effects": [{"kind": "grant_resources", "resource": "materials", "quantity": 1000}]
+      "effects": [
+        {
+          "kind": "grant_resources",
+          "resource": "materials",
+          "quantity": 1000
+        }
+      ]
     },
     "4f965b371d7140a79a47170606c63b56": {
       "name": "get fuel",
@@ -4277,7 +4247,13 @@
       "position": [0, 2],
       "prerequisites": ["f08d54b5bd544fb289a6376f7071abdf"],
       "prerequisite_mode": "all",
-      "effects": [{"kind": "grant_resources", "resource": "fuel", "quantity": 1000}]
+      "effects": [
+        {
+          "kind": "grant_resources",
+          "resource": "fuel",
+          "quantity": 1000
+        }
+      ]
     }
   },
   "conversation_colors": {}

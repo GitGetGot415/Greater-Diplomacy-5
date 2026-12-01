@@ -43,7 +43,7 @@ FIXED_CONSTANTS = {
     "HILDEHRAND_GRADIENT_MAX_BANDS",
     # Encodings and file formats: pygame button numbers, Roman numerals, and save layout.
     "MOUSE_BUTTONS", "ROMAN_SYMBOL_VALUES", "ROMAN_LETTER_VALUES", "ROMAN_NUMERALS",
-    "HISTORY_INDENT", "LIBRARY_JSON_INDENT", "SAVE_INDENT", "SAVE_LINE_WIDTH", "HISTORY_GZIP_LEVEL",
+    "HISTORY_INDENT", "LIBRARY_JSON_INDENT", "SAVE_INDENT", "HISTORY_GZIP_LEVEL",
     # The calendar must match research years in the JSON data. The years variant moves research years.
     "START_YEAR", "END_YEAR", "DEFAULT_EQUIPMENT_YEAR", "DEFAULT_1910_TECH", "TACTICAL_DEFAULT_YEAR",
     # Choices offered in settings, not tuning.

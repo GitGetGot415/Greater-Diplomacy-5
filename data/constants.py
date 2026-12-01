@@ -1317,11 +1317,10 @@ RECORD_HISTORY = True
 HISTORY_INDENT = 4
 # Library files in data/json/ keep four-space indentation.
 LIBRARY_JSON_INDENT = 4
-# Save and map JSON (meta.json, map_data.json) indents nested values by
-# SAVE_INDENT spaces. A list or object stays on one line when that whole line
-# fits within SAVE_LINE_WIDTH characters. See history_io.dump_save_text.
+# Save and map JSON (meta.json, map_data.json) indents nested dicts and
+# non-flat lists by SAVE_INDENT spaces and keeps flat primitive lists on one
+# line. See history_io.dump_save_text.
 SAVE_INDENT = 2
-SAVE_LINE_WIDTH = 100
 # Level 6 makes history files about a quarter smaller than level 1. The extra
 # compression time is small next to serializing the snapshots.
 HISTORY_GZIP_LEVEL = 6

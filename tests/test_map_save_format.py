@@ -593,7 +593,7 @@ class MapSaveFormatTests(unittest.TestCase):
             source_dir = os.path.join(temporary, "source")
             os.makedirs(source_dir)
             meta = {"nation_data": {"Avaria": {"materials": 200}}, "date": {"year": 1939},
-                    "values": list(range(c.SAVE_LINE_WIDTH))}
+                    "values": list(range(100))}
             with open(os.path.join(source_dir, "meta.json"), "w", encoding="utf-8") as handle:
                 handle.write(history_io.dump_compact_text(meta))
             with open(os.path.join(source_dir, "terrain.png"), "wb") as handle:

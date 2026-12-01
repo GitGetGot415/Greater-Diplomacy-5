@@ -145,22 +145,26 @@ class HistoryIOTests(unittest.TestCase):
         self.assertEqual(json.loads(text), obj)
         self.assertEqual(text, json.dumps(obj, separators=(",", ":")))
 
-    def test_save_text_keeps_short_values_on_one_line_and_splits_long_ones(self):
+    def test_save_text_keeps_flat_lists_on_one_line_and_indents_nested_values(self):
+        long_dict = {f"k{index}": index for index in range(10)}
         obj = {"province": {"center": [84, 47], "order": {"type": "MOVE", "path": []},
-                            "long": list(range(c.SAVE_LINE_WIDTH)), "empty": {}}}
+                            "flat_long": list(range(100)),
+                            "nested_long": [{"id": index} for index in range(5)],
+                            "dict_long": long_dict, "empty": {}}}
         text = history_io.dump_save_text(obj)
         self.assertEqual(json.loads(text), obj)
         lines = text.split("\n")
         nested = " " * (2 * c.SAVE_INDENT)
         self.assertIn(nested + '"center": [84, 47],', lines)
-        self.assertIn(nested + '"order": {"type": "MOVE", "path": []},', lines)
+        self.assertIn(nested + '"order": {', lines)
         self.assertIn(nested + '"empty": {}', lines)
-        self.assertIn(nested + '"long": [', lines)
-        self.assertTrue(all(len(line.rstrip(",")) <= c.SAVE_LINE_WIDTH for line in lines))
+        self.assertIn(nested + '"flat_long": ' + json.dumps(obj["province"]["flat_long"]) + ",", lines)
+        self.assertIn(nested + '"nested_long": [', lines)
+        self.assertIn(nested + '"dict_long": {', lines)
 
     def test_save_text_reads_back_as_json_dumps_does(self):
         obj = {1: [1.5, float("inf"), None, True, "é\n\"quoted\""], None: {}, False: [],
-               2.5: (1, 2), "nested": [{"values": list(range(c.SAVE_LINE_WIDTH))}]}
+               2.5: (1, 2), "nested": [{"values": list(range(100))}]}
         self.assertEqual(json.loads(history_io.dump_save_text(obj)), json.loads(json.dumps(obj)))
         with self.assertRaises(TypeError):
             history_io.dump_save_text({(1, 2): "tuple keys are not JSON"})
