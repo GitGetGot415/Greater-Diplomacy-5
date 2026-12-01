@@ -390,6 +390,13 @@ class FocusProgressTests(unittest.TestCase):
         self.world.id_to_province = {tile["id"]: tile for tile in self.world.map_data.values()}
         claims = {"provinces": [2, 3]}
         core = {"provinces": [2, 1, 3]}
+        own["name"] = "Capital Region"
+        self.assertEqual(focus_rules.describe(self.world, {"kind": "has_claim", **claims}, focus_rules.CONDITIONS),
+                         "Hold a claim on Province 2, 3")
+        self.assertEqual(focus_rules.describe(self.world, {"kind": "grant_core", **core}, focus_rules.REWARDS),
+                         "Grant a core on Province 2, Capital Region, Province 3 (Must Control)")
+        self.assertEqual(focus_rules.describe(self.world, {"kind": "grant_core", "provinces": [1, 2, 3]}, focus_rules.REWARDS),
+                         "Grant a core on Capital Region, Province 2, 3 (Must Control)")
         condition = {"kind": "has_claim", **claims}
         reward = {"kind": "grant_core", **core}
         self.tree["survey"].update(turns=1, conditions=[condition], effects=[reward])

@@ -379,6 +379,20 @@ def province_label(world, province_id):
     return province.get("name") or f"Province {province_id}"
 
 
+def _province_list_label(world, province_ids):
+    labels = []
+    after_unnamed = False
+    for province_id in province_ids:
+        name = world.id_to_province.get(province_id, {}).get("name")
+        if name:
+            labels.append(name)
+            after_unnamed = False
+        else:
+            labels.append(str(province_id) if after_unnamed else province_label(world, province_id))
+            after_unnamed = True
+    return ", ".join(labels)
+
+
 def describe(world, entry, rules):
     return describe_parameters(world, rules[entry["kind"]], entry)
 
@@ -388,8 +402,7 @@ def describe_parameters(world, rule, parameters):
     if "technology" in fields:
         fields["technology"] = queries.get_tech_display_name(fields["technology"], context=world)
     if "provinces" in fields:
-        ids = fields["provinces"]
-        fields["provinces"] = f"{len(ids)} provinces" if len(ids) > 1 else province_label(world, ids[0])
+        fields["provinces"] = _province_list_label(world, fields["provinces"])
     if "country" in fields:
         fields["country"] = ("Any Owner" if rule.allow_any_owner and fields["country"] is None
                              else queries.get_country_display_name(fields["country"], world.nation_data))
