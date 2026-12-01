@@ -1,6 +1,6 @@
 {
   "version": "v52",
-  "generated_at": "2026-11-30T21:06:23.376777",
+  "generated_at": "2026-11-30T21:27:47.680870",
   "date": {
     "day": 15,
     "month": 0,
@@ -85,8 +85,8 @@
       },
       {
         "country": "Burkina Faso",
-        "rank": "minor",
-        "description": "burkina faso"
+        "rank": "major",
+        "description": "burkina faso has future tech so advanced it might genuinely bankrupt them if they're not careful"
       },
       {
         "country": "Hokkaido",
@@ -1903,6 +1903,46 @@
               "building": "Basic Factory"
             }
           ]
+        },
+        "bc66cb141c194cfda171863ee0250d9f": {
+          "name": "future tech II",
+          "turns": 2,
+          "position": [1, 1],
+          "prerequisites": ["5c035603b2554584a40c3e1f1d87ab04"],
+          "prerequisite_mode": "all",
+          "effects": [
+            {
+              "kind": "research_level",
+              "technology": "landkreuzer_p1000_ratte",
+              "level": 1
+            },
+            {
+              "kind": "grant_resources",
+              "resource": "materials",
+              "quantity": 99999
+            }
+          ],
+          "description": "as if THAT wasn't enough"
+        },
+        "3dab4ec1defb4aaf86177ae99ee9a02e": {
+          "name": "future tech III",
+          "turns": 3,
+          "position": [1, 2],
+          "prerequisites": ["bc66cb141c194cfda171863ee0250d9f"],
+          "prerequisite_mode": "all",
+          "effects": [
+            {
+              "kind": "research_level",
+              "technology": "railgun",
+              "level": 1
+            },
+            {
+              "kind": "grant_resources",
+              "resource": "materials",
+              "quantity": 99999
+            }
+          ],
+          "description": "if you can produce one of these you become unstoppable"
         }
       },
       "research_queue": []
@@ -2568,6 +2608,14 @@
             {
               "type": "Declare War",
               "target": "SS Jeremiah O'Brien",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "i will eat you",
+              "ai_generate": false,
+              "send_up_to": false
+            },
+            {
+              "type": "Declare War",
+              "target": "Burkina Faso",
               "unit_type": "Supported Rifle Infantry III",
               "message": "i will eat you",
               "ai_generate": false,
@@ -3698,10 +3746,10 @@
       "llm_behavior": "You are not a country. You are a the SS Jeremiah O'Brien. Despite this, you are still able to do things most countries can do.",
       "focus_tree": {
         "5eaf31a4612c45a6bffe21ce06c60c5c": {
-          "name": "encourage population growth",
+          "name": "encourage seamen",
           "turns": 1,
-          "position": [0, 0],
-          "description": "use your imagination",
+          "position": [1, 0],
+          "description": "waiter! waiter! more seamen please! more manpower for the high seas!",
           "effects": [
             {
               "kind": "grant_resources",
@@ -3713,15 +3761,15 @@
         "f08d54b5bd544fb289a6376f7071abdf": {
           "name": "get materials",
           "turns": 1,
-          "position": [0, 1],
-          "description": "materials!!!",
+          "position": [1, 1],
+          "description": "this boat must be strong, to prepare for the coming storm",
           "prerequisites": ["5eaf31a4612c45a6bffe21ce06c60c5c"],
           "prerequisite_mode": "all",
           "effects": [
             {
               "kind": "grant_resources",
               "resource": "materials",
-              "quantity": 1000
+              "quantity": 20000
             }
           ]
         },
@@ -3737,7 +3785,8 @@
               "resource": "fuel",
               "quantity": 1000
             }
-          ]
+          ],
+          "description": "oil is important for our navy"
         },
         "b85f8b4f8e294ceab0aaf09d50e82bd4": {
           "name": "cool factory",
@@ -3759,6 +3808,21 @@
             }
           ],
           "description": "yeah"
+        },
+        "ca2939663bd64c4997c5caeb5a4824d4": {
+          "name": "more materials",
+          "turns": 1,
+          "position": [2, 2],
+          "prerequisites": ["f08d54b5bd544fb289a6376f7071abdf"],
+          "prerequisite_mode": "all",
+          "description": "can't hurt to get more, can it?",
+          "effects": [
+            {
+              "kind": "grant_resources",
+              "resource": "materials",
+              "quantity": 20000
+            }
+          ]
         }
       },
       "faction": "Politically Ambiguous",
