@@ -62,18 +62,15 @@ def edit_fields(map_screen, country_id, rule, entry, save, back, *, choose, redr
             level = revised.get("level", entry.get("level"))
             research.pick_research_node(map_screen, select_node, country_id=country_id,
                                         initial=(initial, level) if initial is not None else None)
-        elif field == "province":
+        elif field == "provinces":
             def select_provinces(ids):
                 if not ids:
                     go_back()
                     return
-                revised["province"] = ids[0]
-                revised.pop("additional_provinces", None)
-                if len(ids) > 1:
-                    revised["additional_provinces"] = list(ids[1:])
+                revised["provinces"] = list(ids)
                 edit(index + 1)
 
-            previous = revised if "province" in revised else entry
+            previous = revised if "provinces" in revised else entry
             province_picker.pick_provinces(map_screen, select_provinces, initial_ids=scenario_options.province_ids(previous),
                                            multiple=True, include_water="unit_type" in rule.fields, allow_empty=False)
         elif field == "operator":

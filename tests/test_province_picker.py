@@ -79,9 +79,9 @@ class ProvincePickerTests(unittest.TestCase):
         self.assertEqual(picker.result, (12,))
 
     def test_scripted_grant_core_reopens_all_provinces_and_can_return_to_one(self):
-        one = {"province": 12, "must_control": False}
-        group = one | {"additional_provinces": [36]}
-        revised = one | {"province": 36}
+        one = {"provinces": [12], "must_control": False}
+        group = one | {"provinces": [12, 36]}
+        revised = one | {"provinces": [36]}
         self.game.world.nation_data["A"]["scripted_events"] = [{"actions": [
             {"type": "Grant Core", "rule_parameters": one},
         ]}]

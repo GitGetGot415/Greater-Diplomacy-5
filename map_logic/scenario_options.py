@@ -26,7 +26,7 @@ class Rule:
 # The editor uses the same field names, choices, and bounds as the validator.
 FIELD_LABELS = {
     "technology": "Technology", "level": "Research Level", "points": "Research Points",
-    "province": "Province", "country": "Country", "building": "Building", "turns": "Construction Turns",
+    "provinces": "Provinces", "country": "Country", "building": "Building", "turns": "Construction Turns",
     "resource": "Resource", "amount": "Amount", "axis": "Political Axis", "position": "Political Position",
     "variable": "Scenario Variable", "value": "Value", "date": "Date", "turn": "Turn", "operator": "Operator",
     "quantity": "Amount", "must_control": "Must Control",
@@ -230,8 +230,8 @@ def _advance_building(context, country, province, building, turns):
 
 CONDITIONS = {
     "research_level": Rule("Research Level", ("technology", "level", "operator"), "{technology} level {operator} {level}", _research_level),
-    "owns_province": Rule("Owns Province", ("province",), "Own {province}", _owns_province),
-    "has_claim": Rule("Has Claim", ("province",), "Hold a claim on {province}", _has_claim),
+    "owns_province": Rule("Owns Province", ("provinces",), "Own {provinces}", _owns_province),
+    "has_claim": Rule("Has Claim", ("provinces",), "Hold a claim on {provinces}", _has_claim),
     "owns_building": Rule("Owns Building", ("building",), "Own a province with {building}", _owns_building),
     "resource_reserve": Rule("Resource Reserve", ("resource", "operator", "amount"), "{resource} {operator} {amount}", _resources),
     "at_war": Rule("At War", ("country",), "Be at war with {country}", lambda ctx, actor, **args: _war_state(ctx, actor, at_war=True, **args)),
@@ -270,20 +270,20 @@ REWARDS = {
                               lambda ctx, actor, technology, level, points: research_processor.grant_research(ctx, actor, technology, level, points)),
     "research_level": Rule("Grant Research Level", ("technology", "level"), "Complete {technology} level {level}",
                            lambda ctx, actor, technology, level: research_processor.grant_research(ctx, actor, technology, level)),
-    "queue_claim": Rule("Start Claim", ("province",), "Start a claim on {province}", _queue_claim),
-    "grant_core": Rule("Grant Core", ("province", "must_control"), "Grant a core on {province} ({must_control})",
+    "queue_claim": Rule("Start Claim", ("provinces",), "Start a claim on {provinces}", _queue_claim),
+    "grant_core": Rule("Grant Core", ("provinces", "must_control"), "Grant a core on {provinces} ({must_control})",
                        _grant_core, optional_fields=("must_control",)),
-    "transfer_province": Rule("Transfer Province", ("province", "country"), "Receive {province} from {country}", _transfer_province,
+    "transfer_province": Rule("Transfer Province", ("provinces", "country"), "Receive {provinces} from {country}", _transfer_province,
                               allow_any_owner=True),
-    "give_province": Rule("Give Territory", ("province", "country", "must_control"), "Give {province} to {country} ({must_control})", _give_province),
-    "queue_building": Rule("Queue Construction", ("province", "building"), "Queue {building} in {province} at no cost", _grant_building),
-    "advance_building": Rule("Advance Construction", ("province", "building", "turns"), "Advance {building} in {province} by {turns} turns", _advance_building),
-    "add_units": Rule("Add Units", ("province", "country", "unit_type", "quantity"),
-                      "Add {quantity} × {unit_type} for {country} in {province}", _add_units),
-    "remove_units": Rule("Remove Units", ("province", "source_country", "unit_type", "quantity"),
-                         "Remove up to {quantity} × {unit_type} ({source_country}) from {province}", _edit_tile_units),
-    "transfer_units": Rule("Transfer Units", ("province", "source_country", "unit_type", "country", "quantity"),
-                           "Transfer up to {quantity} × {unit_type} ({source_country}) in {province} to {country}", _edit_tile_units),
+    "give_province": Rule("Give Territory", ("provinces", "country", "must_control"), "Give {provinces} to {country} ({must_control})", _give_province),
+    "queue_building": Rule("Queue Construction", ("provinces", "building"), "Queue {building} in {provinces} at no cost", _grant_building),
+    "advance_building": Rule("Advance Construction", ("provinces", "building", "turns"), "Advance {building} in {provinces} by {turns} turns", _advance_building),
+    "add_units": Rule("Add Units", ("provinces", "country", "unit_type", "quantity"),
+                      "Add {quantity} × {unit_type} for {country} in {provinces}", _add_units),
+    "remove_units": Rule("Remove Units", ("provinces", "source_country", "unit_type", "quantity"),
+                         "Remove up to {quantity} × {unit_type} ({source_country}) from {provinces}", _edit_tile_units),
+    "transfer_units": Rule("Transfer Units", ("provinces", "source_country", "unit_type", "country", "quantity"),
+                           "Transfer up to {quantity} × {unit_type} ({source_country}) in {provinces} to {country}", _edit_tile_units),
     "set_variable": Rule("Set Scenario Variable", ("variable", "value"), "Set {variable} to {value}",
                          lambda ctx, _, variable, value: scenario_rules.update_script_variable(ctx.world, variable, "Set", value)),
     "modify_variable": Rule("Modify Scenario Variable", ("variable", "operation", "value"), "{operation} {variable} with {value}",
@@ -304,22 +304,15 @@ def allows_any(rule, field):
 
 def validate_parameters(rule, parameters):
     fields = set(rule.fields)
-    required = fields.difference(rule.optional_fields)
-    if "province" in fields:
-        fields.add("additional_provinces")
-    if not isinstance(parameters, dict) or not required <= parameters.keys() <= fields:
+    if not isinstance(parameters, dict) or not fields.difference(rule.optional_fields) <= parameters.keys() <= fields:
         raise ValueError(f"{rule.label} has missing or invalid fields.")
-    if "additional_provinces" in parameters and not province_ids(parameters):
-        raise ValueError(f"{rule.label} has invalid additional provinces.")
     for field, value in parameters.items():
-        if field == "additional_provinces":
-            continue
         if field in NUMBER_MINIMUMS:
             valid = type(value) is int and value >= NUMBER_MINIMUMS[field]
             if field == "position":
                 valid = valid and value <= c.POLITICS_MAX
-        elif field == "province":
-            valid = type(value) is int and value >= 0
+        elif field == "provinces":
+            valid = bool(province_ids(parameters))
         elif field in ("must_control", "require_leader"):
             valid = type(value) is bool
         elif value is None and allows_any(rule, field):
@@ -343,34 +336,39 @@ def validate_parameters(rule, parameters):
 
 
 def province_ids(parameters):
-    """Read the required province and any additional province targets."""
-    additional = parameters.get("additional_provinces", [])
-    if not isinstance(additional, list):
+    """Read the non-empty list of unique province IDs for a rule."""
+    ids = parameters.get("provinces")
+    if not isinstance(ids, list) or not ids:
         return ()
-    ids = (parameters.get("province"), *additional)
     if any(type(province_id) is not int or province_id < 0 for province_id in ids) or len(set(ids)) != len(ids):
         return ()
-    return ids
+    return tuple(ids)
 
 
 def _target_parameters(parameters):
-    if "additional_provinces" not in parameters:
+    if "provinces" not in parameters:
         yield parameters
         return
     single = dict(parameters)
-    additional = single.pop("additional_provinces")
-    yield single
-    for province in additional:
-        yield single | {"province": province}
+    for province in single.pop("provinces"):
+        yield single | {"provinces": [province]}
+
+
+def _apply_target(rule, context_or_world, country, target):
+    if "provinces" not in target:
+        return rule.apply(context_or_world, country, **target)
+    args = dict(target)
+    args["province"] = args.pop("provinces")[0]
+    return rule.apply(context_or_world, country, **args)
 
 
 def condition_met(world, country, rule, parameters):
-    return all(rule.apply(world, country, **target) for target in _target_parameters(parameters))
+    return all(_apply_target(rule, world, country, target) for target in _target_parameters(parameters))
 
 
 def reward_failures(context, country, rule, parameters):
     for target in _target_parameters(parameters):
-        reason = (rule.apply(context, country, **target)
+        reason = (_apply_target(rule, context, country, target)
                   if country in context.world.nation_data else "This country is unavailable.")
         if reason:
             yield target, reason
@@ -389,9 +387,9 @@ def describe_parameters(world, rule, parameters):
     fields = dict(parameters)
     if "technology" in fields:
         fields["technology"] = queries.get_tech_display_name(fields["technology"], context=world)
-    if "province" in fields:
-        count = len(province_ids(fields))
-        fields["province"] = f"{count} provinces" if count > 1 else province_label(world, fields["province"])
+    if "provinces" in fields:
+        ids = fields["provinces"]
+        fields["provinces"] = f"{len(ids)} provinces" if len(ids) > 1 else province_label(world, ids[0])
     if "country" in fields:
         fields["country"] = ("Any Owner" if rule.allow_any_owner and fields["country"] is None
                              else queries.get_country_display_name(fields["country"], world.nation_data))

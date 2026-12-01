@@ -60,13 +60,13 @@ class FocusTreeDefinitionsTests(unittest.TestCase):
             "grants": node("Grants", prerequisites=("survey", "reserve")) | {
                 "prerequisite_mode": "any",
                 "conditions": [{"kind": "date", "date": "1941-01-01", "operator": ">="}],
-                "start_effects": [MATERIALS_REWARD, {"kind": "transfer_province", "province": 2, "country": None}],
-                "effects": [{"kind": "grant_core", "province": 2, "additional_provinces": [3], "must_control": False},
+                "start_effects": [MATERIALS_REWARD, {"kind": "transfer_province", "provinces": [2], "country": None}],
+                "effects": [{"kind": "grant_core", "provinces": [2, 3], "must_control": False},
                             MATERIALS_REWARD],
             },
         }
-        events = [{"conditions": [{"type": "Has Claim", "rule_parameters": {"province": 2, "additional_provinces": [3]}}],
-                   "actions": [{"type": "Grant Core", "rule_parameters": {"province": 1}}]}]
+        events = [{"conditions": [{"type": "Has Claim", "rule_parameters": {"provinces": [2, 3]}}],
+                   "actions": [{"type": "Grant Core", "rule_parameters": {"provinces": [1]}}]}]
         self.world.nation_data["A"]["scripted_events"] = events
         focus_trees.store_tree(self.world, None, default)
         custom = default | {"grants": default["grants"] | {"name": "Custom Grants"}}
@@ -248,7 +248,7 @@ class FocusProgressTests(unittest.TestCase):
         self.world.script_variables = [{"name": "support", "type": "int", "value": "0"}]
         set_value = {"kind": "set_variable", "variable": "support", "value": "2"}
         multiply = {"kind": "modify_variable", "variable": "support", "operation": "Multiply", "value": "3"}
-        skipped = {"kind": "grant_core", "province": 999}
+        skipped = {"kind": "grant_core", "provinces": [999]}
         self.tree["survey"]["start_effects"] = [set_value, skipped, multiply]
         self.tree["survey"]["effects"] = [multiply, skipped, set_value]
         focus_trees.store_tree(self.world, None, self.tree)
@@ -280,7 +280,7 @@ class FocusProgressTests(unittest.TestCase):
         self.world.script_variables = [{"name": "settlement", "type": "int", "value": "0"}]
         self.tree["survey"]["turns"] = 1
         self.tree["survey"]["effects"] += [
-            {"kind": "grant_core", "province": 1},
+            {"kind": "grant_core", "provinces": [1]},
             {"kind": "research_level", "technology": "industry", "level": 1},
             {"kind": "set_variable", "variable": "settlement", "value": "1"},
         ]
@@ -310,13 +310,13 @@ class FocusProgressTests(unittest.TestCase):
         foreign["cores"] = ["B"]
         unclaimed = {"id": 3, "owner": "Unclaimed", "cores": []}
         self.world.id_to_province = {2: foreign, 3: unclaimed}
-        reward = {"kind": "grant_core", "province": 2}
+        reward = {"kind": "grant_core", "provinces": [2]}
 
         for guarded in (reward, reward | {"must_control": True}):
             self.assertTrue(list(focus_rules.apply_rewards(self.game, "A", [guarded])))
             self.assertEqual(foreign["cores"], ["B"])
 
-        rewards = [reward | {"province": target, "must_control": False} for target in (2, 3)]
+        rewards = [reward | {"provinces": [target], "must_control": False} for target in (2, 3)]
         self.tree["survey"].update(turns=1, effects=rewards)
         focus_trees.store_tree(self.world, None, self.tree)
         focus_trees.queue_focus(self.world, "A", "survey")
@@ -346,8 +346,8 @@ class FocusProgressTests(unittest.TestCase):
         self.world.map_data[(1, 3)] = {"id": 3, "owner": "B"}
         self.world.map_data[(1, 4)] = {"id": 4, "owner": "B"}
         self.world.id_to_province = {tile["id"]: tile for tile in self.world.map_data.values()}
-        claim = {"kind": "queue_claim", "province": 2, "additional_provinces": [4]}
-        transfer = {"kind": "transfer_province", "province": 2, "country": "B"}
+        claim = {"kind": "queue_claim", "provinces": [2, 4]}
+        transfer = {"kind": "transfer_province", "provinces": [2], "country": "B"}
         self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [claim])), [])
         run = scripted_events.EventRun(self.game, self.world, {"A", "B"}, [], 1, None)
         country = self.world.nation_data["A"]
@@ -375,7 +375,7 @@ class FocusProgressTests(unittest.TestCase):
         self.assertEqual(third_tile["owner"], "A")
         self.assertIn(3, self.world.nation_data["B"]["claims"])
 
-        give_reward = {"kind": "give_province", "province": 2, "country": "B", "must_control": True}
+        give_reward = {"kind": "give_province", "provinces": [2], "country": "B", "must_control": True}
         self.assertTrue(list(focus_rules.apply_rewards(self.game, "B", [give_reward | {"country": "A"}])))
         self.assertEqual(tile["owner"], "A")
         self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [give_reward])), [])
@@ -388,8 +388,8 @@ class FocusProgressTests(unittest.TestCase):
         second = {"id": 3, "owner": "A"}
         self.world.map_data[(1, 3)] = second
         self.world.id_to_province = {tile["id"]: tile for tile in self.world.map_data.values()}
-        claims = {"province": 2, "additional_provinces": [3]}
-        core = {"province": 2, "additional_provinces": [1, 3]}
+        claims = {"provinces": [2, 3]}
+        core = {"provinces": [2, 1, 3]}
         condition = {"kind": "has_claim", **claims}
         reward = {"kind": "grant_core", **core}
         self.tree["survey"].update(turns=1, conditions=[condition], effects=[reward])
@@ -418,6 +418,9 @@ class FocusProgressTests(unittest.TestCase):
         country["claims"].append(3)
         scripted_events.process_scripted_events(self.game)
         self.assertEqual((own["cores"], second["cores"]), (["A"], ["A"]))
+        for bad in ([], 2, [2, 2], [-1]):
+            with self.subTest(provinces=bad), self.assertRaises(ValueError):
+                focus_rules.validate_entries([{"kind": "grant_core", "provinces": bad}], focus_rules.REWARDS)
 
     def test_transfer_from_any_owner_uses_the_same_settlement_for_focuses_and_events(self):
         self.world.nation_data["C"] = {}
@@ -426,27 +429,27 @@ class FocusProgressTests(unittest.TestCase):
         other_tile = {"id": 3, "owner": "B"}
         self.world.map_data[(1, 3)] = other_tile
         self.world.id_to_province = {province["id"]: province for province in self.world.map_data.values()}
-        reward = {"kind": "transfer_province", "province": 2, "country": None}
+        reward = {"kind": "transfer_province", "provinces": [2], "country": None}
         focus_rules.validate_entries([reward], focus_rules.REWARDS)
         self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [reward])), [])
         self.assertTrue(list(focus_rules.apply_rewards(self.game, "A", [reward])))
         run = scripted_events.EventRun(self.game, self.world, {"A", "B", "C"}, [], 1, None)
         scripted_events.ACTIONS["Transfer Province"].run(
-            run, "A", self.world.nation_data["A"], None, {"rule_parameters": {"province": 3, "country": None}})
+            run, "A", self.world.nation_data["A"], None, {"rule_parameters": {"provinces": [3], "country": None}})
         for province, previous in ((tile, "C"), (other_tile, "B")):
             self.assertEqual(province["owner"], "A")
             self.assertEqual(province["_turn_start_owner"], "A")
             self.assertNotIn(province["id"], self.world.nation_data[previous].get("claims", []))
         with self.assertRaises(ValueError):
-            focus_rules.validate_entries([{"kind": "give_province", "province": 2, "country": None,
+            focus_rules.validate_entries([{"kind": "give_province", "provinces": [2], "country": None,
                                            "must_control": True}], focus_rules.REWARDS)
 
     def test_construction_reward_uses_normal_queue_and_creates_no_refund(self):
         tile = self.world.map_data[(1, 1)]
         tile["cores"] = ["A"]
         self.world.id_to_province = {1: tile}
-        queue = {"kind": "queue_building", "province": 1, "building": "Fixture Factory"}
-        advance = {"kind": "advance_building", "province": 1, "building": "Fixture Factory", "turns": 2}
+        queue = {"kind": "queue_building", "provinces": [1], "building": "Fixture Factory"}
+        advance = {"kind": "advance_building", "provinces": [1], "building": "Fixture Factory", "turns": 2}
         with patch.object(queries, "get_building_library", return_value={"Fixture Factory": {"group": "industry"}}), \
                 patch.object(queries, "get_building_required_tech", return_value=("", 0)), \
                 patch.object(queries, "get_building_cost", return_value={"time": 4, "cost_materials": 10}):

@@ -347,7 +347,7 @@ class FocusTreeScreenTests(unittest.TestCase):
         game = map_double(feedback_text="")
         game.session.mode = MAP_EDITOR
         materials = {"kind": "grant_resources", "resource": "materials", "quantity": 10}
-        core = {"kind": "grant_core", "province": 1}
+        core = {"kind": "grant_core", "provinces": [1]}
         tree = TREE | {"survey": TREE["survey"] | {"start_effects": [materials, core], "effects": [materials, core]}}
         focus_trees.store_tree(game.world, None, tree)
         editor = FocusTreeEditorScreen()
@@ -401,7 +401,7 @@ class FocusTreeScreenTests(unittest.TestCase):
             self.assertIn("B", {key for _, key in pick.call_args.args[2]})
             pick.call_args.args[3](None)
         self.assertEqual(game.world.default_focus_tree["survey"]["effects"],
-                         [{"kind": "transfer_province", "province": 1, "additional_provinces": [2], "country": None}])
+                         [{"kind": "transfer_province", "provinces": [1, 2], "country": None}])
 
     def test_focus_editor_uses_multiline_box_for_description_and_single_line_for_name(self):
         game = map_double(feedback_text="")

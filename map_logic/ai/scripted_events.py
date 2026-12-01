@@ -417,7 +417,7 @@ def _shared_action(rule):
         else:
             for target, reason in scenario_options.reward_failures(run.context, nation, rule, parameters):
                 label = rule.label
-                if parameters.get("additional_provinces"):
+                if len(parameters.get("provinces", ())) > 1:
                     label = scenario_options.describe_parameters(run.world, rule, target)
                 print(f"[SCRIPTED EVENT] Skipping {label} for {nation}: {reason}")
 

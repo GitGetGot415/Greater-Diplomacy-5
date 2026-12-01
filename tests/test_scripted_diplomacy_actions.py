@@ -88,8 +88,8 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
                 {"type": "Resource Reserve", "rule_parameters": {"resource": "materials", "amount": 8, "operator": ">="}},
             ],
             "actions": [
-                {"type": "Queue Construction", "rule_parameters": {"province": 1, "building": "Fixture Factory"}},
-                {"type": "Advance Construction", "rule_parameters": {"province": 1, "building": "Fixture Factory", "turns": 2}},
+                {"type": "Queue Construction", "rule_parameters": {"provinces": [1], "building": "Fixture Factory"}},
+                {"type": "Advance Construction", "rule_parameters": {"provinces": [1], "building": "Fixture Factory", "turns": 2}},
                 {"type": "Grant Resources", "rule_parameters": {"resource": "materials", "quantity": 3}},
             ],
             "fire_once": True, "trigger_type": "Both",
@@ -231,7 +231,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
                 other_tile["units"] = [queries.create_unit_dict(unit_type, "A", library)]
                 untouched = tile["units"][0]
                 elsewhere = other_tile["units"][0]
-                position = {"province": tile["id"], "unit_type": unit_type}
+                position = {"provinces": [tile["id"]], "unit_type": unit_type}
                 rules = [
                     {"kind": "add_units", **position, "country": "A", "quantity": 2},
                     {"kind": "transfer_units", **position, "source_country": "A", "country": "B", "quantity": 1},
@@ -290,7 +290,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
                     patch.object(scenario_rule_editor.dialogs, "ask_integer", side_effect=lambda _title, _label, accept, **_: accept(2)):
                 scenario_rule_editor.edit_fields(game, "A", scenario_options.REWARDS[rule_id], {}, saved.append,
                                                 unexpected_back, choose=choose, redraw=lambda: None)
-        self.assertEqual(saved, [{"require_leader": False}, {"province": province_id, "source_country": None,
+        self.assertEqual(saved, [{"require_leader": False}, {"provinces": [province_id], "source_country": None,
                                                              "unit_type": None, "country": "B", "quantity": 2}])
 
     def test_guarantee_and_access_requests_are_queued_through_normal_diplomacy(self):

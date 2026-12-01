@@ -807,8 +807,13 @@
           "position": [0, 0],
           "description": "omg industry focus!!!",
           "effects": [
-            {"kind": "queue_building", "province": 1141, "building": "Basic Factory"},
-            {"kind": "advance_building", "province": 1141, "building": "Basic Factory", "turns": 16}
+            {"kind": "queue_building", "provinces": [1141], "building": "Basic Factory"},
+            {
+              "kind": "advance_building",
+              "provinces": [1141],
+              "building": "Basic Factory",
+              "turns": 16
+            }
           ]
         },
         "4f965b371d7140a79a47170606c63b56": {
@@ -825,8 +830,13 @@
           "turns": 1,
           "position": [0, 1],
           "effects": [
-            {"kind": "queue_building", "province": 1148, "building": "Basic Factory"},
-            {"kind": "advance_building", "province": 1148, "building": "Basic Factory", "turns": 20}
+            {"kind": "queue_building", "provinces": [1148], "building": "Basic Factory"},
+            {
+              "kind": "advance_building",
+              "provinces": [1148],
+              "building": "Basic Factory",
+              "turns": 20
+            }
           ],
           "description": "another one",
           "prerequisites": ["5eaf31a4612c45a6bffe21ce06c60c5c"],
@@ -1234,17 +1244,11 @@
           "prerequisites": [],
           "prerequisite_mode": "all",
           "effects": [
-            {"kind": "grant_core", "province": 852, "must_control": false},
-            {"kind": "grant_core", "province": 838, "must_control": false},
-            {"kind": "grant_core", "province": 839, "must_control": false},
-            {"kind": "grant_core", "province": 858, "must_control": false},
-            {"kind": "grant_core", "province": 870, "must_control": false},
-            {"kind": "grant_core", "province": 891, "must_control": false},
-            {"kind": "grant_core", "province": 905, "must_control": false},
-            {"kind": "grant_core", "province": 825, "must_control": false},
-            {"kind": "grant_core", "province": 812, "must_control": false},
-            {"kind": "grant_core", "province": 789, "must_control": false},
-            {"kind": "grant_core", "province": 791, "must_control": false}
+            {
+              "kind": "grant_core",
+              "provinces": [852, 838, 839, 858, 870, 891, 905, 825, 812, 789, 791],
+              "must_control": false
+            }
           ],
           "description": "A former state. We must have them back."
         },
@@ -1256,24 +1260,29 @@
           "prerequisites": ["4f965b371d7140a79a47170606c63b56"],
           "prerequisite_mode": "all",
           "effects": [
-            {"kind": "grant_core", "province": 354, "must_control": false},
-            {"kind": "grant_core", "province": 377, "must_control": false},
-            {"kind": "grant_core", "province": 317, "must_control": false},
-            {"kind": "grant_core", "province": 364, "must_control": false},
-            {"kind": "grant_core", "province": 334, "must_control": false},
-            {"kind": "grant_core", "province": 305, "must_control": false},
-            {"kind": "grant_core", "province": 293, "must_control": false},
-            {"kind": "grant_core", "province": 285, "must_control": false},
-            {"kind": "grant_core", "province": 270, "must_control": false},
-            {"kind": "grant_core", "province": 283, "must_control": false},
-            {"kind": "grant_core", "province": 240, "must_control": false},
-            {"kind": "grant_core", "province": 215, "must_control": false},
-            {"kind": "grant_core", "province": 207, "must_control": false},
-            {"kind": "grant_core", "province": 219, "must_control": false},
-            {"kind": "grant_core", "province": 251, "must_control": false},
-            {"kind": "grant_core", "province": 335, "must_control": false},
-            {"kind": "grant_core", "province": 219, "must_control": false},
-            {"kind": "grant_core", "province": 255, "must_control": false}
+            {
+              "kind": "grant_core",
+              "provinces": [
+                354,
+                377,
+                317,
+                364,
+                334,
+                305,
+                293,
+                285,
+                270,
+                283,
+                240,
+                215,
+                207,
+                219,
+                251,
+                335,
+                255
+              ],
+              "must_control": false
+            }
           ]
         },
         "36769428d3b945fea49e8c8056092f2e": {
@@ -1284,26 +1293,32 @@
           "prerequisite_mode": "all",
           "description": "Ah screw it, might as well get them too.",
           "effects": [
-            {"kind": "grant_core", "province": 200, "must_control": false},
-            {"kind": "grant_core", "province": 152, "must_control": false},
-            {"kind": "grant_core", "province": 180, "must_control": false},
-            {"kind": "grant_core", "province": 204, "must_control": false},
-            {"kind": "grant_core", "province": 177, "must_control": false},
-            {"kind": "grant_core", "province": 153, "must_control": false},
-            {"kind": "grant_core", "province": 184, "must_control": false},
-            {"kind": "grant_core", "province": 144, "must_control": false},
-            {"kind": "grant_core", "province": 122, "must_control": false},
-            {"kind": "grant_core", "province": 123, "must_control": false},
-            {"kind": "grant_core", "province": 150, "must_control": false},
-            {"kind": "grant_core", "province": 121, "must_control": false},
-            {"kind": "grant_core", "province": 97, "must_control": false},
-            {"kind": "grant_core", "province": 96, "must_control": false},
-            {"kind": "grant_core", "province": 50, "must_control": false},
-            {"kind": "grant_core", "province": 43, "must_control": false},
-            {"kind": "grant_core", "province": 74, "must_control": false},
-            {"kind": "grant_core", "province": 120, "must_control": false},
-            {"kind": "grant_core", "province": 118, "must_control": false},
-            {"kind": "grant_core", "province": 255, "must_control": false}
+            {
+              "kind": "grant_core",
+              "provinces": [
+                200,
+                152,
+                180,
+                204,
+                177,
+                153,
+                184,
+                144,
+                122,
+                123,
+                150,
+                121,
+                97,
+                96,
+                50,
+                43,
+                74,
+                120,
+                118,
+                255
+              ],
+              "must_control": false
+            }
           ]
         },
         "8eeb0c0c18134cee874f9707097d3792": {
@@ -1313,7 +1328,7 @@
           "prerequisites": ["36769428d3b945fea49e8c8056092f2e"],
           "prerequisite_mode": "all",
           "description": "what",
-          "effects": [{"kind": "grant_core", "province": 1408, "must_control": false}],
+          "effects": [{"kind": "grant_core", "provinces": [1408], "must_control": false}],
           "start_effects": [{"kind": "grant_resources", "resource": "manpower", "quantity": 1000}]
         },
         "c12cfa5ff6cd46ffb9ecefcec4001570": {
@@ -1887,16 +1902,11 @@
           "position": [1, 0],
           "description": "only in ohio",
           "effects": [
-            {"kind": "grant_core", "province": 962, "must_control": false},
-            {"kind": "grant_core", "province": 983, "must_control": false},
-            {"kind": "grant_core", "province": 1014, "must_control": false},
-            {"kind": "grant_core", "province": 978, "must_control": false},
-            {"kind": "grant_core", "province": 1003, "must_control": false},
-            {"kind": "grant_core", "province": 994, "must_control": false},
-            {"kind": "grant_core", "province": 1024, "must_control": false},
-            {"kind": "grant_core", "province": 1018, "must_control": false},
-            {"kind": "grant_core", "province": 995, "must_control": false},
-            {"kind": "grant_core", "province": 1010, "must_control": false}
+            {
+              "kind": "grant_core",
+              "provinces": [962, 983, 1014, 978, 1003, 994, 1024, 1018, 995, 1010],
+              "must_control": false
+            }
           ]
         }
       },
@@ -2124,11 +2134,11 @@
             {"kind": "grant_resources", "resource": "materials", "quantity": 99999},
             {"kind": "grant_resources", "resource": "fuel", "quantity": 9999},
             {"kind": "grant_resources", "resource": "manpower", "quantity": 9999},
-            {"kind": "queue_building", "province": 190, "building": "Basic Factory"},
-            {"kind": "queue_building", "province": 174, "building": "Basic Factory"},
-            {"kind": "queue_building", "province": 61, "building": "Basic Factory"},
-            {"kind": "queue_building", "province": 89, "building": "Basic Factory"},
-            {"kind": "queue_building", "province": 135, "building": "Basic Factory"}
+            {"kind": "queue_building", "provinces": [190], "building": "Basic Factory"},
+            {"kind": "queue_building", "provinces": [174], "building": "Basic Factory"},
+            {"kind": "queue_building", "provinces": [61], "building": "Basic Factory"},
+            {"kind": "queue_building", "provinces": [89], "building": "Basic Factory"},
+            {"kind": "queue_building", "provinces": [135], "building": "Basic Factory"}
           ]
         }
       },
@@ -2281,18 +2291,17 @@
             {"kind": "grant_resources", "resource": "manpower", "quantity": 10000},
             {"kind": "grant_resources", "resource": "materials", "quantity": 10000},
             {"kind": "grant_resources", "resource": "fuel", "quantity": 10000},
-            {"kind": "transfer_province", "province": 1063, "country": null},
-            {"kind": "grant_core", "province": 1063, "must_control": false},
-            {"kind": "transfer_province", "province": 1109, "country": null},
-            {"kind": "grant_core", "province": 1109, "must_control": false},
-            {"kind": "transfer_province", "province": 1028, "country": null},
-            {"kind": "grant_core", "province": 1028, "must_control": false},
-            {"kind": "transfer_province", "province": 1229, "country": null},
-            {"kind": "grant_core", "province": 1229, "must_control": false},
-            {"kind": "transfer_province", "province": 1223, "country": null},
-            {"kind": "grant_core", "province": 1223, "must_control": false},
-            {"kind": "transfer_province", "province": 1315, "country": null},
-            {"kind": "grant_core", "province": 1315, "must_control": false},
+            {"kind": "transfer_province", "provinces": [1063], "country": null},
+            {
+              "kind": "grant_core",
+              "provinces": [1063, 1109, 1028, 1229, 1223, 1315],
+              "must_control": false
+            },
+            {"kind": "transfer_province", "provinces": [1109], "country": null},
+            {"kind": "transfer_province", "provinces": [1028], "country": null},
+            {"kind": "transfer_province", "provinces": [1229], "country": null},
+            {"kind": "transfer_province", "provinces": [1223], "country": null},
+            {"kind": "transfer_province", "provinces": [1315], "country": null},
             {"kind": "disband_faction", "require_leader": false},
             {
               "kind": "draft_diplomacy",
@@ -2302,7 +2311,7 @@
             },
             {
               "kind": "transfer_units",
-              "province": 1063,
+              "provinces": [1063],
               "source_country": null,
               "unit_type": null,
               "country": "Ordensstaat Burgund",
@@ -2310,7 +2319,7 @@
             },
             {
               "kind": "transfer_units",
-              "province": 1109,
+              "provinces": [1109],
               "source_country": null,
               "unit_type": null,
               "country": "Ordensstaat Burgund",
@@ -2318,7 +2327,7 @@
             },
             {
               "kind": "transfer_units",
-              "province": 1028,
+              "provinces": [1028],
               "source_country": null,
               "unit_type": null,
               "country": "Ordensstaat Burgund",
@@ -2326,7 +2335,7 @@
             },
             {
               "kind": "transfer_units",
-              "province": 1229,
+              "provinces": [1229],
               "source_country": null,
               "unit_type": null,
               "country": "Ordensstaat Burgund",
@@ -2334,7 +2343,7 @@
             },
             {
               "kind": "transfer_units",
-              "province": 1223,
+              "provinces": [1223],
               "source_country": null,
               "unit_type": null,
               "country": "Ordensstaat Burgund",
@@ -2342,7 +2351,7 @@
             },
             {
               "kind": "transfer_units",
-              "province": 1315,
+              "provinces": [1315],
               "source_country": null,
               "unit_type": null,
               "country": "Ordensstaat Burgund",
@@ -2358,7 +2367,7 @@
           "effects": [
             {
               "kind": "add_units",
-              "province": 1408,
+              "provinces": [1408],
               "country": "Ordensstaat Burgund",
               "unit_type": "Jet Bomber I",
               "quantity": 1
@@ -2377,7 +2386,7 @@
           "effects": [
             {
               "kind": "add_units",
-              "province": 1408,
+              "provinces": [1408],
               "country": "Ordensstaat Burgund",
               "unit_type": "Main Battle Tank III",
               "quantity": 3
@@ -2520,8 +2529,13 @@
           "effects": [
             {"kind": "grant_resources", "resource": "materials", "quantity": 10000},
             {"kind": "grant_resources", "resource": "manpower", "quantity": 10000},
-            {"kind": "queue_building", "province": 237, "building": "Basic Factory"},
-            {"kind": "advance_building", "province": 237, "building": "Basic Factory", "turns": 18}
+            {"kind": "queue_building", "provinces": [237], "building": "Basic Factory"},
+            {
+              "kind": "advance_building",
+              "provinces": [237],
+              "building": "Basic Factory",
+              "turns": 18
+            }
           ]
         }
       }
@@ -2676,19 +2690,11 @@
           "prerequisites": ["5eaf31a4612c45a6bffe21ce06c60c5c"],
           "prerequisite_mode": "all",
           "effects": [
-            {"kind": "grant_core", "province": 139, "must_control": false},
-            {"kind": "grant_core", "province": 165, "must_control": false},
-            {"kind": "grant_core", "province": 140, "must_control": false},
-            {"kind": "grant_core", "province": 134, "must_control": false},
-            {"kind": "grant_core", "province": 160, "must_control": false},
-            {"kind": "grant_core", "province": 146, "must_control": false},
-            {"kind": "grant_core", "province": 127, "must_control": false},
-            {"kind": "grant_core", "province": 155, "must_control": false},
-            {"kind": "grant_core", "province": 128, "must_control": false},
-            {"kind": "grant_core", "province": 188, "must_control": false},
-            {"kind": "grant_core", "province": 156, "must_control": false},
-            {"kind": "grant_core", "province": 170, "must_control": false},
-            {"kind": "grant_core", "province": 133, "must_control": false}
+            {
+              "kind": "grant_core",
+              "provinces": [139, 165, 140, 134, 160, 146, 127, 155, 128, 188, 156, 170, 133],
+              "must_control": false
+            }
           ],
           "description": "we gotta CORE"
         }
@@ -3063,7 +3069,7 @@
             {"kind": "grant_resources", "resource": "manpower", "quantity": 99999},
             {
               "kind": "add_units",
-              "province": 153,
+              "provinces": [153],
               "country": "49ers",
               "unit_type": "WW2 Railroad Gun I",
               "quantity": 1
@@ -3590,22 +3596,28 @@
           "turns": 1,
           "position": [0, 1],
           "effects": [
-            {"kind": "grant_core", "province": 322, "must_control": false},
-            {"kind": "grant_core", "province": 301, "must_control": false},
-            {"kind": "grant_core", "province": 288, "must_control": false},
-            {"kind": "grant_core", "province": 277, "must_control": false},
-            {"kind": "grant_core", "province": 252, "must_control": false},
-            {"kind": "grant_core", "province": 271, "must_control": false},
-            {"kind": "grant_core", "province": 234, "must_control": false},
-            {"kind": "grant_core", "province": 220, "must_control": false},
-            {"kind": "grant_core", "province": 226, "must_control": false},
-            {"kind": "grant_core", "province": 247, "must_control": false},
-            {"kind": "grant_core", "province": 243, "must_control": false},
-            {"kind": "grant_core", "province": 237, "must_control": false},
-            {"kind": "grant_core", "province": 227, "must_control": false},
-            {"kind": "grant_core", "province": 229, "must_control": false},
-            {"kind": "grant_core", "province": 262, "must_control": false},
-            {"kind": "grant_core", "province": 276, "must_control": false}
+            {
+              "kind": "grant_core",
+              "provinces": [
+                322,
+                301,
+                288,
+                277,
+                252,
+                271,
+                234,
+                220,
+                226,
+                247,
+                243,
+                237,
+                227,
+                229,
+                262,
+                276
+              ],
+              "must_control": false
+            }
           ],
           "prerequisites": ["5eaf31a4612c45a6bffe21ce06c60c5c"],
           "prerequisite_mode": "all",
@@ -3827,8 +3839,13 @@
           "prerequisites": ["f08d54b5bd544fb289a6376f7071abdf"],
           "prerequisite_mode": "all",
           "effects": [
-            {"kind": "queue_building", "province": 253, "building": "Basic Factory"},
-            {"kind": "advance_building", "province": 253, "building": "Basic Factory", "turns": 18}
+            {"kind": "queue_building", "provinces": [253], "building": "Basic Factory"},
+            {
+              "kind": "advance_building",
+              "provinces": [253],
+              "building": "Basic Factory",
+              "turns": 18
+            }
           ],
           "description": "yeah"
         }
@@ -3984,11 +4001,16 @@
           "description": "im hearting it im hearting it",
           "effects": [
             {"kind": "grant_resources", "resource": "manpower", "quantity": 1000},
-            {"kind": "queue_building", "province": 669, "building": "Basic Factory"},
-            {"kind": "advance_building", "province": 669, "building": "Basic Factory", "turns": 18},
+            {"kind": "queue_building", "provinces": [669], "building": "Basic Factory"},
+            {
+              "kind": "advance_building",
+              "provinces": [669],
+              "building": "Basic Factory",
+              "turns": 18
+            },
             {
               "kind": "add_units",
-              "province": 598,
+              "provinces": [598],
               "country": "Hearts of San Francisco",
               "unit_type": "Main Battle Tank III",
               "quantity": 3
@@ -4011,16 +4033,12 @@
           "position": [1, 1],
           "description": "HEART HEART HEART",
           "effects": [
-            {"kind": "queue_claim", "province": 734},
-            {"kind": "queue_claim", "province": 770},
-            {"kind": "queue_claim", "province": 809},
-            {"kind": "grant_core", "province": 558, "must_control": false},
-            {"kind": "grant_core", "province": 588, "must_control": false},
-            {"kind": "grant_core", "province": 652, "must_control": false},
-            {"kind": "grant_core", "province": 643, "must_control": false},
-            {"kind": "grant_core", "province": 672, "must_control": false},
-            {"kind": "queue_claim", "province": 832},
-            {"kind": "queue_claim", "province": 853}
+            {"kind": "queue_claim", "provinces": [734]},
+            {"kind": "queue_claim", "provinces": [770]},
+            {"kind": "queue_claim", "provinces": [809]},
+            {"kind": "grant_core", "provinces": [558, 588, 652, 643, 672], "must_control": false},
+            {"kind": "queue_claim", "provinces": [832]},
+            {"kind": "queue_claim", "provinces": [853]}
           ]
         },
         "451b9e44b1ce47c5b82e9481be8a8547": {
@@ -4032,7 +4050,7 @@
           "effects": [
             {
               "kind": "add_units",
-              "province": 598,
+              "provinces": [598],
               "country": "Hearts of San Francisco",
               "unit_type": "Networked Infantry V",
               "quantity": 5
@@ -4050,10 +4068,7 @@
             "451b9e44b1ce47c5b82e9481be8a8547"
           ],
           "prerequisite_mode": "all",
-          "effects": [
-            {"kind": "grant_core", "province": 430, "must_control": false},
-            {"kind": "grant_core", "province": 405, "must_control": false}
-          ]
+          "effects": [{"kind": "grant_core", "provinces": [430, 405], "must_control": false}]
         }
       },
       "scripted_events": [
