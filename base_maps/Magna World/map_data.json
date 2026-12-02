@@ -105869,8 +105869,8 @@
     },
     "(84, 17, 0)": {
         "id": 4436,
-        "terrain": "coastal_sea",
-        "is_coastal": false,
+        "terrain": "jungle",
+        "is_coastal": true,
         "center": [
             1936,
             1005
@@ -106850,8 +106850,8 @@
     },
     "(126, 17, 0)": {
         "id": 4478,
-        "terrain": "coastal_sea",
-        "is_coastal": false,
+        "terrain": "jungle",
+        "is_coastal": true,
         "center": [
             1959,
             1023
@@ -111532,8 +111532,8 @@
     },
     "(66, 18, 0)": {
         "id": 4674,
-        "terrain": "coastal_sea",
-        "is_coastal": false,
+        "terrain": "jungle",
+        "is_coastal": true,
         "center": [
             1971,
             1092
@@ -113049,8 +113049,8 @@
     },
     "(130, 18, 0)": {
         "id": 4738,
-        "terrain": "coastal_sea",
-        "is_coastal": false,
+        "terrain": "jungle",
+        "is_coastal": true,
         "center": [
             1961,
             1113
