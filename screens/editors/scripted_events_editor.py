@@ -1268,7 +1268,8 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
         for i, y in self.pane_rows("nations", len(self.countries), self.nations_top,
                                  self.nations_view_h, row_h=30):
             cid = self.countries[i]
-            btn = self.button(self.nat_x, y, self.NAT_W - 24, "blue", text_utils.truncate_chars(cid, 26),
+            color = "blue" if self.map_ref.world.nation_data.get(cid, {}).get("scripted_events") else "grey"
+            btn = self.button(self.nat_x, y, self.NAT_W - 24, color, text_utils.truncate_chars(cid, 26),
                               lambda cc=cid: self.select_nation(cc), sound_kind="select_category")
             btn.is_selected = cid == self.target
             self.add_pane_row("nations", btn)
