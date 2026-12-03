@@ -1,61 +1,15 @@
 import os
 import pygame
 import data.constants as c
-from data import migrations, queries
+from data import queries
 from data.io import settings_schema, starting_defaults
 
 CONFIG_PATH = c.SETTINGS_CONFIG_PATH
 
-def save_settings(keybind_dict, sfx_volume, music_volume, num_players=None, ai_mode=None,
-                  gemini_api_key=None, chatgpt_api_key=None, claude_api_key=None, ollama_base_url=None,
-                  gemini_model=None, chatgpt_model=None, claude_model=None, ollama_model=None,
-                  ai_immersion_level=None, music_pitch=None, sfx_pitch=None, target_fps=None,
-                  ai_threads=None, show_fps=None, show_intro_popup=None,
-                  saves_dir=None, custom_scenarios_dir=None,
-                  ocean_light_color=None, ocean_dark_color=None,
-                  tournament_saves_dir=None, checkerboard_water=None,
-                  deepseek_api_key=None, kimi_api_key=None,
-                  deepseek_model=None, kimi_model=None,
-                  ai_turn_budget_seconds=None,
-                  unit_art_style=None,
-                  map_navigation_mode=None,
-                  orders_key_changes_screen=None, economy_key_changes_screen=None,
-                  battle_display_mode=None,
-                  mouse_button_actions=None,
-                  army_group_animations=None,
-                  music_pitch_timeline=None,
-                  show_unclaimed=None,
-                  openrouter_api_key=None, openrouter_model=None,
-                  checkerboard_gradient_strength=None,
-                  checkerboard_scroll_speed=None,
-                  tactical_infantry_songs=None, tactical_tank_songs=None,
-                  control_mode=None,
-                  show_tactical_intro_popup=None,
-                  *, show_strategic_intro_popup=None,
-                  **legacy_settings):
-    """Adapt the legacy save signature to the named settings writer.
-
-    Keep positional argument slots for older callers.
-    Accept older keyword names for renamed fields.
-    A current keyword takes priority, including an empty string.
-    None uses the schema default, or an older keyword for a renamed field.
-    Write current JSON keys from settings_schema.SETTINGS_FIELDS.
-    """
-    unexpected = set(legacy_settings) - migrations.LEGACY_SETTINGS_KEYWORD_NAMES
-    if unexpected:
-        raise TypeError(f"Unknown settings arguments: {', '.join(sorted(unexpected))}")
-    values = {name: value for name, value in locals().items()
-              if name in settings_schema.SETTINGS_ORDER and value is not None}
-    if show_intro_popup is not None:
-        values["show_intro_popup"] = show_intro_popup
-    values.update(legacy_settings)
-    save_settings_values(keybind_dict, values)
-
-
 def save_settings_values(keybind_dict, values):
     """Write named settings and pygame keybinds using the current schema."""
     values = {name: value for name, value in values.items()
-              if value is not None or name in migrations.LEGACY_SETTINGS_KEYWORD_NAMES}
+              if value is not None}
 
     # ``None`` is an intentional, persistent "unassigned" binding.  Omitting
     # it would make load restore the action's default, which prevents players
@@ -93,7 +47,7 @@ def _load_keybinds(saved_data, default_binds):
             binds[action] = None
             continue
         # Deliberately unguarded: an unparseable key name propagates to
-        # load_settings' handler, which falls back to defaults for the whole
+        # the settings loader, which falls back to defaults for the whole
         # file. Preserved from the original -- treating a corrupt keybind as
         # "this settings file is not trustworthy" is a judgement call, not an
         # accident, so it is not something to change while refactoring.
@@ -129,8 +83,3 @@ def load_settings_result(default_binds, default_volume=None, default_music_volum
     except Exception as e:
         print(f"Error loading settings: {e}")
         return settings_schema.SettingsLoadResult(dict(default_binds), fallback)
-
-
-def load_settings(default_binds, default_volume=None, default_music_volume=None):
-    """Preserve the positional interface for older callers."""
-    return load_settings_result(default_binds, default_volume, default_music_volume).as_tuple()

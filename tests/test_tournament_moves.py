@@ -11,7 +11,6 @@ from unittest import mock
 import data.constants as c
 from tests.stub_map_screen import MapDouble, fill_state_defaults, map_double, state_owner, synchronous_progress
 from tests.research_fixtures import research_lock_cases
-from tests.migration_fixtures import malformed_records
 from tests.politics_fixtures import policy_fixtures
 from tests.tournament_fixtures import fast_tournament_crypto
 from data import queries
@@ -159,117 +158,108 @@ class TournamentMoveTests(unittest.TestCase):
         from map_logic.diplomacy import diplomacy_messages as dm
 
         long_text = "Ordinary text " * 320
-        for compatibility_projection in (False, True):
-            for mode in ("valid", "missing_source", "malformed_source", "stale", "wrong_key"):
-                with self.subTest(compatibility_projection=compatibility_projection, mode=mode), tempfile.TemporaryDirectory() as directory:
-                    host = Host()
-                    source = {"message_id": "received-id", "sender": "Member", "content": "Original text", "read": False}
-                    host.world.nation_data["Leader"]["inbox"] = [source]
-                    local = copy.deepcopy(host.world.nation_data)
-                    dm.queue_text_message(local, "Leader", "Outsider", long_text)
-                    dm.queue_forwarded_message(local, "Leader", "Outsider", "Leader", source)
-                    request = local["Leader"]["pending_diplomacy"]["Outsider"]
-                    request["forwarded_message"]["content"] = "Forged text"
-                    request["forwarded_source"] = "Member"
-                    if mode == "missing_source":
-                        request["forwarded_message"]["message_id"] = "not-received"
-                    elif mode == "malformed_source":
-                        request["forwarded_message"] = None
-                    move = self.player_data(host)
-                    if compatibility_projection:
-                        move["nation_data"] = local["Leader"]
-                    move["player_intents"] = [{"type": "country_diplomacy",
-                        "pending": local["Leader"]["pending_diplomacy"], "responses": {},
-                        "draft_lists": local["Leader"]["draft_lists"]}]
-                    if mode == "stale":
-                        move["tournament_turn"] -= 1
-                    path = self.write_move(directory, "forward.gd5move", "Leader", move)
-                    if mode == "wrong_key":
-                        with open(path) as stream:
-                            envelope = json.load(stream)
-                        envelope["hash"] = tournament_files.hash_key("incorrect-key")
-                        with open(path, "w") as stream:
-                            json.dump(envelope, stream)
-                    summary = self.import_moves(host, [path])
-                    self.assertEqual(summary["loaded"], int(mode == "valid"), summary)
-                    if mode == "valid":
-                        pending = dm.get_pending(host.world.nation_data, "Leader", "Outsider")
-                        self.assertEqual(pending["forwarded_message"], source)
-                        self.assertEqual(pending["forwarded_source"], "Leader")
-                        self.assertEqual(host.world.nation_data["Leader"]["draft_lists"], {"Outsider": [long_text]})
-                    else:
-                        self.assertEqual(dm.get_pending(host.world.nation_data, "Leader", "Outsider"), {})
+        for mode in ("valid", "missing_source", "malformed_source", "stale", "wrong_key"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
+                host = Host()
+                source = {"message_id": "received-id", "sender": "Member", "content": "Original text", "read": False}
+                host.world.nation_data["Leader"]["inbox"] = [source]
+                local = copy.deepcopy(host.world.nation_data)
+                dm.queue_text_message(local, "Leader", "Outsider", long_text)
+                dm.queue_forwarded_message(local, "Leader", "Outsider", "Leader", source)
+                request = local["Leader"]["pending_diplomacy"]["Outsider"]
+                request["forwarded_message"]["content"] = "Forged text"
+                request["forwarded_source"] = "Member"
+                if mode == "missing_source":
+                    request["forwarded_message"]["message_id"] = "not-received"
+                elif mode == "malformed_source":
+                    request["forwarded_message"] = None
+                move = self.player_data(host)
+                move["player_intents"] = [{"type": "country_diplomacy",
+                    "pending": local["Leader"]["pending_diplomacy"], "responses": {},
+                    "draft_lists": local["Leader"]["draft_lists"]}]
+                if mode == "stale":
+                    move["tournament_turn"] -= 1
+                path = self.write_move(directory, "forward.gd5move", "Leader", move)
+                if mode == "wrong_key":
+                    with open(path) as stream:
+                        envelope = json.load(stream)
+                    envelope["hash"] = tournament_files.hash_key("incorrect-key")
+                    with open(path, "w") as stream:
+                        json.dump(envelope, stream)
+                summary = self.import_moves(host, [path])
+                self.assertEqual(summary["loaded"], int(mode == "valid"), summary)
+                if mode == "valid":
+                    pending = dm.get_pending(host.world.nation_data, "Leader", "Outsider")
+                    self.assertEqual(pending["forwarded_message"], source)
+                    self.assertEqual(pending["forwarded_source"], "Leader")
+                    self.assertEqual(host.world.nation_data["Leader"]["draft_lists"], {"Outsider": [long_text]})
+                else:
+                    self.assertEqual(dm.get_pending(host.world.nation_data, "Leader", "Outsider"), {})
 
     def test_forward_after_previous_turn_preserves_reply_record_in_tournament_moves(self):
         from map_logic.actions.player_actions import collect_map_commands
         from map_logic.diplomacy import diplomacy_messages as dm
 
-        for compatibility_projection in (False, True):
-            for mode in ("valid", "missing_source", "stale_reference"):
-                with self.subTest(compatibility_projection=compatibility_projection, mode=mode), tempfile.TemporaryDirectory() as directory:
-                    host = Host()
-                    source = {"message_id": "received-id", "sender": "Member", "content": "Original text", "read": False}
-                    host.world.nation_data["Leader"]["inbox"] = [source]
-                    previous = copy.deepcopy(dm.set_pending(host.world.nation_data, "Leader", "Outsider", "MSG:Previous turn", turns=1))
-                    local = map_double(map_data={}, id_to_province={}, nation_colors={}, nation_data=copy.deepcopy(host.world.nation_data))
-                    dm.queue_forwarded_message(local.world.nation_data, "Leader", "Outsider", "Leader", source)
-                    command = next(item for item in collect_map_commands(local, "Leader") if item["type"] == "country_diplomacy")
-                    request = dm.get_pending(local.world.nation_data, "Leader", "Outsider")
-                    if mode == "missing_source":
-                        request["forwarded_message"]["message_id"] = "not-received"
-                        command["pending"]["Outsider"]["forwarded_message"]["message_id"] = "not-received"
-                    elif mode == "stale_reference":
-                        request["request_id"] = "expired-request"
-                        command["pending"]["Outsider"]["request_id"] = "expired-request"
-                    move = self.player_data(host)
-                    if compatibility_projection:
-                        move["nation_data"] = local.world.nation_data["Leader"]
-                    move["player_intents"] = [command]
-                    path = self.write_move(directory, "forward.gd5move", "Leader", move)
-                    summary = self.import_moves(host, [path])
-                    self.assertEqual(summary["loaded"], int(mode == "valid"), summary)
-                    pending = dm.get_pending(host.world.nation_data, "Leader", "Outsider")
-                    expected = dict(previous, forwarded_message=source, forwarded_source="Leader") if mode == "valid" else previous
-                    self.assertEqual(pending, expected)
+        for mode in ("valid", "missing_source", "stale_reference"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
+                host = Host()
+                source = {"message_id": "received-id", "sender": "Member", "content": "Original text", "read": False}
+                host.world.nation_data["Leader"]["inbox"] = [source]
+                previous = copy.deepcopy(dm.set_pending(host.world.nation_data, "Leader", "Outsider", "MSG:Previous turn", turns=1))
+                local = map_double(map_data={}, id_to_province={}, nation_colors={}, nation_data=copy.deepcopy(host.world.nation_data))
+                dm.queue_forwarded_message(local.world.nation_data, "Leader", "Outsider", "Leader", source)
+                command = next(item for item in collect_map_commands(local, "Leader") if item["type"] == "country_diplomacy")
+                request = dm.get_pending(local.world.nation_data, "Leader", "Outsider")
+                if mode == "missing_source":
+                    request["forwarded_message"]["message_id"] = "not-received"
+                    command["pending"]["Outsider"]["forwarded_message"]["message_id"] = "not-received"
+                elif mode == "stale_reference":
+                    request["request_id"] = "expired-request"
+                    command["pending"]["Outsider"]["request_id"] = "expired-request"
+                move = self.player_data(host)
+                move["player_intents"] = [command]
+                path = self.write_move(directory, "forward.gd5move", "Leader", move)
+                summary = self.import_moves(host, [path])
+                self.assertEqual(summary["loaded"], int(mode == "valid"), summary)
+                pending = dm.get_pending(host.world.nation_data, "Leader", "Outsider")
+                expected = dict(previous, forwarded_message=source, forwarded_source="Leader") if mode == "valid" else previous
+                self.assertEqual(pending, expected)
 
     def test_text_follow_up_preserves_sent_message_and_forward_in_tournament_moves(self):
         from map_logic.actions.player_actions import collect_map_commands
         from map_logic.diplomacy import diplomacy_messages as dm
 
-        for compatibility_projection in (False, True):
-            for mode in ("valid", "stale", "wrong_key", "duplicate"):
-                with self.subTest(compatibility_projection=compatibility_projection, mode=mode), tempfile.TemporaryDirectory() as directory:
-                    host = Host()
-                    source = {"message_id": "source-id", "sender": "Member", "content": "Forward this", "read": False}
-                    host.world.nation_data["Leader"]["inbox"] = [source]
-                    previous = copy.deepcopy(dm.set_pending(host.world.nation_data, "Leader", "Outsider", "MSG:Previous turn", turns=1))
-                    local = map_double(map_data={}, id_to_province={}, nation_colors={}, nation_data=copy.deepcopy(host.world.nation_data))
-                    dm.queue_forwarded_message(local.world.nation_data, "Leader", "Outsider", "Leader", source)
-                    dm.queue_text_message(local.world.nation_data, "Leader", "Outsider", "Follow-up")
-                    move = self.player_data(host)
-                    if compatibility_projection:
-                        move["nation_data"] = local.world.nation_data["Leader"]
-                    move["player_intents"] = [item for item in collect_map_commands(local, "Leader") if item["type"] == "country_diplomacy"]
-                    if mode == "stale":
-                        move["tournament_turn"] -= 1
-                    path = self.write_move(directory, "follow_up.gd5move", "Leader", move)
-                    if mode == "wrong_key":
-                        with open(path) as stream:
-                            payload = json.load(stream)
-                        payload["hash"] = tournament_files.hash_key("wrong-key")
-                        with open(path, "w") as stream:
-                            json.dump(payload, stream)
-                    summary = self.import_moves(host, [path])
-                    allowed = mode in ("valid", "duplicate")
-                    self.assertEqual(summary["loaded"], int(allowed), summary)
-                    expected = dict(previous, forwarded_message=source, forwarded_source="Leader") if allowed else previous
+        for mode in ("valid", "stale", "wrong_key", "duplicate"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
+                host = Host()
+                source = {"message_id": "source-id", "sender": "Member", "content": "Forward this", "read": False}
+                host.world.nation_data["Leader"]["inbox"] = [source]
+                previous = copy.deepcopy(dm.set_pending(host.world.nation_data, "Leader", "Outsider", "MSG:Previous turn", turns=1))
+                local = map_double(map_data={}, id_to_province={}, nation_colors={}, nation_data=copy.deepcopy(host.world.nation_data))
+                dm.queue_forwarded_message(local.world.nation_data, "Leader", "Outsider", "Leader", source)
+                dm.queue_text_message(local.world.nation_data, "Leader", "Outsider", "Follow-up")
+                move = self.player_data(host)
+                move["player_intents"] = [item for item in collect_map_commands(local, "Leader") if item["type"] == "country_diplomacy"]
+                if mode == "stale":
+                    move["tournament_turn"] -= 1
+                path = self.write_move(directory, "follow_up.gd5move", "Leader", move)
+                if mode == "wrong_key":
+                    with open(path) as stream:
+                        payload = json.load(stream)
+                    payload["hash"] = tournament_files.hash_key("wrong-key")
+                    with open(path, "w") as stream:
+                        json.dump(payload, stream)
+                summary = self.import_moves(host, [path])
+                allowed = mode in ("valid", "duplicate")
+                self.assertEqual(summary["loaded"], int(allowed), summary)
+                expected = dict(previous, forwarded_message=source, forwarded_source="Leader") if allowed else previous
+                self.assertEqual(dm.get_pending(host.world.nation_data, "Leader", "Outsider"), expected)
+                if allowed:
+                    self.assertEqual(host.world.nation_data["Leader"]["draft_lists"], {"Outsider": ["Follow-up"]})
+                if mode == "duplicate":
+                    duplicate = self.import_moves(host, [path], loaded_countries=summary["loaded_countries"])
+                    self.assertEqual(duplicate["loaded"], 0, duplicate)
                     self.assertEqual(dm.get_pending(host.world.nation_data, "Leader", "Outsider"), expected)
-                    if allowed:
-                        self.assertEqual(host.world.nation_data["Leader"]["draft_lists"], {"Outsider": ["Follow-up"]})
-                    if mode == "duplicate":
-                        duplicate = self.import_moves(host, [path], loaded_countries=summary["loaded_countries"])
-                        self.assertEqual(duplicate["loaded"], 0, duplicate)
-                        self.assertEqual(dm.get_pending(host.world.nation_data, "Leader", "Outsider"), expected)
 
     def test_factory_output_research_intents_require_host_prerequisites_and_current_turn(self):
         tree = queries.get_tech_tree()
@@ -414,8 +404,7 @@ class TournamentMoveTests(unittest.TestCase):
                                   "unit_queue": [copy.deepcopy(converted)]}}
         host.world.id_to_province = {1: host.world.map_data["home"]}
         command = {"type": "province_queue", "province_id": 1, "queue": "unit_queue", "items": [copy.deepcopy(paid)]}
-        move = self.previous_release_move(host, player_intents=[command],
-                                          provinces={"P1": {"unit_queue": [paid]}})
+        move = self.previous_release_move(host, player_intents=[command])
         before = copy.deepcopy(host.world.nation_data["Leader"])
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_move(directory, "paid.gd5move", "Leader", move)
@@ -459,18 +448,6 @@ class TournamentMoveTests(unittest.TestCase):
         self.assertEqual(host.world.nation_data["Leader"]["conscription_slider"], 0.25)
         self.assertEqual(queries.get_conscription_damage_bonus(host.world.nation_data["Leader"]), expected)
         self.assertEqual(host.world.nation_data["Member"], before_member)
-
-    def test_older_move_cannot_restore_the_removed_direct_alliance_field(self):
-        host = Host()
-        projection = dict(host.world.nation_data["Leader"], allied_with=["Outsider"])
-        move = self.previous_release_move(host, nation_data=projection)
-        with tempfile.TemporaryDirectory() as directory:
-            path = self.write_move(directory, "older-country.gd5move", "Leader", move)
-            result = self.import_moves(host, [path], accept_older_versions=True)
-        self.assertEqual(result["loaded"], 1)
-        self.assertNotIn("allied_with", host.world.nation_data["Leader"])
-        self.assertNotIn("Outsider", queries.get_all_friendly_nations("Leader", host.world.nation_data))
-        self.assertEqual(host.world.nation_data["Leader"]["faction"], "Old Pact")
 
     def test_each_unreadable_or_unauthenticated_file_has_a_rejection_reason(self):
         host = Host()
@@ -530,23 +507,21 @@ class TournamentMoveTests(unittest.TestCase):
                 self.assertEqual(host.world.nation_data["Leader"], before)
                 self.assertEqual(host.session.submitted_moves, {"Member"})
 
-    def test_malformed_known_fields_reject_one_older_intent_move_and_continue_the_batch(self):
-        for field, country, province in malformed_records():
-            with self.subTest(field=field), tempfile.TemporaryDirectory() as directory:
+    def test_retired_compatibility_moves_require_reexport_and_leave_the_batch_running(self):
+        for version in ("v47", "v48", "v49", c.GAME_VERSION):
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as directory:
                 host = Host()
-                before_country = copy.deepcopy(host.world.nation_data["Leader"])
-                before_map = copy.deepcopy(host.world.map_data)
-                bad = self.previous_release_move(host, provinces={"P1": copy.deepcopy(province)},
-                                                 nation_data={**host.world.nation_data["Leader"], **copy.deepcopy(country)})
-                good = self.player_data(host)
-                paths = [self.write_move(directory, "bad.gd5move", "Leader", bad),
-                         self.write_move(directory, "good.gd5move", "Member", good)]
-                result = self.import_moves(host, paths, accept_older_versions=True)
+                before = copy.deepcopy((host.world.nation_data["Leader"], host.world.map_data))
+                old = self.player_data(host, game_version=version, nation_data={"allied_with": ["Outsider"]},
+                                       provinces={}, unit_snapshot=True, aircraft_orders=[], air_transport=[],
+                                       player_intents=[{"type": "country_preferences", "conscription_slider": 0.25}])
+                paths = [self.write_move(directory, "old.gd5move", "Leader", old),
+                         self.write_move(directory, "new.gd5move", "Member", self.player_data(host))]
+                result = self.import_moves(host, paths)
                 self.assertEqual((result["rejected"], result["loaded_countries"]), (1, ["Member"]), result)
-                self.assertIn(field, result["rejections"][0]["reason"])
+                self.assertIn("Export the move again", result["rejections"][0]["reason"])
                 self.assertFalse(result["rejections"][0]["overridable"])
-                self.assertEqual(host.world.nation_data["Leader"], before_country)
-                self.assertEqual(host.world.map_data, before_map)
+                self.assertEqual((host.world.nation_data["Leader"], host.world.map_data), before)
                 self.assertEqual(host.session.submitted_moves, {"Member"})
 
     def test_duplicate_during_host_review_cannot_be_overridden(self):
@@ -771,8 +746,7 @@ class TournamentMoveTests(unittest.TestCase):
     def test_older_move_waits_for_host_conversion_then_validates_normally(self):
         host = Host()
         command = {"type": "country_preferences", "conscription_slider": 0.25}
-        move = self.previous_release_move(host, player_intents=[command],
-                                          nation_data=dict(host.world.nation_data["Leader"], conscription_slider=0.25))
+        move = self.previous_release_move(host, player_intents=[command])
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_move(directory, "older.gd5move", "Leader", move)
             before = copy.deepcopy(host.world.nation_data)
@@ -861,9 +835,9 @@ class TournamentMoveTests(unittest.TestCase):
             summary = self.import_moves(host, paths)
 
         self.assertEqual(summary["loaded"], 2, summary["rejections"])
-        self.assertEqual(host.world.nation_data["Leader"]["faction"], "New Pact")
-        self.assertEqual(host.world.nation_data["Member"]["faction"], "New Pact")
-        self.assertTrue(host.world.nation_data["Leader"]["is_faction_leader"])
+        self.assertEqual(queries.get_country_faction('Leader', host.world.nation_data), "New Pact")
+        self.assertEqual(queries.get_country_faction('Member', host.world.nation_data), "New Pact")
+        self.assertTrue(queries.is_faction_leader('Leader', host.world.nation_data))
         self.assertIn("New Pact", faction_records.pre_war_maps(host.world.nation_data))
         self.assertNotIn("Old Pact", faction_records.pre_war_maps(host.world.nation_data))
 
@@ -874,12 +848,10 @@ class TournamentMoveTests(unittest.TestCase):
         for country_id in ("Leader", "Member"):
             with self.subTest(country_id=country_id):
                 host = Host()
-                # A compatibility country record cannot grant leadership on the host.
-                projection = dict(host.world.nation_data[country_id], is_faction_leader=True)
                 command = {"type": "country_diplomacy", "pending": {
                     "Outsider": {"action": "FACTION_INVITE", "turns": 0,
                                  "timer": 0, "message": "Please join."}}}
-                move = self.player_data(host, nation_data=projection, player_intents=[command])
+                move = self.player_data(host, player_intents=[command])
                 with tempfile.TemporaryDirectory() as directory:
                     path = self.write_move(directory, "invitation.gd5move", country_id, move)
                     summary = self.import_moves(host, [path])
@@ -888,10 +860,11 @@ class TournamentMoveTests(unittest.TestCase):
                                      human_players=["Leader", "Member", "Outsider"])
                 for nation, data in host.world.nation_data.items():
                     game.world.nation_data.setdefault(nation, {}).update(data)
+                faction_records.restore(game, host.world.factions)
                 diplomacy_processor._process_pass1_immediate_actions(game)
                 self.assertEqual(bool(game.inbound("Outsider", country_id)), country_id == "Leader")
                 if country_id == "Member":
-                    self.assertFalse(game.world.nation_data[country_id]["is_faction_leader"])
+                    self.assertFalse(queries.is_faction_leader(country_id, game.world.nation_data))
                     self.assertEqual(game.pending_action(country_id, "Outsider"), "")
 
     def test_host_rejects_a_move_to_rejoin_a_faction_after_a_kick(self):
@@ -989,8 +962,8 @@ class TournamentMoveTests(unittest.TestCase):
         self.assertEqual(data["tournament_turn"], 4)
         self.assertEqual(data["game_version"], c.GAME_VERSION)
         self.assertEqual(summary["loaded"], 1, summary["rejections"])
-        self.assertEqual(authority.world.nation_data["Leader"]["faction"], "New Pact")
-        self.assertEqual(authority.world.nation_data["Member"]["faction"], "New Pact")
+        self.assertEqual(queries.get_country_faction('Leader', authority.world.nation_data), "New Pact")
+        self.assertEqual(queries.get_country_faction('Member', authority.world.nation_data), "New Pact")
         self.assertEqual(authority.world.nation_data["Subject"]["name"], "New Subject")
         self.assertEqual(authority.world.nation_data["Subject"]["color"], [1, 2, 3])
         self.assertEqual(host.session.conversation_colors, {"Leader": [12, 34, 56]})
@@ -1021,7 +994,7 @@ class TournamentMoveTests(unittest.TestCase):
         self.assertEqual(summary["loaded"], 1, summary["rejections"])
         self.assertEqual(authority.world.nation_data["Subject"]["siphon_rates"], puppet["siphons"]["Subject"])
 
-    def test_empty_compatibility_projection_preserves_host_units(self):
+    def test_empty_intent_move_preserves_host_units(self):
         host = Host()
         host.world.map_data = {
             (1, 1): {"id": 1, "json_key": "P1", "units": [
@@ -1029,7 +1002,7 @@ class TournamentMoveTests(unittest.TestCase):
                 {"owner": "Member", "type": "Infantry"},
             ]},
         }
-        move = self.player_data(host, unit_snapshot=True)
+        move = self.player_data(host)
 
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_move(directory, "empty-army.gd5move", "Leader", move)
@@ -1122,20 +1095,17 @@ class TournamentMoveTests(unittest.TestCase):
         self.assertEqual(politics.drift(host.world.nation_data, "Leader"), 1)
         self.assertEqual(host.world.nation_data["Leader"]["research_funding_slider"], 0.2)
 
-    def test_legacy_quality_move_mirrors_drift_and_validates_both_projections(self):
-        for case in ("valid", "malformed", "conflicting", "position"):
+    def test_legacy_quality_move_mirrors_drift_and_validates_intents(self):
+        for case in ("valid", "malformed", "position"):
             with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
                 host = Host()
                 politics.set_axis_value(host.world.nation_data, "Leader", politics.QUALITY, 4)
                 preferences = {"type": "country_preferences", "quality_drift": -1}
-                projection = {"quality_drift": -1}
                 if case == "malformed":
                     preferences["quality_drift"] = True
-                elif case == "conflicting":
-                    projection["quality_drift"] = 1
                 elif case == "position":
                     preferences["quality_value"] = -8
-                move = self.player_data(host, player_intents=[preferences], nation_data=projection)
+                move = self.player_data(host, player_intents=[preferences])
                 path = self.write_move(directory, "legacy-quality.gd5move", "Leader", move)
                 summary = self.import_moves(host, [path])
 

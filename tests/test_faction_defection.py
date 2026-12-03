@@ -104,22 +104,24 @@ class TenureTests(unittest.TestCase):
         return s
 
     def tick(self, nd):
-        faction_leadership.tick(self.screen(nd), None)
+        game = self.screen(nd)
+        faction_leadership.tick(game, None)
+        return game.world.nation_data
 
     def test_membership_ages_by_a_turn(self):
         nd = world(Avaria=nation("Allies", tenure=3), Borland=nation("Allies", leader=True))
-        self.tick(nd)
+        nd = self.tick(nd)
         self.assertEqual(nd["Avaria"]["faction_tenure"], 4)
 
     def test_the_leader_is_counted_too(self):
         """Unlike faction_pressure, which is a claim against the leader."""
         nd = world(Avaria=nation("Allies", tenure=3), Borland=nation("Allies", leader=True, tenure=9))
-        self.tick(nd)
+        nd = self.tick(nd)
         self.assertEqual(nd["Borland"]["faction_tenure"], 10)
 
     def test_a_nation_with_no_faction_carries_no_tenure(self):
         nd = world(Avaria=nation(tenure=40))
-        self.tick(nd)
+        nd = self.tick(nd)
         self.assertNotIn("faction_tenure", nd["Avaria"])
 
     def test_leaving_forfeits_it(self):

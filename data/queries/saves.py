@@ -282,11 +282,24 @@ def saved_tactical_player_unit_id(context):
 
 
 def normalize_saved_diplomacy(context):
-    """Canonicalize faction and message identities before exporting live choices."""
+    """Canonicalize message identities before exporting live choices."""
     world_state = world_for(context)
-    if hasattr(world_state, "factions"):
-        faction_records.records_for(world_state)
     diplomacy_lifecycle.normalize_diplomatic_records(world_state.nation_data)
+
+
+def build_saved_world_fields(context, *, include_provinces=True):
+    """Build the world fields shared by saves and turn history."""
+    world = world_for(context)
+    fields = {
+        "nation_data": faction_records.saved_country_projection(world.nation_data),
+        "factions": copy.deepcopy(world.factions),
+        "script_variables": world.script_variables,
+        "tactical_player_unit_id": saved_tactical_player_unit_id(context),
+    }
+    if include_provinces:
+        fields["provinces"] = {province["json_key"]: build_saved_province_data(province)
+                               for province in world.map_data.values()}
+    return fields
 
 
 def build_save_dict(context, *, include_provinces=True, compact_nations=False, include_local_preferences=False):
@@ -310,6 +323,7 @@ def build_save_dict(context, *, include_provinces=True, compact_nations=False, i
     )
 
     save_dict = {
+        **build_saved_world_fields(context, include_provinces=include_provinces),
         "version": c.GAME_VERSION,
         "generated_at": queries.datetime.now().isoformat(),
         "date": {
@@ -322,17 +336,12 @@ def build_save_dict(context, *, include_provinces=True, compact_nations=False, i
         "player_country": session_state.player_country,
         "active_players": session_state.active_players,
         "current_player_index": session_state.current_player_index,
-        "tactical_player_unit_id": saved_tactical_player_unit_id(context),
         "scenario_settings": scenario_settings,
         "scenario_metadata": normalized_scenario_metadata(world_state.scenario_metadata),
         "standalone_export_settings": normalized_standalone_export_settings(world_state.standalone_export_settings),
-        "script_variables": world_state.script_variables,
         "global_rules": world_state.global_rules,
         "default_research": world_state.default_research,
         "research_years": get_research_years(context=context),
-        "nation_data": faction_records.saved_country_projection(world_state.nation_data),
-        "factions": copy.deepcopy(world_state.factions) if hasattr(world_state, "factions")
-                    else faction_records.canonical_records(world_state.nation_data),
         "unit_event_log": unit_events.saved_log(context),
         "unit_event_read_turns": unit_events.saved_reads(context),
     }
@@ -340,17 +349,12 @@ def build_save_dict(context, *, include_provinces=True, compact_nations=False, i
         save_dict["default_focus_tree"] = copy.deepcopy(world_state.default_focus_tree)
     if include_local_preferences:
         save_dict["conversation_colors"] = normalized_conversation_colors(session_state.conversation_colors)
-    if include_provinces:
-        save_dict["provinces"] = {}
     realtime_metadata = context.realtime_match_metadata
     if isinstance(realtime_metadata, dict):
         # Additive metadata keeps the normal save/load format compatible with
         # old single-player and tournament files.
         save_dict["realtime_match"] = realtime_metadata
     
-    if include_provinces:
-        for data in world_state.map_data.values():
-            save_dict["provinces"][data["json_key"]] = build_saved_province_data(data)
     if compact_nations:
         compact_save_nation_data(save_dict, world_state.map_data)
     return save_dict

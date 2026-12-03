@@ -32,7 +32,7 @@ class FactionScreenTests(unittest.TestCase):
             queries.set_faction_leadership(game.world.nation_data, nation, False)
 
         self.assertEqual(faction_leadership.repair_leaderless_factions(game), ["The Pact"])
-        self.assertTrue(any(game.world.nation_data[nation]["is_faction_leader"]
+        self.assertTrue(any(queries.is_faction_leader(nation, game.world.nation_data)
                             for nation in nations))
 
         # The defensive UI fallback remains truthful if an editor creates the
@@ -66,7 +66,7 @@ class FactionScreenTests(unittest.TestCase):
         screen = Faction_Screen()
         screen.start_faction(game)
         self.open_rename(screen).call_args.args[2]("  New Pact  ")
-        self.assertEqual(game.world.nation_data[nations[1]]["faction"], "New Pact")
+        self.assertEqual(queries.get_country_faction(nations[1], game.world.nation_data), "New Pact")
         self.assertIsNotNone(self.rename_button(screen))
 
     def test_cancelled_rename_changes_nothing(self):
@@ -74,7 +74,7 @@ class FactionScreenTests(unittest.TestCase):
         screen = Faction_Screen()
         screen.start_faction(game)
         self.open_rename(screen).call_args.args[2](None)
-        self.assertEqual(game.world.nation_data[nations[0]]["faction"], "The Pact")
+        self.assertEqual(queries.get_country_faction(nations[0], game.world.nation_data), "The Pact")
 
     def test_tournament_rename_records_the_host_command(self):
         from map_logic.actions.player_actions import collect_map_commands
@@ -94,7 +94,7 @@ class FactionScreenTests(unittest.TestCase):
         screen.start_faction(game)
         with patch("screens.game.faction.player_diplomacy_actions.can_edit_diplomacy", return_value=False):
             self.open_rename(screen).call_args.args[2]("New Pact")
-        self.assertEqual(game.world.nation_data[nations[0]]["faction"], "The Pact")
+        self.assertEqual(queries.get_country_faction(nations[0], game.world.nation_data), "The Pact")
 
     def test_members_do_not_get_a_rename_button(self):
         game, nations = self.make_game()

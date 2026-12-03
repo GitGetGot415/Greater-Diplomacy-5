@@ -633,6 +633,11 @@ def load_move_files(context, move_file_paths, keys_dict, *, accept_older_version
         if "player_intents" not in player_data:
             reject(file_path, cid, "Snapshot-format moves are no longer supported. Export the move again with the current game.")
             continue
+        if player_data.keys() & {
+                "nation_data", "provinces", "research_years", "unit_snapshot", "aircraft_orders",
+                "air_transport", "release_subjects", "faction_renames", "appearance_updates", "puppet_siphon_updates"}:
+            reject(file_path, cid, "This move contains retired compatibility data. Export the move again with the current game.")
+            continue
         # The stamp only decides whether the host is asked. Conversion runs on every move.
         older_release = version != migrations.CURRENT_VERSION
         if older_release and not accept_older_versions:
@@ -660,9 +665,8 @@ def load_move_files(context, move_file_paths, keys_dict, *, accept_older_version
             reject(file_path, cid, "This country already has a loaded move in this import.")
             continue
         try:
-            commands = migrations.tournament_player_intents(player_data, world_state.map_data)
             service = PlayerActions(context)
-            validated = service.validate_draft(cid, commands)
+            validated = service.validate_draft(cid, player_data["player_intents"])
         except ValueError as error:
             reject(file_path, cid, str(error))
             continue

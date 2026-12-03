@@ -64,7 +64,9 @@ class SpectatorCountryRemovalTests(unittest.TestCase):
 
     def test_annex_transfers_all_land_units_cargo_and_puppets_immediately(self):
         target = self.game.world.nation_data["Target"]
-        target.update(puppets=["Child"], faction="Pact", is_faction_leader=True, at_war_with=["Source"])
+        target.update(puppets=["Child"], at_war_with=["Source"])
+        queries.set_country_faction(self.game.world.nation_data, "Target", "Pact")
+        queries.set_faction_leadership(self.game.world.nation_data, "Target", True)
         self.game.world.nation_data["Child"].update(master="Target", puppet_type=c.PUPPET_TYPE_AUTONOMOUS)
         self.game.world.nation_data["Source"]["at_war_with"] = ["Target"]
         carrier = unit("Target", "carrier")
@@ -77,7 +79,7 @@ class SpectatorCountryRemovalTests(unittest.TestCase):
         self.assertTrue(all(u["owner"] == "Source" for u in queries.units_with_air_cargo([carrier, abroad])))
         self.assertEqual(self.game.world.nation_data["Child"]["master"], "Source")
         self.assertIn("Child", self.game.world.nation_data["Source"]["puppets"])
-        self.assertEqual(target["faction"], "")
+        self.assertEqual(queries.get_country_faction("Target", self.game.world.nation_data), "")
         self.assertEqual(target["at_war_with"], [])
         self.assertEqual(self.game.world.nation_data["Source"]["at_war_with"], [])
         self.assertNotIn("Target", queries.get_active_ai_nations(self.game))
@@ -126,9 +128,6 @@ class SpectatorCountryRemovalTests(unittest.TestCase):
         self.game.world.nation_data["Child"].update(master="Target", puppet_type=c.PUPPET_TYPE_AUTONOMOUS)
         queries.set_country_faction(self.game.world.nation_data, "Ally", "Pact")
         faction_records.set_pre_war_map(self.game.world.nation_data, "Pact", {"2": "Target", "4": "Ally"})
-        # Saved bookkeeping can remain in live country data. Removal must not treat it as a country.
-        self.game.world.nation_data["FACTION_WAR_MAPS"] = {
-            "Pact": {"2": "Target", "4": "Ally"}, "at_war_with": [], "manpower": 0}
         self.assertTrue(self.remove())
         self.assertEqual(data["at_war_with"], ["Ally"])
         for field in ("guarantees", "military_access", "military_attaches", "puppets", "return_queue", "release_puppet_queue"):
@@ -139,11 +138,12 @@ class SpectatorCountryRemovalTests(unittest.TestCase):
         self.assertEqual(faction_records.pre_war_map(self.game.world.nation_data, "Pact"), {"4": "Ally"})
 
     def test_deleting_a_leader_promotes_a_surviving_member(self):
-        self.game.world.nation_data["Target"].update(faction="Pact", is_faction_leader=True)
-        self.game.world.nation_data["Ally"].update(faction="Pact")
+        queries.set_country_faction(self.game.world.nation_data, 'Target', 'Pact')
+        queries.set_faction_leadership(self.game.world.nation_data, 'Target', True)
+        queries.set_country_faction(self.game.world.nation_data, 'Ally', 'Pact')
         with mock.patch.object(faction_leadership, "power_of", return_value=1):
             self.assertTrue(self.remove())
-        self.assertTrue(self.game.world.nation_data["Ally"]["is_faction_leader"])
+        self.assertTrue(queries.is_faction_leader('Ally', self.game.world.nation_data))
 
     def test_held_volunteers_transfer_on_annex_and_foreign_volunteers_return_on_delete(self):
         held = unit("Target", "held")

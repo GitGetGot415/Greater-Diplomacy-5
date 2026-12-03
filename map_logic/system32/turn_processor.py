@@ -13,7 +13,6 @@ from map_logic import focus_trees, politics
 import data.constants as c
 from data import queries
 
-from map_logic.diplomacy import faction_records
 from map_logic.system32 import unit_events, air_processor
 
 
@@ -173,27 +172,13 @@ def snapshot_history(context):
             return tuple(copy_history_value(item) for item in value)
         return value
 
-    nation_snap = copy_history_value(faction_records.saved_country_projection(world_state.nation_data))
-
     snapshot = {
+        **copy_history_value(queries.build_saved_world_fields(context)),
         "date_str": world_state.time_manager.get_date_string(),
         "day": world_state.time_manager.day,
         "month": world_state.time_manager.month_index,
         "year": world_state.time_manager.year,
-        "nation_data": nation_snap,
-        "script_variables": copy_history_value(world_state.script_variables),
-        "tactical_player_unit_id": queries.saved_tactical_player_unit_id(context),
-        "factions": copy_history_value(world_state.factions) if hasattr(world_state, "factions")
-                    else faction_records.canonical_records(world_state.nation_data),
-        "provinces": {}
     }
-    
-    # Use the shared save serializer so history and normal saves agree on the
-    # province schema.  In particular, resources are a {name: amount} mapping,
-    # not a list of resource names.
-    for data in world_state.map_data.values():
-        saved_province = queries.build_saved_province_data(data)
-        snapshot["provinces"][data["json_key"]] = copy_history_value(saved_province)
     world_state.history[turn_idx] = snapshot
 
 async def resolve_turn_logic(context):

@@ -639,13 +639,20 @@ class FactoryCostResearchTests(unittest.TestCase):
 
         country["research"]["first"] = 1
         preview_price = self.price(name, country["research"])
-        draft = production_actions.reconstruct_queue(game, "A", province, queue, [original.order, intent])
-        self.assertEqual(draft["items"][0], original.order)
+        retained = production_actions.reconstruct_queue(game, "A", province, queue, [original.order])
+        self.assertEqual(retained["items"], [original.order])
+        self.assertEqual(retained["new_costs"], [])
+        with self.assertRaises(ValueError):
+            production_actions.reconstruct_queue(game, "A", province, queue, [intent, original.order])
+        with self.assertRaises(ValueError):
+            production_actions.reconstruct_queue(game, "A", province, queue, [intent, intent])
+        draft = production_actions.reconstruct_queue(game, "A", province, queue, [intent])
+        self.assertEqual(draft["cancelled"], [original.order])
         self.assertEqual(draft["new_costs"], [preview_price])
 
+        production_actions.cancel_production(game, "A", province, queue, 0)
         new = production_actions.submit_production(game, "A", province, queue, intent)
         self.assertEqual(new.cost, preview_price)
-        production_actions.cancel_production(game, "A", province, queue, 0)
         self.assertEqual({res: country[res] for res in stockpile},
                          {res: amount - preview_price[f"cost_{res}"] for res, amount in stockpile.items()})
 

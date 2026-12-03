@@ -53,11 +53,16 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
             "fire_once": True, "trigger_type": "Both",
         }]
         saved = json.loads(json.dumps(queries.build_save_dict(game, include_provinces=False)))
+        snapshot = {"nation_data": json.loads(json.dumps(saved["nation_data"]))}
         migrations.upgrade_save(saved, {})
-        snapshot = {"nation_data": saved["nation_data"]}
         migrations.upgrade_history_turn(snapshot, {})
         country["scripted_events"] = snapshot["nation_data"]["A"]["scripted_events"]
-        self.assertEqual(country["scripted_events"][0]["conditions"][0]["rule_parameters"]["level"], 1)
+        self.assertEqual(country["scripted_events"], saved["nation_data"]["A"]["scripted_events"])
+        rule_event = country["scripted_events"][0]
+        self.assertEqual(rule_event["conditions"][0]["type"], "research_level")
+        self.assertEqual(rule_event["conditions"][0]["rule_parameters"]["level"], 1)
+        self.assertEqual([row["type"] for row in rule_event["actions"]],
+                         ["research_level", "research_progress", "research_level"])
         technologies = {
             "industry": {"max_lvl": 1, "cost": 5}, "agriculture": {"max_lvl": 1, "cost": 5},
             "mechanics": {"max_lvl": 1, "cost": 5},
@@ -84,13 +89,13 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         country = world.nation_data["A"]
         country["scripted_events"] = [{
             "conditions": [
-                {"type": "Date", "rule_parameters": {"date": "1941-09-30", "operator": "=="}},
-                {"type": "Resource Reserve", "rule_parameters": {"resource": "materials", "amount": 8, "operator": ">="}},
+                {"type": "date", "rule_parameters": {"date": "1941-09-30", "operator": "=="}},
+                {"type": "resource_reserve", "rule_parameters": {"resource": "materials", "amount": 8, "operator": ">="}},
             ],
             "actions": [
-                {"type": "Queue Construction", "rule_parameters": {"provinces": [1], "building": "Fixture Factory"}},
-                {"type": "Advance Construction", "rule_parameters": {"provinces": [1], "building": "Fixture Factory", "turns": 2}},
-                {"type": "Grant Resources", "rule_parameters": {"resource": "materials", "quantity": 3}},
+                {"type": "queue_building", "rule_parameters": {"provinces": [1], "building": "Fixture Factory"}},
+                {"type": "advance_building", "rule_parameters": {"provinces": [1], "building": "Fixture Factory", "turns": 2}},
+                {"type": "grant_resources", "rule_parameters": {"resource": "materials", "quantity": 3}},
             ],
             "fire_once": True, "trigger_type": "Both",
         }]
@@ -239,7 +244,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
                 ]
                 if scripted:
                     authored = event("Add Units", "A")
-                    authored["actions"] = [{"type": scenario_options.REWARDS[rule["kind"]].label,
+                    authored["actions"] = [{"type": rule["kind"],
                                             "rule_parameters": {key: value for key, value in rule.items() if key != "kind"}}
                                            for rule in rules]
                     game.world.nation_data["A"]["scripted_events"] = json.loads(json.dumps([authored]))
@@ -404,8 +409,8 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         process_scripted_events(self.game)
         self.game.run_turn()
 
-        self.assertEqual(self.game.world.nation_data["A"]["faction"], "Axis")
-        self.assertEqual(self.game.world.nation_data["B"]["faction"], "")
+        self.assertEqual(queries.get_country_faction('A', self.game.world.nation_data), "Axis")
+        self.assertEqual(queries.get_country_faction('B', self.game.world.nation_data), "")
         self.assertIn("B", self.game.world.nation_data["A"]["at_war_with"])
         self.assertIn("A", self.game.world.nation_data["B"]["at_war_with"])
 
@@ -459,18 +464,21 @@ class ScriptedConditionRuleTests(unittest.TestCase):
 
         for name, definition in scripted_events.CONDITIONS.items():
             with self.subTest(condition=name):
-                self.assertTrue(callable(definition.evaluate))
-                if definition.option:
-                    self.assertEqual(definition.field, "scenario_rule")
+                if isinstance(definition, scenario_options.Rule):
+                    self.assertIs(definition, scenario_options.CONDITIONS[name])
                 else:
+                    self.assertTrue(callable(definition.evaluate))
                     self.assertIn(definition.field, {*CONDITION_FIELDS, "variable", "turn"})
-                if definition.help_text:
-                    self.assertIn(definition.help_text, HELP_TEXT)
+                    if definition.help_text:
+                        self.assertIn(definition.help_text, HELP_TEXT)
         for name, definition in scripted_events.ACTIONS.items():
             with self.subTest(action=name):
-                self.assertTrue(callable(definition.run))
-                if definition.help_text:
-                    self.assertIn(definition.help_text, HELP_TEXT)
+                if isinstance(definition, scenario_options.Rule):
+                    self.assertIs(definition, scenario_options.REWARDS[name])
+                else:
+                    self.assertTrue(callable(definition.run))
+                    if definition.help_text:
+                        self.assertIn(definition.help_text, HELP_TEXT)
 
     def test_turn_number_comparisons_and_ranges(self):
         run = self.run_state(turn=5)

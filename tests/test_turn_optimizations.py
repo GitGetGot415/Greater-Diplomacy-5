@@ -321,8 +321,10 @@ class MapSurfaceCacheTests(unittest.TestCase):
         self.assertIsNot(old, self.screen.faction_territories_map)
 
     def test_faction_leader_is_resolved_once_for_all_member_provinces(self):
-        self.screen.world.nation_data["A"].update(faction="Pact", is_faction_leader=True)
-        self.screen.world.nation_data["B"].update(faction="Pact", is_faction_leader=False)
+        queries.set_country_faction(self.screen.world.nation_data, 'A', 'Pact')
+        queries.set_faction_leadership(self.screen.world.nation_data, 'A', True)
+        queries.set_country_faction(self.screen.world.nation_data, 'B', 'Pact')
+        queries.set_faction_leadership(self.screen.world.nation_data, 'B', False)
         with mock.patch.object(queries, "get_faction_leader", wraps=queries.get_faction_leader) as leader:
             self.refresh(refresh_map.refresh_factions_map)
         leader.assert_called_once_with("Pact", self.screen.world.nation_data)

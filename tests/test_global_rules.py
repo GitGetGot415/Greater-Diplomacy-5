@@ -85,7 +85,7 @@ class GlobalRuleTests(unittest.TestCase):
         outcome = treaty_effects.apply_treaty_effect(self.game, "JOIN_FACTION_REQ", "A", "C")
 
         self.assertIn("may never", outcome.blocked)
-        self.assertEqual(self.game.world.nation_data["A"]["faction"], "")
+        self.assertEqual(queries.get_country_faction('A', self.game.world.nation_data), "")
 
     def test_a_refused_trade_returns_the_proposers_escrow(self):
         self.game.world.global_rules = [rule("B", global_rules.TRADE, "A")]

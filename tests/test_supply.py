@@ -326,7 +326,7 @@ class SupplyTests(SupplyFixture):
         world = game(donor, first, second)
         world.world.nation_data["D"] = {}
         for member in ("A", "C", "D"):
-            world.world.nation_data[member]["faction"] = "Test Faction"
+            queries.set_country_faction(world.world.nation_data, member, 'Test Faction')
         for order in ((ally, wounded_ally), (wounded_ally, ally)):
             snapshot = queries.SupplySnapshot(world)
             for unit in order:
@@ -344,7 +344,7 @@ class SupplyTests(SupplyFixture):
         world = game(shared, first, second, transit, dedicated)
         world.world.nation_data.update({"D": {}, "E": {}, "F": {"military_access": ["A"]}})
         for member in ("A", "C", "D", "E"):
-            world.world.nation_data[member]["faction"] = "Test Faction"
+            queries.set_country_faction(world.world.nation_data, member, 'Test Faction')
         snapshot = queries.SupplySnapshot(world)
 
         self.assertEqual(snapshot.fractions(first_unit), (1, 1, 1))
@@ -369,7 +369,7 @@ class SupplyTests(SupplyFixture):
         world = game(front, allied_border, bridge, source)
         world.world.nation_data["D"] = {"military_access": ["C"]}
         for member in ("A", "C"):
-            world.world.nation_data[member]["faction"] = "Test Faction"
+            queries.set_country_faction(world.world.nation_data, member, 'Test Faction')
         snapshot = queries.SupplySnapshot(world)
         donor = snapshot.for_country("C")
         self.assertEqual(donor.province_area[2], donor.province_area[4])
@@ -386,7 +386,7 @@ class SupplyTests(SupplyFixture):
         division(contested, "B")
         world = game(stranded, contested, source)
         for member in ("A", "C"):
-            world.world.nation_data[member]["faction"] = "Test Faction"
+            queries.set_country_faction(world.world.nation_data, member, 'Test Faction')
         snapshot = queries.SupplySnapshot(world)
         network = snapshot.for_country("A")
 
@@ -404,7 +404,7 @@ class SupplyTests(SupplyFixture):
         division(north, "B", kind="Supply Test Ship")
         world = game(front, north, south, source)
         for member in ("A", "C"):
-            world.world.nation_data[member]["faction"] = "Test Faction"
+            queries.set_country_faction(world.world.nation_data, member, 'Test Faction')
         snapshot = queries.SupplySnapshot(world)
         self.assertEqual(snapshot.fractions(unit), (1, 1, 1))
         self.assertEqual(snapshot.fractions(unit, network=snapshot.sea_projection("A", block=(3,), blocker="B")), (0, 0, 0))

@@ -60,8 +60,8 @@ class FactionInvitationTests(unittest.TestCase):
         self.game.session.player_country = "Outsider"
         player_diplomacy_actions.handle_accept_req(self.game, "Leader", "Accepted.")
         self.game.run_turn()
-        self.assertEqual(self.game.world.nation_data["Outsider"]["faction"], "Pact")
-        self.assertFalse(self.game.world.nation_data["Outsider"]["is_faction_leader"])
+        self.assertEqual(queries.get_country_faction('Outsider', self.game.world.nation_data), "Pact")
+        self.assertFalse(queries.is_faction_leader('Outsider', self.game.world.nation_data))
         self.assertTrue(all(not self.game.world.nation_data[n]["at_war_with"]
                             for n in ("Leader", "Member", "Outsider")))
 
@@ -91,7 +91,7 @@ class FactionInvitationTests(unittest.TestCase):
         self.game.session.player_country = "Outsider"
         player_diplomacy_actions.handle_accept_req(self.game, "Leader", "Accepted.")
         self.game.run_turn()
-        self.assertEqual(self.game.world.nation_data["Outsider"]["faction"], "")
+        self.assertEqual(queries.get_country_faction('Outsider', self.game.world.nation_data), "")
 
     def test_kick_blocks_acceptance_for_one_planning_turn_after_rename_and_succession(self):
         game = self.game
@@ -134,9 +134,11 @@ class FactionInvitationTests(unittest.TestCase):
                 game.world.nation_data["Outsider"]["pending_diplomacy"]["Member"] = {
                     "action": "JOIN_FACTION_REQ", "turns": 0, "timer": 0, "message": "Let us join."}
                 if joiner_first:
-                    game.world.nation_data = dict(reversed(list(game.world.nation_data.items())))
+                    reordered = list(reversed(list(game.world.nation_data.items())))
+                    game.world.nation_data.clear()
+                    game.world.nation_data.update(reordered)
                 game.run_turn()
-                self.assertEqual(game.world.nation_data["Outsider"]["faction"], "")
+                self.assertEqual(queries.get_country_faction('Outsider', game.world.nation_data), "")
                 self.assertEqual(game.inbound("Outsider", "Member"), [])
 
     def test_realtime_server_rejects_member_and_stale_leader_drafts(self):
@@ -176,7 +178,7 @@ class FactionInvitationTests(unittest.TestCase):
             callback = selector.call_args.args[-1]
             faction_leadership.transfer(self.game.world.nation_data, "Leader", "Member")
             callback("Outsider")
-        self.assertEqual(self.game.world.nation_data["Outsider"]["faction"], "")
+        self.assertEqual(queries.get_country_faction('Outsider', self.game.world.nation_data), "")
 
 
 class FactionInvitationButtonTests(unittest.TestCase):
@@ -191,21 +193,18 @@ class FactionInvitationButtonTests(unittest.TestCase):
         game = self.game
         countries = sorted(queries.get_living_nations(game.world.map_data))[:3]
         self.leader, self.member, self.outsider = countries
+        self.addCleanup(setattr, game.world, "factions", copy.deepcopy(game.world.factions))
+        self.addCleanup(setattr, game.world, "faction_membership", game.world.faction_membership.copy())
+        self.addCleanup(setattr, game.world, "diplomacy_revision", game.world.diplomacy_revision)
         for country in countries:
             original = game.world.nation_data[country]
             self.addCleanup(game.world.nation_data.__setitem__, country, original)
             game.world.nation_data[country] = copy.deepcopy(original)
-            game.world.nation_data[country].update(
-                faction="", is_faction_leader=False, master="", at_war_with=[],
-                pending_diplomacy={}, diplo_responses={})
-        game.world.nation_data[self.leader].update(faction="Invitation test faction", is_faction_leader=True)
-        game.world.nation_data[self.member]["faction"] = "Invitation test faction"
-        from map_logic.diplomacy import faction_records
-        original_records = copy.deepcopy(game.world.factions)
-        original_index = game.world.faction_membership.copy()
-        self.addCleanup(setattr, game.world, "factions", original_records)
-        self.addCleanup(setattr, game.world, "faction_membership", original_index)
-        faction_records.restore(game)
+            game.world.nation_data[country].update(master='', at_war_with=[], pending_diplomacy={}, diplo_responses={})
+            queries.set_country_faction(game.world.nation_data, country, '')
+        queries.set_country_faction(game.world.nation_data, self.leader, 'Invitation test faction')
+        queries.set_faction_leadership(game.world.nation_data, self.leader, True)
+        queries.set_country_faction(game.world.nation_data, self.member, 'Invitation test faction')
         fields = dict(player_country=self.member, active_players=countries,
                       selected_province=next(p for p in game.world.map_data.values()
                                              if p.get("owner") == self.outsider),

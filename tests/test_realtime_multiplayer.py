@@ -1566,7 +1566,7 @@ class RealtimeStrategicCommandCoverageTests(unittest.TestCase):
         driver = MapRealtimeDriver(map_ref)
         forged = {"order_type": "BUILDING", "item_name": "Factory", "turns_remaining": 0,
                   "refund": {"cost_materials": -999999, "cost_manpower": -999999, "cost_fuel": -999999}}
-        with mock.patch("data.queries.get_building_library", return_value={"Factory": {}}), \
+        with mock.patch("data.queries.get_building_library", return_value={"Factory": {"group": "industry"}}), \
              mock.patch("data.queries.get_building_required_tech", return_value=("", 0)), \
              mock.patch("data.queries.get_building_cost", return_value={"time": 3, "group": "industry",
                                                                            "cost_materials": 25,

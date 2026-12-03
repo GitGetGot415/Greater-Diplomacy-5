@@ -94,22 +94,23 @@ class EngineBackstopTests(unittest.TestCase):
             "Overlord": nation(puppets=["Subject"]),
         }
         self.map_data = {"1": province(1, "Free")}
+        self.host = Screen(self.nation_data, self.map_data)
+        self.nation_data = self.host.world.nation_data
 
     def apply(self, action, proposer, accepter):
-        host = Screen(self.nation_data, self.map_data)
-        return treaty_effects.apply_treaty_effect(host, action, proposer, accepter)
+        return treaty_effects.apply_treaty_effect(self.host, action, proposer, accepter)
 
     def test_a_puppet_cannot_be_invited_in(self):
         self.assertTrue(self.apply("FACTION_INVITE", "Leader", "Subject").blocked)
-        self.assertEqual(self.nation_data["Subject"]["faction"], "")
+        self.assertEqual(queries.get_country_faction('Subject', self.nation_data), "")
 
     def test_a_puppet_cannot_ask_to_join(self):
         self.assertTrue(self.apply("JOIN_FACTION_REQ", "Subject", "Leader").blocked)
-        self.assertEqual(self.nation_data["Subject"]["faction"], "")
+        self.assertEqual(queries.get_country_faction('Subject', self.nation_data), "")
 
     def test_an_independent_nation_still_joins(self):
         self.assertFalse(self.apply("FACTION_INVITE", "Leader", "Free").blocked)
-        self.assertEqual(self.nation_data["Free"]["faction"], "Pact")
+        self.assertEqual(queries.get_country_faction('Free', self.nation_data), "Pact")
 
     def test_founding_one_is_a_different_act_and_stays_allowed(self):
         """finalize_create_faction redirects to the master and makes it the
@@ -117,32 +118,32 @@ class EngineBackstopTests(unittest.TestCase):
         broken state this is all about, which is a subject aligned somewhere
         its master is not."""
         self.assertFalse(self.apply("CREATE_FACTION", "Subject", "Free").blocked)
-        fac = self.nation_data["Overlord"]["faction"]
+        fac = queries.get_country_faction('Overlord', self.nation_data)
         self.assertTrue(fac)
-        self.assertTrue(self.nation_data["Overlord"]["is_faction_leader"])
-        self.assertEqual(self.nation_data["Subject"]["faction"], fac,
+        self.assertTrue(queries.is_faction_leader('Overlord', self.nation_data))
+        self.assertEqual(queries.get_country_faction('Subject', self.nation_data), fac,
                          "the puppet ends up in its master's faction, not outside it")
 
     def test_a_puppet_cannot_walk_out_alone(self):
         """The mirror of joining alone: it would strand the subject outside the
         faction its overlord is still in."""
-        self.nation_data["Overlord"]["faction"] = "Pact"
-        self.nation_data["Subject"]["faction"] = "Pact"
+        queries.set_country_faction(self.nation_data, 'Overlord', 'Pact')
+        queries.set_country_faction(self.nation_data, 'Subject', 'Pact')
         faction_actions.finalize_faction_leave(self.nation_data, "Subject")
-        self.assertEqual(self.nation_data["Subject"]["faction"], "Pact")
+        self.assertEqual(queries.get_country_faction('Subject', self.nation_data), "Pact")
 
     def test_a_master_leaving_takes_its_puppet_with_it(self):
-        self.nation_data["Overlord"]["faction"] = "Pact"
-        self.nation_data["Subject"]["faction"] = "Pact"
+        queries.set_country_faction(self.nation_data, 'Overlord', 'Pact')
+        queries.set_country_faction(self.nation_data, 'Subject', 'Pact')
         faction_actions.finalize_faction_leave(self.nation_data, "Overlord")
-        self.assertEqual(self.nation_data["Overlord"]["faction"], "")
-        self.assertEqual(self.nation_data["Subject"]["faction"], "")
+        self.assertEqual(queries.get_country_faction('Overlord', self.nation_data), "")
+        self.assertEqual(queries.get_country_faction('Subject', self.nation_data), "")
 
     def test_a_master_joining_takes_its_puppet_with_it(self):
         faction_actions.finalize_faction_join(
             self.map_data, self.nation_data, "Leader", "Overlord")
-        self.assertEqual(self.nation_data["Overlord"]["faction"], "Pact")
-        self.assertEqual(self.nation_data["Subject"]["faction"], "Pact",
+        self.assertEqual(queries.get_country_faction('Overlord', self.nation_data), "Pact")
+        self.assertEqual(queries.get_country_faction('Subject', self.nation_data), "Pact",
                          "puppets follow their master in, they do not join themselves")
 
 
@@ -256,7 +257,7 @@ class RetireLandlessTests(unittest.TestCase):
 
     def test_a_faction_member_restores_an_exiles_prewar_territory(self):
         screen = self.build()
-        self.nation_data["FACTION_WAR_MAPS"] = {"Pact": {"1": "Doomed"}}
+        faction_records.set_pre_war_map(self.nation_data, "Pact", {"1": "Doomed"})
         own.retire_landless_nation(screen, "Doomed")
         self.assertEqual(queries.get_faction_core_transfer_target(
             "Empire", self.map_data["1"], self.nation_data), "Doomed")
@@ -295,7 +296,7 @@ class RetireLandlessTests(unittest.TestCase):
         map_data = {"1": province(1, "Victim"), "2": province(2, "Victim")}
         screen = Screen(nation_data, map_data)
         own.conquer_province(screen, map_data["1"], "Taker")
-        self.assertEqual(nation_data["Victim"]["faction"], "Pact")
+        self.assertEqual(queries.get_country_faction("Victim", screen.world.nation_data), "Pact")
 
     def test_a_faction_with_no_territorial_members_is_disbanded(self):
         nation_data = {
@@ -312,8 +313,8 @@ class RetireLandlessTests(unittest.TestCase):
         nation_data = screen.world.nation_data
         own.conquer_province(screen, map_data["1"], "Taker")
 
-        self.assertEqual(nation_data["Victim"]["faction"], "")
-        self.assertEqual(nation_data["Already Exiled"]["faction"], "")
+        self.assertEqual(queries.get_country_faction('Victim', nation_data), "")
+        self.assertEqual(queries.get_country_faction('Already Exiled', nation_data), "")
         self.assertIsNone(faction_records.pre_war_map(nation_data, "Pact"))
         self.assertEqual(nation_data["Taker"]["at_war_with"], [])
         self.assertNotIn("Victim", queries.get_politically_active_nations(
@@ -330,7 +331,7 @@ class RetireLandlessTests(unittest.TestCase):
         screen = self.build()
         screen.session.mode = MAP_EDITOR
         own.retire_landless_nation(screen, "Doomed")
-        self.assertEqual(self.nation_data["Doomed"]["faction"], "Pact")
+        self.assertEqual(queries.get_country_faction('Doomed', self.nation_data), "Pact")
         self.assertEqual(self.nation_data["Empire"]["at_war_with"], ["Doomed"])
 
     def test_the_editor_still_erases_a_created_puppet(self):
@@ -404,16 +405,16 @@ class RosterRepairTests(unittest.TestCase):
         self.repair()
 
         self.assertFalse(queries.are_in_same_faction("Italy", "Loyal", self.nation_data))
-        self.assertEqual(self.nation_data["Loyal"]["faction"], "")
+        self.assertEqual(queries.get_country_faction('Loyal', self.nation_data), "")
 
     def test_ordinary_members_are_kept(self):
         self.assertEqual(self.repair(), {"Reich", "Ghost", "Italy", "Loyal"})
 
     def test_an_exile_can_remain_the_faction_leader(self):
-        self.nation_data["Reich"]["is_faction_leader"] = False
-        self.nation_data["Ghost"]["is_faction_leader"] = True
+        queries.set_faction_leadership(self.nation_data, 'Reich', False)
+        queries.set_faction_leadership(self.nation_data, 'Ghost', True)
         self.repair()
-        self.assertTrue(self.nation_data["Ghost"]["is_faction_leader"])
+        self.assertTrue(queries.is_faction_leader('Ghost', self.nation_data))
 
     def test_nothing_but_membership_changes(self):
         self.repair()

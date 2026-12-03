@@ -236,7 +236,7 @@ class BulkEditTests(unittest.TestCase):
             for key in ("pending_treaty", "pending_ratification", "is_created_integrated_puppet"):
                 self.assertNotIn(key, data)
             self.assertEqual(data["master"], "")
-            self.assertEqual(data["faction"], "")
+            self.assertEqual(queries.get_country_faction(country, game.world.nation_data), "")
             self.assertEqual(data["inbox"], [{"content": "Keep history"}])
         self.assertEqual(game.world.map_data["a"]["units"], [deployed])
         self.assertEqual(game.world.map_data["b"]["units"], [held])

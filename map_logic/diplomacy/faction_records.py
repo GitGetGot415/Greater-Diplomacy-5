@@ -50,59 +50,60 @@ def canonical_records(nation_data, records=None):
     return result
 
 
+def _is_legacy_mapping(context):
+    return isinstance(context, dict) and not isinstance(context, WorldNations)
+
+
 def records_for(context):
-    # Plain country dictionaries remain supported by public diplomacy helpers.
-    if isinstance(context, dict) and not isinstance(context, WorldNations):
-        return None
-    world = world_for(context)
-    if not world.factions_initialized:
-        if not world.factions:
-            world.factions.update(canonical_records(dict(world.nation_data)))
-        project(world)
-    return world.factions
+    """Use live world records, or adapt a standalone country snapshot for queries."""
+    return canonical_records(context) if _is_legacy_mapping(context) else world_for(context).factions
 
 
 def find(context, identity_or_name):
     records = records_for(context)
-    if records is None:
-        return None
     if identity_or_name in records:
         return records[identity_or_name]
     return next((record for record in records.values() if record["name"] == identity_or_name), None)
 
 
+def country_identity(context, country):
+    if _is_legacy_mapping(context):
+        name = context.get(country, {}).get("faction")
+        return legacy_identity(name) if name else None
+    return world_for(context).faction_membership.get(country)
+
+
 def country_record(context, country):
-    records = records_for(context)
-    if records is None:
-        return None
-    return records.get(world_for(context).faction_membership.get(country))
+    identity = country_identity(context, country)
+    return records_for(context).get(identity) if identity else None
 
 
 def pre_war_map(nation_data, faction):
     if not faction:
         return None
-    if records_for(nation_data) is None:
+    if _is_legacy_mapping(nation_data):
         return nation_data.get("FACTION_WAR_MAPS", {}).get(faction)
     record = find(nation_data, faction)
     return (record.get("pre_war_borders") or None) if record else None
 
 
 def set_pre_war_map(nation_data, faction, borders):
-    if records_for(nation_data) is None:
+    if _is_legacy_mapping(nation_data):
         if borders is None:
             nation_data.get("FACTION_WAR_MAPS", {}).pop(faction, None)
         else:
             nation_data.setdefault("FACTION_WAR_MAPS", {})[faction] = borders
-    else:
-        record = find(nation_data, faction)
-        if record is not None:
-            record["pre_war_borders"] = {} if borders is None else borders
+    elif record := find(nation_data, faction):
+        record["pre_war_borders"] = {} if borders is None else borders
 
 
 def pre_war_maps(nation_data):
-    records = records_for(nation_data)
-    if records is None:
+    if _is_legacy_mapping(nation_data):
         return nation_data.get("FACTION_WAR_MAPS", {})
+    return _project_borders(records_for(nation_data))
+
+
+def _project_borders(records):
     return {record["name"]: record["pre_war_borders"] for record in records.values()
             if record.get("pre_war_borders")}
 
@@ -146,7 +147,7 @@ def record_treaty_transfers(nation_data, transfers):
 
     for province_id, owner in transfers.items():
         record = country_record(nation_data, owner)
-        faction = record["name"] if record is not None else nation_data.get(owner, {}).get("faction")
+        faction = record["name"] if record else ""
         if faction:
             borders = pre_war_map(nation_data, faction)
             if borders is None:
@@ -157,43 +158,46 @@ def record_treaty_transfers(nation_data, transfers):
         borders[str(province_id)] = owner
 
 
+def _write_country_fields(nation_data, records):
+    members = {member: record for record in records.values() for member in record["members"]}
+    for country, data in nation_data.items():
+        if not isinstance(data, dict):
+            continue
+        record = members.get(country)
+        if record:
+            data.update(faction=record["name"], is_faction_leader=country == record["leader"])
+        elif "faction" in data or "is_faction_leader" in data:
+            data.update(faction="", is_faction_leader=False)
+
+
 def saved_country_projection(nation_data):
-    """Supply the old name-keyed border view to existing save consumers."""
-    result = dict(nation_data)
-    if records_for(nation_data) is not None:
-        borders = pre_war_maps(nation_data)
-        if borders:
-            result["FACTION_WAR_MAPS"] = copy.deepcopy(borders)
-        else:
-            result.pop("FACTION_WAR_MAPS", None)
+    """Write compatibility fields without putting them back on the live map."""
+    if _is_legacy_mapping(nation_data):
+        return dict(nation_data)
+    records = records_for(nation_data)
+    result = {name: dict(country) if isinstance(country, dict) else country
+              for name, country in nation_data.items()}
+    _write_country_fields(result, records)
+    if borders := _project_borders(records):
+        result["FACTION_WAR_MAPS"] = copy.deepcopy(borders)
     return result
 
 
-def project(context):
-    """Refresh compatibility fields from canonical records at mutation boundaries."""
+def _finish_edit(context, records):
+    if _is_legacy_mapping(context):
+        _write_country_fields(context, records)
+        return
     world = world_for(context)
-    records = world.factions
-    world.factions_initialized = True
+    world.faction_membership.clear()
+    world.faction_membership.update((member, identity) for identity, record in records.items()
+                                    for member in record["members"])
     world.diplomacy_revision += 1
-    for country in world.nation_data.values():
-        if isinstance(country, dict) and ("faction" in country or "is_faction_leader" in country):
-            country["faction"] = ""
-            country["is_faction_leader"] = False
-    world.faction_membership = {}
-    for identity, record in records.items():
-        for member in record["members"]:
-            world.faction_membership[member] = identity
-            if member in world.nation_data:
-                world.nation_data[member]["faction"] = record["name"]
-                world.nation_data[member]["is_faction_leader"] = member == record["leader"]
 
 
 def set_membership(nation_data, country, name):
     records = records_for(nation_data)
-    if records is None:
-        nation_data[country]["faction"] = name
-        return
-    current = country_record(nation_data, country)
+    identity = country_identity(nation_data, country)
+    current = records.get(identity)
     if current is not None and current["name"] == name:
         return
     if current is not None:
@@ -201,10 +205,9 @@ def set_membership(nation_data, country, name):
         if current["leader"] == country:
             current["leader"] = None
         if not current["members"]:
-            identity = next(key for key, value in records.items() if value is current)
             del records[identity]
     if name:
-        record = find(nation_data, name)
+        record = next((record for record in records.values() if record["name"] == name), None)
         if record is None:
             record = {"name": name, "leader": None, "members": [], "pre_war_borders": {}}
             records["faction-" + uuid.uuid4().hex] = record
@@ -212,28 +215,40 @@ def set_membership(nation_data, country, name):
         # Preserve the previous country-order processing policy when members join.
         order = {member: index for index, member in enumerate(nation_data)}
         record["members"].sort(key=order.__getitem__)
-    nation_data[country]["faction"] = name
-    project(nation_data)
+    _finish_edit(nation_data, records)
 
 
 def set_leadership(nation_data, country, is_leader):
     records = records_for(nation_data)
-    if records is None:
-        nation_data[country]["is_faction_leader"] = is_leader
+    record = records.get(country_identity(nation_data, country))
+    if record is None:
         return
-    record = country_record(nation_data, country)
-    if record is not None:
-        if is_leader:
-            record["leader"] = country
-        elif record["leader"] == country:
-            record["leader"] = None
-    project(nation_data)
+    if is_leader:
+        record["leader"] = country
+    elif record["leader"] == country:
+        record["leader"] = None
+    _finish_edit(nation_data, records)
+
+
+def rename(nation_data, identity, name):
+    records = records_for(nation_data)
+    record = records[identity]
+    old_name = record["name"]
+    record["name"] = name
+    if _is_legacy_mapping(nation_data):
+        borders = pre_war_map(nation_data, old_name)
+        if borders is not None:
+            set_pre_war_map(nation_data, old_name, None)
+            set_pre_war_map(nation_data, name, borders)
+    _finish_edit(nation_data, records)
 
 
 def restore(context, records=None):
     world = world_for(context)
-    world.factions = canonical_records(dict(world.nation_data), records)
-    # Remove the legacy field at the input boundary. A query can initialize
-    # records while its caller is iterating the country mapping.
+    world.factions = canonical_records(world.nation_data, records)
     world.nation_data.pop("FACTION_WAR_MAPS", None)
-    project(context)
+    for name, country in world.nation_data.items():
+        if isinstance(country, dict) and ("faction" in country or "is_faction_leader" in country):
+            world.nation_data[name] = {key: value for key, value in country.items()
+                                       if key not in ("faction", "is_faction_leader")}
+    _finish_edit(world, world.factions)

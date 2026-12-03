@@ -398,8 +398,9 @@ class NavalReinforcementTests(unittest.TestCase):
             with self.subTest(mutual_enemy=mutual_enemy):
                 screen = self.board({1: ("Ocean", [2]), 2: ("Ocean", [1])})
                 enemy_owner = "Bruland" if mutual_enemy else "Dornia"
-                screen.world.nation_data["Avaria"]["faction"] = "Fixture Faction"
-                screen.world.nation_data["Cirenia"].update(faction="Fixture Faction", at_war_with=[enemy_owner])
+                queries.set_country_faction(screen.world.nation_data, 'Avaria', 'Fixture Faction')
+                screen.world.nation_data['Cirenia'].update(at_war_with=[enemy_owner])
+                queries.set_country_faction(screen.world.nation_data, 'Cirenia', 'Fixture Faction')
                 screen.world.nation_data.setdefault(enemy_owner, {"at_war_with": []})["at_war_with"].append("Cirenia")
                 reserve = self.ship()
                 screen.place(1, reserve)

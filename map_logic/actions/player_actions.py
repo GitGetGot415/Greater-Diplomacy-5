@@ -546,17 +546,14 @@ class PlayerActions:
         name = command.get("name")
         if name is None:
             return {"name": None}
-        if not isinstance(name, str) or len(name.strip()) > 40:
+        if not isinstance(name, str) or len(name.strip()) > c.FACTION_NAME_MAX_LENGTH:
             raise PlayerActionError("Invalid faction name.")
         old_name = queries.get_country_faction(country_id, self.world.nation_data)
         if name.strip() == old_name:
             return {"name": None}
         if not queries.is_faction_leader(country_id, self.world.nation_data) or not old_name:
             raise PlayerActionError("Only a faction leader may rename their faction.")
-        # Validate against a copy: the helper owns the collision and membership
-        # rules, while the real mutation waits for atomic turn processing.
-        probe = copy.deepcopy(self.world.nation_data)
-        if not faction_actions.rename_faction(probe, country_id, old_name, name.strip()):
+        if not faction_actions.can_rename_faction(self.world.nation_data, country_id, old_name, name):
             raise PlayerActionError("That faction name is unavailable.")
         return {"name": name.strip()}
 

@@ -84,7 +84,6 @@
         "kimi_api_key": "",
         "deepseek_model": "deepseek-chat",
         "kimi_model": "kimi-k2-0711-preview",
-        "ai_turn_budget_seconds": 0,
         "unit_art_style": "classic",
         "map_navigation_mode": "CLASSIC",
         "control_mode": "AUTO",

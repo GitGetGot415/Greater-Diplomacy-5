@@ -741,26 +741,20 @@ def _apply_coring_priority(context, ai_name, data, my_provs, *, recruitment_rese
     if not queries.is_administrative_action_enabled("CORE", world_state.scenario_settings) or data.get("manpower", 0) <= surplus_manpower:
         return
 
-    uncored_provs = [p for p in my_provs if ai_name not in p.get("cores", []) and not any(q.get("order_type") == "CORE" for q in p.get("building_queue", []))]
-    if not uncored_provs:
-        return
-
+    # Prioritize territories with factories.
+    candidates = sorted(my_provs, key=lambda p: (queries.has_industry(p), p.get("is_coastal", False)), reverse=True)
     has_any_core = queries.nation_has_any_core(ai_name, world_state.map_data)
-    valid_uncored = [p for p in uncored_provs
-                     if queries.province_can_be_cored(ai_name, p, world_state.id_to_province, has_any_core)]
-
-    if not valid_uncored:
+    intent = {"order_type": "CORE"}
+    costs = {}
+    for province in candidates:
+        quote = production_actions.preview_production(
+            context, ai_name, province, "building_queue", intent, has_any_core=has_any_core, cost_cache=costs, price_blocked=False)
+        if quote.blocker:
+            continue
+        if _can_afford_with_reserve(data, quote.cost, recruitment_reserve):
+            production_actions.submit_production(context, ai_name, province, "building_queue", intent,
+                                                 authority="ai", has_any_core=has_any_core)
         return
-
-    # Prioritize territories with factories
-    valid_uncored.sort(key=lambda p: (queries.has_industry(p), p.get("is_coastal", False)), reverse=True)
-    target_core_prov = valid_uncored[0]
-    core_data = queries.get_core_cost(ai_name, world_state.map_data, world_state.scenario_settings,
-                                      world_state.nation_data)
-    if _can_afford_with_reserve(data, core_data, recruitment_reserve):
-        production_actions.submit_production(
-            context, ai_name, target_core_prov, "building_queue", {"order_type": "CORE"}, authority="ai")
-
 
 
 #: The groups the AI builds in. Fortifications are intentionally
@@ -788,18 +782,21 @@ def _construction_options(context, ai_name, data, my_provs, building_library, ec
     Provinces at the front are skipped: a captured province keeps its queue,
     and the captor finishes it.
     """
-    world_state = world_for(context)
     research = data.get("research", {})
     modifiers = None
     costs = {}
     options = []
     for prov in my_provs:
-        if (not queries.has_core(ai_name, prov) or not _building_slot_free(prov)
-                or _is_frontline(context, ai_name, prov)):
+        if not _building_slot_free(prov) or _is_frontline(context, ai_name, prov):
             continue
         for group_id in _AI_BUILDING_GROUPS:
             target = queries.next_building_in_group(group_id, prov.get("buildings", []), building_library)
-            if not target or production_actions.building_prerequisite_error(prov, target, group_id, research):
+            if not target:
+                continue
+            quote = production_actions.preview_production(
+                context, ai_name, prov, "building_queue", {"item_name": target},
+                building_library=building_library, cost_cache=costs, price_blocked=False)
+            if quote.blocker:
                 continue
             if modifiers is None:
                 modifiers = queries.get_building_output_modifiers(research, building_library, context=context)
@@ -808,12 +805,8 @@ def _construction_options(context, ai_name, data, my_provs, building_library, ec
                 factory_multiplier=econ.get("factory_multiplier", 1.0),
                 non_core_multiplier=econ.get("non_core_building_multiplier"), modifiers=modifiers)
             gain = sum(prices[res] * (new.get(res, 0) - previous.get(res, 0)) for res in ai_unit_eval.RESOURCES)
-            if target not in costs:
-                costs[target] = queries.get_building_cost(target, ai_name, world_state.map_data, building_library,
-                                                          world_state.nation_data, context=context)
-            cost = costs[target]
             value = ai_tech_eval.building_net_value(
-                gain, sum(prices[res] * cost.get(f"cost_{res}", 0) for res in ai_unit_eval.RESOURCES))
+                gain, sum(prices[res] * quote.cost.get(f"cost_{res}", 0) for res in ai_unit_eval.RESOURCES))
             if value > 0:
                 options.append((value, prov, target))
     # Ties go to the province id, then the name, so a re-run builds the same thing.
@@ -830,7 +823,6 @@ def _apply_construction_logic(context, ai_name, data, my_provs, building_library
     only bought if it leaves the recruitment reserve intact and every resource
     keeps AI_CONSTRUCTION_RESERVE_TURNS of runway at the projected upkeep.
     """
-    world_state = world_for(context)
     upkeep = {"manpower": state["upk_man"], "materials": state["upk_mat"], "fuel": state["upk_fuel"]}
     income = {"manpower": state["inc_man"], "materials": state["inc_mat"], "fuel": state["inc_fuel"]}
     prices = ai_unit_eval.resource_prices(state["econ"], data)
@@ -844,8 +836,12 @@ def _apply_construction_logic(context, ai_name, data, my_provs, building_library
             continue
         # Priced again here, since a building bought a moment ago can change
         # it: a Basic Factory costs more for every factory the nation has.
-        cost = queries.get_building_cost(target, ai_name, world_state.map_data, building_library,
-                                         world_state.nation_data, context=context)
+        intent = {"item_name": target}
+        quote = production_actions.preview_production(
+            context, ai_name, prov, "building_queue", intent, building_library=building_library, price_blocked=False)
+        if quote.blocker:
+            continue
+        cost = quote.cost
         if not _can_afford_with_reserve(data, cost, recruitment_reserve):
             continue
         if not all(_runway(data.get(res, 0) - cost.get(f"cost_{res}", 0), upkeep[res], income[res])
@@ -854,7 +850,7 @@ def _apply_construction_logic(context, ai_name, data, my_provs, building_library
             continue
         production_actions.submit_production(
             context, ai_name, prov, "building_queue",
-            {"order_type": "BUILDING", "item_name": target},
+            intent,
             authority="ai", building_library=building_library)
         built += 1
 

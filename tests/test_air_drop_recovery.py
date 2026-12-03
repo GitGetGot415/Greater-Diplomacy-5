@@ -20,25 +20,19 @@ from map_logic.system32 import (
 )
 from screens.game.battle_screen import Battle_Screen
 from screens.game.map import Map
-from tests import test_air_transport as transport_tests
-from tests.air_fixtures import tile, wing
+from tests.air_fixtures import TransportFixture, install_transport_library, make_runtime_save, tile, wing
 from tests.tournament_fixtures import fast_tournament_crypto
 from data.session_state import LOCAL_PLAY
 
 
 @fast_tournament_crypto()
-class AirDropRecoveryTests(unittest.TestCase):
+class AirDropRecoveryTests(TransportFixture, unittest.TestCase):
     def setUp(self):
-        self.fixture = transport_tests.TransportTests()
-        self.addCleanup(self.fixture.doCleanups)
-        self.fixture.setUp()
-        self.game = self.fixture.game
-        self.cargo = self.fixture.cargo
-        self.base = self.fixture.base
+        self.set_up_transport()
         self.enterContext(patch.object(c, "AIR_DROP_RECOVERY_TURNS", 2))
 
     def land(self):
-        target = self.fixture.plan_drop()
+        target = self.plan_drop()
         target["neighbors"] = [self.base["id"]]
         self.base["neighbors"].append(target["id"])
         air_processor.process_air_orders(self.game)
@@ -148,7 +142,7 @@ class AirDropRecoveryTests(unittest.TestCase):
 
     def test_orders_callbacks_and_map_commands_preserve_recovery(self):
         target = self.land()
-        screen = self.fixture.screen()
+        screen = self.screen()
         before = deepcopy(self.cargo)
         for callback in (screen.start_renaming, screen.save_unit_name, screen.repair_unit,
                          screen.disband_unit, screen.convert_unit, screen.start_bombard_targeting,
@@ -234,7 +228,7 @@ class AirDropRecoveryTests(unittest.TestCase):
         before = deepcopy(self.cargo)
         client = deepcopy(self.game)
         client.world.id_to_province[target["id"]]["units"][0]["health"] = 1
-        self.assertEqual(self.fixture.import_client(client)["loaded"], 1)
+        self.assertEqual(self.import_client(client)["loaded"], 1)
         self.assertEqual(self.cargo, before)
         self.assertIs(self.game.world.id_to_province[target["id"]]["units"][0], self.cargo)
         for changes in ({"order": {"type": "MOVE", "path": []}}, {"custom_name": "Changed"},
@@ -243,7 +237,7 @@ class AirDropRecoveryTests(unittest.TestCase):
             client = deepcopy(self.game)
             client.world.id_to_province[target["id"]]["units"][0].update(changes)
             with self.subTest(changes=changes):
-                self.assertEqual(self.fixture.import_client(client)["rejected"], 1)
+                self.assertEqual(self.import_client(client)["rejected"], 1)
                 self.assertEqual(self.cargo, before)
 
     def test_network_army_rosters_cannot_reassign_recovering_units(self):
@@ -253,7 +247,7 @@ class AirDropRecoveryTests(unittest.TestCase):
             MapRealtimeDriver(self.game).validate_draft("A", [{"type": "army_roster", "armies": []}])
         client = deepcopy(self.game)
         client.world.nation_data["A"]["armies"] = []
-        self.assertEqual(self.fixture.import_client(client)["rejected"], 1)
+        self.assertEqual(self.import_client(client)["rejected"], 1)
         self.assertIn(self.cargo["unit_id"], army["unit_ids"])
 
     def test_legacy_and_invalid_recovery_orders_load_safely(self):
@@ -272,10 +266,8 @@ class RecoveryRuntimeTests(unittest.TestCase):
         cls.controller, cls.surface = app_harness.boot()
 
     def runtime(self, directory):
-        fixture = transport_tests.TransportTests()
-        self.addCleanup(fixture.doCleanups)
-        fixture.setUp()
-        _game, _fighter, _rocket, path = transport_tests.air_tests.AirAppSmokeTests.make_runtime_save(self, directory)
+        install_transport_library(self)
+        _game, _fighter, _rocket, path = make_runtime_save(directory)
         game = Map(load_path=path, skip_initial_income=True)
         game.session.selection_mode = False
         game.session.player_country = "A"
@@ -283,6 +275,9 @@ class RecoveryRuntimeTests(unittest.TestCase):
         return game
 
     def test_complete_turns_do_not_expire_recovery_on_the_landing_turn(self):
+        # Keep supply and attrition from masking when the division can fire.
+        self.enterContext(patch.object(queries, "freeze_combat_supply", return_value={}))
+        self.enterContext(patch.object(queries, "apply_supply_attrition"))
         with tempfile.TemporaryDirectory() as directory, patch.object(c, "AIR_DROP_RECOVERY_TURNS", 1), \
                 patch.object(c, "RECORD_HISTORY", False):
             game = self.runtime(directory)

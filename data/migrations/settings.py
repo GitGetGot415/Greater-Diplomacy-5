@@ -16,11 +16,6 @@ SETTING_ALIASES = {
 }
 
 
-LEGACY_SETTINGS_KEYWORD_NAMES = frozenset(
-    alias for key in ("ollama_base_url", "openrouter_api_key", "openrouter_model", "show_strategic_intro_popup")
-    for alias in SETTING_ALIASES[key])
-
-
 def setting_keys(name):
     """Return the current key first, followed by supported older keys."""
     return (name,) + SETTING_ALIASES.get(name, ())
@@ -29,13 +24,6 @@ def setting_keys(name):
 def read_setting_value(saved, name):
     """Read a saved value. A current key takes priority, including an empty value."""
     return next((saved[key] for key in setting_keys(name) if key in saved), None)
-
-
-def controller_setting_values(controller, names):
-    """Read current or older attributes from controllers and lightweight test doubles."""
-    return {key: getattr(controller, key)
-            for name in names for key in setting_keys(name)
-            if hasattr(controller, key)}
 
 
 def normalize_ai_mode(value):

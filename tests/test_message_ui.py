@@ -12,6 +12,7 @@ is deleted the moment the offer resolves -- so a player who accepted a trade had
 no way to see afterwards what they had agreed to.
 """
 
+from data import queries
 import unittest
 import copy
 import json
@@ -625,7 +626,8 @@ class ConversationInteractionTests(unittest.TestCase):
     def test_obsolete_war_request_shows_the_reason_instead_of_reply_buttons(self):
         screen = self.make_screen()
         data = screen.map_screen.world.nation_data
-        data["P"]["faction"] = data["A"]["faction"] = "Alliance"
+        queries.set_country_faction(data, 'P', 'Alliance')
+        queries.set_country_faction(data, 'A', 'Alliance')
         request = dm.set_pending(data, "A", "P", "JOIN_WARS", turns=1)
         data["P"]["inbox"].append({"sender": "A", "type": "DIPLOMACY", "action": "JOIN_WARS",
                                   "request_id": request["request_id"], "content": "May we join your wars?"})

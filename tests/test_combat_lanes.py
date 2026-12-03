@@ -24,6 +24,7 @@ rules; this file is the spec for lane construction, width, reserves and
 determinism.
 """
 
+from data import queries
 import unittest
 
 
@@ -78,7 +79,7 @@ def alliance_tile(per_nation=8):
     for name, faction in (("A", "Front A"), ("B", "Front A"), ("X", "Front X"), ("Y", "Front X")):
         enemies = ["X", "Y"] if name in ("A", "B") else ["A", "B"]
         screen.add_nation(name, at_war_with=enemies)
-        screen.world.nation_data[name]["faction"] = faction
+        queries.set_country_faction(screen.world.nation_data, name, faction)
 
     troops = {n: [unit(n, attack=10) for _ in range(per_nation)]
               for n in ("A", "B", "X", "Y")}
@@ -295,7 +296,8 @@ class WidthTests(unittest.TestCase):
         screen.add_nation("BIG", at_war_with=["X"])
         screen.add_nation("SMALL", at_war_with=["X"])
         screen.add_nation("X", at_war_with=["BIG", "SMALL"])
-        screen.world.nation_data["BIG"]["faction"] = screen.world.nation_data["SMALL"]["faction"] = "Front BIG"
+        queries.set_country_faction(screen.world.nation_data, 'BIG', 'Front BIG')
+        queries.set_country_faction(screen.world.nation_data, 'SMALL', 'Front BIG')
 
         troops = {"BIG": [unit("BIG", attack=10) for _ in range(50)],
                   "SMALL": [unit("SMALL", attack=10) for _ in range(2)],
@@ -448,8 +450,10 @@ class CoalitionTests(unittest.TestCase):
         screen.add_nation("ALLY", at_war_with=["FOE"])
         screen.add_nation("FOE", at_war_with=["BIG", "ALLY"])
         screen.add_nation("SMALLFOE", at_war_with=["BIG"])
-        screen.world.nation_data["BIG"]["faction"] = screen.world.nation_data["ALLY"]["faction"] = "Front BIG"
-        screen.world.nation_data["FOE"]["faction"] = screen.world.nation_data["SMALLFOE"]["faction"] = "Front FOE"
+        queries.set_country_faction(screen.world.nation_data, 'BIG', 'Front BIG')
+        queries.set_country_faction(screen.world.nation_data, 'ALLY', 'Front BIG')
+        queries.set_country_faction(screen.world.nation_data, 'FOE', 'Front FOE')
+        queries.set_country_faction(screen.world.nation_data, 'SMALLFOE', 'Front FOE')
 
         # Sized so BIG+ALLY's combined muster exactly fills their side's lane
         # cap -- test_slots_held_is_the_answer_the_ai_asks_for depends on
@@ -487,7 +491,8 @@ class CoalitionTests(unittest.TestCase):
         screen.add_nation("BIG", at_war_with=["FOE"])
         screen.add_nation("NEUTRAL_ALLY", at_war_with=[])
         screen.add_nation("FOE", at_war_with=["BIG"])
-        screen.world.nation_data["BIG"]["faction"] = screen.world.nation_data["NEUTRAL_ALLY"]["faction"] = "Front BIG"
+        queries.set_country_faction(screen.world.nation_data, 'BIG', 'Front BIG')
+        queries.set_country_faction(screen.world.nation_data, 'NEUTRAL_ALLY', 'Front BIG')
 
         prov = tile(screen, {"BIG": [unit("BIG", attack=10)],
                              "NEUTRAL_ALLY": [unit("NEUTRAL_ALLY", attack=99)],
@@ -686,7 +691,7 @@ class HeldBackTests(unittest.TestCase):
                                        ("X", "", ["A", "B"]),
                                        ("Y", "", ["A", "B"])):
             screen.add_nation(name, at_war_with=enemies)
-            screen.world.nation_data[name]["faction"] = faction
+            queries.set_country_faction(screen.world.nation_data, name, faction)
 
         prov = tile(screen, {"A": [unit("A", attack=10) for _ in range(2)],
                              "B": [unit("B", attack=10) for _ in range(8)],

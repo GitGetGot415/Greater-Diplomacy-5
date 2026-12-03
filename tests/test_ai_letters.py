@@ -467,7 +467,7 @@ class InitiativeTests(LetterTestCase):
         request asks for nothing. The UK and France asked anyway, then refused."""
         from map_logic.diplomacy.action_definitions import availability
         for nation in ("A", "B"):
-            self.game.world.nation_data[nation]["faction"] = "Pact"
+            queries.set_country_faction(self.game.world.nation_data, nation, 'Pact')
         verdict = availability(self.game, "A", "B", "REQ_MILITARY_ACCESS")
         self.assertFalse(verdict.allowed)
         self.assertIn("already have military access", verdict.reason)

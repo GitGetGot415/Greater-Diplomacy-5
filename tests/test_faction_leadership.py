@@ -149,7 +149,7 @@ class TransferTests(Bloc):
 
     def test_exactly_one_nation_leads_afterwards(self):
         flags = [n for n in ("Leader", "Rival", "Loyal")
-                 if self.game.world.nation_data[n]["is_faction_leader"]]
+                 if queries.is_faction_leader(n, self.game.world.nation_data)]
         self.assertEqual(flags, ["Rival"])
 
     def test_the_faction_itself_is_untouched(self):
@@ -374,13 +374,13 @@ class SuccessionTests(Bloc):
 
     def test_the_conquered_leader_remains_in_the_faction(self):
         self.orphan()
-        self.assertEqual(self.game.world.nation_data["Leader"]["faction"], "The Pact")
-        self.assertTrue(self.game.world.nation_data["Leader"]["is_faction_leader"])
+        self.assertEqual(queries.get_country_faction('Leader', self.game.world.nation_data), "The Pact")
+        self.assertTrue(queries.is_faction_leader('Leader', self.game.world.nation_data))
 
     def test_exactly_one_nation_leads_afterwards(self):
         self.orphan()
         leaders = [n for n in ("Leader", "Rival", "Loyal")
-                   if self.game.world.nation_data[n].get("is_faction_leader")]
+                   if queries.is_faction_leader(n, self.game.world.nation_data)]
         self.assertEqual(len(leaders), 1)
 
     def test_existing_challenges_are_not_reset_by_exile(self):
@@ -393,7 +393,7 @@ class SuccessionTests(Bloc):
     def test_a_save_already_left_leaderless_heals_on_the_next_turn(self):
         """tick used to name this state in a comment and step over it."""
         for member in ("Leader", "Rival", "Loyal"):
-            self.game.world.nation_data[member]["is_faction_leader"] = False
+            queries.set_faction_leadership(self.game.world.nation_data, member, False)
         self.weigh("Loyal", 5000)
 
         self.tick(1)
@@ -407,7 +407,7 @@ class SuccessionTests(Bloc):
                 ownership.conquer_province(self.game, prov, "Outsider")
 
         for member in ("Leader", "Rival", "Loyal"):
-            self.assertEqual(self.game.world.nation_data[member]["faction"], "")
+            self.assertEqual(queries.get_country_faction(member, self.game.world.nation_data), "")
             self.assertNotIn(member, queries.get_politically_active_nations(
                 self.game.world.map_data, self.game.world.nation_data))
 

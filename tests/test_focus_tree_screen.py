@@ -323,7 +323,7 @@ class FocusTreeScreenTests(unittest.TestCase):
         with patch.object(modal_stack, "_stack", []), patch.object(queries, "get_tech_tree", return_value=technologies):
             next(button for button in editor.elements if button.text == "Turn Number").callback()
             type_menu = modal_stack.active()
-            type_menu.screen.select("Research Level")
+            type_menu.screen.select(("Research Level", "research_level"))
             type_menu.update()
             next(button for button in editor.elements if button.text == "Set Options").callback()
             modal = modal_stack.active()
@@ -340,7 +340,7 @@ class FocusTreeScreenTests(unittest.TestCase):
             self.assertTrue(modal_stack.is_empty())
             editor.save_event()
         self.assertEqual(game.world.nation_data["A"]["scripted_events"][0]["conditions"],
-                         [{"type": "Research Level", "chain": "AND",
+                         [{"type": "research_level", "chain": "AND",
                            "rule_parameters": {"technology": "fixture", "level": 2, "operator": ">="}}])
 
     def test_reward_lists_edit_and_reorder_resources_and_other_rewards(self):

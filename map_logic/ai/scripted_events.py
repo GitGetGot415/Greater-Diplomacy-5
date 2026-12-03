@@ -136,19 +136,6 @@ class Condition:
     evaluate: Callable
     field: str
     help_text: str
-    option: scenario_options.Rule | None = None
-
-
-def _shared_condition(rule):
-    def evaluate(run, nation, condition):
-        parameters = condition.get("rule_parameters")
-        try:
-            scenario_options.validate_parameters(rule, parameters)
-        except ValueError:
-            return False
-        return scenario_options.condition_met(run.world, nation, rule, parameters)
-
-    return Condition(evaluate, "scenario_rule", "", rule)
 
 
 SHARED_CONDITION_IDS = ("research_level", "resource_reserve", "political_position", "date",
@@ -193,7 +180,7 @@ CONDITIONS = {
     'Volunteer Capacity Remaining': Condition(_volunteer_capacity, 'count', 'Volunteer Capacity Remaining: Compares how many more volunteer divisions this country may currently send'),
     'True': Condition(lambda _run, _nation, _condition: True, 'none', ''),
     'False': Condition(lambda _run, _nation, _condition: False, 'none', ''),
-    **{rule.label: _shared_condition(rule) for rule in map(scenario_options.CONDITIONS.__getitem__, SHARED_CONDITION_IDS)},
+    **{key: scenario_options.CONDITIONS[key] for key in SHARED_CONDITION_IDS},
 }
 
 
@@ -226,7 +213,16 @@ def _conditions_met(run, nation, conditions):
     met = False
     for index, condition in enumerate(conditions):
         definition = CONDITIONS.get(condition.get("type"))
-        result = definition.evaluate(run, nation, condition) if definition else False
+        if isinstance(definition, scenario_options.Rule):
+            parameters = condition.get("rule_parameters")
+            try:
+                scenario_options.validate_parameters(definition, parameters)
+            except ValueError:
+                result = False
+            else:
+                result = scenario_options.condition_met(run.world, nation, definition, parameters)
+        else:
+            result = definition.evaluate(run, nation, condition) if definition else False
         met = result if index == 0 else _chain_condition_result(met, result, condition.get("chain", "AND"))
     return met
 
@@ -404,24 +400,18 @@ class Action:
     help_text: str = ""
     response: tuple | None = None
     edits_identity: bool = False
-    option: scenario_options.Rule | None = None
 
 
-def _shared_action(rule):
-    def perform(run, nation, _data, _pending, action):
-        parameters = action.get("rule_parameters")
-        try:
-            scenario_options.validate_parameters(rule, parameters)
-        except ValueError as error:
-            print(f"[SCRIPTED EVENT] Skipping {rule.label} for {nation}: {error}")
-        else:
-            for target, reason in scenario_options.reward_failures(run.context, nation, rule, parameters):
-                label = rule.label
-                if len(parameters.get("provinces", ())) > 1:
-                    label = scenario_options.describe_parameters(run.world, rule, target)
-                print(f"[SCRIPTED EVENT] Skipping {label} for {nation}: {reason}")
-
-    return Action(perform, "scenario_rule", option=rule)
+def _run_shared_action(run, nation, rule, parameters):
+    try:
+        scenario_options.validate_parameters(rule, parameters)
+    except ValueError as error:
+        print(f"[SCRIPTED EVENT] Skipping {rule.label} for {nation}: {error}")
+        return
+    for target, reason in scenario_options.reward_failures(run.context, nation, rule, parameters):
+        label = (scenario_options.describe_parameters(run.world, rule, target)
+                 if len(parameters.get("provinces", ())) > 1 else rule.label)
+        print(f"[SCRIPTED EVENT] Skipping {label} for {nation}: {reason}")
 
 
 def _for_each_target(handler):
@@ -457,7 +447,7 @@ def _edit(key, field, *, help_text=""):
 
 
 SHARED_ACTION_IDS = ("research_progress", "research_level", "grant_core", "transfer_province",
-                     "queue_building", "advance_building", "add_units", "remove_units", "transfer_units")
+                     "queue_building", "advance_building", "add_units", "remove_units", "transfer_units", "grant_resources")
 
 
 ACTIONS = {
@@ -491,8 +481,7 @@ ACTIONS = {
     'Edit Color': Action(_edit_color, 'color', help_text='Edit Color / Flag / Portrait: Modifies cosmetic visual aspects', edits_identity=True),
     'Edit Flag': _edit("flag_data", 'flag'),
     'Edit Portrait': _edit("portrait_data", 'portrait'),
-    **{rule.label: _shared_action(rule) for rule in map(scenario_options.REWARDS.__getitem__, SHARED_ACTION_IDS)},
-    scenario_options.GRANT_RESOURCES.label: _shared_action(scenario_options.GRANT_RESOURCES),
+    **{key: scenario_options.REWARDS[key] for key in SHARED_ACTION_IDS},
 }
 
 CHAIN_OPS = ["AND", "OR", "XOR", "NOR", "NAND"]
@@ -508,7 +497,7 @@ def _scripted_event_response(actions, sender_nation, request_action):
     matched = False
     for action in actions:
         definition = ACTIONS.get(action.get("type"))
-        if definition is None or definition.response is None:
+        if not isinstance(definition, Action) or definition.response is None:
             continue
         expected_action, verdict = definition.response
         if expected_action is None:
@@ -599,7 +588,9 @@ def process_scripted_events(context, preview_request=None):
                 pending = data.setdefault("pending_diplomacy", {})
                 for act in event.get("actions", []):
                     definition = ACTIONS.get(act.get("type"))
-                    if definition is not None:
+                    if isinstance(definition, scenario_options.Rule):
+                        _run_shared_action(run, nation, definition, act.get("rule_parameters"))
+                    elif definition is not None:
                         definition.run(run, nation, data, pending, act)
                 if event.get("fire_once", True) and index not in fired_events:
                     fired_events.append(index)

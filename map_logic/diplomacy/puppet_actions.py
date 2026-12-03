@@ -325,7 +325,7 @@ def finalize_spectator_country_removal(context, country, annexer=None):
     if country in nation_data:
         data = nation_data[country]
         queries.set_country_faction(nation_data, country, "")
-        data.update(master="", puppet_type="", puppets=[], faction="", is_faction_leader=False,
+        data.update(master="", puppet_type="", puppets=[],
                     at_war_with=[], pending_diplomacy={}, diplo_responses={},
                     volunteer_missions={}, scripted_events=[], armies=[], claim_queue=[],
                     revoke_queue=[], return_queue=[], release_puppet_queue=[])
@@ -507,7 +507,7 @@ def _prepare_released_country(nation_data, master, core_nation, release_type, *,
     else:
         data = {key: copy.deepcopy(appearance[key]) for key in c.COUNTRY_APPEARANCE_FIELDS if key in appearance}
         data.update({key: template.get(key, 0) for key in c.ECON_RESOURCE_KEYS})
-        data.update(puppets=[], faction="", is_faction_leader=False, inbox=[])
+        data.update(puppets=[], inbox=[])
         if separate:
             data["release_source"] = core_nation
             if integrated:

@@ -22,9 +22,8 @@ class WorldState:
     # Map editor choices for a standalone game export. See queries.normalized_standalone_export_settings.
     standalone_export_settings: dict = field(default_factory=dict)
     runtime_rules: RuntimeRules = field(default_factory=RuntimeRules)
-    factions: dict = field(default_factory=dict)
+    factions: dict | None = None
     faction_membership: dict = field(default_factory=dict)
-    factions_initialized: bool = False
     diplomacy_revision: int = 0
     script_variables: list = field(default_factory=list)
     global_rules: list = field(default_factory=list)
@@ -36,14 +35,26 @@ class WorldState:
     map_h: int = 0
     unit_event_log: dict = field(default_factory=lambda: {"turn": 0, "events": []})
 
+    def __post_init__(self):
+        if not self.nation_data and self.factions is None:
+            self.factions = {}
+            return
+        # Faction services use WorldState through state_access.
+        from map_logic.diplomacy import faction_records
+
+        faction_records.restore(self, self.factions)
+
     def __setattr__(self, name, value):
-        if name == "nation_data":
-            value = WorldNations(self, value)
-            if "nation_data" in self.__dict__:
-                object.__setattr__(self, "factions", {})
-                object.__setattr__(self, "faction_membership", {})
-                object.__setattr__(self, "factions_initialized", False)
-        object.__setattr__(self, name, value)
+        if name != "nation_data":
+            object.__setattr__(self, name, value)
+            return
+        replace = "nation_data" in self.__dict__
+        object.__setattr__(self, name, WorldNations(self, value))
+        if replace:
+            # A whole country snapshot may come from an older caller or scenario.
+            from map_logic.diplomacy import faction_records
+
+            faction_records.restore(self, value.world.factions if isinstance(value, WorldNations) else None)
 
     def __copy__(self):
         result = object.__new__(type(self))

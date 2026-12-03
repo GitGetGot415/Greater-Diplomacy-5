@@ -110,11 +110,11 @@ class BackendState(StateAccess):
             self.feedback(message)
 
 
-def viewer_context(viewer, map_data, nation_data, id_to_province, tactical_unit=None):
+def viewer_context(viewer, world, tactical_unit=None):
     """A backend context that sees the given world as `viewer`, for fog queries.
 
     With a tactical unit, the viewer sees what that controlled division sees.
     """
-    return BackendState(WorldState(map_data=map_data, nation_data=nation_data, id_to_province=id_to_province),
+    return BackendState(world,
                         SessionState(player_country=viewer, tactical_mode=tactical_unit is not None,
                                      player_unit=tactical_unit))

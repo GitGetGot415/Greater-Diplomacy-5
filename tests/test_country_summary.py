@@ -10,6 +10,7 @@ import pygame
 
 import data.constants as c
 from data import queries
+from map_logic.diplomacy import faction_records
 from map_logic import politics
 from map_logic.system32 import combat_rules
 from map_logic.system32.time_handler import TimeHandler
@@ -127,8 +128,10 @@ class CountrySummaryTests(unittest.TestCase):
 
     def test_politics_factions_and_subjects_use_existing_country_state(self):
         game = world()
-        game.world.nation_data["A"].update(faction="Fixture Pact", is_faction_leader=True, puppets=["C"])
-        game.world.nation_data["B"].update(faction="Fixture Pact")
+        game.world.nation_data['A'].update(puppets=['C'])
+        queries.set_country_faction(game.world.nation_data, 'A', 'Fixture Pact')
+        queries.set_faction_leadership(game.world.nation_data, 'A', True)
+        queries.set_country_faction(game.world.nation_data, 'B', 'Fixture Pact')
         game.world.nation_data["C"].update(master="A")
         summary = queries.get_country_summary(game, "A")
         self.assertEqual(summary["diplomacy"]["faction_members"], ["A", "B"])
@@ -168,8 +171,7 @@ class CountrySummaryTests(unittest.TestCase):
         game = world()
         game.home_of("A")["neighbors"] = [game.home_of("B")["id"]]
         game.world.nation_data["B"]["research_funding_slider"] = 0.25
-        snapshot = {"nation_data": game.world.nation_data,
-                    "provinces": {province["json_key"]: province for province in game.world.map_data.values()}}
+        snapshot = queries.build_saved_world_fields(game)
         filtered = queries.player_snapshot_projection(game, snapshot, "A")
         game.world.nation_data = filtered["nation_data"]
         game.session.mode = REALTIME
@@ -190,7 +192,8 @@ class CountrySummaryTests(unittest.TestCase):
                     game = world()
                     game.session.mode = mode
                     if relationship == "faction":
-                        game.world.nation_data["A"]["faction"] = game.world.nation_data["B"]["faction"] = "Fixture Pact"
+                        queries.set_country_faction(game.world.nation_data, 'A', 'Fixture Pact')
+                        queries.set_country_faction(game.world.nation_data, 'B', 'Fixture Pact')
                     else:
                         master, subject = ("A", "B") if relationship == "puppet" else ("B", "A")
                         game.world.nation_data[subject]["master"] = master
@@ -210,14 +213,15 @@ class CountrySummaryTests(unittest.TestCase):
 
     def test_shared_network_totals_match_host_without_revealing_private_source_data(self):
         game = world()
-        game.world.nation_data["A"]["faction"] = game.world.nation_data["B"]["faction"] = "Fixture Pact"
+        queries.set_country_faction(game.world.nation_data, 'A', 'Fixture Pact')
+        queries.set_country_faction(game.world.nation_data, 'B', 'Fixture Pact')
         hidden = game.add_province("B", units=[unit("B")])
         hidden.update(json_key="hidden", terrain="plains")
         game.world.nation_data["B"].update(inbox=[{"secret": True}], research_queue=[{"secret": True}], research_funding_slider=0.25)
         expected = queries.get_country_summary(game, "B")["economy"]
         before = copy.deepcopy((game.world.map_data, game.world.nation_data))
-        snapshot = {"nation_data": game.world.nation_data,
-                    "provinces": {province["json_key"]: province for province in game.world.map_data.values()}}
+        snapshot = queries.build_saved_world_fields(game, include_provinces=False)
+        snapshot["provinces"] = {province["json_key"]: province for province in game.world.map_data.values()}
         filtered = queries.player_snapshot_projection(game, snapshot, "A")
         self.assertEqual((game.world.map_data, game.world.nation_data), before)
         self.assertEqual(set(filtered["country_economy_summaries"]), {"B"})
@@ -225,6 +229,7 @@ class CountrySummaryTests(unittest.TestCase):
             self.assertNotIn(field, filtered["nation_data"]["B"])
         game.session.mode = REALTIME
         game.world.nation_data = filtered["nation_data"]
+        faction_records.restore(game, filtered["factions"])
         game.world.map_data = filtered["provinces"]
         game.country_economy_summaries = filtered["country_economy_summaries"]
         with patch.object(queries, "calculate_all_economies", side_effect=AssertionError("Client recalculated totals")):
@@ -235,7 +240,8 @@ class CountrySummaryTests(unittest.TestCase):
     def test_shared_network_economy_stays_private_without_authoritative_totals(self):
         game = world()
         game.session.mode = REALTIME
-        game.world.nation_data["A"]["faction"] = game.world.nation_data["B"]["faction"] = "Fixture Pact"
+        queries.set_country_faction(game.world.nation_data, 'A', 'Fixture Pact')
+        queries.set_country_faction(game.world.nation_data, 'B', 'Fixture Pact')
         with patch.object(queries, "get_economy_projections", side_effect=AssertionError("Filtered economy queried")):
             summary = queries.get_country_summary(game, "B")
         self.assertEqual(summary["economy"], {"available": False, "resources": []})

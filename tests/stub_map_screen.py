@@ -352,11 +352,11 @@ class StubMapScreen(MapDouble):
         self.world.nation_data[b]["at_war_with"].append(a)
 
     def set_faction(self, faction_name, leader, *members):
-        self.world.nation_data[leader]["faction"] = faction_name
-        self.world.nation_data[leader]["is_faction_leader"] = True
+        queries.set_country_faction(self.world.nation_data, leader, faction_name)
+        queries.set_faction_leadership(self.world.nation_data, leader, True)
         for m in members:
-            self.world.nation_data[m]["faction"] = faction_name
-            self.world.nation_data[m]["is_faction_leader"] = False
+            queries.set_country_faction(self.world.nation_data, m, faction_name)
+            queries.set_faction_leadership(self.world.nation_data, m, False)
 
     def propose(self, sender, target, action, message="", parameters=None):
         """Queues an outgoing proposal exactly as the player's buttons would."""

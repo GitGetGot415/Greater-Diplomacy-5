@@ -7,20 +7,15 @@ from unittest.mock import patch
 from data import constants as c, queries
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError
 from map_logic.system32 import air_processor, combat_processor, movement_processor
-from tests import test_air_transport as transport_tests
-from tests.air_fixtures import tile, wing
+from tests.air_fixtures import TransportFixture, tile, wing
 from tests.stub_map_screen import sample_map_screen
 from tests.tournament_fixtures import fast_tournament_crypto
 
 
 @fast_tournament_crypto()
-class ConversionTurnsTests(unittest.TestCase):
+class ConversionTurnsTests(TransportFixture, unittest.TestCase):
     def setUp(self):
-        self.fixture = transport_tests.TransportTests()
-        self.addCleanup(self.fixture.doCleanups)
-        self.fixture.setUp()
-        self.game = self.fixture.game
-        self.base = self.fixture.base
+        self.set_up_transport()
         self.base["is_coastal"] = True
         queries.get_unit_library()["Fixture Ship"] = {
             "health": 1200, "attack": 80, "defense": 0, "speed": 1,
@@ -52,7 +47,7 @@ class ConversionTurnsTests(unittest.TestCase):
             self.assertEqual(queries.get_conversion_turns(action, {"conversion_turn_overrides": []}), default)
 
     def test_ui_and_execution_use_both_conversion_directions(self):
-        screen = self.fixture.screen()
+        screen = self.screen()
         self.base["units"] = [self.ship]
         for turns in range(c.MIN_CONVERSION_TURNS, c.MAX_CONVERSION_TURNS + 1):
             self.set_turns("TRUCK_SHIP", turns)
@@ -101,11 +96,11 @@ class ConversionTurnsTests(unittest.TestCase):
                 draft = next(u for u in client.world.id_to_province[self.base["id"]]["units"]
                              if u["unit_id"] == self.ship["unit_id"])
                 draft["order"] = {"type": "CONVERT", "to": target, "turns_left": 0}
-                self.assertEqual(self.fixture.import_client(client)["loaded"], 1)
+                self.assertEqual(self.import_client(client)["loaded"], 1)
                 self.ship = next(u for u in self.base["units"] if u["unit_id"] == self.ship["unit_id"])
                 self.assertEqual(self.ship["order"]["turns_left"], duration)
                 self.ship["order"]["turns_left"] = duration - 1
-                self.assertEqual(self.fixture.import_client(client)["loaded"], 1)
+                self.assertEqual(self.import_client(client)["loaded"], 1)
                 self.ship = next(u for u in self.base["units"] if u["unit_id"] == self.ship["unit_id"])
                 self.assertEqual(self.ship["order"]["turns_left"], duration - 1)
                 self.ship["order"] = {"type": "MOVE", "path": []}
@@ -125,22 +120,22 @@ class ConversionTurnsTests(unittest.TestCase):
                        lambda data: submitted_order(data).update(type=None),
                        lambda data: submitted_order(data).update(to="invalid")):
             before = deepcopy(self.game.world.map_data)
-            self.assertEqual(self.fixture.import_client(client, change)["rejected"], 1)
+            self.assertEqual(self.import_client(client, change)["rejected"], 1)
             self.assertEqual(self.game.world.map_data, before)
         self.game.world.nation_data["A"]["research"]["trucks"] = 0
-        self.assertEqual(self.fixture.import_client(client)["rejected"], 1)
+        self.assertEqual(self.import_client(client)["rejected"], 1)
         self.assertEqual(self.game.world.map_data, before)
 
     def test_ai_drop_projection_and_resolution_use_scenario_recovery(self):
         duration = c.MAX_CONVERSION_TURNS
         self.set_turns("AIR_DROP_RECOVERY", duration)
-        target = self.fixture.factory(tile(self.game, 4, 30, owner="B"))
-        self.fixture.plan_air()
+        target = self.factory(tile(self.game, 4, 30, owner="B"))
+        self.plan_air()
         air_processor.process_air_orders(self.game)
         with patch.object(self.game, "presentation_enabled", False):
             combat_processor.check_for_post_combat_captures(self.game)
         self.assertEqual(target["owner"], "A")
-        self.assertEqual(queries.air_drop_recovery_turns(self.fixture.cargo), duration)
+        self.assertEqual(queries.air_drop_recovery_turns(self.cargo), duration)
 
     def test_save_dictionary_preserves_independent_scenario_timers(self):
         self.set_turns("TRUCK_SHIP", 1)

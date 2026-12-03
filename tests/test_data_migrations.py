@@ -97,12 +97,12 @@ class GameVersionTests(unittest.TestCase):
     def test_every_move_converts_whatever_version_wrote_it(self):
         for stamp in (None, PREVIOUS_VERSION, c.GAME_VERSION):
             with self.subTest(stamp=stamp):
-                move = {"nation_data": {"allied_with": ["B"]}, "provinces": {},
-                        "aircraft_orders": [], "player_intents": []}
+                move = {"player_intents": [
+                    {"type": "province_queue", "items": [{"days_remaining": 0}]}]}
                 if stamp is not None:
                     move["game_version"] = stamp
                 self.assertEqual(migrations.upgrade_move(move), migrations.version_number(stamp))
-                self.assertNotIn("allied_with", move["nation_data"])
+                self.assertEqual(move["player_intents"][0]["items"], [{"turns_remaining": 1}])
                 self.assertEqual(move["game_version"], c.GAME_VERSION)
         with self.assertRaisesRegex(migrations.NewerVersionError, "Update the game"):
             migrations.upgrade_move({"game_version": f"v{migrations.CURRENT_VERSION + 1}"})
@@ -111,9 +111,7 @@ class GameVersionTests(unittest.TestCase):
         self.assertEqual(move, {"player_intents": [], "game_version": c.GAME_VERSION})
 
     def test_current_move_sections_do_not_change(self):
-        move = {"nation_data": {"release_puppet_queue": []}, "provinces": {"P": {"units": []}},
-                "aircraft_orders": [{"unit_id": "air", "order": None, "custom_name": None}],
-                "release_subjects": [], "unit_snapshot": True, "player_intents": [],
+        move = {"player_intents": [{"type": "unit_order", "unit_id": "air", "order": None}],
                 "game_version": c.GAME_VERSION}
         once = copy.deepcopy(move)
         migrations.upgrade_move(move)
@@ -211,21 +209,15 @@ class OlderFormatTests(unittest.TestCase):
                 self.assertEqual((saved, raw, history), once)
                 self.assertEqual(round_trip(saved), saved)
 
-    def test_older_unit_names_convert_in_tournament_projections_and_intents(self):
+    def test_older_unit_names_convert_in_tournament_intents(self):
         for older, current in migrations.LEGACY_UNIT_NAMES.items():
             with self.subTest(unit=older):
                 move = {"game_version": PREVIOUS_VERSION,
-                        "nation_data": {"custom_production_units": [older, current]},
-                        "provinces": {"P": {"unit_queue": [{"unit_type": older, "turns_remaining": 3}]}},
-                        "aircraft_orders": [{"order": {"type": "UPGRADE", "target_type": older}}],
-                        "release_subjects": [], "player_intents": [
+                        "player_intents": [
                             {"type": "province_queue", "queue": "unit_queue", "items": [{"unit_type": older}]},
                             {"type": "unit_order", "order": {"type": "UPGRADE", "target_type": older}},
                             {"type": "country_preferences", "custom_production_units": [older, current]}]}
                 migrations.upgrade_move(move)
-                self.assertEqual(move["nation_data"]["custom_production_units"], [current])
-                self.assertEqual(move["provinces"]["P"]["unit_queue"][0]["unit_type"], current)
-                self.assertEqual(move["aircraft_orders"][0]["order"]["target_type"], current)
                 self.assertEqual(move["player_intents"][0]["items"][0]["unit_type"], current)
                 self.assertEqual(move["player_intents"][1]["order"]["target_type"], current)
                 self.assertEqual(move["player_intents"][2]["custom_production_units"], [current])
@@ -277,7 +269,7 @@ class OlderFormatTests(unittest.TestCase):
             self.assertEqual(record["building_queue"][0]["item_name"], "Fixture Building")
             self.assertEqual(record["custom_field"], {"value": 23})
 
-    def test_removed_morale_is_dropped_from_units_cargo_history_and_moves(self):
+    def test_removed_morale_is_dropped_from_units_cargo_and_history(self):
         def province():
             return {"units": [{"unit_id": "fixture", "type": "Fixture Unit", "health": 5,
                                "max_health": 10, "morale": 40.0, "custom_field": 7,
@@ -285,10 +277,7 @@ class OlderFormatTests(unittest.TestCase):
         meta = {"provinces": {"P": province()}}
         history = {"4": {"provinces": {"P": province()}}}
         _meta, map_data, history = upgraded(meta, {"P": province()}, history)
-        move = {"nation_data": {}, "provinces": {"P": province()}, "player_intents": []}
-        migrations.upgrade_move(move)
-        for record in (map_data["P"], meta["provinces"]["P"], history["4"]["provinces"]["P"],
-                       move["provinces"]["P"]):
+        for record in (map_data["P"], meta["provinces"]["P"], history["4"]["provinces"]["P"]):
             unit = record["units"][0]
             self.assertNotIn("morale", unit)
             self.assertNotIn("morale", unit["air_cargo"][0])
@@ -412,11 +401,9 @@ class OlderFormatTests(unittest.TestCase):
             self.assertEqual(images(record), png)
             self.assertEqual(tuple(action["message"] for action in record["scripted_events"][0]["actions"]), png)
 
-        move = {"nation_data": country(), "provinces": {},
-                "player_intents": [{"type": "country_appearance", "appearance": appearance()},
+        move = {"player_intents": [{"type": "country_appearance", "appearance": appearance()},
                                    {"type": "puppet_draft", "appearances": {"B": appearance()}}]}
         migrations.upgrade_move(move)
-        self.assertEqual(images(move["nation_data"]), png)
         self.assertEqual(images(move["player_intents"][0]["appearance"]), png)
         self.assertEqual(images(move["player_intents"][1]["appearances"]["B"]), png)
 
@@ -572,27 +559,19 @@ class MigrationBoundaryTests(unittest.TestCase):
                     "future_field": copy.deepcopy(unknown)}
         upgraded(saved, raw, {"1": snapshot})
         records = [saved, raw, snapshot]
-        for compatibility_projection in (False, True):
-            move = {"future_field": copy.deepcopy(unknown), "player_intents": [
-                {"type": "unit_order", "order": copy.deepcopy(order), "future_field": copy.deepcopy(unknown)},
-                {"type": "province_queue", "queue": "unit_queue", "items": [
-                    {"unit_type": self.OLDER, "future_field": copy.deepcopy(unknown)}]},
-                {"type": "country_preferences", "custom_production_units": [self.OLDER, self.CURRENT]}]}
-            if compatibility_projection:
-                move.update(nation_data=copy.deepcopy(country), provinces={"P": copy.deepcopy(province)},
-                            aircraft_orders=[{"order": copy.deepcopy(order), "future_field": copy.deepcopy(unknown)}])
-            migrations.upgrade_move(move)
-            if compatibility_projection:
-                self.assertEqual(move["nation_data"]["volunteer_missions"]["B"]["held_units"][0]["unit"]["type"],
-                                 self.CURRENT)
-                self.assertEqual(move["aircraft_orders"][0]["order"]["target_type"], self.CURRENT)
-            self.assertEqual(move["player_intents"][0]["order"]["target_type"], self.CURRENT)
-            self.assertEqual(move["player_intents"][1]["items"][0]["unit_type"], self.CURRENT)
-            self.assertEqual(move["player_intents"][2]["custom_production_units"], [self.CURRENT])
-            once = round_trip(move)
-            migrations.upgrade_move(move)
-            self.assertEqual(move, once)
-            records.append(move)
+        move = {"future_field": copy.deepcopy(unknown), "player_intents": [
+            {"type": "unit_order", "order": copy.deepcopy(order), "future_field": copy.deepcopy(unknown)},
+            {"type": "province_queue", "queue": "unit_queue", "items": [
+                {"unit_type": self.OLDER, "future_field": copy.deepcopy(unknown)}]},
+            {"type": "country_preferences", "custom_production_units": [self.OLDER, self.CURRENT]}]}
+        migrations.upgrade_move(move)
+        self.assertEqual(move["player_intents"][0]["order"]["target_type"], self.CURRENT)
+        self.assertEqual(move["player_intents"][1]["items"][0]["unit_type"], self.CURRENT)
+        self.assertEqual(move["player_intents"][2]["custom_production_units"], [self.CURRENT])
+        once = round_trip(move)
+        migrations.upgrade_move(move)
+        self.assertEqual(move, once)
+        records.append(move)
         self.assertEqual(raw["P"]["units"][1]["air_cargo"][0]["type"], self.CURRENT)
         for record in (saved, snapshot):
             converted = record["nation_data"]["A"]
@@ -620,23 +599,13 @@ class MalformedInputTests(unittest.TestCase):
         self.enterContext(mock.patch("builtins.print"))
         self.enterContext(mock.patch("data.migrations.conversions.equipment_stage_aliases", return_value={}))
 
-    def test_malformed_local_records_recover_and_player_moves_still_reject(self):
+    def test_malformed_local_records_recover_on_save_and_history_load(self):
         for field, country, province in malformed_records():
-            for source in ("save", "history", "snapshot", "intents"):
-                with self.subTest(field=field, source=source):
-                    saved = {"nation_data": {"A": copy.deepcopy(country)},
-                             "provinces": {"P": copy.deepcopy(province)}}
-                    if source == "save":
-                        migrations.upgrade_save(saved, {})
-                    elif source == "history":
-                        migrations.upgrade_history_turn(saved, {})
-                    else:
-                        move = {"nation_data": copy.deepcopy(country),
-                                "provinces": {"P": copy.deepcopy(province)}}
-                        if source == "intents":
-                            move["player_intents"] = []
-                        with self.assertRaisesRegex(ValueError, re.escape(field)):
-                            migrations.upgrade_move(move)
+            with self.subTest(field=field):
+                saved = {"nation_data": {"A": copy.deepcopy(country)},
+                         "provinces": {"P": copy.deepcopy(province)}}
+                migrations.upgrade_save(copy.deepcopy(saved), {})
+                migrations.upgrade_history_turn(saved, {})
 
     def test_research_repairs_recover_malformed_containers_without_format_conversion(self):
         for field, country, province in malformed_records():
@@ -1153,17 +1122,6 @@ class LibraryAndTournamentTests(unittest.TestCase):
             self.assertEqual(migrations.decode_saved_json(encoded), saved)
         with self.assertRaises(json.JSONDecodeError):
             migrations.decode_saved_json(b"invalid json")
-
-    def test_intent_moves_convert_optional_country_and_province_records(self):
-        move = {"nation_data": {"allied_with": ["B"], "research_queue": [{"tech_name": "a"}]},
-                "provinces": {"P": {"unit_queue": [{"unit_type": "Biplane", "days_remaining": 0}]}},
-                "aircraft_orders": [], "player_intents": []}
-        migrations.upgrade_move(move)
-        self.assertEqual(move["game_version"], c.GAME_VERSION)
-        self.assertNotIn("allied_with", move["nation_data"])
-        self.assertIn("points_remaining", move["nation_data"]["research_queue"][0])
-        self.assertEqual(move["provinces"]["P"]["unit_queue"],
-                         [{"unit_type": "Biplane Fighter I", "turns_remaining": 1}])
 
     def test_cold_imports_work_from_each_entry_point(self):
         for first in ("data.migrations", "data.constants", "data.io.settings_schema",
