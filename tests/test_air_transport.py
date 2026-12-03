@@ -10,15 +10,12 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from data import queries
 from data import constants as c
-from data.multiplayer.tournament import files as tournament_files
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError, collect_map_commands
 from map_logic.ai import ai_movement
 from map_logic.ai import ai_unit_eval
 from map_logic.system32 import air_processor, combat_processor, movement_processor, unit_events
 from screens.game.orders import Orders_Screen, _AirMissionSelectScreen
-from tests import test_air_mechanics as air_tests
-from tests.air_fixtures import install_air_fixture, tile, wing, world
-from tests.stub_map_screen import synchronous_progress
+from tests.air_fixtures import TransportFixture, install_transport_library, make_runtime_save, tile, wing
 from tests.tournament_fixtures import fast_tournament_crypto
 from data.session_state import LOCAL_PLAY
 
@@ -28,56 +25,9 @@ def move_intents(data, kind):
 
 
 @fast_tournament_crypto()
-class TransportTests(unittest.TestCase):
+class TransportTests(TransportFixture, unittest.TestCase):
     def setUp(self):
-        install_air_fixture(self)
-        library = queries.get_unit_library()
-        library["Monoplane Transport"] = {
-            "health": 1000, "attack": 0, "defense": 0, "speed": 1,
-            "cost_materials": 500, "cost_manpower": 30, "cost_fuel": 20,
-            "production_time": 2, "naval_unit": False,
-            "air_role": "transport", "air_range_px": 100, "air_transport_capacity": 1}
-        library["Monoplane Transport I"] = deepcopy(library["Monoplane Transport"])
-        library["Fixture Cargo"] = {
-            "health": 2800, "attack": 50, "defense": 0, "speed": 2,
-            "cost_materials": 100, "cost_manpower": 40, "cost_fuel": 10,
-            "production_time": 1, "naval_unit": False}
-        with open(c.UNIT_DATA_PATH, "w", encoding="utf-8") as handle:
-            json.dump(library, handle)
-        self.game = world()
-        self.base = tile(self.game, 1, 8)
-        self.destination = tile(self.game, 2, 80)
-        self.base["neighbors"] = [2]
-        self.destination["neighbors"] = [1]
-        queries.build_air_geometry(self.game)
-        self.plane = wing(self.base, "Monoplane Transport")
-        self.cargo = wing(self.base, "Fixture Cargo")
-
-    def load(self):
-        queries.set_air_cargo(self.game, "A", self.plane, self.base, [self.cargo["unit_id"]])
-
-    def factory(self, province, *, output=100000, name="Basic Factory"):
-        library = dict(queries.get_building_library())
-        library[name] = {"group": "industry", "prod_materials": output, "prod_manpower": output}
-        self.enterContext(patch.object(queries, "get_building_library", return_value=library))
-        province.update(buildings=[name], cores=["A", "B"])
-        return province
-
-    def plan_air(self, *, fog=False):
-        queries.build_air_geometry(self.game)
-        records = [(unit, province) for province in self.game.world.map_data.values()
-                   for unit in province["units"] if unit["owner"] == "A"]
-        with patch.dict(self.game.world.scenario_settings, {"use_default_other": False, "fog_of_war": fog}):
-            ai_movement._assign_air_orders(self.game, "A", records)
-
-    def screen(self):
-        screen = Orders_Screen()
-        screen.map_screen = self.game
-        screen.target_province = self.base
-        screen.refresh_ui = Mock()
-        screen._mark_draft_changed = Mock()
-        self.game.show_feedback = Mock()
-        return screen
+        self.set_up_transport()
 
     def test_only_transport_aircraft_offer_transport_and_only_move_is_a_flight(self):
         self.assertEqual(queries.available_air_missions(self.game, self.plane, self.base),
@@ -114,14 +64,6 @@ class TransportTests(unittest.TestCase):
         queries.build_air_geometry(self.game)
         with self.assertRaises(ValueError):
             queries.air_move_order(self.game, self.plane, self.base, far, "MOVE")
-
-    def plan_drop(self):
-        target = tile(self.game, 4, 30, owner="B")
-        queries.build_air_geometry(self.game)
-        self.load()
-        self.plane["order"] = queries.air_move_order(self.game, self.plane, self.base, target)
-        self.assertEqual(self.plane["order"]["type"], "AIR_DROP")
-        return target
 
     def test_air_drop_uses_half_move_range_and_includes_tile_boundary(self):
         self.load()
@@ -805,21 +747,6 @@ class TransportTests(unittest.TestCase):
             hidden = queries.player_snapshot_projection(self.game, snapshot, "B")
         self.assertEqual(hidden["provinces"][self.base["json_key"]]["units"], [])
 
-    def import_client(self, client, transform=None):
-        with tempfile.TemporaryDirectory() as directory:
-            path = os.path.join(directory, "transport.gd5move")
-            tournament_files.export_move_file(client, path, "key")
-            if transform:
-                with open(path) as handle:
-                    payload = json.load(handle)
-                data = tournament_files.decrypt_dict(payload["data"], "key")
-                transform(data)
-                payload["data"] = tournament_files.encrypt_dict(data, "key")
-                with open(path, "w") as handle:
-                    json.dump(payload, handle)
-            with patch.object(tournament_files, "run_with_progress", synchronous_progress):
-                return tournament_files.load_move_files(self.game, [path], {"A": "key"})
-
     def test_tournament_load_and_release_use_commands_preserve_stats_and_orders(self):
         client = deepcopy(self.game)
         plane, cargo = client.world.id_to_province[1]["units"]
@@ -869,11 +796,9 @@ class TransportSaveSmokeTests(unittest.TestCase):
         cls.controller, cls.surface = app_harness.boot()
 
     def test_cargo_survives_actual_save_load_and_legacy_empty_defaults(self):
-        case = TransportTests()
-        self.addCleanup(case.doCleanups)
-        case.setUp()
+        install_transport_library(self)
         with tempfile.TemporaryDirectory() as directory:
-            game, _, _, _ = air_tests.AirAppSmokeTests.make_runtime_save(self, directory)
+            game, _, _, _ = make_runtime_save(directory)
             base = game.world.id_to_province[1]
             plane = wing(base, "Monoplane Transport I")
             cargo = wing(base, "Fixture Cargo")
@@ -906,11 +831,9 @@ class TransportSaveSmokeTests(unittest.TestCase):
             self.assertEqual(queries.air_unit_mission_icon(restored), "NONE")
 
     def test_load_filters_disabled_cargo_and_repairs_embarked_truck_stats(self):
-        case = TransportTests()
-        self.addCleanup(case.doCleanups)
-        case.setUp()
+        install_transport_library(self)
         with tempfile.TemporaryDirectory() as directory:
-            game, _, _, _ = air_tests.AirAppSmokeTests.make_runtime_save(self, directory)
+            game, _, _, _ = make_runtime_save(directory)
             base = game.world.id_to_province[1]
             plane = wing(base, "Monoplane Transport I")
             truck = wing(base, "Fixture Cargo")

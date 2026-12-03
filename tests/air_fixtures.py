@@ -1,9 +1,11 @@
 """Shared air fixtures: a controlled aircraft library, a small world, tiles, and wings."""
 
+import asyncio
+from copy import deepcopy
 import json
 import os
 import tempfile
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
@@ -12,8 +14,9 @@ import pygame
 from data import queries
 import data.constants as c
 from data import runtime_rules
+from data.multiplayer.tournament import files as tournament_files
 from map_logic.system32.time_handler import TimeHandler
-from tests.stub_map_screen import map_double
+from tests.stub_map_screen import map_double, synchronous_progress
 from data.session_state import LOCAL_PLAY
 
 
@@ -160,3 +163,111 @@ def wing(base, name="Monoplane Bomber I", owner="A", order=None):
         unit["order"] = dict(order, base_id=base["id"])
     base["units"].append(unit)
     return unit
+
+
+def remove_version_stamp(save_path):
+    """Make a save written by this game read as a save from before version stamps."""
+    meta_path = os.path.join(save_path, "meta.json")
+    with open(meta_path) as file:
+        meta = json.load(file)
+    meta.pop("version")
+    with open(meta_path, "w") as file:
+        json.dump(meta, file)
+
+
+def make_runtime_save(directory, legacy_truck=False, patrol_type="Biplane Fighter I", priority="STRONGEST"):
+    game, fighter, rocket = patrol_world(
+        patrol_type=patrol_type, priority=priority, legacy_truck=legacy_truck)
+    game.show_feedback = Mock()
+    with patch.object(c, "SAVES_DIR", directory):
+        from data.map import save_map
+        asyncio.run(save_map.save_map_data(game, "air-roundtrip"))
+    path = os.path.join(directory, "air-roundtrip")
+    if legacy_truck:
+        remove_version_stamp(path)
+    return game, fighter, rocket, path
+
+
+def install_transport_library(case):
+    install_air_fixture(case)
+    library = queries.get_unit_library()
+    library["Monoplane Transport"] = {
+        "health": 1000, "attack": 0, "defense": 0, "speed": 1,
+        "cost_materials": 500, "cost_manpower": 30, "cost_fuel": 20,
+        "production_time": 2, "naval_unit": False,
+        "air_role": "transport", "air_range_px": 100, "air_transport_capacity": 1}
+    library["Monoplane Transport I"] = deepcopy(library["Monoplane Transport"])
+    library["Fixture Cargo"] = {
+        "health": 2800, "attack": 50, "defense": 0, "speed": 2,
+        "cost_materials": 100, "cost_manpower": 40, "cost_fuel": 10,
+        "production_time": 1, "naval_unit": False}
+    with open(c.UNIT_DATA_PATH, "w", encoding="utf-8") as handle:
+        json.dump(library, handle)
+
+
+class TransportFixture:
+    """Set up transport state and use the owning test for patch cleanup."""
+
+    def set_up_transport(self):
+        install_transport_library(self)
+        self.game = world()
+        self.base = tile(self.game, 1, 8)
+        self.destination = tile(self.game, 2, 80)
+        self.base["neighbors"] = [2]
+        self.destination["neighbors"] = [1]
+        queries.build_air_geometry(self.game)
+        self.plane = wing(self.base, "Monoplane Transport")
+        self.cargo = wing(self.base, "Fixture Cargo")
+
+    def load(self):
+        queries.set_air_cargo(self.game, "A", self.plane, self.base, [self.cargo["unit_id"]])
+
+    def factory(self, province, *, output=100000, name="Basic Factory"):
+        library = dict(queries.get_building_library())
+        library[name] = {"group": "industry", "prod_materials": output, "prod_manpower": output}
+        self.enterContext(patch.object(queries, "get_building_library", return_value=library))
+        province.update(buildings=[name], cores=["A", "B"])
+        return province
+
+    def plan_air(self, *, fog=False):
+        from map_logic.ai import ai_movement
+
+        queries.build_air_geometry(self.game)
+        records = [(unit, province) for province in self.game.world.map_data.values()
+                   for unit in province["units"] if unit["owner"] == "A"]
+        with patch.dict(self.game.world.scenario_settings, {"use_default_other": False, "fog_of_war": fog}):
+            ai_movement._assign_air_orders(self.game, "A", records)
+
+    def screen(self):
+        from screens.game.orders import Orders_Screen
+
+        screen = Orders_Screen()
+        screen.map_screen = self.game
+        screen.target_province = self.base
+        screen.refresh_ui = Mock()
+        screen._mark_draft_changed = Mock()
+        self.game.show_feedback = Mock()
+        return screen
+
+    def plan_drop(self):
+        target = tile(self.game, 4, 30, owner="B")
+        queries.build_air_geometry(self.game)
+        self.load()
+        self.plane["order"] = queries.air_move_order(self.game, self.plane, self.base, target)
+        self.assertEqual(self.plane["order"]["type"], "AIR_DROP")
+        return target
+
+    def import_client(self, client, transform=None):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "transport.gd5move")
+            tournament_files.export_move_file(client, path, "key")
+            if transform:
+                with open(path) as handle:
+                    payload = json.load(handle)
+                data = tournament_files.decrypt_dict(payload["data"], "key")
+                transform(data)
+                payload["data"] = tournament_files.encrypt_dict(data, "key")
+                with open(path, "w") as handle:
+                    json.dump(payload, handle)
+            with patch.object(tournament_files, "run_with_progress", synchronous_progress):
+                return tournament_files.load_move_files(self.game, [path], {"A": "key"})

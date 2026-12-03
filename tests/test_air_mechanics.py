@@ -26,7 +26,7 @@ from map_logic.system32 import air_processor, combat_processor, combat_rules, mo
 from screens.game.orders import Orders_Screen
 from screens.game.map import Map
 from tests.stub_map_screen import state_owner, synchronous_progress
-from tests.air_fixtures import install_air_fixture, patrol_world, runtime_map, tile, wing, world
+from tests.air_fixtures import install_air_fixture, make_runtime_save, remove_version_stamp, runtime_map, tile, wing, world
 from tests.politics_fixtures import policy_fixtures
 from tests.stub_map_screen import bare_orders_screen
 from tests.tournament_fixtures import fast_tournament_crypto
@@ -44,15 +44,6 @@ def load_old_units(game):
     queries.refresh_unit_stats(game.world.map_data, game.world.nation_data, queries.get_unit_library())
     queries.normalize_air_orders(game.world.map_data)
 
-
-def remove_version_stamp(save_path):
-    """Make a save written by this game read as a save from before version stamps."""
-    meta_path = os.path.join(save_path, "meta.json")
-    with open(meta_path) as file:
-        meta = json.load(file)
-    meta.pop("version")
-    with open(meta_path, "w") as file:
-        json.dump(meta, file)
 
 class RangeTests(unittest.TestCase):
     def setUp(self):
@@ -2016,22 +2007,9 @@ class AirAppSmokeTests(unittest.TestCase):
                     icon = screen._get_action_icon(name, button_size)
                     self.assertIsNotNone(icon)
                     self.assertIs(icon, screen._get_action_icon(name, button_size))
-    def make_runtime_save(self, directory, legacy_truck=False, patrol_type="Biplane Fighter I",
-                          priority="STRONGEST"):
-        game, fighter, rocket = patrol_world(
-            patrol_type=patrol_type, priority=priority, legacy_truck=legacy_truck)
-        game.show_feedback = Mock()
-        with patch.object(c, "SAVES_DIR", directory):
-            from data.map import save_map
-            asyncio.run(save_map.save_map_data(game, "air-roundtrip"))
-        path = os.path.join(directory, "air-roundtrip")
-        if legacy_truck:
-            remove_version_stamp(path)
-        return game, fighter, rocket, path
-
     def test_bomber_patrol_save_roundtrip_preserves_mission_and_priority(self):
         with tempfile.TemporaryDirectory() as directory:
-            _original, bomber, _rocket, path = self.make_runtime_save(directory, patrol_type="Monoplane Bomber I")
+            _original, bomber, _rocket, path = make_runtime_save(directory, patrol_type="Monoplane Bomber I")
             loaded = Map(load_path=path, skip_initial_income=True)
             base = loaded.world.id_to_province[1]
             restored = base["units"][0]
@@ -2097,7 +2075,7 @@ class AirAppSmokeTests(unittest.TestCase):
                                  for name, stats in library.items())}
         for legacy in (False, True):
             with self.subTest(legacy=legacy), tempfile.TemporaryDirectory() as directory:
-                game, _, _, _ = self.make_runtime_save(directory)
+                game, _, _, _ = make_runtime_save(directory)
                 base = game.world.id_to_province[1]
                 base["units"] = []
                 research = {}
@@ -2142,7 +2120,7 @@ class AirAppSmokeTests(unittest.TestCase):
 
     def test_random_patrol_survives_save_load(self):
         with tempfile.TemporaryDirectory() as directory:
-            _original, fighter, _rocket, path = self.make_runtime_save(directory, priority="RANDOM")
+            _original, fighter, _rocket, path = make_runtime_save(directory, priority="RANDOM")
             loaded = Map(load_path=path, skip_initial_income=True)
             restored = loaded.world.id_to_province[1]["units"][0]
             self.assertEqual(restored["unit_id"], fighter["unit_id"])
@@ -2265,7 +2243,7 @@ class AirAppSmokeTests(unittest.TestCase):
         for mission in ("MOVE", "STRIKE"):
             for button in (1, 3):
                 with self.subTest(mission=mission, button=button), tempfile.TemporaryDirectory() as directory:
-                    _original, _fighter, _rocket, path = self.make_runtime_save(directory)
+                    _original, _fighter, _rocket, path = make_runtime_save(directory)
                     loaded = Map(load_path=path, skip_initial_income=True)
                     loaded.session.selection_mode = False
                     loaded.session.player_country = "A"
@@ -2364,7 +2342,7 @@ class AirAppSmokeTests(unittest.TestCase):
 
     def test_actual_load_unpacks_legacy_air_trucks_with_health_and_identity_intact(self):
         with tempfile.TemporaryDirectory() as directory:
-            _original, _fighter, rocket, path = self.make_runtime_save(directory, legacy_truck=True)
+            _original, _fighter, rocket, path = make_runtime_save(directory, legacy_truck=True)
             loaded = Map(load_path=path, skip_initial_income=True)
             recovered = loaded.world.id_to_province[1]["units"][1]
             self.assertTrue(queries.is_air_unit(recovered))
@@ -2375,7 +2353,7 @@ class AirAppSmokeTests(unittest.TestCase):
 
     def test_actual_save_load_and_air_orders_panel_draw_cache_only(self):
         with tempfile.TemporaryDirectory() as directory:
-            original, fighter, rocket, path = self.make_runtime_save(directory)
+            original, fighter, rocket, path = make_runtime_save(directory)
             loaded = Map(load_path=path, skip_initial_income=True)
             loaded.session.selection_mode = False
             loaded.session.player_country = "A"
@@ -2394,7 +2372,7 @@ class AirAppSmokeTests(unittest.TestCase):
     def test_strike_losses_survive_actual_save_load(self):
         from data.map import save_map
         with tempfile.TemporaryDirectory() as directory:
-            game, aircraft, _rocket, _path = self.make_runtime_save(directory)
+            game, aircraft, _rocket, _path = make_runtime_save(directory)
             aircraft["defense"] = 0
             aircraft["order"] = {"type": "AIR_ATTACK", "base_id": 1, "target_id": 2}
             wing(game.world.id_to_province[2], "Infantry Type 1910", "B")
@@ -2722,7 +2700,7 @@ class AirAppSmokeTests(unittest.TestCase):
 
     def test_tournament_players_share_the_snapshot_and_apply_fog_locally(self):
         with tempfile.TemporaryDirectory() as directory:
-            game, fighter, _rocket, _path = self.make_runtime_save(directory)
+            game, fighter, _rocket, _path = make_runtime_save(directory)
             far = tile(game, 3, 1500, owner="B")
             hidden = wing(far, "V2 Rocket I", "B")
             game.world.raw_json_data = {p["json_key"]: dict(p) for p in game.world.map_data.values()}
