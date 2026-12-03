@@ -2,6 +2,7 @@
 
 import collections
 import copy
+from math import isfinite
 import data.constants as c
 import pygame
 from data.state_access import session_for, world_for
@@ -359,8 +360,12 @@ def build_air_geometry(context, id_surface=None):
             province_id = colors.get(int(row[start]))
             if province_id is not None:
                 runs[province_id].append((int(start), int(end), y))
-    context._air_geometry = {key: np.asarray(value, dtype=float)
-                                for key, value in runs.items()}
+    geometry = {key: np.asarray(value, dtype=float) for key, value in runs.items()}
+    # Keep both edges of the same pixel rectangles used by air_distance_squared.
+    context._air_geometry = geometry
+    context._air_bounds = (tuple(geometry), np.array([
+        (rows[:, 0].min(), rows[:, 1].max(), rows[:, 2].min(), rows[:, 2].max() + 1)
+        for rows in geometry.values()], dtype=float).reshape(-1, 4).T)
     context._air_distances = {}
 
 
@@ -448,6 +453,19 @@ def get_air_targets(context, unit, base, kind, *, cache=None, candidate_ids=None
 
     provinces = world_for(context).id_to_province
     targets = provinces.items() if candidate_ids is None else ((pid, provinces.get(pid)) for pid in candidate_ids)
+    # The distance to the bounding rectangle is a lower bound. Check exact
+    # pixel geometry for every survivor, including disconnected provinces.
+    if not hasattr(context, "_air_geometry") and hasattr(context, "id_map"):
+        queries.build_air_geometry(context)
+    bounds = getattr(context, "_air_bounds", None)  # Headless fixtures can supply just pixel runs.
+    if bounds is not None and isfinite(radius_squared):
+        import numpy as np
+        ids, (left, right, bottom, top) = bounds
+        x, y = base["center"]
+        dx = np.maximum(np.maximum(left - x, x - right), 0)
+        dy = np.maximum(np.maximum(bottom - y, y - top), 0)
+        nearby = {ids[index] for index in np.flatnonzero(dx * dx + dy * dy <= radius_squared)}
+        targets = ((pid, target) for pid, target in targets if pid in nearby)
     target_ids = (pid for pid, target in targets
                   if _air_target_within(context, base, pid, target, radius_squared, land_only))
     if cache is not None:
