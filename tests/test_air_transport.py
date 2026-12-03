@@ -775,7 +775,7 @@ class TransportTests(TransportFixture, unittest.TestCase):
                 self.assertEqual(self.import_client(client, transform)["rejected"], 1)
                 self.assertEqual(self.game.world.map_data, before)
 
-    def test_tournament_still_rejects_conflicting_older_transport_projections(self):
+    def test_tournament_rejects_older_transport_projections(self):
         client = deepcopy(self.game)
 
         def add_conflicting_projection(data):
@@ -785,7 +785,7 @@ class TransportTests(TransportFixture, unittest.TestCase):
         before = deepcopy(self.game.world.map_data)
         summary = self.import_client(client, add_conflicting_projection)
         self.assertEqual(summary["rejected"], 1)
-        self.assertIn("Conflicting aircraft cargo choices", summary["rejections"][0]["reason"])
+        self.assertIn("Export the move again", summary["rejections"][0]["reason"])
         self.assertEqual(self.game.world.map_data, before)
 
 

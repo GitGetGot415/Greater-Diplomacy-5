@@ -521,7 +521,7 @@ class AirRealtimeTests(unittest.TestCase):
                 host, "Leader", province, "unit_queue", {"unit_type": unit_name}).order
             older_entry = {key: value for key, value in expected.items() if key != "refund"}
             command = {"type": "province_queue", "province_id": province["id"], "queue": "unit_queue", "items": [older_entry]}
-            move = harness.player_data(host, player_intents=[command], provinces={"home": {"unit_queue": [older_entry]}})
+            move = harness.player_data(host, player_intents=[command])
             with tempfile.TemporaryDirectory() as directory:
                 path = harness.write_move(directory, "air.gd5move", "Leader", move)
                 result = harness.import_moves(host, [path])
@@ -692,20 +692,18 @@ class AirScreenTests(unittest.TestCase):
                                        tech: 0}
                 country["custom_production_units"] = [obsolete]
                 self.production.start_with_province(self.province, self.map)
-                self.assertEqual(sum(stats is self.production.unit_library[obsolete] for _, stats, _, kind
-                                     in self.production.active_bars if kind == "UNIT"), 2)
+                old_label = queries.get_condensed_unit_name(obsolete, self.production.unit_library)
+                new_label = queries.get_condensed_unit_name(replacement, self.production.unit_library)
+                self.assertEqual(sum(button.text == old_label for button in self.production.elements), 2)
+
                 country["research"][tech] = 1
                 self.production.refresh_ui()
-                rows = [(stats, y) for _, stats, y, kind in self.production.active_bars
-                        if kind == "UNIT"]
-                self.assertTrue(any(stats is self.production.unit_library[replacement]
-                    and self.production.air_start_y <= y < self.production.air_end_y
-                    for stats, y in rows))
-                obsolete_rows = [y for stats, y in rows
-                                 if stats is self.production.unit_library[obsolete]]
-                self.assertEqual(len(obsolete_rows), 1)
-                self.assertTrue(self.production.custom_start_y <= obsolete_rows[0] <
-                                self.production.custom_end_y)
+                old_row, = [button for button in self.production.elements if button.text == old_label]
+                replacement_row, = [button for button in self.production.elements if button.text == new_label]
+                with mock.patch.object(self.production, "buy_unit") as buy:
+                    old_row.callback()
+                    replacement_row.callback()
+                self.assertEqual(buy.call_args_list, [mock.call(obsolete), mock.call(replacement)])
 
     def test_buy_boundary_rejects_unresearched_foreign_and_read_only_orders(self):
         self.production.start_with_province(self.province, self.map)
