@@ -3,7 +3,6 @@
 Two contracts are load-bearing and neither is checked by anything else:
 
 - the JSON key set written to data/json/settings_config.json
-- the positional order retained for older load_settings callers
 
 Both used to be restated five times across keybind_io, queries and main. They
 are derived from one table now, which means a careless edit to that table could
@@ -21,8 +20,8 @@ from tests.stub_map_screen import MapDouble, map_double
 from data.io import settings_schema
 from data import migrations
 
-# The order load_settings has always returned, after the keybinds at index 0.
-GOLDEN_ORDER = (
+# Current keys written to the settings file.
+GOLDEN_JSON_KEYS = {
     "sfx_volume", "music_volume", "num_players", "ai_mode",
     "gemini_api_key", "chatgpt_api_key", "claude_api_key", "ollama_base_url",
     "gemini_model", "chatgpt_model", "claude_model", "ollama_model",
@@ -31,7 +30,7 @@ GOLDEN_ORDER = (
     "custom_scenarios_dir", "ocean_light_color", "ocean_dark_color",
     "tournament_saves_dir", "checkerboard_water",
     "deepseek_api_key", "kimi_api_key", "deepseek_model", "kimi_model",
-    "ai_turn_budget_seconds", "unit_art_style", "map_navigation_mode",
+    "unit_art_style", "map_navigation_mode",
     "orders_key_changes_screen", "economy_key_changes_screen",
     "battle_display_mode",
     "mouse_button_actions",
@@ -44,24 +43,18 @@ GOLDEN_ORDER = (
     "tactical_infantry_songs", "tactical_tank_songs",
     "control_mode",
     "show_tactical_intro_popup",
-)
-
-GOLDEN_JSON_KEYS = set(GOLDEN_ORDER)
+}
 
 
 class SchemaContractTests(unittest.TestCase):
-    def test_order_is_unchanged(self):
-        """main.py unpacks this tuple by index. Appending is safe; reordering
-        would hand every setting the value of a different one."""
-        self.assertEqual(settings_schema.SETTINGS_ORDER, GOLDEN_ORDER)
-
     def test_json_keys_use_current_names(self):
         """Writers use current names. Legacy reader tests protect older files."""
         on_disk = {field.json_key for field in settings_schema.SETTINGS_FIELDS}
         self.assertEqual(on_disk, GOLDEN_JSON_KEYS)
 
-    def test_tuple_length_matches_the_field_count(self):
-        self.assertEqual(settings_schema.TUPLE_LENGTH, len(GOLDEN_ORDER) + 1)
+    def test_obsolete_turn_budget_is_not_written(self):
+        loaded = settings_schema.from_json_dict({"ai_turn_budget_seconds": 10})
+        self.assertNotIn("ai_turn_budget_seconds", settings_schema.to_json_dict(loaded))
 
     def test_every_field_has_a_usable_default(self):
         for name, value in settings_schema.defaults().items():
@@ -78,7 +71,6 @@ class RoundTripTests(unittest.TestCase):
                     saved = settings_schema.to_json_dict(choices)
                     loaded = settings_schema.from_json_dict(saved)
                     self.assertEqual({key: loaded[key] for key in choices}, choices)
-                    self.assertEqual(settings_schema.from_tuple(settings_schema.to_tuple(loaded, {})), loaded)
                     self.assertNotIn("show_intro_popup", saved)
                     self.assertEqual(settings_schema.read_setting(loaded, settings_schema.intro_popup_setting(False)), strategic)
                     self.assertEqual(settings_schema.read_setting(loaded, settings_schema.intro_popup_setting(True)), tactical)
@@ -100,43 +92,13 @@ class RoundTripTests(unittest.TestCase):
                     self.assertEqual(migrations.migrate_setting_names(dict(migrated)), migrated)
                     self.assertEqual(settings_schema.from_json_dict(settings_schema.to_json_dict(legacy)), loaded)
 
-    def test_older_tutorial_tuple_preserves_both_startup_choices(self):
-        for enabled in (False, True):
-            values = settings_schema.defaults()
-            values["show_strategic_intro_popup"] = enabled
-            legacy = settings_schema.to_tuple(values, {})[:-1]
-            loaded = settings_schema.from_tuple(legacy)
-            self.assertEqual(loaded["show_strategic_intro_popup"], enabled)
-            self.assertEqual(loaded["show_tactical_intro_popup"], enabled)
-
-    def test_writer_accepts_the_older_tutorial_keyword(self):
-        from data import queries
-        from data.io import keybind_io
-        with mock.patch.object(queries, "save_cached_json") as save:
-            keybind_io.save_settings({}, 0.4, 0.6, show_intro_popup=False, show_tactical_intro_popup=True)
-        saved = save.call_args.args[1]
-        self.assertFalse(saved["show_strategic_intro_popup"])
-        self.assertTrue(saved["show_tactical_intro_popup"])
-        self.assertNotIn("show_intro_popup", saved)
-
-    def test_writer_preserves_the_older_tutorial_positional_argument(self):
-        from data import queries
-        from data.io import keybind_io
-        legacy = list(settings_schema.to_tuple(settings_schema.defaults(), {}))
-        legacy[GOLDEN_ORDER.index("show_strategic_intro_popup") + 1] = False
-        with mock.patch.object(queries, "save_cached_json") as save:
-            keybind_io.save_settings(*legacy[:-1])
-        self.assertFalse(save.call_args.args[1]["show_strategic_intro_popup"])
-        self.assertFalse(save.call_args.args[1]["show_tactical_intro_popup"])
-
     def test_controller_writer_saves_fields_declared_only_in_the_schema(self):
         from types import SimpleNamespace
         from data import queries
 
-        field = settings_schema.SettingField("fixture_setting", "fixture_setting", lambda: "default", None, ())
+        field = settings_schema.SettingField("fixture_setting", "fixture_setting", lambda: "default", None)
         controller = SimpleNamespace(keybinds={"BACK": None}, fixture_setting="selected")
         with mock.patch.object(settings_schema, "SETTINGS_FIELDS", (*settings_schema.SETTINGS_FIELDS, field)), \
-                mock.patch.object(settings_schema, "SETTINGS_ORDER", (*settings_schema.SETTINGS_ORDER, field.name)), \
                 mock.patch.object(queries, "save_cached_json") as save:
             queries.save_global_settings(controller)
 
@@ -207,15 +169,6 @@ class RoundTripTests(unittest.TestCase):
         self.assertEqual(settings_schema.from_json_dict(settings_schema.to_json_dict(values)),
                          values)
 
-    def test_tuple_round_trip(self):
-        values = self.sample()
-        restored = settings_schema.from_tuple(settings_schema.to_tuple(values, {"BACK": 27}))
-        self.assertEqual(restored, values)
-
-    def test_keybinds_lead_the_tuple(self):
-        binds = {"BACK": 27}
-        self.assertIs(settings_schema.to_tuple(self.sample(), binds)[0], binds)
-
     def test_colors_come_back_as_tuples(self):
         """JSON has no tuple type, so a color saved as a list has to be
         coerced or it stops comparing equal to the constants."""
@@ -260,16 +213,6 @@ class RoundTripTests(unittest.TestCase):
     def test_invalid_music_pitch_timeline_falls_back_to_static(self):
         values = settings_schema.from_json_dict({"music_pitch_timeline": "FAST"})
         self.assertEqual(values["music_pitch_timeline"], c.MUSIC_PITCH_TIMELINE_STATIC)
-
-    def test_short_tuple_from_an_older_build_is_tolerated(self):
-        """Replaces main.py's chain of `len(loaded_data) > N` guards."""
-        full = settings_schema.to_tuple(self.sample(), {})
-        restored = settings_schema.from_tuple(full[:6])
-        self.assertEqual(restored["num_players"], 3)
-        self.assertEqual(restored["target_fps"], settings_schema.defaults()["target_fps"])
-
-    def test_empty_sequence_yields_defaults(self):
-        self.assertEqual(settings_schema.from_tuple(()), settings_schema.defaults())
 
 
 class ControllerTests(unittest.TestCase):
@@ -331,26 +274,6 @@ class LegacyNamingTests(unittest.TestCase):
         self.assertEqual(settings_schema.from_json_dict({})["claude_model"],
                          c.DEFAULT_CLAUDE_MODEL)
 
-    def test_old_tuple_keeps_the_original_slots(self):
-        sequence = list(settings_schema.to_tuple(settings_schema.defaults(), {}))
-        # These positions are the legacy persistence contract, independent of the new names.
-        sequence[4] = "LING"
-        sequence[8] = "http://localhost:12345/api/chat"
-        sequence[40] = "old-key"
-        sequence[41] = "vendor/old-model"
-        values = settings_schema.from_tuple(sequence)
-        self.assertEqual(values, settings_schema.from_json_dict(self.LEGACY_SETTINGS))
-
-    def test_old_controller_attributes_migrate_to_current_attributes(self):
-        from types import SimpleNamespace
-        controller = SimpleNamespace(**self.LEGACY_SETTINGS)
-        values = settings_schema.from_controller(controller)
-        settings_schema.apply_to_controller(controller, values)
-        self.assertEqual(controller.ai_mode, "OPENROUTER")
-        self.assertEqual(controller.openrouter_api_key, "old-key")
-        self.assertEqual(controller.openrouter_model, "vendor/old-model")
-        self.assertEqual(controller.ollama_base_url, self.LEGACY_SETTINGS["ollama_api_key"])
-
     def test_cache_migration_preserves_unknown_fields_and_runs_once(self):
         import json
         import tempfile
@@ -375,42 +298,13 @@ class LegacyNamingTests(unittest.TestCase):
                 queries.save_cached_json("settings", settings)
                 self.assertEqual(json.loads(path.read_text(encoding="utf-8")), expected)
 
-    def test_save_accepts_older_keyword_arguments_and_current_keys_win(self):
-        from data import queries
-        from data.io import keybind_io
-        with mock.patch.object(queries, "save_cached_json") as save:
-            keybind_io.save_settings({}, 0.4, 0.6, **self.LEGACY_SETTINGS)
-        saved = save.call_args.args[1]
-        self.assertEqual(saved["openrouter_api_key"], "old-key")
-        self.assertEqual(saved["ai_mode"], "OPENROUTER")
-        self.assertNotIn("ling_api_key", saved)
-        with mock.patch.object(queries, "save_cached_json") as save:
-            keybind_io.save_settings({}, 0.4, 0.6, openrouter_api_key="", **self.LEGACY_SETTINGS)
-        self.assertEqual(save.call_args.args[1]["openrouter_api_key"], "")
-        with self.assertRaises(TypeError):
-            keybind_io.save_settings({}, 0.4, 0.6, unknown_setting=True)
-
 
 class SaveSignatureTests(unittest.TestCase):
-    def test_save_settings_takes_exactly_the_schema_names(self):
-        """queries.save_global_settings splats from_controller() into this, so
-        the parameter names and the schema names have to stay in step. They
-        must stay in step whenever a persisted preference is added or replaced."""
-        import inspect
-        from data.io import keybind_io
-
-        signature = inspect.signature(keybind_io.save_settings)
-        params = ["show_strategic_intro_popup" if name == "show_intro_popup" else name
-                  for name, param in signature.parameters.items() if param.kind == inspect.Parameter.POSITIONAL_OR_KEYWORD]
-        self.assertEqual(params[0], "keybind_dict")
-        self.assertEqual(tuple(params[1:]), settings_schema.SETTINGS_ORDER)
-        self.assertTrue(set(settings_schema.SETTINGS_ORDER).issubset(signature.parameters))
-
     def test_from_controller_supplies_every_parameter(self):
         controller = ControllerTests.Fake()
         settings_schema.apply_to_controller(controller, settings_schema.defaults())
         self.assertEqual(set(settings_schema.from_controller(controller)),
-                         set(settings_schema.SETTINGS_ORDER))
+                         {field.name for field in settings_schema.SETTINGS_FIELDS})
 
 
 class RuntimeMirrorTests(unittest.TestCase):
@@ -420,7 +314,7 @@ class RuntimeMirrorTests(unittest.TestCase):
     def test_only_the_named_settings_are_mirrored(self):
         for name in c.RUNTIME_SETTINGS:
             with self.subTest(setting=name):
-                self.assertIn(name, settings_schema.SETTINGS_ORDER)
+                self.assertIn(name, GOLDEN_JSON_KEYS)
 
     def test_every_mirrored_constant_exists(self):
         for constant in c.RUNTIME_SETTINGS.values():
@@ -684,8 +578,6 @@ class SettingsScreenTests(unittest.TestCase):
         self.assertEqual(restored["ollama_base_url"], old["ollama_api_key"])
         self.assertEqual(restored["openrouter_model"], old["ling_model"])
         self.assertNotIn("ling_base_url", restored)
-        legacy_tuple = settings_schema.to_tuple(restored, {}) + (old["ling_base_url"],)
-        self.assertEqual(settings_schema.from_tuple(legacy_tuple), restored)
         self.assertNotIn("ling_base_url", settings_schema.to_json_dict(restored))
 
     def test_openrouter_defaults_for_older_settings(self):
@@ -694,8 +586,6 @@ class SettingsScreenTests(unittest.TestCase):
         self.assertEqual(restored["openrouter_api_key"], "")
         self.assertEqual(restored["openrouter_model"], c.DEFAULT_OPENROUTER_MODEL)
         self.assertEqual(restored["kimi_model"], old_values["kimi_model"])
-        old_tuple = settings_schema.to_tuple(restored, {})[:-2]
-        self.assertEqual(settings_schema.from_tuple(old_tuple), restored)
 
     def test_llm_ai_info_button_explains_every_level(self):
         import pygame
@@ -777,7 +667,7 @@ class SettingsScreenTests(unittest.TestCase):
         self.assertEqual(cache_name, "settings")
         with mock.patch.object(keybind_io.os.path, "exists", return_value=True), \
                 mock.patch.object(queries, "get_settings", return_value=saved):
-            restored = settings_schema.from_tuple(keybind_io.load_settings({}))
+            restored = keybind_io.load_settings_result({}).values
         self.assertEqual(restored, settings_schema.from_controller(controller))
 
     def test_ollama_url_control_updates_the_url_setting(self):
@@ -825,8 +715,6 @@ class SettingsScreenTests(unittest.TestCase):
     def test_show_unclaimed_defaults_on_for_older_settings(self):
         self.assertTrue(settings_schema.defaults()["show_unclaimed"])
         self.assertTrue(settings_schema.from_json_dict({"show_fps": False})["show_unclaimed"])
-        old_tuple = settings_schema.to_tuple(settings_schema.defaults(), {})[:GOLDEN_ORDER.index("show_unclaimed") + 1]
-        self.assertTrue(settings_schema.from_tuple(old_tuple)["show_unclaimed"])
 
     def test_checkerboard_gradient_defaults_and_invalid_saved_values(self):
         name = "checkerboard_gradient_strength"
@@ -834,8 +722,6 @@ class SettingsScreenTests(unittest.TestCase):
         self.assertEqual(default, 0.0)
         self.assertEqual(settings_schema.from_json_dict({})[name], default)
         self.assertEqual(settings_schema.from_json_dict({name: 1.25})[name], 1.25)
-        old_tuple = settings_schema.to_tuple(settings_schema.defaults(), {})[:GOLDEN_ORDER.index(name) + 1]
-        self.assertEqual(settings_schema.from_tuple(old_tuple)[name], default)
         for value in ("bad", True, float("nan"), float("inf")):
             with self.subTest(value=value):
                 self.assertEqual(settings_schema.from_json_dict({name: value})[name], default)
@@ -846,8 +732,6 @@ class SettingsScreenTests(unittest.TestCase):
         name = "checkerboard_scroll_speed"
         default = c.DEFAULT_CHECKERBOARD_SCROLL_SPEED
         self.assertEqual(settings_schema.from_json_dict({})[name], default)
-        old_tuple = settings_schema.to_tuple(settings_schema.defaults(), {})[:-1]
-        self.assertEqual(settings_schema.from_tuple(old_tuple)[name], default)
         for value in ("bad", True, float("nan"), float("inf")):
             with self.subTest(value=value):
                 self.assertEqual(settings_schema.from_json_dict({name: value})[name], default)
@@ -1072,7 +956,7 @@ class KeybindIoTests(unittest.TestCase):
 
         pygame.init()
 
-    def test_named_load_matches_the_legacy_adapter_without_repacking_startup_values(self):
+    def test_named_load_keeps_legacy_json_and_caller_volume_defaults(self):
         from data.io import keybind_io
         from data import queries
         import pygame
@@ -1080,8 +964,6 @@ class KeybindIoTests(unittest.TestCase):
         with mock.patch.object(keybind_io.os.path, "exists", return_value=True), \
                 mock.patch.object(queries, "get_settings", return_value=saved):
             result = keybind_io.load_settings_result({"BACK": pygame.K_ESCAPE}, 0.23, 0.37)
-            positional = keybind_io.load_settings({"BACK": pygame.K_ESCAPE}, 0.23, 0.37)
-        self.assertEqual(result.as_tuple(), positional)
         self.assertIsNone(result.keybinds["BACK"])
         self.assertEqual(result.values["gemini_api_key"], saved["api_key"])
         self.assertEqual(result.values["sfx_volume"], 0.23)
@@ -1098,15 +980,6 @@ class KeybindIoTests(unittest.TestCase):
         self.assertEqual(result.keybinds, defaults)
         self.assertEqual(result.values["num_players"], settings_schema.defaults()["num_players"])
         self.assertEqual(result.values["music_volume"], 0.37)
-
-    def test_load_settings_returns_the_documented_shape(self):
-        from data.io import keybind_io
-        import pygame
-
-        result = keybind_io.load_settings({"BACK": pygame.K_ESCAPE})
-        self.assertEqual(len(result), settings_schema.TUPLE_LENGTH)
-        self.assertIsInstance(result[0], dict)
-        self.assertIn("BACK", result[0])
 
     def test_older_keybind_map_gets_new_action_default(self):
         """Adding an action must not require players to delete old settings."""

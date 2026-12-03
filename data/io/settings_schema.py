@@ -2,7 +2,6 @@
 
 Writers use current names. Readers accept older names.
 Current keys take priority when both names exist.
-The positional settings order is a compatibility contract. Do not reorder it.
 main.py applies the returned settings through this schema.
 
 Keybinds use the caller's defaults and pygame key names in keybind_io.
@@ -24,15 +23,14 @@ from data.migrations import migrate_setting_names, normalize_ai_mode
 #: default -- a zero-argument callable reading starting_defaults.json;
 #:            live runtime settings never replace the reset or load defaults
 #: coerce  -- applied to whatever comes off disk (JSON has no tuples)
-#: legacy  -- older key names still found in players' settings files
-SettingField = namedtuple("SettingField", "name json_key default coerce legacy")
+SettingField = namedtuple("SettingField", "name json_key default coerce")
 
 
 def _field(name, json_key, coerce=None):
     def default():
         value = starting_defaults.get_starting_value("settings_config.json", json_key)
         return coerce(value) if coerce else value
-    return SettingField(name, json_key, default, coerce, migrations.setting_keys(json_key)[1:])
+    return SettingField(name, json_key, default, coerce)
 
 
 def _coerce_music_pitch_timeline(value):
@@ -67,7 +65,6 @@ def _coerce_control_mode(value):
     return value if value in c.CONTROL_MODES else c.DEFAULT_CONTROL_MODE
 
 
-# Keep positional compatibility for older callers. JSON settings use named keys.
 SETTINGS_FIELDS = (
     _field("sfx_volume", "sfx_volume"),
     _field("music_volume", "music_volume"),
@@ -98,8 +95,6 @@ SETTINGS_FIELDS = (
     _field("kimi_api_key", "kimi_api_key"),
     _field("deepseek_model", "deepseek_model"),
     _field("kimi_model", "kimi_model"),
-    # Obsolete runtime setting. Keep its slot for readers of positional settings.
-    _field("ai_turn_budget_seconds", "ai_turn_budget_seconds"),
     _field("unit_art_style", "unit_art_style"),
     _field("map_navigation_mode", "map_navigation_mode"),
     # Per-keybind "change screen with this keybind" toggle next to the Orders/
@@ -124,11 +119,6 @@ SETTINGS_FIELDS = (
     _field("control_mode", "control_mode", coerce=_coerce_control_mode),
     _field("show_tactical_intro_popup", "show_tactical_intro_popup"),
 )
-
-SETTINGS_ORDER = tuple(field.name for field in SETTINGS_FIELDS)
-
-#: The legacy tuple adapter returns keybinds before the ordered settings.
-TUPLE_LENGTH = len(SETTINGS_FIELDS) + 1
 
 _FIELDS_BY_NAME = {field.name: field for field in SETTINGS_FIELDS}
 
@@ -172,29 +162,9 @@ def from_json_dict(saved):
     return {field.name: read_setting(saved, field.name) for field in SETTINGS_FIELDS}
 
 
-def to_tuple(values, keybinds):
-    """The positional form load_settings has always returned."""
-    filled = _filled_values(values)
-    return (keybinds,) + tuple(filled[field.name] for field in SETTINGS_FIELDS)
-
-
-def from_tuple(sequence):
-    """Accept shorter positional results from older callers and fill missing defaults."""
-    values = defaults()
-    for index, field in enumerate(SETTINGS_FIELDS, start=1):
-        if index < len(sequence):
-            values[field.name] = sequence[index]
-    if SETTINGS_ORDER.index("show_strategic_intro_popup") + 1 < len(sequence) <= SETTINGS_ORDER.index("show_tactical_intro_popup") + 1:
-        # Before the split, the strategic slot controlled both tutorials.
-        values["show_tactical_intro_popup"] = values["show_strategic_intro_popup"]
-    return _filled_values(values)
-
-
 def from_controller(controller):
     """Reads the live settings back off the Controller."""
-    # Older controllers and lightweight test doubles can still have legacy attributes.
-    saved = migrations.controller_setting_values(controller, SETTINGS_ORDER)
-    return _filled_values(saved)
+    return {field.name: getattr(controller, field.name, field.default()) for field in SETTINGS_FIELDS}
 
 
 def apply_to_controller(controller, values):
@@ -210,6 +180,3 @@ class SettingsLoadResult:
     """Return keybinds and schema-normalized values without positional conversion."""
     keybinds: dict
     values: dict
-
-    def as_tuple(self):
-        return to_tuple(self.values, self.keybinds)

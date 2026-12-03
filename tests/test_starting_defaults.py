@@ -152,7 +152,7 @@ class StartingDefaultsTests(unittest.TestCase):
     def test_writer_uses_json_for_omitted_options_and_preserves_explicit_values(self):
         self.defaults["settings_config.json"].update(ai_threads=7, show_fps=True, music_pitch=0.31)
         with mock.patch.object(queries, "save_cached_json") as save:
-            keybind_io.save_settings({}, 0.2, 0.4, show_fps=False)
+            keybind_io.save_settings_values({}, {"sfx_volume": 0.2, "music_volume": 0.4, "show_fps": False})
         values = save.call_args.args[1]
         self.assertEqual(values["ai_threads"], 7)
         self.assertEqual(values["music_pitch"], 0.31)

@@ -35,10 +35,8 @@ from data.migrations.versions import (
 )
 from data.migrations.settings import (
     SETTING_ALIASES,
-    LEGACY_SETTINGS_KEYWORD_NAMES,
     setting_keys,
     read_setting_value,
-    controller_setting_values,
     normalize_ai_mode,
     migrate_setting_names,
 )
