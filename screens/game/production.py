@@ -294,67 +294,42 @@ class Production_Screen(Screen):
         owner = self.target_province.get("owner")
         return self.map_screen.world.nation_data.get(owner, {}).get("research", {})
 
-    def _add_administrative_row(self, color, text, callback, cost):
-        self._add_scroll_button(LIST_X, self._list_y, color, text, callback)
+    def _can_produce(self):
+        return self.can_edit_realtime() and production_actions.production_permission(
+            self.map_screen, self.target_province.get("owner"), self.target_province)
+
+    def _add_building_row(self, color, text, callback, stats, *, enabled):
+        button = self._add_scroll_button(LIST_X, self._list_y, color, text, callback)
+        button.apply_state(enabled=enabled, color=color)
         bar_rect = pygame.Rect(LIST_X + BAR_OFFSET_X, self._list_y, BAR_WIDTH, BAR_HEIGHT)
-        stats = {
-            "time": cost["time"],
-            "cost_manpower": cost["cost_manpower"],
-            "cost_materials": cost["cost_materials"],
-            "cost_fuel": cost["cost_fuel"],
-            "prod_manpower": 0, "prod_materials": 0, "prod_fuel": 0
-        }
         self.active_bars.append((bar_rect, stats, self._list_y, "BUILDING"))
         self._list_y += ROW_STEP_Y
 
     def _add_administrative_rows(self):
         province = self.target_province
         owner = province.get("owner")
-        map_data = self.map_screen.world.map_data
-        settings = self.map_screen.world.scenario_settings
-        building_queue = province.get("building_queue", [])
-        locked = self._spectator_locked()
-
-        # --- BUGFIX: Coring Restrictions ---
-        can_core = queries.province_can_be_cored(owner, province, self.map_screen.world.id_to_province,
-                                                 queries.nation_has_any_core(owner, map_data))
-
-        if not queries.has_core(owner, province) and queries.is_administrative_action_enabled("CORE", settings):
-            if any(q.get("order_type") == "CORE" for q in building_queue):
-                color, text, callback = "grey", "Coring...", _no_action
-            elif locked:
-                color, text, callback = "grey", "Core Territory", _no_action
-            elif not can_core:
-                color, text, callback = "grey", "Cannot Core", _no_action
-            else:
-                color, text, callback = "purple", "Core Territory", lambda: self.start_coring()
-            self._add_administrative_row(color, text, callback, queries.get_core_cost(owner, map_data, settings, self.map_screen.world.nation_data))
-
-        # --- REMOVE CORES BUTTON ---
-        # Cores are ignored entirely under the "Disable Cores" scenario rule, so
-        # there's nothing left to add or strip -- skip this row completely.
-        if queries.is_administrative_action_enabled("REMOVE_CORE", settings):
-            foreign_cores = [core for core in province.get("cores", []) if core != owner]
-
-            if any(q.get("order_type") == "REMOVE_CORE" for q in building_queue):
-                color, text, callback = "grey", "Removing Cores...", _no_action
-            elif not foreign_cores:
-                color, text, callback = "grey", "No Foreign Cores", _no_action
-            elif not queries.province_has_garrison(owner, province):
-                color, text, callback = "grey", "Needs Garrison", _no_action
-            elif not can_core:
-                color, text, callback = "grey", "Cannot Remove", _no_action
-            elif locked:
-                color, text, callback = "grey", "Remove Cores", _no_action
-            else:
-                color, text, callback = "red", "Remove Cores", lambda: self.start_remove_cores()
-            self._add_administrative_row(color, text, callback, queries.get_remove_core_cost(owner, map_data, settings, self.map_screen.world.nation_data))
+        for action, color, label, callback, labels in (
+                ("CORE", "purple", "Core Territory", self.start_coring,
+                 {"queued": "Coring...", "reach": "Cannot Core"}),
+                ("REMOVE_CORE", "red", "Remove Cores", self.start_remove_cores,
+                 {"queued": "Removing Cores...", "reach": "Cannot Remove",
+                  "foreign_cores": "No Foreign Cores", "garrison": "Needs Garrison"})):
+            quote = production_actions.preview_production(
+                self.map_screen, owner, province, "building_queue", {"order_type": action})
+            blocker = quote.blocker[0] if quote.blocker else None
+            if blocker in ("disabled", "cored"):
+                continue
+            permitted = self._can_produce()
+            enabled = not blocker and permitted
+            if blocker == "queued" or permitted:
+                label = labels.get(blocker, label)
+            stats = {"time": quote.order["turns_remaining"], **quote.cost}
+            self._add_building_row(color if enabled else "grey", label, callback, stats, enabled=enabled)
 
     def _add_building_rows(self):
         province = self.target_province
         owner = province.get("owner")
         research = self._owner_research()
-        building_queue = province.get("building_queue", [])
         factory_multiplier = politics.factory_output_multiplier(self.map_screen.world.nation_data, owner)
         non_core_multiplier = politics.axis_effect(self.map_screen.world.nation_data, owner, "non_core_building_output")
 
@@ -363,54 +338,36 @@ class Production_Screen(Screen):
             if not target:
                 continue
 
-            if production_actions.building_prerequisite_error(province, target, group_id, research):
+            quote = production_actions.preview_production(
+                self.map_screen, owner, province, "building_queue", {"item_name": target},
+                building_library=self.building_library)
+            blocker = quote.blocker[0] if quote.blocker else None
+            if blocker == "prerequisite":
                 continue
-            data = queries.get_building_cost(target, owner, self.map_screen.world.map_data, self.building_library,
-                                             self.map_screen.world.nation_data, context=self.map_screen)
+            data = {"time": quote.order["turns_remaining"], "group": quote.order["group"], **quote.cost}
             # Compare this building chain only; unrelated buildings retain their yields.
             output, data["previous_yields"] = queries.group_yields(
                 province, target, research, self.building_library, context=self.map_screen,
                 factory_multiplier=factory_multiplier, non_core_multiplier=non_core_multiplier)
             data.update({f"prod_{res}": amount for res, amount in output.items()})
-            is_building = any(q.get("group") == data["group"] for q in building_queue)
-            if is_building:
-                btn_txt = "Building..."
-                cb = _no_action
-                btn_color = "grey"
-            elif self._spectator_locked():
-                btn_txt = queries.get_condensed_building_name(target)
-                cb = _no_action
-                btn_color = "grey"
-            else:
-                btn_txt = queries.get_condensed_building_name(target)
-                cb = lambda t=target: self.start_construction(t)
-                btn_color = "orange"
-
-            self._add_scroll_button(LIST_X, self._list_y, btn_color, btn_txt, cb)
-
-            bar_rect = pygame.Rect(LIST_X + BAR_OFFSET_X, self._list_y, BAR_WIDTH, BAR_HEIGHT)
-            self.active_bars.append((bar_rect, data, self._list_y, "BUILDING"))
-            self._list_y += ROW_STEP_Y
+            enabled = not blocker and self._can_produce()
+            label = "Building..." if blocker == "queued" else queries.get_condensed_building_name(target)
+            self._add_building_row("orange" if enabled else "grey", label,
+                                   lambda t=target: self.start_construction(t), data, enabled=enabled)
 
     def _add_unit_row(self, unit_name, btn_color, x_offset=0):
-        final_btn_color = "grey"
-        cb = _no_action
-        if not self._spectator_locked():
-            cb = lambda n=unit_name: self.buy_unit(n)
-            try:
-                production_actions.prepare_production(
-                    self.map_screen, self.target_province.get("owner"), self.target_province,
-                    "unit_queue", {"unit_type": unit_name}, unit_library=self.unit_library)
-            except ValueError:
-                # The click still explains why this displayed unit cannot be built here.
-                pass
-            else:
-                final_btn_color = btn_color
+        province = self.target_province
+        quote = production_actions.preview_production(
+            self.map_screen, province.get("owner"), province, "unit_queue",
+            {"unit_type": unit_name}, unit_library=self.unit_library)
+        can_activate = self._can_produce()
+        enabled = can_activate and not quote.blocker
+        # The click still explains why this displayed unit cannot be built here.
+        self._add_scroll_button(LIST_X + x_offset, self._list_y, btn_color if enabled else "grey",
+                                queries.get_condensed_unit_name(unit_name, self.unit_library),
+                                (lambda: self.buy_unit(unit_name)) if can_activate else _no_action)
 
-        self._add_scroll_button(LIST_X + x_offset, self._list_y, final_btn_color,
-                                queries.get_condensed_unit_name(unit_name, self.unit_library), cb)
-
-        stats = self.unit_library[unit_name]
+        stats = {**self.unit_library[unit_name], **quote.cost, "production_time": quote.order["turns_remaining"]}
         if stats.get("air_role") == "fighter" and id(stats) not in self.air_damage_labels:
             text = f"(Air Dmg x{stats.get('air_attack_multiplier', 1.0):g})"
             self.air_damage_labels[id(stats)] = fonts.get("small").render(text, True, c.COLOR_SUCCESS_GREEN)
@@ -626,14 +583,8 @@ class Production_Screen(Screen):
         self.custom_end_y = self._list_y
 
     def _can_start_administrative_action(self, order_type):
-        owner = self.target_province.get("owner")
-        viewer = self.map_screen.session.player_country
-        if (self.map_screen.session.tactical_mode or
-                (viewer == "Spectator" and not c.SPECTATOR_CAN_EDIT_PRODUCTION) or
-                (viewer != "Spectator" and viewer != owner)):
-            return False
-        return (queries.is_administrative_action_enabled(order_type, self.map_screen.world.scenario_settings)
-                and self.can_edit_realtime())
+        return self._can_produce() and queries.is_administrative_action_enabled(
+            order_type, self.map_screen.world.scenario_settings)
 
     def start_coring(self):
         if self._can_start_administrative_action("CORE"):

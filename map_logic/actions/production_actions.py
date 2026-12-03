@@ -22,6 +22,7 @@ class ProductionResult:
     feedback: str
     changed_domains: tuple = ("production", "economy")
     province_id: object = None
+    blocker: tuple[str, str] | None = None
 
 
 def production_permission(context, country_id, province, *, authority="player"):
@@ -71,73 +72,101 @@ def building_prerequisite_error(province, name, group, research):
     return ""
 
 
-def prepare_production(context, country_id, province, queue, intent, *,
-                       unit_library=None, building_library=None):
-    """Query current legality, cost, and canonical order without changing state."""
+def preview_production(context, country_id, province, queue, intent, *,
+                       unit_library=None, building_library=None, cost_cache=None, has_any_core=None, price_blocked=True):
+    """Return the order, its price, and any rule that blocks a new order."""
     world = world_for(context)
     if province.get("owner") != country_id or country_id not in world.nation_data:
         raise ValueError("Players may only change queues in their own provinces.")
-    country = world.nation_data[country_id]
     if not isinstance(intent, dict):
         raise ValueError("Invalid production order.")
+    research = world.nation_data[country_id].get("research", {})
+    blocker = None
     if queue == "unit_queue":
         name = intent.get("unit_type")
         library = queries.get_unit_library(context) if unit_library is None else unit_library
         if not isinstance(name, str) or name not in library:
             raise ValueError("Invalid unit production order.")
         if not queries.has_core(country_id, province):
-            raise ValueError("Must core territory before recruiting!")
-        stats = library[name]
-        if error := recruitment_site_error(province, *recruitment_requirements(context, name, library)):
-            raise ValueError(error)
-        if not queries.is_unit_unlocked(name, country.get("research", {}), library, context=context):
-            raise ValueError("Required unit research is not complete.")
-        if not restrictions.can_raise_units(country_id, world.nation_data):
-            raise ValueError("That country cannot recruit units under its treaty restrictions.")
-        order = canonical_queue_entry(queue, name=name, cost=stats)
-        return ProductionResult(queue, order, order["refund"], "recruited", province_id=province.get("id"))
+            blocker = ("core", "Must core territory before recruiting!")
+        elif error := recruitment_site_error(province, *recruitment_requirements(context, name, library)):
+            blocker = ("site", error)
+        elif not queries.is_unit_unlocked(name, research, library, context=context):
+            blocker = ("research", "Required unit research is not complete.")
+        elif not restrictions.can_raise_units(country_id, world.nation_data):
+            blocker = ("treaty", "That country cannot recruit units under its treaty restrictions.")
+        order = canonical_queue_entry(queue, name=name, cost=library[name])
+        return ProductionResult(queue, order, order["refund"], "recruited", province_id=province.get("id"), blocker=blocker)
+
     if queue != "building_queue":
         raise ValueError("Invalid province queue.")
     order_type = intent.get("order_type", "BUILDING")
     if not isinstance(order_type, str):
         raise ValueError("Invalid building order type.")
+    queued = province.get("building_queue", ())
     if order_type in queries.ADMINISTRATIVE_ACTIONS:
-        if not queries.is_administrative_action_enabled(order_type, world.scenario_settings):
-            raise ValueError("That administrative action is disabled.")
-        can_reach = queries.province_can_be_cored(country_id, province, world.id_to_province,
-                                                  queries.nation_has_any_core(country_id, world.map_data))
-        if order_type == "CORE":
-            if country_id in province.get("cores", []):
-                raise ValueError("That territory is already cored.")
-            if not can_reach:
-                raise ValueError("That territory must touch the coast or one of your cores.")
-            cost = queries.get_core_cost(country_id, world.map_data, world.scenario_settings, world.nation_data)
-            name = "Core Territory"
-        else:
-            if not any(core != country_id for core in province.get("cores", [])):
-                raise ValueError("That territory has no foreign cores to remove.")
-            if not queries.province_has_garrison(country_id, province):
-                raise ValueError("Removing cores requires your units in that territory.")
-            if not can_reach:
-                raise ValueError("That territory must touch the coast or one of your cores.")
-            cost = queries.get_remove_core_cost(country_id, world.map_data, world.scenario_settings, world.nation_data)
-            name = "Remove Cores"
         group = "administration"
+        if not queries.is_administrative_action_enabled(order_type, world.scenario_settings):
+            blocker = ("disabled", "That administrative action is disabled.")
+        elif any(item.get("order_type") == order_type for item in queued):
+            blocker = ("queued", "This administrative action is already queued.")
+        elif order_type == "CORE" and queries.has_core(country_id, province):
+            blocker = ("cored", "That territory is already cored.")
+        elif order_type == "REMOVE_CORE":
+            if not any(core != country_id for core in province.get("cores", [])):
+                blocker = ("foreign_cores", "That territory has no foreign cores to remove.")
+            elif not queries.province_has_garrison(country_id, province):
+                blocker = ("garrison", "Removing cores requires your units in that territory.")
+        if blocker is None:
+            if has_any_core is None:
+                has_any_core = queries.nation_has_any_core(country_id, world.map_data)
+            if not queries.province_can_be_cored(country_id, province, world.id_to_province, has_any_core):
+                blocker = ("reach", "That territory must touch the coast or one of your cores.")
+        name, price_function = (("Core Territory", queries.get_core_cost) if order_type == "CORE"
+                                else ("Remove Cores", queries.get_remove_core_cost))
+
+        def price():
+            return price_function(country_id, world.map_data, world.scenario_settings, world.nation_data)
     elif order_type == "BUILDING":
         name = intent.get("item_name")
         library = queries.get_building_library(context) if building_library is None else building_library
         if not isinstance(name, str) or name not in library:
             raise ValueError("Invalid building order.")
-        if not queries.has_core(country_id, province):
-            raise ValueError("Must core territory before producing!")
         group = library[name].get("group", "")
-        if error := building_prerequisite_error(province, name, group, country.get("research", {})):
-            raise ValueError(error)
-        cost = queries.get_building_cost(name, country_id, world.map_data, library, world.nation_data, context=context)
+        buildings = province.get("buildings", [])
+        if error := building_prerequisite_error(province, name, group, research):
+            blocker = ("prerequisite", error)
+        elif any(item.get("group") == group for item in queued):
+            blocker = ("queued", "Construction in this group is already queued.")
+        elif not queries.has_core(country_id, province):
+            blocker = ("core", "Must core territory before producing!")
+        elif name in buildings:
+            blocker = ("sequence", "This building is already built.")
+        elif queries.next_building_in_group(group, buildings, library) != name:
+            blocker = ("sequence", "This building is unavailable at the province's current building level.")
+
+        def price():
+            return queries.get_building_cost(name, country_id, world.map_data, library, world.nation_data, context=context)
     else:
         raise ValueError("Invalid building order.")
+    if blocker and not price_blocked:
+        return ProductionResult(queue, {}, {}, order_type, province_id=province.get("id"), blocker=blocker)
+    # The AI can share prices across one country's candidate search. Submissions quote again.
+    if cost_cache is None:
+        cost_cache = {}
+    if name not in cost_cache:
+        cost_cache[name] = price()
+    cost = cost_cache[name]
     order = canonical_queue_entry(queue, name=name, cost=cost, order_type=order_type, group=group)
-    return ProductionResult(queue, order, order["refund"], order_type, province_id=province.get("id"))
+    return ProductionResult(queue, order, order["refund"], order_type, province_id=province.get("id"), blocker=blocker)
+
+
+def prepare_production(context, country_id, province, queue, intent, **options):
+    """Return a legal new order without changing state."""
+    result = preview_production(context, country_id, province, queue, intent, price_blocked=False, **options)
+    if result.blocker:
+        raise ValueError(result.blocker[1])
+    return result
 
 
 def submit_production(context, country_id, province, queue, intent, *, authority="player", **options):
@@ -158,13 +187,6 @@ def grant_building(context, country_id, province, building):
     library = queries.get_building_library(context)
     result = prepare_production(context, country_id, province, "building_queue", {"item_name": building},
                                 building_library=library)
-    current = province.get("buildings", [])
-    if building in current:
-        raise ValueError("This building is already built.")
-    if any(order.get("group") == result.order["group"] for order in province.get("building_queue", [])):
-        raise ValueError("Construction in this group is already queued.")
-    if queries.next_building_in_group(result.order["group"], current, library) != building:
-        raise ValueError("This building is unavailable at the province's current building level.")
     result.order["refund"] = dict.fromkeys(COST_KEYS, 0)
     province.setdefault("building_queue", []).append(result.order)
 
@@ -275,14 +297,22 @@ def reconstruct_queue(context, country_id, province, queue, items):
     if any(not isinstance(item, dict) for item in items):
         raise ValueError("Invalid province queue contents.")
     remaining = [copy.deepcopy(item) for item in province.get(queue, []) if isinstance(item, dict)]
-    canonical, new_costs = [], []
+    retained = []
     for item in items:
         index = next((i for i, existing in enumerate(remaining) if existing == item), None)
-        if index is not None:
-            canonical.append(remaining.pop(index))
+        retained.append(remaining.pop(index) if index is not None else None)
+    # An omitted order is a cancellation. Retained orders occupy their slots even if
+    # the submitted list puts a new order before them.
+    occupied = [item for item in retained if item is not None]
+    draft_province = province | {queue: occupied}
+    canonical, new_costs = [], []
+    for old, item in zip(retained, items):
+        if old is not None:
+            canonical.append(old)
             continue
-        result = prepare_production(context, country_id, province, queue, item)
+        result = prepare_production(context, country_id, draft_province, queue, item)
         canonical.append(result.order)
+        occupied.append(result.order)
         new_costs.append(result.cost)
     return {"type": "province_queue", "province_id": province["id"], "queue": queue,
             "items": canonical, "cancelled": remaining, "new_costs": new_costs}
