@@ -74,6 +74,11 @@ def _province_count(ids):
     return f"{count} {'province' if count == 1 else 'provinces'}"
 
 
+def _rule_items(definitions):
+    return [(rule.label, key) if isinstance(rule, scenario_options.Rule) else key
+            for key, rule in definitions.items()]
+
+
 def _option_text(world, rule, parameters):
     try:
         scenario_options.validate_parameters(rule, parameters)
@@ -88,9 +93,9 @@ HELP_TEXT = "\n".join((
 - AI Only: Event fires only if this country is controlled by an AI
 - Player Only: Event fires only if this country is controlled by a player
 - Both: Event fires if this country is controlled by either an AI or a player""", "", "=== CONDITIONALS ===",
-    *("- " + entry.help_text for entry in CONDITIONS.values() if entry.help_text),
+    *("- " + entry.help_text for entry in CONDITIONS.values() if not isinstance(entry, scenario_options.Rule) and entry.help_text),
     "", "=== ACTIONS ===",
-    *("- " + entry.help_text for entry in ACTIONS.values() if entry.help_text),
+    *("- " + entry.help_text for entry in ACTIONS.values() if not isinstance(entry, scenario_options.Rule) and entry.help_text),
     "", """The AI Msg Checkbox means that you can allow the ai to generate custom text for that message
 It will fallback to whatever you manually entered if the llm ai is turned off or otherwise fails""",
 ))
@@ -605,7 +610,7 @@ class _CondRow:
 
     def to_dict(self):
         definition = CONDITIONS.get(self.type)
-        if definition and definition.option:
+        if isinstance(definition, scenario_options.Rule):
             return {"chain": self.chain, "type": self.type, "rule_parameters": self.parameters}
         return {"chain": self.chain, "type": self.type, "variable": self.variable,
                 "operator": self.operator, "value": self.field.text}
@@ -628,7 +633,7 @@ class _ActRow:
 
     def to_dict(self):
         definition = ACTIONS.get(self.type)
-        if definition and definition.option:
+        if isinstance(definition, scenario_options.Rule):
             return {"type": self.type, "rule_parameters": self.parameters}
         return {"type": self.type, "target": self.target, "unit_type": self.unit_type,
                 "message": self.field.text, "ai_generate": self.ai_generate,
@@ -816,9 +821,9 @@ class _EventEditScreen(_ModalScreen):
         for rows, definitions in ((self.conds, CONDITIONS), (self.acts, ACTIONS)):
             for row in rows:
                 definition = definitions.get(row.type)
-                if definition and definition.option:
+                if isinstance(definition, scenario_options.Rule):
                     try:
-                        scenario_options.validate_parameters(definition.option, row.parameters)
+                        scenario_options.validate_parameters(definition, row.parameters)
                     except ValueError as error:
                         dialogs.show_error("Event Options", str(error))
                         return
@@ -864,13 +869,14 @@ class _EventEditScreen(_ModalScreen):
                                   lambda v: self._set(row, "chain", v), color="orange"))
         x += 82
 
-        els.append(self.combo(x, y + 2, 200, row.type, list(CONDITIONS), "Condition Type",
-                              lambda v: self._set(row, "type", v)))
+        definition = CONDITIONS.get(row.type)
+        els.append(self.combo(x, y + 2, 200, row.type, _rule_items(CONDITIONS), "Condition Type",
+                              lambda v: self._set(row, "type", v),
+                              display_value=definition.label if isinstance(definition, scenario_options.Rule) else None))
         x += 206
 
-        definition = CONDITIONS.get(row.type)
-        if definition and definition.option:
-            els.append(self._option_button(row, definition.option, x, y + 2))
+        if isinstance(definition, scenario_options.Rule):
+            els.append(self._option_button(row, definition, x, y + 2))
             return els + self._row_controls(self.conds, row, index, y, pin_first=True)
 
         is_variable = definition and definition.field == "variable"
@@ -898,12 +904,13 @@ class _EventEditScreen(_ModalScreen):
         return els
 
     def _build_act_row(self, row, index, y):
-        els = [self.combo(self.list_x, y + 2, 200, row.type, list(ACTIONS), "Action Type",
-                          lambda v: self._set(row, "type", v))]
-        x = self.list_x + 206
         definition = ACTIONS.get(row.type)
-        if definition and definition.option:
-            els.append(self._option_button(row, definition.option, x, y + 2))
+        els = [self.combo(self.list_x, y + 2, 200, row.type, _rule_items(ACTIONS), "Action Type",
+                          lambda v: self._set(row, "type", v),
+                          display_value=definition.label if isinstance(definition, scenario_options.Rule) else None)]
+        x = self.list_x + 206
+        if isinstance(definition, scenario_options.Rule):
+            els.append(self._option_button(row, definition, x, y + 2))
             return els + self._row_controls(self.acts, row, index, y, pin_first=False)
         field = definition.field if definition else "message"
 
@@ -1153,8 +1160,8 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
         for idx, c_dict in enumerate(evt.get("conditions", [])):
             prefix = "" if idx == 0 else f" {c_dict.get('chain', 'AND')} "
             definition = CONDITIONS.get(c_dict.get("type"))
-            if definition and definition.option:
-                cond_strs.append(prefix + _option_text(self.map_ref.world, definition.option, c_dict.get("rule_parameters")))
+            if isinstance(definition, scenario_options.Rule):
+                cond_strs.append(prefix + _option_text(self.map_ref.world, definition, c_dict.get("rule_parameters")))
             elif c_dict.get("type") == "Turn Number":
                 cond_strs.append(f"{prefix}Turn {c_dict.get('operator', '==')} {c_dict.get('value')}")
             elif c_dict.get("type") == "Variable":
@@ -1173,8 +1180,8 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
         for a in actions:
             a_type = a.get("type")
             definition = ACTIONS.get(a_type)
-            if definition and definition.option:
-                act_strs.append(_option_text(self.map_ref.world, definition.option, a.get("rule_parameters")))
+            if isinstance(definition, scenario_options.Rule):
+                act_strs.append(_option_text(self.map_ref.world, definition, a.get("rule_parameters")))
             elif a_type == "Send Custom Message":
                 act_strs.append(f"MSG to '{a.get('target')}'")
             elif a_type in ACTIONS and ACTIONS[a_type].edits_identity:

@@ -65,8 +65,8 @@ class FocusTreeDefinitionsTests(unittest.TestCase):
                             MATERIALS_REWARD],
             },
         }
-        events = [{"conditions": [{"type": "Has Claim", "rule_parameters": {"provinces": [2, 3]}}],
-                   "actions": [{"type": "Grant Core", "rule_parameters": {"provinces": [1]}}]}]
+        events = [{"conditions": [{"type": "has_claim", "rule_parameters": {"provinces": [2, 3]}}],
+                   "actions": [{"type": "grant_core", "rule_parameters": {"provinces": [1]}}]}]
         self.world.nation_data["A"]["scripted_events"] = events
         focus_trees.store_tree(self.world, None, default)
         custom = default | {"grants": default["grants"] | {"name": "Custom Grants"}}
@@ -418,8 +418,8 @@ class FocusProgressTests(unittest.TestCase):
         self.world.scenario_settings["use_scripted_events"] = True
         country["scripted_events"] = json.loads(json.dumps([{
             "trigger_type": "Both",
-            "conditions": [{"type": "Has Claim", "rule_parameters": claims}],
-            "actions": [{"type": "Grant Core", "rule_parameters": core}],
+            "conditions": [{"type": "has_claim", "rule_parameters": claims}],
+            "actions": [{"type": "grant_core", "rule_parameters": core}],
         }]))
         country["claims"].remove(3)
         scripted_events.process_scripted_events(self.game)
@@ -442,9 +442,11 @@ class FocusProgressTests(unittest.TestCase):
         focus_rules.validate_entries([reward], focus_rules.REWARDS)
         self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [reward])), [])
         self.assertTrue(list(focus_rules.apply_rewards(self.game, "A", [reward])))
-        run = scripted_events.EventRun(self.game, self.world, {"A", "B", "C"}, [], 1, None)
-        scripted_events.ACTIONS["Transfer Province"].run(
-            run, "A", self.world.nation_data["A"], None, {"rule_parameters": {"provinces": [3], "country": None}})
+        self.world.scenario_settings["use_scripted_events"] = True
+        self.world.nation_data["A"]["scripted_events"] = [{
+            "trigger_type": "Both", "conditions": [{"type": "True"}],
+            "actions": [{"type": "transfer_province", "rule_parameters": {"provinces": [3], "country": None}}]}]
+        scripted_events.process_scripted_events(self.game)
         for province, previous in ((tile, "C"), (other_tile, "B")):
             self.assertEqual(province["owner"], "A")
             self.assertEqual(province["_turn_start_owner"], "A")

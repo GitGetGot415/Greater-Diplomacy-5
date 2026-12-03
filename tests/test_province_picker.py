@@ -83,7 +83,7 @@ class ProvincePickerTests(unittest.TestCase):
         group = one | {"provinces": [12, 36]}
         revised = one | {"provinces": [36]}
         self.game.world.nation_data["A"]["scripted_events"] = [{"actions": [
-            {"type": "Grant Core", "rule_parameters": one},
+            {"type": "grant_core", "rule_parameters": one},
         ]}]
         editor = _EventEditScreen(self.game, self.game, "A", 0)
         row = editor.acts[0]
@@ -101,7 +101,7 @@ class ProvincePickerTests(unittest.TestCase):
 
         editor.save_event()
         self.assertEqual(self.game.world.nation_data["A"]["scripted_events"][0]["actions"],
-                         [{"type": "Grant Core", "rule_parameters": revised}])
+                         [{"type": "grant_core", "rule_parameters": revised}])
 
     def test_scripted_event_buttons_keep_the_saved_province_list_format(self):
         old = "12, 12"

@@ -358,6 +358,20 @@ def _country(country, aliases, path):
                 pending[other] = {"action": entry, "turns": 1, "timer": 0}
 
 
+# Released event files used these display labels as type identifiers.
+_SCRIPTED_CONDITION_TYPES = {
+    "Research Level": "research_level", "Resource Reserve": "resource_reserve",
+    "Political Position": "political_position", "Date": "date", "Owns Province": "owns_province",
+    "Has Claim": "has_claim", "Owns Building": "owns_building",
+}
+_SCRIPTED_ACTION_TYPES = {
+    "Research Progress": "research_progress", "Grant Research Level": "research_level",
+    "Grant Core": "grant_core", "Transfer Province": "transfer_province", "Queue Construction": "queue_building",
+    "Advance Construction": "advance_building", "Add Units": "add_units", "Remove Units": "remove_units",
+    "Transfer Units": "transfer_units", "Grant Resources": "grant_resources",
+}
+
+
 def _scripted_event(event, aliases, path):
     """Give an event the condition and action lists that replaced single fields."""
     # Recover unreadable lists from local saves.
@@ -374,8 +388,12 @@ def _scripted_event(event, aliases, path):
                              "target": event.get("action_target", "None")}]
     for condition, condition_path in records(event, "conditions", path, repair=True):
         text_fields(condition, ("type", "operator", "chain"), condition_path, repair=True)
+        if condition.get("type") in _SCRIPTED_CONDITION_TYPES:
+            condition["type"] = _SCRIPTED_CONDITION_TYPES[condition["type"]]
     for action, action_path in records(event, "actions", path, repair=True):
         text_fields(action, ("type",), action_path, repair=True)
+        if action.get("type") in _SCRIPTED_ACTION_TYPES:
+            action["type"] = _SCRIPTED_ACTION_TYPES[action["type"]]
         if action.get("type") == "Spawn Unit":
             text_fields(action, ("unit_type",), action_path, repair=True)
             if "unit_type" in action:
