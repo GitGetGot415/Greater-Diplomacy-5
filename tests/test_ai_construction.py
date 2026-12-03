@@ -155,6 +155,34 @@ class ConstructionTests(unittest.TestCase):
             queued = self.build(provinces, stock, economy(PLENTY, NOTHING))
         self.assertEqual(queued, [["Fixture Works"], []])
 
+    def test_factory_count_updates_after_each_paid_order(self):
+        library = {"Basic Factory": building("industry", materials=100)}
+
+        def purchase(*, indexed):
+            sites = [province(pid, factory=False) for pid in (1, 2)]
+            existing = province(3)
+            existing.update(terrain="ocean", building_queue=[{"item_name": "Factory Lvl I"}])
+            queued = province(4, factory=False)
+            queued["building_queue"] = [{"item_name": "Basic Factory"}]
+            tiles = sites + [existing, queued]
+            data = {"research": {}, "at_war_with": [], **PLENTY}
+            screen = map_double(map_data={prov["id"]: prov for prov in tiles}, nation_data={"Avaria": data})
+            count = queries.count_factories(tiles) if indexed else None
+            if indexed:
+                self.assertEqual(count, 2)
+            ai_construction._apply_construction_logic(screen, "Avaria", data, sites, library,
+                                                      economy(PLENTY, NOTHING), factory_count=count)
+            return [site["building_queue"][0]["refund"] for site in sites]
+
+        with (patch.multiple(c, BASIC_FACTORY_BASE_COST_X=20, BASIC_FACTORY_COST_MULTIPLIER=5),
+              patch.object(ai_tuning, "AI_MAX_BUILDINGS_PER_TURN", 2),
+              patch.object(queries, "get_building_required_tech", return_value=(None, 0))):
+            expected = purchase(indexed=False)
+            with patch("data.queries.economy.get_factory_count", side_effect=AssertionError("recounted the map")):
+                actual = purchase(indexed=True)
+        self.assertEqual(actual, expected)
+        self.assertGreater(actual[1]["cost_materials"], actual[0]["cost_materials"])
+
 
 class RecruitmentSavingsTests(unittest.TestCase):
     def plan(self, materials, *, at_war):
