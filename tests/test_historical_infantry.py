@@ -246,15 +246,11 @@ class HistoricalInfantryTests(unittest.TestCase):
         migrations.upgrade_history_turn(history["1"], raw)
         self.assertEqual((saved, raw, history), once)
 
-    def test_tournament_conversion_preserves_intents_and_projection_agreement(self):
+    def test_tournament_conversion_preserves_intents(self):
         older, current = next(iter(migrations.equipment_stage_aliases().items()))
-        move = {"nation_data": {"custom_production_units": [older]},
-                "provinces": {"P": {"unit_queue": [{"unit_type": older}]}},
-                "aircraft_orders": [], "release_subjects": [],
-                "player_intents": [{"type": "province_queue", "province_id": 1,
+        move = {"player_intents": [{"type": "province_queue", "province_id": 1,
                                     "queue": "unit_queue", "items": [{"unit_type": older}]}]}
         migrations.upgrade_move(move)
-        self.assertEqual(move["provinces"]["P"]["unit_queue"][0]["unit_type"], current)
         self.assertEqual(move["player_intents"][0]["items"][0]["unit_type"], current)
         once = copy.deepcopy(move)
         migrations.upgrade_move(move)

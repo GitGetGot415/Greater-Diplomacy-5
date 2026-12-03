@@ -229,24 +229,9 @@ def _province_overlays(saved, map_data, aliases, path):
 
 
 def convert_move(player_data):
-    """Convert tournament intents and any older compatibility projections in place."""
+    """Convert tournament intents in place."""
     expect(player_data, dict, "move")
     aliases = {**LEGACY_UNIT_NAMES, **equipment_stage_aliases()}
-    country = container(player_data, "nation_data", dict, "move")
-    if "nation_data" in player_data:
-        _country(country, aliases, "move.nation_data", player_input=True)
-    provinces = container(player_data, "provinces", dict, "move")
-    for key, province in provinces.items():
-        expect(province, dict, f"move.provinces.{key}")
-        # A move has no terrain, so a Truck aircraft unpacks as on land.
-        # Host validation then checks every unit against host state.
-        _province(province, None, aliases, f"move.provinces.{key}", player_input=True)
-    for aircraft, aircraft_path in records(player_data, "aircraft_orders", "move"):
-        if aircraft.get("unit_id") is not None:
-            text_fields(aircraft, ("unit_id",), aircraft_path)
-        _unit_order(aircraft.get("order"), aliases, aircraft_path + ".order", player_input=True)
-    for rename, rename_path in records(player_data, "faction_renames", "move"):
-        text_fields(rename, ("old_name", "new_name"), rename_path)
     for command, command_path in records(player_data, "player_intents", "move"):
         text_fields(command, ("type",), command_path)
         kind = command.get("type")
@@ -308,61 +293,54 @@ def _nations(nation_data, aliases, path="meta.nation_data"):
             _country(country, aliases, f"{path}.{name}")
 
 
-def _country(country, aliases, path, *, player_input=False):
+def _country(country, aliases, path):
     """Convert one country record."""
-    _reverse_quality_axis(country, path, player_input=player_input)
-    research_country(country, path, repair=not player_input)
+    _reverse_quality_axis(country, path)
+    research_country(country, path, repair=True)
     convert_appearance_images(country)
     country.pop("allied_with", None)
     # Summits and the commitments they produced were removed. Nothing reads them.
     country.pop("ai_commitments", None)
     country.pop("summit_log", None)
-    for project, _project_path in records(country, "research_queue", path, repair=not player_input):
+    for project, _project_path in records(country, "research_queue", path, repair=True):
         days = project.get("days_remaining", LEGACY_RESEARCH_DEFAULT_DAYS)
         if "points_remaining" not in project:
             project["points_remaining"] = days * LEGACY_RESEARCH_POINTS_PER_DAY
-    _custom_production_units(country, aliases, path, player_input=player_input)
-    for name, mission in container(country, "volunteer_missions", dict, path, repair=not player_input).items():
+    _custom_production_units(country, aliases, path)
+    for name, mission in container(country, "volunteer_missions", dict, path, repair=True).items():
         mission_path = f"{path}.volunteer_missions.{name}"
-        if not player_input and not isinstance(mission, dict):
+        if not isinstance(mission, dict):
             country["volunteer_missions"][name] = {}
             repaired(mission_path)
             continue
-        expect(mission, dict, mission_path)
-        if not player_input:
-            held = container(mission, "held_units", list, mission_path, repair=True)
-            valid = [entry for entry in held if isinstance(entry, dict)
-                     and isinstance(entry.get("unit"), dict) and isinstance(entry["unit"].get("type"), str)]
-            if len(valid) != len(held):
-                held[:] = valid
-                repaired(mission_path + ".held_units")
-        for entry, entry_path in records(mission, "held_units", mission_path, repair=not player_input):
-            if not player_input and not isinstance(entry.get("unit"), dict):
-                continue
+        held = container(mission, "held_units", list, mission_path, repair=True)
+        valid = [entry for entry in held if isinstance(entry, dict)
+                 and isinstance(entry.get("unit"), dict) and isinstance(entry["unit"].get("type"), str)]
+        if len(valid) != len(held):
+            held[:] = valid
+            repaired(mission_path + ".held_units")
+        for entry, entry_path in records(mission, "held_units", mission_path, repair=True):
             if "unit" in entry:
-                _unit(expect(entry["unit"], dict, entry_path + ".unit"), aliases, entry_path + ".unit",
-                      player_input=player_input)
-    for entry, _entry_path in records(country, "release_puppet_queue", path, repair=not player_input):
+                _unit(entry["unit"], aliases, entry_path + ".unit")
+    for entry, _entry_path in records(country, "release_puppet_queue", path, repair=True):
         entry.setdefault("release_type", c.PUPPET_TYPE_INTEGRATED)
-    for event, event_path in records(country, "scripted_events", path, repair=not player_input):
-        _scripted_event(event, aliases, event_path, player_input=player_input)
-    for message, _message_path in records(country, "inbox", path, repair=not player_input):
+    for event, event_path in records(country, "scripted_events", path, repair=True):
+        _scripted_event(event, aliases, event_path)
+    for message, _message_path in records(country, "inbox", path, repair=True):
         if not message.get("message_id"):
             message["message_id"] = uuid.uuid4().hex
     # Older replies occupied the proposal slot and could overwrite a travelling offer.
-    pending = container(country, "pending_diplomacy", dict, path, repair=not player_input)
-    container(country, "diplo_responses", dict, path, repair=not player_input)
+    pending = container(country, "pending_diplomacy", dict, path, repair=True)
+    container(country, "diplo_responses", dict, path, repair=True)
     responses = country.setdefault("diplo_responses", {}) if pending else {}
     for other, entry in list(pending.items()):
-        if not player_input and not isinstance(entry, (dict, str)):
+        if not isinstance(entry, (dict, str)):
             del pending[other]
             repaired(f"{path}.pending_diplomacy.{other}")
             continue
-        if not isinstance(entry, (dict, str)):
-            raise ValueError(f"{path}.pending_diplomacy.{other}: expected an object or text.")
         action = entry.get("action") if isinstance(entry, dict) else entry
         if isinstance(entry, dict):
-            text_fields(entry, ("action",), f"{path}.pending_diplomacy.{other}", repair=not player_input)
+            text_fields(entry, ("action",), f"{path}.pending_diplomacy.{other}", repair=True)
         if not isinstance(action, str):
             continue
         for prefix, verdict in (("ACCEPT_", "ACCEPT"), ("REJECT_", "REJECT")):
@@ -380,11 +358,11 @@ def _country(country, aliases, path, *, player_input=False):
                 pending[other] = {"action": entry, "turns": 1, "timer": 0}
 
 
-def _scripted_event(event, aliases, path, *, player_input=False):
+def _scripted_event(event, aliases, path):
     """Give an event the condition and action lists that replaced single fields."""
-    # Local saves recover unreadable lists; player submissions retain structural checks.
-    container(event, "conditions", list, path, repair=not player_input)
-    container(event, "actions", list, path, repair=not player_input)
+    # Recover unreadable lists from local saves.
+    container(event, "conditions", list, path, repair=True)
+    container(event, "actions", list, path, repair=True)
     if "conditions" not in event:
         event["conditions"] = [{
             "type": event.get("condition_type", "Turn Number"),
@@ -394,12 +372,12 @@ def _scripted_event(event, aliases, path, *, player_input=False):
     if not event.get("actions") and "action_type" in event:
         event["actions"] = [{"type": event["action_type"],
                              "target": event.get("action_target", "None")}]
-    for condition, condition_path in records(event, "conditions", path, repair=not player_input):
-        text_fields(condition, ("type", "operator", "chain"), condition_path, repair=not player_input)
-    for action, action_path in records(event, "actions", path, repair=not player_input):
-        text_fields(action, ("type",), action_path, repair=not player_input)
+    for condition, condition_path in records(event, "conditions", path, repair=True):
+        text_fields(condition, ("type", "operator", "chain"), condition_path, repair=True)
+    for action, action_path in records(event, "actions", path, repair=True):
+        text_fields(action, ("type",), action_path, repair=True)
         if action.get("type") == "Spawn Unit":
-            text_fields(action, ("unit_type",), action_path, repair=not player_input)
+            text_fields(action, ("unit_type",), action_path, repair=True)
             if "unit_type" in action:
                 action["unit_type"] = _unit_name(action["unit_type"], aliases)
         elif action.get("type") in IMAGE_ACTIONS and "message" in action:
@@ -408,48 +386,41 @@ def _scripted_event(event, aliases, path, *, player_input=False):
 
 # --- Provinces ---
 
-def _province(province, terrain, aliases, path, *, player_input=False):
+def _province(province, terrain, aliases, path):
     """Convert one province record. terrain is the province's map terrain."""
     from data import queries
-    buildings = container(province, "buildings", list, path, repair=not player_input)
-    if not player_input:
-        buildings[:] = [name for name in buildings if isinstance(name, str)]
-    else:
-        for index, name in enumerate(buildings):
-            expect(name, str, f"{path}.buildings[{index}]")
+    buildings = container(province, "buildings", list, path, repair=True)
+    buildings[:] = [name for name in buildings if isinstance(name, str)]
     if "deployment_queue" in province:
-        for entry, entry_path in records(province, "deployment_queue", path, repair=not player_input):
-            _production_entry(entry, entry_path, player_input=player_input)
-        container(province, "unit_queue", list, path, repair=not player_input)
-        container(province, "building_queue", list, path, repair=not player_input)
+        for entry, entry_path in records(province, "deployment_queue", path, repair=True):
+            _production_entry(entry, entry_path)
+        container(province, "unit_queue", list, path, repair=True)
+        container(province, "building_queue", list, path, repair=True)
         province.setdefault("unit_queue", [])
         province.setdefault("building_queue", [])
         for entry in province.pop("deployment_queue"):
             queue = "building_queue" if entry.get("order_type") == "BUILDING" else "unit_queue"
             province[queue].append(entry)
     for queue in ("unit_queue", "building_queue"):
-        for entry, entry_path in records(province, queue, path, repair=not player_input):
-            _production_entry(entry, entry_path, player_input=player_input)
+        for entry, entry_path in records(province, queue, path, repair=True):
+            _production_entry(entry, entry_path)
             if queue == "unit_queue":
                 _unit_queue_entry(entry, aliases)
-    if not player_input:
-        for queue in ("unit_queue", "building_queue"):
-            entries = container(province, queue, list, path, repair=True)
-            valid = [entry for entry in entries if isinstance(entry, dict) and
-                          (isinstance(entry.get("unit_type" if queue == "unit_queue" else "item_name"), str)
-                           or queue == "building_queue" and entry.get("order_type") in queries.ADMINISTRATIVE_ACTIONS)]
-            if len(valid) != len(entries):
-                entries[:] = valid
-                repaired(f"{path}.{queue}")
-    if not player_input:
-        units = container(province, "units", list, path, repair=True)
-        valid = [unit for unit in units if isinstance(unit, dict) and isinstance(unit.get("type"), str)]
-        if len(valid) != len(units):
-            units[:] = valid
-            repaired(path + ".units")
-    for unit, unit_path in records(province, "units", path, repair=not player_input):
-        _unit(unit, aliases, unit_path, player_input=player_input)
-        # Move files are player input. Validation reports malformed units after conversion.
+    for queue in ("unit_queue", "building_queue"):
+        entries = container(province, queue, list, path, repair=True)
+        valid = [entry for entry in entries if isinstance(entry, dict) and
+                      (isinstance(entry.get("unit_type" if queue == "unit_queue" else "item_name"), str)
+                       or queue == "building_queue" and entry.get("order_type") in queries.ADMINISTRATIVE_ACTIONS)]
+        if len(valid) != len(entries):
+            entries[:] = valid
+            repaired(f"{path}.{queue}")
+    units = container(province, "units", list, path, repair=True)
+    valid = [unit for unit in units if isinstance(unit, dict) and isinstance(unit.get("type"), str)]
+    if len(valid) != len(units):
+        units[:] = valid
+        repaired(path + ".units")
+    for unit, unit_path in records(province, "units", path, repair=True):
+        _unit(unit, aliases, unit_path)
         if not isinstance(unit.get("type"), str) or not queries.is_air_transport(unit):
             continue
         if not unit.get("original_type"):
@@ -495,35 +466,31 @@ def _unit_name(name, aliases):
     return aliases.get(name, name)
 
 
-def _unit(unit, aliases, path, *, player_input=False):
+def _unit(unit, aliases, path):
     """Visit only unit fields and cargo; unknown extension data keeps its meaning."""
-    text_fields(unit, ("type", "original_type"), path, repair=not player_input)
+    text_fields(unit, ("type", "original_type"), path, repair=True)
     # Morale was removed. Combat never read it, and only tactical desertion did.
     unit.pop("morale", None)
-    # Local saves retain the established identity repair. Player input cannot establish IDs.
-    if player_input and unit.get("unit_id") is not None:
-        text_fields(unit, ("unit_id",), path)
     had_max_health = "max_health" in unit
     numeric_fields(unit, ("health", "max_health", "original_max_health", "attack", "defense", "speed"),
-                   path, repair=not player_input)
-    if not player_input and had_max_health and "max_health" not in unit:
+                   path, repair=True)
+    if had_max_health and "max_health" not in unit:
         unit["max_health"] = max(1, unit.get("health", c.DEFAULT_UNIT_HP))
     for field in ("type", "original_type"):
         if field in unit:
             unit[field] = _unit_name(unit[field], aliases)
     # An unreadable local order can be canceled without losing the unit.
-    if not player_input and unit.get("order") is not None and not isinstance(unit["order"], dict):
+    if unit.get("order") is not None and not isinstance(unit["order"], dict):
         unit["order"] = None
         repaired(path + ".order")
-    _unit_order(unit.get("order"), aliases, path + ".order", player_input=player_input)
-    if not player_input:
-        cargo = container(unit, "air_cargo", list, path, repair=True)
-        valid = [carried for carried in cargo if isinstance(carried, dict) and isinstance(carried.get("type"), str)]
-        if len(valid) != len(cargo):
-            cargo[:] = valid
-            repaired(path + ".air_cargo")
-    for cargo, cargo_path in records(unit, "air_cargo", path, repair=not player_input):
-        _unit(cargo, aliases, cargo_path, player_input=player_input)
+    _unit_order(unit.get("order"), aliases, path + ".order")
+    cargo = container(unit, "air_cargo", list, path, repair=True)
+    valid = [carried for carried in cargo if isinstance(carried, dict) and isinstance(carried.get("type"), str)]
+    if len(valid) != len(cargo):
+        cargo[:] = valid
+        repaired(path + ".air_cargo")
+    for cargo, cargo_path in records(unit, "air_cargo", path, repair=True):
+        _unit(cargo, aliases, cargo_path)
 
 
 def _unit_order(order, aliases, path, *, player_input=False):

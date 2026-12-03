@@ -67,7 +67,6 @@ from data.migrations.repairs import (
     repair_faction_rosters,
 )
 from data.migrations.tournament import (
-    tournament_player_intents,
     decode_saved_json,
 )
 from data.migrations.conversions import (
