@@ -29,7 +29,6 @@ from ui.bars import ui_bars
 from ui.navigation.screen_runner import _run_pygame_sub_screen
 from ui.widgets.ui_elements import make_back_button
 
-from ui.rendering import overlay_renderer
 
 
 _LOOK_UP_OFFER = object()
@@ -142,32 +141,6 @@ class View_Peace_Treaty_Screen(MapOverlayScreen):
 
         self.draw_list_scrollbar(surface, panel.right - 12, panel.y + self.PAD,
                                  inner_h, width=8)
-
-
-def draw_projected_deal_map(surface, map_screen, transfers, parties=(), baseline=None):
-    """Paints the map as the deal would leave it, coloring only its signatories.
-
-    `baseline` is deal.baseline_owners -- the map the treaty starts from, which
-    for a peace is the pre-war border rather than the front line.
-
-    Falls back to the old per-province blobs when nobody says who the parties
-    are: a caller with a bare transfer list -- a mod, or the deprecated
-    draw_projected_peace_map forwarder -- still gets a picture.
-    """
-    if parties:
-        preview = refresh_map.build_deal_preview_map(map_screen, parties, transfers,
-                                                     baseline)
-        refresh_map.draw_deal_preview_map(surface, map_screen, preview)
-        return
-
-
-    for prov_id, new_owner in transfers.items():
-        prov = map_screen.world.id_to_province.get(int(prov_id))
-        if prov is None or prov.get("owner") == new_owner:
-            continue
-        color = map_screen.nation_colors.get(new_owner, (255, 255, 255))
-        overlay_renderer.draw_map_highlight(surface, map_screen, int(prov_id), color,
-                                            base_radius=10)
 
 
 def open_view_peace_treaty_menu(map_screen, proposer, *, params=_LOOK_UP_OFFER):

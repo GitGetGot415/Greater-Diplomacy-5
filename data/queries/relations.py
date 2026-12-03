@@ -400,23 +400,3 @@ def is_weaker_neighbor(ai_nation, target_nation, map_data, nation_data):
     target_total_power = max(1.0, target_alliance_str + target_econ_power)
     
     return target_total_power < (my_total_power * c.AI_WEAK_NEIGHBOR_STRENGTH_RATIO)
-
-
-def will_ai_accept_peace(target_nation, proposer_nation, peace_type, map_data, nation_data):
-    """DEPRECATED. Forwards to ai_opinion.accepts_peace, which is the real rule.
-
-    This function's own logic refused any demand for claims unconditionally, so
-    no AI war ever ended with territory changing hands -- and because the peace
-    screen called this while the engine called accepts_peace, the screen could
-    tell a player "the AI will REJECT this" and then watch the AI accept it. The
-    body is gone rather than fixed: two implementations of one judgement is what
-    caused the disagreement, and a second one would only drift again.
-
-    Kept, with its signature untouched, because a mod may be calling it -- see
-    the note in map_logic/ai/ai_world.py about mods shadowing this whole file.
-    """
-    from map_logic.ai import ai_opinion, ai_world
-
-    world = ai_world.AIWorld(map_data or {}, nation_data,
-                             {prov["id"]: prov for prov in (map_data or {}).values()})
-    return ai_opinion.accepts_peace(world, target_nation, proposer_nation, peace_type)
