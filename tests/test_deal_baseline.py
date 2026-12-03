@@ -72,6 +72,30 @@ class BaselineTests(unittest.TestCase):
         baseline = self.baseline(deal_mod.KIND_TRADE)
         self.assertEqual(baseline[self.theirs["id"]], "A")
 
+    def test_land_index_matches_live_values_for_each_side_and_expires_after_the_pass(self):
+        map_data, nation_data = self.game.world.map_data, self.game.world.nation_data
+        agreement = deal_mod.new(deal_mod.KIND_PEACE, ["A"], ["B"], [
+            deal_mod.tiles_clause("B", "A", [self.theirs["id"]]),
+        ])
+
+        def evaluation():
+            return (deal_mod.baseline_owners(agreement, map_data, nation_data),
+                    [(deal_mod.ledger(agreement, nation, map_data, nation_data),
+                      deal_mod.side_worth(agreement, nation, map_data, nation_data),
+                      deal_mod.occupied_fraction(agreement, nation, map_data, nation_data),
+                      deal_mod.occupied_fraction(agreement, nation, map_data, nation_data, prewar_only=True))
+                     for nation in ("A", "B")])
+
+        expected = evaluation()
+        occupation_before = deal_mod.occupied_fraction(agreement, "B", map_data, nation_data)
+        with deal_mod.index_deal_land(map_data, nation_data):
+            self.assertEqual(evaluation(), expected)
+            self.assertEqual(evaluation(), expected)
+
+        self.theirs["owner"] = "C"
+        self.assertEqual(self.baseline()[self.theirs["id"]], "C")
+        self.assertLess(deal_mod.occupied_fraction(agreement, "B", map_data, nation_data), occupation_before)
+
     def test_it_agrees_with_what_execution_actually_does(self):
         """The picture and the outcome come from one function, so they cannot
         drift apart the way they did when each had its own copy of the rule."""
