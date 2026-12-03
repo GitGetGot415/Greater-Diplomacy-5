@@ -1,5 +1,6 @@
 """Guarantees are unilateral, defensive, and short-lived when war begins."""
 
+from data import queries
 import unittest
 from collections import defaultdict
 from unittest.mock import patch
@@ -71,7 +72,7 @@ class GuaranteeTests(unittest.TestCase):
         data = {"A": nation(), "B": nation()}
         self.assertTrue(guarantees.grant("A", "B", data)[0])
 
-        data["B"]["faction"] = "Bloc"
+        queries.set_country_faction(data, 'B', 'Bloc')
         self.assertFalse(guarantees.is_eligible("A", "B", data)[0])
         guarantees.reconcile(data)
         self.assertEqual(guarantees.guaranteed_targets("A", data), [])

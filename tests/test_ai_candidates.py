@@ -7,6 +7,7 @@ legal: phase 4 hands this list to a language model to choose from, and the only
 reason that is safe is that a candidate which should not exist never gets made.
 """
 
+from data import queries
 import unittest
 
 
@@ -215,8 +216,8 @@ class LegalityTests(unittest.TestCase):
         for name, target, action in self.emitted(game):
             if action == "WAR_DECLARATION":
                 self.assertFalse(
-                    game.world.nation_data[name].get("faction")
-                    and game.world.nation_data[name]["faction"] == game.world.nation_data[target].get("faction"),
+                    queries.get_country_faction(name, game.world.nation_data)
+                    and queries.get_country_faction(name, game.world.nation_data) == queries.get_country_faction(target, game.world.nation_data),
                     f"{name} declared war on faction-mate {target}")
 
     def test_no_war_is_declared_under_a_truce(self):

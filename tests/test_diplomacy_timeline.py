@@ -122,7 +122,7 @@ class BilateralDeliveryTests(unittest.TestCase):
         # turn 2: A receives the acceptance and is in the faction
         game.run_turn()
         self.assertIn("Welcome, friend.", game.inbound("A", "B"))
-        self.assertEqual(game.world.nation_data["A"]["faction"], "Pact")
+        self.assertEqual(queries.get_country_faction('A', game.world.nation_data), "Pact")
         self.assertEqual(game.pending_action("A", "B"), "", "the answered request should be cleared")
 
     def test_faction_leader_can_accept_a_join_request(self):
@@ -142,7 +142,7 @@ class BilateralDeliveryTests(unittest.TestCase):
                          f"acceptance was refused: {game.feedback}")
 
         game.run_turn()
-        self.assertEqual(game.world.nation_data["B"]["faction"], "Pact")
+        self.assertEqual(queries.get_country_faction('B', game.world.nation_data), "Pact")
 
 
 class SimultaneousRequestTests(unittest.TestCase):
@@ -407,7 +407,7 @@ class SameOutcomeMergeTests(unittest.TestCase):
         game.propose("B", "A", "FACTION_INVITE", message="Come join us.")
         game.run_turn()
 
-        self.assertEqual(game.world.nation_data["A"]["faction"], "Pact")
+        self.assertEqual(queries.get_country_faction('A', game.world.nation_data), "Pact")
         self.assertEqual(game.pending_action("A", "B"), "")
         self.assertEqual(game.pending_action("B", "A"), "")
         notices = [[msg for msg in game.world.nation_data[country]["inbox"] if diplomacy_messages.is_system_notice(msg)]

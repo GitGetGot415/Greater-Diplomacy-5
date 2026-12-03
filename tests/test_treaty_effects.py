@@ -7,6 +7,7 @@ side accepted, and cover the three divergences that were fixed rather than
 preserved.
 """
 
+from data import queries
 import unittest
 
 from tests.stub_map_screen import StubMapScreen
@@ -116,18 +117,18 @@ class TreatyEffectTests(unittest.TestCase):
 
     def test_faction_invite_puts_the_accepter_in_the_proposers_faction(self):
         host = self.world()
-        host.world.nation_data["A"]["faction"] = "Pact"
-        host.world.nation_data["A"]["is_faction_leader"] = True
+        queries.set_country_faction(host.world.nation_data, 'A', 'Pact')
+        queries.set_faction_leadership(host.world.nation_data, 'A', True)
         self.apply(host, "FACTION_INVITE", "A", "B")
-        self.assertEqual(host.world.nation_data["B"]["faction"], "Pact")
+        self.assertEqual(queries.get_country_faction('B', host.world.nation_data), "Pact")
 
     def test_join_request_puts_the_proposer_in_the_accepters_faction(self):
         """The mirror image of the invite: roles swap, effect is the same."""
         host = self.world()
-        host.world.nation_data["B"]["faction"] = "Pact"
-        host.world.nation_data["B"]["is_faction_leader"] = True
+        queries.set_country_faction(host.world.nation_data, 'B', 'Pact')
+        queries.set_faction_leadership(host.world.nation_data, 'B', True)
         self.apply(host, "JOIN_FACTION_REQ", "A", "B")
-        self.assertEqual(host.world.nation_data["A"]["faction"], "Pact")
+        self.assertEqual(queries.get_country_faction('A', host.world.nation_data), "Pact")
 
     def test_ceasefire_ends_the_war_both_ways(self):
         host = self.world()
@@ -201,17 +202,17 @@ class TreatyEffectTests(unittest.TestCase):
 
     def test_invite_is_blocked_when_the_accepter_already_has_a_faction(self):
         host = self.world()
-        host.world.nation_data["A"]["faction"] = "Pact"
-        host.world.nation_data["B"]["faction"] = "Other"
+        queries.set_country_faction(host.world.nation_data, 'A', 'Pact')
+        queries.set_country_faction(host.world.nation_data, 'B', 'Other')
         outcome = self.apply(host, "FACTION_INVITE", "A", "B")
         self.assertTrue(outcome.blocked)
-        self.assertEqual(host.world.nation_data["B"]["faction"], "Other")
+        self.assertEqual(queries.get_country_faction('B', host.world.nation_data), "Other")
 
     def test_create_faction_is_blocked_when_either_side_is_taken(self):
         for taken in ("A", "B"):
             with self.subTest(taken=taken):
                 host = self.world()
-                host.world.nation_data[taken]["faction"] = "Other"
+                queries.set_country_faction(host.world.nation_data, taken, 'Other')
                 outcome = self.apply(host, "CREATE_FACTION")
                 self.assertTrue(outcome.blocked)
 

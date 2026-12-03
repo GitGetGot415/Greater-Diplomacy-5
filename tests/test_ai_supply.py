@@ -139,7 +139,7 @@ class AISupplyTests(SupplyFixture):
         division(front, "B")
         world = game(home, front, cut, source, sea, ally)
         for country in ("B", "C"):
-            world.world.nation_data[country]["faction"] = "Test Faction"
+            queries.set_country_faction(world.world.nation_data, country, 'Test Faction')
         snapshot = queries.SupplySnapshot(world)
         planner = ai_supply.SupplyPlanner(snapshot, snapshot, "A")
 
@@ -394,7 +394,7 @@ class AISupplyTests(SupplyFixture):
         relief = division(sea, kind="Supply Test Ship", attack=1000)
         world = game(front, strait, source, sea, distraction)
         for member in ("A", "C"):
-            world.world.nation_data[member]["faction"] = "Test Faction"
+            queries.set_country_faction(world.world.nation_data, member, 'Test Faction')
 
         ai_movement.process_ai_unit_orders(world, countries=["A"])
 
@@ -410,7 +410,7 @@ class AISupplyTests(SupplyFixture):
         next_unit = division(rear)
         world = game(front, source, blocked, rear)
         for member in ("A", "C"):
-            world.world.nation_data[member]["faction"] = "Test Faction"
+            queries.set_country_faction(world.world.nation_data, member, 'Test Faction')
         snapshot = queries.SupplySnapshot(world)
         planner = ai_supply.SupplyPlanner(snapshot, snapshot, "A")
 

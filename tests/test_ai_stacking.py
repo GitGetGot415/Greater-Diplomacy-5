@@ -18,6 +18,7 @@ number is read" is the actual property -- a suite that hardcoded 5 would pass
 just as well against a hardcoded 5 in the source.
 """
 
+from data import queries
 import unittest
 
 
@@ -285,7 +286,8 @@ class CapacityIsRoomNotGarrisonTests(unittest.TestCase):
         screen.add_nation("A", at_war_with=["B"])
         screen.add_nation("ALLY", at_war_with=["B"])
         screen.add_nation("B", at_war_with=["A", "ALLY"])
-        screen.world.nation_data["A"]["faction"] = screen.world.nation_data["ALLY"]["faction"] = "Fixture Coalition"
+        queries.set_country_faction(screen.world.nation_data, 'A', 'Fixture Coalition')
+        queries.set_country_faction(screen.world.nation_data, 'ALLY', 'Fixture Coalition')
 
         units = [unit("A", attack=10)]
         units += [unit("ALLY", attack=10) for _ in range(5)]

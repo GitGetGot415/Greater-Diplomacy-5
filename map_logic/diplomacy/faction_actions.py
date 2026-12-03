@@ -21,41 +21,22 @@ from map_logic.diplomacy.puppet_actions import (
 )
 
 
-def rename_faction(nation_data, leader, old_name, new_name):
-    """Rename a faction while retaining its identity, membership, and war bookkeeping.
-
-    World records own the data. Country fields remain compatibility projections.
-    Only the current leader can rename it. Existing faction names are rejected."""
+def can_rename_faction(nation_data, leader, old_name, new_name):
+    """Check the proposed name and the current leader without changing the faction."""
     if not isinstance(old_name, str) or not isinstance(new_name, str):
         return False
-
     new_name = new_name.strip()
-    if (not old_name or not new_name or len(new_name) > c.FACTION_NAME_MAX_LENGTH or old_name == new_name
-            or queries.get_country_faction(leader, nation_data) != old_name
-            or not queries.is_faction_leader(leader, nation_data)):
+    return (bool(old_name and new_name) and len(new_name) <= c.FACTION_NAME_MAX_LENGTH
+            and old_name != new_name and queries.get_country_faction(leader, nation_data) == old_name
+            and queries.is_faction_leader(leader, nation_data)
+            and not queries.get_faction_members(new_name, nation_data))
+
+
+def rename_faction(nation_data, leader, old_name, new_name):
+    """Rename a faction while retaining its identity, membership, and borders."""
+    if not can_rename_faction(nation_data, leader, old_name, new_name):
         return False
-
-    # A rename must not be allowed to turn into an unannounced merger.  This
-    # also protects the separate pre-war snapshots belonging to both blocs.
-    if queries.get_faction_members(new_name, nation_data):
-        return False
-
-    members = queries.get_faction_members(old_name, nation_data)
-    if not members:
-        return False
-
-    record = faction_records.find(nation_data, old_name)
-    if record is not None:
-        record["name"] = new_name
-        faction_records.project(nation_data)
-    else:
-        for member in members:
-            queries.set_country_faction(nation_data, member, new_name)
-        borders = faction_records.pre_war_map(nation_data, old_name)
-        if borders is not None:
-            faction_records.set_pre_war_map(nation_data, old_name, None)
-            faction_records.set_pre_war_map(nation_data, new_name, borders)
-
+    faction_records.rename(nation_data, queries.get_country_faction_id(nation_data, leader), new_name.strip())
     return True
 
 

@@ -36,8 +36,7 @@ def game():
             "name": name, "adjective": name, "leader_name": "", "leader_title": "",
             "color": [1, 2, 3], "flag_data": "DEFAULT", "portrait_data": "DEFAULT",
             "materials": 100, "manpower": 100, "fuel": 100,
-            "research": {"fixture_track": 1}, "at_war_with": [], "puppets": [],
-            "faction": "", "is_faction_leader": False}
+            "research": {"fixture_track": 1}, "at_war_with": [], "puppets": []}
     defaults = {
         "unit_library": {"Fixture": {"health": 20, "attack": 2, "defense": 1, "speed": 1,
             "cost_materials": 40, "cost_manpower": 10, "cost_fuel": 4, "production_time": 2,
@@ -180,7 +179,7 @@ class FactionOwnerTests(unittest.TestCase):
         restored = BackendState()
         apply_authoritative_snapshot(restored, snapshot)
         self.assertEqual(restored.world.factions, context.world.factions)
-        self.assertEqual(restored.world.nation_data["A"]["faction"], "Renamed Pact")
+        self.assertEqual(queries.get_country_faction('A', restored.world.nation_data), "Renamed Pact")
         self.assertEqual(random.getstate(), before_random)
 
     def test_legacy_conversion_is_reproducible_and_keeps_country_border_history_separate(self):
@@ -189,7 +188,8 @@ class FactionOwnerTests(unittest.TestCase):
                    "WAR_PRE_MAPS": {"A": {"2": "A"}}}
         self.assertEqual(faction_records.canonical_records(nations), faction_records.canonical_records(copy.deepcopy(nations)))
         context = BackendState(WorldState(nation_data=nations))
-        faction_records.restore(context)
+        self.assertIn("faction", nations["A"])
+        self.assertNotIn("faction", context.world.nation_data["A"])
         self.assertNotIn("FACTION_WAR_MAPS", context.world.nation_data)
         identity = queries.get_country_faction_id(context, "A")
         self.assertEqual(context.world.factions[identity]["pre_war_borders"], {"1": "A"})
@@ -198,10 +198,30 @@ class FactionOwnerTests(unittest.TestCase):
         self.assertEqual(context.world.factions, {})
         self.assertEqual(context.world.nation_data["WAR_PRE_MAPS"], {"A": {"2": "A"}})
 
-    def test_reading_legacy_factions_can_initialize_during_country_iteration(self):
+    def test_construction_converts_legacy_factions_before_country_iteration(self):
         world = WorldState(nation_data={"A": {"faction": "Pact"}, "FACTION_WAR_MAPS": {"Pact": {"1": "A"}}})
         self.assertEqual(queries.get_politically_active_nations({}, world.nation_data), {"A"})
         self.assertEqual(faction_records.pre_war_map(world.nation_data, "Pact"), {"1": "A"})
+
+    def test_explicit_empty_factions_take_precedence_over_old_fields(self):
+        context = BackendState()
+        snapshot = {"nation_data": {"A": {"faction": "Stale", "is_faction_leader": True}}, "factions": {}}
+        apply_authoritative_snapshot(context, snapshot)
+        self.assertEqual(context.world.factions, {})
+        self.assertIsNone(queries.get_country_faction_id(context, "A"))
+        self.assertNotIn("faction", context.world.nation_data["A"])
+
+    def test_fog_projection_uses_the_world_faction_index(self):
+        context = game()
+        world = context.world
+        world.scenario_settings["fog_of_war"] = True
+        world.map_data[1]["units"] = []
+        world.map_data[2]["owner"] = "B"
+        for country in ("A", "B"):
+            queries.set_country_faction(world.nation_data, country, "Pact")
+        self.assertEqual(queries.viewer_visible_provinces(world, "A"), {1, 2})
+        queries.set_country_faction(world.nation_data, "B", "")
+        self.assertEqual(queries.viewer_visible_provinces(world, "A"), {1})
 
     def test_projection_filters_unknown_private_faction_data(self):
         context = game()

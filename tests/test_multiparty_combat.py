@@ -528,7 +528,8 @@ class PredictionBubbleTests(unittest.TestCase):
 
     def test_neutral_ally_does_not_become_the_predicted_winner(self):
         screen, province = self.winner_fixture()
-        screen.world.nation_data["A"]["faction"] = screen.world.nation_data["NEUTRAL"]["faction"] = "Fixture Coalition"
+        queries.set_country_faction(screen.world.nation_data, 'A', 'Fixture Coalition')
+        queries.set_country_faction(screen.world.nation_data, 'NEUTRAL', 'Fixture Coalition')
 
         outcome = overlay_renderer.estimated_combat_outcome(
             [province["units"]], screen.world.nation_data, province=province)
@@ -648,8 +649,8 @@ class PredictionBubbleTests(unittest.TestCase):
         screen.add_nation("A", at_war_with=["C"])
         screen.add_nation("B", at_war_with=["C"])
         screen.add_nation("C", at_war_with=["A", "B"])
-        screen.world.nation_data["A"]["faction"] = "PACT"
-        screen.world.nation_data["B"]["faction"] = "PACT"
+        queries.set_country_faction(screen.world.nation_data, 'A', 'PACT')
+        queries.set_country_faction(screen.world.nation_data, 'B', 'PACT')
 
         ally_attacker = unit("B", path=["target"])
         defender = unit("C", path=[])

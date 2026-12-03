@@ -136,8 +136,6 @@ def process_queues(context):
                             "puppets": [],
                             "master": "",
                             "puppet_type": "",
-                            "faction": "",
-                            "is_faction_leader": False,
                             "manpower": 0,
                             "materials": 0,
                             "fuel": 0

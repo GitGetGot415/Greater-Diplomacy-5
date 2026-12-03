@@ -92,7 +92,7 @@ class BlocTests(unittest.TestCase):
         self.game.world.nation_data[neutral] = dict(self.game.world.nation_data["S"], name=neutral,
                                               at_war_with=[], truces={})
         self.game.add_province(neutral)
-        self.game.world.nation_data[neutral]["faction"] = "Entente"
+        queries.set_country_faction(self.game.world.nation_data, neutral, 'Entente')
 
         mine, _ = peace_scope.war_sides("A", "G", self.game.world.nation_data)
         self.assertNotIn(neutral, mine)

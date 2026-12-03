@@ -844,7 +844,8 @@ class CombatDamageTests(unittest.TestCase):
         screen.add_nation("A", at_war_with=["C"])
         screen.add_nation("B", at_war_with=["C"])
         screen.add_nation("C", at_war_with=["A", "B"])
-        screen.world.nation_data["A"]["faction"] = screen.world.nation_data["B"]["faction"] = "Fixture Coalition"
+        queries.set_country_faction(screen.world.nation_data, 'A', 'Fixture Coalition')
+        queries.set_country_faction(screen.world.nation_data, 'B', 'Fixture Coalition')
         politics.set_axis_value(screen.world.nation_data, "A", politics.QUALITY, c.POLITICS_MAX)
 
         prov = screen.add_province("p1", "C", units=[unit("A"), unit("B"), unit("C")])
@@ -1166,8 +1167,8 @@ class FactionResearchTests(unittest.TestCase):
                       "political_value": c.POLITICS_START},
             }
             if with_partner:
-                screen.world.nation_data["B"] = {
-                    "faction": "Pact", "research": {"infantry_type": 1}}
+                screen.world.nation_data['B'] = {'research': {'infantry_type': 1}}
+                queries.set_country_faction(screen.world.nation_data, 'B', 'Pact')
 
             class Time:
                 year, month_index, day, total_turns = 1910, 0, 1, 1

@@ -3,6 +3,7 @@
 from unittest import mock
 
 import data.constants as c
+from data import queries
 from tests.stub_map_screen import MapDouble, fill_state_defaults
 from data.session_state import LOCAL_PLAY
 
@@ -45,12 +46,9 @@ class StubBattleMap(MapDouble):
         fill_state_defaults(self)
 
     def add_nation(self, name, at_war_with=(), faction=""):
-        self.world.nation_data[name] = {
-            "name": name,
-            "at_war_with": list(at_war_with),
-            "claims": [],
-            "faction": faction,
-        }
+        self.world.nation_data[name] = {"name": name, "at_war_with": list(at_war_with), "claims": []}
+        if faction:
+            queries.set_country_faction(self.world.nation_data, name, faction)
         return self.world.nation_data[name]
 
     def add_province(self, pid, owner, units=(), terrain=None, cores=None, neighbors=(),

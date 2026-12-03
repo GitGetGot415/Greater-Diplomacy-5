@@ -653,8 +653,10 @@ class AirResolutionTests(unittest.TestCase):
             self.assertEqual(restored["attack"], before[self.base["map_color"]]["units"][0]["attack"])
 
     def test_allied_aircraft_from_separate_bases_share_efficiency_and_neutrals_do_not(self):
-        self.game.world.nation_data["A"].update(at_war_with=["B"], faction="Fixture Coalition")
-        self.game.world.nation_data["C"].update(at_war_with=["B"], faction="Fixture Coalition")
+        self.game.world.nation_data['A'].update(at_war_with=['B'])
+        queries.set_country_faction(self.game.world.nation_data, 'A', 'Fixture Coalition')
+        self.game.world.nation_data['C'].update(at_war_with=['B'])
+        queries.set_country_faction(self.game.world.nation_data, 'C', 'Fixture Coalition')
         self.game.world.nation_data["B"]["at_war_with"] = ["A", "C"]
         self.game.world.nation_data["D"] = {"at_war_with": []}
         ally_base = tile(self.game, 4, 70, owner="C")

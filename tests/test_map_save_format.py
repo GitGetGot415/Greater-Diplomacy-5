@@ -29,8 +29,11 @@ class MapSaveFormatTests(unittest.TestCase):
         home.update(units=[], unit_queue=[])
         other = dict(home, id=8, json_key="(8, 0, 0)", map_color=[8, 0, 0], owner="Borland", cores=["Borland"])
         world.map_data[(8, 0, 0)] = other
-        data["Avaria"].update(faction="Pact", is_faction_leader=True, is_playable=True)
-        data["Borland"] = {"name": "Borland", "faction": "Pact", "is_playable": True}
+        data["Avaria"]["is_playable"] = True
+        data["Borland"] = {"name": "Borland", "is_playable": True}
+        for country in ("Avaria", "Borland"):
+            queries.set_country_faction(data, country, "Pact")
+        queries.set_faction_leadership(data, "Avaria", True)
         world.time_manager.get_date_string = lambda: "Fixture date"
         before = world.time_manager.total_turns
         snapshot_history(context)

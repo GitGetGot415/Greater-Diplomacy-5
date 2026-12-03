@@ -3,8 +3,6 @@
 import contextlib
 import data.constants as c
 import threading
-from data.state_access import world_for
-from map_logic.diplomacy.faction_records import records_for, set_leadership, set_membership
 from map_logic.diplomacy import faction_records
 from data.queries.diplomacy import get_enemies
 
@@ -37,7 +35,6 @@ def diplomacy_snapshot(freeze_access=True):
 
     _DIPLO_LOCAL.store = {
         "friendly": {},
-        "faction_members": {},
         "entry": {} if freeze_access else None,
     }
     try:
@@ -58,8 +55,6 @@ def get_imperial_family(nation, nation_data):
 
 def get_country_faction(nation, nation_data):
     """Return the faction's display name for a country, or an empty string."""
-    if records_for(nation_data) is None:
-        return nation_data.get(nation, {}).get("faction", "")
     record = faction_records.country_record(nation_data, nation)
     return record["name"] if record else ""
 
@@ -98,45 +93,18 @@ def get_all_friendly_nations(nation, nation_data):
 
 def are_in_same_faction(nation_a, nation_b, nation_data):
     """Return whether both countries belong to the same faction."""
-    if records_for(nation_data) is not None:
-        index = world_for(nation_data).faction_membership
-        return nation_a in index and index[nation_a] == index.get(nation_b)
-    fac_a = nation_data.get(nation_a, {}).get("faction", "")
-    fac_b = nation_data.get(nation_b, {}).get("faction", "")
-    return fac_a != "" and fac_a == fac_b
+    faction = faction_records.country_identity(nation_data, nation_a)
+    return faction is not None and faction == faction_records.country_identity(nation_data, nation_b)
 
 
 def get_faction_names(nation_data):
-    records = records_for(nation_data)
-    if records is not None:
-        return sorted(record["name"] for record in records.values())
-    return sorted({record["faction"] for record in nation_data.values()
-                   if isinstance(record, dict) and record.get("faction")})
+    return sorted(record["name"] for record in faction_records.records_for(nation_data).values())
 
 
 def get_faction_members(faction_name, nation_data):
     """Returns a list of all nations currently in the specified faction."""
-    if not faction_name: return []
-    if faction_records.records_for(nation_data) is not None:
-        record = faction_records.find(nation_data, faction_name)
-        return list(record["members"]) if record else []
-
-    store = getattr(_DIPLO_LOCAL, "store", None)
-    if store is None:
-        return [n for n, d in list(nation_data.items()) if d.get("faction") == faction_name]
-
-    # Under a snapshot, one pass over nation_data answers every faction instead
-    # of one pass per question. Still hands back a fresh list each time, since
-    # callers do stash and mutate what they get back.
-    index = store["faction_members"].get(id(nation_data))
-    if index is None:
-        index = {}
-        for n, d in list(nation_data.items()):
-            fac = d.get("faction") if isinstance(d, dict) else None
-            if fac:
-                index.setdefault(fac, []).append(n)
-        store["faction_members"][id(nation_data)] = index
-    return list(index.get(faction_name, ()))
+    record = faction_records.find(nation_data, faction_name) if faction_name else None
+    return list(record["members"]) if record else []
 
 
 def get_faction_research_bonus(nation, tech_key, target_level, nation_data):
@@ -170,38 +138,26 @@ def get_faction_research_bonus(nation, tech_key, target_level, nation_data):
 
 def get_faction_leader(faction_name, nation_data):
     """Returns the leader of the specified faction."""
-    if not faction_name: return None
-    if faction_records.records_for(nation_data) is not None:
-        record = faction_records.find(nation_data, faction_name)
-        return record["leader"] if record else None
-    for n, d in list(nation_data.items()):
-        if d.get("faction") == faction_name and d.get("is_faction_leader", False):
-            return n
-    return None
+    record = faction_records.find(nation_data, faction_name) if faction_name else None
+    return record["leader"] if record else None
 
 
 def set_country_faction(nation_data, country, faction):
-    set_membership(nation_data, country, faction)
+    faction_records.set_membership(nation_data, country, faction)
 
 
 def get_country_faction_id(context, country):
-    if records_for(context) is None:
-        name = get_country_faction(country, context)
-        return faction_records.legacy_identity(name) if name else None
-    return world_for(context).faction_membership.get(country)
+    return faction_records.country_identity(context, country)
 
 
 def set_faction_leadership(nation_data, country, is_leader):
-    set_leadership(nation_data, country, is_leader)
+    faction_records.set_leadership(nation_data, country, is_leader)
 
 
 def is_faction_leader(nation, nation_data):
     """Returns True if the nation is currently a faction leader."""
-    records = records_for(nation_data)
-    if records is not None:
-        record = faction_records.country_record(nation_data, nation)
-        return record is not None and record["leader"] == nation
-    return nation_data.get(nation, {}).get("is_faction_leader", False)
+    record = faction_records.country_record(nation_data, nation)
+    return record is not None and record["leader"] == nation
 
 
 def can_invite_to_faction(nation, nation_data):

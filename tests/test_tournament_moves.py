@@ -835,9 +835,9 @@ class TournamentMoveTests(unittest.TestCase):
             summary = self.import_moves(host, paths)
 
         self.assertEqual(summary["loaded"], 2, summary["rejections"])
-        self.assertEqual(host.world.nation_data["Leader"]["faction"], "New Pact")
-        self.assertEqual(host.world.nation_data["Member"]["faction"], "New Pact")
-        self.assertTrue(host.world.nation_data["Leader"]["is_faction_leader"])
+        self.assertEqual(queries.get_country_faction('Leader', host.world.nation_data), "New Pact")
+        self.assertEqual(queries.get_country_faction('Member', host.world.nation_data), "New Pact")
+        self.assertTrue(queries.is_faction_leader('Leader', host.world.nation_data))
         self.assertIn("New Pact", faction_records.pre_war_maps(host.world.nation_data))
         self.assertNotIn("Old Pact", faction_records.pre_war_maps(host.world.nation_data))
 
@@ -860,10 +860,11 @@ class TournamentMoveTests(unittest.TestCase):
                                      human_players=["Leader", "Member", "Outsider"])
                 for nation, data in host.world.nation_data.items():
                     game.world.nation_data.setdefault(nation, {}).update(data)
+                faction_records.restore(game, host.world.factions)
                 diplomacy_processor._process_pass1_immediate_actions(game)
                 self.assertEqual(bool(game.inbound("Outsider", country_id)), country_id == "Leader")
                 if country_id == "Member":
-                    self.assertFalse(game.world.nation_data[country_id]["is_faction_leader"])
+                    self.assertFalse(queries.is_faction_leader(country_id, game.world.nation_data))
                     self.assertEqual(game.pending_action(country_id, "Outsider"), "")
 
     def test_host_rejects_a_move_to_rejoin_a_faction_after_a_kick(self):
@@ -961,8 +962,8 @@ class TournamentMoveTests(unittest.TestCase):
         self.assertEqual(data["tournament_turn"], 4)
         self.assertEqual(data["game_version"], c.GAME_VERSION)
         self.assertEqual(summary["loaded"], 1, summary["rejections"])
-        self.assertEqual(authority.world.nation_data["Leader"]["faction"], "New Pact")
-        self.assertEqual(authority.world.nation_data["Member"]["faction"], "New Pact")
+        self.assertEqual(queries.get_country_faction('Leader', authority.world.nation_data), "New Pact")
+        self.assertEqual(queries.get_country_faction('Member', authority.world.nation_data), "New Pact")
         self.assertEqual(authority.world.nation_data["Subject"]["name"], "New Subject")
         self.assertEqual(authority.world.nation_data["Subject"]["color"], [1, 2, 3])
         self.assertEqual(host.session.conversation_colors, {"Leader": [12, 34, 56]})

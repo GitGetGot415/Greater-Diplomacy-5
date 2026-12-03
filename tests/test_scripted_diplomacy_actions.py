@@ -409,8 +409,8 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         process_scripted_events(self.game)
         self.game.run_turn()
 
-        self.assertEqual(self.game.world.nation_data["A"]["faction"], "Axis")
-        self.assertEqual(self.game.world.nation_data["B"]["faction"], "")
+        self.assertEqual(queries.get_country_faction('A', self.game.world.nation_data), "Axis")
+        self.assertEqual(queries.get_country_faction('B', self.game.world.nation_data), "")
         self.assertIn("B", self.game.world.nation_data["A"]["at_war_with"])
         self.assertIn("A", self.game.world.nation_data["B"]["at_war_with"])
 

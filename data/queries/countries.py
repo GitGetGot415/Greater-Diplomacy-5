@@ -168,7 +168,7 @@ def viewer_visible_provinces(world, viewer, tactical_unit=None):
         return None
     if viewer not in world.nation_data or viewer in c.UNPLAYABLE_NATIONS:
         return set()
-    view = viewer_context(viewer, world.map_data, world.nation_data, world.id_to_province, tactical_unit)
+    view = viewer_context(viewer, world, tactical_unit)
     return queries.get_visible_provinces(view)[0]
 
 

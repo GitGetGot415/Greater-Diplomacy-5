@@ -77,7 +77,7 @@ class PuppetReleaseRuleTests(unittest.TestCase):
                 independent = release_type == c.PUPPET_RELEASE_INDEPENDENT
                 self.assertEqual(data["master"], "" if independent else "Master")
                 self.assertEqual(data["puppet_type"], "" if independent else release_type)
-                self.assertEqual(data["faction"], "" if independent else "Pact")
+                self.assertEqual(queries.get_country_faction(created, self.map.world.nation_data), "" if independent else "Pact")
                 self.assertEqual(data["at_war_with"], [] if independent else ["Enemy"])
                 self.assertEqual(created in self.map.world.nation_data["Master"]["puppets"], not independent)
                 self.assertEqual(created, "Core")
@@ -205,7 +205,7 @@ class PuppetReleaseRuleTests(unittest.TestCase):
                 self.map = release_map("Other")
                 self.map.world.time_manager = StubTimeManager()
                 nations = self.map.world.nation_data
-                nations["Master"]["faction"] = ""
+                queries.set_country_faction(nations, 'Master', '')
                 nations["Master"]["release_puppet_queue"] = self.canonical([{"core_nation": "Core"}])
                 diplomacy_processor._process_claim_queues(self.map)
                 first = self.map.world.map_data["1"]
@@ -309,7 +309,7 @@ class PuppetReleaseRuleTests(unittest.TestCase):
 
     def test_restored_integrated_country_keeps_its_cores_and_mail_when_annexed(self):
         world = self.map.world
-        world.nation_data["Master"]["faction"] = ""
+        queries.set_country_faction(world.nation_data, 'Master', '')
         original = world.nation_data["Core"]
         original["inbox"] = [{"sender": "Other", "content": "Old letter"}]
         self.assertEqual(self.release(), "Core")
@@ -349,9 +349,10 @@ class PuppetReleaseRuleTests(unittest.TestCase):
 
     def test_return_to_a_government_in_exile_keeps_its_existing_diplomacy(self):
         world = self.map.world
-        world.nation_data["Core"].update(faction="Exiles", is_faction_leader=True, research={"existing": 1},
-                                        pending_diplomacy={"Other": {"action": "TRADE"}})
-        world.nation_data["Other"]["faction"] = "Exiles"
+        world.nation_data['Core'].update(research={'existing': 1}, pending_diplomacy={'Other': {'action': 'TRADE'}})
+        queries.set_country_faction(world.nation_data, 'Core', 'Exiles')
+        queries.set_faction_leadership(world.nation_data, 'Core', True)
+        queries.set_country_faction(world.nation_data, 'Other', 'Exiles')
         self.assertTrue(queries.is_government_in_exile("Core", world.map_data, world.nation_data))
         entry = self.canonical([{"core_nation": "Core", "release_type": c.PUPPET_RELEASE_INDEPENDENT}])[0]
         self.assertEqual(entry["destination"], {"action": puppet_actions.RELEASE_RETURN_LAND, "country": "Core"})

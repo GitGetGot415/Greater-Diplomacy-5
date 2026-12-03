@@ -149,7 +149,7 @@ class RatificationTests(unittest.TestCase):
 
         self.assertEqual(self.game.owner_of(self.at_stake["id"]), "G")
         self.assertFalse(at_war(self.game, "S", "G"))
-        self.assertEqual(self.game.world.nation_data["S"]["faction"], "Entente")
+        self.assertEqual(queries.get_country_faction('S', self.game.world.nation_data), "Entente")
 
     def test_pending_ratification_blocks_a_second_treaty_for_the_same_war(self):
         self.reach_acceptance()
@@ -203,7 +203,7 @@ class RatificationTests(unittest.TestCase):
         self.game.run_turn()
 
         self.assertEqual(self.game.owner_of(self.at_stake["id"]), "S", "kept its land")
-        self.assertEqual(self.game.world.nation_data["S"]["faction"], "", "lost its faction")
+        self.assertEqual(queries.get_country_faction('S', self.game.world.nation_data), "", "lost its faction")
         self.assertTrue(at_war(self.game, "S", "G"), "fights on alone")
 
     def test_the_rest_of_the_treaty_survives_a_refusal(self):
@@ -281,7 +281,7 @@ class AcceptingBlocRatificationTests(unittest.TestCase):
         self.game.run_turn()
 
         self.assertEqual(self.game.owner_of(self.at_stake["id"]), "T", "kept its land")
-        self.assertEqual(self.game.world.nation_data["T"]["faction"], "", "lost its faction")
+        self.assertEqual(queries.get_country_faction('T', self.game.world.nation_data), "", "lost its faction")
         self.assertTrue(at_war(self.game, "T", "A"), "fights on alone")
 
     def test_a_puppet_is_not_asked_and_does_not_walk_out(self):
@@ -341,7 +341,7 @@ class RatificationRouteTests(unittest.TestCase):
         player_diplomacy_actions.handle_ratify_treaty(self.game, False)
         self.game.run_turn()
 
-        self.assertEqual(self.game.world.nation_data["S"]["faction"], "")
+        self.assertEqual(queries.get_country_faction('S', self.game.world.nation_data), "")
         self.assertFalse(ratification.pending_for(self.game.world.nation_data, "S"))
 
     def test_a_nation_with_nothing_pending_is_not_asked_to_answer(self):
@@ -366,7 +366,7 @@ class MemberSeparatePeaceTests(unittest.TestCase):
         self.game.answer("G", "S", diplomacy_messages.RESPONSE_ACCEPT, "PEACE_TREATY")
         self.game.run_turn()
 
-        self.assertEqual(self.game.world.nation_data["S"]["faction"], "")
+        self.assertEqual(queries.get_country_faction('S', self.game.world.nation_data), "")
         self.assertFalse(at_war(self.game, "S", "G"))
         self.assertFalse(at_war(self.game, "S", "T"))
 
@@ -418,7 +418,7 @@ class MemberSeparatePeaceTests(unittest.TestCase):
         treaty_effects.expire_obsolete_peace(data)
         self.assertFalse(diplomacy_messages.get_pending(data, "S", "G"))
         self.assertEqual(data["S"]["materials"], before + 10)
-        self.assertEqual(data["S"]["faction"], "Entente")
+        self.assertEqual(queries.get_country_faction('S', data), "Entente")
 
     def test_its_faction_fights_the_enemy_leader_on(self):
         mine, theirs = peace_scope.deal_sides("S", "G", self.game.world.nation_data)
@@ -440,7 +440,7 @@ class MemberSeparatePeaceTests(unittest.TestCase):
         data = self.game.world.nation_data
         offer = diplomacy_messages.get_pending(data, "S", "G")
         self.assertIn({"type": deal.FACTION_EXIT, "nation": "S"}, offer["parameters"]["clauses"])
-        self.assertEqual(data["S"]["faction"], "Entente")
+        self.assertEqual(queries.get_country_faction('S', data), "Entente")
 
 
 class LeaderToMemberPeaceTests(unittest.TestCase):
@@ -464,7 +464,7 @@ class LeaderToMemberPeaceTests(unittest.TestCase):
                              f"{ours} should be at peace with the named member")
             self.assertTrue(at_war(self.game, ours, "G"),
                             f"{ours} should still be fighting the enemy leader")
-        self.assertEqual(self.game.world.nation_data["T"]["faction"], "")
+        self.assertEqual(queries.get_country_faction('T', self.game.world.nation_data), "")
 
     def test_map_peace_button_routes_to_terms_when_only_an_ally_fights(self):
         self.game.world.nation_data["A"]["at_war_with"].remove("T")
@@ -491,7 +491,7 @@ class LeaderToMemberPeaceTests(unittest.TestCase):
         self.assertFalse(at_war(self.game, "T", "A"))
         self.assertFalse(at_war(self.game, "T", "S"))
         self.assertTrue(at_war(self.game, "G", "A"))
-        self.assertEqual(self.game.world.nation_data["T"]["faction"], "")
+        self.assertEqual(queries.get_country_faction('T', self.game.world.nation_data), "")
 
 
 class AlliesAreNotTrucedTests(unittest.TestCase):
@@ -512,7 +512,7 @@ class AlliesAreNotTrucedTests(unittest.TestCase):
         from map_logic.diplomacy.faction_actions import finalize_faction_join
         finalize_faction_join(game.world.map_data, game.world.nation_data, "A", "S")
 
-        self.assertEqual(game.world.nation_data["S"]["faction"], "Entente")
+        self.assertEqual(queries.get_country_faction('S', game.world.nation_data), "Entente")
         self.assertFalse(at_war(game, "S", "A"))
         self.assertNotIn("A", game.world.nation_data["S"].get("truces", {}))
         self.assertNotIn("S", game.world.nation_data["A"].get("truces", {}))

@@ -1,5 +1,6 @@
 """Tests for bilateral-action response predictions in the map diplomacy menu."""
 
+from data import queries
 import unittest
 from unittest.mock import patch
 
@@ -105,7 +106,7 @@ class BilateralResponseIndicatorTests(unittest.TestCase):
                          ("YES", ai_prompts.AI_FALLBACK_RESPONSES["SCRIPTED_RESPONSE_REASON"]))
 
     def test_member_invitation_shows_no_for_ai_and_human_targets(self):
-        self.screen.world.nation_data["Sender"]["faction"] = "Pact"
+        queries.set_country_faction(self.screen.world.nation_data, 'Sender', 'Pact')
         for nation_name in ("Sender", "Target"):
             self.screen.world.nation_data[nation_name]["at_war_with"] = ["Enemy"]
         for human_target in (False, True):
@@ -117,7 +118,7 @@ class BilateralResponseIndicatorTests(unittest.TestCase):
                     self.screen, "Target", "FACTION_INVITE"), ("NO", result.reason))
 
     def test_join_request_to_a_member_shows_no_for_ai_and_human_targets(self):
-        self.screen.world.nation_data["Target"]["faction"] = "Pact"
+        queries.set_country_faction(self.screen.world.nation_data, 'Target', 'Pact')
         for human_target in (False, True):
             with self.subTest(human_target=human_target):
                 self.screen.session.active_players = ["Sender", "Target"] if human_target else ["Sender"]
@@ -125,7 +126,8 @@ class BilateralResponseIndicatorTests(unittest.TestCase):
                     self.screen, "Target", "JOIN_FACTION_REQ"), "NO")
 
     def test_legal_leader_invitation_keeps_the_ai_acceptance_prediction(self):
-        self.screen.world.nation_data["Sender"].update(faction="Pact", is_faction_leader=True)
+        queries.set_country_faction(self.screen.world.nation_data, 'Sender', 'Pact')
+        queries.set_faction_leadership(self.screen.world.nation_data, 'Sender', True)
         for nation_name in ("Sender", "Target"):
             self.screen.world.nation_data[nation_name]["at_war_with"] = ["Enemy"]
         self.assertEqual(bilateral_response_indicator(
@@ -136,9 +138,9 @@ class BilateralResponseIndicatorTests(unittest.TestCase):
 
     def test_legal_join_request_keeps_the_ai_acceptance_prediction(self):
         from map_logic.ai import ai_tuning
-        self.screen.world.nation_data["Target"].update(
-            faction="Pact", is_faction_leader=True,
-            temp_modifiers={"Sender": {"general": ai_tuning.AI_RELATION_FACTION_THRESHOLD}})
+        self.screen.world.nation_data['Target'].update(temp_modifiers={'Sender': {'general': ai_tuning.AI_RELATION_FACTION_THRESHOLD}})
+        queries.set_country_faction(self.screen.world.nation_data, 'Target', 'Pact')
+        queries.set_faction_leadership(self.screen.world.nation_data, 'Target', True)
         self.assertEqual(bilateral_response_indicator(
             self.screen, "Target", "JOIN_FACTION_REQ"), "YES")
 

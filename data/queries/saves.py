@@ -282,10 +282,8 @@ def saved_tactical_player_unit_id(context):
 
 
 def normalize_saved_diplomacy(context):
-    """Canonicalize faction and message identities before exporting live choices."""
+    """Canonicalize message identities before exporting live choices."""
     world_state = world_for(context)
-    if hasattr(world_state, "factions"):
-        faction_records.records_for(world_state)
     diplomacy_lifecycle.normalize_diplomatic_records(world_state.nation_data)
 
 
@@ -294,8 +292,7 @@ def build_saved_world_fields(context, *, include_provinces=True):
     world = world_for(context)
     fields = {
         "nation_data": faction_records.saved_country_projection(world.nation_data),
-        "factions": copy.deepcopy(world.factions) if hasattr(world, "factions")
-                    else faction_records.canonical_records(world.nation_data),
+        "factions": copy.deepcopy(world.factions),
         "script_variables": world.script_variables,
         "tactical_player_unit_id": saved_tactical_player_unit_id(context),
     }

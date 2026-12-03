@@ -208,8 +208,7 @@ def _clear_loaded_world(context):
     replace_mapping(world_state, "map_data", {})
     replace_mapping(world_state, "id_to_province", {})
     replace_mapping(world_state, "nation_data", {})
-    world_state.factions = {}
-    world_state.factions_initialized = False
+    faction_records.restore(world_state, {})
     context.country_economy_summaries = {}
     replace_mapping(world_state, "history", {})
     replace_mapping(world_state, "raw_json_data", {})
@@ -254,6 +253,7 @@ def _load_procedural_world(context, load_presentation):
 
     # Load the base nation templates so they are ready for the randomizer
     replace_mapping(world_state, "nation_data", copy.deepcopy(country_io.load_all_country_data()))
+    faction_records.restore(world_state)
     _load_default_images(context, scrub_images=load_presentation)
     context.nation_colors = country_io.nation_colors_from(world_state.nation_data)
     _apply_map_defaults(context, None)
@@ -378,15 +378,10 @@ def _load_nation_records(context, save_meta, disabled_tech_keys):
 
     # queries.get_relation_score derives current opinions from the world state,
     # including the countries' political and economic positions.
-    if queries.get_scenario_flag("disable_factions", c.DEFAULT_DISABLE_FACTIONS, world_state.scenario_settings):
-        for c_name, c_data in world_state.nation_data.items():
-            c_data["faction"] = ""
-
     if queries.get_scenario_flag("battle_royale", c.DEFAULT_BATTLE_ROYALE, world_state.scenario_settings):
         playable_nations = [n for n in world_state.nation_data.keys() if queries.is_playable(n, world_state.nation_data)]
         for c_name in playable_nations:
             c_data = world_state.nation_data[c_name]
-            c_data["faction"] = ""
             if "master" in c_data:
                 c_data["master"] = ""
             c_data["puppets"] = []
@@ -530,16 +525,19 @@ def _repair_factions(context, save_meta):
     # --- REPAIR FACTION ROSTERS ---
     # Runs before the pre-war maps below, which are built off the rosters.
     diplomacy_lifecycle.normalize_diplomacy_channels(world_state.nation_data)
+    factions_disabled = (
+        queries.get_scenario_flag("disable_factions", c.DEFAULT_DISABLE_FACTIONS, world_state.scenario_settings)
+        or queries.get_scenario_flag("battle_royale", c.DEFAULT_BATTLE_ROYALE, world_state.scenario_settings))
     if save_meta and "factions" in save_meta:
         faction_records.restore(context, save_meta["factions"])
+        if factions_disabled:
+            faction_records.restore(context, {})
+    elif factions_disabled:
+        faction_records.restore(context, {})
     else:
         # Preserve the established repair order before converting old country fields.
         migrations.repair_faction_rosters(dict(world_state.nation_data), world_state.map_data)
         faction_records.restore(context)
-    if (queries.get_scenario_flag("disable_factions", c.DEFAULT_DISABLE_FACTIONS, world_state.scenario_settings)
-            or queries.get_scenario_flag("battle_royale", c.DEFAULT_BATTLE_ROYALE, world_state.scenario_settings)):
-        world_state.factions.clear()
-        faction_records.project(context)
 
     # A saved game can be written immediately after the last territorial
     # faction member falls. Do not revive that exhausted bloc on load: without
@@ -785,7 +783,8 @@ def apply_authoritative_snapshot(context, snapshot):
             message.update(saved_state)
     replace_mapping(world_for(context), "nation_data", nation_data)
     focus_trees.restore_trees(world_state, snapshot)
-    faction_records.restore(context, snapshot.get("factions"))
+    if "nation_data" in snapshot or "factions" in snapshot:
+        faction_records.restore(context, snapshot.get("factions"))
     context.country_economy_summaries = copy.deepcopy(snapshot.get("country_economy_summaries", {}))
     by_json_key = {province.get("json_key"): province for province in world_state.map_data.values()}
     for json_key, update in snapshot.get("provinces", {}).items():

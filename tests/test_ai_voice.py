@@ -18,6 +18,7 @@ own diplomacy. saves/generic message despite absolute ai is almost entirely
 "We accept your proposal."
 """
 
+from data import queries
 import unittest
 
 
@@ -142,8 +143,10 @@ class ProactiveWordingTests(unittest.TestCase):
         # you cannot call your own enemy to arms -- war_calls drops that now. So
         # the two of them are allied here and given a real war to be called
         # into, which is the situation the wording is for.
-        self.nation_data["Switzerland"].update(faction="Pact", at_war_with=["Italy"])
-        self.nation_data["Austria"].update(faction="Pact", at_war_with=[])
+        self.nation_data['Switzerland'].update(at_war_with=['Italy'])
+        queries.set_country_faction(self.nation_data, 'Switzerland', 'Pact')
+        self.nation_data['Austria'].update(at_war_with=[])
+        queries.set_country_faction(self.nation_data, 'Austria', 'Pact')
         self.nation_data["Italy"] = {"at_war_with": ["Switzerland"], "faction": "",
                                      "puppets": [], "master": "", "diplo_cooldowns": {},
                                      "truces": {}, "pending_diplomacy": {}, "name": "Italy"}

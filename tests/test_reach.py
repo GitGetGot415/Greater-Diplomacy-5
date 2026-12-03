@@ -15,6 +15,7 @@ cannot get round it -- at the click, at validation, and at execution, which is
 the gate the AI and any scripted treaty go through as well.
 """
 
+from data import queries
 import unittest
 
 
@@ -199,7 +200,8 @@ class TreatyTests(unittest.TestCase):
     def test_an_ally_cannot_be_used_as_a_pair_of_hands(self):
         """Routing the province to somebody who *can* reach it is fine; routing
         it to somebody who cannot is the loophole, and it is judged on them."""
-        self.game.world.nation_data["Buyer"]["faction"] = self.game.world.nation_data["Seller"]["faction"] = "Fixture Coalition"
+        queries.set_country_faction(self.game.world.nation_data, 'Buyer', 'Fixture Coalition')
+        queries.set_country_faction(self.game.world.nation_data, 'Seller', 'Fixture Coalition')
 
         self.trade(self.far["id"], "Distant", receiver="Seller")
         self.assertEqual(self.game.owner_of(self.far["id"]), "Seller",
