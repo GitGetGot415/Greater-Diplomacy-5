@@ -73,7 +73,8 @@ def building_prerequisite_error(province, name, group, research):
 
 
 def preview_production(context, country_id, province, queue, intent, *,
-                       unit_library=None, building_library=None, cost_cache=None, has_any_core=None, price_blocked=True):
+                       unit_library=None, building_library=None, cost_cache=None, has_any_core=None, price_blocked=True,
+                       factory_count=None):
     """Return the order, its price, and any rule that blocks a new order."""
     world = world_for(context)
     if province.get("owner") != country_id or country_id not in world.nation_data:
@@ -146,7 +147,8 @@ def preview_production(context, country_id, province, queue, intent, *,
             blocker = ("sequence", "This building is unavailable at the province's current building level.")
 
         def price():
-            return queries.get_building_cost(name, country_id, world.map_data, library, world.nation_data, context=context)
+            options = {"factory_count": factory_count} if factory_count is not None and name in queries.DYNAMIC_COST_BUILDINGS else {}
+            return queries.get_building_cost(name, country_id, world.map_data, library, world.nation_data, context=context, **options)
     else:
         raise ValueError("Invalid building order.")
     if blocker and not price_blocked:

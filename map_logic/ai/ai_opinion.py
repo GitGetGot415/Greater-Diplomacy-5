@@ -353,7 +353,7 @@ def _peace_continuation_value(world, nation, agreement, departing, worth):
     map_data, data = world.map_data, world.nation_data
     prewar = deal_mod.prewar_index(data)
     transfers = deal_mod.tile_transfers(agreement, map_data, data)
-    baseline = deal_mod.baseline_owners(agreement, map_data, data, prewar=prewar)
+    baseline = deal_mod.baseline_owners(agreement, map_data, data)
     opponents = set(deal_mod.opponents_of(agreement, nation))
     side = deal_mod.side_of(agreement, nation)
     ours = set(agreement["sides"][side]) if side else {nation}

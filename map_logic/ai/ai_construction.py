@@ -768,7 +768,7 @@ def _building_slot_free(prov):
     return not any(q.get("group") in _BUSY_BUILDING_GROUPS for q in prov.get("building_queue", []))
 
 
-def _construction_options(context, ai_name, data, my_provs, building_library, econ, prices):
+def _construction_options(context, ai_name, data, my_provs, building_library, econ, prices, *, factory_count=None):
     """Every building this nation could put up now that is worth having, best first.
 
     One option per province and group: the next building in the group
@@ -795,7 +795,7 @@ def _construction_options(context, ai_name, data, my_provs, building_library, ec
                 continue
             quote = production_actions.preview_production(
                 context, ai_name, prov, "building_queue", {"item_name": target},
-                building_library=building_library, cost_cache=costs, price_blocked=False)
+                building_library=building_library, cost_cache=costs, price_blocked=False, factory_count=factory_count)
             if quote.blocker:
                 continue
             if modifiers is None:
@@ -814,7 +814,7 @@ def _construction_options(context, ai_name, data, my_provs, building_library, ec
     return options
 
 
-def _apply_construction_logic(context, ai_name, data, my_provs, building_library, state, *, recruitment_reserve=None):
+def _apply_construction_logic(context, ai_name, data, my_provs, building_library, state, *, recruitment_reserve=None, factory_count=None):
     """Section: EVALUATE CONSTRUCTION LOGIC -- puts up the buildings worth the
     most to this nation (_construction_options), at most
     AI_MAX_BUILDINGS_PER_TURN a turn and one per province.
@@ -829,7 +829,7 @@ def _apply_construction_logic(context, ai_name, data, my_provs, building_library
 
     built = 0
     for _value, prov, target in _construction_options(context, ai_name, data, my_provs,
-                                                      building_library, state["econ"], prices):
+                                                      building_library, state["econ"], prices, factory_count=factory_count):
         if built >= ai_tuning.AI_MAX_BUILDINGS_PER_TURN:
             break
         if not _building_slot_free(prov):
@@ -838,7 +838,8 @@ def _apply_construction_logic(context, ai_name, data, my_provs, building_library
         # it: a Basic Factory costs more for every factory the nation has.
         intent = {"item_name": target}
         quote = production_actions.preview_production(
-            context, ai_name, prov, "building_queue", intent, building_library=building_library, price_blocked=False)
+            context, ai_name, prov, "building_queue", intent, building_library=building_library,
+            price_blocked=False, factory_count=factory_count)
         if quote.blocker:
             continue
         cost = quote.cost
@@ -848,10 +849,13 @@ def _apply_construction_logic(context, ai_name, data, my_provs, building_library
                    >= ai_tuning.AI_CONSTRUCTION_RESERVE_TURNS
                    for res in ai_unit_eval.RESOURCES):
             continue
+        previous_count = queries.count_factories((prov,)) if factory_count is not None else 0
         production_actions.submit_production(
             context, ai_name, prov, "building_queue",
             intent,
-            authority="ai", building_library=building_library)
+            authority="ai", building_library=building_library, factory_count=factory_count)
+        if factory_count is not None:
+            factory_count += queries.count_factories((prov,)) - previous_count
         built += 1
 
 
@@ -973,6 +977,8 @@ def process_ai_economy_decisions(context, *, countries=None, prioritize_naval_re
         # --- AI CORING PRIORITY ---
         _apply_coring_priority(context, ai_name, data, my_provs, recruitment_reserve=recruitment_reserve)
 
-        # --- 2. EVALUATE CONSTRUCTION LOGIC ---
+        # Count after panic orders can cancel construction. Use all owned
+        # provinces for pricing, including those excluded as build sites.
+        factory_count = queries.count_factories(world.provs_by_owner.get(ai_name, ()))
         _apply_construction_logic(context, ai_name, data, my_provs, building_library, state,
-                                  recruitment_reserve=recruitment_reserve)
+                                  recruitment_reserve=recruitment_reserve, factory_count=factory_count)

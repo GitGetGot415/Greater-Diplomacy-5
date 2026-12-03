@@ -214,6 +214,7 @@ class SupplySnapshot:
             self.members = {}
             self.open_tiles = {}
             self.unit_facts = {}
+            self.topologies = {}
         else:
             self.provinces = source.provinces
             self.water = source.water
@@ -233,6 +234,9 @@ class SupplySnapshot:
             self.open_tiles = source.open_tiles
             # Owners, types and health do not depend on the viewer either.
             self.unit_facts = source.unit_facts
+            # The exact passable tile set is the key. Each view still finds its
+            # own blockades and calculates its own production and demand.
+            self.topologies = source.topologies
         self.occupants = {}
         self.visible_units = {}
         self.estimated_output = {}
@@ -244,7 +248,6 @@ class SupplySnapshot:
         self.accessible = {}
         self.share_sources = {}
         self.route_projections = {}
-        self.topologies = {}
         library = queries.get_unit_library(context)
         for key in self.occupied:
             province = self.provinces[key]

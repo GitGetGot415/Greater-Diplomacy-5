@@ -189,7 +189,11 @@ def process_basic_proactive_ai(context):
     # moves a nation between factions, alliances or imperial families -- so the
     # membership half of the diplomatic picture can be resolved once up front.
     # Access itself stays live, since section 0.5 below revokes it as it goes.
-    with queries.diplomacy_snapshot(freeze_access=False):
+    world = world_for(context)
+    # The proposal pass can change access and claims. Ownership, cores,
+    # buildings and prewar records stay fixed until proposals resolve.
+    with (queries.diplomacy_snapshot(freeze_access=False),
+          deal_mod.index_deal_land(world.map_data, world.nation_data)):
         _run_basic_proactive_ai(context)
 
 

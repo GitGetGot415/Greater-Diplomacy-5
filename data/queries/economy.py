@@ -195,17 +195,16 @@ def is_constructing_building(province):
 
 def get_factory_count(nation, map_data):
     """Counts a nation's existing factories and new Basic Factories in progress."""
+    return count_factories(prov for prov in map_data.values() if prov.get("owner") == nation)
+
+
+def count_factories(provinces):
+    """Count factories in provinces already grouped by owner."""
     count = 0
-    for prov in map_data.values():
-        if prov.get("owner") == nation:
-            for b in prov.get("buildings", []):
-                if "Factory" in b: count += 1
-            for q in prov.get("building_queue", []):
-                # This is the number of factories that exist on the map. A
-                # queued Factory Lvl upgrade improves an existing factory; it
-                # does not create another one. A Basic Factory is the one
-                # exception, because its construction creates a new factory.
-                if q.get("item_name") == "Basic Factory": count += 1
+    for prov in provinces:
+        count += sum("Factory" in building for building in prov.get("buildings", ()))
+        # A queued upgrade improves an existing factory. A Basic Factory adds one.
+        count += sum(order.get("item_name") == "Basic Factory" for order in prov.get("building_queue", ()))
     return count
 
 
@@ -464,20 +463,21 @@ def generate_rebellion_name(cores_on_tile, nation_data):
     return rebel_id, final_name
 
 
-def get_building_cost(b_name, nation, map_data, bldg_lib, nation_data, *, context=None, research=None):
+def get_building_cost(b_name, nation, map_data, bldg_lib, nation_data, *, context=None, research=None, factory_count=None):
     """Dynamically scales the building cost, bypassing the JSON for Basic Factories.
 
     Strategy and active policies scale fort prices. The Economic axis scales
     other building prices. Research adds building-specific increases.
     Pass a nation to include its political effects. An explicit research mapping
     prices hypothetical research levels. Orders record what they paid for refunds.
+    A planning pass can pass its current factory count to reuse the same price rule.
 
     Time is left untouched -- it comes straight from bldg_lib, so it already
     reflects both the recipes.py default and any construction turns override from Edit Unit / Building Stats.
     """
     stats = bldg_lib.get(b_name, {}).copy()
     if b_name in DYNAMIC_COST_BUILDINGS:
-        count = get_factory_count(nation, map_data)
+        count = get_factory_count(nation, map_data) if factory_count is None else factory_count
         x = c.BASIC_FACTORY_BASE_COST_X + (c.BASIC_FACTORY_COST_MULTIPLIER * count)
         stats["cost_materials"] = x * 2
         stats["cost_manpower"] = x

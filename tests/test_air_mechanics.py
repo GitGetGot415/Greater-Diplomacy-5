@@ -213,6 +213,20 @@ class MissionSweepTests(unittest.TestCase):
                     self.assertEqual(target_id in swept, queries.air_target_in_range(
                         self.game, self.plane, self.base, kind, target_id))
 
+    def test_sweep_skips_distant_rectangles_and_checks_disconnected_tiles(self):
+        distant = tile(self.game, 2, 900, owner="B")
+        split = tile(self.game, 3, 800, owner="B")
+        # The two pieces surround the base horizontally. Its bounding box
+        # intersects the range but neither piece reaches it.
+        self.base["center"] = (400, 5)
+        pygame.draw.rect(self.game.id_map, split["map_color"], (20, 4, 4, 2))
+        queries.build_air_geometry(self.game)
+        with patch.object(queries, "air_distance_squared", wraps=queries.air_distance_squared) as distance:
+            result = queries.get_air_targets(self.game, self.plane, self.base, "AIR_ATTACK",
+                                             candidate_ids={distant["id"], split["id"]})
+        self.assertEqual(result, set())
+        distance.assert_called_once_with(self.game, self.base, split["id"])
+
     def test_the_sweep_resolves_the_mission_once_not_once_per_province(self):
         """What makes a whole-map sweep affordable: the airframe's role, its
         capabilities and its radius are facts about the aircraft, so a sweep may
@@ -283,7 +297,7 @@ class MissionSweepTests(unittest.TestCase):
         with patch.object(queries, "air_distance_squared", wraps=queries.air_distance_squared) as distance:
             subset = queries.get_air_targets(self.game, self.plane, self.base, kind, cache=cache, candidate_ids={2, 6, 999})
         self.assertEqual(subset, full & {2, 6})
-        self.assertEqual({call.args[2] for call in distance.call_args_list}, {2, 6})
+        self.assertEqual({call.args[2] for call in distance.call_args_list}, {2})
         self.assertEqual(queries.get_air_targets(
             self.game, self.plane, self.base, kind, cache=cache, candidate_ids={5}), full & {5})
         self.assertEqual(queries.get_air_targets(self.game, self.plane, self.base, kind, cache=cache), full)

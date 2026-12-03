@@ -446,8 +446,12 @@ class AISupplyTests(SupplyFixture):
         known = queries.SupplySnapshot(world, visible_to="A", visible_provinces={1, 2}, source=actual)
 
         with patch.object(c, "BASE_YIELDS", dict.fromkeys(c.ECON_RESOURCE_KEYS, 50)):
-            self.assertEqual(known.fractions(unit, network=known.sea_projection("B")), (0.5, 0.5, 0.5))
-            self.assertEqual(known.fractions(unit, network=known.sea_projection("B", block=(2,))), (0, 0, 0))
+            network = known.sea_projection("B")
+            self.assertIs(network.province_area, actual.for_country("B").province_area)
+            self.assertEqual(known.fractions(unit, network=network), (0.5, 0.5, 0.5))
+            blocked = known.sea_projection("B", block=(2,))
+            self.assertNotIn(2, blocked.province_area)
+            self.assertEqual(known.fractions(unit, network=blocked), (0, 0, 0))
         self.assertEqual(actual.fractions(unit), (1, 1, 1))
 
     def test_ai_projects_supply_from_open_sea_for_a_contested_coast(self):

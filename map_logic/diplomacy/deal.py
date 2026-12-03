@@ -34,6 +34,10 @@ offer replaces it outright.
 Stdlib and `data` only, so the AI layers and the screens can both import it.
 """
 
+from collections import defaultdict
+from contextlib import contextmanager
+from contextvars import ContextVar
+
 import data.constants as c
 from data import queries
 from map_logic.diplomacy import faction_records
@@ -449,6 +453,48 @@ def original_owner(prov, prewar):
     return cores[0] if cores else prov.get("owner")
 
 
+def _province_owners(map_data, prewar):
+    for province in map_data.values():
+        yield province, province.get("owner"), original_owner(province, prewar)
+
+
+class _DealLandIndex:
+    def __init__(self, map_data, nation_data):
+        self.map_data = map_data
+        self.nation_data = nation_data
+        self.rows = list(_province_owners(map_data, prewar_index(nation_data)))
+        self.current_owners = {}
+        self.occupations = []
+        self.provinces_by_country = defaultdict(list)
+        self.nation_values = {}
+        for province, holder, original in self.rows:
+            self.current_owners[int(province["id"])] = holder
+            self.provinces_by_country[holder].append(province)
+            if original != holder:
+                self.occupations.append((province, holder, original))
+                self.provinces_by_country[original].append(province)
+
+
+_DEAL_LAND_INDEX = ContextVar("deal_land_index", default=None)
+
+
+@contextmanager
+def index_deal_land(map_data, nation_data):
+    """Reuse ownership and country values while the map and prewar records are fixed."""
+    token = _DEAL_LAND_INDEX.set(_DealLandIndex(map_data, nation_data))
+    try:
+        yield
+    finally:
+        _DEAL_LAND_INDEX.reset(token)
+
+
+def _active_land_index(map_data, nation_data):
+    index = _DEAL_LAND_INDEX.get()
+    if index is not None and index.map_data is map_data and index.nation_data is nation_data:
+        return index
+    return None
+
+
 def baseline_owners(deal, map_data, nation_data, prewar=None):
     """{province id: who owns it if this deal is signed with none of its tile terms}.
 
@@ -472,23 +518,24 @@ def baseline_owners(deal, map_data, nation_data, prewar=None):
 
     Keyed by int province id, to match tile_transfers and the clause id lists.
     """
-    live = {int(prov["id"]): prov.get("owner") for prov in map_data.values()}
+    index = _active_land_index(map_data, nation_data) if prewar is None else None
+    live = index.current_owners.copy() if index is not None else {int(prov["id"]): prov.get("owner") for prov in map_data.values()}
     if not is_deal(deal) or not ends_war(deal):
         return live
-
-    if prewar is None:
-        prewar = prewar_index(nation_data)
 
     a = set(deal["sides"].get("a") or [])
     b = set(deal["sides"].get("b") or [])
 
-    for prov in map_data.values():
-        holder = prov.get("owner")
+    if index is None:
+        if prewar is None:
+            prewar = prewar_index(nation_data)
+        occupations = ((prov, holder, original_owner(prov, prewar)) for prov in map_data.values()
+                       if (holder := prov.get("owner")) in a or holder in b)
+    else:
+        occupations = index.occupations
+    for prov, holder, was in occupations:
         other = b if holder in a else (a if holder in b else None)
-        if other is None:
-            continue
-        was = original_owner(prov, prewar)
-        if was != holder and was in other:
+        if other is not None and was != holder and was in other:
             live[int(prov["id"])] = was
     return live
 
@@ -521,15 +568,24 @@ def nation_total_value(nation, map_data, nation_data, prewar=None):
     Never zero: a nation reduced to one province still has to be able to say that
     giving up that province would be everything.
     """
-    if prewar is None:
-        prewar = prewar_index(nation_data)
-
+    index = _active_land_index(map_data, nation_data) if prewar is None else None
+    if index is not None:
+        if nation in index.nation_values:
+            return index.nation_values[nation]
+        provinces = index.provinces_by_country.get(nation, ())
+    else:
+        if prewar is None:
+            prewar = prewar_index(nation_data)
+        provinces = (prov for prov in map_data.values()
+                     if prov.get("owner") == nation or original_owner(prov, prewar) == nation)
     total = 0.0
-    for prov in map_data.values():
-        if prov.get("owner") == nation or original_owner(prov, prewar) == nation:
-            total += tile_value_between(prov, nation, None, nation_data)
+    for prov in provinces:
+        total += tile_value_between(prov, nation, None, nation_data)
 
-    return max(total, c.DEAL_VALUE_TILE_BASE)
+    total = max(total, c.DEAL_VALUE_TILE_BASE)
+    if index is not None:
+        index.nation_values[nation] = total
+    return total
 
 
 def tile_moves(clause, map_data, nation_data, baseline=None):
@@ -821,15 +877,15 @@ def occupied_fraction(deal, nation, map_data, nation_data, whole_side=True, *, p
         return 0.0
     mine = set(deal["sides"][side]) if whole_side else {nation}
     theirs = set(deal["sides"]["b" if side == "a" else "a"])
-    prewar = prewar_index(nation_data)
+    index = _active_land_index(map_data, nation_data)
+    rows = index.rows if index is not None else _province_owners(map_data, prewar_index(nation_data))
 
     held = homeland = 0.0
-    for prov in map_data.values():
-        was = original_owner(prov, prewar)
+    for prov, holder, was in rows:
         if was in mine:
             value = tile_value_between(prov, was, None, nation_data)
             homeland += value
-            if prov.get("owner") in theirs:
+            if holder in theirs:
                 held += value
 
     worth = max(1.0, homeland) if prewar_only else side_worth(deal, nation, map_data, nation_data, whole_side)
