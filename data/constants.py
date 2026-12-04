@@ -1146,7 +1146,7 @@ AI_UPKEEP_TARGETS = {
 # action), and these have no real target, so keying them on whoever the AI
 # happened to be talking to made their cooldown per-interlocutor -- i.e. no
 # cooldown at all. See _process_ai_retaliation.
-SELF_TARGETED_ACTIONS = ("LEAVE_FACTION", "DISBAND_FACTION")
+SELF_TARGETED_ACTIONS = ("LEAVE_FACTION", "DISBAND_FACTION", "CLAIM_FACTION_LEADERSHIP")
 
 # A country may have only one of these pending at a time, whoever it is aimed at.
 FACTION_REQUEST_ACTIONS = ("CREATE_FACTION", "JOIN_FACTION_REQ")

@@ -1010,6 +1010,24 @@ class RealtimeSessionTests(unittest.TestCase):
         self.assertEqual(request["parameters"], {"give_materials": 30})
         self.assertEqual(game.world.nation_data["A"]["at_war_with"], ["B"])
 
+    def test_faction_leadership_claim_can_target_the_claimant(self):
+        game = map_double(map_data={}, id_to_province={}, nation_data={"A": {}, "B": {}})
+        queries.set_country_faction(game.world.nation_data, "B", "Pact")
+        queries.set_faction_leadership(game.world.nation_data, "B", True)
+        queries.set_country_faction(game.world.nation_data, "A", "Pact")
+        driver = MapRealtimeDriver(game)
+        command = {"type": "country_diplomacy", "pending": {"A": {"action": "CLAIM_FACTION_LEADERSHIP"}}}
+
+        canonical = driver.validate_draft("A", [command])
+        driver.apply_validated_drafts({"A": canonical})
+        request = game.world.nation_data["A"]["pending_diplomacy"]["A"]
+        self.assertEqual(request["action"], "CLAIM_FACTION_LEADERSHIP")
+        self.assertEqual(queries.get_faction_leader("Pact", game.world.nation_data), "B")
+
+        command["pending"]["A"]["action"] = "WAR_DECLARATION"
+        with self.assertRaises(RealtimeError):
+            driver.validate_draft("A", [command])
+
     def test_diplomacy_draft_is_collected_and_cannot_replace_inflight_offer(self):
         map_ref = map_double(
             map_data={}, id_to_province={}, nation_colors={},
