@@ -255,6 +255,7 @@ DEFAULT_OLLAMA_MODEL = get_starting_value("settings_config.json", "ollama_model"
 DEFAULT_DEEPSEEK_MODEL = get_starting_value("settings_config.json", "deepseek_model")
 DEFAULT_KIMI_MODEL = get_starting_value("settings_config.json", "kimi_model")
 DEFAULT_OPENROUTER_MODEL = get_starting_value("settings_config.json", "openrouter_model")
+DEFAULT_CUSTOM_MODEL = get_starting_value("settings_config.json", "custom_model")
 
 
 # Models that safely support Ollama's strict JSON grammar engine

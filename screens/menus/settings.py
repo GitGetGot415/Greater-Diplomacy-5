@@ -218,10 +218,10 @@ def render_settings_buttons(settings_screen):
         ])
         if ai_is_on:
             screen.elements.extend(make_option_buttons([(SETTINGS_X + index * SETTINGS_AI_PROVIDER_STEP_X, SETTINGS_AI_PROVIDER_Y, mode, screen.AI_PROVIDER_LABELS.get(mode, mode)) for index, mode in enumerate(screen.ai_modes[1:])], screen.set_ai_mode, screen.ai_mode))
-            clear_x = SETTINGS_BOX_X + SETTINGS_BOX_W + SETTINGS_CLEAR_BTN_GAP_X
-            default_x = clear_x + c.SIZES["small_square"][0] + SETTINGS_CLEAR_BTN_GAP_X
-            for box_type, box_y, _label in screen.ai_field_rows():
-                field = TextField(SETTINGS_BOX_X, box_y, SETTINGS_BOX_W, SETTINGS_BOX_H, screen.get_field(box_type), max_length=MAX_MODEL_NAME_LENGTH if box_type == "MOD" else MAX_API_KEY_LENGTH, on_change=lambda text, box=box_type: screen.set_field(box, text), pad_x=5)
+            for box_type, box_x, box_y, _label in screen.ai_field_rows():
+                clear_x = box_x + SETTINGS_BOX_W + SETTINGS_CLEAR_BTN_GAP_X
+                default_x = clear_x + c.SIZES["small_square"][0] + SETTINGS_CLEAR_BTN_GAP_X
+                field = TextField(box_x, box_y, SETTINGS_BOX_W, SETTINGS_BOX_H, screen.get_field(box_type), max_length=MAX_MODEL_NAME_LENGTH if box_type == "MOD" else MAX_API_KEY_LENGTH, on_change=lambda text, box=box_type: screen.set_field(box, text), pad_x=5)
                 screen.ai_fields[box_type] = field
                 screen.elements.extend([field, Button(clear_x, box_y, "small_square", "red", "X", lambda box=box_type: screen.clear_input(box))])
                 if box_type == "MOD":
@@ -258,10 +258,11 @@ class Settings(Screen):
     ai_fields = {}
 
     # Hosted providers use API keys and model names. Ollama uses a base URL.
-    AI_MODES = ["OFF", "OLLAMA", "GEMINI", "CHATGPT", "CLAUDE", "DEEPSEEK", "KIMI", "OPENROUTER"]
+    # Custom uses a base URL, a model name and an optional API key.
+    AI_MODES = ["OFF", "OLLAMA", "GEMINI", "CHATGPT", "CLAUDE", "DEEPSEEK", "KIMI", "OPENROUTER", "CUSTOM"]
     # Preserve service-name capitalization in the UI.
     AI_PROVIDER_LABELS = {"OPENROUTER": "OpenRouter"}
-    AI_FIELD_SUFFIX = {"KEY": "api_key", "MOD": "model"}
+    AI_FIELD_SUFFIX = {"KEY": "api_key", "MOD": "model", "URL": "base_url"}
 
     # key -> (constants attribute to keep in sync, default value, picker title)
     DIR_FIELDS = {
@@ -380,11 +381,16 @@ class Settings(Screen):
     # ------------------------------------------------------------------ #
 
     @classmethod
+    def provider_boxes(cls, mode):
+        """The text boxes a provider's settings use."""
+        return ("URL", "MOD", "KEY") if mode == "CUSTOM" else ("KEY", "MOD")
+
+    @classmethod
     def editable_attrs(cls):
         """Controller attributes for provider credentials and models."""
         return [cls.provider_field_attr(mode, box_type)
                 for mode in cls.AI_MODES if mode != "OFF"
-                for box_type in cls.AI_FIELD_SUFFIX]
+                for box_type in cls.provider_boxes(mode)]
 
     @classmethod
     def provider_field_attr(cls, mode, box_type):
@@ -394,13 +400,23 @@ class Settings(Screen):
         return f"{mode.lower()}_{cls.AI_FIELD_SUFFIX[box_type]}"
 
     def ai_field_rows(self):
-        """Share field positions and labels across rendering and input handling."""
+        """Share field positions and labels across rendering and input handling.
+
+        Each row is (box type, x, y, label). Custom's optional key box is in
+        the second column, beside its URL box.
+        """
         provider_name = self.AI_PROVIDER_LABELS.get(self.ai_mode, self.ai_mode.capitalize())
+        if self.ai_mode == "CUSTOM":
+            return [
+                ("URL", SETTINGS_BOX_X, SETTINGS_KEY_BOX_Y, "Custom Base URL:"),
+                ("MOD", SETTINGS_BOX_X, SETTINGS_MOD_BOX_Y, "Custom Model Name:"),
+                ("KEY", SETTINGS_SECOND_X, SETTINGS_KEY_BOX_Y, "Paste Custom API Key (optional):"),
+            ]
         return [
-            ("KEY", SETTINGS_KEY_BOX_Y,
+            ("KEY", SETTINGS_BOX_X, SETTINGS_KEY_BOX_Y,
              "Ollama Base URL (blank = localhost):" if self.ai_mode == "OLLAMA"
              else f"Paste {provider_name} API Key:"),
-            ("MOD", SETTINGS_MOD_BOX_Y, f"{provider_name} Model Name:"),
+            ("MOD", SETTINGS_BOX_X, SETTINGS_MOD_BOX_Y, f"{provider_name} Model Name:"),
         ]
 
     def field_attr(self, box_type):
@@ -689,8 +705,8 @@ class Settings(Screen):
                 pygame.draw.rect(surface, getattr(self, key), swatch)
                 pygame.draw.rect(surface, SETTINGS_PANEL_BORDER, swatch, 1)
         if self.sub_state == "AI" and self.ai_mode != "OFF":
-            for _box_type, box_y, label in self.ai_field_rows():
-                surface.blit(font.render(label, True, c.UI_TEXT_LIGHT), (SETTINGS_BOX_X, box_y - 30))
+            for _box_type, box_x, box_y, label in self.ai_field_rows():
+                surface.blit(font.render(label, True, c.UI_TEXT_LIGHT), (box_x, box_y - 30))
             for label, y in (("Provider", SETTINGS_AI_PROVIDER_Y), ("Immersion", SETTINGS_AI_IMMERSION_Y)):
                 surface.blit(font.render(label, True, c.UI_TEXT_LIGHT), (self.content_x, y - 30))
 

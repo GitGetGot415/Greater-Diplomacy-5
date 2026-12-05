@@ -70,6 +70,7 @@ class DispatchTests(NoNetworkTestCase):
                                ("DEEPSEEK", "call_openai_compatible"),
                                ("KIMI", "call_openai_compatible"),
                                ("OPENROUTER", "call_openai_compatible"),
+                               ("CUSTOM", "call_openai_compatible"),
                                ("CLAUDE", "call_claude"),
                                ("GEMINI", "call_gemini")):
             picked.clear()
@@ -113,7 +114,8 @@ class DispatchTests(NoNetworkTestCase):
         response" here, so pressing Force Skip put an error string in front of
         the player dressed as a diplomatic cable."""
         self.stub_calls(None)
-        for mode in ("OLLAMA", "CHATGPT", "CLAUDE", "GEMINI", "DEEPSEEK", "KIMI", "OPENROUTER"):
+        for mode in ("OLLAMA", "CHATGPT", "CLAUDE", "GEMINI", "DEEPSEEK", "KIMI", "OPENROUTER",
+                     "CUSTOM"):
             reply = asyncio.run(ai_handler._run_provider(mode, "s", "u", None, "we accept.", accepted=True))
             self.assertEqual(reply["message"], "we accept.", mode)
             self.assertEqual(reply["accepted"], True, mode)
@@ -598,6 +600,45 @@ class ClaudeTests(NoNetworkTestCase):
     def test_a_stream_without_text_cannot_supply_a_message(self):
         result, _payload = self.send([])
         self.assertFalse(ai_prompts.usable_message_text(result.get("message")))
+
+
+class CustomProviderTests(NoNetworkTestCase):
+    """Custom is any OpenAI-style server at the player's URL, such as a local
+    llama-server or a model app on a phone."""
+
+    def setUp(self):
+        super().setUp()
+        self._patch(ai_handler, "FORCE_SKIP", False)
+
+    def send(self, settings):
+        session = mock.Mock()
+        session.post.return_value.status_code = 200
+        session.post.return_value.json.return_value = {
+            "choices": [{"message": {"content": '{"message": "Agreed."}'}}]}
+        with mock.patch.object(ai_handler, "_session", return_value=session), \
+                mock.patch.object(queries, "get_settings", return_value=settings):
+            result = asyncio.run(ai_handler._dispatch("CUSTOM", "system", "world", None))
+        return result, session.post
+
+    def test_a_server_without_a_key_gets_no_authorization(self):
+        result, post = self.send({"custom_base_url": "http://localhost:8080/v1",
+                                  "custom_model": "qwen-test"})
+        self.assertEqual(result, {"message": "Agreed."})
+        args, kwargs = post.call_args
+        self.assertEqual(args, ("http://localhost:8080/v1/chat/completions",))
+        self.assertNotIn("Authorization", kwargs["headers"])
+        self.assertEqual(kwargs["json"]["model"], "qwen-test")
+
+    def test_a_key_is_sent_when_the_player_sets_one(self):
+        _result, post = self.send({"custom_base_url": "https://example.invalid/v1",
+                                   "custom_api_key": "test-key"})
+        self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bearer test-key")
+
+    def test_no_url_is_a_provider_error_and_sends_nothing(self):
+        result, post = self.send({})
+        self.assertTrue(result["error"])
+        self.assertIn("URL", result["message"])
+        post.assert_not_called()
 
 
 class GeminiTests(NoNetworkTestCase):

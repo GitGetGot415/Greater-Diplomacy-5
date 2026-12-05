@@ -38,6 +38,7 @@ GOLDEN_JSON_KEYS = {
     "music_pitch_timeline",
     "show_unclaimed",
     "openrouter_api_key", "openrouter_model",
+    "custom_base_url", "custom_api_key", "custom_model",
     "checkerboard_gradient_strength",
     "checkerboard_scroll_speed",
     "tactical_infantry_songs", "tactical_tank_songs",
@@ -624,13 +625,13 @@ class SettingsScreenTests(unittest.TestCase):
             next(item for item in screen.elements if item.text == "OpenRouter").callback()
             self.assertEqual(controller.ai_mode, "OPENROUTER")
             self.assertEqual(screen.get_field("MOD"), c.DEFAULT_OPENROUTER_MODEL)
-            key_y = next(y for box, y, _ in screen.ai_field_rows() if box == "KEY")
+            key_y = next(y for box, _x, y, _ in screen.ai_field_rows() if box == "KEY")
             screen.handle_events([pygame.event.Event(pygame.MOUSEBUTTONDOWN,
                 button=1, pos=(settings_screen.SETTINGS_BOX_X + 5, key_y + 5))])
             self.assertEqual(screen.active_input, "OPENROUTER_KEY")
-            self.assertEqual([box for box, _y, _label in screen.ai_field_rows()], ["KEY", "MOD"])
+            self.assertEqual([box for box, _x, _y, _label in screen.ai_field_rows()], ["KEY", "MOD"])
             screen.set_field("KEY", " test-key ")
-            mod_y = next(y for box, y, _ in screen.ai_field_rows() if box == "MOD")
+            mod_y = next(y for box, _x, y, _ in screen.ai_field_rows() if box == "MOD")
             screen.handle_events([pygame.event.Event(pygame.MOUSEBUTTONDOWN,
                 button=1, pos=(settings_screen.SETTINGS_BOX_X + 5, mod_y + 5))])
             self.assertEqual(screen.active_input, "OPENROUTER_MOD")
@@ -652,6 +653,54 @@ class SettingsScreenTests(unittest.TestCase):
             screen.save_and_go_back(execute_exit=False)
             save.assert_called_once_with(controller)
             self.assertTrue(reset_clients.called)
+
+    def test_custom_server_fields_edit_and_save(self):
+        """Custom has three boxes: the server URL, the model, and a key that
+        a local server does not need."""
+        import pygame
+        from types import SimpleNamespace
+        from data import queries
+        from data.io import keybind_io
+        from map_logic.ai import ai_settings
+        from screens.menus.settings import Settings
+        pygame.font.init()
+        controller = SimpleNamespace(**settings_schema.defaults(), keybinds={})
+        controller.ai_mode = "GEMINI"
+        with mock.patch("screens.menus.settings.queries.get_settings", return_value={}):
+            screen = Settings(controller)
+            screen.set_sub_state("AI")
+            next(item for item in screen.elements if item.text == "CUSTOM").callback()
+            self.assertEqual(controller.ai_mode, "CUSTOM")
+            rows = {box: (x, y) for box, x, y, _label in screen.ai_field_rows()}
+            self.assertEqual(set(rows), {"URL", "MOD", "KEY"})
+            for box, text in (("URL", "http://localhost:8080/v1"), ("MOD", "qwen-test"),
+                              ("KEY", "")):
+                x, y = rows[box]
+                screen.handle_events([pygame.event.Event(pygame.MOUSEBUTTONDOWN,
+                                                         button=1, pos=(x + 5, y + 5))])
+                self.assertEqual(screen.active_input, f"CUSTOM_{box}")
+                screen.set_field(box, text)
+        self.assertEqual((controller.custom_base_url, controller.custom_model, controller.custom_api_key),
+                         ("http://localhost:8080/v1", "qwen-test", ""))
+        with mock.patch.object(queries, "save_cached_json") as save:
+            queries.save_global_settings(controller)
+        saved = save.call_args.args[1]
+        with mock.patch.object(keybind_io.os.path, "exists", return_value=True), \
+                mock.patch.object(queries, "get_settings", return_value=saved):
+            self.assertEqual(keybind_io.load_settings_result({}).values,
+                             settings_schema.from_controller(controller))
+            self.assertEqual(ai_settings.get_custom_url(), "http://localhost:8080/v1/chat/completions")
+            self.assertEqual(ai_settings.get_custom_model(), "qwen-test")
+
+    def test_the_custom_url_names_the_chat_endpoint_once(self):
+        from map_logic.ai import ai_settings
+        for saved, expected in (("", ""), ("  ", ""),
+                                ("http://localhost:8080/v1/", "http://localhost:8080/v1/chat/completions"),
+                                ("http://127.0.0.1:1234/v1/chat/completions",
+                                 "http://127.0.0.1:1234/v1/chat/completions")):
+            with self.subTest(saved=saved), \
+                    mock.patch.object(ai_settings.queries, "get_settings", return_value={"custom_base_url": saved}):
+                self.assertEqual(ai_settings.get_custom_url(), expected)
 
     def test_openrouter_settings_save_load_round_trip(self):
         from types import SimpleNamespace

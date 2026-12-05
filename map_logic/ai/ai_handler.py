@@ -63,6 +63,7 @@ from map_logic.ai.ai_settings import (
     get_deepseek_api_key,
     get_kimi_api_key,
     get_openrouter_api_key,
+    get_custom_api_key,
     get_ai_mode,
     get_ai_immersion_level,
     get_gemini_model,
@@ -71,6 +72,8 @@ from map_logic.ai.ai_settings import (
     get_deepseek_model,
     get_kimi_model,
     get_openrouter_model,
+    get_custom_model,
+    get_custom_url,
     get_ollama_model,
     get_ollama_url,
 )
@@ -427,11 +430,14 @@ async def _request_json(url, payload, headers, extract, turn_id=None, *, streami
 
 #: These providers share the OpenAI-style chat completions API.
 #: Each entry supplies the endpoint, API-key getter, and model getter.
+#: CUSTOM is any server with that API at the player's own URL, such as a
+#: local llama-server, LM Studio, or a model app on a phone.
 OPENAI_COMPATIBLE_PROVIDERS = {
     "CHATGPT": (lambda: CHATGPT_API_URL, get_chatgpt_api_key, get_chatgpt_model),
     "DEEPSEEK": (lambda: DEEPSEEK_API_URL, get_deepseek_api_key, get_deepseek_model),
     "KIMI": (lambda: KIMI_API_URL, get_kimi_api_key, get_kimi_model),
     "OPENROUTER": (lambda: OPENROUTER_API_URL, get_openrouter_api_key, get_openrouter_model),
+    "CUSTOM": (get_custom_url, get_custom_api_key, get_custom_model),
 }
 
 def _combined_prompt(system_prompt, user_prompt):
@@ -456,7 +462,12 @@ def _combined_prompt(system_prompt, user_prompt):
 
 
 async def call_openai_compatible(url, api_key, model, system_prompt, user_prompt, turn_id=None):
-    """Send a request to an OpenAI-compatible chat completions endpoint."""
+    """Send a request to an OpenAI-compatible chat completions endpoint.
+
+    A local server usually has no key, so an empty key sends no Authorization.
+    """
+    if not url:
+        return _provider_error("No server URL is set. Enter it in Settings.")
     payload = {
         "model": model,
         "messages": [
@@ -464,7 +475,9 @@ async def call_openai_compatible(url, api_key, model, system_prompt, user_prompt
         ],
         "response_format": {"type": "json_object"},
     }
-    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
 
     return await _request_json(url, payload, headers,
                                lambda body: body["choices"][0]["message"]["content"],

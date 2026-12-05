@@ -288,16 +288,17 @@ def get_ai_threads():
     """How many LLM requests to keep in flight, defaulting by provider.
 
     An explicit slider setting always wins. Without one, a hosted provider gets
-    the parallel default and a local Ollama gets one -- four concurrent
-    generations against a single local model make the whole batch slower, not
-    faster.
+    the parallel default, and Ollama and a Custom server, which are usually one
+    local model, get the local default -- four concurrent generations against a
+    single local model make the whole batch slower, not faster.
     """
     saved = queries.get_settings().get("ai_threads")
     if saved:
         return saved
 
     from map_logic.ai import ai_settings
-    return c.DEFAULT_AI_THREADS_LOCAL if ai_settings.get_ai_mode() == "OLLAMA" else c.DEFAULT_AI_THREADS
+    return (c.DEFAULT_AI_THREADS_LOCAL if ai_settings.get_ai_mode() in ("OLLAMA", "CUSTOM")
+            else c.DEFAULT_AI_THREADS)
 
 
 def get_settings(): return _load_cached_json("settings")
