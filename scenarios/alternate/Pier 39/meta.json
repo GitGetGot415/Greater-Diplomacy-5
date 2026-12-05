@@ -1,128 +1,4 @@
 {
-  "version": "v52",
-  "generated_at": "2026-11-30T22:14:25.614997",
-  "date": {
-    "day": 15,
-    "month": 0,
-    "year": 2026,
-    "total_turns": 0
-  },
-  "loop_map": true,
-  "player_country": "None",
-  "active_players": [],
-  "current_player_index": 0,
-  "tactical_player_unit_id": null,
-  "scenario_settings": {
-    "fog_of_war": true,
-    "casus_belli_required": true,
-    "days_per_turn": "Default",
-    "use_scripted_events": true,
-    "ai_disabled": false,
-    "force_time_appropriate_research": true,
-    "battle_royale": false,
-    "base_days_per_turn": 15
-  },
-  "scenario_metadata": {
-    "author": "",
-    "description": "",
-    "interesting_countries": []
-  },
-  "standalone_export_settings": {
-    "background_color": [30, 30, 30],
-    "background_image": "",
-    "image_fit": "fill",
-    "image_smoothing": true,
-    "music": {
-      "album_name": "",
-      "starting_song": "",
-      "icon": "",
-      "songs": [],
-      "base_albums": []
-    }
-  },
-  "script_variables": [],
-  "global_rules": [],
-  "default_research": {
-    "infantry_type": 61,
-    "cavalry": 36,
-    "militia": 52,
-    "artillery": 46,
-    "trucks": 1,
-    "armored_personnel_carriers": 1,
-    "infantry_fighting_vehicle": 1,
-    "civilian_car": 1,
-    "ww1_armored_car": 1,
-    "armored_car": 28,
-    "ww1_tank": 1,
-    "light_tank": 27,
-    "medium_tank": 4,
-    "heavy_tank": 4,
-    "super_heavy_tank": 5,
-    "landkreuzer_p1000_ratte": 1,
-    "landkreuzer_p1500_monster": 1,
-    "electromagnetic_launcher": 1,
-    "railgun": 0,
-    "main_battle_tank": 17,
-    "ww1_railroad_gun": 1,
-    "ww2_railroad_gun": 1,
-    "carrack": 6,
-    "ironclad": 5,
-    "pre-dreadnought": 5,
-    "dreadnought": 5,
-    "battleship": 6,
-    "destroyer": 32,
-    "aircraft_carrier": 22,
-    "submarine": 32,
-    "basic_factory": 1,
-    "waltham_system": 1,
-    "mechanical_reaper": 1,
-    "metal_shaper": 1,
-    "steam_hammer": 1,
-    "bessemer_process": 1,
-    "electricity": 1,
-    "lightbulb": 1,
-    "industrial_air_compressor": 1,
-    "diesel_engine": 1,
-    "assembly_line": 1,
-    "conveyor_belt": 1,
-    "continuous_assembly_line": 1,
-    "machine_tools": 1,
-    "just_in_time_manufacturing": 1,
-    "industrial_robot": 1,
-    "stanford_arm": 1,
-    "asea_irb_6": 1,
-    "computer_numerical_control": 1,
-    "3d_printing": 1,
-    "internet_of_things": 1,
-    "industry_4_0": 1,
-    "industry_5_0": 1,
-    "factory": 13,
-    "bergius_process": 1,
-    "fuel_refining": 50,
-    "basic_recruitment": 1,
-    "recruitment_buildings": 23,
-    "general_recruitment": 22,
-    "resource_refining": 57,
-    "heavier_than_air_flight": 1,
-    "biplane": 5,
-    "biplane_bomber": 5,
-    "zeppelin": 1,
-    "piston_fighter": 5,
-    "piston_bomber": 5,
-    "monoplane_transport": 3,
-    "v1_flying_bomb": 1,
-    "v2_rocket": 1,
-    "jet_engine": 1,
-    "jet_fighter": 19,
-    "jet_bomber": 15,
-    "jet_transport": 15
-  },
-  "research_years": {
-    "infantry_type": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1894, 1898, 1902, 1906, 1910, 1914, 1918, 1922, 1925, 1928, 1931, 1934, 1937, 1940, 1943, 1946, 1949, 1952, 1955, 1958, 1961, 1964, 1967, 1970, 1973, 1976, 1979, 1982, 1985, 1988, 1991, 1994, 1997, 2000, 2003, 2006, 2009, 2012, 2015, 2018, 2021, 2024, 2027, 2030, 2032, 2034, 2036, 2038, 2040, 2042, 2044, 2046, 2048, 2050, 2052, 2054, 2056, 2058, 2060, 2062, 2064, 2066, 2068, 2070, 2072, 2074, 2076, 2078, 2080, 2082, 2084, 2086, 2088, 2090, 2092, 2094, 2096, 2098, 2100, 2102, 2104, 2106, 2108, 2110, 2112, 2114, 2116, 2118, 2120, 2122, 2124, 2126, 2128, 2130, 2132, 2134, 2136, 2138, 2140, 2142, 2144, 2146, 2148, 2150, 2152, 2154, 2156, 2158, 2160, 2162, 2164, 2166, 2168, 2170, 2172, 2174, 2176, 2178, 2180, 2182, 2184, 2186, 2188, 2190, 2192, 2194, 2196, 2198, 2200],
-    "cavalry": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1854, 1858, 1862, 1866, 1870, 1874, 1878, 1882, 1886, 1890, 1894, 1898, 1902, 1906, 1910, 1914, 1918, 1922, 1926, 1930, 1934, 1938, 1942, 1946, 1950],
-    "militia": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1895, 1900, 1904, 1908, 1912, 1916, 1920, 1924, 1928, 1932, 1936, 1940, 1944, 1948, 1952, 1956, 1960, 1964, 1968, 1972, 1976, 1980, 1984, 1988, 1992, 1996, 2000, 2004, 2008, 2012, 2016, 2020, 2024, 2028, 2032, 2036, 2040, 2044, 2048, 2052, 2056, 2060, 2064, 2068, 2072, 2076, 2080, 2084, 2088, 2092, 2096, 2100, 2104, 2108, 2112, 2116, 2120, 2124, 2128, 2132, 2136, 2140, 2144, 2148, 2152, 2156, 2160, 2164, 2168, 2172, 2176, 2180, 2184, 2188, 2192, 2196, 2200],
-    "artillery": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1895, 1900, 1905, 1910, 1915, 1920, 1925, 1930, 1935, 1940, 1945, 1950, 1955, 1960, 1965, 1970, 1975, 1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020, 2025, 2030, 2035, 2040, 2044, 2048, 2052, 2056, 2060, 2064, 2068, 2072, 2076, 2080, 2084, 2088, 2092, 2096, 2100, 2104, 2108, 2112, 2116, 2120, 2124, 2128, 2132, 2136, 2140, 2144, 2148, 2152, 2156, 2160, 2164, 2168, 2172, 2176, 2180, 2184, 2188, 2192, 2196, 2200]
-  },
   "nation_data": {
     "Ocean": {
       "name": "Ocean",
@@ -5304,13 +5180,13 @@
         "Pier 39 Marina Dock 2": 100
       },
       "puppets": ["Pier 39 Marina Dock 1", "Pier 39 Marina Dock 2", "Pier 39 Marina Dock 3", "Pier 39 Marina Dock 4", "Pier 39 Marina Dock 5"],
-      "faction": "Grand Marina",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Grand Marina",
+      "is_faction_leader": true
     },
     "Pier 41 Wooden Pier": {
       "name": "Pier 41 Wooden Pier",
@@ -7383,11 +7259,11 @@
         "Powell Street": 100,
         "Mason Street": 100
       },
-      "faction": "Non-Aligned Streets",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Streets",
+      "is_faction_leader": false
     },
     "Bridge": {
       "name": "Bridge",
@@ -7672,13 +7548,13 @@
         "Powell Street": 100,
         "Mason Street": 100
       },
-      "faction": "Non-Aligned Streets",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Streets",
+      "is_faction_leader": true
     },
     "Jefferson Street": {
       "name": "Jefferson Street",
@@ -7775,11 +7651,11 @@
         "Powell Street": 100,
         "Mason Street": 100
       },
-      "faction": "Non-Aligned Streets",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Streets",
+      "is_faction_leader": false
     },
     "Powell Street": {
       "name": "Powell Street",
@@ -7876,11 +7752,11 @@
         "Jefferson Street": 100,
         "Mason Street": 100
       },
-      "faction": "Non-Aligned Streets",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Streets",
+      "is_faction_leader": false
     },
     "Parking Lot 1": {
       "name": "Parking Lot 1",
@@ -7976,13 +7852,13 @@
         "Parking Lot 3": 100,
         "Parking Lot 4": 100
       },
-      "faction": "Non-Aligned Parking Lots",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Parking Lots",
+      "is_faction_leader": true
     },
     "Parking Lot": {},
     "Parking Lot 2": {
@@ -8079,11 +7955,11 @@
         "Parking Lot 3": 100,
         "Parking Lot 4": 100
       },
-      "faction": "Non-Aligned Parking Lots",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Parking Lots",
+      "is_faction_leader": false
     },
     "Parking Lot 3": {
       "name": "Parking Lot 3",
@@ -8179,11 +8055,11 @@
         "Parking Lot 2": 100,
         "Parking Lot 4": 100
       },
-      "faction": "Non-Aligned Parking Lots",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Parking Lots",
+      "is_faction_leader": false
     },
     "Parking Lot 4": {
       "name": "Parking Lot 4",
@@ -8279,11 +8155,11 @@
         "Parking Lot 2": 100,
         "Parking Lot 3": 100
       },
-      "faction": "Non-Aligned Parking Lots",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Parking Lots",
+      "is_faction_leader": false
     },
     "Parking Lot 5": {},
     "Parking Lot 6": {},
@@ -8385,11 +8261,11 @@
         "Jefferson Street": 100,
         "Powell Street": 100
       },
-      "faction": "Non-Aligned Streets",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Streets",
+      "is_faction_leader": false
     },
     "Embarcadero 1": {
       "name": "Embarcadero 1",
@@ -8485,13 +8361,13 @@
         "Embarcadero 3": 100,
         "Embarcadero 4": 100
       },
-      "faction": "Non-Aligned Embarcaderos",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Embarcaderos",
+      "is_faction_leader": true
     },
     "Embarcadero 2": {
       "name": "Embarcadero 2",
@@ -8587,11 +8463,11 @@
         "Embarcadero 3": 100,
         "Embarcadero 4": 100
       },
-      "faction": "Non-Aligned Embarcaderos",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Embarcaderos",
+      "is_faction_leader": false
     },
     "Embarcadero 3": {
       "name": "Embarcadero 3",
@@ -8687,11 +8563,11 @@
         "Embarcadero 2": 100,
         "Embarcadero 4": 100
       },
-      "faction": "Non-Aligned Embarcaderos",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Embarcaderos",
+      "is_faction_leader": false
     },
     "Embarcadero 4": {
       "name": "Embarcadero 4",
@@ -8787,11 +8663,11 @@
         "Embarcadero 2": 100,
         "Embarcadero 3": 100
       },
-      "faction": "Non-Aligned Embarcaderos",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Embarcaderos",
+      "is_faction_leader": false
     },
     "Embarcadero 5": {},
     "Embarcadero 6": {},
@@ -9978,13 +9854,13 @@
         "Sidewalk 8": 100,
         "Sidewalk 9": 100
       },
-      "faction": "Non-Aligned Sidewalks",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Sidewalks",
+      "is_faction_leader": true
     },
     "Sidewalk 3": {
       "name": "Sidewalk 3",
@@ -10085,11 +9961,11 @@
         "Sidewalk 8": 100,
         "Sidewalk 9": 100
       },
-      "faction": "Non-Aligned Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Sidewalks",
+      "is_faction_leader": false
     },
     "Sidewalk 2": {
       "name": "Sidewalk 2",
@@ -10190,11 +10066,11 @@
         "Sidewalk 8": 100,
         "Sidewalk 9": 100
       },
-      "faction": "Non-Aligned Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Sidewalks",
+      "is_faction_leader": false
     },
     "Sidewalk 4": {
       "name": "Sidewalk 4",
@@ -10295,11 +10171,11 @@
         "Sidewalk 8": 100,
         "Sidewalk 9": 100
       },
-      "faction": "Non-Aligned Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Sidewalks",
+      "is_faction_leader": false
     },
     "Sidewalk 5": {
       "name": "Sidewalk 5",
@@ -10400,11 +10276,11 @@
         "Sidewalk 8": 100,
         "Sidewalk 9": 100
       },
-      "faction": "Non-Aligned Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Sidewalks",
+      "is_faction_leader": false
     },
     "Sidewalk 6": {
       "name": "Sidewalk 6",
@@ -10505,11 +10381,11 @@
         "Sidewalk 8": 100,
         "Sidewalk 9": 100
       },
-      "faction": "Non-Aligned Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Sidewalks",
+      "is_faction_leader": false
     },
     "Sidewalk 7": {
       "name": "Sidewalk 7",
@@ -10610,11 +10486,11 @@
         "Sidewalk 8": 100,
         "Sidewalk 9": 100
       },
-      "faction": "Non-Aligned Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Sidewalks",
+      "is_faction_leader": false
     },
     "Sidewalk 8": {
       "name": "Sidewalk 8",
@@ -10715,11 +10591,11 @@
         "Sidewalk 7": 100,
         "Sidewalk 9": 100
       },
-      "faction": "Non-Aligned Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Sidewalks",
+      "is_faction_leader": false
     },
     "Sidewalk 9": {
       "name": "Sidewalk 9",
@@ -10820,11 +10696,11 @@
         "Sidewalk 7": 100,
         "Sidewalk 8": 100
       },
-      "faction": "Non-Aligned Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Sidewalks",
+      "is_faction_leader": false
     },
     "Wooden Sidewalk": {
       "name": "Wooden Sidewalk",
@@ -10978,13 +10854,13 @@
         "Wooden Sidewalk 15": 100,
         "Wooden Sidewalk 16": 100
       },
-      "faction": "Non-Aligned Wooden Sidewalks",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Wooden Sidewalks",
+      "is_faction_leader": true
     },
     "Wooden Sidewalk 2": {
       "name": "Wooden Sidewalk 2",
@@ -11092,11 +10968,11 @@
         "Wooden Sidewalk 15": 100,
         "Wooden Sidewalk 16": 100
       },
-      "faction": "Non-Aligned Wooden Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Wooden Sidewalks",
+      "is_faction_leader": false
     },
     "Wooden Sidewalk 3": {
       "name": "Wooden Sidewalk 3",
@@ -11204,11 +11080,11 @@
         "Wooden Sidewalk 15": 100,
         "Wooden Sidewalk 16": 100
       },
-      "faction": "Non-Aligned Wooden Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Wooden Sidewalks",
+      "is_faction_leader": false
     },
     "Wooden Sidewalk 4": {
       "name": "Wooden Sidewalk 4",
@@ -11316,11 +11192,11 @@
         "Wooden Sidewalk 15": 100,
         "Wooden Sidewalk 16": 100
       },
-      "faction": "Non-Aligned Wooden Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Wooden Sidewalks",
+      "is_faction_leader": false
     },
     "Wooden Sidewalk 5": {
       "name": "Wooden Sidewalk 5",
@@ -11428,11 +11304,11 @@
         "Wooden Sidewalk 15": 100,
         "Wooden Sidewalk 16": 100
       },
-      "faction": "Non-Aligned Wooden Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Wooden Sidewalks",
+      "is_faction_leader": false
     },
     "Wooden Sidewalk 6": {
       "name": "Wooden Sidewalk 6",
@@ -11540,11 +11416,11 @@
         "Wooden Sidewalk 15": 100,
         "Wooden Sidewalk 16": 100
       },
-      "faction": "Non-Aligned Wooden Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Wooden Sidewalks",
+      "is_faction_leader": false
     },
     "Wooden Sidewalk 7": {
       "name": "Wooden Sidewalk 7",
@@ -11652,11 +11528,11 @@
         "Wooden Sidewalk 15": 100,
         "Wooden Sidewalk 16": 100
       },
-      "faction": "Non-Aligned Wooden Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Wooden Sidewalks",
+      "is_faction_leader": false
     },
     "Wooden Sidewalk 8": {
       "name": "Wooden Sidewalk 8",
@@ -11764,11 +11640,11 @@
         "Wooden Sidewalk 15": 100,
         "Wooden Sidewalk 16": 100
       },
-      "faction": "Non-Aligned Wooden Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Wooden Sidewalks",
+      "is_faction_leader": false
     },
     "Wooden Sidewalk 9": {
       "name": "Wooden Sidewalk 9",
@@ -11876,11 +11752,11 @@
         "Wooden Sidewalk 15": 100,
         "Wooden Sidewalk 16": 100
       },
-      "faction": "Non-Aligned Wooden Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Wooden Sidewalks",
+      "is_faction_leader": false
     },
     "Wooden Sidewalk 10": {
       "name": "Wooden Sidewalk 10",
@@ -11988,11 +11864,11 @@
         "Wooden Sidewalk 15": 100,
         "Wooden Sidewalk 16": 100
       },
-      "faction": "Non-Aligned Wooden Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Wooden Sidewalks",
+      "is_faction_leader": false
     },
     "Wooden Sidewalk 11": {
       "name": "Wooden Sidewalk 11",
@@ -12100,11 +11976,11 @@
         "Wooden Sidewalk 15": 100,
         "Wooden Sidewalk 16": 100
       },
-      "faction": "Non-Aligned Wooden Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Wooden Sidewalks",
+      "is_faction_leader": false
     },
     "Wooden Sidewalk 12": {
       "name": "Wooden Sidewalk 12",
@@ -12212,11 +12088,11 @@
         "Wooden Sidewalk 15": 100,
         "Wooden Sidewalk 16": 100
       },
-      "faction": "Non-Aligned Wooden Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Wooden Sidewalks",
+      "is_faction_leader": false
     },
     "Wooden Sidewalk 13": {
       "name": "Wooden Sidewalk 13",
@@ -12324,11 +12200,11 @@
         "Wooden Sidewalk 15": 100,
         "Wooden Sidewalk 16": 100
       },
-      "faction": "Non-Aligned Wooden Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Wooden Sidewalks",
+      "is_faction_leader": false
     },
     "Wooden Sidewalk 14": {
       "name": "Wooden Sidewalk 14",
@@ -12436,11 +12312,11 @@
         "Wooden Sidewalk 15": 100,
         "Wooden Sidewalk 16": 100
       },
-      "faction": "Non-Aligned Wooden Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Wooden Sidewalks",
+      "is_faction_leader": false
     },
     "Wooden Sidewalk 15": {
       "name": "Wooden Sidewalk 15",
@@ -12548,11 +12424,11 @@
         "Wooden Sidewalk 14": 100,
         "Wooden Sidewalk 16": 100
       },
-      "faction": "Non-Aligned Wooden Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Wooden Sidewalks",
+      "is_faction_leader": false
     },
     "Wooden Sidewalk 16": {
       "name": "Wooden Sidewalk 16",
@@ -12660,11 +12536,11 @@
         "Wooden Sidewalk 14": 100,
         "Wooden Sidewalk 15": 100
       },
-      "faction": "Non-Aligned Wooden Sidewalks",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Non-Aligned Wooden Sidewalks",
+      "is_faction_leader": false
     },
     "Pier 39": {},
     "Sea Lion Statue": {
@@ -13798,13 +13674,13 @@
         "Pier Protection Barrier 6": 100,
         "Pier Protection Barrier 7": 100
       },
-      "faction": "East Pier Protectors",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "East Pier Protectors",
+      "is_faction_leader": true
     },
     "Pier Protection Barrier 2": {
       "name": "Pier Protection Barrier 2",
@@ -13903,11 +13779,11 @@
         "Pier Protection Barrier 6": 100,
         "Pier Protection Barrier 7": 100
       },
-      "faction": "East Pier Protectors",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "East Pier Protectors",
+      "is_faction_leader": false
     },
     "Pier Protection Barrier 3": {
       "name": "Pier Protection Barrier 3",
@@ -14006,11 +13882,11 @@
         "Pier Protection Barrier 6": 100,
         "Pier Protection Barrier 7": 100
       },
-      "faction": "East Pier Protectors",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "East Pier Protectors",
+      "is_faction_leader": false
     },
     "Pier Protection Barrier 4": {
       "name": "Pier Protection Barrier 4",
@@ -14109,11 +13985,11 @@
         "Pier Protection Barrier 6": 100,
         "Pier Protection Barrier 7": 100
       },
-      "faction": "East Pier Protectors",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "East Pier Protectors",
+      "is_faction_leader": false
     },
     "Pier Protection Barrier 5": {
       "name": "Pier Protection Barrier 5",
@@ -14212,11 +14088,11 @@
         "Pier Protection Barrier 6": 100,
         "Pier Protection Barrier 7": 100
       },
-      "faction": "East Pier Protectors",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "East Pier Protectors",
+      "is_faction_leader": false
     },
     "Pier Protection Barrier 6": {
       "name": "Pier Protection Barrier 6",
@@ -14315,11 +14191,11 @@
         "Pier Protection Barrier 5": 100,
         "Pier Protection Barrier 7": 100
       },
-      "faction": "East Pier Protectors",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "East Pier Protectors",
+      "is_faction_leader": false
     },
     "Pier Protection Barrier 7": {
       "name": "Pier Protection Barrier 7",
@@ -14418,11 +14294,11 @@
         "Pier Protection Barrier 5": 100,
         "Pier Protection Barrier 6": 100
       },
-      "faction": "East Pier Protectors",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "East Pier Protectors",
+      "is_faction_leader": false
     },
     "Pier Protection Barrier 8": {
       "name": "Pier Protection Barrier 8",
@@ -14516,13 +14392,13 @@
       "relations": {
         "Pier Protection Barrier 9": 100
       },
-      "faction": "West Pier Protectors",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "West Pier Protectors",
+      "is_faction_leader": true
     },
     "Pier Protection Barrier 9": {
       "name": "Pier Protection Barrier 9",
@@ -14616,11 +14492,11 @@
       "relations": {
         "Pier Protection Barrier 8": 100
       },
-      "faction": "West Pier Protectors",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "West Pier Protectors",
+      "is_faction_leader": false
     },
     "Pier 39 Marina Dock 1": {
       "name": "Pier 39 Marina Dock 1",
@@ -14711,8 +14587,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
-      "faction": "Grand Marina",
-      "is_faction_leader": false,
       "master": "Pier 39 Marina",
       "puppet_type": "Autonomous",
       "relations": {
@@ -14724,7 +14598,9 @@
       },
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Grand Marina",
+      "is_faction_leader": false
     },
     "Pier 39 Marina Dock 2": {
       "name": "Pier 39 Marina Dock 2",
@@ -14815,8 +14691,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
-      "faction": "Grand Marina",
-      "is_faction_leader": false,
       "master": "Pier 39 Marina",
       "puppet_type": "Autonomous",
       "relations": {
@@ -14828,7 +14702,9 @@
       },
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Grand Marina",
+      "is_faction_leader": false
     },
     "Pier 39 Marina Dock 3": {
       "name": "Pier 39 Marina Dock 3",
@@ -14919,8 +14795,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
-      "faction": "Grand Marina",
-      "is_faction_leader": false,
       "master": "Pier 39 Marina",
       "puppet_type": "Autonomous",
       "relations": {
@@ -14932,7 +14806,9 @@
       },
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Grand Marina",
+      "is_faction_leader": false
     },
     "Pier 39 Marina Dock 4": {
       "name": "Pier 39 Marina Dock 4",
@@ -15023,8 +14899,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
-      "faction": "Grand Marina",
-      "is_faction_leader": false,
       "master": "Pier 39 Marina",
       "puppet_type": "Autonomous",
       "relations": {
@@ -15036,7 +14910,9 @@
       },
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Grand Marina",
+      "is_faction_leader": false
     },
     "Pier 39 Marina Dock 5": {
       "name": "Pier 39 Marina Dock 5",
@@ -15127,8 +15003,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
-      "faction": "Grand Marina",
-      "is_faction_leader": false,
       "master": "Pier 39 Marina",
       "puppet_type": "Autonomous",
       "relations": {
@@ -15140,7 +15014,9 @@
       },
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Grand Marina",
+      "is_faction_leader": false
     },
     "Ea-Nasir": {},
     "French Guiana": {},
@@ -15167,7 +15043,15 @@
     "Sao Tome and Principe": {},
     "Singapore": {},
     "Somaliland": {},
-    "Sudan People's Liberation Movement": {}
+    "Sudan People's Liberation Movement": {},
+    "Cabo Verde": {},
+    "Comoros": {},
+    "Federated States of Micronesia": {},
+    "Kiribati": {},
+    "Nauru": {},
+    "Antigua and Barbuda": {},
+    "Grenada": {},
+    "Saint Vincent and the Grenadines": {}
   },
   "factions": {
     "faction-b59f5f27c970dcb2ad0ecdf7": {
@@ -15218,6 +15102,130 @@
       "members": ["Pier Protection Barrier 8", "Pier Protection Barrier 9"],
       "pre_war_borders": {}
     }
+  },
+  "script_variables": [],
+  "tactical_player_unit_id": null,
+  "version": "v53",
+  "generated_at": "2026-12-05T11:38:23.866456",
+  "date": {
+    "day": 15,
+    "month": 0,
+    "year": 2026,
+    "total_turns": 0
+  },
+  "loop_map": true,
+  "player_country": "None",
+  "active_players": [],
+  "current_player_index": 0,
+  "scenario_settings": {
+    "fog_of_war": true,
+    "casus_belli_required": true,
+    "days_per_turn": "Default",
+    "use_scripted_events": true,
+    "ai_disabled": false,
+    "force_time_appropriate_research": true,
+    "battle_royale": false,
+    "base_days_per_turn": 15
+  },
+  "scenario_metadata": {
+    "author": "",
+    "description": "",
+    "interesting_countries": []
+  },
+  "standalone_export_settings": {
+    "background_color": [30, 30, 30],
+    "background_image": "",
+    "image_fit": "fill",
+    "image_smoothing": true,
+    "music": {
+      "album_name": "",
+      "starting_song": "",
+      "icon": "",
+      "songs": [],
+      "base_albums": []
+    }
+  },
+  "global_rules": [],
+  "default_research": {
+    "infantry_type": 61,
+    "cavalry": 36,
+    "militia": 52,
+    "artillery": 46,
+    "trucks": 1,
+    "armored_personnel_carriers": 1,
+    "infantry_fighting_vehicle": 1,
+    "civilian_car": 1,
+    "ww1_armored_car": 1,
+    "armored_car": 28,
+    "ww1_tank": 1,
+    "light_tank": 27,
+    "medium_tank": 4,
+    "heavy_tank": 4,
+    "super_heavy_tank": 5,
+    "landkreuzer_p1000_ratte": 1,
+    "landkreuzer_p1500_monster": 1,
+    "electromagnetic_launcher": 1,
+    "railgun": 0,
+    "main_battle_tank": 17,
+    "ww1_railroad_gun": 1,
+    "ww2_railroad_gun": 1,
+    "carrack": 6,
+    "ironclad": 5,
+    "pre-dreadnought": 5,
+    "dreadnought": 5,
+    "battleship": 6,
+    "destroyer": 32,
+    "aircraft_carrier": 22,
+    "submarine": 32,
+    "basic_factory": 1,
+    "waltham_system": 1,
+    "mechanical_reaper": 1,
+    "metal_shaper": 1,
+    "steam_hammer": 1,
+    "bessemer_process": 1,
+    "electricity": 1,
+    "lightbulb": 1,
+    "industrial_air_compressor": 1,
+    "diesel_engine": 1,
+    "assembly_line": 1,
+    "conveyor_belt": 1,
+    "continuous_assembly_line": 1,
+    "machine_tools": 1,
+    "just_in_time_manufacturing": 1,
+    "industrial_robot": 1,
+    "stanford_arm": 1,
+    "asea_irb_6": 1,
+    "computer_numerical_control": 1,
+    "3d_printing": 1,
+    "internet_of_things": 1,
+    "industry_4_0": 1,
+    "industry_5_0": 1,
+    "factory": 13,
+    "bergius_process": 1,
+    "fuel_refining": 50,
+    "basic_recruitment": 1,
+    "recruitment_buildings": 23,
+    "general_recruitment": 22,
+    "resource_refining": 57,
+    "heavier_than_air_flight": 1,
+    "biplane": 5,
+    "biplane_bomber": 5,
+    "zeppelin": 1,
+    "piston_fighter": 5,
+    "piston_bomber": 5,
+    "monoplane_transport": 3,
+    "v1_flying_bomb": 1,
+    "v2_rocket": 1,
+    "jet_engine": 1,
+    "jet_fighter": 19,
+    "jet_bomber": 15,
+    "jet_transport": 15
+  },
+  "research_years": {
+    "infantry_type": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1894, 1898, 1902, 1906, 1910, 1914, 1918, 1922, 1925, 1928, 1931, 1934, 1937, 1940, 1943, 1946, 1949, 1952, 1955, 1958, 1961, 1964, 1967, 1970, 1973, 1976, 1979, 1982, 1985, 1988, 1991, 1994, 1997, 2000, 2003, 2006, 2009, 2012, 2015, 2018, 2021, 2024, 2027, 2030, 2032, 2034, 2036, 2038, 2040, 2042, 2044, 2046, 2048, 2050, 2052, 2054, 2056, 2058, 2060, 2062, 2064, 2066, 2068, 2070, 2072, 2074, 2076, 2078, 2080, 2082, 2084, 2086, 2088, 2090, 2092, 2094, 2096, 2098, 2100, 2102, 2104, 2106, 2108, 2110, 2112, 2114, 2116, 2118, 2120, 2122, 2124, 2126, 2128, 2130, 2132, 2134, 2136, 2138, 2140, 2142, 2144, 2146, 2148, 2150, 2152, 2154, 2156, 2158, 2160, 2162, 2164, 2166, 2168, 2170, 2172, 2174, 2176, 2178, 2180, 2182, 2184, 2186, 2188, 2190, 2192, 2194, 2196, 2198, 2200],
+    "cavalry": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1854, 1858, 1862, 1866, 1870, 1874, 1878, 1882, 1886, 1890, 1894, 1898, 1902, 1906, 1910, 1914, 1918, 1922, 1926, 1930, 1934, 1938, 1942, 1946, 1950],
+    "militia": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1895, 1900, 1904, 1908, 1912, 1916, 1920, 1924, 1928, 1932, 1936, 1940, 1944, 1948, 1952, 1956, 1960, 1964, 1968, 1972, 1976, 1980, 1984, 1988, 1992, 1996, 2000, 2004, 2008, 2012, 2016, 2020, 2024, 2028, 2032, 2036, 2040, 2044, 2048, 2052, 2056, 2060, 2064, 2068, 2072, 2076, 2080, 2084, 2088, 2092, 2096, 2100, 2104, 2108, 2112, 2116, 2120, 2124, 2128, 2132, 2136, 2140, 2144, 2148, 2152, 2156, 2160, 2164, 2168, 2172, 2176, 2180, 2184, 2188, 2192, 2196, 2200],
+    "artillery": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1895, 1900, 1905, 1910, 1915, 1920, 1925, 1930, 1935, 1940, 1945, 1950, 1955, 1960, 1965, 1970, 1975, 1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020, 2025, 2030, 2035, 2040, 2044, 2048, 2052, 2056, 2060, 2064, 2068, 2072, 2076, 2080, 2084, 2088, 2092, 2096, 2100, 2104, 2108, 2112, 2116, 2120, 2124, 2128, 2132, 2136, 2140, 2144, 2148, 2152, 2156, 2160, 2164, 2168, 2172, 2176, 2180, 2184, 2188, 2192, 2196, 2200]
   },
   "unit_event_log": {
     "turn": 0,

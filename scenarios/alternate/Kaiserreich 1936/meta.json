@@ -1,127 +1,4 @@
 {
-  "version": "v52",
-  "generated_at": "2026-11-30T22:14:24.862138",
-  "date": {
-    "day": 15,
-    "month": 1,
-    "year": 1936,
-    "total_turns": 0
-  },
-  "loop_map": true,
-  "player_country": "None",
-  "active_players": [],
-  "current_player_index": 0,
-  "tactical_player_unit_id": null,
-  "scenario_settings": {
-    "fog_of_war": true,
-    "casus_belli_required": true,
-    "days_per_turn": "Default",
-    "use_scripted_events": true,
-    "ai_disabled": false,
-    "force_time_appropriate_research": true,
-    "base_days_per_turn": 15
-  },
-  "scenario_metadata": {
-    "author": "",
-    "description": "",
-    "interesting_countries": []
-  },
-  "standalone_export_settings": {
-    "background_color": [30, 30, 30],
-    "background_image": "",
-    "image_fit": "fill",
-    "image_smoothing": true,
-    "music": {
-      "album_name": "",
-      "starting_song": "",
-      "icon": "",
-      "songs": [],
-      "base_albums": []
-    }
-  },
-  "script_variables": [],
-  "global_rules": [],
-  "default_research": {
-    "infantry_type": 31,
-    "cavalry": 32,
-    "militia": 30,
-    "artillery": 28,
-    "trucks": 1,
-    "armored_personnel_carriers": 0,
-    "infantry_fighting_vehicle": 0,
-    "civilian_car": 1,
-    "ww1_armored_car": 1,
-    "armored_car": 5,
-    "ww1_tank": 1,
-    "light_tank": 5,
-    "medium_tank": 3,
-    "heavy_tank": 2,
-    "super_heavy_tank": 0,
-    "landkreuzer_p1000_ratte": 0,
-    "landkreuzer_p1500_monster": 0,
-    "electromagnetic_launcher": 0,
-    "railgun": 0,
-    "main_battle_tank": 0,
-    "ww1_railroad_gun": 1,
-    "ww2_railroad_gun": 1,
-    "carrack": 6,
-    "ironclad": 5,
-    "pre-dreadnought": 5,
-    "dreadnought": 5,
-    "battleship": 4,
-    "destroyer": 9,
-    "aircraft_carrier": 4,
-    "submarine": 9,
-    "basic_factory": 1,
-    "waltham_system": 1,
-    "mechanical_reaper": 1,
-    "metal_shaper": 1,
-    "steam_hammer": 1,
-    "bessemer_process": 1,
-    "electricity": 1,
-    "lightbulb": 1,
-    "industrial_air_compressor": 1,
-    "diesel_engine": 1,
-    "assembly_line": 1,
-    "conveyor_belt": 1,
-    "continuous_assembly_line": 1,
-    "machine_tools": 1,
-    "just_in_time_manufacturing": 0,
-    "industrial_robot": 0,
-    "stanford_arm": 0,
-    "asea_irb_6": 0,
-    "computer_numerical_control": 0,
-    "3d_printing": 0,
-    "internet_of_things": 0,
-    "industry_4_0": 0,
-    "industry_5_0": 0,
-    "factory": 4,
-    "bergius_process": 1,
-    "fuel_refining": 12,
-    "basic_recruitment": 1,
-    "recruitment_buildings": 14,
-    "general_recruitment": 13,
-    "resource_refining": 34,
-    "heavier_than_air_flight": 1,
-    "biplane": 5,
-    "biplane_bomber": 5,
-    "zeppelin": 1,
-    "piston_fighter": 2,
-    "piston_bomber": 2,
-    "monoplane_transport": 2,
-    "v1_flying_bomb": 0,
-    "v2_rocket": 0,
-    "jet_engine": 0,
-    "jet_fighter": 0,
-    "jet_bomber": 0,
-    "jet_transport": 0
-  },
-  "research_years": {
-    "infantry_type": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1894, 1898, 1902, 1906, 1910, 1914, 1918, 1922, 1925, 1928, 1931, 1934, 1937, 1940, 1943, 1946, 1949, 1952, 1955, 1958, 1961, 1964, 1967, 1970, 1973, 1976, 1979, 1982, 1985, 1988, 1991, 1994, 1997, 2000, 2003, 2006, 2009, 2012, 2015, 2018, 2021, 2024, 2027, 2030, 2032, 2034, 2036, 2038, 2040, 2042, 2044, 2046, 2048, 2050, 2052, 2054, 2056, 2058, 2060, 2062, 2064, 2066, 2068, 2070, 2072, 2074, 2076, 2078, 2080, 2082, 2084, 2086, 2088, 2090, 2092, 2094, 2096, 2098, 2100, 2102, 2104, 2106, 2108, 2110, 2112, 2114, 2116, 2118, 2120, 2122, 2124, 2126, 2128, 2130, 2132, 2134, 2136, 2138, 2140, 2142, 2144, 2146, 2148, 2150, 2152, 2154, 2156, 2158, 2160, 2162, 2164, 2166, 2168, 2170, 2172, 2174, 2176, 2178, 2180, 2182, 2184, 2186, 2188, 2190, 2192, 2194, 2196, 2198, 2200],
-    "cavalry": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1854, 1858, 1862, 1866, 1870, 1874, 1878, 1882, 1886, 1890, 1894, 1898, 1902, 1906, 1910, 1914, 1918, 1922, 1926, 1930, 1934, 1938, 1942, 1946, 1950],
-    "militia": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1895, 1900, 1904, 1908, 1912, 1916, 1920, 1924, 1928, 1932, 1936, 1940, 1944, 1948, 1952, 1956, 1960, 1964, 1968, 1972, 1976, 1980, 1984, 1988, 1992, 1996, 2000, 2004, 2008, 2012, 2016, 2020, 2024, 2028, 2032, 2036, 2040, 2044, 2048, 2052, 2056, 2060, 2064, 2068, 2072, 2076, 2080, 2084, 2088, 2092, 2096, 2100, 2104, 2108, 2112, 2116, 2120, 2124, 2128, 2132, 2136, 2140, 2144, 2148, 2152, 2156, 2160, 2164, 2168, 2172, 2176, 2180, 2184, 2188, 2192, 2196, 2200],
-    "artillery": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1895, 1900, 1905, 1910, 1915, 1920, 1925, 1930, 1935, 1940, 1945, 1950, 1955, 1960, 1965, 1970, 1975, 1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020, 2025, 2030, 2035, 2040, 2044, 2048, 2052, 2056, 2060, 2064, 2068, 2072, 2076, 2080, 2084, 2088, 2092, 2096, 2100, 2104, 2108, 2112, 2116, 2120, 2124, 2128, 2132, 2136, 2140, 2144, 2148, 2152, 2156, 2160, 2164, 2168, 2172, 2176, 2180, 2184, 2188, 2192, 2196, 2200]
-  },
   "nation_data": {
     "Ocean": {
       "name": "Ocean",
@@ -486,8 +363,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
-      "faction": "",
-      "is_faction_leader": false,
       "master": "",
       "puppet_type": "",
       "relations": {
@@ -597,13 +472,13 @@
       },
       "adjective": "Austrian",
       "puppets": ["Bohemia", "Galicia", "Croatia", "Hungary"],
-      "faction": "Austro-Hungarian Empire",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Austro-Hungarian Empire",
+      "is_faction_leader": true
     },
     "German Empire": {
       "name": "German Empire",
@@ -707,13 +582,13 @@
       },
       "adjective": "German",
       "puppets": ["Ostafrika", "East Asia", "United Baltic Dutchy", "Kingdom of Lithuania", "Kingdom of Flanders-Wallonia", "Poland", "Morocco"],
-      "faction": "The Reichspakt",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Reichspakt",
+      "is_faction_leader": true
     },
     "Weimar Republic": {},
     "Canada": {
@@ -828,8 +703,6 @@
         "Tannu Tuva": 100
       },
       "puppets": [],
-      "faction": "",
-      "is_faction_leader": false,
       "master": "",
       "puppet_type": "",
       "adjective": "Soviet",
@@ -932,13 +805,13 @@
         "Austria": 100
       },
       "adjective": "Hungarian",
-      "faction": "Austro-Hungarian Empire",
-      "is_faction_leader": false,
       "master": "Austria",
       "puppet_type": "Autonomous",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Austro-Hungarian Empire",
+      "is_faction_leader": false
     },
     "Italy": {
       "name": "Republic of Italy",
@@ -1028,8 +901,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAYAAAA6/NlyAAAU+UlEQVR42m3b5++f0xsH8PuhpyKECCEEIQhSxIhWKFIrqJWiaI1WbFWbovberVlKbbVn7b1HUXuvf+L88rqS9yfH9+fByf251znX+7re1zjnPp/hp59+ar/88ku1n3/+uX3//fft66+/bsuWLav21VdftR9++KF9++237ZtvvqnfP/74Y51/8skn7f3332/vvPNOe/XVV9tHH31U7+gnfWnG0L744ot69vLLL29nnHFGO+CAA9qkSZPahAkT2p577tl22GGHtvXWW7ctt9yyrqVtscUWbfPNN2+bbbZZ22STTdr48ePrGefujRs3rtr666/f1ltvvTquscYabd11121rr712W3311ev6hhtu2AYAAigCfvnll9U+/vjjAvThhx+2t99+uy1YsKDddddd7YUXXmjz589vd955Z3v00UfbokWL6hmAPX/dddfV8wAuWbKk3XzzzW3evHnt8ccfb2+99Va78MIL29SpU6tNnjy5HXnkkW2//fZrBx98cAHZaqutCghw22yzTR032GCDOrq/8cYbj8Bvuummo+dd1wAF2jv9EeiBRVjq3XffbW+88cYIoPbZZ5/VPZaNRV9++eV29913l4VmzpxZYB988MF26aWXtvPPP78sprEeAOecc0678cYb2zHHHNOOPfbYdtRRR7V99923nXnmme3oo4+uZ0444YS6v9NOO1UDIEL7DRyhHVl6o402KuG1ddZZZwTeMwC77vdaa61Vith+++3bjjvuWO8OQC1dunREzw8++KCOL774YlnvqaeeKvCecc91FgZ0zpw5BWDvvfduU6ZMaRMnTiy67bPPPm3nnXeu64ccckibNWtWAWfJk046aWTZPfbYox100EFtxowZbZdddinrEcqRoICw4LbbblvA3Yt1gUZR16IcLcqgAPf1RYm77bZbO/DAA9uAwnzSkRXRm9U///zzoiWfW7x4cTvllFPacccdV7SmCDT1++KLL273339/WRxIgGkUFWnVca+99irQRxxxRDvrrLPaySefXM+6z289f/zxx5eQzoELIO9vt912xRr3+DTQlOuad1jZs7G6a8BTFkvryzvGHABjuTfffLMojbL5/fDDD7dLLrmkXX/99e3JJ58s4A899FABZmX+uHDhwjqykIBDWAAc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",
       "pending_diplomacy": {},
-      "faction": "",
-      "is_faction_leader": false,
       "relations": {
         "German Reich": 100,
         "Slovakia": 100
@@ -1228,11 +1099,11 @@
         "Greece": 100
       },
       "adjective": "Romanian",
-      "faction": "The Belgrade Pact",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Belgrade Pact",
+      "is_faction_leader": false
     },
     "Spain": {
       "name": "Kingdom of Spain",
@@ -1658,11 +1529,11 @@
         "White Ruthenia": 100
       },
       "adjective": "Ukrainian",
-      "faction": "The Reichspakt",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Reichspakt",
+      "is_faction_leader": false
     },
     "Russia": {
       "name": "Russian Republic",
@@ -1758,13 +1629,13 @@
       },
       "adjective": "Russian",
       "puppets": ["Emirate of Bukhara", "Alash Autonomy"],
-      "faction": "The Moscow Accord",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Moscow Accord",
+      "is_faction_leader": true
     },
     "Sweden": {
       "name": "Sweden",
@@ -1993,8 +1864,6 @@
         "German Reich": 100,
         "Italy": 100
       },
-      "faction": "",
-      "is_faction_leader": false,
       "master": "",
       "puppet_type": "",
       "siphon_rates": {
@@ -2262,13 +2131,13 @@
         "Greece": 100
       },
       "adjective": "Serbian",
-      "faction": "The Belgrade Pact",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Belgrade Pact",
+      "is_faction_leader": true
     },
     "Norway": {
       "name": "Norway",
@@ -2493,8 +2362,6 @@
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
       "puppets": [],
-      "faction": "",
-      "is_faction_leader": false,
       "master": "",
       "puppet_type": "",
       "relations": {
@@ -3026,8 +2893,6 @@
         "Xinjiang": 100,
         "Shanxi": 100
       },
-      "faction": "",
-      "is_faction_leader": false,
       "master": "",
       "puppet_type": "",
       "adjective": "Chinese",
@@ -3105,8 +2970,6 @@
         "Xinjiang": 100,
         "Shanxi": 100
       },
-      "faction": "",
-      "is_faction_leader": false,
       "adjective": "Chinese",
       "diplo_responses": {},
       "military_attaches": [],
@@ -3212,8 +3075,6 @@
         "Kingdom of Sardinia": 100,
         "National France": 100
       },
-      "faction": "The Entente",
-      "is_faction_leader": false,
       "master": "",
       "puppet_type": "",
       "adjective": "Australian",
@@ -3221,7 +3082,9 @@
       "scripted_events": [],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Entente",
+      "is_faction_leader": false
     },
     "New Zealand": {
       "name": "New Zealand",
@@ -3293,8 +3156,6 @@
         "Dominion of Canada": 100,
         "Union of South Africa": 100
       },
-      "faction": "",
-      "is_faction_leader": false,
       "master": "",
       "puppet_type": "",
       "adjective": "New Zealandian",
@@ -3499,12 +3360,12 @@
         "White Ruthenia": 100
       },
       "adjective": "Finnish",
-      "faction": "The Reichspakt",
-      "is_faction_leader": false,
       "scripted_events": [],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Reichspakt",
+      "is_faction_leader": false
     },
     "Estonia": {
       "name": "Estonia",
@@ -4309,8 +4170,6 @@
         "Soviet Union": 100,
         "Tannu Tuva": 100
       },
-      "faction": "",
-      "is_faction_leader": false,
       "master": "",
       "puppet_type": "",
       "adjective": "Mongolian",
@@ -5023,13 +4882,13 @@
         "Morocco": 100
       },
       "adjective": "Polish",
-      "faction": "The Reichspakt",
-      "is_faction_leader": false,
       "master": "German Empire",
       "puppet_type": "Autonomous",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Reichspakt",
+      "is_faction_leader": false
     },
     "Belarus": {
       "name": "Belarus",
@@ -5285,11 +5144,11 @@
         "Serbia": 100
       },
       "adjective": "Greek",
-      "faction": "The Belgrade Pact",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Belgrade Pact",
+      "is_faction_leader": false
     },
     "Albania": {
       "name": "Albania",
@@ -6776,8 +6635,6 @@
         "Xinjiang": 100,
         "Shanxi": 100
       },
-      "faction": "",
-      "is_faction_leader": false,
       "adjective": "Guangxi",
       "diplo_responses": {},
       "military_attaches": [],
@@ -6852,8 +6709,6 @@
         "Xinjiang": 100,
         "Shanxi": 100
       },
-      "faction": "",
-      "is_faction_leader": false,
       "adjective": "Yunnanian",
       "diplo_responses": {},
       "military_attaches": [],
@@ -6955,8 +6810,6 @@
         "Xinjiang": 100,
         "Shanxi": 100
       },
-      "faction": "",
-      "is_faction_leader": false,
       "adjective": "Xibean",
       "diplo_responses": {},
       "military_attaches": [],
@@ -7058,8 +6911,6 @@
         "Xibei San Ma": 100,
         "Shanxi": 100
       },
-      "faction": "",
-      "is_faction_leader": false,
       "adjective": "Kumul",
       "master": "Qing Dynasty",
       "puppet_type": "Autonomous",
@@ -7604,8 +7455,6 @@
         "Soviet Union": 100,
         "Mongolia": 100
       },
-      "faction": "",
-      "is_faction_leader": false,
       "master": "",
       "puppet_type": "",
       "siphon_rates": {
@@ -7718,8 +7567,6 @@
         "British America": 100,
         "Kingdom of Sardinia": 100
       },
-      "faction": "The Entente",
-      "is_faction_leader": false,
       "master": "Dominion of Canada",
       "puppet_type": "Integrated",
       "adjective": "British Indian",
@@ -7732,7 +7579,9 @@
       },
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Entente",
+      "is_faction_leader": false
     },
     "Libya": {
       "name": "Libya",
@@ -7889,8 +7738,6 @@
       "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAABBklEQVR42mPgTND9P5Iww6iHRz086uFRD496eNTDox4e9fCw8LBre8J/dDAsPUwMePbu1dD38PyDazA8tuDAWpzqbzy9N3Q9jA0M2zzMn2KM17PP3r8aXh7G59lhV2htPb+foIcGUxJnoGXsgvA/qBh/qtHI8PCwK7SQQenSDrL1D0kPi6abU6R/yHn48dsXJOk1rAqAmzGah4eqh0UzzP+LZ1kNn2oJ3dNHb55FkWOL1Rxe9TAxsTyYkjrNOg8olkSqDM8BAHTAHq9DUI9Akt7QHgDABtac3I6h7uO3z/8/f/86PEY8FPLtCY54jA7ijXp41MOjHh718KiHRz086uFRDw83DAD3ZuTeRWj68AAAAABJRU5ErkJggg==",
       "portrait_data": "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",
       "pending_diplomacy": {},
-      "faction": "The Cairo Pact",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "puppets": [],
@@ -7909,7 +7756,9 @@
       "adjective": "Egyptian",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Cairo Pact",
+      "is_faction_leader": true
     },
     "Jordan": {
       "name": "Jordan",
@@ -8135,8 +7984,6 @@
       "pending_diplomacy": {},
       "relations": {},
       "adjective": "Mutasarrife",
-      "faction": "",
-      "is_faction_leader": false,
       "master": "Ottoman Empire",
       "puppet_type": "Integrated",
       "spawned_territories": [1292, 1298, 1328, 1346, 1363, 1388, 1390],
@@ -8633,8 +8480,6 @@
         "Japanese Empire": 100,
         "Mengjiang": 100
       },
-      "faction": "The Co-Prosperity Sphere",
-      "is_faction_leader": false,
       "master": "",
       "puppet_type": "",
       "siphon_rates": {
@@ -8646,7 +8491,9 @@
       "adjective": "Fengtianian",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Co-Prosperity Sphere",
+      "is_faction_leader": false
     },
     "Afghanistan": {
       "name": "Kingdom of Afghanistan",
@@ -8844,13 +8691,13 @@
         "East Asia": 100
       },
       "adjective": "Moroccan",
-      "faction": "The Reichspakt",
-      "is_faction_leader": false,
       "master": "German Empire",
       "puppet_type": "Autonomous",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Reichspakt",
+      "is_faction_leader": false
     },
     "Scotland": {
       "name": "Scotland",
@@ -8991,14 +8838,14 @@
         "Mengjiang": 100
       },
       "puppets": [],
-      "faction": "The Co-Prosperity Sphere",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "adjective": "Japanese",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Co-Prosperity Sphere",
+      "is_faction_leader": true
     },
     "Brittany": {},
     "Kuwait": {
@@ -9223,8 +9070,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
-      "faction": "",
-      "is_faction_leader": false,
       "master": "",
       "puppet_type": "",
       "relations": {
@@ -9799,8 +9644,6 @@
       "pending_diplomacy": {},
       "relations": {},
       "adjective": "Puerto Rican",
-      "faction": "",
-      "is_faction_leader": false,
       "master": "United States of America",
       "puppet_type": "Integrated",
       "spawned_territories": [1690],
@@ -10226,14 +10069,14 @@
         "Union of Britain": 100
       },
       "adjective": "French",
-      "faction": "The Third Internationale",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "scripted_events": [],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Third Internationale",
+      "is_faction_leader": true
     },
     "Combined Syndicates of America": {},
     "Eritrea": {
@@ -10600,8 +10443,6 @@
       "pending_diplomacy": {},
       "relations": {},
       "adjective": "Ice",
-      "faction": "",
-      "is_faction_leader": false,
       "master": "Denmark",
       "puppet_type": "Integrated",
       "spawned_territories": [35, 38],
@@ -10705,8 +10546,6 @@
       "portrait_data": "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",
       "pending_diplomacy": {},
       "relations": {},
-      "faction": "",
-      "is_faction_leader": false,
       "master": "United States of America",
       "puppet_type": "Integrated",
       "siphon_rates": {
@@ -10823,13 +10662,13 @@
         "Morocco": 100
       },
       "adjective": "Baltic",
-      "faction": "The Reichspakt",
-      "is_faction_leader": false,
       "master": "German Empire",
       "puppet_type": "Autonomous",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Reichspakt",
+      "is_faction_leader": false
     },
     "Tomsk": {},
     "Sokoto": {},
@@ -11356,13 +11195,13 @@
         "Morocco": 100
       },
       "adjective": "Lithuanian",
-      "faction": "The Reichspakt",
-      "is_faction_leader": false,
       "master": "German Empire",
       "puppet_type": "Autonomous",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Reichspakt",
+      "is_faction_leader": false
     },
     "Kokand": {},
     "Liangguang Clique": {
@@ -11556,11 +11395,11 @@
         "Union of South Africa": 100
       },
       "adjective": "Sardinian",
-      "faction": "The Entente",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Entente",
+      "is_faction_leader": false
     },
     "Par\u00e1": {
       "name": "Patagonian Workers' Front",
@@ -11623,8 +11462,6 @@
       "pending_diplomacy": {},
       "relations": {},
       "adjective": "Patagonian",
-      "faction": "",
-      "is_faction_leader": false,
       "master": "Chile",
       "puppet_type": "Autonomous",
       "diplo_responses": {},
@@ -11797,8 +11634,6 @@
         "Manchukuo": 100,
         "Japanese Empire": 100
       },
-      "faction": "",
-      "is_faction_leader": false,
       "master": "",
       "puppet_type": "",
       "siphon_rates": {
@@ -12830,11 +12665,11 @@
         "Union of Britain": 100
       },
       "adjective": "Italian",
-      "faction": "The Third Internationale",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Third Internationale",
+      "is_faction_leader": false
     },
     "Yakutia": {},
     "Illinois": {},
@@ -13718,13 +13553,13 @@
         "Croatia": 100
       },
       "adjective": "Galician-Lodomerian",
-      "faction": "Austro-Hungarian Empire",
-      "is_faction_leader": false,
       "master": "Austria",
       "puppet_type": "Autonomous",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Austro-Hungarian Empire",
+      "is_faction_leader": false
     },
     "Alto Rio Negro": {},
     "Atlantis": {},
@@ -14432,11 +14267,11 @@
         "Socialist Republic of Italy": 100
       },
       "adjective": "British",
-      "faction": "The Third Internationale",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Third Internationale",
+      "is_faction_leader": false
     },
     "Western Command Center": {},
     "Kingdom of Armenia": {},
@@ -14582,12 +14417,12 @@
         "Emirate of Nedj and Hasa": 100
       },
       "adjective": "Cyrenaican",
-      "faction": "The Cairo Pact",
-      "is_faction_leader": false,
       "scripted_events": [],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Cairo Pact",
+      "is_faction_leader": false
     },
     "Emirate of Bukhara": {
       "name": "Emirate of Bukhara",
@@ -14682,13 +14517,13 @@
         "Alash Autonomy": 100
       },
       "adjective": "Bukharan",
-      "faction": "The Moscow Accord",
-      "is_faction_leader": false,
       "master": "Russia",
       "puppet_type": "Autonomous",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Moscow Accord",
+      "is_faction_leader": false
     },
     "East Germany": {},
     "West Germany": {},
@@ -14888,11 +14723,11 @@
         "Finland": 100
       },
       "adjective": "White Ruthenian",
-      "faction": "The Reichspakt",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Reichspakt",
+      "is_faction_leader": false
     },
     "Tasmania": {},
     "Saxony": {},
@@ -14985,8 +14820,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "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",
       "pending_diplomacy": {},
-      "faction": "The Entente",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "relations": {
@@ -15007,7 +14840,9 @@
       "scripted_events": [],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Entente",
+      "is_faction_leader": true
     },
     "Emirate of Afghsnistan": {
       "name": "Emirate of Afghsnistan",
@@ -15146,11 +14981,11 @@
         "Emirate of Nedj and Hasa": 100
       },
       "adjective": "Jabal Shammarian",
-      "faction": "The Cairo Pact",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Cairo Pact",
+      "is_faction_leader": false
     },
     "Emirate of Nedj and Hasa": {
       "name": "Emirate of Nedj and Hasa",
@@ -15246,12 +15081,12 @@
         "Emirate of Jabal Shammar": 100
       },
       "adjective": "Nedj and Hasanian",
-      "faction": "The Cairo Pact",
-      "is_faction_leader": false,
       "scripted_events": [],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Cairo Pact",
+      "is_faction_leader": false
     },
     "Communist Party of India": {},
     "British-Japanese Empire": {},
@@ -15354,11 +15189,11 @@
       },
       "adjective": "French",
       "claims": [1857, 1929, 1880, 1944, 1876, 1941, 1907, 2069, 2101, 2108, 2064, 2072, 2031, 2028, 1985, 2114, 2137, 2143, 1834, 2257, 2303, 2312, 2333, 2325, 2356, 2355, 2367, 2376, 1632, 1617, 1661, 1645, 1684, 1694, 1710, 1709, 1693, 1723, 1756, 1780, 1789, 1769, 1805, 1827, 1853, 1871, 1840, 1788, 1799, 1835, 2346, 1943],
-      "faction": "The Entente",
-      "is_faction_leader": false,
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Entente",
+      "is_faction_leader": false
     },
     "League of Eight Provinces": {
       "name": "League of Eight Provinces",
@@ -15551,13 +15386,13 @@
         "Croatia": 100
       },
       "adjective": "Bohemian",
-      "faction": "Austro-Hungarian Empire",
-      "is_faction_leader": false,
       "master": "Austria",
       "puppet_type": "Autonomous",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Austro-Hungarian Empire",
+      "is_faction_leader": false
     },
     "Alash Autonomy": {
       "name": "Alash Autonomy",
@@ -15652,8 +15487,6 @@
         "Emirate of Bukhara": 100
       },
       "adjective": "Alash",
-      "faction": "The Moscow Accord",
-      "is_faction_leader": false,
       "master": "Russia",
       "puppet_type": "Integrated",
       "spawned_territories": [428, 448, 449, 497, 505, 519, 551, 579, 583, 612, 642, 666, 710, 730, 731, 788],
@@ -15665,7 +15498,9 @@
       "scripted_events": [],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Moscow Accord",
+      "is_faction_leader": false
     },
     "Achaemenid Empire": {},
     "Ural League": {},
@@ -16102,8 +15937,6 @@
         "Morocco": 100
       },
       "adjective": "MittleAfrikan",
-      "faction": "The Reichspakt",
-      "is_faction_leader": false,
       "master": "German Empire",
       "puppet_type": "Integrated",
       "spawned_territories": [1800, 1809, 1812, 1819, 1821, 1832, 1842, 1854, 1855, 1857, 1862, 1876, 1880, 1886, 1897, 1898, 1906, 1907, 1921, 1925, 1926, 1928, 1929, 1930, 1941, 1944, 1946, 1956, 1962, 1970, 1977, 1982, 1983, 1985, 1989, 1994, 1999, 2002, 2005, 2007, 2010, 2013, 2018, 2025, 2028, 2031, 2033, 2037, 2041, 2059, 2060, 2062, 2064, 2067, 2069, 2072, 2085, 2094, 2095, 2096, 2101, 2103, 2105, 2106, 2108, 2114, 2130, 2137, 2143, 2144, 2145, 2147, 2152, 2159, 2164, 2168, 2169, 2172, 2173, 2175, 2176, 2181, 2189, 2208, 2210, 2215, 2221, 2226, 2228, 2234, 2245, 2247, 2263, 2274, 2278, 2291, 2294, 2298, 2308, 2310, 2314, 2319, 2352, 2354, 2387, 2388, 2421],
@@ -16114,7 +15947,9 @@
       },
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Reichspakt",
+      "is_faction_leader": false
     },
     "Croatia": {
       "name": "Kingdom of Illyria",
@@ -16211,13 +16046,13 @@
         "Hungary": 100
       },
       "adjective": "Croatian",
-      "faction": "Austro-Hungarian Empire",
-      "is_faction_leader": false,
       "master": "Austria",
       "puppet_type": "Autonomous",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Austro-Hungarian Empire",
+      "is_faction_leader": false
     },
     "Reichskommissariat Kaukasien": {},
     "Reno": {},
@@ -16441,14 +16276,14 @@
         "Morocco": 100
       },
       "adjective": "Flanders-Wallonian",
-      "faction": "The Reichspakt",
-      "is_faction_leader": false,
       "master": "German Empire",
       "puppet_type": "Autonomous",
       "scripted_events": [],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Reichspakt",
+      "is_faction_leader": false
     },
     "Afrika Korps": {},
     "Alberta": {},
@@ -16556,8 +16391,6 @@
         "Morocco": 100
       },
       "adjective": "East Asian",
-      "faction": "The Reichspakt",
-      "is_faction_leader": false,
       "master": "German Empire",
       "puppet_type": "Integrated",
       "spawned_territories": [1617, 1632, 1645, 1658, 1661, 1684, 1693, 1694, 1709, 1710, 1723, 1756, 1764, 1780, 1789, 1807, 1827, 1853, 1871, 1965, 1979, 1980, 1996, 2006, 2024, 2029, 2036, 2098, 2120, 2140, 2149, 2161, 2163, 2206, 2249, 2313, 2346, 2404],
@@ -16568,7 +16401,9 @@
       },
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Reichspakt",
+      "is_faction_leader": false
     },
     "Mega City One": {},
     "Mississippi": {},
@@ -16743,14 +16578,14 @@
         "Kingdom of Sardinia": 100,
         "National France": 100
       },
-      "faction": "The Entente",
-      "is_faction_leader": false,
       "master": "",
       "puppet_type": "",
       "adjective": "South African",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Entente",
+      "is_faction_leader": false
     },
     "Confederate States of America": {},
     "Democratic Republic of the Congo": {
@@ -16985,8 +16820,6 @@
       },
       "adjective": "Caribeans",
       "claims": [1633],
-      "faction": "The Entente",
-      "is_faction_leader": false,
       "master": "Dominion of Canada",
       "puppet_type": "Integrated",
       "spawned_territories": [1255, 1430, 1506, 1679, 1743, 1808, 1923, 1943],
@@ -16998,7 +16831,9 @@
       "scripted_events": [],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "The Entente",
+      "is_faction_leader": false
     },
     "Free France": {},
     "Croissant Republic": {},
@@ -18542,8 +18377,6 @@
       "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAABNUlEQVR42mO4t0Pp/0jCDKMeHvXwqIdHPTzqYQqxhAjzfwYGhuHn4fs7lcAew4WF+ZmGnofxeQgfPrVcbujFMDEeu7t9mOVhSVEWogNn50yZ4VFoIccoMSlhWHnYWIudYMHlYcM1dD2MLd9ik0dX+2DXEPTw9U0KOAsrYgq1YVlKgzAoWQ/5UppQTN3eqkjQjLIkQarHNs1jGFcLS0acBYxxJWNaJW+6l9K4sJoCK8mpZNB4GJ/HrgELsmHVWyK1tOXmZARjmFobQ46h5eErGxTwlr7EJO9h1dLChs10OYaPh5E9oqfORpTaIe1hUkYvhlWSHnEevrhOgWDdOiwLLXZWxpERw/JSLKN5eFh7uCRREEVswyTpkdvwGNYe3jZdmqz+8+jc0qiHRz086uFRD496eBhiAPwrC2mj5u41AAAAAElFTkSuQmCC",
       "portrait_data": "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",
       "pending_diplomacy": {},
-      "faction": "",
-      "is_faction_leader": false,
       "relations": {
         "Nationalist China": 100,
         "Communist China": 100,
@@ -19056,8 +18889,6 @@
       "pending_diplomacy": {},
       "relations": {},
       "adjective": "Dutch East Indian",
-      "faction": "",
-      "is_faction_leader": false,
       "master": "Netherlands",
       "puppet_type": "Integrated",
       "spawned_territories": [1992, 2012, 2021, 2038, 2040, 2042, 2047, 2048, 2050, 2053, 2054, 2055, 2063, 2065, 2070, 2080, 2086, 2088, 2089, 2090, 2091, 2097, 2102, 2107, 2109, 2112, 2113, 2117, 2118, 2122, 2125, 2132, 2135, 2138, 2146, 2148, 2153, 2165, 2179, 2182, 2184, 2185, 2186, 2193, 2202, 2204, 2205, 2209, 2224, 2225, 2239],
@@ -19403,8 +19234,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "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",
       "pending_diplomacy": {},
-      "faction": "",
-      "is_faction_leader": false,
       "master": "Chile",
       "puppet_type": "Autonomous",
       "relations": {},
@@ -19479,7 +19308,15 @@
     "Sao Tome and Principe": {},
     "Singapore": {},
     "Somaliland": {},
-    "Sudan People's Liberation Movement": {}
+    "Sudan People's Liberation Movement": {},
+    "Cabo Verde": {},
+    "Comoros": {},
+    "Federated States of Micronesia": {},
+    "Kiribati": {},
+    "Nauru": {},
+    "Antigua and Barbuda": {},
+    "Grenada": {},
+    "Saint Vincent and the Grenadines": {}
   },
   "factions": {
     "faction-136ea1b55b280279f81ccaeb": {
@@ -19530,6 +19367,129 @@
       "members": ["Commune of France", "Socialist Republic of Italy", "Union of Britain"],
       "pre_war_borders": {}
     }
+  },
+  "script_variables": [],
+  "tactical_player_unit_id": null,
+  "version": "v53",
+  "generated_at": "2026-12-05T11:38:23.141669",
+  "date": {
+    "day": 15,
+    "month": 1,
+    "year": 1936,
+    "total_turns": 0
+  },
+  "loop_map": true,
+  "player_country": "None",
+  "active_players": [],
+  "current_player_index": 0,
+  "scenario_settings": {
+    "fog_of_war": true,
+    "casus_belli_required": true,
+    "days_per_turn": "Default",
+    "use_scripted_events": true,
+    "ai_disabled": false,
+    "force_time_appropriate_research": true,
+    "base_days_per_turn": 15
+  },
+  "scenario_metadata": {
+    "author": "",
+    "description": "",
+    "interesting_countries": []
+  },
+  "standalone_export_settings": {
+    "background_color": [30, 30, 30],
+    "background_image": "",
+    "image_fit": "fill",
+    "image_smoothing": true,
+    "music": {
+      "album_name": "",
+      "starting_song": "",
+      "icon": "",
+      "songs": [],
+      "base_albums": []
+    }
+  },
+  "global_rules": [],
+  "default_research": {
+    "infantry_type": 31,
+    "cavalry": 32,
+    "militia": 30,
+    "artillery": 28,
+    "trucks": 1,
+    "armored_personnel_carriers": 0,
+    "infantry_fighting_vehicle": 0,
+    "civilian_car": 1,
+    "ww1_armored_car": 1,
+    "armored_car": 5,
+    "ww1_tank": 1,
+    "light_tank": 5,
+    "medium_tank": 3,
+    "heavy_tank": 2,
+    "super_heavy_tank": 0,
+    "landkreuzer_p1000_ratte": 0,
+    "landkreuzer_p1500_monster": 0,
+    "electromagnetic_launcher": 0,
+    "railgun": 0,
+    "main_battle_tank": 0,
+    "ww1_railroad_gun": 1,
+    "ww2_railroad_gun": 1,
+    "carrack": 6,
+    "ironclad": 5,
+    "pre-dreadnought": 5,
+    "dreadnought": 5,
+    "battleship": 4,
+    "destroyer": 9,
+    "aircraft_carrier": 4,
+    "submarine": 9,
+    "basic_factory": 1,
+    "waltham_system": 1,
+    "mechanical_reaper": 1,
+    "metal_shaper": 1,
+    "steam_hammer": 1,
+    "bessemer_process": 1,
+    "electricity": 1,
+    "lightbulb": 1,
+    "industrial_air_compressor": 1,
+    "diesel_engine": 1,
+    "assembly_line": 1,
+    "conveyor_belt": 1,
+    "continuous_assembly_line": 1,
+    "machine_tools": 1,
+    "just_in_time_manufacturing": 0,
+    "industrial_robot": 0,
+    "stanford_arm": 0,
+    "asea_irb_6": 0,
+    "computer_numerical_control": 0,
+    "3d_printing": 0,
+    "internet_of_things": 0,
+    "industry_4_0": 0,
+    "industry_5_0": 0,
+    "factory": 4,
+    "bergius_process": 1,
+    "fuel_refining": 12,
+    "basic_recruitment": 1,
+    "recruitment_buildings": 14,
+    "general_recruitment": 13,
+    "resource_refining": 34,
+    "heavier_than_air_flight": 1,
+    "biplane": 5,
+    "biplane_bomber": 5,
+    "zeppelin": 1,
+    "piston_fighter": 2,
+    "piston_bomber": 2,
+    "monoplane_transport": 2,
+    "v1_flying_bomb": 0,
+    "v2_rocket": 0,
+    "jet_engine": 0,
+    "jet_fighter": 0,
+    "jet_bomber": 0,
+    "jet_transport": 0
+  },
+  "research_years": {
+    "infantry_type": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1894, 1898, 1902, 1906, 1910, 1914, 1918, 1922, 1925, 1928, 1931, 1934, 1937, 1940, 1943, 1946, 1949, 1952, 1955, 1958, 1961, 1964, 1967, 1970, 1973, 1976, 1979, 1982, 1985, 1988, 1991, 1994, 1997, 2000, 2003, 2006, 2009, 2012, 2015, 2018, 2021, 2024, 2027, 2030, 2032, 2034, 2036, 2038, 2040, 2042, 2044, 2046, 2048, 2050, 2052, 2054, 2056, 2058, 2060, 2062, 2064, 2066, 2068, 2070, 2072, 2074, 2076, 2078, 2080, 2082, 2084, 2086, 2088, 2090, 2092, 2094, 2096, 2098, 2100, 2102, 2104, 2106, 2108, 2110, 2112, 2114, 2116, 2118, 2120, 2122, 2124, 2126, 2128, 2130, 2132, 2134, 2136, 2138, 2140, 2142, 2144, 2146, 2148, 2150, 2152, 2154, 2156, 2158, 2160, 2162, 2164, 2166, 2168, 2170, 2172, 2174, 2176, 2178, 2180, 2182, 2184, 2186, 2188, 2190, 2192, 2194, 2196, 2198, 2200],
+    "cavalry": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1854, 1858, 1862, 1866, 1870, 1874, 1878, 1882, 1886, 1890, 1894, 1898, 1902, 1906, 1910, 1914, 1918, 1922, 1926, 1930, 1934, 1938, 1942, 1946, 1950],
+    "militia": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1895, 1900, 1904, 1908, 1912, 1916, 1920, 1924, 1928, 1932, 1936, 1940, 1944, 1948, 1952, 1956, 1960, 1964, 1968, 1972, 1976, 1980, 1984, 1988, 1992, 1996, 2000, 2004, 2008, 2012, 2016, 2020, 2024, 2028, 2032, 2036, 2040, 2044, 2048, 2052, 2056, 2060, 2064, 2068, 2072, 2076, 2080, 2084, 2088, 2092, 2096, 2100, 2104, 2108, 2112, 2116, 2120, 2124, 2128, 2132, 2136, 2140, 2144, 2148, 2152, 2156, 2160, 2164, 2168, 2172, 2176, 2180, 2184, 2188, 2192, 2196, 2200],
+    "artillery": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1895, 1900, 1905, 1910, 1915, 1920, 1925, 1930, 1935, 1940, 1945, 1950, 1955, 1960, 1965, 1970, 1975, 1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020, 2025, 2030, 2035, 2040, 2044, 2048, 2052, 2056, 2060, 2064, 2068, 2072, 2076, 2080, 2084, 2088, 2092, 2096, 2100, 2104, 2108, 2112, 2116, 2120, 2124, 2128, 2132, 2136, 2140, 2144, 2148, 2152, 2156, 2160, 2164, 2168, 2172, 2176, 2180, 2184, 2188, 2192, 2196, 2200]
   },
   "unit_event_log": {
     "turn": 0,

@@ -1,126 +1,4 @@
 {
-  "version": "v52",
-  "generated_at": "2026-11-30T22:14:06.368170",
-  "date": {
-    "day": 15,
-    "month": 2,
-    "year": 1939,
-    "total_turns": 0
-  },
-  "loop_map": true,
-  "player_country": "Editor",
-  "active_players": [],
-  "current_player_index": 0,
-  "tactical_player_unit_id": null,
-  "scenario_settings": {
-    "fog_of_war": true,
-    "casus_belli_required": true,
-    "days_per_turn": "Default",
-    "use_scripted_events": true,
-    "ai_disabled": false,
-    "force_time_appropriate_research": true
-  },
-  "scenario_metadata": {
-    "author": "",
-    "description": "",
-    "interesting_countries": []
-  },
-  "standalone_export_settings": {
-    "background_color": [30, 30, 30],
-    "background_image": "",
-    "image_fit": "fill",
-    "image_smoothing": true,
-    "music": {
-      "album_name": "",
-      "starting_song": "",
-      "icon": "",
-      "songs": [],
-      "base_albums": []
-    }
-  },
-  "script_variables": [],
-  "global_rules": [],
-  "default_research": {
-    "infantry_type": 32,
-    "cavalry": 33,
-    "militia": 30,
-    "artillery": 28,
-    "trucks": 1,
-    "armored_personnel_carriers": 0,
-    "infantry_fighting_vehicle": 0,
-    "civilian_car": 1,
-    "ww1_armored_car": 1,
-    "armored_car": 6,
-    "ww1_tank": 1,
-    "light_tank": 6,
-    "medium_tank": 3,
-    "heavy_tank": 3,
-    "super_heavy_tank": 0,
-    "landkreuzer_p1000_ratte": 0,
-    "landkreuzer_p1500_monster": 0,
-    "electromagnetic_launcher": 0,
-    "railgun": 0,
-    "main_battle_tank": 0,
-    "ww1_railroad_gun": 1,
-    "ww2_railroad_gun": 1,
-    "carrack": 6,
-    "ironclad": 5,
-    "pre-dreadnought": 5,
-    "dreadnought": 5,
-    "battleship": 5,
-    "destroyer": 10,
-    "aircraft_carrier": 4,
-    "submarine": 10,
-    "basic_factory": 1,
-    "waltham_system": 1,
-    "mechanical_reaper": 1,
-    "metal_shaper": 1,
-    "steam_hammer": 1,
-    "bessemer_process": 1,
-    "electricity": 1,
-    "lightbulb": 1,
-    "industrial_air_compressor": 1,
-    "diesel_engine": 1,
-    "assembly_line": 1,
-    "conveyor_belt": 1,
-    "continuous_assembly_line": 1,
-    "machine_tools": 1,
-    "just_in_time_manufacturing": 0,
-    "industrial_robot": 0,
-    "stanford_arm": 0,
-    "asea_irb_6": 0,
-    "computer_numerical_control": 0,
-    "3d_printing": 0,
-    "internet_of_things": 0,
-    "industry_4_0": 0,
-    "industry_5_0": 0,
-    "factory": 4,
-    "bergius_process": 1,
-    "fuel_refining": 14,
-    "basic_recruitment": 1,
-    "recruitment_buildings": 14,
-    "general_recruitment": 13,
-    "resource_refining": 35,
-    "heavier_than_air_flight": 1,
-    "biplane": 5,
-    "biplane_bomber": 5,
-    "zeppelin": 1,
-    "piston_fighter": 3,
-    "piston_bomber": 2,
-    "monoplane_transport": 2,
-    "v1_flying_bomb": 0,
-    "v2_rocket": 0,
-    "jet_engine": 0,
-    "jet_fighter": 0,
-    "jet_bomber": 0,
-    "jet_transport": 0
-  },
-  "research_years": {
-    "infantry_type": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1894, 1898, 1902, 1906, 1910, 1914, 1918, 1922, 1925, 1928, 1931, 1934, 1937, 1940, 1943, 1946, 1949, 1952, 1955, 1958, 1961, 1964, 1967, 1970, 1973, 1976, 1979, 1982, 1985, 1988, 1991, 1994, 1997, 2000, 2003, 2006, 2009, 2012, 2015, 2018, 2021, 2024, 2027, 2030, 2032, 2034, 2036, 2038, 2040, 2042, 2044, 2046, 2048, 2050, 2052, 2054, 2056, 2058, 2060, 2062, 2064, 2066, 2068, 2070, 2072, 2074, 2076, 2078, 2080, 2082, 2084, 2086, 2088, 2090, 2092, 2094, 2096, 2098, 2100, 2102, 2104, 2106, 2108, 2110, 2112, 2114, 2116, 2118, 2120, 2122, 2124, 2126, 2128, 2130, 2132, 2134, 2136, 2138, 2140, 2142, 2144, 2146, 2148, 2150, 2152, 2154, 2156, 2158, 2160, 2162, 2164, 2166, 2168, 2170, 2172, 2174, 2176, 2178, 2180, 2182, 2184, 2186, 2188, 2190, 2192, 2194, 2196, 2198, 2200],
-    "cavalry": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1854, 1858, 1862, 1866, 1870, 1874, 1878, 1882, 1886, 1890, 1894, 1898, 1902, 1906, 1910, 1914, 1918, 1922, 1926, 1930, 1934, 1938, 1942, 1946, 1950],
-    "militia": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1895, 1900, 1904, 1908, 1912, 1916, 1920, 1924, 1928, 1932, 1936, 1940, 1944, 1948, 1952, 1956, 1960, 1964, 1968, 1972, 1976, 1980, 1984, 1988, 1992, 1996, 2000, 2004, 2008, 2012, 2016, 2020, 2024, 2028, 2032, 2036, 2040, 2044, 2048, 2052, 2056, 2060, 2064, 2068, 2072, 2076, 2080, 2084, 2088, 2092, 2096, 2100, 2104, 2108, 2112, 2116, 2120, 2124, 2128, 2132, 2136, 2140, 2144, 2148, 2152, 2156, 2160, 2164, 2168, 2172, 2176, 2180, 2184, 2188, 2192, 2196, 2200],
-    "artillery": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1895, 1900, 1905, 1910, 1915, 1920, 1925, 1930, 1935, 1940, 1945, 1950, 1955, 1960, 1965, 1970, 1975, 1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020, 2025, 2030, 2035, 2040, 2044, 2048, 2052, 2056, 2060, 2064, 2068, 2072, 2076, 2080, 2084, 2088, 2092, 2096, 2100, 2104, 2108, 2112, 2116, 2120, 2124, 2128, 2132, 2136, 2140, 2144, 2148, 2152, 2156, 2160, 2164, 2168, 2172, 2176, 2180, 2184, 2188, 2192, 2196, 2200]
-  },
   "nation_data": {
     "Ocean": {
       "name": "Ocean",
@@ -409,12 +287,12 @@
         "French Madagascar": 100
       },
       "puppets": ["French Madagascar", "French Indochina"],
-      "faction": "Allies",
-      "is_faction_leader": false,
       "adjective": "French",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Allies",
+      "is_faction_leader": false
     },
     "Vichy France": {},
     "United States of America": {
@@ -600,8 +478,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
-      "faction": "Axis",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "relations": {
@@ -614,7 +490,9 @@
       "adjective": "German",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Axis",
+      "is_faction_leader": true
     },
     "Austria-Hungary": {
       "name": "Austria-Hungary",
@@ -864,8 +742,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
-      "faction": "Allies",
-      "is_faction_leader": false,
       "master": "United Kingdom",
       "puppet_type": "Autonomous",
       "relations": {
@@ -885,7 +761,9 @@
       "adjective": "Canadian",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Allies",
+      "is_faction_leader": false
     },
     "Soviet Union": {
       "name": "Soviet Union",
@@ -980,14 +858,14 @@
         "Tannu Tuva": 100
       },
       "puppets": ["Tannu Tuva", "Mongolia"],
-      "faction": "Comintern",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "adjective": "Soviet",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Comintern",
+      "is_faction_leader": true
     },
     "Hungary": {
       "name": "Hungary",
@@ -1172,8 +1050,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
-      "faction": "Axis",
-      "is_faction_leader": false,
       "relations": {
         "German Reich": 100,
         "Slovakia": 100,
@@ -1185,7 +1061,9 @@
       "adjective": "Italian",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Axis",
+      "is_faction_leader": false
     },
     "Bulgaria": {
       "name": "Bulgaria",
@@ -2167,8 +2045,6 @@
         "Italian East Africa": 100,
         "Protectorate of Bohemia and Moravia": 100
       },
-      "faction": "Axis",
-      "is_faction_leader": false,
       "master": "German Reich",
       "puppet_type": "Integrated",
       "siphon_rates": {
@@ -2180,7 +2056,9 @@
       "spawned_territories": [544, 548, 561],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Axis",
+      "is_faction_leader": false
     },
     "Turkey": {
       "name": "Turkey",
@@ -2645,8 +2523,6 @@
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
       "puppets": ["Egypt", "Canada", "New Zealand", "Union of South Africa", "Australia", "British Malaya", "British Raj", "Oman"],
-      "faction": "Allies",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "relations": {
@@ -2666,7 +2542,9 @@
       "adjective": "British",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Allies",
+      "is_faction_leader": true
     },
     "Japan": {
       "name": "Japan",
@@ -2768,14 +2646,14 @@
         "Yunnan": -100
       },
       "puppets": ["Manchukuo"],
-      "faction": "Greater East Asia Co-Prosperity Sphere",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "adjective": "Japanese",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Greater East Asia Co-Prosperity Sphere",
+      "is_faction_leader": true
     },
     "Mexico": {
       "name": "Mexico",
@@ -3319,14 +3197,14 @@
         "Mengjiang": -100,
         "Japan": -100
       },
-      "faction": "Chinese Unified Front",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "adjective": "Chinese",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Chinese Unified Front",
+      "is_faction_leader": true
     },
     "Communist China": {
       "name": "Communist China",
@@ -3427,12 +3305,12 @@
         "Mengjiang": -100,
         "Manchukuo": -100
       },
-      "faction": "Chinese Unified Front",
-      "is_faction_leader": false,
       "adjective": "Chinese",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Chinese Unified Front",
+      "is_faction_leader": false
     },
     "Australia": {
       "name": "Australia",
@@ -3536,14 +3414,14 @@
         "French Indochina": 100,
         "French Madagascar": 100
       },
-      "faction": "Allies",
-      "is_faction_leader": false,
       "master": "United Kingdom",
       "puppet_type": "Autonomous",
       "adjective": "Australian",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Allies",
+      "is_faction_leader": false
     },
     "New Zealand": {
       "name": "New Zealand",
@@ -3647,14 +3525,14 @@
         "French Indochina": 100,
         "French Madagascar": 100
       },
-      "faction": "Allies",
-      "is_faction_leader": false,
       "master": "United Kingdom",
       "puppet_type": "Autonomous",
       "adjective": "New Zealand",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Allies",
+      "is_faction_leader": false
     },
     "Denmark": {
       "name": "Denmark",
@@ -4604,14 +4482,14 @@
         "French Indochina": 100,
         "French Madagascar": 100
       },
-      "faction": "Allies",
-      "is_faction_leader": false,
       "master": "United Kingdom",
       "puppet_type": "Autonomous",
       "adjective": "Omani",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Allies",
+      "is_faction_leader": false
     },
     "Yemen": {
       "name": "Mutawakkilite Kingdom of Yemen",
@@ -4799,14 +4677,14 @@
         "Soviet Union": 100,
         "Tannu Tuva": 100
       },
-      "faction": "Comintern",
-      "is_faction_leader": false,
       "master": "Soviet Union",
       "puppet_type": "Autonomous",
       "adjective": "Mongolian",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Comintern",
+      "is_faction_leader": false
     },
     "Venezuela": {
       "name": "Venezuela",
@@ -7270,12 +7148,12 @@
         "Manchukuo": -100,
         "Mengjiang": -100
       },
-      "faction": "Chinese Unified Front",
-      "is_faction_leader": false,
       "adjective": "Guangxi",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Chinese Unified Front",
+      "is_faction_leader": false
     },
     "Yunnan": {
       "name": "Yunnan",
@@ -7376,12 +7254,12 @@
         "Mengjiang": -100,
         "Manchukuo": -100
       },
-      "faction": "Chinese Unified Front",
-      "is_faction_leader": false,
       "adjective": "Yunnanian",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Chinese Unified Front",
+      "is_faction_leader": false
     },
     "Xibei San Ma": {
       "name": "Xibei San Ma",
@@ -7482,12 +7360,12 @@
         "Mengjiang": -100,
         "Manchukuo": -100
       },
-      "faction": "Chinese Unified Front",
-      "is_faction_leader": false,
       "adjective": "Xibeian",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Chinese Unified Front",
+      "is_faction_leader": false
     },
     "Xinjiang": {
       "name": "Xinjiang",
@@ -7588,12 +7466,12 @@
         "Mengjiang": -100,
         "Manchukuo": -100
       },
-      "faction": "Chinese Unified Front",
-      "is_faction_leader": false,
       "adjective": "Xinjiang",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Chinese Unified Front",
+      "is_faction_leader": false
     },
     "Ethiopia": {
       "name": "Ethiopia",
@@ -8037,8 +7915,6 @@
         "Soviet Union": 100,
         "Mongolia": 100
       },
-      "faction": "Comintern",
-      "is_faction_leader": false,
       "master": "Soviet Union",
       "puppet_type": "Integrated",
       "siphon_rates": {
@@ -8050,7 +7926,9 @@
       "spawned_territories": [617],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Comintern",
+      "is_faction_leader": false
     },
     "British Raj": {
       "name": "British Raj",
@@ -8154,14 +8032,14 @@
         "French Indochina": 100,
         "French Madagascar": 100
       },
-      "faction": "Allies",
-      "is_faction_leader": false,
       "master": "United Kingdom",
       "puppet_type": "Autonomous",
       "adjective": "British Indian",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Allies",
+      "is_faction_leader": false
     },
     "Libya": {
       "name": "Libya",
@@ -8318,8 +8196,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
-      "faction": "Allies",
-      "is_faction_leader": false,
       "master": "United Kingdom",
       "puppet_type": "Autonomous",
       "puppets": ["Sudan"],
@@ -8340,7 +8216,9 @@
       "adjective": "Egyptian",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Allies",
+      "is_faction_leader": false
     },
     "Jordan": {
       "name": "Jordan",
@@ -8956,8 +8834,6 @@
         "Yunnan": -100,
         "Shanxi": -100
       },
-      "faction": "Greater East Asia Co-Prosperity Sphere",
-      "is_faction_leader": false,
       "master": "Japan",
       "puppet_type": "Integrated",
       "siphon_rates": {
@@ -8970,7 +8846,9 @@
       "spawned_territories": [469, 552, 574, 586, 630, 662, 700, 771, 789, 797, 835, 854, 875, 880, 887, 920, 921, 945, 947, 967, 982, 985, 992, 998, 1020],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Greater East Asia Co-Prosperity Sphere",
+      "is_faction_leader": false
     },
     "Afghanistan": {
       "name": "Afghanistan",
@@ -9357,8 +9235,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
-      "faction": "Allies",
-      "is_faction_leader": false,
       "master": "Egypt",
       "puppet_type": "Integrated",
       "relations": {
@@ -9384,7 +9260,9 @@
       "spawned_territories": [1640, 1647, 1656, 1695, 1703, 1704, 1706, 1740, 1752, 1755, 1770, 1786, 1797, 1816, 1843, 1852, 1912, 1915, 1949],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Allies",
+      "is_faction_leader": false
     },
     "Vietnam": {
       "name": "Vietnam",
@@ -10405,8 +10283,6 @@
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
       "relations": {},
-      "faction": "",
-      "is_faction_leader": false,
       "master": "United States of America",
       "puppet_type": "Integrated",
       "siphon_rates": {
@@ -10827,8 +10703,6 @@
         "Yunnan": -100,
         "Guangxi Clique": -100
       },
-      "faction": "Greater East Asia Co-Prosperity Sphere",
-      "is_faction_leader": false,
       "master": "Manchukuo",
       "puppet_type": "Integrated",
       "siphon_rates": {
@@ -10840,7 +10714,9 @@
       "spawned_territories": [820, 879, 936, 974, 994],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Greater East Asia Co-Prosperity Sphere",
+      "is_faction_leader": false
     },
     "Merina": {},
     "Khmer Rouge": {},
@@ -12839,14 +12715,14 @@
         "French Indochina": 100,
         "French Madagascar": 100
       },
-      "faction": "Allies",
-      "is_faction_leader": false,
       "master": "United Kingdom",
       "puppet_type": "Autonomous",
       "adjective": "South African",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Allies",
+      "is_faction_leader": false
     },
     "Confederate States of America": {},
     "Democratic Republic of the Congo": {
@@ -14313,8 +14189,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
-      "faction": "Chinese Unified Front",
-      "is_faction_leader": false,
       "relations": {
         "Nationalist China": 100,
         "Communist China": 100,
@@ -14329,7 +14203,9 @@
       "adjective": "Shanxian",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Chinese Unified Front",
+      "is_faction_leader": false
     },
     "Sierra Leone": {
       "name": "Sierra Leone",
@@ -14814,8 +14690,6 @@
         "French Indochina": 100,
         "French Madagascar": 100
       },
-      "faction": "Allies",
-      "is_faction_leader": false,
       "master": "United Kingdom",
       "puppet_type": "Integrated",
       "siphon_rates": {
@@ -14827,7 +14701,9 @@
       "spawned_territories": [1965, 1979, 1980, 1996, 2006, 2024, 2029, 2036],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Allies",
+      "is_faction_leader": false
     },
     "French Indochina": {
       "name": "French Indochina",
@@ -14931,8 +14807,6 @@
         "British Malaya": 100,
         "French Madagascar": 100
       },
-      "faction": "Allies",
-      "is_faction_leader": false,
       "master": "France",
       "puppet_type": "Integrated",
       "siphon_rates": {
@@ -14944,7 +14818,9 @@
       "spawned_territories": [1617, 1632, 1645, 1661, 1684, 1693, 1694, 1709, 1710, 1723, 1756, 1769, 1780, 1788, 1789, 1799, 1805, 1827, 1835, 1840, 1853, 1871, 1878],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Allies",
+      "is_faction_leader": false
     },
     "French Madagascar": {
       "name": "French Madagascar",
@@ -15048,8 +14924,6 @@
         "British Malaya": 100,
         "French Indochina": 100
       },
-      "faction": "Allies",
-      "is_faction_leader": false,
       "master": "France",
       "puppet_type": "Integrated",
       "siphon_rates": {
@@ -15061,7 +14935,9 @@
       "spawned_territories": [2257, 2303, 2312, 2325, 2333, 2355, 2356, 2367, 2376],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Allies",
+      "is_faction_leader": false
     },
     "Italian East Africa": {
       "name": "Italian East Africa",
@@ -15157,8 +15033,6 @@
         "Slovakia": 100,
         "Protectorate of Bohemia and Moravia": 100
       },
-      "faction": "Axis",
-      "is_faction_leader": false,
       "master": "Italy",
       "puppet_type": "Integrated",
       "siphon_rates": {
@@ -15170,7 +15044,9 @@
       "spawned_territories": [1729, 1768, 1777, 1798, 1833, 1846, 1859, 1883, 1887, 1909, 1910, 1922, 1940, 1942, 1957, 1958, 1959, 1963, 1972, 1986, 2000, 2003, 2023],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Axis",
+      "is_faction_leader": false
     },
     "Malagasy Protectorate": {},
     "Protectorate of Bohemia and Moravia": {
@@ -15267,8 +15143,6 @@
         "Slovakia": 100,
         "Italian East Africa": 100
       },
-      "faction": "Axis",
-      "is_faction_leader": false,
       "master": "German Reich",
       "puppet_type": "Integrated",
       "siphon_rates": {
@@ -15280,7 +15154,9 @@
       "spawned_territories": [486, 490, 526, 547],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Axis",
+      "is_faction_leader": false
     },
     "Belgian Congo": {
       "name": "Belgian Congo",
@@ -15370,8 +15246,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
-      "faction": "",
-      "is_faction_leader": false,
       "master": "Belgium",
       "puppet_type": "Integrated",
       "relations": {},
@@ -15474,8 +15348,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
-      "faction": "",
-      "is_faction_leader": false,
       "master": "Netherlands",
       "puppet_type": "Integrated",
       "relations": {},
@@ -15716,6 +15588,14 @@
     "Singapore": {},
     "Somaliland": {},
     "Sudan People's Liberation Movement": {},
+    "Cabo Verde": {},
+    "Comoros": {},
+    "Federated States of Micronesia": {},
+    "Kiribati": {},
+    "Nauru": {},
+    "Antigua and Barbuda": {},
+    "Grenada": {},
+    "Saint Vincent and the Grenadines": {},
     "FACTION_WAR_MAPS": {
       "Greater East Asia Co-Prosperity Sphere": {
         "469": "Manchukuo",
@@ -16146,6 +16026,128 @@
         "1614": "Guangxi Clique"
       }
     }
+  },
+  "script_variables": [],
+  "tactical_player_unit_id": null,
+  "version": "v53",
+  "generated_at": "2026-12-05T11:38:05.600296",
+  "date": {
+    "day": 15,
+    "month": 2,
+    "year": 1939,
+    "total_turns": 0
+  },
+  "loop_map": true,
+  "player_country": "Editor",
+  "active_players": [],
+  "current_player_index": 0,
+  "scenario_settings": {
+    "fog_of_war": true,
+    "casus_belli_required": true,
+    "days_per_turn": "Default",
+    "use_scripted_events": true,
+    "ai_disabled": false,
+    "force_time_appropriate_research": true
+  },
+  "scenario_metadata": {
+    "author": "",
+    "description": "",
+    "interesting_countries": []
+  },
+  "standalone_export_settings": {
+    "background_color": [30, 30, 30],
+    "background_image": "",
+    "image_fit": "fill",
+    "image_smoothing": true,
+    "music": {
+      "album_name": "",
+      "starting_song": "",
+      "icon": "",
+      "songs": [],
+      "base_albums": []
+    }
+  },
+  "global_rules": [],
+  "default_research": {
+    "infantry_type": 32,
+    "cavalry": 33,
+    "militia": 30,
+    "artillery": 28,
+    "trucks": 1,
+    "armored_personnel_carriers": 0,
+    "infantry_fighting_vehicle": 0,
+    "civilian_car": 1,
+    "ww1_armored_car": 1,
+    "armored_car": 6,
+    "ww1_tank": 1,
+    "light_tank": 6,
+    "medium_tank": 3,
+    "heavy_tank": 3,
+    "super_heavy_tank": 0,
+    "landkreuzer_p1000_ratte": 0,
+    "landkreuzer_p1500_monster": 0,
+    "electromagnetic_launcher": 0,
+    "railgun": 0,
+    "main_battle_tank": 0,
+    "ww1_railroad_gun": 1,
+    "ww2_railroad_gun": 1,
+    "carrack": 6,
+    "ironclad": 5,
+    "pre-dreadnought": 5,
+    "dreadnought": 5,
+    "battleship": 5,
+    "destroyer": 10,
+    "aircraft_carrier": 4,
+    "submarine": 10,
+    "basic_factory": 1,
+    "waltham_system": 1,
+    "mechanical_reaper": 1,
+    "metal_shaper": 1,
+    "steam_hammer": 1,
+    "bessemer_process": 1,
+    "electricity": 1,
+    "lightbulb": 1,
+    "industrial_air_compressor": 1,
+    "diesel_engine": 1,
+    "assembly_line": 1,
+    "conveyor_belt": 1,
+    "continuous_assembly_line": 1,
+    "machine_tools": 1,
+    "just_in_time_manufacturing": 0,
+    "industrial_robot": 0,
+    "stanford_arm": 0,
+    "asea_irb_6": 0,
+    "computer_numerical_control": 0,
+    "3d_printing": 0,
+    "internet_of_things": 0,
+    "industry_4_0": 0,
+    "industry_5_0": 0,
+    "factory": 4,
+    "bergius_process": 1,
+    "fuel_refining": 14,
+    "basic_recruitment": 1,
+    "recruitment_buildings": 14,
+    "general_recruitment": 13,
+    "resource_refining": 35,
+    "heavier_than_air_flight": 1,
+    "biplane": 5,
+    "biplane_bomber": 5,
+    "zeppelin": 1,
+    "piston_fighter": 3,
+    "piston_bomber": 2,
+    "monoplane_transport": 2,
+    "v1_flying_bomb": 0,
+    "v2_rocket": 0,
+    "jet_engine": 0,
+    "jet_fighter": 0,
+    "jet_bomber": 0,
+    "jet_transport": 0
+  },
+  "research_years": {
+    "infantry_type": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1894, 1898, 1902, 1906, 1910, 1914, 1918, 1922, 1925, 1928, 1931, 1934, 1937, 1940, 1943, 1946, 1949, 1952, 1955, 1958, 1961, 1964, 1967, 1970, 1973, 1976, 1979, 1982, 1985, 1988, 1991, 1994, 1997, 2000, 2003, 2006, 2009, 2012, 2015, 2018, 2021, 2024, 2027, 2030, 2032, 2034, 2036, 2038, 2040, 2042, 2044, 2046, 2048, 2050, 2052, 2054, 2056, 2058, 2060, 2062, 2064, 2066, 2068, 2070, 2072, 2074, 2076, 2078, 2080, 2082, 2084, 2086, 2088, 2090, 2092, 2094, 2096, 2098, 2100, 2102, 2104, 2106, 2108, 2110, 2112, 2114, 2116, 2118, 2120, 2122, 2124, 2126, 2128, 2130, 2132, 2134, 2136, 2138, 2140, 2142, 2144, 2146, 2148, 2150, 2152, 2154, 2156, 2158, 2160, 2162, 2164, 2166, 2168, 2170, 2172, 2174, 2176, 2178, 2180, 2182, 2184, 2186, 2188, 2190, 2192, 2194, 2196, 2198, 2200],
+    "cavalry": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1854, 1858, 1862, 1866, 1870, 1874, 1878, 1882, 1886, 1890, 1894, 1898, 1902, 1906, 1910, 1914, 1918, 1922, 1926, 1930, 1934, 1938, 1942, 1946, 1950],
+    "militia": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1895, 1900, 1904, 1908, 1912, 1916, 1920, 1924, 1928, 1932, 1936, 1940, 1944, 1948, 1952, 1956, 1960, 1964, 1968, 1972, 1976, 1980, 1984, 1988, 1992, 1996, 2000, 2004, 2008, 2012, 2016, 2020, 2024, 2028, 2032, 2036, 2040, 2044, 2048, 2052, 2056, 2060, 2064, 2068, 2072, 2076, 2080, 2084, 2088, 2092, 2096, 2100, 2104, 2108, 2112, 2116, 2120, 2124, 2128, 2132, 2136, 2140, 2144, 2148, 2152, 2156, 2160, 2164, 2168, 2172, 2176, 2180, 2184, 2188, 2192, 2196, 2200],
+    "artillery": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1895, 1900, 1905, 1910, 1915, 1920, 1925, 1930, 1935, 1940, 1945, 1950, 1955, 1960, 1965, 1970, 1975, 1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020, 2025, 2030, 2035, 2040, 2044, 2048, 2052, 2056, 2060, 2064, 2068, 2072, 2076, 2080, 2084, 2088, 2092, 2096, 2100, 2104, 2108, 2112, 2116, 2120, 2124, 2128, 2132, 2136, 2140, 2144, 2148, 2152, 2156, 2160, 2164, 2168, 2172, 2176, 2180, 2184, 2188, 2192, 2196, 2200]
   },
   "unit_event_log": {
     "turn": 0,

@@ -1,126 +1,4 @@
 {
-  "version": "v52",
-  "generated_at": "2026-11-30T22:14:21.967025",
-  "date": {
-    "day": 15,
-    "month": 0,
-    "year": 1914,
-    "total_turns": 0
-  },
-  "loop_map": true,
-  "player_country": "None",
-  "active_players": [],
-  "current_player_index": 0,
-  "tactical_player_unit_id": null,
-  "scenario_settings": {
-    "fog_of_war": true,
-    "casus_belli_required": true,
-    "days_per_turn": "Default",
-    "use_scripted_events": true,
-    "ai_disabled": false,
-    "force_time_appropriate_research": true
-  },
-  "scenario_metadata": {
-    "author": "",
-    "description": "",
-    "interesting_countries": []
-  },
-  "standalone_export_settings": {
-    "background_color": [30, 30, 30],
-    "background_image": "",
-    "image_fit": "fill",
-    "image_smoothing": true,
-    "music": {
-      "album_name": "",
-      "starting_song": "",
-      "icon": "",
-      "songs": [],
-      "base_albums": []
-    }
-  },
-  "script_variables": [],
-  "global_rules": [],
-  "default_research": {
-    "infantry_type": 25,
-    "cavalry": 27,
-    "militia": 24,
-    "artillery": 23,
-    "trucks": 0,
-    "armored_personnel_carriers": 0,
-    "infantry_fighting_vehicle": 0,
-    "civilian_car": 1,
-    "ww1_armored_car": 1,
-    "armored_car": 0,
-    "ww1_tank": 0,
-    "light_tank": 0,
-    "medium_tank": 0,
-    "heavy_tank": 0,
-    "super_heavy_tank": 0,
-    "landkreuzer_p1000_ratte": 0,
-    "landkreuzer_p1500_monster": 0,
-    "electromagnetic_launcher": 0,
-    "railgun": 0,
-    "main_battle_tank": 0,
-    "ww1_railroad_gun": 0,
-    "ww2_railroad_gun": 0,
-    "carrack": 6,
-    "ironclad": 5,
-    "pre-dreadnought": 5,
-    "dreadnought": 4,
-    "battleship": 0,
-    "destroyer": 4,
-    "aircraft_carrier": 0,
-    "submarine": 4,
-    "basic_factory": 1,
-    "waltham_system": 1,
-    "mechanical_reaper": 1,
-    "metal_shaper": 1,
-    "steam_hammer": 1,
-    "bessemer_process": 1,
-    "electricity": 1,
-    "lightbulb": 1,
-    "industrial_air_compressor": 1,
-    "diesel_engine": 1,
-    "assembly_line": 1,
-    "conveyor_belt": 0,
-    "continuous_assembly_line": 0,
-    "machine_tools": 0,
-    "just_in_time_manufacturing": 0,
-    "industrial_robot": 0,
-    "stanford_arm": 0,
-    "asea_irb_6": 0,
-    "computer_numerical_control": 0,
-    "3d_printing": 0,
-    "internet_of_things": 0,
-    "industry_4_0": 0,
-    "industry_5_0": 0,
-    "factory": 2,
-    "bergius_process": 1,
-    "fuel_refining": 1,
-    "basic_recruitment": 1,
-    "recruitment_buildings": 11,
-    "general_recruitment": 11,
-    "resource_refining": 29,
-    "heavier_than_air_flight": 1,
-    "biplane": 1,
-    "biplane_bomber": 0,
-    "zeppelin": 1,
-    "piston_fighter": 0,
-    "piston_bomber": 0,
-    "monoplane_transport": 0,
-    "v1_flying_bomb": 0,
-    "v2_rocket": 0,
-    "jet_engine": 0,
-    "jet_fighter": 0,
-    "jet_bomber": 0,
-    "jet_transport": 0
-  },
-  "research_years": {
-    "infantry_type": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1894, 1898, 1902, 1906, 1910, 1914, 1918, 1922, 1925, 1928, 1931, 1934, 1937, 1940, 1943, 1946, 1949, 1952, 1955, 1958, 1961, 1964, 1967, 1970, 1973, 1976, 1979, 1982, 1985, 1988, 1991, 1994, 1997, 2000, 2003, 2006, 2009, 2012, 2015, 2018, 2021, 2024, 2027, 2030, 2032, 2034, 2036, 2038, 2040, 2042, 2044, 2046, 2048, 2050, 2052, 2054, 2056, 2058, 2060, 2062, 2064, 2066, 2068, 2070, 2072, 2074, 2076, 2078, 2080, 2082, 2084, 2086, 2088, 2090, 2092, 2094, 2096, 2098, 2100, 2102, 2104, 2106, 2108, 2110, 2112, 2114, 2116, 2118, 2120, 2122, 2124, 2126, 2128, 2130, 2132, 2134, 2136, 2138, 2140, 2142, 2144, 2146, 2148, 2150, 2152, 2154, 2156, 2158, 2160, 2162, 2164, 2166, 2168, 2170, 2172, 2174, 2176, 2178, 2180, 2182, 2184, 2186, 2188, 2190, 2192, 2194, 2196, 2198, 2200],
-    "cavalry": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1854, 1858, 1862, 1866, 1870, 1874, 1878, 1882, 1886, 1890, 1894, 1898, 1902, 1906, 1910, 1914, 1918, 1922, 1926, 1930, 1934, 1938, 1942, 1946, 1950],
-    "militia": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1895, 1900, 1904, 1908, 1912, 1916, 1920, 1924, 1928, 1932, 1936, 1940, 1944, 1948, 1952, 1956, 1960, 1964, 1968, 1972, 1976, 1980, 1984, 1988, 1992, 1996, 2000, 2004, 2008, 2012, 2016, 2020, 2024, 2028, 2032, 2036, 2040, 2044, 2048, 2052, 2056, 2060, 2064, 2068, 2072, 2076, 2080, 2084, 2088, 2092, 2096, 2100, 2104, 2108, 2112, 2116, 2120, 2124, 2128, 2132, 2136, 2140, 2144, 2148, 2152, 2156, 2160, 2164, 2168, 2172, 2176, 2180, 2184, 2188, 2192, 2196, 2200],
-    "artillery": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1895, 1900, 1905, 1910, 1915, 1920, 1925, 1930, 1935, 1940, 1945, 1950, 1955, 1960, 1965, 1970, 1975, 1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020, 2025, 2030, 2035, 2040, 2044, 2048, 2052, 2056, 2060, 2064, 2068, 2072, 2076, 2080, 2084, 2088, 2092, 2096, 2100, 2104, 2108, 2112, 2116, 2120, 2124, 2128, 2132, 2136, 2140, 2144, 2148, 2152, 2156, 2160, 2164, 2168, 2172, 2176, 2180, 2184, 2188, 2192, 2196, 2200]
-  },
   "nation_data": {
     "Ocean": {
       "name": "Ocean",
@@ -351,14 +229,14 @@
         "Portugal": 100,
         "Spanish Empire": 100
       },
-      "faction": "Anti British Coalition",
-      "is_faction_leader": false,
       "master": "",
       "puppet_type": "",
       "adjective": "Roman",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Anti British Coalition",
+      "is_faction_leader": false
     },
     "Carthage": {
       "name": "Carthage",
@@ -546,8 +424,6 @@
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
       "puppets": ["Brittany", "Occitania", "Alsace-Lorraine"],
-      "faction": "Dual Monarchy",
-      "is_faction_leader": false,
       "master": "England",
       "puppet_type": "Autonomous",
       "relations": {
@@ -563,7 +439,9 @@
       "adjective": "French",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Dual Monarchy",
+      "is_faction_leader": false
     },
     "Vichy France": {},
     "United States of America": {},
@@ -750,8 +628,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
-      "faction": "Dual Monarchy",
-      "is_faction_leader": false,
       "master": "Occitania",
       "puppet_type": "Integrated",
       "relations": {
@@ -773,7 +649,9 @@
       "spawned_territories": [480, 510, 522, 558],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Dual Monarchy",
+      "is_faction_leader": false
     },
     "German Empire": {},
     "Weimar Republic": {},
@@ -1065,8 +943,6 @@
       "pending_diplomacy": {},
       "relations": {},
       "puppets": ["Norway"],
-      "faction": "",
-      "is_faction_leader": false,
       "master": "Denmark",
       "puppet_type": "Autonomous",
       "adjective": "Swedish",
@@ -1449,8 +1325,6 @@
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
       "relations": {},
-      "faction": "",
-      "is_faction_leader": false,
       "master": "Sweden",
       "puppet_type": "Integrated",
       "siphon_rates": {
@@ -1558,8 +1432,6 @@
         "Holy Roman Empire": 100,
         "Spanish Empire": 100
       },
-      "faction": "Anti British Coalition",
-      "is_faction_leader": false,
       "master": "Holy Roman Empire",
       "puppet_type": "Autonomous",
       "siphon_rates": {
@@ -1570,7 +1442,9 @@
       "adjective": "Portuguese",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Anti British Coalition",
+      "is_faction_leader": false
     },
     "United Kingdom": {},
     "Japan": {},
@@ -1783,8 +1657,6 @@
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
       "relations": {},
-      "faction": "",
-      "is_faction_leader": false,
       "master": "Carthage",
       "puppet_type": "Integrated",
       "siphon_rates": {
@@ -1895,14 +1767,14 @@
         "Portugal": 100,
         "Spanish Empire": 100
       },
-      "faction": "Anti British Coalition",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "adjective": "Irish",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Anti British Coalition",
+      "is_faction_leader": true
     },
     "Greece": {},
     "Albania": {},
@@ -2020,8 +1892,6 @@
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
       "relations": {},
-      "faction": "",
-      "is_faction_leader": false,
       "master": "Egypt",
       "puppet_type": "Integrated",
       "siphon_rates": {
@@ -2125,8 +1995,6 @@
       "pending_diplomacy": {},
       "relations": {},
       "puppets": ["Sudan", "Libya"],
-      "faction": "",
-      "is_faction_leader": false,
       "master": "Ottoman Empire",
       "puppet_type": "Autonomous",
       "adjective": "Egyptian",
@@ -2336,8 +2204,6 @@
         "England": 100,
         "Achaemenid Empire": 100
       },
-      "faction": "Dual Monarchy",
-      "is_faction_leader": false,
       "master": "England",
       "puppet_type": "Integrated",
       "siphon_rates": {
@@ -2349,7 +2215,9 @@
       "spawned_territories": [91, 107, 127, 144, 149],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Dual Monarchy",
+      "is_faction_leader": false
     },
     "Japanese Empire": {},
     "Brittany": {
@@ -2440,8 +2308,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
-      "faction": "Dual Monarchy",
-      "is_faction_leader": false,
       "master": "France",
       "puppet_type": "Integrated",
       "relations": {
@@ -2463,7 +2329,9 @@
       "spawned_territories": [356, 357, 376, 394],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Dual Monarchy",
+      "is_faction_leader": false
     },
     "Kuwait": {},
     "Somalia": {},
@@ -2556,8 +2424,6 @@
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
       "relations": {},
-      "faction": "",
-      "is_faction_leader": false,
       "master": "Egypt",
       "puppet_type": "Integrated",
       "siphon_rates": {
@@ -2770,8 +2636,6 @@
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
       "relations": {},
-      "faction": "",
-      "is_faction_leader": false,
       "master": "Prussia",
       "puppet_type": "Autonomous",
       "adjective": "Polish-Lithuanian",
@@ -2889,14 +2753,14 @@
         "Scotland": 100,
         "Wales": 100
       },
-      "faction": "Dual Monarchy",
-      "is_faction_leader": false,
       "master": "France",
       "puppet_type": "Autonomous",
       "adjective": "Occitanian",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Dual Monarchy",
+      "is_faction_leader": false
     },
     "Pocatello": {},
     "Zlatoust": {},
@@ -3007,8 +2871,6 @@
         "Portugal": 100,
         "Spanish Empire": 100
       },
-      "faction": "Anti British Coalition",
-      "is_faction_leader": false,
       "master": "Spanish Empire",
       "puppet_type": "Integrated",
       "siphon_rates": {
@@ -3021,7 +2883,9 @@
       "spawned_territories": [211, 217, 220, 228, 229, 234, 240, 241, 249, 256, 263, 266, 267, 271, 273, 274, 283, 284, 287, 288, 290, 294, 298, 299, 309, 311, 313, 314, 318, 319, 325, 333, 340, 341, 351, 352, 369, 377, 386, 401, 409, 410, 424],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Anti British Coalition",
+      "is_faction_leader": false
     },
     "Iceland": {},
     "Deseret": {},
@@ -3201,8 +3065,6 @@
         "England": 100,
         "Achaemenid Empire": 100
       },
-      "faction": "Dual Monarchy",
-      "is_faction_leader": false,
       "master": "England",
       "puppet_type": "Integrated",
       "siphon_rates": {
@@ -3214,7 +3076,9 @@
       "spawned_territories": [200, 232],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Dual Monarchy",
+      "is_faction_leader": false
     },
     "Washington": {},
     "Wisconsin": {},
@@ -3597,8 +3461,6 @@
         "Scotland": 100,
         "Wales": 100
       },
-      "faction": "Dual Monarchy",
-      "is_faction_leader": false,
       "master": "France",
       "puppet_type": "Integrated",
       "siphon_rates": {
@@ -3610,7 +3472,9 @@
       "spawned_territories": [367, 384],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Dual Monarchy",
+      "is_faction_leader": false
     },
     "Galicia": {},
     "Alto Rio Negro": {},
@@ -3728,12 +3592,12 @@
         "Holy Roman Empire": 100
       },
       "puppets": ["Holy Roman Empire"],
-      "faction": "Anti British Coalition",
-      "is_faction_leader": false,
       "adjective": "Spanish",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Anti British Coalition",
+      "is_faction_leader": false
     },
     "Sparta": {},
     "Sulawesi": {},
@@ -3861,14 +3725,14 @@
         "Wales": 100
       },
       "puppets": ["France", "Scotland", "Wales"],
-      "faction": "Dual Monarchy",
-      "is_faction_leader": true,
       "master": "",
       "puppet_type": "",
       "adjective": "English",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Dual Monarchy",
+      "is_faction_leader": true
     },
     "Emirate of Cyrenaica": {},
     "Emirate of Bukhara": {},
@@ -4025,8 +3889,6 @@
       "flag_data": "DEFAULT",
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
-      "faction": "Dual Monarchy",
-      "is_faction_leader": false,
       "master": "Alsace-Lorraine",
       "puppet_type": "Integrated",
       "relations": {
@@ -4048,7 +3910,9 @@
       "spawned_territories": [350, 372, 405, 429, 440, 457, 464],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Dual Monarchy",
+      "is_faction_leader": false
     },
     "Ural League": {},
     "Turkestan Republic": {},
@@ -4545,7 +4409,15 @@
     "Sao Tome and Principe": {},
     "Singapore": {},
     "Somaliland": {},
-    "Sudan People's Liberation Movement": {}
+    "Sudan People's Liberation Movement": {},
+    "Cabo Verde": {},
+    "Comoros": {},
+    "Federated States of Micronesia": {},
+    "Kiribati": {},
+    "Nauru": {},
+    "Antigua and Barbuda": {},
+    "Grenada": {},
+    "Saint Vincent and the Grenadines": {}
   },
   "factions": {
     "faction-a45f1e9f91a95ca022483387": {
@@ -4560,6 +4432,128 @@
       "members": ["France", "Austria", "Scotland", "Brittany", "Occitania", "Wales", "Alsace-Lorraine", "England", "Achaemenid Empire"],
       "pre_war_borders": {}
     }
+  },
+  "script_variables": [],
+  "tactical_player_unit_id": null,
+  "version": "v53",
+  "generated_at": "2026-12-05T11:38:20.801706",
+  "date": {
+    "day": 15,
+    "month": 0,
+    "year": 1914,
+    "total_turns": 0
+  },
+  "loop_map": true,
+  "player_country": "None",
+  "active_players": [],
+  "current_player_index": 0,
+  "scenario_settings": {
+    "fog_of_war": true,
+    "casus_belli_required": true,
+    "days_per_turn": "Default",
+    "use_scripted_events": true,
+    "ai_disabled": false,
+    "force_time_appropriate_research": true
+  },
+  "scenario_metadata": {
+    "author": "",
+    "description": "",
+    "interesting_countries": []
+  },
+  "standalone_export_settings": {
+    "background_color": [30, 30, 30],
+    "background_image": "",
+    "image_fit": "fill",
+    "image_smoothing": true,
+    "music": {
+      "album_name": "",
+      "starting_song": "",
+      "icon": "",
+      "songs": [],
+      "base_albums": []
+    }
+  },
+  "global_rules": [],
+  "default_research": {
+    "infantry_type": 25,
+    "cavalry": 27,
+    "militia": 24,
+    "artillery": 23,
+    "trucks": 0,
+    "armored_personnel_carriers": 0,
+    "infantry_fighting_vehicle": 0,
+    "civilian_car": 1,
+    "ww1_armored_car": 1,
+    "armored_car": 0,
+    "ww1_tank": 0,
+    "light_tank": 0,
+    "medium_tank": 0,
+    "heavy_tank": 0,
+    "super_heavy_tank": 0,
+    "landkreuzer_p1000_ratte": 0,
+    "landkreuzer_p1500_monster": 0,
+    "electromagnetic_launcher": 0,
+    "railgun": 0,
+    "main_battle_tank": 0,
+    "ww1_railroad_gun": 0,
+    "ww2_railroad_gun": 0,
+    "carrack": 6,
+    "ironclad": 5,
+    "pre-dreadnought": 5,
+    "dreadnought": 4,
+    "battleship": 0,
+    "destroyer": 4,
+    "aircraft_carrier": 0,
+    "submarine": 4,
+    "basic_factory": 1,
+    "waltham_system": 1,
+    "mechanical_reaper": 1,
+    "metal_shaper": 1,
+    "steam_hammer": 1,
+    "bessemer_process": 1,
+    "electricity": 1,
+    "lightbulb": 1,
+    "industrial_air_compressor": 1,
+    "diesel_engine": 1,
+    "assembly_line": 1,
+    "conveyor_belt": 0,
+    "continuous_assembly_line": 0,
+    "machine_tools": 0,
+    "just_in_time_manufacturing": 0,
+    "industrial_robot": 0,
+    "stanford_arm": 0,
+    "asea_irb_6": 0,
+    "computer_numerical_control": 0,
+    "3d_printing": 0,
+    "internet_of_things": 0,
+    "industry_4_0": 0,
+    "industry_5_0": 0,
+    "factory": 2,
+    "bergius_process": 1,
+    "fuel_refining": 1,
+    "basic_recruitment": 1,
+    "recruitment_buildings": 11,
+    "general_recruitment": 11,
+    "resource_refining": 29,
+    "heavier_than_air_flight": 1,
+    "biplane": 1,
+    "biplane_bomber": 0,
+    "zeppelin": 1,
+    "piston_fighter": 0,
+    "piston_bomber": 0,
+    "monoplane_transport": 0,
+    "v1_flying_bomb": 0,
+    "v2_rocket": 0,
+    "jet_engine": 0,
+    "jet_fighter": 0,
+    "jet_bomber": 0,
+    "jet_transport": 0
+  },
+  "research_years": {
+    "infantry_type": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1894, 1898, 1902, 1906, 1910, 1914, 1918, 1922, 1925, 1928, 1931, 1934, 1937, 1940, 1943, 1946, 1949, 1952, 1955, 1958, 1961, 1964, 1967, 1970, 1973, 1976, 1979, 1982, 1985, 1988, 1991, 1994, 1997, 2000, 2003, 2006, 2009, 2012, 2015, 2018, 2021, 2024, 2027, 2030, 2032, 2034, 2036, 2038, 2040, 2042, 2044, 2046, 2048, 2050, 2052, 2054, 2056, 2058, 2060, 2062, 2064, 2066, 2068, 2070, 2072, 2074, 2076, 2078, 2080, 2082, 2084, 2086, 2088, 2090, 2092, 2094, 2096, 2098, 2100, 2102, 2104, 2106, 2108, 2110, 2112, 2114, 2116, 2118, 2120, 2122, 2124, 2126, 2128, 2130, 2132, 2134, 2136, 2138, 2140, 2142, 2144, 2146, 2148, 2150, 2152, 2154, 2156, 2158, 2160, 2162, 2164, 2166, 2168, 2170, 2172, 2174, 2176, 2178, 2180, 2182, 2184, 2186, 2188, 2190, 2192, 2194, 2196, 2198, 2200],
+    "cavalry": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1854, 1858, 1862, 1866, 1870, 1874, 1878, 1882, 1886, 1890, 1894, 1898, 1902, 1906, 1910, 1914, 1918, 1922, 1926, 1930, 1934, 1938, 1942, 1946, 1950],
+    "militia": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1895, 1900, 1904, 1908, 1912, 1916, 1920, 1924, 1928, 1932, 1936, 1940, 1944, 1948, 1952, 1956, 1960, 1964, 1968, 1972, 1976, 1980, 1984, 1988, 1992, 1996, 2000, 2004, 2008, 2012, 2016, 2020, 2024, 2028, 2032, 2036, 2040, 2044, 2048, 2052, 2056, 2060, 2064, 2068, 2072, 2076, 2080, 2084, 2088, 2092, 2096, 2100, 2104, 2108, 2112, 2116, 2120, 2124, 2128, 2132, 2136, 2140, 2144, 2148, 2152, 2156, 2160, 2164, 2168, 2172, 2176, 2180, 2184, 2188, 2192, 2196, 2200],
+    "artillery": [1800, 1805, 1810, 1815, 1820, 1825, 1830, 1835, 1840, 1845, 1850, 1855, 1860, 1865, 1870, 1875, 1880, 1885, 1890, 1895, 1900, 1905, 1910, 1915, 1920, 1925, 1930, 1935, 1940, 1945, 1950, 1955, 1960, 1965, 1970, 1975, 1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020, 2025, 2030, 2035, 2040, 2044, 2048, 2052, 2056, 2060, 2064, 2068, 2072, 2076, 2080, 2084, 2088, 2092, 2096, 2100, 2104, 2108, 2112, 2116, 2120, 2124, 2128, 2132, 2136, 2140, 2144, 2148, 2152, 2156, 2160, 2164, 2168, 2172, 2176, 2180, 2184, 2188, 2192, 2196, 2200]
   },
   "unit_event_log": {
     "turn": 0,
