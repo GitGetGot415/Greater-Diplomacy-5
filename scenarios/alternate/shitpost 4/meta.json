@@ -1709,7 +1709,7 @@
           "effects": [
             {
               "kind": "research_level",
-              "technology": "landkreuzer_p1000_ratte",
+              "technology": "landkreuzer_p1500_monster",
               "level": 1
             },
             {
@@ -1727,6 +1727,11 @@
           "prerequisites": ["bc66cb141c194cfda171863ee0250d9f"],
           "prerequisite_mode": "all",
           "effects": [
+            {
+              "kind": "research_level",
+              "technology": "electromagnetic_launcher",
+              "level": 1
+            },
             {
               "kind": "research_level",
               "technology": "railgun",
@@ -4094,7 +4099,7 @@
   "script_variables": [],
   "tactical_player_unit_id": null,
   "version": "v53",
-  "generated_at": "2026-12-05T11:38:25.823891",
+  "generated_at": "2026-12-05T13:34:14.007500",
   "date": {
     "day": 15,
     "month": 0,
@@ -4341,5 +4346,6 @@
         }
       ]
     }
-  }
+  },
+  "conversation_colors": {}
 }
