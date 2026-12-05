@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Only optional online features such as the version check need internet. -->
+    <!-- Only optional online features need internet: the version check and the LLM AI. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="Greater Diplomacy 5"
@@ -8,7 +8,7 @@
         android:allowBackup="false"
         android:hardwareAccelerated="true"
         android:theme="@android:style/Theme.Material.NoActionBar"
-        android:usesCleartextTraffic="false">
+        android:networkSecurityConfig="@xml/network_security_config">
         <activity
             android:name=".MainActivity"
             android:exported="true"

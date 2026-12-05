@@ -20,8 +20,10 @@ ANDROID_PROJECT_FILES = (
     "settings.gradle", "build.gradle", "gradle.properties", "gradlew", "gradlew.bat",
     "gradle/wrapper/gradle-wrapper.jar", "gradle/wrapper/gradle-wrapper.properties",
     "app/build.gradle", "app/src/main/AndroidManifest.xml",
+    "app/src/main/res/xml/network_security_config.xml",
     "app/src/main/java/org/greaterdiplomacy/gd5/MainActivity.java",
     "app/src/main/java/org/greaterdiplomacy/gd5/AndroidFiles.java",
+    "app/src/main/java/org/greaterdiplomacy/gd5/AndroidHttp.java",
 )
 ANDROID_APPLICATION_ID = "org.greaterdiplomacy.gd5"
 
