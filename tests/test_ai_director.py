@@ -9,6 +9,7 @@ have done on its own, which is also what happens with no model at all.
 Nothing here touches the network. The guard in setUp makes that a hard failure.
 """
 
+import asyncio
 import threading
 import unittest
 
@@ -31,7 +32,7 @@ class NoNetworkTestCase(unittest.TestCase):
         def forbidden(*args, **kwargs):
             raise AssertionError("test attempted a real network call")
 
-        for name in ("_session", "_gemini_client"):
+        for name in ("_session",):
             original = getattr(ai_handler, name)
             setattr(ai_handler, name, forbidden)
             self.addCleanup(lambda n=name, o=original: setattr(ai_handler, n, o))
@@ -295,7 +296,7 @@ class EndToEndTests(NoNetworkTestCase):
 
     def run_pass(self, game):
         ai_diplomacy.process_basic_proactive_ai(game)
-        ai_diplomacy.process_proactive_llm_tasks(game)
+        asyncio.run(ai_diplomacy.process_proactive_llm_tasks(game))
 
     def queued(self, game, nation):
         return {t: i.get("action") for t, i in
@@ -395,7 +396,7 @@ class EndToEndTests(NoNetworkTestCase):
         ai_diplomacy.process_basic_proactive_ai(game)
         batch = ai_diplomacy.start_proactive_llm_tasks(game)
         self.assertIsNotNone(batch, "the director had nobody to consult")
-        ai_diplomacy.finish_proactive_llm_tasks(game, batch)
+        asyncio.run(ai_diplomacy.finish_proactive_llm_tasks(game, batch))
         self.assertTrue(threads, "no director prompt was built")
         self.assertEqual(set(threads), {threading.current_thread()})
 
@@ -491,7 +492,7 @@ class RetaliationTests(unittest.TestCase):
             {"action": "WAR_DECLARATION", "target": "B", "reason": "spite", "turn": 0}]
 
         ai_diplomacy.process_basic_proactive_ai(game)
-        ai_diplomacy.process_proactive_llm_tasks(game)
+        asyncio.run(ai_diplomacy.process_proactive_llm_tasks(game))
 
         self.assertNotEqual(
             (game.world.nation_data["A"].get("pending_diplomacy") or {}).get("B", {}).get("action"),

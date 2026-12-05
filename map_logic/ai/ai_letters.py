@@ -26,7 +26,6 @@ import re
 
 import data.constants as c
 from data import queries
-from data.platform import IS_WEB
 from map_logic.ai import (ai_evaluation, ai_handler, ai_llm_runner, ai_opinion, ai_personality,
                           ai_prompts, ai_world)
 from map_logic.diplomacy import action_definitions, deal, diplomacy_messages, peace_scope
@@ -451,7 +450,7 @@ def apply_reply(context, job, reply, readers, turn):
         session_state.queued_letters.append((nation, to, text))
 
 
-def process_letters(context):
+async def process_letters(context):
     """Runs the turn's one letter sitting. Every model-driven AI country can write.
 
     The loading bar counts the countries that sit, which are known before the
@@ -468,7 +467,7 @@ def process_letters(context):
     # suppress this turn's replies.
     session_state.letter_answers = []
     mode = ai_handler.get_ai_mode()
-    if IS_WEB or mode == "OFF":
+    if mode == "OFF":
         return
 
     world = ai_world.for_screen(context)
@@ -518,7 +517,7 @@ def process_letters(context):
         # left to the response phase, which still answers it this turn.
         pass
 
-    outcome = ai_llm_runner.run_llm_batch(
+    outcome = await ai_llm_runner.run_llm_batch(
         jobs, call, record, record_fallback,
         on_progress=ai_llm_runner.make_progress_counter(
             context, "Writing Letters", "letters"),

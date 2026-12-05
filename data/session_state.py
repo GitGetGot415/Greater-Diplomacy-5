@@ -63,6 +63,8 @@ class SessionState:
     queued_letters: list = field(default_factory=list)
     # [sender, recipient] for each message a recipient's letter sitting answered this turn.
     letter_answers: list = field(default_factory=list)
+    # This turn's scripted requests whose message the model writes after the event pass.
+    scripted_messages: list = field(default_factory=list)
     # Created country ID to (ordering country, release country).
     releases_this_turn: dict[tuple[str, str], str] = field(default_factory=dict)
     turn_start_time: int = 0

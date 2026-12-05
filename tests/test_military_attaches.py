@@ -1,5 +1,6 @@
 """Military attachés share vision only while their host remains eligible."""
 
+import asyncio
 import unittest
 
 
@@ -64,7 +65,7 @@ class MilitaryAttacheTests(unittest.TestCase):
         diplomacy_processor.toggle_diplomacy_action(
             screen, "A", "B", military_attaches.WITHDRAW_ACTION)
 
-        diplomacy_processor.process_diplomacy_turn(screen)
+        asyncio.run(diplomacy_processor.process_diplomacy_turn(screen))
 
         self.assertEqual(military_attaches.hosts_for("A", screen.world.nation_data), [])
 
@@ -104,14 +105,14 @@ class MilitaryAttacheTests(unittest.TestCase):
         diplomacy_processor.toggle_diplomacy_action(
             screen, "A", "C", military_attaches.ACTION)
 
-        diplomacy_processor.process_diplomacy_turn(screen)  # Requests travel.
-        diplomacy_processor.process_diplomacy_turn(screen)  # Both AI hosts accept.
+        asyncio.run(diplomacy_processor.process_diplomacy_turn(screen))  # Requests travel.
+        asyncio.run(diplomacy_processor.process_diplomacy_turn(screen))  # Both AI hosts accept.
 
         self.assertEqual(military_attaches.hosts_for("A", screen.world.nation_data), ["B", "C"])
         self.assertEqual(screen.world.nation_data["B"].get(military_attaches.PENDING_REVOKE_KEY), ["A"])
         self.assertEqual(screen.world.nation_data["C"].get(military_attaches.PENDING_REVOKE_KEY), ["A"])
 
-        diplomacy_processor.process_diplomacy_turn(screen)  # Scheduled revocations resolve.
+        asyncio.run(diplomacy_processor.process_diplomacy_turn(screen))  # Scheduled revocations resolve.
 
         self.assertEqual(military_attaches.hosts_for("A", screen.world.nation_data), [])
 
@@ -123,10 +124,10 @@ class MilitaryAttacheTests(unittest.TestCase):
             "C": {"state": volunteers.OUTBOUND, "travel_turns": 2, "turns_left": 2,
                   "held_units": []}}
 
-        diplomacy_processor.process_diplomacy_turn(screen)
+        asyncio.run(diplomacy_processor.process_diplomacy_turn(screen))
 
         self.assertEqual(military_attaches.hosts_for("A", screen.world.nation_data), ["B"])
-        diplomacy_processor.process_diplomacy_turn(screen)
+        asyncio.run(diplomacy_processor.process_diplomacy_turn(screen))
 
         self.assertEqual(military_attaches.hosts_for("A", screen.world.nation_data), [])
 
@@ -137,7 +138,7 @@ class MilitaryAttacheTests(unittest.TestCase):
         diplomacy_processor.toggle_diplomacy_action(
             screen, "B", "A", military_attaches.REVOKE_ACTION)
 
-        diplomacy_processor.process_diplomacy_turn(screen)
+        asyncio.run(diplomacy_processor.process_diplomacy_turn(screen))
 
         self.assertEqual(military_attaches.hosts_for("A", screen.world.nation_data), [])
 

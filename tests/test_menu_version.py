@@ -151,6 +151,49 @@ class BrowserFetchTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.context.eval("request.options.cache"), "no-store")
         self.assert_request_cleaned_up()
 
+    async def test_a_post_sends_its_method_and_body(self):
+        result = await game_platform.browser_fetch_text(
+            "https://example.invalid/v1/chat/completions", method="POST",
+            headers={"Content-Type": "application/json"}, body='{"model": "m"}')
+        self.assertEqual(result, (200, "v10"))
+        self.assertEqual(self.context.eval("request.options.method"), "POST")
+        self.assertEqual(self.context.eval("request.options.body"), '{"model": "m"}')
+        self.assert_request_cleaned_up()
+
+    async def test_non_ascii_text_crosses_both_ways_unchanged(self):
+        """pygbag garbles non-ASCII text, and prompts and replies contain it."""
+        words = "Français × 日本 \U0001f600"
+        self.context.eval("fetch = (url, options) => { globalThis.request = {url, options};"
+                          " return Promise.resolve({status: 200, text: () => Promise.resolve(options.body)}); }")
+        result = await game_platform.browser_fetch_text(
+            "https://example.invalid/", method="POST", body=words)
+        self.assertEqual(result, (200, words))
+        self.assert_request_cleaned_up()
+
+    async def test_the_android_app_sends_the_request_itself(self):
+        """AndroidHttp.java answers through window.__gd5_http_done."""
+        self.context.eval("""
+            globalThis.fetch = () => { throw new Error('the WebView sent the request'); };
+            globalThis.GD5AndroidHttp = {
+                request(key, method, url, headers, body) {
+                    globalThis.bridged = {key, method, url, headers: JSON.parse(headers), body};
+                },
+                abort(key) { aborted++; },
+            };
+        """)
+        task = asyncio.create_task(game_platform.browser_fetch_text(
+            "http://localhost:8080/v1/chat/completions", method="POST",
+            headers={"Content-Type": "application/json"}, body="{}"))
+        await asyncio.sleep(0)
+        self.assertEqual(self.context.eval("bridged.method"), "POST")
+        self.assertEqual(self.context.eval("bridged.url"), "http://localhost:8080/v1/chat/completions")
+        self.assertEqual(self.context.eval("bridged.headers['Content-Type']"), "application/json")
+        self.assertEqual(self.context.eval("bridged.body"), "{}")
+        self.context.eval(
+            "__gd5_http_done(bridged.key, JSON.stringify({status: 200, text: 'Fran\\u00e7ais'}))")
+        self.assertEqual(await task, (200, "Français"))
+        self.assert_request_cleaned_up()
+
     async def test_http_errors_are_returned_for_rate_limit_handling(self):
         self.context.eval("fetch = () => Promise.resolve({status: 429, text: () => Promise.resolve('limit')})")
         self.assertEqual(await game_platform.browser_fetch_text(menu.MENU_VERSION_API_URL), (429, "limit"))

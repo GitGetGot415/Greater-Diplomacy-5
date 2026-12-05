@@ -126,13 +126,8 @@ RUNTIME_PACKAGES = (
 )
 NATIVE_PACKAGES = ("dragoman", "cryptography", "quickjs", "py_mini_racer")
 WINDOWS7_NATIVE_PACKAGES = ("quickjs",)
-WINDOWS7_EXCLUDED_MODULES = (
-    "dragoman", "cryptography", "py_mini_racer",
-    "google.genai", "pydantic", "pydantic_core",
-)
-WINDOWS7_EXCLUDED_DISTRIBUTIONS = frozenset({
-    "cryptography", "google-genai", "open-dragoman", "mini-racer",
-})
+WINDOWS7_EXCLUDED_MODULES = ("dragoman", "cryptography", "py_mini_racer")
+WINDOWS7_EXCLUDED_DISTRIBUTIONS = frozenset({"cryptography", "open-dragoman", "mini-racer"})
 WINDOWS7_PATH_SHIM_URL = "https://github.com/nalexandru/api-ms-win-core-path-HACK/releases/download/0.3.1/api-ms-win-core-path-blender-0.3.1.zip"
 WINDOWS7_PATH_SHIM_ZIP_SHA256 = "2cff5e3dc3b0a5e9241c1091230959cded50e3d2ff543308b68c6fba653a3bb6"
 WINDOWS7_PATH_SHIM_ENTRY = "api-ms-win-core-path-blender/x64/api-ms-win-core-path-l1-1-0.dll"

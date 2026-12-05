@@ -12,6 +12,7 @@ Nothing about that is visible from reading the prompt, and any future edit that
 puts a nation's name back at the top would silently undo it. Hence this file.
 """
 
+import asyncio
 import inspect
 import os
 import unittest
@@ -387,14 +388,14 @@ class CustomBehaviorTests(unittest.TestCase):
               patch.object(ai_handler, "_run_provider", return_value={"message": "0101", "accepted": True}) as provider):
             for action in ("TRADE", "WAR_DECLARATION"):
                 with self.subTest(action=action):
-                    reply = ai_evaluation.evaluate_diplomatic_proposal(
-                        self.data, {}, NATIONS, "Alpha", "Beta", action)
+                    reply = asyncio.run(ai_evaluation.evaluate_diplomatic_proposal(
+                        self.data, {}, NATIONS, "Alpha", "Beta", action))
                     self.assertFalse(reply["accepted"])
                     self.assertEqual(reply["message"], "0101")
-            reply = ai_evaluation.process_custom_message(self.data, NATIONS, "Alpha", "Beta", "Hello.")
+            reply = asyncio.run(ai_evaluation.process_custom_message(self.data, NATIONS, "Alpha", "Beta", "Hello."))
             self.assertEqual(reply["message"], "0101")
-            self.assertEqual(ai_evaluation.generate_proactive_text(
-                self.data, NATIONS, "Alpha", "Beta", "a trade offer"), "0101")
+            self.assertEqual(asyncio.run(ai_evaluation.generate_proactive_text(
+                self.data, NATIONS, "Alpha", "Beta", "a trade offer")), "0101")
 
         self.assertEqual(provider.call_count, 4)
         for call in provider.call_args_list:
@@ -407,7 +408,7 @@ class CustomBehaviorTests(unittest.TestCase):
         with (patch.object(ai_handler, "_aborted", return_value=False),
               patch.object(ai_evaluation.ai_settings, "get_ai_mode", return_value="OFF"),
               patch.object(ai_handler, "_run_provider") as provider):
-            reply = ai_evaluation.process_custom_message(self.data, NATIONS, "Alpha", "Beta", "Hello.")
+            reply = asyncio.run(ai_evaluation.process_custom_message(self.data, NATIONS, "Alpha", "Beta", "Hello."))
         provider.assert_not_called()
         self.assertFalse(reply["llm"])
 

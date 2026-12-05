@@ -7,6 +7,7 @@ disagree about: a worker that raises, Force Skip pressed mid-batch, and a
 request that lands in the same instant the user gives up on it.
 """
 
+import asyncio
 import threading
 import time
 import unittest
@@ -36,8 +37,8 @@ class Recorder:
 class BatchTests(unittest.TestCase):
     def run_batch(self, jobs, call, **kwargs):
         rec = Recorder()
-        ai_llm_runner.run_llm_batch(jobs, call, rec.on_result, rec.on_fallback,
-                                    on_progress=rec.on_progress, **kwargs)
+        asyncio.run(ai_llm_runner.run_llm_batch(jobs, call, rec.on_result, rec.on_fallback,
+                                    on_progress=rec.on_progress, **kwargs))
         return rec
 
     def test_every_job_gets_an_answer(self):
@@ -99,9 +100,9 @@ class BatchTests(unittest.TestCase):
 
         rec = Recorder()
         try:
-            ai_llm_runner.run_llm_batch(
+            asyncio.run(ai_llm_runner.run_llm_batch(
                 ["quick", "slow"], call, rec.on_result, rec.on_fallback,
-                on_progress=rec.on_progress, should_abort=should_abort, max_workers=2)
+                on_progress=rec.on_progress, should_abort=should_abort, max_workers=2))
         finally:
             release.set()
 
@@ -127,16 +128,16 @@ class BatchTests(unittest.TestCase):
             rec.on_result(job, result)
             seen["drained"] = True
 
-        ai_llm_runner.run_llm_batch(["a", "b"], call, on_result, rec.on_fallback,
+        asyncio.run(ai_llm_runner.run_llm_batch(["a", "b"], call, on_result, rec.on_fallback,
                                     on_progress=rec.on_progress, should_abort=should_abort,
-                                    max_workers=2)
+                                    max_workers=2))
 
         # Whichever way the race falls, every job ends up accounted for exactly once.
         self.assertEqual(len(rec.results) + len(rec.fallbacks), 2)
         self.assertCountEqual(rec.progress, ["a", "b"])
 
     def test_progress_is_optional(self):
-        ai_llm_runner.run_llm_batch(["a"], lambda j: j, lambda j, r: None, lambda j: None)
+        asyncio.run(ai_llm_runner.run_llm_batch(["a"], lambda j: j, lambda j, r: None, lambda j: None))
 
 
 class StartedBatchTests(unittest.TestCase):
@@ -163,7 +164,7 @@ class StartedBatchTests(unittest.TestCase):
             self.assertEqual((rec.results, rec.progress), ({}, []))
         finally:
             release.set()
-        outcome = batch.collect()
+        outcome = asyncio.run(batch.collect())
 
         self.assertEqual(rec.results, {"a": "A", "b": "B"})
         self.assertEqual(set(recorded_on), {threading.current_thread()})
@@ -185,7 +186,7 @@ class StartedBatchTests(unittest.TestCase):
             release.set()
 
         self.assertEqual((rec.results, rec.fallbacks, rec.progress), ({}, [], []))
-        self.assertEqual(batch.collect().abandoned, 1)
+        self.assertEqual(asyncio.run(batch.collect()).abandoned, 1)
 
 
 class ActivityTests(unittest.TestCase):
@@ -211,8 +212,8 @@ class ActivityTests(unittest.TestCase):
             together.wait()
             return job
 
-        ai_llm_runner.run_llm_batch(["a", "b"], call, lambda j, r: None, lambda j: None,
-                                    max_workers=2, phase="Testing", describe=str.upper)
+        asyncio.run(ai_llm_runner.run_llm_batch(["a", "b"], call, lambda j, r: None, lambda j: None,
+                                    max_workers=2, phase="Testing", describe=str.upper))
         batch = self.activity.current_batch()
         self.assertEqual(batch.phase, "Testing")
         self.assertEqual(batch.counts(), (0, 0, 2, 0))
@@ -235,8 +236,8 @@ class ActivityTests(unittest.TestCase):
                 else None if job == "stopped" else {"message": "hello"}, str)
             return job
 
-        ai_llm_runner.run_llm_batch(jobs, call, lambda j, r: None, lambda j: None,
-                                    max_workers=len(jobs), describe=lambda job: job)
+        asyncio.run(ai_llm_runner.run_llm_batch(jobs, call, lambda j, r: None, lambda j: None,
+                                    max_workers=len(jobs), describe=lambda job: job))
         requests = self.requests()
         self.assertEqual(requests["ok"].state, self.activity.DONE)
         self.assertIn("hello", requests["ok"].output())
@@ -247,8 +248,8 @@ class ActivityTests(unittest.TestCase):
 
     def test_the_sequential_path_records_its_jobs_too(self):
         """Web runs every job inline on one thread, so one row holds the last job."""
-        ai_llm_runner.run_llm_batch(["a", "b"], lambda j: j, lambda j, r: None,
-                                    lambda j: None, sequential=True, describe=lambda job: job)
+        asyncio.run(ai_llm_runner.run_llm_batch(["a", "b"], lambda j: j, lambda j, r: None,
+                                    lambda j: None, sequential=True, describe=lambda job: job))
         self.assertEqual(self.activity.current_batch().counts(), (0, 0, 2, 0))
         self.assertEqual(set(self.requests()), {"b"})
 
@@ -262,9 +263,9 @@ class ActivityTests(unittest.TestCase):
             return job
 
         try:
-            ai_llm_runner.run_llm_batch(["a", "b"], call, lambda j, r: None, lambda j: None,
+            asyncio.run(ai_llm_runner.run_llm_batch(["a", "b"], call, lambda j, r: None, lambda j: None,
                                         should_abort=lambda: abort["now"], max_workers=1,
-                                        describe=lambda job: job)
+                                        describe=lambda job: job))
         finally:
             release.set()
         running, waiting, finished, skipped = self.activity.current_batch().counts()
@@ -282,8 +283,8 @@ class ActivityTests(unittest.TestCase):
             threads.append(threading.current_thread())
             return job
 
-        ai_llm_runner.run_llm_batch(["a", "b"], lambda j: j, lambda j, r: None,
-                                    lambda j: None, max_workers=2, describe=describe)
+        asyncio.run(ai_llm_runner.run_llm_batch(["a", "b"], lambda j: j, lambda j, r: None,
+                                    lambda j: None, max_workers=2, describe=describe))
         self.assertEqual(set(threads), {threading.current_thread()})
 
 
@@ -297,8 +298,8 @@ class DeadlineTests(unittest.TestCase):
 
     def run_batch(self, jobs, call, **kwargs):
         rec = Recorder()
-        ai_llm_runner.run_llm_batch(jobs, call, rec.on_result, rec.on_fallback,
-                                    on_progress=rec.on_progress, **kwargs)
+        asyncio.run(ai_llm_runner.run_llm_batch(jobs, call, rec.on_result, rec.on_fallback,
+                                    on_progress=rec.on_progress, **kwargs))
         return rec
 
     def test_a_deadline_already_past_falls_everything_back(self):
@@ -330,10 +331,10 @@ class DeadlineTests(unittest.TestCase):
 
         rec = Recorder()
         try:
-            ai_llm_runner.run_llm_batch(
+            asyncio.run(ai_llm_runner.run_llm_batch(
                 ["quick", "slow"], call, rec.on_result, rec.on_fallback,
                 on_progress=rec.on_progress, max_workers=2,
-                deadline=time.monotonic() + 0.3, poll=0.05)
+                deadline=time.monotonic() + 0.3, poll=0.05))
         finally:
             release.set()
 
@@ -342,8 +343,8 @@ class DeadlineTests(unittest.TestCase):
         self.assertCountEqual(rec.progress, ["quick", "slow"])
 
     def test_the_sequential_path_stops_calling_once_the_deadline_passes(self):
-        """Web runs inline, so the budget has to be checked per job there too --
-        otherwise a slow first call means every later one still runs."""
+        """This path runs each job inline, so the budget has to be checked per
+        job there too -- otherwise a slow first call means every later one still runs."""
         called = []
 
         def call(job):
@@ -364,6 +365,66 @@ class DeadlineTests(unittest.TestCase):
                              deadline=time.monotonic() + 30)
         self.assertEqual(called, [])
         self.assertEqual(rec.fallbacks, ["a"])
+
+
+class WebBatchTests(unittest.TestCase):
+    """The browser has no threads, so each job is a task on the game's event loop."""
+
+    def setUp(self):
+        original = ai_llm_runner.IS_WEB
+        ai_llm_runner.IS_WEB = True
+        self.addCleanup(setattr, ai_llm_runner, "IS_WEB", original)
+
+    def run_batch(self, jobs, call, **kwargs):
+        rec = Recorder()
+
+        async def run():
+            return await ai_llm_runner.run_llm_batch(jobs, call, rec.on_result, rec.on_fallback,
+                                                     on_progress=rec.on_progress, poll=0.01,
+                                                     **kwargs)
+        rec.outcome = asyncio.run(run())
+        return rec
+
+    def test_no_more_than_max_workers_requests_are_out_at_once(self):
+        out, most = [0], [0]
+
+        async def call(job):
+            out[0] += 1
+            most[0] = max(most[0], out[0])
+            await asyncio.sleep(0.01)
+            out[0] -= 1
+            return job.upper()
+
+        rec = self.run_batch(["a", "b", "c", "d", "e"], call, max_workers=2)
+        self.assertEqual(rec.results, {job: job.upper() for job in "abcde"})
+        self.assertEqual(most[0], 2)
+        self.assertCountEqual(rec.progress, list("abcde"))
+
+    def test_a_batch_that_overruns_cancels_what_is_still_out(self):
+        stopped = []
+
+        async def call(job):
+            if job == "slow":
+                try:
+                    await asyncio.Event().wait()
+                except asyncio.CancelledError:
+                    stopped.append(job)
+                    raise
+            return f"answer-{job}"
+
+        rec = self.run_batch(["quick", "slow"], call, max_workers=2,
+                             deadline=time.monotonic() + 0.2)
+        self.assertEqual(rec.results, {"quick": "answer-quick"})
+        self.assertEqual(rec.fallbacks, ["slow"])
+        self.assertEqual(stopped, ["slow"])
+        self.assertEqual(rec.outcome.reason, "budget")
+
+    def test_a_job_that_raises_falls_back(self):
+        async def call(job):
+            raise RuntimeError("provider exploded")
+
+        rec = self.run_batch(["a"], call)
+        self.assertEqual((rec.results, rec.fallbacks), ({}, ["a"]))
 
 
 if __name__ == "__main__":

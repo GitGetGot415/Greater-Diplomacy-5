@@ -26,8 +26,8 @@ which *can* hand territory around, runs after every AI phase. The one thing
 that does change mid-pass is relation modifiers, so call invalidate_relations()
 after writing any.
 
-No requests, no google.genai -- stdlib, `data`, and the pure-Python deal
-valuation -- so it imports under Pyodide alongside the rest of the heuristic AI.
+No requests -- stdlib, `data`, and the pure-Python deal valuation -- so it
+imports under Pyodide alongside the rest of the heuristic AI.
 
 Perception: the perceived_* answers are one country's estimate of another, for
 peace decisions. A country sees its own side exactly, sees enemy units on tiles

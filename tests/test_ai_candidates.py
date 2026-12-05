@@ -7,6 +7,7 @@ legal: phase 4 hands this list to a language model to choose from, and the only
 reason that is safe is that a candidate which should not exist never gets made.
 """
 
+import asyncio
 from data import queries
 import unittest
 
@@ -199,7 +200,7 @@ class LegalityTests(unittest.TestCase):
 
     def emitted(self, game):
         ai_diplomacy.process_basic_proactive_ai(game)
-        ai_diplomacy.process_proactive_llm_tasks(game)
+        asyncio.run(ai_diplomacy.process_proactive_llm_tasks(game))
         out = []
         for name, data in game.world.nation_data.items():
             if not isinstance(data, dict):
@@ -243,7 +244,7 @@ class LegalityTests(unittest.TestCase):
         for i in range(1, 8):
             game.set_war("N0", f"N{i}")
         ai_diplomacy.process_basic_proactive_ai(game)
-        ai_diplomacy.process_proactive_llm_tasks(game)
+        asyncio.run(ai_diplomacy.process_proactive_llm_tasks(game))
         for name, data in game.world.nation_data.items():
             if not isinstance(data, dict):
                 continue

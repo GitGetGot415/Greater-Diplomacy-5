@@ -1,5 +1,6 @@
 """Volunteer offers, travel, returns, and host-side military behaviour."""
 
+import asyncio
 import unittest
 from types import SimpleNamespace
 
@@ -132,7 +133,7 @@ class VolunteerTests(unittest.TestCase):
         diplomacy_processor.toggle_diplomacy_action(
             game, "B", "A", volunteers.SEND_HOME_ACTION)
 
-        diplomacy_processor.process_diplomacy_turn(game)
+        asyncio.run(diplomacy_processor.process_diplomacy_turn(game))
 
         self.assertEqual(volunteers.mission_state(game.world.nation_data, "A", "B"), volunteers.RETURNING)
 

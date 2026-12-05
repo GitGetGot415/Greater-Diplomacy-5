@@ -19,6 +19,7 @@ what it means is "let us join you", and it sent the mirror image of that,
 arriving as "we request your aid" from the nation offering to give it.
 """
 
+import asyncio
 import unittest
 
 
@@ -210,7 +211,7 @@ class ObsoleteWarRequestTests(unittest.TestCase):
         self.host.propose("Ally", "Subject", "CALL_TO_ARMS")
         self.host.propose("Subject", "Ally", "JOIN_WARS")
 
-        diplomacy_processor.process_diplomacy_turn(self.host)
+        asyncio.run(diplomacy_processor.process_diplomacy_turn(self.host))
 
         self.assertIn("Enemy", self.nd["Subject"]["at_war_with"])
         self.assertFalse(self.host.pending("Subject", "Master"))
@@ -227,7 +228,7 @@ class ObsoleteWarRequestTests(unittest.TestCase):
         diplomacy_messages.set_pending(self.nd, "Master", "Subject", "CALL_TO_ARMS", turns=1)
         self.nd["Subject"]["truces"] = {"Enemy": 1}
 
-        diplomacy_processor.process_diplomacy_turn(self.host)
+        asyncio.run(diplomacy_processor.process_diplomacy_turn(self.host))
 
         self.assertFalse(self.host.pending("Master", "Subject"))
         self.assertNotIn("Enemy", self.nd["Subject"]["at_war_with"])

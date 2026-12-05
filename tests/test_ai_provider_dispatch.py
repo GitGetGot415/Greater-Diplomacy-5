@@ -11,6 +11,7 @@ Nothing here touches the network. The guard in setUp makes that a hard failure
 rather than a slow test.
 """
 
+import asyncio
 import json
 import unittest
 from unittest import mock
@@ -31,7 +32,6 @@ class NoNetworkTestCase(unittest.TestCase):
         self._patches = []
         if ai_handler.requests is not None:
             self._patch(ai_handler, "_session", forbidden)
-        self._patch(ai_handler, "_gemini_client", forbidden)
 
     def _patch(self, module, name, value):
         original = getattr(module, name)
@@ -45,7 +45,7 @@ class DispatchTests(NoNetworkTestCase):
         """Points every provider branch at one recorded fake."""
         seen = {}
 
-        def fake(*args, **kwargs):
+        async def fake(*args, **kwargs):
             seen["turn_id"] = kwargs.get("turn_id", args[-1] if args else None)
             return result
 
@@ -57,7 +57,7 @@ class DispatchTests(NoNetworkTestCase):
         picked = []
 
         def tag(name):
-            def fake(*args, **kwargs):
+            async def fake(*args, **kwargs):
                 picked.append(name)
                 return {"message": "hi"}
             return fake
@@ -73,32 +73,35 @@ class DispatchTests(NoNetworkTestCase):
                                ("CLAUDE", "call_claude"),
                                ("GEMINI", "call_gemini")):
             picked.clear()
-            ai_handler._call_provider(mode, "sys", "user", None)
+            asyncio.run(ai_handler._call_provider(mode, "sys", "user", None))
             self.assertEqual(picked, [expected], mode)
 
     def test_an_unknown_mode_falls_through_to_gemini(self):
         """Gemini is the else-branch, so a mode from a newer build or a mod
         still gets an answer instead of raising."""
         picked = []
-        self._patch(ai_handler, "call_gemini",
-                    lambda *a, **k: picked.append("gemini") or {"message": "hi"})
-        ai_handler._call_provider("SOMETHING_NEW", "sys", "user", None)
+
+        async def gemini(*args, **kwargs):
+            picked.append("gemini")
+            return {"message": "hi"}
+        self._patch(ai_handler, "call_gemini", gemini)
+        asyncio.run(ai_handler._call_provider("SOMETHING_NEW", "sys", "user", None))
         self.assertEqual(picked, ["gemini"])
 
     def test_raw_returns_the_provider_dict_untouched(self):
         payload = {"message": "text", "action": "WAR_DECLARATION", "opinion_change": -5}
         self.stub_calls(payload)
-        self.assertIs(ai_handler._run_provider("CLAUDE", "s", "u", None, "canned", raw=True),
+        self.assertIs(asyncio.run(ai_handler._run_provider("CLAUDE", "s", "u", None, "canned", raw=True)),
                       payload)
 
     def test_raw_returns_none_when_the_request_was_abandoned(self):
         self.stub_calls(None)
-        self.assertIsNone(ai_handler._run_provider("CLAUDE", "s", "u", None, "canned", raw=True))
+        self.assertIsNone(asyncio.run(ai_handler._run_provider("CLAUDE", "s", "u", None, "canned", raw=True)))
 
     def test_a_reply_carries_the_action_fields_through(self):
         self.stub_calls({"message": "we refuse", "action": "CEASEFIRE",
                          "action_target": "Borland", "opinion_change": "-7"})
-        reply = ai_handler._run_provider("CLAUDE", "s", "u", None, "canned", accepted=False)
+        reply = asyncio.run(ai_handler._run_provider("CLAUDE", "s", "u", None, "canned", accepted=False))
         self.assertEqual(reply["accepted"], False)
         self.assertEqual(reply["message"], "we refuse")
         self.assertEqual(reply["action"], "CEASEFIRE")
@@ -111,13 +114,13 @@ class DispatchTests(NoNetworkTestCase):
         the player dressed as a diplomatic cable."""
         self.stub_calls(None)
         for mode in ("OLLAMA", "CHATGPT", "CLAUDE", "GEMINI", "DEEPSEEK", "KIMI", "OPENROUTER"):
-            reply = ai_handler._run_provider(mode, "s", "u", None, "we accept.", accepted=True)
+            reply = asyncio.run(ai_handler._run_provider(mode, "s", "u", None, "we accept.", accepted=True))
             self.assertEqual(reply["message"], "we accept.", mode)
             self.assertEqual(reply["accepted"], True, mode)
 
     def test_a_reply_missing_its_message_field_says_so(self):
         self.stub_calls({"action": "NONE"})
-        reply = ai_handler._run_provider("KIMI", "s", "u", None, "canned")
+        reply = asyncio.run(ai_handler._run_provider("KIMI", "s", "u", None, "canned"))
         self.assertIn("KIMI", reply["message"])
 
 
@@ -136,7 +139,7 @@ class OpenRouterProviderTests(NoNetworkTestCase):
                 with mock.patch.object(ai_handler, "_session", return_value=session), \
                         mock.patch.object(queries, "get_settings", return_value={
                             "openrouter_api_key": "test-key", "openrouter_model": model}):
-                    result = ai_handler._dispatch("OPENROUTER", "system", "world", None)
+                    result = asyncio.run(ai_handler._dispatch("OPENROUTER", "system", "world", None))
                 self.assertEqual(result, {"message": "We agree.", "accepted": True})
                 args, kwargs = session.post.call_args
                 self.assertEqual(args, (ai_handler.OPENROUTER_API_URL,))
@@ -152,7 +155,7 @@ class OpenRouterProviderTests(NoNetworkTestCase):
                     "ai_mode": "LING", "ling_api_key": "old-key", "ling_model": "vendor/old-model"}), \
                     mock.patch.object(ai_handler, "call_openai_compatible") as call:
                 self.assertEqual(ai_settings.get_ai_mode(), "OPENROUTER")
-                ai_handler._dispatch(mode, "system", "world", None)
+                asyncio.run(ai_handler._dispatch(mode, "system", "world", None))
                 call.assert_called_once_with(ai_handler.OPENROUTER_API_URL, "old-key", "vendor/old-model",
                                              "system", "world", None)
 
@@ -161,7 +164,7 @@ class OpenRouterProviderTests(NoNetworkTestCase):
                 "ling_api_key": "old-key", "ling_model": "vendor/old-model",
                 "openrouter_api_key": "", "openrouter_model": "vendor/current-model"}), \
                 mock.patch.object(ai_handler, "call_openai_compatible") as call:
-            ai_handler._dispatch("OPENROUTER", "s", "u", None)
+            asyncio.run(ai_handler._dispatch("OPENROUTER", "s", "u", None))
         call.assert_called_once_with(ai_handler.OPENROUTER_API_URL, "", "vendor/current-model", "s", "u", None)
 
     def test_ollama_reads_legacy_url_and_respects_current_empty_url(self):
@@ -175,7 +178,7 @@ class OpenRouterProviderTests(NoNetworkTestCase):
     def test_legacy_settings_supply_default_model_and_empty_key(self):
         with mock.patch.object(queries, "get_settings", return_value={}), \
                 mock.patch.object(ai_handler, "call_openai_compatible") as call:
-            ai_handler._dispatch("OPENROUTER", "system", "world", None)
+            asyncio.run(ai_handler._dispatch("OPENROUTER", "system", "world", None))
         call.assert_called_once_with(ai_handler.OPENROUTER_API_URL, "", c.DEFAULT_OPENROUTER_MODEL,
                                      "system", "world", None)
 
@@ -183,26 +186,26 @@ class OpenRouterProviderTests(NoNetworkTestCase):
         with mock.patch.object(queries, "get_settings", return_value={
                 "ling_base_url": "http://localhost:11434/v1", "openrouter_api_key": "test-key"}), \
                 mock.patch.object(ai_handler, "call_openai_compatible") as call:
-            ai_handler._dispatch("OPENROUTER", "s", "u", None)
+            asyncio.run(ai_handler._dispatch("OPENROUTER", "s", "u", None))
         call.assert_called_once_with(ai_handler.OPENROUTER_API_URL, "test-key", c.DEFAULT_OPENROUTER_MODEL, "s", "u", None)
 
     def test_skip_and_stale_turn_prevent_openrouter_requests(self):
-        self.assertIsNone(ai_handler._dispatch("OPENROUTER", "s", "u", ai_handler.CURRENT_TURN_ID - 1))
+        self.assertIsNone(asyncio.run(ai_handler._dispatch("OPENROUTER", "s", "u", ai_handler.CURRENT_TURN_ID - 1)))
         ai_handler.FORCE_SKIP = True
-        self.assertIsNone(ai_handler._dispatch("OPENROUTER", "s", "u", None))
+        self.assertIsNone(asyncio.run(ai_handler._dispatch("OPENROUTER", "s", "u", None)))
 
     def test_http_failure_and_invalid_json_use_shared_handling(self):
         session = mock.Mock()
         with mock.patch.object(ai_handler, "_session", return_value=session):
             session.post.return_value.status_code = 401
             session.post.return_value.text = "invalid API key"
-            failed = ai_handler._dispatch("OPENROUTER", "s", "u", None)
+            failed = asyncio.run(ai_handler._dispatch("OPENROUTER", "s", "u", None))
             self.assertTrue(failed["error"])
             self.assertIn("401", failed["message"])
             session.post.return_value.status_code = 200
             session.post.return_value.json.return_value = {
                 "choices": [{"message": {"content": "plain reply"}}]}
-            self.assertEqual(ai_handler._dispatch("OPENROUTER", "s", "u", None), {"message": "plain reply"})
+            self.assertEqual(asyncio.run(ai_handler._dispatch("OPENROUTER", "s", "u", None)), {"message": "plain reply"})
 
 
 class ReplyParsingTests(unittest.TestCase):
@@ -243,28 +246,28 @@ class ProviderErrorTests(NoNetworkTestCase):
     def test_a_proposal_still_shows_the_error(self):
         """How a player finds out their API key is wrong."""
         self._patch(ai_handler, "call_claude",
-                    lambda *a, **k: ai_handler._provider_error("HTTP ERROR 401: bad key"))
-        reply = ai_handler._run_provider("CLAUDE", "s", "u", None, "canned", accepted=True)
+                    mock.AsyncMock(return_value=ai_handler._provider_error("HTTP ERROR 401: bad key")))
+        reply = asyncio.run(ai_handler._run_provider("CLAUDE", "s", "u", None, "canned", accepted=True))
         self.assertIn("401", reply["message"])
 
     def test_proactive_text_drops_the_error_and_takes_the_fallback(self):
         """A proactive one-liner has no verdict riding on it, so an error there
         is pure noise -- returning None makes the caller use its canned line."""
         self._patch(ai_handler, "_run_provider",
-                    lambda *a, **k: ai_handler._provider_error("API ERROR: boom"))
+                    mock.AsyncMock(return_value=ai_handler._provider_error("API ERROR: boom")))
         self.assertIsNone(self._generate_proactive())
 
     def test_proactive_text_returns_the_message_on_success(self):
-        self._patch(ai_handler, "_run_provider", lambda *a, **k: {"message": "Prepare yourselves."})
+        self._patch(ai_handler, "_run_provider", mock.AsyncMock(return_value={"message": "Prepare yourselves."}))
         self.assertEqual(self._generate_proactive(), "Prepare yourselves.")
 
     def test_proactive_text_returns_none_when_abandoned(self):
-        self._patch(ai_handler, "_run_provider", lambda *a, **k: None)
+        self._patch(ai_handler, "_run_provider", mock.AsyncMock(return_value=None))
         self.assertIsNone(self._generate_proactive())
 
     def test_proactive_text_delivers_bracketed_words(self):
         self._patch(ai_handler, "_run_provider",
-                    lambda *a, **k: {"message": "We offer [insert resource]."})
+                    mock.AsyncMock(return_value={"message": "We offer [insert resource]."}))
         self.assertEqual(self._generate_proactive(), "We offer [insert resource].")
 
     def _generate_proactive(self):
@@ -272,9 +275,9 @@ class ProviderErrorTests(NoNetworkTestCase):
         self._patch(ai_evaluation, "_use_canned_reply", lambda *a, **k: False)
         nation_data = {"Avaria": {"manpower": 1, "materials": 1, "inbox": []},
                        "Borland": {}}
-        return ai_evaluation.generate_proactive_text(
+        return asyncio.run(ai_evaluation.generate_proactive_text(
             nation_data, ["Avaria", "Borland"], "Avaria", "Borland",
-            "declaring war", human_players=[], turn_id=None)
+            "declaring war", human_players=[], turn_id=None))
 
 
 class ReplyWordsTests(NoNetworkTestCase):
@@ -319,26 +322,26 @@ class ReplyWordsTests(NoNetworkTestCase):
         self._patch(ai_evaluation, "_use_canned_reply", lambda *a, **k: False)
         self._patch(ai_evaluation, "evaluate_verdict",
                     lambda *a, **k: Verdict(False, 1.0, "no"))
-        self._patch(ai_handler, "_run_provider", lambda *a, **k: None)
+        self._patch(ai_handler, "_run_provider", mock.AsyncMock(return_value=None))
         seen = {}
 
         def canned(*args, verdict=None, **kwargs):
             seen["verdict"] = verdict
             return {"message": "We refuse.", "accepted": verdict.accepted}
         self._patch(ai_evaluation, "canned_verdict_reply", canned)
-        answer = ai_evaluation.evaluate_diplomatic_proposal(
+        answer = asyncio.run(ai_evaluation.evaluate_diplomatic_proposal(
             dict(self.NATIONS), {}, ["Avaria", "Borland"], "Avaria", "Borland", "TRADE",
-            human_players=[], turn_id=None)
+            human_players=[], turn_id=None))
         self.assertEqual((answer["message"], answer["accepted"]), ("We refuse.", False))
         self.assertFalse(seen["verdict"].accepted)
 
     def test_a_message_reply_with_brackets_is_kept(self):
         self._patch(ai_evaluation, "_use_canned_reply", lambda *a, **k: False)
         self._patch(ai_handler, "_run_provider",
-                    lambda *a, **k: {"message": "Dear {country}, hello.", "opinion_change": 3})
-        answer = ai_evaluation.process_custom_message(
+                    mock.AsyncMock(return_value={"message": "Dear {country}, hello.", "opinion_change": 3}))
+        answer = asyncio.run(ai_evaluation.process_custom_message(
             dict(self.NATIONS), ["Avaria", "Borland"], "Avaria", "Borland", "Hello.",
-            human_players=["Borland"], turn_id=None)
+            human_players=["Borland"], turn_id=None))
         self.assertEqual(answer["message"], "Dear {country}, hello.")
         self.assertTrue(answer["llm"])
         self.assertEqual(answer["opinion_change"], 3)
@@ -401,29 +404,29 @@ class OllamaTests(NoNetworkTestCase):
     def test_an_unreachable_server_is_a_provider_error(self):
         """Unflagged, this text became a leader's words and a proactive cable."""
         self.connect(fail=ConnectionRefusedError("refused"))
-        result = ai_handler.call_ollama("s", "u")
+        result = asyncio.run(ai_handler.call_ollama("s", "u"))
         self.assertTrue(result["error"])
         self.assertTrue(result["message"].startswith("OLLAMA ERROR"))
 
     def test_an_http_failure_is_a_provider_error(self):
         self.connect(status=500, body=b'{"error": "model not found"}')
-        result = ai_handler.call_ollama("s", "u")
+        result = asyncio.run(ai_handler.call_ollama("s", "u"))
         self.assertTrue(result["error"])
         self.assertIn("model not found", result["message"])
 
     def test_mangled_output_is_a_provider_error(self):
         self.connect(lines=[self.chunk('{"message":')])
-        result = ai_handler.call_ollama("s", "u")
+        result = asyncio.run(ai_handler.call_ollama("s", "u"))
         self.assertTrue(result["error"])
         self.assertTrue(result["invalid_json"])
 
     def test_a_good_reply_is_parsed(self):
         self.connect(lines=[self.chunk('{"message": '), self.chunk('"We agree."}')])
-        self.assertEqual(ai_handler.call_ollama("s", "u"), {"message": "We agree."})
+        self.assertEqual(asyncio.run(ai_handler.call_ollama("s", "u")), {"message": "We agree."})
 
     def test_ollama_has_no_game_timeout_or_output_cap(self):
         self.connect(lines=[self.chunk('{"message": "ok"}')])
-        ai_handler.call_ollama("system", "world")
+        asyncio.run(ai_handler.call_ollama("system", "world"))
         self.assertIsNone(self.sent["timeout"])
         self.assertEqual(self.sent["payload"]["options"], {"num_predict": -1})
         self.assertEqual(self.sent["payload"]["messages"],
@@ -433,17 +436,17 @@ class OllamaTests(NoNetworkTestCase):
         """With Ollama's five-minute default, a long planning phase unloads the
         model and the next AI phase reads the whole world again."""
         self.connect(lines=[self.chunk('{"message": "ok"}')])
-        ai_handler.call_ollama("s", "u")
+        asyncio.run(ai_handler.call_ollama("s", "u"))
         self.assertEqual(self.sent["payload"]["keep_alive"], ai_handler.OLLAMA_KEEP_ALIVE)
 
-    @unittest.skipIf(ai_handler.requests is None, "the web build has no Ollama connection")
+    @unittest.skipIf(ai_handler.requests is None, "the web build does not unload models")
     def test_quitting_unloads_each_model_the_game_used(self):
         """Ollama is its own program: closing the game alone leaves the model
         holding its memory until keep_alive runs out."""
         for model in ("model-one", "model-two"):
             self._patch(ai_handler, "get_ollama_model", lambda m=model: m)
             self.connect(lines=[self.chunk('{"message": "ok"}')])
-            ai_handler.call_ollama("s", "u")
+            asyncio.run(ai_handler.call_ollama("s", "u"))
         with mock.patch.object(ai_handler.requests, "post") as post:
             ai_handler.unload_ollama_models()
         unloaded = sorted(call.kwargs["json"]["model"] for call in post.call_args_list)
@@ -453,7 +456,7 @@ class OllamaTests(NoNetworkTestCase):
             self.assertEqual(call.kwargs["json"]["keep_alive"], 0)
         self.assertEqual(ai_handler._OLLAMA_MODELS_USED, set())
 
-    @unittest.skipIf(ai_handler.requests is None, "the web build has no Ollama connection")
+    @unittest.skipIf(ai_handler.requests is None, "the web build does not unload models")
     def test_quitting_without_ollama_running_does_not_fail(self):
         self._patch(ai_handler, "_OLLAMA_MODELS_USED", {("http://localhost:11434/api/chat", "llama3")})
         with mock.patch.object(ai_handler.requests, "post",
@@ -472,20 +475,20 @@ class OllamaTests(NoNetworkTestCase):
         for sent_schema, expected in ((schema, schema), (None, "json")):
             with self.subTest(schema=sent_schema):
                 self.connect(lines=[self.chunk('{"message": "ok"}')])
-                ai_handler.call_ollama("s", "u", schema=sent_schema)
+                asyncio.run(ai_handler.call_ollama("s", "u", schema=sent_schema))
                 self.assertEqual(self.sent["payload"]["format"], expected)
 
     def test_an_unlisted_model_gets_no_format(self):
         self._patch(ai_handler, "get_ollama_model", lambda: "unlisted-model")
         self.connect(lines=[self.chunk('{"message": "ok"}')])
-        ai_handler.call_ollama("s", "u", schema={"type": "object"})
+        asyncio.run(ai_handler.call_ollama("s", "u", schema={"type": "object"}))
         self.assertNotIn("format", self.sent["payload"])
 
     def test_repetition_does_not_end_the_stream(self):
         message = "Only in Ohio! " * 400
         lines = [self.chunk('{"message": "')] + [self.chunk("Only in Ohio! ")] * 400 + [self.chunk('"}')]
         self.connect(lines=lines)
-        self.assertEqual(ai_handler.call_ollama("s", "u")["message"], message)
+        self.assertEqual(asyncio.run(ai_handler.call_ollama("s", "u"))["message"], message)
 
     def test_a_long_ordinary_reply_is_not_stopped(self):
         letters = [{"to": f"Country{i}", "text": f"Letter {i}: our position on the border "
@@ -494,7 +497,7 @@ class OllamaTests(NoNetworkTestCase):
         reply = json.dumps({"letters": letters, "opinions": {}, "notebook": "Watch the east."},
                            indent=4)
         self.connect(lines=[self.chunk(reply[i:i + 7]) for i in range(0, len(reply), 7)])
-        self.assertEqual(ai_handler.call_ollama("s", "u")["letters"], letters)
+        self.assertEqual(asyncio.run(ai_handler.call_ollama("s", "u"))["letters"], letters)
 
 
 class ReplySchemaTests(NoNetworkTestCase):
@@ -518,17 +521,25 @@ class ReplySchemaTests(NoNetworkTestCase):
 
     def test_only_ollama_receives_the_schema(self):
         seen = {}
-        self._patch(ai_handler, "call_ollama", lambda *a, **k: seen.update(k) or {"message": "hi"})
-        ai_handler._run_provider("OLLAMA", "s", "u", None, "canned", schema={"type": "object"})
+
+        async def ollama(*args, **kwargs):
+            seen.update(kwargs)
+            return {"message": "hi"}
+        self._patch(ai_handler, "call_ollama", ollama)
+        asyncio.run(ai_handler._run_provider("OLLAMA", "s", "u", None, "canned", schema={"type": "object"}))
         self.assertEqual(seen["schema"], {"type": "object"})
 
     def test_a_custom_message_reply_sends_its_schema(self):
         self._patch(ai_evaluation, "_use_canned_reply", lambda *a, **k: False)
         seen = {}
-        self._patch(ai_handler, "_run_provider", lambda *a, **k: seen.update(k) or {"message": "hi"})
+
+        async def run(*args, **kwargs):
+            seen.update(kwargs)
+            return {"message": "hi"}
+        self._patch(ai_handler, "_run_provider", run)
         nation_data = {"Avaria": {"manpower": 1, "materials": 1, "inbox": []}, "Borland": {}}
-        ai_evaluation.process_custom_message(nation_data, ["Avaria", "Borland"], "Avaria",
-                                             "Borland", "Hello.", human_players=["Borland"])
+        asyncio.run(ai_evaluation.process_custom_message(nation_data, ["Avaria", "Borland"], "Avaria",
+                                             "Borland", "Hello.", human_players=["Borland"]))
         self.assertEqual(seen["schema"], ai_prompts.reply_schema(["Avaria", "Borland"]))
 
 
@@ -554,7 +565,7 @@ class ClaudeTests(NoNetworkTestCase):
         session.post.return_value = response
         self._patch(ai_handler, "_CLAUDE_MODEL_LIMITS", {})
         self._patch(ai_handler, "_session", lambda: session)
-        result = ai_handler.call_claude("key", "model", "instructions", "world")
+        result = asyncio.run(ai_handler.call_claude("key", "model", "instructions", "world"))
         self.assertIsNone(session.get.call_args.kwargs["timeout"])
         self.assertIsNone(session.post.call_args.kwargs["timeout"])
         self.assertTrue(session.post.call_args.kwargs["stream"])
@@ -589,6 +600,125 @@ class ClaudeTests(NoNetworkTestCase):
         self.assertFalse(ai_prompts.usable_message_text(result.get("message")))
 
 
+class GeminiTests(NoNetworkTestCase):
+    def test_the_rest_request_and_the_reply_text(self):
+        """Thought parts are the model's reasoning, not its reply."""
+        self._patch(ai_handler, "FORCE_SKIP", False)
+        session = mock.Mock()
+        session.post.return_value.status_code = 200
+        session.post.return_value.json.return_value = {"candidates": [{"content": {"parts": [
+            {"text": "Let me think.", "thought": True},
+            {"text": '{"message": '}, {"text": '"We agree."}'}]}}]}
+        with mock.patch.object(ai_handler, "_session", return_value=session), \
+                mock.patch.object(queries, "get_settings", return_value={
+                    "gemini_api_key": "test-key", "gemini_model": "gemini-test"}):
+            result = asyncio.run(ai_handler.call_gemini("system", "world"))
+        self.assertEqual(result, {"message": "We agree."})
+        args, kwargs = session.post.call_args
+        self.assertEqual(args, (ai_handler.GEMINI_API_URL.format(model="gemini-test"),))
+        self.assertEqual(kwargs["headers"]["x-goog-api-key"], "test-key")
+        self.assertEqual(kwargs["json"], {
+            "contents": [{"role": "user", "parts": [{"text": "world\n\nsystem"}]}],
+            "generationConfig": {"responseMimeType": "application/json"}})
+
+
+class BrowserTransportTests(NoNetworkTestCase):
+    """On web and Android, each request goes through browser_fetch_text."""
+
+    URL = "https://example.invalid/v1/chat/completions"
+
+    def setUp(self):
+        super().setUp()
+        for name, value in (("FORCE_SKIP", False), ("IS_WEB", True), ("_CLAUDE_MODEL_LIMITS", {}),
+                            ("_BROWSER_REQUESTS", set()), ("_OLLAMA_MODELS_USED", set())):
+            self._patch(ai_handler, name, value)
+        self.sent = []
+
+    def fetch(self, *replies):
+        replies = list(replies)
+
+        async def fake(url, *, method, headers, body, timeout):
+            self.sent.append({"url": url, "method": method, "headers": headers, "timeout": timeout,
+                              "body": None if body is None else json.loads(body)})
+            reply = replies.pop(0)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+        self._patch(ai_handler, "browser_fetch_text", fake)
+
+    def test_claude_sends_the_browser_header_and_reads_the_whole_stream(self):
+        stream = "\n".join("data: " + json.dumps(event) for event in (
+            {"type": "content_block_delta", "delta": {"type": "text_delta", "text": '{"message": '}},
+            {"type": "content_block_delta", "delta": {"type": "text_delta", "text": '"We agree."}'}},
+            {"type": "message_stop"}))
+        self.fetch((200, json.dumps({"max_tokens": 64000})), (200, stream))
+        result = asyncio.run(ai_handler.call_claude("key", "model", "system", "world"))
+        self.assertEqual(result, {"message": "We agree."})
+        self.assertEqual([request["method"] for request in self.sent], ["GET", "POST"])
+        for request in self.sent:
+            self.assertEqual(request["headers"]["anthropic-dangerous-direct-browser-access"], "true")
+            self.assertIsNone(request["timeout"], "a model can take minutes to answer")
+        self.assertIsNone(self.sent[0]["body"])
+        self.assertEqual(self.sent[1]["body"]["max_tokens"], 64000)
+
+    def test_an_http_failure_is_a_provider_error(self):
+        self.fetch((401, "invalid API key"))
+        result = asyncio.run(ai_handler.call_openai_compatible(self.URL, "key", "model", "s", "u"))
+        self.assertTrue(result["error"])
+        self.assertIn("401", result["message"])
+
+    def test_a_request_the_browser_refuses_is_a_provider_error(self):
+        """What a server without CORS permission looks like from the game."""
+        self.fetch(OSError("Failed to fetch"))
+        result = asyncio.run(ai_handler.call_openai_compatible(self.URL, "key", "model", "s", "u"))
+        self.assertTrue(result["error"])
+        self.assertIn("Failed to fetch", result["message"])
+
+    def test_ollama_reads_its_stream_from_the_whole_reply(self):
+        lines = ({"message": {"content": '{"message": '}},
+                 {"message": {"content": '"We agree."}'}, "done": True})
+        self.fetch((200, "\n".join(json.dumps(line) for line in lines)))
+        with mock.patch.object(queries, "get_settings", return_value={}):
+            result = asyncio.run(ai_handler.call_ollama("system", "world"))
+        self.assertEqual(result, {"message": "We agree."})
+        self.assertEqual(self.sent[0]["url"], "http://localhost:11434/api/chat")
+        self.assertTrue(self.sent[0]["body"]["stream"])
+
+    def hold(self, scenario):
+        """Runs scenario(call) while one request waits in the browser forever."""
+        async def run():
+            started = asyncio.Event()
+
+            async def waiting(*args, **kwargs):
+                started.set()
+                await asyncio.Event().wait()
+            self._patch(ai_handler, "browser_fetch_text", waiting)
+            call = asyncio.ensure_future(
+                ai_handler.call_openai_compatible(self.URL, "key", "model", "s", "u"))
+            await started.wait()
+            self.assertEqual(len(ai_handler._BROWSER_REQUESTS), 1)
+            return await scenario(call)
+        result = asyncio.run(run())
+        self.assertEqual(ai_handler._BROWSER_REQUESTS, set())
+        return result
+
+    def test_an_abort_stops_a_request_that_is_out(self):
+        async def abort(call):
+            ai_handler.abort_active_requests()
+            return await call
+        result = self.hold(abort)
+        self.assertTrue(result["error"], "a stopped request is a failure, as a closed socket is")
+
+    def test_a_cancelled_job_stays_cancelled(self):
+        """A batch cancels the jobs it gives up on. That must not turn into a reply."""
+        async def cancel(call):
+            call.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await call
+            return call
+        self.assertTrue(self.hold(cancel).cancelled())
+
+
 class HostedAbortTests(unittest.TestCase):
     """Abandoned hosted requests used to run, billed, for up to two minutes."""
 
@@ -599,7 +729,7 @@ class HostedAbortTests(unittest.TestCase):
             setattr(ai_handler, name, value)
             self.addCleanup(setattr, ai_handler, name, original)
 
-    @unittest.skipIf(ai_handler.requests is None, "hosted providers are desktop-only")
+    @unittest.skipIf(ai_handler.requests is None, "the web build has no requests session")
     def test_the_session_records_each_connection_it_opens(self):
         adapter = ai_handler._TrackedAdapter()
         pool = adapter.poolmanager.connection_from_url("https://example.invalid")

@@ -84,7 +84,7 @@ async def prepare_turn(context):
             # Before the proactive pass, so each nation decides what to propose
             # with this turn's letters read and its notebook up to date.
             session_state.loading_status_text = "Writing Letters..."
-            ai_letters.process_letters(context)
+            await ai_letters.process_letters(context)
             await asyncio.sleep(0)
 
             # --- Basic Proactive AI & Grand Strategy ---
@@ -116,7 +116,7 @@ async def prepare_turn(context):
 
             session_state.loading_status_text = "Drafting Proactive Responses..."
             print("[SYSTEM] Drafting Proactive Responses...")
-            ai_diplomacy.finish_proactive_llm_tasks(context, director)
+            await ai_diplomacy.finish_proactive_llm_tasks(context, director)
             director = None
             await asyncio.sleep(0)
         finally:
@@ -144,12 +144,13 @@ async def prepare_turn(context):
     session_state.loading_status_text = "Running Scripted Events..."
     print("[SYSTEM] Running Scripted Events...")
     scripted_events.process_scripted_events(context)
+    await scripted_events.write_event_messages(context)
     await asyncio.sleep(0)
 
     # MOVED: Diplomacy is now processed AFTER AI movement generation.
     session_state.loading_status_text = "Processing Pending Diplomacy..."
     print("[SYSTEM] Processing Pending Diplomacy...")
-    diplomacy_processor.process_diplomacy_turn(context)
+    await diplomacy_processor.process_diplomacy_turn(context)
     await asyncio.sleep(0)
 
     print("--- [PHASE 1] COMPLETE ---")

@@ -122,7 +122,7 @@ def run_background(fn, *args, **kwargs):
 
     Plain (non-async) `fn` keeps the old behavior: a daemon thread on desktop,
     or run synchronously right now on web (only safe for call sites that are
-    already tolerant of that, e.g. LLM AI networking, which is disabled on web).
+    already tolerant of that).
     """
     if asyncio.iscoroutinefunction(fn):
         if IS_WEB:
@@ -137,33 +137,58 @@ def run_background(fn, *args, **kwargs):
 
 _browser_fetch_ids = count()
 
+# Defined once per page. The Android app adds GD5AndroidHttp (AndroidHttp.java),
+# which sends the request natively: the provider needs no browser (CORS)
+# permission, and a model server on the phone can use http://localhost.
+# The result is ASCII JSON, so non-ASCII reply text reaches Python unchanged.
+_FETCH_JS = r"""
+if (!window.__gd5_http_request) {
+    window.__gd5_http_request = (key, method, url, headers, body) => {
+        const state = window[key] = {result: null, controller: null};
+        state.finish = value => {
+            state.result = JSON.stringify(value).replace(/[\u0080-\uffff]/g,
+                c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+        };
+        if (window.GD5AndroidHttp) {
+            window.GD5AndroidHttp.request(key, method, url, JSON.stringify(headers), body);
+            return;
+        }
+        state.controller = new AbortController();
+        fetch(url, {method, headers, body, cache: 'no-store', credentials: 'omit',
+                    signal: state.controller.signal})
+            .then(async response => state.finish({status: response.status, text: await response.text()}))
+            .catch(error => state.finish({error: String(error)}));
+    };
+    window.__gd5_http_done = (key, value) => {
+        const state = window[key];
+        if (state) state.finish(JSON.parse(value));
+    };
+    window.__gd5_http_abort = key => {
+        const state = window[key];
+        if (state && state.controller) state.controller.abort();
+        else if (state && window.GD5AndroidHttp) window.GD5AndroidHttp.abort(key);
+        delete window[key];
+    };
+}
+"""
 
-async def browser_fetch_text(url, *, headers=None, timeout=3):
-    """Fetch text without blocking the web game, returning HTTP status and body.
 
-    Browser networking also serves Android's WebView. Keep each request's result
-    separate, and abort unfinished requests on timeout or task cancellation.
+async def browser_fetch_text(url, *, method="GET", headers=None, body=None, timeout=3):
+    """Send one HTTP request without blocking the web game. Returns (status, text).
+
+    Browser networking also serves Android's WebView, where the app sends the
+    request (see _FETCH_JS). Keep each request's result separate, and abort
+    unfinished requests on timeout or task cancellation. `body` is text, and a
+    `timeout` of None waits until the request ends.
     """
     import platform  # pygbag supplies platform.window only in the browser.
 
+    platform.window.eval(_FETCH_JS)
+    # pygbag garbles non-ASCII text on its way to JavaScript, and a prompt can
+    # contain it. json.dumps writes it as ASCII \u escapes.
     key = json.dumps(f"__gd5_fetch_{next(_browser_fetch_ids)}")
-    platform.window.eval(browser_js_source(f"""
-        (() => {{
-            const state = window[{key}] = {{
-                result: null, controller: new AbortController()
-            }};
-            fetch({json.dumps(url)}, {{
-                headers: {json.dumps(headers or {})},
-                cache: 'no-store', credentials: 'omit',
-                signal: state.controller.signal
-            }}).then(async response => {{
-                const text = await response.text();
-                state.result = JSON.stringify({{status: response.status, text}});
-            }}).catch(error => {{
-                state.result = JSON.stringify({{error: String(error)}});
-            }});
-        }})();
-    """))
+    platform.window.eval(f"window.__gd5_http_request({key}, {json.dumps(method)}, {json.dumps(url)}, "
+                         f"{json.dumps(headers or {})}, {json.dumps(body)})")
     try:
         async with asyncio.timeout(timeout):
             while True:
@@ -175,8 +200,7 @@ async def browser_fetch_text(url, *, headers=None, timeout=3):
                     return result["status"], result["text"]
                 await asyncio.sleep(0.1)
     finally:
-        platform.window.eval(
-            f"window[{key}].controller.abort(); delete window[{key}];")
+        platform.window.eval(f"window.__gd5_http_abort({key})")
 
 
 _download_js_defined = False
