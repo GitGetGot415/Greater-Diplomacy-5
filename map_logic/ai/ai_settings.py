@@ -34,6 +34,10 @@ def get_kimi_api_key():
 def get_openrouter_api_key():
     return _setting("openrouter_api_key")
 
+def get_custom_api_key():
+    """Optional: most local servers need no key."""
+    return _setting("custom_api_key")
+
 def get_ai_mode():
     """Reads the settings config to see which AI is active."""
     return _setting("ai_mode", c.DEFAULT_AI_MODE)
@@ -61,6 +65,20 @@ def get_kimi_model():
 
 def get_openrouter_model():
     return _setting("openrouter_model", c.DEFAULT_OPENROUTER_MODEL)
+
+def get_custom_model():
+    return _setting("custom_model", c.DEFAULT_CUSTOM_MODEL)
+
+def get_custom_url():
+    """The Custom server's chat completions URL, or "" when none is set.
+
+    The setting is the base URL that these servers show, such as
+    http://localhost:8080/v1. A full chat completions URL also works.
+    """
+    url = _setting("custom_base_url").strip().rstrip("/")
+    if not url or url.endswith("/chat/completions"):
+        return url
+    return f"{url}/chat/completions"
 
 def get_ollama_model():
     """Reads the settings config to see which Ollama model is requested."""

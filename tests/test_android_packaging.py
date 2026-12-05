@@ -152,5 +152,29 @@ class AndroidLauncherTests(unittest.TestCase):
             select.assert_not_called()
 
 
+class AndroidNetworkTests(unittest.TestCase):
+    """The app sends LLM requests itself (AndroidHttp.java)."""
+
+    MAIN = ROOT / "compilation_scripts" / "android" / "app" / "src" / "main"
+
+    def test_plain_http_is_allowed_only_to_this_phone(self):
+        import xml.etree.ElementTree as ET
+        android = "{http://schemas.android.com/apk/res/android}"
+        application = ET.parse(self.MAIN / "AndroidManifest.xml").getroot().find("application")
+        self.assertEqual(application.get(android + "networkSecurityConfig"), "@xml/network_security_config")
+        self.assertIsNone(application.get(android + "usesCleartextTraffic"))
+        config = ET.parse(self.MAIN / "res" / "xml" / "network_security_config.xml").getroot()
+        self.assertEqual(config.find("base-config").get("cleartextTrafficPermitted"), "false")
+        local = config.find("domain-config")
+        self.assertEqual(local.get("cleartextTrafficPermitted"), "true")
+        self.assertEqual([(domain.text, domain.get("includeSubdomains")) for domain in local.findall("domain")],
+                         [("localhost", "false"), ("127.0.0.1", "false")])
+
+    def test_the_game_page_gets_the_bridge_that_fetch_uses(self):
+        activity = (self.MAIN / "java" / "org" / "greaterdiplomacy" / "gd5" / "MainActivity.java").read_text()
+        self.assertIn('addJavascriptInterface(http, "GD5AndroidHttp")', activity)
+        self.assertIn("http.close()", activity)
+
+
 if __name__ == "__main__":
     unittest.main()

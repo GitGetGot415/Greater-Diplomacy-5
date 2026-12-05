@@ -13,7 +13,13 @@ have that problem -- callers only ever call them, never rebind them -- so they
 moved out and are re-exported below for every existing
 `ai_handler.get_ai_mode()` / `ai_handler.evaluate_diplomatic_proposal(...)`
 call site.
+
+Every provider call is a coroutine. On desktop the request blocks inside it,
+on a batch worker thread (see ai_llm_runner). On web and Android it goes out
+through the browser helper and awaits the reply, so the game keeps running.
 """
+import asyncio
+import contextlib
 import json
 import threading
 import time
@@ -21,7 +27,7 @@ import urllib.parse
 import http.client
 import socket
 import weakref
-from data.platform import IS_WEB
+from data.platform import IS_WEB, browser_fetch_text
 
 # OpenAI-compatible chat completion endpoints for the hosted providers that
 # don't need a user-editable URL (unlike Ollama, which stores its URL in the
@@ -36,12 +42,13 @@ OPENROUTER_API_URL = "https://openrouter.ai/api/v1/chat/completions"
 CLAUDE_API_URL = "https://api.anthropic.com/v1/messages"
 CLAUDE_MODELS_URL = "https://api.anthropic.com/v1/models"
 CLAUDE_API_VERSION = "2023-06-01"
+# Google's REST endpoint for Gemini. {model} is the URL-quoted model name.
+GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 if not IS_WEB:
-    # Networked LLM AI opponents are desktop-only (see Phase 4 of the web-export
-    # plan): raw sockets/requests/google-genai have no browser-safe path, and
-    # pulling them in on web would otherwise cascade into live, fragile
-    # PyPI installs of requests' whole dependency tree at every fresh page load.
+    # The web build sends provider requests through the browser (see _open).
+    # Pulling requests in on web would cascade into live, fragile PyPI
+    # installs of its whole dependency tree at every fresh page load.
     import requests
     from requests.adapters import HTTPAdapter
     from urllib3.connection import HTTPConnection, HTTPSConnection
@@ -56,6 +63,7 @@ from map_logic.ai.ai_settings import (
     get_deepseek_api_key,
     get_kimi_api_key,
     get_openrouter_api_key,
+    get_custom_api_key,
     get_ai_mode,
     get_ai_immersion_level,
     get_gemini_model,
@@ -64,6 +72,8 @@ from map_logic.ai.ai_settings import (
     get_deepseek_model,
     get_kimi_model,
     get_openrouter_model,
+    get_custom_model,
+    get_custom_url,
     get_ollama_model,
     get_ollama_url,
 )
@@ -89,14 +99,16 @@ CURRENT_TURN_ID = 0
 ACTIVE_OLLAMA_CONNECTIONS = []
 
 # A turn fans a whole batch of requests at one provider, and each one used to
-# build its client and open its own TLS connection from scratch. Both are
-# rebuilt only when the setting behind them changes, and both are shared across
-# the batch's worker threads -- requests.Session and genai.Client are documented
-# as thread-safe, and the lock only guards the swap, not the requests.
+# open its own TLS connection from scratch. The Session is rebuilt only when
+# the settings change, and it is shared across the batch's worker threads --
+# requests.Session is thread-safe, and the lock only guards the swap.
 _CLIENT_LOCK = threading.Lock()
 _SESSION = None
-_GEMINI_CLIENT = {"key": None, "client": None}
 _CLAUDE_MODEL_LIMITS = {}
+
+#: The web build's requests still out. abort_active_requests cancels them,
+#: which aborts each one in the browser. Only the game's one thread uses it.
+_BROWSER_REQUESTS = set()
 
 #: Every connection the shared Session has opened. urllib3 owns them and keeps
 #: idle ones for reuse, so this set only refers to them (weakly) to let
@@ -146,7 +158,7 @@ if not IS_WEB:
 
 
 def _session():
-    """The shared requests.Session for Claude and the OpenAI-compatible providers.
+    """The shared requests.Session for every hosted provider on desktop.
 
     Connection reuse across a batch, which on a hosted provider is the single
     largest latency saving available -- a fresh TLS handshake per call was
@@ -164,25 +176,9 @@ def _session():
     return _SESSION
 
 
-def _gemini_client():
-    """The shared genai client, rebuilt only when the API key changes."""
-    # Load the optional Gemini SDK only when this provider is used.
-    from google import genai
-
-    api_key = get_gemini_api_key()
-    with _CLIENT_LOCK:
-        if _GEMINI_CLIENT["client"] is None or _GEMINI_CLIENT["key"] != api_key:
-            _GEMINI_CLIENT["client"] = genai.Client(api_key=api_key, http_options=genai.types.HttpOptions(client_args={"timeout": None}))
-            _GEMINI_CLIENT["key"] = api_key
-        return _GEMINI_CLIENT["client"]
-
-
 def reset_clients():
-    """Drops the cached client and session, so the next call picks up new settings.
-
-    The Gemini client keys off the API key on its own; this is for the cases it
-    can't see, like the settings screen swapping providers or clearing a key.
-    """
+    """Drops the cached session and model limits, so the next call picks up new
+    settings, like the settings screen swapping providers or clearing a key."""
     global _SESSION
     with _CLIENT_LOCK:
         if _SESSION is not None:
@@ -191,8 +187,6 @@ def reset_clients():
             except Exception:
                 pass
         _SESSION = None
-        _GEMINI_CLIENT["client"] = None
-        _GEMINI_CLIENT["key"] = None
         _CLAUDE_MODEL_LIMITS.clear()
 
 def abort_active_requests():
@@ -212,9 +206,11 @@ def abort_active_requests():
     Hosted providers are closed too: an abandoned request to one used to run
     for up to two minutes, and was billed, after its answer had been discarded.
     That also closes their idle connections, so the next request opens a new one.
-    Gemini goes through its own SDK and cannot be stopped here.
+    On web, each request still out is cancelled, which aborts it in the browser.
     """
     _ABORT_COUNT[0] += 1
+    for request in list(_BROWSER_REQUESTS):
+        request.cancel()
     with _HOSTED_LOCK:
         hosted = list(_HOSTED_CONNECTIONS)
         _HOSTED_CONNECTIONS.clear()
@@ -254,7 +250,7 @@ OLLAMA_UNLOAD_TIMEOUT = (0.5, 3)
 def _unload_ollama_model(chat_url, model, timeout):
     """Asks Ollama to unload `model` now. A request with keep_alive 0 does that."""
     if requests is None:
-        return    # The web build has no Ollama connection.
+        return    # The web build does not unload models. Ollama's keep_alive does.
     try:
         requests.post(chat_url.replace("/api/chat", "/api/generate"),
                       json={"model": model, "prompt": "", "keep_alive": 0}, timeout=timeout)
@@ -327,7 +323,79 @@ def _parse_reply_json(text, fallback=None):
     return {"message": reply if isinstance(reply, str) else text}
 
 
-def _request_json(url, payload, headers, extract, turn_id=None, *, streaming=False):
+class _BrowserReply:
+    """A web reply, with the part of requests.Response that the providers read."""
+
+    def __init__(self, status_code, text):
+        self.status_code = status_code
+        self.text = text
+
+    def json(self):
+        return json.loads(self.text)
+
+    def iter_lines(self):
+        """The whole reply arrived at once, so a stream is read from its text."""
+        return (line.encode() for line in self.text.splitlines())
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise OSError(f"HTTP ERROR {self.status_code}: {self.text}")
+
+    def close(self):
+        pass
+
+
+async def _browser_request(method, url, headers, payload):
+    """Sends one request through the browser helper. Returns (status, text).
+
+    The request is recorded while it is out, so abort_active_requests can stop
+    it. A request stopped that way raises ConnectionAbortedError, as a closed
+    socket does on desktop, and the caller decides what that means.
+    """
+    body = None if payload is None else json.dumps(payload)
+    request = asyncio.ensure_future(
+        browser_fetch_text(url, method=method, headers=headers, body=body, timeout=None))
+    _BROWSER_REQUESTS.add(request)
+    try:
+        return await request
+    except asyncio.CancelledError:
+        if asyncio.current_task().cancelling():
+            raise    # The batch cancelled this job, not only its request.
+        raise ConnectionAbortedError("The request was stopped.") from None
+    finally:
+        _BROWSER_REQUESTS.discard(request)
+
+
+@contextlib.asynccontextmanager
+async def _open(method, url, headers, payload=None, *, streaming=False):
+    """One provider request on this platform's transport. Gives the response.
+
+    Desktop sends through the shared Session and reads a stream as it arrives.
+    Web and Android send through the browser helper, which gives the whole
+    reply at once (see _BrowserReply).
+    """
+    if IS_WEB:
+        status, text = await _browser_request(method, url, headers, payload)
+        yield _BrowserReply(status, text)
+        return
+    options = {"headers": headers, "timeout": None}
+    if payload is not None:
+        options["json"] = payload
+    if streaming:
+        options["stream"] = True
+    send = _session().post if method == "POST" else _session().get
+    response = send(url, **options)
+    try:
+        yield response
+    finally:
+        response.close()
+
+
+def _timed_out(error):
+    return isinstance(error, TimeoutError) or (requests is not None and isinstance(error, requests.Timeout))
+
+
+async def _request_json(url, payload, headers, extract, turn_id=None, *, streaming=False):
     """POSTs to an HTTP provider and unwraps its reply, or reports the failure.
 
     The abort checks, the HTTP-status branch and the exception branch are the
@@ -342,38 +410,34 @@ def _request_json(url, payload, headers, extract, turn_id=None, *, streaming=Fal
         return None
 
     try:
-        options = {"stream": True} if streaming else {}
-        response = _session().post(url, json=payload, headers=headers, timeout=None, **options)
-        if _aborted(turn_id):
-            if streaming:
-                response.close()
-            return None
+        async with _open("POST", url, headers, payload, streaming=streaming) as response:
+            if _aborted(turn_id):
+                return None
 
-        if response.status_code >= 400:
-            detail = response.text
-            if streaming:
-                response.close()
-            return _provider_error(f"HTTP ERROR {response.status_code}: {detail}",
-                                   timed_out=response.status_code in (408, 504))
+            if response.status_code >= 400:
+                return _provider_error(f"HTTP ERROR {response.status_code}: {response.text}",
+                                       timed_out=response.status_code in (408, 504))
 
-        if streaming:
-            with response:
+            if streaming:
                 text = extract(response, turn_id)
                 return None if _aborted(turn_id) else _parse_reply_json(text)
-        return _parse_reply_json(extract(response.json()))
+            return _parse_reply_json(extract(response.json()))
     except Exception as e:
         if _aborted(turn_id):
             return None
-        return _provider_error(f"API ERROR: {str(e)}", timed_out=isinstance(e, requests.Timeout))
+        return _provider_error(f"API ERROR: {str(e)}", timed_out=_timed_out(e))
 
 
 #: These providers share the OpenAI-style chat completions API.
 #: Each entry supplies the endpoint, API-key getter, and model getter.
+#: CUSTOM is any server with that API at the player's own URL, such as a
+#: local llama-server, LM Studio, or a model app on a phone.
 OPENAI_COMPATIBLE_PROVIDERS = {
     "CHATGPT": (lambda: CHATGPT_API_URL, get_chatgpt_api_key, get_chatgpt_model),
     "DEEPSEEK": (lambda: DEEPSEEK_API_URL, get_deepseek_api_key, get_deepseek_model),
     "KIMI": (lambda: KIMI_API_URL, get_kimi_api_key, get_kimi_model),
     "OPENROUTER": (lambda: OPENROUTER_API_URL, get_openrouter_api_key, get_openrouter_model),
+    "CUSTOM": (get_custom_url, get_custom_api_key, get_custom_model),
 }
 
 def _combined_prompt(system_prompt, user_prompt):
@@ -397,8 +461,13 @@ def _combined_prompt(system_prompt, user_prompt):
     return f"{user_prompt}\n\n{system_prompt}"
 
 
-def call_openai_compatible(url, api_key, model, system_prompt, user_prompt, turn_id=None):
-    """Send a request to an OpenAI-compatible chat completions endpoint."""
+async def call_openai_compatible(url, api_key, model, system_prompt, user_prompt, turn_id=None):
+    """Send a request to an OpenAI-compatible chat completions endpoint.
+
+    A local server usually has no key, so an empty key sends no Authorization.
+    """
+    if not url:
+        return _provider_error("No server URL is set. Enter it in Settings.")
     payload = {
         "model": model,
         "messages": [
@@ -406,11 +475,13 @@ def call_openai_compatible(url, api_key, model, system_prompt, user_prompt, turn
         ],
         "response_format": {"type": "json_object"},
     }
-    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
 
-    return _request_json(url, payload, headers,
-                         lambda body: body["choices"][0]["message"]["content"],
-                         turn_id)
+    return await _request_json(url, payload, headers,
+                               lambda body: body["choices"][0]["message"]["content"],
+                               turn_id)
 
 
 def _claude_content(prompt):
@@ -451,29 +522,33 @@ def _claude_stream_text(response, turn_id):
     return "".join(pieces)
 
 
-def call_claude(api_key, model, system_prompt, user_prompt, turn_id=None):
+async def call_claude(api_key, model, system_prompt, user_prompt, turn_id=None):
     """Stream Claude output up to the limit advertised by the selected model."""
     headers = {
         "Content-Type": "application/json",
         "x-api-key": api_key,
         "anthropic-version": CLAUDE_API_VERSION,
     }
+    if IS_WEB:
+        # Anthropic answers a request from a browser only with this header.
+        headers["anthropic-dangerous-direct-browser-access"] = "true"
     if _aborted(turn_id):
         return None
     output_limit = _CLAUDE_MODEL_LIMITS.get(model)
     if output_limit is None:
         model_url = f"{CLAUDE_MODELS_URL}/{urllib.parse.quote(model, safe='')}"
         try:
-            response = _session().get(model_url, headers=headers, timeout=None)
-            if _aborted(turn_id):
-                return None
-            response.raise_for_status()
-            model_info = response.json()
+            async with _open("GET", model_url, headers) as response:
+                if _aborted(turn_id):
+                    return None
+                response.raise_for_status()
+                model_info = response.json()
             output_limit = model_info.get("max_tokens") if isinstance(model_info, dict) else None
-        except (ValueError, requests.RequestException) as error:
+        # requests' errors are OSErrors too.
+        except (ValueError, OSError) as error:
             if _aborted(turn_id):
                 return None
-            return _provider_error(str(error), timed_out=isinstance(error, requests.Timeout))
+            return _provider_error(str(error), timed_out=_timed_out(error))
         if type(output_limit) is not int or output_limit <= 0:
             return _provider_error("Claude did not report a valid output limit for the selected model.")
         _CLAUDE_MODEL_LIMITS[model] = output_limit
@@ -482,36 +557,30 @@ def call_claude(api_key, model, system_prompt, user_prompt, turn_id=None):
         "messages": [{"role": "user",
                       "content": _claude_content(_combined_prompt(system_prompt, user_prompt))}],
     }
-    return _request_json(CLAUDE_API_URL, payload, headers, _claude_stream_text, turn_id, streaming=True)
+    return await _request_json(CLAUDE_API_URL, payload, headers, _claude_stream_text, turn_id, streaming=True)
 
 
-def call_gemini(system_prompt, user_prompt, turn_id=None):
-    """Hits Gemini, shaped like the other three callers above.
+def _gemini_text(body):
+    """The reply text: the first candidate's text parts, without thought parts."""
+    parts = body["candidates"][0]["content"]["parts"]
+    return "".join(part.get("text", "") for part in parts if not part.get("thought"))
 
-    Was inline in the dispatch ladder and duplicated a second time in
-    ai_evaluation.generate_proactive_text, which is how the two copies came to
-    build a client each and disagree about what a malformed reply means.
+
+async def call_gemini(system_prompt, user_prompt, turn_id=None):
+    """Hits Gemini's REST endpoint, shaped like the other callers above.
+
+    Plain HTTP on every platform, because Google's Python library cannot run in
+    the browser. This also lets abort_active_requests stop a Gemini request.
     """
-    if _aborted(turn_id):
-        return None
-
-    from google.genai import types
-
-    try:
-        response = _gemini_client().models.generate_content(
-            model=get_gemini_model(),
-            contents=_combined_prompt(system_prompt, user_prompt),
-            config=types.GenerateContentConfig(response_mime_type="application/json")
-        )
-        if _aborted(turn_id):
-            return None
-
-        return _parse_reply_json(response.text)
-    except Exception as e:
-        if _aborted(turn_id):
-            return None
-        print(f"API Error: {e}")
-        return _provider_error(f"API ERROR: {str(e)}", timed_out=isinstance(e, TimeoutError))
+    model = urllib.parse.quote(get_gemini_model(), safe="")
+    payload = {
+        "contents": [{"role": "user",
+                      "parts": [{"text": _combined_prompt(system_prompt, user_prompt)}]}],
+        "generationConfig": {"responseMimeType": "application/json"},
+    }
+    headers = {"Content-Type": "application/json", "x-goog-api-key": get_gemini_api_key()}
+    return await _request_json(GEMINI_API_URL.format(model=model), payload, headers,
+                               _gemini_text, turn_id)
 
 
 #: What one request has been costing lately, in seconds. Zero until one has
@@ -541,7 +610,7 @@ def _time_call(seconds):
                         previous + (seconds - previous) * _CALL_SECONDS_WEIGHT)
 
 
-def _call_provider(mode, system_prompt, user_prompt, turn_id, schema=None):
+async def _call_provider(mode, system_prompt, user_prompt, turn_id, schema=None):
     """One request to whichever provider is configured.
 
     Returns the parsed reply dict, or None when the request was abandoned --
@@ -556,7 +625,7 @@ def _call_provider(mode, system_prompt, user_prompt, turn_id, schema=None):
     aborts = _ABORT_COUNT[0]
     abandoned = False
     try:
-        result = _dispatch(mode, system_prompt, user_prompt, turn_id, schema)
+        result = await _dispatch(mode, system_prompt, user_prompt, turn_id, schema)
         abandoned = result is None
         ai_activity.record_reply(result, _reply_text)
         return result
@@ -570,7 +639,7 @@ def _reply_text(reply):
     return json.dumps(reply, ensure_ascii=False, indent=1)
 
 
-def _dispatch(mode, system_prompt, user_prompt, turn_id, schema=None):
+async def _dispatch(mode, system_prompt, user_prompt, turn_id, schema=None):
     """Sends one request to the provider that `mode` names.
 
     `schema` is the JSON schema of the reply. Only Ollama uses it (see
@@ -580,22 +649,22 @@ def _dispatch(mode, system_prompt, user_prompt, turn_id, schema=None):
     """
     mode = normalize_ai_mode(mode)
     if mode == "OLLAMA":
-        return call_ollama(system_prompt, user_prompt, turn_id, schema=schema)
+        return await call_ollama(system_prompt, user_prompt, turn_id, schema=schema)
 
     if mode in OPENAI_COMPATIBLE_PROVIDERS:
         get_url, get_key, get_model = OPENAI_COMPATIBLE_PROVIDERS[mode]
-        return call_openai_compatible(get_url(), get_key(), get_model(),
-                                      system_prompt, user_prompt, turn_id)
+        return await call_openai_compatible(get_url(), get_key(), get_model(),
+                                            system_prompt, user_prompt, turn_id)
 
     if mode == "CLAUDE":
-        return call_claude(get_claude_api_key(), get_claude_model(),
-                           system_prompt, user_prompt, turn_id)
+        return await call_claude(get_claude_api_key(), get_claude_model(),
+                                 system_prompt, user_prompt, turn_id)
 
-    return call_gemini(system_prompt, user_prompt, turn_id)
+    return await call_gemini(system_prompt, user_prompt, turn_id)
 
 
-def _run_provider(mode, system_prompt, user_prompt, turn_id, canned, accepted=None, raw=False,
-                  schema=None):
+async def _run_provider(mode, system_prompt, user_prompt, turn_id, canned, accepted=None, raw=False,
+                        schema=None):
     """Sends one prompt to the configured provider and shapes the answer.
 
     raw=True hands back the parsed provider dict (or None) instead of a reply,
@@ -609,7 +678,7 @@ def _run_provider(mode, system_prompt, user_prompt, turn_id, canned, accepted=No
     pressing Force Skip produced an error message dressed as a diplomatic cable.
     """
 
-    result = _call_provider(mode, system_prompt, user_prompt, turn_id, schema)
+    result = await _call_provider(mode, system_prompt, user_prompt, turn_id, schema)
     if raw:
         return result
     if result is None:
@@ -621,7 +690,39 @@ def _run_provider(mode, system_prompt, user_prompt, turn_id, canned, accepted=No
 OLLAMA_KEEP_ALIVE = "60m"
 
 
-def call_ollama(system_prompt, user_prompt, turn_id=None, schema=None):
+def _ollama_http_error(status, body):
+    """Ollama's own error message, from a JSON error body when it sent one."""
+    try:
+        message = json.loads(body).get("error", body)
+    except (ValueError, AttributeError):
+        message = body
+    return _provider_error(f"OLLAMA HTTP ERROR {status}: {message}")
+
+
+def _ollama_stream_text(lines, turn_id):
+    """The reply text from Ollama's stream of JSON lines. None means aborted."""
+    pieces = []
+    for line in lines:
+        if _aborted(turn_id):
+            return None
+        line_str = line.decode('utf-8').strip()
+        if line_str:
+            chunk = json.loads(line_str)
+            piece = chunk.get("message", {}).get("content", "")
+            pieces.append(piece)
+            ai_activity.record_output(piece)
+            if chunk.get("done"):
+                break
+    return "".join(pieces)
+
+
+def _ollama_reply(text):
+    """Parses the reconstructed reply. The fallback is prefixed so a local
+    model's mangled output reads as such, not as a diplomatic cable."""
+    return None if text is None else _parse_reply_json(text, lambda t: f"JSON ERROR: {t}")
+
+
+async def call_ollama(system_prompt, user_prompt, turn_id=None, schema=None):
     """Helper to hit local Ollama instance with direct socket control for instant termination.
 
     `schema` is the JSON schema of the reply. Ollama enforces it while it
@@ -653,6 +754,9 @@ def call_ollama(system_prompt, user_prompt, turn_id=None, schema=None):
     if hasattr(c, 'OLLAMA_JSON_SUPPORTED_MODELS') and any(supported in model_name.lower() for supported in c.OLLAMA_JSON_SUPPORTED_MODELS):
         payload["format"] = schema or "json"
 
+    if IS_WEB:
+        return await _call_ollama_browser(url_str, payload, turn_id)
+
     payload_bytes = json.dumps(payload).encode('utf-8')
 
     # Bypass requests and create a raw HTTP connection directly
@@ -673,39 +777,10 @@ def call_ollama(system_prompt, user_prompt, turn_id=None, schema=None):
         response = conn.getresponse()
 
         if response.status >= 400:
-            # 2. Extract and decode the actual error message from Ollama
-            error_body = response.read().decode('utf-8')
-            try:
-                # Try to parse it cleanly if it's a JSON error response
-                error_json = json.loads(error_body)
-                err_msg = error_json.get("error", error_body)
-            except (ValueError, AttributeError):
-                err_msg = error_body
+            return _ollama_http_error(response.status, response.read().decode('utf-8'))
 
-            return _provider_error(f"OLLAMA HTTP ERROR {response.status}: {err_msg}")
-
-        pieces = []
         # Iterate over the stream as it generates
-        while True:
-            if _aborted(turn_id):
-                conn.close()
-                return None
-
-            line = response.readline()
-            if not line:
-                break
-
-            line_str = line.decode('utf-8').strip()
-            if line_str:
-                chunk = json.loads(line_str)
-                piece = chunk.get("message", {}).get("content", "")
-                pieces.append(piece)
-                ai_activity.record_output(piece)
-                if chunk.get("done"):
-                    break
-        # Parse the final reconstructed string. Its fallback is prefixed so a
-        # local model's mangled output reads as such, not as a diplomatic cable.
-        return _parse_reply_json("".join(pieces), lambda t: f"JSON ERROR: {t}")
+        return _ollama_reply(_ollama_stream_text(iter(response.readline, b""), turn_id))
 
     except Exception as e:
         # If the connection was forcefully closed by the skip button, fail silently
@@ -720,3 +795,22 @@ def call_ollama(system_prompt, user_prompt, turn_id=None, schema=None):
             conn.close()
         except Exception:
             pass
+
+
+async def _call_ollama_browser(url_str, payload, turn_id):
+    """call_ollama on web and Android. The whole stream arrives at once.
+
+    A browser reaches Ollama only when Ollama allows the game's origin
+    (OLLAMA_ORIGINS). The Android app sends the request itself and needs no
+    such permission.
+    """
+    try:
+        async with _open("POST", url_str, {"Content-Type": "application/json"}, payload,
+                         streaming=True) as response:
+            if response.status_code >= 400:
+                return _ollama_http_error(response.status_code, response.text)
+            return _ollama_reply(_ollama_stream_text(response.iter_lines(), turn_id))
+    except Exception as e:
+        if _aborted(turn_id):
+            return None
+        return _provider_error(f"OLLAMA ERROR: {str(e)}", timed_out=_timed_out(e))

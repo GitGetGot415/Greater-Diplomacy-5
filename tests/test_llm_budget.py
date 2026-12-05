@@ -12,6 +12,7 @@ The second half is that none of this was visible. A batch that ran out of
 budget looked exactly like a batch with nothing to say.
 """
 
+import asyncio
 import time
 import unittest
 
@@ -92,12 +93,12 @@ class OutcomeTests(unittest.TestCase):
 
     def batch(self, jobs, **kw):
         seen = {"results": [], "fallbacks": []}
-        outcome = ai_llm_runner.run_llm_batch(
+        outcome = asyncio.run(ai_llm_runner.run_llm_batch(
             jobs,
             kw.pop("call", lambda job: f"answer-{job}"),
             lambda job, res: seen["results"].append(job),
             lambda job: seen["fallbacks"].append(job),
-            sequential=True, **kw)
+            sequential=True, **kw))
         return outcome, seen
 
     def test_a_batch_that_finishes_reports_everything_served(self):
@@ -148,9 +149,9 @@ class ThreadedOutcomeTests(unittest.TestCase):
 
     def batch(self, jobs, call=lambda job: job, **kw):
         fell_back = []
-        outcome = ai_llm_runner.run_llm_batch(
+        outcome = asyncio.run(ai_llm_runner.run_llm_batch(
             jobs, call, lambda job, res: None, fell_back.append,
-            sequential=False, max_workers=2, **kw)
+            sequential=False, max_workers=2, **kw))
         return outcome, fell_back
 
     def test_a_finished_pool_reports_everything_served(self):
@@ -216,7 +217,7 @@ class StampTests(unittest.TestCase):
             "chosen": ranked[:1],
             "messages": {},
         }]
-        ai_diplomacy.process_proactive_llm_tasks(game)
+        asyncio.run(ai_diplomacy.process_proactive_llm_tasks(game))
         return game
 
     def test_being_consulted_moves_a_nation_to_the_back_of_the_queue(self):

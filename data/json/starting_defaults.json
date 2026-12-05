@@ -118,6 +118,9 @@
         "show_unclaimed": true,
         "openrouter_api_key": "",
         "openrouter_model": "inclusionai/ling-3.0-tiny:free",
+        "custom_base_url": "",
+        "custom_api_key": "",
+        "custom_model": "",
         "checkerboard_gradient_strength": 0.0,
         "checkerboard_scroll_speed": 16,
         "tactical_infantry_songs": [

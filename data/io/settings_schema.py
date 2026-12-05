@@ -111,6 +111,9 @@ SETTINGS_FIELDS = (
     _field("show_unclaimed", "show_unclaimed"),
     _field("openrouter_api_key", "openrouter_api_key"),
     _field("openrouter_model", "openrouter_model"),
+    _field("custom_base_url", "custom_base_url"),
+    _field("custom_api_key", "custom_api_key"),
+    _field("custom_model", "custom_model"),
     _field("checkerboard_gradient_strength", "checkerboard_gradient_strength", coerce=_coerce_checkerboard_gradient),
     _field("checkerboard_scroll_speed", "checkerboard_scroll_speed", coerce=_coerce_checkerboard_speed),
     # Songs for tactical battles without enemy tanks, and for tactical battles with any enemy tank.

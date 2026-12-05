@@ -1,9 +1,10 @@
-"""What each model worker thread is doing, for the turn loading screen.
+"""What each model worker is doing, for the turn loading screen.
 
 ai_llm_runner opens a BatchActivity for every batch it starts, and each worker
-records one RequestActivity per job it runs. ai_handler adds the model's text
-to the worker's current request as it arrives: token by token from Ollama,
-and all at once from the hosted providers, which do not stream.
+records one RequestActivity per job it runs. A worker is a thread on desktop
+and an asyncio task on web. ai_handler adds the model's text to the worker's
+current request as it arrives: token by token from a streaming provider on
+desktop, and all at once from the others and on web.
 
 The turn thread and the worker threads write here and the UI thread reads, so
 every read and write takes _LOCK. Nothing here feeds back into game rules.
@@ -11,6 +12,7 @@ every read and write takes _LOCK. Nothing here feeds back into game rules.
 A leaf (stdlib only), so ai_handler, ai_llm_runner and the UI can all import it.
 """
 
+import contextvars
 import threading
 import time
 
@@ -21,12 +23,14 @@ FAILED = "Failed"
 STOPPED = "Stopped"
 
 _LOCK = threading.Lock()
-_WORKER = threading.local()
+#: The calling worker's current request. A context variable, because the web
+#: workers are asyncio tasks that share one thread.
+_REQUEST = contextvars.ContextVar("ai_activity_request", default=None)
 _BATCH = [None]
 
 
 class RequestActivity:
-    """One job on one worker thread."""
+    """One job on one worker."""
 
     def __init__(self, slot, label):
         self.slot = slot
@@ -73,7 +77,7 @@ class RequestActivity:
 
 
 class BatchActivity:
-    """One batch: its phase, its job counts, and one row per worker thread."""
+    """One batch: its phase, its job counts, and one row per worker."""
 
     def __init__(self, phase, total, threads):
         self.phase = phase
@@ -96,14 +100,14 @@ class BatchActivity:
             request = RequestActivity(index + 1, label)
             self.slots[index] = request
             self.started += 1
-        _WORKER.request = request
+        _REQUEST.set(request)
         return request
 
     def end(self, request, state):
         if request.finish(state):
             with _LOCK:
                 self.finished += 1
-        _WORKER.request = None
+        _REQUEST.set(None)
 
     def close(self):
         """Ends the batch. A request still out was abandoned, so it is Stopped,
@@ -153,7 +157,7 @@ def clear():
 
 def record_output(text):
     """Adds model text to the calling worker's current request, if it has one."""
-    request = getattr(_WORKER, "request", None)
+    request = _REQUEST.get()
     if request is not None:
         request.add_output(text)
 
@@ -166,7 +170,7 @@ def record_reply(reply, as_text):
     other parsed reply into text, shown only when nothing streamed in, so a
     hosted provider's whole reply still appears.
     """
-    request = getattr(_WORKER, "request", None)
+    request = _REQUEST.get()
     if request is None:
         return
     if reply is None:

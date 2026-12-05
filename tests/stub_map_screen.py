@@ -7,6 +7,7 @@ world can be a couple of provinces and a nation_data dict. force_skip_llm keeps
 the AI's canned fallback answers in play instead of reaching for the network.
 """
 
+import asyncio
 import os
 import sys
 from dataclasses import fields
@@ -320,7 +321,7 @@ class StubMapScreen(MapDouble):
         """Advances one diplomatic turn."""
         from map_logic.diplomacy import diplomacy_processor
         self.world.time_manager.total_turns += 1
-        diplomacy_processor.process_diplomacy_turn(self)
+        asyncio.run(diplomacy_processor.process_diplomacy_turn(self))
 
     def thread(self, owner, other):
         """The conversation `owner` can see with `other`, oldest first.

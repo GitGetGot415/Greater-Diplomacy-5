@@ -87,7 +87,7 @@ def _model_reply(result, mode, canned, nation, nation_data, accepted=None, recip
     reply["llm_diagnostic"] = ("Model request was canceled." if result is None and ai_handler._aborted(turn_id)
                                else reason)
     if result is not None and user_prompt is not None and (not provider_error or result.get("invalid_json")):
-        def repair():
+        async def repair():
             voice = ai_prompts.voice_rule(bool(ai_personality.llm_behavior(nation_data, nation)))
             verdict = ""
             if accepted is not None and states_verdict:
@@ -95,8 +95,8 @@ def _model_reply(result, mode, canned, nation, nation_data, accepted=None, recip
             system = (f"You are the leader of {nation}. Rewrite only the diplomatic message to {recipient}."
                       f"{verdict} Correct this problem: {reason}\n" + voice + ai_prompts.CONDUCT_RULE
                       + 'Reply with a JSON object containing only the "message" string.')
-            revised = ai_handler._run_provider(mode, system, user_prompt, turn_id, None, raw=True,
-                                              schema=ai_prompts.MESSAGE_SCHEMA)
+            revised = await ai_handler._run_provider(mode, system, user_prompt, turn_id, None, raw=True,
+                                                    schema=ai_prompts.MESSAGE_SCHEMA)
             issue = _reply_text_issue(revised)
             return ("", issue) if issue else (revised["message"], "")
 
@@ -626,7 +626,7 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
     return Verdict(accepted, 1.0, "")
 
 
-def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai_nation, sender_nation, action_type, custom_msg="", human_players=None, turn_id=None, world=None, scenario_settings=None, note="", current_date="Unknown"):
+async def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai_nation, sender_nation, action_type, custom_msg="", human_players=None, turn_id=None, world=None, scenario_settings=None, note="", current_date="Unknown"):
     from map_logic.ai import ai_handler
 
     if ai_handler._aborted(turn_id):
@@ -686,10 +686,10 @@ def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai_natio
             accepted, allow_override, verdict.reason, verdict.confidence, custom_voice=custom_voice)
         user_prompt = f"{context}\n{action_context} Provide your response."
 
-    reply = ai_handler._run_provider(mode, system_prompt, user_prompt, turn_id,
-                                     ai_prompts.AI_FALLBACK_RESPONSES["GENERIC_ACCEPT"], accepted,
-                                     raw=True,
-                                     schema=ai_prompts.reply_schema(active_nations, allow_override))
+    reply = await ai_handler._run_provider(mode, system_prompt, user_prompt, turn_id,
+                                           ai_prompts.AI_FALLBACK_RESPONSES["GENERIC_ACCEPT"], accepted,
+                                           raw=True,
+                                           schema=ai_prompts.reply_schema(active_nations, allow_override))
     if isinstance(reply, dict) and not reply.get("error") and allow_override and isinstance(reply.get("accepted"), bool):
         accepted = reply["accepted"]
 
@@ -705,7 +705,7 @@ def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai_natio
                         recipient=sender_nation, user_prompt=user_prompt,
                         turn_id=turn_id, states_verdict=action_type not in UNILATERAL_ACTIONS)
 
-def process_custom_message(nation_data, active_nations, ai_nation, sender_nation, message_content, human_players=None, turn_id=None, current_date="Unknown", world=None):
+async def process_custom_message(nation_data, active_nations, ai_nation, sender_nation, message_content, human_players=None, turn_id=None, current_date="Unknown", world=None):
     from map_logic.ai import ai_handler
 
     if ai_handler._aborted(turn_id):
@@ -731,13 +731,13 @@ def process_custom_message(nation_data, active_nations, ai_nation, sender_nation
         custom_voice=bool(ai_personality.llm_behavior(nation_data, ai_nation)))
     user_prompt = f"{context}\nMessage from {sender_nation}: '{message_content}'"
 
-    result = ai_handler._run_provider(mode, system_prompt, user_prompt, turn_id, None, raw=True,
-                                      schema=ai_prompts.reply_schema(active_nations))
+    result = await ai_handler._run_provider(mode, system_prompt, user_prompt, turn_id, None, raw=True,
+                                            schema=ai_prompts.reply_schema(active_nations))
     return _model_reply(result, mode, lambda: ai_prompts.AI_FALLBACK_RESPONSES["GENERIC_MESSAGE"],
                         ai_nation, nation_data, recipient=sender_nation,
                         user_prompt=user_prompt, turn_id=turn_id)
 
-def generate_proactive_text(nation_data, active_nations, ai_nation, target_nation, action_context, human_players=None, turn_id=None, current_date="Unknown"):
+async def generate_proactive_text(nation_data, active_nations, ai_nation, target_nation, action_context, human_players=None, turn_id=None, current_date="Unknown"):
     """Generates a quick one-liner for proactive hardcoded AI actions.
 
     Unlike the two above, this returns a bare string (or None to mean "use the
@@ -770,7 +770,7 @@ def generate_proactive_text(nation_data, active_nations, ai_nation, target_natio
     # own genai client, and reported provider failures as the message itself --
     # so a bad API key was delivered to the player as the text of a war
     # declaration. None means "no answer", and the caller uses its fallback line.
-    result = ai_handler._run_provider(mode, system_prompt, user_prompt, turn_id, None, raw=True,
-                                      schema=ai_prompts.MESSAGE_SCHEMA)
+    result = await ai_handler._run_provider(mode, system_prompt, user_prompt, turn_id, None, raw=True,
+                                            schema=ai_prompts.MESSAGE_SCHEMA)
     message = result.get("message") if isinstance(result, dict) and not result.get("error") else None
     return message if ai_prompts.usable_message_text(message) else None

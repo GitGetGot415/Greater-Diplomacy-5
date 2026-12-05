@@ -187,7 +187,7 @@ class TurnCounterTests(unittest.TestCase):
         context = BackendState()
         context.session.progress["letters"].total, context.session.progress["letters"].completed = 3, 2
         with mock.patch.object(ai_letters.ai_handler, "get_ai_mode", return_value="OFF"):
-            ai_letters.process_letters(context)
+            asyncio.run(ai_letters.process_letters(context))
         self.assertEqual((context.session.progress["letters"].completed, context.session.progress["letters"].total), (0, 0))
 
     def test_no_letter_writers_clear_the_pending_total(self):
@@ -198,7 +198,7 @@ class TurnCounterTests(unittest.TestCase):
                 mock.patch.object(ai_letters.queries, "get_living_nations", return_value={"A", "B"}), \
                 mock.patch.object(ai_letters.queries, "get_active_ai_nations", return_value=["A", "B"]), \
                 mock.patch.object(ai_letters.ai_evaluation, "llm_enabled_for", return_value=None):
-            ai_letters.process_letters(context)
+            asyncio.run(ai_letters.process_letters(context))
         self.assertEqual((context.session.progress["letters"].completed, context.session.progress["letters"].total), (0, 0))
 
 

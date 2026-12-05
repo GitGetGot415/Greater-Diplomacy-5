@@ -13,6 +13,7 @@ Terminal", via run_tests.py in the repo root, or with
 `python -m unittest discover -s tests -t .`.
 """
 
+import asyncio
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -542,7 +543,7 @@ class ProactiveAITests(unittest.TestCase):
         """
         from map_logic.ai import ai_diplomacy
         ai_diplomacy.process_basic_proactive_ai(game)
-        ai_diplomacy.process_proactive_llm_tasks(game)
+        asyncio.run(ai_diplomacy.process_proactive_llm_tasks(game))
 
     def test_call_to_arms_survives_the_rest_of_the_pass(self):
         """Section 3's Join Wars used to overwrite section 2's Call to Arms."""
@@ -594,7 +595,7 @@ class ProactiveAITests(unittest.TestCase):
         game.set_war("B", "Y")
 
         ai_diplomacy.process_basic_proactive_ai(game)
-        ai_diplomacy.process_proactive_llm_tasks(game)
+        asyncio.run(ai_diplomacy.process_proactive_llm_tasks(game))
 
         cooldowns = game.world.nation_data["A"].get("diplo_cooldowns", {}).get("B", {})
         self.assertEqual(cooldowns.get("CALL_TO_ARMS", 0), 0)

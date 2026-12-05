@@ -348,7 +348,7 @@ class BuildManifestTests(unittest.TestCase):
         self.assertIn("pyinstaller", specs)
         self.assertTrue(any(spec.startswith("pygame-ce") for spec in specs))
         self.assertTrue(any(spec.startswith("quickjs-ng") for spec in specs))
-        for excluded in ("cryptography", "google-genai", "open-dragoman", "mini-racer"):
+        for excluded in ("cryptography", "open-dragoman", "mini-racer"):
             self.assertFalse(any(spec.lower().startswith(excluded) for spec in specs))
 
         original_directory = os.getcwd()

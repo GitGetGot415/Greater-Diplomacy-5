@@ -33,6 +33,7 @@ public final class MainActivity extends Activity {
         "https://appassets.androidplatform.net/assets/www/index.html";
     private WebView game;
     private AndroidFiles files;
+    private AndroidHttp http;
     private boolean keyboardVisible;
 
     @Override
@@ -40,6 +41,7 @@ public final class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         game = new WebView(this);
         files = new AndroidFiles(this, game);
+        http = new AndroidHttp(this, game);
         setContentView(game);
         WebSettings settings = game.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -103,6 +105,7 @@ public final class MainActivity extends Activity {
         });
         game.addJavascriptInterface(new Keyboard(), "GD5Android");
         game.addJavascriptInterface(files, "GD5AndroidFiles");
+        game.addJavascriptInterface(http, "GD5AndroidHttp");
         if (Build.VERSION.SDK_INT >= 30) {
             // The back gesture and the keyboard's hide key close the keyboard
             // without the game. Report the close so the focused text box
@@ -203,6 +206,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         files.close();
+        http.close();
         game.destroy();
         super.onDestroy();
     }

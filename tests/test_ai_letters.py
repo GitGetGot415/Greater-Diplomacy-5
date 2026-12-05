@@ -7,6 +7,7 @@ checked here, and a letter changes the game only through its reader's opinion.
 Nothing here touches the network. The guard in setUp makes that a hard failure.
 """
 
+import asyncio
 import unittest
 
 
@@ -24,7 +25,7 @@ class LetterTestCase(unittest.TestCase):
         def forbidden(*args, **kwargs):
             raise AssertionError("test attempted a real network call")
 
-        for name in ("_session", "_gemini_client"):
+        for name in ("_session",):
             original = getattr(ai_handler, name)
             setattr(ai_handler, name, forbidden)
             self.addCleanup(lambda n=name, o=original: setattr(ai_handler, n, o))
@@ -63,7 +64,7 @@ class LetterTestCase(unittest.TestCase):
 
     def run_letters(self):
         """One turn's sitting, then the send phase that delivers its letters."""
-        ai_letters.process_letters(self.game)
+        asyncio.run(ai_letters.process_letters(self.game))
         ai_letters.send_queued_letters(self.game)
 
     def await_answer(self, sender, receiver, text):
@@ -97,7 +98,7 @@ class DeliveryTests(LetterTestCase):
     def test_a_letter_waits_for_the_send_phase(self):
         """Nobody can read or react to a letter in the turn it was written."""
         self.stub({"A": {"letters": [{"to": "B", "text": "We should talk about C."}]}})
-        ai_letters.process_letters(self.game)
+        asyncio.run(ai_letters.process_letters(self.game))
         self.assertEqual(self.letters_to("B"), [])
         ai_letters.send_queued_letters(self.game)
         self.assertEqual([m["content"] for m in self.letters_to("B")], ["We should talk about C."])
@@ -106,7 +107,7 @@ class DeliveryTests(LetterTestCase):
     def test_the_diplomacy_send_phase_delivers_them(self):
         from map_logic.diplomacy import diplomacy_processor
         self.stub({"A": {"letters": [{"to": "B", "text": "We should talk about C."}]}})
-        ai_letters.process_letters(self.game)
+        asyncio.run(ai_letters.process_letters(self.game))
         diplomacy_processor._process_pass1_immediate_actions(self.game)
         self.assertEqual([m["content"] for m in self.letters_to("B")], ["We should talk about C."])
 
@@ -135,7 +136,7 @@ class DeliveryTests(LetterTestCase):
 
         self.stub({"B": {"letters": [{"to": "A", "text": "Shall we stand together?"}]}})
         self.set_friendly_relations("A", "B")
-        ai_letters.process_letters(self.game)
+        asyncio.run(ai_letters.process_letters(self.game))
         self.assertEqual(offered_to_b(), [])
         ai_letters.send_queued_letters(self.game)
         self.assertTrue(offered_to_b(), "a delivered letter should make B a correspondent")
@@ -376,7 +377,7 @@ class NotebookTests(LetterTestCase):
         self.game.set_war("A", "C")
         self.game.set_war("B", "C")
         ai_diplomacy.process_basic_proactive_ai(self.game)
-        ai_diplomacy.process_proactive_llm_tasks(self.game)
+        asyncio.run(ai_diplomacy.process_proactive_llm_tasks(self.game))
         self.assertTrue(any("Ally with B." in user for user in seen))
 
     def test_other_countries_never_see_it_in_a_multiplayer_snapshot(self):
@@ -523,7 +524,7 @@ class InitiativeTests(LetterTestCase):
             return {"picks": [cid], "messages": {cid: "Let us found a pact."}}
         self.patch(ai_handler, "_run_provider", fake)
         ai_diplomacy.process_basic_proactive_ai(self.game)
-        ai_diplomacy.process_proactive_llm_tasks(self.game)
+        asyncio.run(ai_diplomacy.process_proactive_llm_tasks(self.game))
         self.assertEqual(self.game.pending_action("A", "B"), "CREATE_FACTION")
 
     def test_the_model_cannot_propose_a_faction_during_a_truce(self):
@@ -689,7 +690,7 @@ class AgreementLetterTests(LetterTestCase):
         option, = self.options("A", "B")
         self.assertEqual(option.action, "CREATE_FACTION")
         self.stub({"A": {"agreements": [option.cid]}})
-        ai_letters.process_letters(self.game)
+        asyncio.run(ai_letters.process_letters(self.game))
         self.assertEqual(len(self.game.session.queued_letters), 1)
         self.assertTrue(ai_letters.answered_by_letter(self.game, "B", "A"))
         data = self.game.world.nation_data

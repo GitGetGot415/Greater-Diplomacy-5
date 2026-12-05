@@ -43,7 +43,7 @@ def _longest_waiting_first(context, jobs):
     return ordered
 
 
-def process_proactive_llm_tasks(context):
+async def process_proactive_llm_tasks(context):
     """Lets each nation's leader choose from the options its staff prepared.
 
     One request per nation, carrying that nation's whole menu, and the same
@@ -59,7 +59,7 @@ def process_proactive_llm_tasks(context):
     prepare_turn calls the two halves separately, with research, economy and
     movement between them; this runs them back to back.
     """
-    finish_proactive_llm_tasks(context, start_proactive_llm_tasks(context))
+    await finish_proactive_llm_tasks(context, start_proactive_llm_tasks(context))
 
 
 def start_proactive_llm_tasks(context):
@@ -161,7 +161,7 @@ def start_proactive_llm_tasks(context):
             choice["nation"], world_state.nation_data))
 
 
-def finish_proactive_llm_tasks(context, batch):
+async def finish_proactive_llm_tasks(context, batch):
     """Records the director's answers and carries out every nation's choices.
 
     `batch` is what start_proactive_llm_tasks returned. A nation whose answer
@@ -174,7 +174,7 @@ def finish_proactive_llm_tasks(context, batch):
         session_state.loading_status_text = (
             f"Directing AI Nations ({session_state.progress['proactive_llm_tasks'].completed}/"
             f"{session_state.progress['proactive_llm_tasks'].total})...")
-        outcome = batch.collect()
+        outcome = await batch.collect()
         ai_llm_runner.report_unserved(context, outcome, "Directing AI nations")
 
     for choice in pending_choices:

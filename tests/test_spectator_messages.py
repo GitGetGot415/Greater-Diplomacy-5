@@ -12,7 +12,9 @@ twin without it: degrading to yesterday's behaviour is the requirement, not an
 accident that happens to hold.
 """
 
+import asyncio
 import unittest
+from unittest import mock
 
 import data.constants as c
 from map_logic.diplomacy import diplomacy_messages as dm
@@ -177,7 +179,6 @@ class TextFollowupTests(unittest.TestCase):
                 self.assertEqual(game.pending("A", "B"), {})
 
     def test_successive_turn_messages_each_receive_their_own_reply(self):
-        from unittest import mock
         from map_logic.diplomacy import diplomacy_processor
 
         game = StubMapScreen(["A", "B"], human_players=["A"])
@@ -350,7 +351,6 @@ class ForwardedMessageTests(unittest.TestCase):
     def test_forward_after_a_previous_turn_keeps_the_original_ai_reply(self):
         import copy
         import json
-        from unittest import mock
         from map_logic.diplomacy import diplomacy_processor
 
         dm.send_message(self.game, "B", "A", "Forward this.")
@@ -466,7 +466,7 @@ class EndToEndMarkingTests(unittest.TestCase):
         game.set_war("A", "B")
         game.session.force_skip_llm = False
         ai_diplomacy.process_basic_proactive_ai(game)
-        ai_diplomacy.process_proactive_llm_tasks(game)
+        asyncio.run(ai_diplomacy.process_proactive_llm_tasks(game))
         diplomacy_processor._process_pass1_immediate_actions(game)
         return [m for n in ("A", "B", "C")
                 for m in game.world.nation_data[n].get("inbox", [])]
@@ -475,7 +475,7 @@ class EndToEndMarkingTests(unittest.TestCase):
         from map_logic.ai import ai_handler
         self.set_mode("CLAUDE", "ABSOLUTE")
         self.patch(ai_handler, "_run_provider",
-                   lambda *a, **k: {"picks": ["0"], "messages": {"0": "MODEL WROTE THIS."}})
+                   mock.AsyncMock(return_value={"picks": ["0"], "messages": {"0": "MODEL WROTE THIS."}}))
 
         written = [m for m in self.run_turn() if m.get("content") == "MODEL WROTE THIS."]
         self.assertTrue(written, "the model's line never reached an inbox")
@@ -494,7 +494,7 @@ class EndToEndMarkingTests(unittest.TestCase):
         """The canned fallback travels the identical path; that is the point."""
         from map_logic.ai import ai_handler
         self.set_mode("CLAUDE", "ABSOLUTE")
-        self.patch(ai_handler, "_run_provider", lambda *a, **k: None)
+        self.patch(ai_handler, "_run_provider", mock.AsyncMock(return_value=None))
 
         sent = self.run_turn()
         self.assertTrue(sent, "nothing was sent at all")
@@ -507,15 +507,15 @@ class EndToEndMarkingTests(unittest.TestCase):
         """One AI's reply to a proposal, which is _reply's own path."""
         from map_logic.ai import ai_evaluation
         game = StubMapScreen(["A", "B"], human_players=[])
-        return ai_evaluation.evaluate_diplomatic_proposal(
+        return asyncio.run(ai_evaluation.evaluate_diplomatic_proposal(
             game.world.nation_data, game.world.map_data, ["A", "B"], "B", "A", "TRADE",
-            custom_msg="Care to deal?", human_players=[])
+            custom_msg="Care to deal?", human_players=[]))
 
     def test_an_answer_the_model_wrote_is_marked(self):
         from map_logic.ai import ai_handler
         self.set_mode("CLAUDE", "ABSOLUTE")
         self.patch(ai_handler, "_run_provider",
-                   lambda *a, **k: {"message": "We will consider it."})
+                   mock.AsyncMock(return_value={"message": "We will consider it."}))
         reply = self.answer()
         self.assertEqual(reply["message"], "We will consider it.")
         self.assertTrue(reply["llm"])
@@ -529,7 +529,7 @@ class EndToEndMarkingTests(unittest.TestCase):
         identical path -- which is exactly how the two became indistinguishable."""
         from map_logic.ai import ai_handler
         self.set_mode("CLAUDE", "ABSOLUTE")
-        self.patch(ai_handler, "_run_provider", lambda *a, **k: None)
+        self.patch(ai_handler, "_run_provider", mock.AsyncMock(return_value=None))
         self.assertFalse(self.answer()["llm"])
 
 

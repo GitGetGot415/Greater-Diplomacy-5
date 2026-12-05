@@ -7,8 +7,12 @@ map_logic/diplomacy/diplomacy_processor.py. The original two had their own
 copy of the same ~60 lines -- the ThreadPoolExecutor, the
 `wait(timeout=0.1, FIRST_COMPLETED)` drain loop, the Force Skip cancel path,
 the `shutdown(cancel_futures=)` fallback for older Pythons, and the sequential
-web path -- and the two copies had drifted apart in how they treat a worker
+path -- and the two copies had drifted apart in how they treat a worker
 that raises and a request that lands just as the user hits Force Skip.
+
+A worker is a thread on desktop and an asyncio task on web, which has no
+threads. Both run the same jobs, and collect() records the answers the same
+way, so the turn waits for a batch with `await`.
 
 What stays with the callers is what genuinely differs: which handler to call
 for a job, how to record an answer, what the fallback answer is, and whether a
@@ -20,7 +24,9 @@ the AI package without closing a cycle.
 """
 
 from data.state_access import world_for, session_for
+import asyncio
 import concurrent.futures
+import inspect
 import time
 from collections import namedtuple
 
@@ -119,11 +125,12 @@ def affordable(deadline, calls):
     return deadline - time.monotonic() >= typical * calls
 
 
-def run_llm_batch(jobs, call, on_result, on_fallback, **options):
+async def run_llm_batch(jobs, call, on_result, on_fallback, **options):
     """Runs `call(job)` for every job and hands each answer back as it lands.
 
-    - `call(job)` produces the answer. It runs on a worker thread, or inline on
-      the sequential path.
+    - `call(job)` produces the answer, or an awaitable that produces it (the
+      provider calls in ai_handler are coroutines). It runs on a worker, or
+      inline on the sequential path.
     - `on_result(job, result)` records a real answer. A caller that treats an
       empty answer as "use the fallback" does that here.
     - `on_fallback(job)` records the canned answer, used when the job was
@@ -146,22 +153,22 @@ def run_llm_batch(jobs, call, on_result, on_fallback, **options):
       loading screen (see ai_activity). `describe` runs on the calling thread
       before any request goes out, so it may read game state.
 
-    `sequential` defaults to IS_WEB: Pyodide has no real OS threads, and AI
-    networking is disabled on web anyway (see ai_handler's IS_WEB guard), so
-    every call returns its fallback immediately rather than blocking.
+    `sequential=True` runs the jobs one at a time, inline in collect.
+    `max_workers` limits how many jobs wait on the model at once.
 
     Returns a BatchOutcome saying how many jobs actually got an answer. The
     caller is expected to tell the player when that is fewer than it asked for:
     running out of budget used to look exactly like having nothing to say.
     """
-    return start_llm_batch(jobs, call, on_result, on_fallback, **options).collect()
+    return await start_llm_batch(jobs, call, on_result, on_fallback, **options).collect()
 
 
 def start_llm_batch(jobs, call, on_result, on_fallback, **options):
     """Sends a batch's requests and returns at once. See run_llm_batch.
 
     The answers are recorded only by LLMBatch.collect, on the thread that
-    calls it, so the caller can do other work while the requests are out.
+    awaits it, so the caller can do other work while the requests are out.
+    On web the requests go out as asyncio tasks, so start it from a coroutine.
     `call` must therefore not read game state that the caller changes in the
     meantime: build each job's prompt before starting the batch.
     """
@@ -180,7 +187,7 @@ class LLMBatch:
     """A started batch. collect() records its answers; close() abandons it."""
 
     def __init__(self, jobs, call, on_result, on_fallback, on_progress=None,
-                 should_abort=None, max_workers=1, poll=0.1, sequential=None,
+                 should_abort=None, max_workers=1, poll=0.1, sequential=False,
                  deadline=None, min_calls=1, phase="Model requests", describe=None):
         self.jobs = list(jobs)
         self.call = call
@@ -226,7 +233,7 @@ class LLMBatch:
         # Labelled here, on the calling thread, because describe may read
         # game state that the caller changes while the requests are out.
         self.labels = [describe(job) if describe else phase for job in self.jobs]
-        self.sequential = IS_WEB if sequential is None else sequential
+        self.sequential = sequential
         self.activity = ai_activity.start_batch(phase, len(self.jobs),
                                                 1 if self.sequential else max_workers)
 
@@ -235,20 +242,39 @@ class LLMBatch:
         if self.sequential:
             return
 
+        if IS_WEB:
+            # The browser has no threads. Each job is a task on the game's own
+            # event loop, and its request runs while the game draws frames.
+            slots = asyncio.Semaphore(max_workers)
+            self.futures = {asyncio.ensure_future(self._run_limited(job, label, slots)): job
+                            for job, label in zip(self.jobs, self.labels)}
+            return
+
         self.executor = concurrent.futures.ThreadPoolExecutor(max_workers=max_workers)
-        self.futures = {self.executor.submit(self._run, job, label): job
+        self.futures = {self.executor.submit(self._run_in_thread, job, label): job
                         for job, label in zip(self.jobs, self.labels)}
 
-    def _run(self, job, label):
+    async def _run(self, job, label):
         """`call(job)`, recorded as one request on the turn loading screen."""
         request = self.activity.begin(label)
         try:
             result = self.call(job)
+            if inspect.isawaitable(result):
+                result = await result
         except Exception:
             self.activity.end(request, ai_activity.FAILED)
             raise
         self.activity.end(request, request.outcome or ai_activity.DONE)
         return result
+
+    def _run_in_thread(self, job, label):
+        """Desktop: one job on a worker thread, with that thread's own event loop."""
+        return asyncio.run(self._run(job, label))
+
+    async def _run_limited(self, job, label, slots):
+        """Web: one job, once fewer than max_workers jobs wait on the model."""
+        async with slots:
+            return await self._run(job, label)
 
     def _give_up(self):
         if self.should_abort and self.should_abort():
@@ -269,7 +295,7 @@ class LLMBatch:
         if self.on_progress:
             self.on_progress(job)
 
-    def collect(self):
+    async def collect(self):
         """Waits for the answers, records each one, and returns a BatchOutcome."""
         if self.outcome is not None:
             return self.outcome
@@ -281,9 +307,9 @@ class LLMBatch:
             for job, label in zip(self.jobs, self.labels):
                 run = lambda job, label=label: self._run(job, label)
                 self._resolved(job, not self._give_up()
-                               and _settle_inline(job, run, self._served))
-        elif self.executor is not None:
-            self._drain()
+                               and await _settle_inline(job, run, self._served))
+        elif self.futures:
+            await self._drain()
         if self.activity is not None:
             self.activity.close()
 
@@ -291,7 +317,7 @@ class LLMBatch:
         self.outcome = BatchOutcome(total, self.served, total - self.served, self.reason)
         return self.outcome
 
-    def _drain(self):
+    async def _drain(self):
         futures = self.futures
         while futures:
             if self._give_up():
@@ -305,16 +331,28 @@ class LLMBatch:
                     self._resolved(job, _settle_future(future, job, self._served))
 
                 futures.clear()
-                _shutdown_now(self.executor)
+                if self.executor is not None:
+                    _shutdown_now(self.executor)
                 return
 
-            done, _ = concurrent.futures.wait(futures.keys(), timeout=self.poll,
-                                              return_when=concurrent.futures.FIRST_COMPLETED)
-            for future in done:
+            for future in await self._wait(futures):
                 job = futures.pop(future)
                 self._resolved(job, _settle_future(future, job, self._served))
 
-        self.executor.shutdown(wait=True)
+        if self.executor is not None:
+            self.executor.shutdown(wait=True)
+
+    async def _wait(self, futures):
+        """The futures that finish within one poll."""
+        if self.executor is None:
+            done, _ = await asyncio.wait(futures.keys(), timeout=self.poll,
+                                         return_when=asyncio.FIRST_COMPLETED)
+            return done
+        # Desktop: the turn runs on its own thread (see platform.run_background),
+        # so this wait blocks nothing else.
+        done, _ = concurrent.futures.wait(futures.keys(), timeout=self.poll,
+                                          return_when=concurrent.futures.FIRST_COMPLETED)
+        return done
 
     def close(self):
         """Abandons a batch that will not be collected, recording nothing.
@@ -329,7 +367,8 @@ class LLMBatch:
                 future.cancel()
             _hang_up()
             self.futures.clear()
-            _shutdown_now(self.executor)
+            if self.executor is not None:
+                _shutdown_now(self.executor)
         if self.activity is not None:
             self.activity.close()
         total = len(self.jobs)
@@ -358,10 +397,10 @@ def _hang_up():
         pass
 
 
-def _settle_inline(job, call, on_result):
+async def _settle_inline(job, call, on_result):
     """Runs one call inline. False means it produced no answer."""
     try:
-        result = call(job)
+        result = await call(job)
     except Exception as exc:
         # The threaded path used to record the exception text as the AI's
         # actual reply, which put "THREAD ERROR: ..." in front of the player as

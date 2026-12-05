@@ -1,5 +1,6 @@
 """Checks the rule-based AI's response to diplomatic proposals."""
 
+import asyncio
 import unittest
 
 
@@ -460,9 +461,9 @@ class ProposalWiringTests(VerdictTestCase):
             ai_settings.get_ai_mode = lambda: "OFF"
             self.offer(give_materials=500)
             for action, expected in (("TRADE", True), ("JOIN_WARS", False)):
-                reply = ai_evaluation.evaluate_diplomatic_proposal(
+                reply = asyncio.run(ai_evaluation.evaluate_diplomatic_proposal(
                     self.nation_data, self.map_data, ["Avaria", "Borland"],
-                    "Avaria", "Borland", action, "", human_players=["Avaria"])
+                    "Avaria", "Borland", action, "", human_players=["Avaria"]))
                 self.assertEqual(reply["accepted"], expected, action)
                 self.assertEqual(
                     reply["accepted"],
@@ -497,9 +498,9 @@ class GivingUpOnTheModelTests(PeaceTestCase):
         original = ai_handler.FORCE_SKIP
         ai_handler.FORCE_SKIP = True
         try:
-            return ai_evaluation.evaluate_diplomatic_proposal(
+            return asyncio.run(ai_evaluation.evaluate_diplomatic_proposal(
                 self.nation_data, self.map_data, ["Avaria", "Borland"],
-                "Avaria", "Borland", action, "", human_players=["Borland"])
+                "Avaria", "Borland", action, "", human_players=["Borland"]))
         finally:
             ai_handler.FORCE_SKIP = original
 
@@ -543,7 +544,10 @@ class GivingUpOnTheModelTests(PeaceTestCase):
         calls = []
         original_mode, original_run = ai_settings.get_ai_mode, ai_handler._run_provider
         ai_settings.get_ai_mode = lambda: "OLLAMA"
-        ai_handler._run_provider = lambda *a, **kw: calls.append(a) or None
+
+        async def run_provider(*args, **kwargs):
+            calls.append(args)
+        ai_handler._run_provider = run_provider
         try:
             self.aborted_reply()
             self.abandoned_reply()

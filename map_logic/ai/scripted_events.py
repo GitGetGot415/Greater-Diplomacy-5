@@ -9,7 +9,7 @@ import data.constants as c
 from data import queries
 from data.state_access import world_for, session_for
 from map_logic import scenario_options, scenario_rules
-from map_logic.ai import ai_handler, ai_prompts
+from map_logic.ai import ai_evaluation, ai_handler, ai_llm_runner, ai_prompts
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
 from map_logic.diplomacy import diplomacy_messages, global_rules, volunteers
 from map_logic.diplomacy.diplomacy_processor import action_is_legal
@@ -381,16 +381,13 @@ def _send_request(run, nation, pending, target, act, action):
         "scripted": True,
     })
     if act.get("ai_generate", False):
-        # Generated here rather than queued. Scripted events run *after* the LLM
-        # pass, so anything appended to its task list is never picked up. There
-        # are only ever a handful of these in a turn, so an inline call costs
-        # little and makes the option real.
-        generated = ai_handler.generate_proactive_text(
-            run.world.nation_data, run.active_nations, nation, target,
-            ai_prompts.get_proactive_action_context(action, target),
-            run.human_players, ai_handler.CURRENT_TURN_ID,
-            current_date=run.world.time_manager.get_date_string())
-        pending[target]["message"] = generated or custom_message or "We have sent a diplomatic missive."
+        # The model writes the message right after this pass (see
+        # write_event_messages). Until then, and if it does not answer, the
+        # request keeps the event's own wording.
+        pending[target]["message"] = custom_message or "We have sent a diplomatic missive."
+        session_for(run.context).scripted_messages.append({
+            "nation": nation, "target": target, "action": action, "request": pending[target],
+            "active_nations": run.active_nations, "human_players": run.human_players})
 
 
 @dataclass(frozen=True)
@@ -534,6 +531,53 @@ def scripted_event_response_forecast(context, nation, sender, action):
     return response, responses["SCRIPTED_RESPONSE_REASON"] if response in ("YES", "NO") else ""
 
 
+async def write_event_messages(context):
+    """Writes this turn's scripted request messages that are marked "AI generate".
+
+    process_scripted_events queues them, because it must stay synchronous: the
+    AI and the UI also run it to forecast scripted answers. One batch then
+    writes them, with the same Force Skip and threads as the other model
+    phases. A request the model does not answer keeps its event's own message.
+    """
+    world_state = world_for(context)
+    session_state = session_for(context)
+    requests, session_state.scripted_messages = session_state.scripted_messages, []
+    mode = ai_handler.get_ai_mode()
+    immersion = ai_handler.get_ai_immersion_level()
+
+    # Only the requests that will ask the model join the batch, as in the
+    # proposal-response phase. generate_proactive_text applies the same rule.
+    def needs_model(job):
+        is_ai_to_ai = (job["nation"] not in job["human_players"]
+                       and job["target"] not in job["human_players"])
+        return not ai_evaluation._use_canned_reply(mode, immersion, is_ai_to_ai, has_custom_msg=False)
+
+    jobs = [job for job in requests if needs_model(job)]
+    if not jobs:
+        return
+    turn_id = ai_handler.CURRENT_TURN_ID
+    current_date = world_state.time_manager.get_date_string()
+
+    def call(job):
+        return ai_handler.generate_proactive_text(
+            world_state.nation_data, job["active_nations"], job["nation"], job["target"],
+            ai_prompts.get_proactive_action_context(job["action"], job["target"]),
+            job["human_players"], turn_id, current_date=current_date)
+
+    def record(job, text):
+        if text:
+            job["request"]["message"] = text
+
+    outcome = await ai_llm_runner.run_llm_batch(
+        jobs, call, record, lambda job: None,
+        should_abort=lambda: session_state.force_skip_llm,
+        max_workers=queries.get_ai_threads(),
+        phase="Writing event messages",
+        describe=lambda job: queries.get_country_display_name(job["nation"], world_state.nation_data))
+    ai_llm_runner.report_unserved(context, outcome, "Writing event messages",
+                                  fallback="sent their event's own message")
+
+
 def _event_can_fire(event, index, fired_events, nation, human_players):
     if index in fired_events and event.get("fire_once", True):
         return False
@@ -554,6 +598,9 @@ def process_scripted_events(context, preview_request=None):
 
     run = EventRun(context, world_state, set(queries.get_living_nations(world_state.map_data)),
                    session_state.active_players, queries.get_total_turns(world_state.time_manager), preview_request)
+    if preview_request is None:
+        # Requests left by a turn that failed before its messages were written.
+        session_state.scripted_messages = []
     preview_response = None
     preview_unknown = False
 

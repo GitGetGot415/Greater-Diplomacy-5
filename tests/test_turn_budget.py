@@ -1,7 +1,9 @@
 """Tests for model batches, manual cancellation, and turn coordination."""
 
+import asyncio
 import time
 import unittest
+from unittest import mock
 
 
 import data.constants as c
@@ -41,20 +43,20 @@ class NoLimitTests(Patcher):
 
     def test_a_batch_runs_every_job_however_long_it_takes(self):
         served = []
-        outcome = ai_llm_runner.run_llm_batch(
+        outcome = asyncio.run(ai_llm_runner.run_llm_batch(
             list(range(5)), lambda job: time.sleep(0.02) or job,
             lambda job, res: served.append(job), lambda job: None,
-            sequential=True, deadline=None)
+            sequential=True, deadline=None))
         self.assertEqual(served, list(range(5)))
         self.assertEqual(outcome.abandoned, 0)
 
     def test_force_skip_still_ends_it(self):
         """The whole argument for removing the ceiling."""
         fell_back = []
-        outcome = ai_llm_runner.run_llm_batch(
+        outcome = asyncio.run(ai_llm_runner.run_llm_batch(
             list(range(5)), lambda job: job, lambda job, res: None,
             fell_back.append, sequential=True, deadline=None,
-            should_abort=lambda: True)
+            should_abort=lambda: True))
         self.assertEqual(outcome.reason, "skipped")
         self.assertEqual(len(fell_back), 5)
 
@@ -183,7 +185,7 @@ class LetterSchedulingTests(Patcher):
 
     def stub_provider(self):
         """A writes to B and everyone else writes to A."""
-        def fake(mode, system, user, turn_id, canned, accepted=None, raw=False, schema=None):
+        async def fake(mode, system, user, turn_id, canned, accepted=None, raw=False, schema=None):
             self.calls.append(user)
             to = "B" if "You are the leader of A." in user else "A"
             return {"letters": [{"to": to, "text": f"letter {len(self.calls)}"}],
@@ -193,7 +195,7 @@ class LetterSchedulingTests(Patcher):
     def test_each_writer_sits_once_a_turn(self):
         """Letters written this turn are not read this turn, so nobody sits twice."""
         self.stub_provider()
-        ai_letters.process_letters(self.game)
+        asyncio.run(ai_letters.process_letters(self.game))
         self.assertEqual(len(self.calls), 3)
         self.assertEqual((self.game.session.progress["letters"].completed, self.game.session.progress["letters"].total), (3, 3))
 
@@ -201,9 +203,9 @@ class HangUpTests(Patcher):
     """Giving up has to end the request, not just stop waiting for it."""
 
     def batch(self, jobs, call=lambda job: job, **kw):
-        return ai_llm_runner.run_llm_batch(
+        return asyncio.run(ai_llm_runner.run_llm_batch(
             jobs, call, lambda job, res: None, lambda job: None,
-            sequential=False, max_workers=2, **kw)
+            sequential=False, max_workers=2, **kw))
 
     def record_hangups(self):
         seen = []
@@ -328,19 +330,19 @@ class AffordabilityTests(Patcher):
 
     def test_a_declined_batch_takes_none_of_the_budget(self):
         called = []
-        outcome = ai_llm_runner.run_llm_batch(
+        outcome = asyncio.run(ai_llm_runner.run_llm_batch(
             [1, 2], lambda job: called.append(job), lambda job, res: None,
             lambda job: None, sequential=True,
-            deadline=time.monotonic() + 1, min_calls=2)
+            deadline=time.monotonic() + 1, min_calls=2))
         self.assertEqual(called, [], "spent the share it had just declined")
         self.assertEqual(outcome.reason, "unaffordable")
 
     def test_having_no_time_at_all_is_still_reported_as_the_budget(self):
         """Declining and running out are different things, and only one of
         them is worth telling the player about."""
-        outcome = ai_llm_runner.run_llm_batch(
+        outcome = asyncio.run(ai_llm_runner.run_llm_batch(
             [1, 2], lambda job: job, lambda job, res: None, lambda job: None,
-            sequential=True, deadline=time.monotonic() - 1)
+            sequential=True, deadline=time.monotonic() - 1))
         self.assertEqual(outcome.reason, "budget")
 
     def test_declining_does_not_nag_the_player(self):
@@ -362,11 +364,11 @@ class CallMeterTests(Patcher):
     def test_a_request_is_timed(self):
         clock = FakeClock(100)
         self.patch(ai_handler, "time", clock)
-        def reply(*args):
+        async def reply(*args):
             clock.now += 2
             return {"message": "hi"}
         self.patch(ai_handler, "_dispatch", reply)
-        ai_handler._call_provider("CLAUDE", "s", "u", None)
+        asyncio.run(ai_handler._call_provider("CLAUDE", "s", "u", None))
         self.assertEqual(ai_handler.typical_call_seconds(), 2)
 
     def test_a_request_that_fails_is_still_timed(self):
@@ -374,12 +376,12 @@ class CallMeterTests(Patcher):
         the estimate exists for."""
         clock = FakeClock(100)
         self.patch(ai_handler, "time", clock)
-        def boom(*a):
+        async def boom(*a):
             clock.now += 3
             raise RuntimeError("provider died")
         self.patch(ai_handler, "_dispatch", boom)
         with self.assertRaises(RuntimeError):
-            ai_handler._call_provider("CLAUDE", "s", "u", None)
+            asyncio.run(ai_handler._call_provider("CLAUDE", "s", "u", None))
         self.assertEqual(ai_handler.typical_call_seconds(), 3)
 
     def test_an_abandoned_request_is_not_timed(self):
@@ -388,12 +390,12 @@ class CallMeterTests(Patcher):
         clock = FakeClock(100)
         self.patch(ai_handler, "time", clock)
 
-        def abandoned(*args):
+        async def abandoned(*args):
             clock.now += 0.01
             return None
 
         self.patch(ai_handler, "_dispatch", abandoned)
-        ai_handler._call_provider("CLAUDE", "s", "u", None)
+        asyncio.run(ai_handler._call_provider("CLAUDE", "s", "u", None))
         self.assertEqual(ai_handler.typical_call_seconds(), 0)
 
     def test_a_request_cut_off_by_the_game_is_not_timed(self):
@@ -403,13 +405,13 @@ class CallMeterTests(Patcher):
         self.patch(ai_handler, "time", clock)
         self.patch(ai_handler, "ACTIVE_OLLAMA_CONNECTIONS", [])
 
-        def severed(*args):
+        async def severed(*args):
             clock.now += 1
             ai_handler.abort_active_requests()
             return ai_handler._provider_error("OLLAMA ERROR: connection aborted")
 
         self.patch(ai_handler, "_dispatch", severed)
-        ai_handler._call_provider("OLLAMA", "s", "u", None)
+        asyncio.run(ai_handler._call_provider("OLLAMA", "s", "u", None))
         self.assertEqual(ai_handler.typical_call_seconds(), 0)
 
     def test_one_slow_call_does_not_rewrite_the_estimate(self):
@@ -448,15 +450,15 @@ class PlayerFirstTests(Patcher):
 
         captured = {"jobs": []}
 
-        def fake_batch(jobs, call, on_result, on_fallback, **kw):
+        async def fake_batch(jobs, call, on_result, on_fallback, **kw):
             captured["jobs"] = list(jobs)
             for job in captured["jobs"]:
                 on_fallback(job)
             return ai_llm_runner.BatchOutcome(len(jobs), 0, len(jobs), "budget")
 
         self.patch(ai_llm_runner, "run_llm_batch", fake_batch)
-        results = diplomacy_processor._execute_ai_tasks(
-            game, [dict(t) for t in self.TASKS], ["A", "B", "C"])
+        results = asyncio.run(diplomacy_processor._execute_ai_tasks(
+            game, [dict(t) for t in self.TASKS], ["A", "B", "C"]))
         return [(t["sender"], t["target"]) for t in captured["jobs"]], results
 
     def test_the_players_own_correspondence_is_answered_first(self):
@@ -491,18 +493,18 @@ class DiplomaticReplyRepairTests(Patcher):
         deadlines = []
         responses = iter((response, repair_response))
 
-        def provider(_mode, system, user, *args, **kwargs):
+        async def provider(_mode, system, user, *args, **kwargs):
             calls.append((system, kwargs["schema"]))
             return next(responses)
 
-        def batch(jobs, call, on_result, on_fallback, **kwargs):
+        async def batch(jobs, call, on_result, on_fallback, **kwargs):
             deadlines.append(kwargs.get("deadline"))
             if len(deadlines) == 2 and missed_reason:
                 for job in jobs:
                     on_fallback(job)
                 return ai_llm_runner.BatchOutcome(len(jobs), 0, len(jobs), missed_reason)
             for job in jobs:
-                on_result(job, call(job))
+                on_result(job, await call(job))
             return ai_llm_runner.BatchOutcome(len(jobs), len(jobs), 0, "")
 
         self.patch(ai_handler, "_run_provider", provider)
@@ -511,7 +513,7 @@ class DiplomaticReplyRepairTests(Patcher):
         game = StubMapScreen(["A", "B"], human_players=["A"])
         game.session.force_skip_llm = False
         task = {"sender": "A", "target": "B", "action": "CUSTOM_MSG", "content": self.copied_text}
-        replies = diplomacy_processor._execute_ai_tasks(game, [task], ["A", "B"])
+        replies = asyncio.run(diplomacy_processor._execute_ai_tasks(game, [task], ["A", "B"]))
         reply = replies["A", "B", "CUSTOM_MSG"]
         self.assertTrue(all(value is None for value in deadlines))
         return game, replies, reply, calls
@@ -604,8 +606,10 @@ class ModelBudgetOnlyBoundsModelWorkTests(Patcher):
         for module in (ai_settings, ai_handler):
             self.patch(module, "get_ai_mode", lambda: "CLAUDE")
             self.patch(module, "get_ai_immersion_level", lambda: "LITE")
-        self.patch(ai_llm_runner, "run_llm_batch",
-                   lambda jobs, *a, **kw: ai_llm_runner.BatchOutcome(len(jobs), 0, 0, ""))
+
+        async def no_answers(jobs, *args, **kwargs):
+            return ai_llm_runner.BatchOutcome(len(jobs), 0, 0, "")
+        self.patch(ai_llm_runner, "run_llm_batch", no_answers)
 
         game = StubMapScreen(["A", "B", "C"], human_players=["A"])
         tasks = [
@@ -613,7 +617,7 @@ class ModelBudgetOnlyBoundsModelWorkTests(Patcher):
             {"sender": "B", "target": "C", "action": "TRADE", "content": "Coal for oil."},
             {"sender": "C", "target": "B", "action": "TRADE", "content": "Coal for oil."},
         ]
-        diplomacy_processor._execute_ai_tasks(game, tasks, ["A", "B", "C"])
+        asyncio.run(diplomacy_processor._execute_ai_tasks(game, tasks, ["A", "B", "C"]))
         self.assertEqual(game.session.progress["responsive_tasks"].total, 1,
                          "the bar is counting proposals the model never sees")
 
@@ -630,7 +634,7 @@ class ModelBudgetOnlyBoundsModelWorkTests(Patcher):
 
         captured = {"jobs": []}
 
-        def fake_batch(jobs, call, on_result, on_fallback, **kw):
+        async def fake_batch(jobs, call, on_result, on_fallback, **kw):
             captured["jobs"] = list(jobs)
             for job in captured["jobs"]:
                 on_fallback(job)
@@ -638,12 +642,12 @@ class ModelBudgetOnlyBoundsModelWorkTests(Patcher):
 
         self.patch(ai_llm_runner, "run_llm_batch", fake_batch)
         game = StubMapScreen(["A", "B", "C"], human_players=["A"])
-        diplomacy_processor._execute_ai_tasks(game, [
+        asyncio.run(diplomacy_processor._execute_ai_tasks(game, [
             {"sender": "A", "target": "B", "action": "TRADE",
              "content": "Take the Rhineland, we want the coal."},
             {"sender": "B", "target": "C", "action": "TRADE",
              "content": "Take the Rhineland, we want the coal."},
-        ], ["A", "B", "C"])
+        ], ["A", "B", "C"]))
         self.assertEqual([(t["sender"], t["target"]) for t in captured["jobs"]],
                          [("A", "B")])
 
@@ -670,10 +674,10 @@ class ModelBudgetOnlyBoundsModelWorkTests(Patcher):
         for module in (ai_settings, ai_handler):
             self.patch(module, "get_ai_mode", lambda: "CLAUDE")
             self.patch(module, "get_ai_immersion_level", lambda: "ABSOLUTE")
-        self.patch(ai_handler, "_run_provider", lambda *a, **k: None)
+        self.patch(ai_handler, "_run_provider", mock.AsyncMock(return_value=None))
 
-        diplomacy_processor._execute_ai_tasks(
-            game, [dict(t) for t in self.TASKS], ["A", "B", "C"])
+        asyncio.run(diplomacy_processor._execute_ai_tasks(
+            game, [dict(t) for t in self.TASKS], ["A", "B", "C"]))
         self.assertEqual(game.session.progress["responsive_tasks"].completed, game.session.progress["responsive_tasks"].total)
 
     def test_the_report_counts_only_what_was_asked_of_the_model(self):

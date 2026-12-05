@@ -1,6 +1,7 @@
 """Scripted-event coverage for the expanded diplomacy actions."""
 
 from types import SimpleNamespace
+import asyncio
 import json
 import unittest
 from unittest.mock import patch
@@ -449,6 +450,58 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         self.assertEqual(home["units"], [])
         self.assertEqual(self.game.world.nation_data["A"].get("claim_queue", []), [])
         self.assertEqual(self.game.world.nation_data["A"]["pending_diplomacy"], {})
+
+
+class ScriptedMessageWritingTests(unittest.TestCase):
+    """An "AI generate" request waits in the event pass, and one model batch
+    writes its message after the pass."""
+
+    def setUp(self):
+        from map_logic.ai import ai_handler
+        self.game = StubMapScreen(["A", "B", "C"], human_players=("B",))
+        self.game.session.force_skip_llm = False
+        self.game.world.nation_data["A"]["scripted_events"] = [
+            event("Send Custom Message", "B", "Hello.", ai_generate=True),
+            event("Send Custom Message", "C", "Hi.", ai_generate=True)]
+        # FULL writes to a human only, so A's line to C stays the event's own.
+        for name, value in (("get_ai_mode", lambda: "CLAUDE"),
+                            ("get_ai_immersion_level", lambda: "FULL")):
+            patcher = patch.object(ai_handler, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.asked = []
+
+    def write(self, answer):
+        from map_logic.ai import ai_handler
+
+        async def generate(_nation_data, _active, nation, target, *args, **kwargs):
+            self.asked.append((nation, target))
+            return answer
+        patcher = patch.object(ai_handler, "generate_proactive_text", generate)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        process_scripted_events(self.game)
+        self.assertEqual(self.asked, [], "the event pass must not wait for the model")
+        asyncio.run(scripted_events.write_event_messages(self.game))
+        pending = self.game.world.nation_data["A"]["pending_diplomacy"]
+        return pending["B"]["message"], pending["C"]["message"]
+
+    def test_the_model_writes_the_message_to_a_human(self):
+        self.assertEqual(self.write("Model words."), ("Model words.", "Hi."))
+        self.assertEqual(self.asked, [("A", "B")])
+        self.assertEqual(self.game.session.scripted_messages, [])
+
+    def test_a_message_the_model_does_not_write_keeps_the_events_words(self):
+        self.assertEqual(self.write(None), ("Hello.", "Hi."))
+
+    def test_a_forecast_keeps_the_queued_messages(self):
+        """The AI and the UI also run the event pass, to forecast scripted
+        answers. The UI can do that while the turn waits for the model."""
+        process_scripted_events(self.game)
+        queued = list(self.game.session.scripted_messages)
+        self.assertEqual([(job["nation"], job["target"]) for job in queued], [("A", "B"), ("A", "C")])
+        process_scripted_events(self.game, preview_request=("A", "B", "MSG:Hello."))
+        self.assertEqual(self.game.session.scripted_messages, queued)
 
 
 class ScriptedConditionRuleTests(unittest.TestCase):

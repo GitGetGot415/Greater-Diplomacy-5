@@ -1,5 +1,6 @@
 """Guarantees are unilateral, defensive, and short-lived when war begins."""
 
+import asyncio
 from data import queries
 import unittest
 from collections import defaultdict
@@ -52,7 +53,7 @@ class GuaranteeTests(unittest.TestCase):
         diplomacy_processor.toggle_diplomacy_action(
             screen, "A", "B", guarantees.ACTION)
 
-        diplomacy_processor.process_diplomacy_turn(screen)
+        asyncio.run(diplomacy_processor.process_diplomacy_turn(screen))
 
         self.assertEqual(guarantees.guaranteed_targets("A", screen.world.nation_data), ["B"])
         self.assertNotIn("B", screen.world.nation_data["A"]["pending_diplomacy"])
@@ -63,7 +64,7 @@ class GuaranteeTests(unittest.TestCase):
         diplomacy_processor.toggle_diplomacy_action(
             screen, "A", "B", guarantees.REVOKE_ACTION)
 
-        diplomacy_processor.process_diplomacy_turn(screen)
+        asyncio.run(diplomacy_processor.process_diplomacy_turn(screen))
 
         self.assertEqual(guarantees.guaranteed_targets("A", screen.world.nation_data), [])
         self.assertNotIn("B", screen.world.nation_data["A"]["pending_diplomacy"])

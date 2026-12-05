@@ -535,7 +535,7 @@ def _get_fallback_ai_result(task, nation_data=None, world=None, map_data=None,
     }
 
 
-def _execute_ai_tasks(context, ai_tasks, active_nations_list):
+async def _execute_ai_tasks(context, ai_tasks, active_nations_list):
     """Runs every gathered AI task through the LLM batch runner (or straight to
     its canned fallback) and returns the {(sender, target, action): reply} map
     Passes 1/2 read back from."""
@@ -648,9 +648,9 @@ def _execute_ai_tasks(context, ai_tasks, active_nations_list):
     session_state.loading_status_text = f"Processing Global Responses (0/{len(asking)})..."
 
     for task in [t for t in answerable if not _needs_model(t)]:
-        record(task, call(task))
+        record(task, await call(task))
 
-    outcome = ai_llm_runner.run_llm_batch(
+    outcome = await ai_llm_runner.run_llm_batch(
         asking, call, record, record_fallback,
         on_progress=count,
         should_abort=lambda: session_state.force_skip_llm,
@@ -683,7 +683,7 @@ def _execute_ai_tasks(context, ai_tasks, active_nations_list):
                 reply.pop("llm_diagnostic", None)
                 count_repair()
 
-        repair_outcome = ai_llm_runner.run_llm_batch(
+        repair_outcome = await ai_llm_runner.run_llm_batch(
             repairs, lambda job: job[1](), record_repair, missed.append,
             should_abort=lambda: session_state.force_skip_llm or ai_handler._aborted(my_turn_id),
             max_workers=queries.get_ai_threads(), phase="Rewriting AI replies")
@@ -1986,12 +1986,12 @@ def _schedule_conflicting_ai_volunteer_send_homes(context):
         world_state.nation_data, human_hosts)
 
 
-def process_diplomacy_turn(context):
+async def process_diplomacy_turn(context):
     with deal_effects.turn_economies():
-        _process_diplomacy_turn(context)
+        await _process_diplomacy_turn(context)
 
 
-def _process_diplomacy_turn(context):
+async def _process_diplomacy_turn(context):
     world_state = world_for(context)
     lifecycle.normalize_diplomacy_channels(world_state.nation_data)
     treaty_effects.expire_obsolete_peace(world_state.nation_data)
@@ -2020,7 +2020,7 @@ def _process_diplomacy_turn(context):
     ai_tasks = _gather_ai_tasks(context)
 
     # --- 3. EXECUTE AI THREADS ---
-    ai_results = _execute_ai_tasks(context, ai_tasks, active_nations_list)
+    ai_results = await _execute_ai_tasks(context, ai_tasks, active_nations_list)
 
     # --- 4. STANDARD RESOLUTION (APPLY AI RESULTS) ---
     delayed_responses = [] # Store AI actions here to queue them for the next turn
