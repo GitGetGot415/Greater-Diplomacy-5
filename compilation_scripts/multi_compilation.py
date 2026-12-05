@@ -9,7 +9,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 
 # Platforms built by this script, in order. Add or remove names from PLATFORM_SCRIPTS.
 # Keep "web" before "android": Android then packages that web build instead of rebuilding it.
-MULTI_BUILD_PLATFORMS = ["web", "android", "windows", "windows7", "linux"]
+MULTI_BUILD_PLATFORMS = ["web", "android", "windows", "windows7", "wsl"]
 
 # Every platform this script can build, and the build script that makes it.
 # macOS builds only on a Mac because its script zips with ditto, and Linux
@@ -20,6 +20,7 @@ PLATFORM_SCRIPTS = {
     "windows": "windows_compilation.py",
     "windows7": "windows7_compilation.py",
     "linux": "linux_compilation.py",
+    "wsl": "build_linux_wsl.py",
     "web": "html_compilation.py",
     "android": "android_compilation.py",
     "macos": "macos_compilation.py",
