@@ -18,7 +18,7 @@ from data.migrations import conversions
 from data.queries import images
 from ui.dialogs import pickers
 from map_logic.actions.player_actions import collect_map_commands
-from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, puppet_actions
+from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, puppet_actions, treaty_effects, war_actions
 from map_logic.territory import ownership
 from screens.game import puppets_screen
 from tests import app_harness
@@ -87,6 +87,41 @@ class PuppetReleaseRuleTests(unittest.TestCase):
                 self.assertEqual(self.map.world.map_data["1"]["owner"], created)
                 self.assertEqual(self.map.world.map_data["2"]["owner"], created)
                 self.assertEqual(self.map.world.map_data["4"]["owner"], "Other")
+
+    def test_new_puppet_inherits_the_remaining_truce_before_a_call_to_arms(self):
+        nations = self.map.world.nation_data
+        self.map.world.map_data["4"]["owner"] = "Core"
+        remaining = 2
+        nations["Master"]["truces"] = {"Other": remaining}
+        nations["Other"]["truces"] = {"Master": remaining}
+        queries.set_country_faction(nations, "Other", "Alliance")
+        queries.set_country_faction(nations, "Enemy", "Alliance")
+        war_actions.link_war(nations, "Master", "Enemy")
+        war_actions.link_war(nations, "Enemy", "Second")
+        order = {"core_nation": "Core", "release_type": c.PUPPET_TYPE_INTEGRATED,
+                 "destination": {"action": puppet_actions.RELEASE_CREATE, "country": None}}
+        nations["Master"]["release_puppet_queue"] = self.canonical([order])
+        diplomacy_processor._process_claim_queues(self.map)
+        subject = self.map.world.map_data["1"]["owner"]
+        self.assertEqual(nations[subject]["master"], "Master")
+        self.assertTrue(queries.are_at_war(subject, "Enemy", nations))
+
+        outcome = treaty_effects.apply_treaty_effect(self.map, "CALL_TO_ARMS", "Enemy", "Other")
+
+        self.assertEqual(outcome.status, "applied")
+        self.assertTrue(queries.are_at_war("Other", "Second", nations))
+        self.assertFalse(queries.are_at_war("Other", subject, nations))
+        self.assertFalse(queries.are_at_war(subject, "Other", nations))
+        self.assertEqual(nations[subject]["truces"]["Other"], remaining)
+        self.assertEqual(nations["Other"]["truces"][subject], remaining)
+
+        for _ in range(remaining):
+            diplomacy_processor._decay_modifiers_and_truces(self.map)
+        outcome = treaty_effects.apply_treaty_effect(self.map, "CALL_TO_ARMS", "Enemy", "Other")
+
+        self.assertEqual(outcome.status, "applied")
+        self.assertTrue(queries.are_at_war("Other", subject, nations))
+        self.assertTrue(queries.are_at_war(subject, "Other", nations))
 
     def test_keep_cores_uses_the_same_territory_rule_for_all_choices(self):
         for release_type in c.PUPPET_RELEASE_TYPES:
