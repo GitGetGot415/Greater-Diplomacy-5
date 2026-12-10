@@ -133,6 +133,23 @@ class PuppetPeaceTests(unittest.TestCase):
         self.assertGreater(data["PUPPET"]["truces"]["FOE"], 0)
         self.assertGreater(data["FOE"]["truces"]["PUPPET"], 0)
 
+    def test_assigned_puppet_tree_inherits_a_one_sided_master_truce(self):
+        data = {
+            "MASTER": {},
+            "PUPPET": {"puppets": ["SUBJECT"], "at_war_with": ["FOE"]},
+            "SUBJECT": {"master": "PUPPET", "truces": {"FOE": 5}},
+            "FOE": {"at_war_with": ["PUPPET"], "truces": {"MASTER": 2}},
+        }
+
+        self.assertTrue(puppet_actions.assign_puppet({}, data, "MASTER", "PUPPET"))
+
+        self.assertEqual(data["PUPPET"]["at_war_with"], [])
+        self.assertEqual(data["FOE"]["at_war_with"], [])
+        self.assertEqual(data["PUPPET"]["truces"]["FOE"], 2)
+        self.assertEqual(data["FOE"]["truces"]["PUPPET"], 2)
+        self.assertEqual(data["SUBJECT"]["truces"]["FOE"], 5)
+        self.assertEqual(data["FOE"]["truces"]["SUBJECT"], 5)
+
 
 class MilitaryAccessTests(unittest.TestCase):
     def test_access_is_dropped_both_ways(self):

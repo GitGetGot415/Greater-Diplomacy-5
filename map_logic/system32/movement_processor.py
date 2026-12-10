@@ -95,7 +95,8 @@ def process_unit_maintenance_orders(context, order_types=None):
                     units_to_keep.append(unit)
                     continue
             elif order_type == "CONVERT":
-                if queries.is_air_unit(unit, context=context) or queries.is_air_transport(unit, context=context):
+                # A treaty can move a unit after it queues a convoy order.
+                if order.get("to") == "Convoy" or queries.is_air_unit(unit, context=context) or queries.is_air_transport(unit, context=context):
                     try:
                         queries.canonical_unit_order(context, unit["owner"], province, unit, order)
                     except ValueError:

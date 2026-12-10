@@ -70,6 +70,37 @@ def would_create_puppet_cycle(master, puppet, nation_data):
         pending.extend(nation_data.get(country, {}).get("puppets", []))
     return False
 
+def _settle_puppet_truce(nation_data, puppet, target, turns):
+    for country, other in ((puppet, target), (target, puppet)):
+        remove_enemy(nation_data, country, other)
+        truces = nation_data.setdefault(country, {}).setdefault("truces", {})
+        if turns > 0:
+            truces[other] = turns
+        else:
+            truces.pop(other, None)
+
+
+def _inherit_master_truces(nation_data, master, puppet):
+    subjects = [puppet]
+    apply_to_puppets_recursively(puppet, nation_data, subjects.append)
+    master_truces = queries.get_active_truces(master, nation_data)
+    for target, target_data in nation_data.items():
+        if target in (master, puppet) or not isinstance(target_data, dict):
+            continue
+        target_truces = target_data.get("truces", {})
+        # Older saves can record a truce on either side.
+        turns = max(master_truces.get(target, 0), target_truces.get(master, 0))
+        if turns <= 0 or queries.are_at_war(master, target, nation_data) or queries.are_at_war(target, master, nation_data):
+            continue
+
+        for subject in subjects:
+            if subject == target or subject not in nation_data:
+                continue
+            existing = nation_data[subject].get("truces", {}).get(target, 0)
+            remaining = max(turns, existing, target_truces.get(subject, 0))
+            _settle_puppet_truce(nation_data, subject, target, remaining)
+
+
 def pull_master_into_war(puppet, target, map_data, nation_data):
     master = nation_data.get(puppet, {}).get("master", "")
     if master and master != target:
@@ -126,6 +157,8 @@ def assign_puppet(map_data, nation_data, master, puppet, puppet_type=c.PUPPET_TY
     for enemy in m_data.get("at_war_with", []):
         pull_puppets_into_war(master, enemy, map_data, nation_data)
 
+    _inherit_master_truces(nation_data, master, puppet)
+
     # Force peace between them if they were at war
     if queries.are_at_war(master, puppet, nation_data) or queries.are_at_war(puppet, master, nation_data):
         finalize_neutral(nation_data, master, puppet)
@@ -149,16 +182,8 @@ def pull_puppets_into_peace(master, target, nation_data):
     agreed to, so anything that reads a truce to decide whether a war may start
     -- a call to arms, an AI declaration -- saw nothing standing in its way.
     """
-    def _remove_war(p):
-        remove_enemy(nation_data, p, target)
-        remove_enemy(nation_data, target, p)
-        for country, other in ((p, target), (target, p)):
-            truces = nation_data.setdefault(country, {}).setdefault("truces", {})
-            if queries.world_truce_turns(nation_data) > 0:
-                truces[other] = queries.world_truce_turns(nation_data)
-            else:
-                truces.pop(other, None)
-    apply_to_puppets_recursively(master, nation_data, _remove_war)
+    turns = queries.world_truce_turns(nation_data)
+    apply_to_puppets_recursively(master, nation_data, lambda puppet: _settle_puppet_truce(nation_data, puppet, target, turns))
 
 def pull_puppets_into_faction(master, fac, map_data, nation_data):
     from map_logic.diplomacy.faction_actions import settle_with_faction
