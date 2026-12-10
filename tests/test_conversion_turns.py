@@ -6,9 +6,11 @@ from unittest.mock import patch
 
 from data import constants as c, queries
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError
+from map_logic.actions import unit_actions
+from map_logic.diplomacy import deal, deal_effects
 from map_logic.system32 import air_processor, combat_processor, movement_processor
 from tests.air_fixtures import TransportFixture, tile, wing
-from tests.stub_map_screen import sample_map_screen
+from tests.stub_map_screen import StubMapScreen, sample_map_screen
 from tests.tournament_fixtures import fast_tournament_crypto
 
 
@@ -63,6 +65,36 @@ class ConversionTurnsTests(TransportFixture, unittest.TestCase):
                     movement_processor.process_unit_maintenance_orders(self.game, order_types={"CONVERT"})
                     self.assertEqual(self.ship["type"], result)
                     self.assertEqual(self.ship["order"], {"type": "MOVE", "path": []})
+
+    def test_convoy_order_uses_the_unit_location_after_a_peace_treaty(self):
+        game = StubMapScreen(("A", "B"))
+        game.set_war("A", "B")
+        inland = game.home_of("A")
+        port = game.add_province("A", is_coastal=True)
+        next_port = game.add_province("A", is_coastal=True)
+        retained_port = game.add_province("A", is_coastal=True)
+        game.border(game.home_of("B")["id"], port["id"])
+        game.border(port["id"], next_port["id"])
+        game.border(next_port["id"], inland["id"])
+
+        moved = wing(port, "Artillery VII")
+        stayed = wing(retained_port, "Artillery VII")
+        for province, unit in ((port, moved), (retained_port, stayed)):
+            unit_actions.apply_action(game, "A", province, unit, {"type": "CONVERT", "to": "Convoy"})
+
+        treaty = deal.new(deal.KIND_PEACE, ["A"], ["B"],
+                          [deal.tiles_clause("A", "B", [port["id"], next_port["id"]])])
+        deal_effects.execute(game, treaty)
+        self.assertEqual(port["owner"], "B")
+        self.assertEqual(next_port["owner"], "B")
+        self.assertIs(inland["units"][0], moved)
+
+        movement_processor.process_unit_maintenance_orders(game)
+
+        self.assertIs(inland["units"][0], moved)
+        self.assertEqual(moved["type"], "Artillery VII")
+        self.assertEqual(moved["order"], {"type": "MOVE", "path": []})
+        self.assertEqual(stayed["type"], "Convoy (Artillery VII)")
 
     def test_realtime_rebuilds_new_duration_and_retains_progress(self):
         duration = c.MAX_CONVERSION_TURNS
