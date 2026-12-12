@@ -20,6 +20,14 @@
 
 - make puppets less weird to work with `(essentially, try to cut down on unessecary tag creations and messages that are sent by one tag only to never have that tag send you messages ever again)`
 
+## Spaceship's Suggestions
+
+- toggleable current turn counter next to the date (in settings)
+- make the minimized "bubble" mode have more options so you can edit when it shows up as well as how far out you have to be for it to show up
+- assuming control of puppet troops / ordering troops of puppet countries (volunteers and whatnot with "joining wars")
+- clear all popup messages at once
+- allowing allies to use your factories / designated factories for "joint" use during wars
+
 ## Kaiserin's criticism about the magna world map
 
 1. Haiti and Kuwait have less tiles then they do in the regular map (they only have on in this one). Idk I feel like maybe they should have a little bit more. Maybe like a second tile at least
