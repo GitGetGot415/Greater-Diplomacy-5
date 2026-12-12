@@ -20,6 +20,10 @@
 
 - make puppets less weird to work with `(essentially, try to cut down on unessecary tag creations and messages that are sent by one tag only to never have that tag send you messages ever again)`
 
+## Map editor convenience
+
+- option to set recruitment building levels for factories automatically
+
 ## Spaceship's Suggestions
 
 - toggleable current turn counter next to the date (in settings)
