@@ -567,6 +567,7 @@ class Button:
 class Checkbox(Button):
     """A clickable label with a square check indicator at the right edge."""
     BOX_SIZE = 22
+    PANEL_PADDING = 8
 
     def __init__(self, x, y, size, label, callback):
         super().__init__(x, y, size, "grey", label, callback, font_preset="button_small")
@@ -576,14 +577,16 @@ class Checkbox(Button):
         if not self.visible:
             return
 
+        draw_pixel_panel(surface, self.rect, c.MODAL_BG, c.COLOR_DIM_BORDER)
+        content = self.rect.inflate(-2 * self.PANEL_PADDING, 0)
         label_color = c.UI_TEXT_MUTED if self.disabled else c.UI_TEXT_BRIGHT
         label = self.font.render(self.text, True, label_color)
-        label_rect = label.get_rect(midleft=self.rect.midleft)
+        label_rect = label.get_rect(midleft=content.midleft)
         surface.blit(self.font.render(self.text, True, (0, 0, 0)), label_rect.move(1, 1))
         surface.blit(label, label_rect)
 
         box = pygame.Rect(0, 0, self.BOX_SIZE, self.BOX_SIZE)
-        box.midright = self.rect.midright
+        box.midright = content.midright
         hovered = self.rect.collidepoint(pygame.mouse.get_pos())
         fill, border, width, _ = _button_style(
             self.rect, self.color, self.hover_color, self.pressed_color, False, self.disabled, self.is_pressed,
