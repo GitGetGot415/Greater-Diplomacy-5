@@ -205,7 +205,8 @@ class Bulk_Edit_Screen(EditorOverlayScreen):
     PANEL_STYLE = EDITOR_PANEL_STYLES["resource_brush"]
     PANEL_TITLE = "Bulk Edit Map"
     PANEL_WIDTH, PANEL_HEIGHT = 620, 400
-    BUTTON_TOP, BUTTON_GAP = 90, 65
+    BUTTON_TOP, BUTTON_GAP = 90, 60
+    RECRUITMENT_TITLE = "Add Recruitment Buildings to Factories"
 
     def __init__(self, map_screen):
         super().__init__(map_screen, pygame.Rect(0, 0, self.PANEL_WIDTH, self.PANEL_HEIGHT))
@@ -216,6 +217,7 @@ class Bulk_Edit_Screen(EditorOverlayScreen):
         self.elements = [make_back_button(self.exit_screen, style="map")]
         actions = (
             ("Set All Buildings", "grey", self.pick_buildings),
+            (self.RECRUITMENT_TITLE, "grey", self.pick_recruitment_buildings),
             ("Set Army by Research Year", "green", self.pick_units),
             ("Reset All Diplomacy", "red", self.reset_diplomacy),
             ("Clear Map Items", "pink", self.open_clear_menu),
@@ -265,6 +267,37 @@ class Bulk_Edit_Screen(EditorOverlayScreen):
                 "Other buildings stay unchanged. Map Undo can reverse this change.",
                 lambda: f"Updated {queries.set_editor_buildings(self.map_screen, group, target)} {label.lower()}.")
         pickers.open_listbox_selector(self, f"Set All {label}", "Choose the target building level:", targets, selected)
+
+    def pick_recruitment_buildings(self):
+        levels = queries.editor_recruitment_building_levels(self.map_screen)
+        if not levels:
+            self.map_screen.show_feedback("No recruitment buildings in the active building library.")
+            return
+
+        modes = {"same": "Same as Factory Level", "double": "2x Factory Level", "fixed": "Fixed Level"}
+
+        def confirm(mode, label, level=None):
+            def apply():
+                count = queries.add_editor_recruitment_buildings(self.map_screen, mode, level)
+                noun = "building" if count == 1 else "buildings"
+                return f"Added {count} recruitment {noun}."
+
+            self.confirm_change(
+                f"Add recruitment buildings to factories?\n"
+                f"{label} (maximum level {max(levels)})\n"
+                "Provinces with a recruitment building keep it.\n"
+                "Use Map Undo to reverse this change.", apply)
+
+        def selected(mode):
+            if mode == "fixed":
+                items = [(f"Level {level}", level) for level in sorted(levels)]
+                pickers.open_listbox_selector(self, "Fixed Recruitment Level", "Choose a level:", items,
+                                              lambda level: confirm(mode, f"Fixed Level {level}", level))
+            else:
+                confirm(mode, modes[mode])
+
+        pickers.open_listbox_selector(self, "Add Recruitment Buildings", "Choose how to set the level:",
+                                      [(label, mode) for mode, label in modes.items()], selected)
 
     def pick_units(self):
         prompt = ("Enter the research year. Each family uses its latest equipment available by that year.\n"

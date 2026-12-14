@@ -59,6 +59,7 @@ class BulkEditTests(unittest.TestCase):
             "Factory Lvl 4": {"group": "industry"},
             "Recruitment Start": {"group": "recruitment"},
             "Recruitment Target": {"group": "recruitment"},
+            **{f"Recruitment Building Lvl {level}": {"group": "recruitment"} for level in (1, 2, 4, 5)},
             "Fort Start": {"group": "fortification"},
             "Fort Target": {"group": "fortification"},
             "Other": {"group": "other"},
@@ -122,6 +123,49 @@ class BulkEditTests(unittest.TestCase):
         self.assertEqual(queries.set_editor_buildings(self.game, "industry", "Basic Factory"), 0)
         self.assertEqual(self.game.session.editor_history, [])
 
+    def test_add_recruitment_buildings_uses_factory_levels_and_active_limit(self):
+        self.buildings.update({"Workshop": {"group": "industry"}, "Basic Recruitment Center": {"group": "recruitment"}})
+        for mode, level, expected_levels in (("same", None, (1, 4)), ("double", None, (2, 5)), ("fixed", 2, (2, 2))):
+            with self.subTest(mode=mode):
+                game = editor()
+                provinces = game.world.map_data
+                provinces["b"]["buildings"].append("Factory Lvl 2")
+                provinces["existing"] = {"owner": "A", "buildings": ["Factory Lvl 4", "Basic Recruitment Center"]}
+                provinces["workshop"] = {"owner": "A", "buildings": ["Workshop"]}
+                provinces["queued"] = {"owner": "A", "building_queue": [{"item_name": "Basic Factory"}]}
+                before = copy.deepcopy(provinces)
+
+                self.assertEqual(queries.add_editor_recruitment_buildings(game, mode, level), 2)
+                expected = copy.deepcopy(before)
+                for province, expected_level in zip(("a", "b"), expected_levels):
+                    expected[province]["buildings"].append(f"Recruitment Building Lvl {expected_level}")
+                self.assertEqual(provinces, expected)
+                self.assertEqual(queries.add_editor_recruitment_buildings(game, mode, level), 0)
+                self.assertEqual(len(game.session.editor_history), 1)
+                game.queue_editor_visual_refresh.assert_called_once_with()
+
+                saved = json.loads(json.dumps({key: queries.build_saved_province_data(p) for key, p in provinces.items()}))
+                loaded = copy.deepcopy(before)
+                queries.overlay_saved_province_data(loaded, saved)
+                for key in provinces:
+                    self.assertEqual(loaded[key]["buildings"], provinces[key].get("buildings", []))
+                queries.restore_editor_state(game)
+                for key in provinces:
+                    self.assertEqual(provinces[key]["buildings"], before[key].get("buildings", []))
+                queries.redo_editor_state(game)
+                for key in provinces:
+                    self.assertEqual(provinces[key]["buildings"], expected[key].get("buildings", []))
+
+    def test_add_recruitment_buildings_rejects_unavailable_levels(self):
+        before = copy.deepcopy(self.game.world.map_data)
+        for mode, level in (("other", None), ("fixed", True), ("fixed", 6)):
+            with self.subTest(mode=mode, level=level), self.assertRaises(ValueError):
+                queries.add_editor_recruitment_buildings(self.game, mode, level)
+        with mock.patch.object(queries, "get_building_library", return_value={}), self.assertRaises(ValueError):
+            queries.add_editor_recruitment_buildings(self.game, "same")
+        self.assertEqual(self.game.world.map_data, before)
+        self.assertEqual(self.game.session.editor_history, [])
+
     def test_year_uses_equipment_and_numbered_research_dates_inclusively(self):
         for year, expected in ((1800, {}), (1820, {"Ground": "Early", "Engine": "Engine I"}),
                                (1840, {"Ground": "Early", "Engine": "Engine I", "Vehicle": "Vehicle"}),
@@ -182,7 +226,8 @@ class BulkEditTests(unittest.TestCase):
             with self.subTest(field=field), mock.patch.object(state_owner(self.game, field), field, value):
                 actions = [(queries.set_editor_buildings, (group, queries.editor_building_targets(self.game, group)[0]))
                            for group in queries.EDITOR_BUILDING_GROUPS]
-                actions.extend(((queries.set_editor_units, ("year", 1850)),
+                actions.extend(((queries.add_editor_recruitment_buildings, ("same",)),
+                                (queries.set_editor_units, ("year", 1850)),
                                 (queries.reset_editor_diplomacy, ())))
                 for action, args in actions:
                     with self.assertRaises(ValueError):
@@ -297,6 +342,31 @@ class BulkEditorCallbackTests(unittest.TestCase):
                 apply.assert_not_called()
                 ask.call_args.args[2](True)
                 apply.assert_called_once_with(screen.map_screen, group, "chosen")
+
+    def test_recruitment_building_picker_uses_active_levels_and_requires_confirmation(self):
+        screen = object.__new__(Bulk_Edit_Screen)
+        screen.map_screen = editor()
+        with mock.patch.object(queries, "editor_recruitment_building_levels", return_value={1: "First", 4: "Fourth"}), \
+                mock.patch("screens.editors.brush_screens.pickers.open_listbox_selector") as picker, \
+                mock.patch("ui.dialogs.ask_yes_no") as ask, \
+                mock.patch.object(queries, "add_editor_recruitment_buildings", return_value=2) as apply:
+            screen.pick_recruitment_buildings()
+            _, _, _, modes, select_mode = picker.call_args.args
+            self.assertEqual([mode for _, mode in modes], ["same", "double", "fixed"])
+            select_mode("fixed")
+            self.assertEqual([level for _, level in picker.call_args.args[3]], [1, 4])
+            picker.call_args.args[4](4)
+            approve = ask.call_args.args[2]
+            approve(False)
+            apply.assert_not_called()
+            approve(True)
+            apply.assert_called_once_with(screen.map_screen, "fixed", 4)
+            for mode in ("same", "double"):
+                apply.reset_mock()
+                select_mode(mode)
+                apply.assert_not_called()
+                ask.call_args.args[2](True)
+                apply.assert_called_once_with(screen.map_screen, mode, None)
 
     def test_army_year_input_cancellation_and_confirmation(self):
         screen = object.__new__(Bulk_Edit_Screen)

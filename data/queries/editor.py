@@ -207,6 +207,46 @@ def set_editor_buildings(context, group, target):
     return len(changes)
 
 
+def editor_recruitment_building_levels(context):
+    """Return the active numbered recruitment buildings by level."""
+    return {queries.get_building_level(name): name for name in editor_building_targets(context, "recruitment")
+            if queries.base_item_name_from_text(name) == "Recruitment Building"}
+
+
+def add_editor_recruitment_buildings(context, mode, level=None):
+    """Add one recruitment building to each factory province without one."""
+    if not can_bulk_edit_map(context):
+        raise ValueError("Bulk changes require an idle local map editor.")
+    if mode not in ("same", "double", "fixed"):
+        raise ValueError("Select how to set the recruitment building level.")
+    levels = editor_recruitment_building_levels(context)
+    if not levels:
+        raise ValueError("No recruitment buildings in the active building library.")
+    if mode == "fixed" and (type(level) is not int or level not in levels):
+        raise ValueError("Select an available recruitment building level.")
+
+    factory_levels = {name: queries.get_building_level(name)
+                      for name in editor_building_targets(context, "industry")
+                      if name == "Basic Factory" or queries.base_item_name_from_text(name) == "Factory"}
+    recruitment_types = set(editor_building_targets(context, "recruitment"))
+    multiplier = 2 if mode == "double" else 1
+    changes = []
+    for province in world_for(context).map_data.values():
+        buildings = province.get("buildings", [])
+        factory_level = max((factory_levels[name] for name in buildings if name in factory_levels), default=0)
+        if not factory_level or recruitment_types.intersection(buildings):
+            continue
+        target_level = level if mode == "fixed" else factory_level * multiplier
+        available_level = min(levels, key=lambda candidate: (abs(candidate - target_level), candidate))
+        changes.append((buildings, levels[available_level]))
+    if changes:
+        save_editor_state(context)
+        for buildings, name in changes:
+            buildings.append(name)
+        context.queue_editor_visual_refresh()
+    return len(changes)
+
+
 def editor_unit_targets(context, mode, value):
     """Choose family equipment by year or one-based family level."""
     if mode not in ("year", "level") or type(value) is not int or value < 1:
