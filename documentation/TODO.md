@@ -36,7 +36,8 @@
 - assuming control of puppet troops / ordering troops of puppet countries (volunteers and whatnot with "joining wars")
 - clear all popup messages at once
 - allowing allies to use your factories / designated factories for "joint" use during wars
-- add check for if iillegal characters are in the save name first (e.x: ";:/?[]) before saving 
+- add check for if iillegal characters are in the save name first (e.x: ";:/?[]) before saving
+- more unit filters (maybe seperate tanks and infantry)
 
 ## Kaiserin's criticism about the magna world map
 
