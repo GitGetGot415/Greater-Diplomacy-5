@@ -5,12 +5,15 @@ import json
 import unittest
 from unittest import mock
 
+import pygame
+
 from data import queries
 from map_logic.diplomacy import faction_records, volunteers
 from screens.editors import menus
 from screens.editors.brush_screens import Bulk_Edit_Screen, Clear_Map_Screen, Unit_Transfer_Screen
 from tests.stub_map_screen import state_owner, map_double
 from data.session_state import LOCAL_PLAY, MAP_EDITOR, REALTIME, TOURNAMENT
+from ui.navigation import modal_stack
 
 
 def equipment(family, tier, requirement, health, extra=()):
@@ -319,70 +322,107 @@ class BulkEditTests(unittest.TestCase):
         self.assertEqual(self.game.world.nation_data["A"]["materials"], 17 + 12 + 4)
 
 
-class BulkEditorCallbackTests(unittest.TestCase):
-    def test_building_picker_selects_group_and_level_then_requires_confirmation(self):
-        screen = object.__new__(Bulk_Edit_Screen)
-        screen.map_screen = editor()
+class BulkEditorNavigationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if pygame.display.get_surface() is None:
+            pygame.display.set_mode((1280, 720))
+            cls.addClassCleanup(pygame.display.quit)
+        if not pygame.font.get_init():
+            pygame.font.init()
+            cls.addClassCleanup(pygame.font.quit)
+
+    def setUp(self):
+        self.enterContext(mock.patch.object(modal_stack, "_stack", []))
+        self.enterContext(mock.patch.object(queries, "get_keybind", side_effect=lambda action, default: default))
+        self.game = editor()
+        menus.open_bulk_editor(self.game)
+        self.bulk = modal_stack.active().screen
+
+    def click(self, callback):
+        screen = modal_stack.active().screen
+        next(button for button in screen.elements if button.callback == callback).callback()
+        return modal_stack.active().screen
+
+    def select(self, value):
+        picker = modal_stack.active().screen
+        picker.select(next(item for item in picker.items if picker._item_value(item) == value))
+        return modal_stack.active().screen
+
+    def press(self, key):
+        modal_stack.active().handle_events([pygame.event.Event(pygame.KEYDOWN, key=key, unicode="", mod=0, scancode=0)])
+        while modal_stack.active().screen.done:
+            modal_stack.active().update()
+        return modal_stack.active().screen
+
+    def test_declining_building_configuration_returns_to_the_same_level_picker(self):
         for group in queries.EDITOR_BUILDING_GROUPS:
             with self.subTest(group=group), \
                     mock.patch.object(queries, "editor_building_targets", return_value=["chosen"]) as targets, \
-                    mock.patch("screens.editors.brush_screens.pickers.open_listbox_selector") as picker, \
-                    mock.patch("ui.dialogs.ask_yes_no") as ask, \
                     mock.patch.object(queries, "set_editor_buildings", return_value=2) as apply:
-                screen.pick_buildings()
-                self.assertEqual({value for label, value in picker.call_args.args[3]},
-                                 {"industry", "recruitment", "fortification"})
+                group_picker = self.click(self.bulk.pick_buildings)
+                self.assertEqual({value for _, value in group_picker.items}, set(queries.EDITOR_BUILDING_GROUPS))
+                level_picker = self.select(group)
+                targets.assert_called_once_with(self.game, group)
+                level_picker.search_text = "cho"
+                self.select("chosen")
+                self.assertIs(self.press(pygame.K_n), level_picker)
+                self.assertEqual(level_picker.search_text, "cho")
                 apply.assert_not_called()
-                picker.call_args.args[4](group)
-                targets.assert_called_once_with(screen.map_screen, group)
-                self.assertEqual(picker.call_args.args[3], ["chosen"])
-                picker.call_args.args[4]("chosen")
-                apply.assert_not_called()
-                ask.call_args.args[2](False)
-                apply.assert_not_called()
-                ask.call_args.args[2](True)
-                apply.assert_called_once_with(screen.map_screen, group, "chosen")
+                self.press(pygame.K_ESCAPE)
+                self.assertIs(self.press(pygame.K_ESCAPE), group_picker)
+                self.select(group)
+                self.select("chosen")
+                self.assertIs(self.press(pygame.K_y), self.bulk)
+                apply.assert_called_once_with(self.game, group, "chosen")
 
-    def test_recruitment_building_picker_uses_active_levels_and_requires_confirmation(self):
-        screen = object.__new__(Bulk_Edit_Screen)
-        screen.map_screen = editor()
+    def test_declining_fixed_recruitment_returns_to_the_same_level_picker(self):
         with mock.patch.object(queries, "editor_recruitment_building_levels", return_value={1: "First", 4: "Fourth"}), \
-                mock.patch("screens.editors.brush_screens.pickers.open_listbox_selector") as picker, \
-                mock.patch("ui.dialogs.ask_yes_no") as ask, \
                 mock.patch.object(queries, "add_editor_recruitment_buildings", return_value=2) as apply:
-            screen.pick_recruitment_buildings()
-            _, _, _, modes, select_mode = picker.call_args.args
-            self.assertEqual([mode for _, mode in modes], ["same", "double", "fixed"])
-            select_mode("fixed")
-            self.assertEqual([level for _, level in picker.call_args.args[3]], [1, 4])
-            picker.call_args.args[4](4)
-            approve = ask.call_args.args[2]
-            approve(False)
+            modes = self.click(self.bulk.pick_recruitment_buildings)
+            self.assertEqual([mode for _, mode in modes.items], ["same", "double", "fixed"])
+            levels = self.select("fixed")
+            self.assertEqual([level for _, level in levels.items], [1, 4])
+            self.select(4)
+            self.assertIs(self.press(pygame.K_n), levels)
+            self.assertIs(self.press(pygame.K_ESCAPE), modes)
             apply.assert_not_called()
-            approve(True)
-            apply.assert_called_once_with(screen.map_screen, "fixed", 4)
+            self.select("fixed")
+            self.select(4)
+            self.assertIs(self.press(pygame.K_y), self.bulk)
+            apply.assert_called_once_with(self.game, "fixed", 4)
+
+    def test_declining_matching_recruitment_returns_to_the_mode_picker(self):
+        with mock.patch.object(queries, "editor_recruitment_building_levels", return_value={1: "First"}), \
+                mock.patch.object(queries, "add_editor_recruitment_buildings", return_value=2) as apply:
             for mode in ("same", "double"):
-                apply.reset_mock()
-                select_mode(mode)
-                apply.assert_not_called()
-                ask.call_args.args[2](True)
-                apply.assert_called_once_with(screen.map_screen, mode, None)
+                with self.subTest(mode=mode):
+                    apply.reset_mock()
+                    modes = self.click(self.bulk.pick_recruitment_buildings)
+                    self.select(mode)
+                    self.assertIs(self.press(pygame.K_ESCAPE), modes)
+                    apply.assert_not_called()
+                    self.select(mode)
+                    self.assertIs(self.press(pygame.K_y), self.bulk)
+                    apply.assert_called_once_with(self.game, mode, None)
 
-    def test_army_year_input_cancellation_and_confirmation(self):
-        screen = object.__new__(Bulk_Edit_Screen)
-        screen.map_screen = editor()
-        with mock.patch("ui.dialogs.ask_integer") as number, \
-                mock.patch("ui.dialogs.ask_yes_no") as ask, \
-                mock.patch.object(queries, "set_editor_units", return_value=(2, 1)) as apply:
-            screen.pick_units()
-            number.call_args.args[2](None)
-            ask.assert_not_called()
+    def test_declining_army_confirmation_restores_the_entered_year(self):
+        with mock.patch.object(queries, "set_editor_units", return_value=(2, 1)) as apply, mock.patch.object(self.bulk, "draw"):
+            entry = self.click(self.bulk.pick_units)
+            entry._set_text("1837")
+            self.press(pygame.K_RETURN)
+            entry = self.press(pygame.K_n)
+            self.assertEqual(entry.text, "1837")
+            self.assertIs(self.press(pygame.K_ESCAPE), self.bulk)
             apply.assert_not_called()
-            number.call_args.args[2](1837)
-            apply.assert_not_called()
-            ask.call_args.args[2](True)
-            apply.assert_called_once_with(screen.map_screen, "year", 1837)
+            entry = self.click(self.bulk.pick_units)
+            entry._set_text("1842")
+            self.press(pygame.K_RETURN)
+            self.assertIs(self.press(pygame.K_y), self.bulk)
+            apply.assert_called_once_with(self.game, "year", 1842)
 
+
+class BulkEditorCallbackTests(unittest.TestCase):
     def test_refresh_waits_for_confirmation_and_rechecks_permission(self):
         game = editor()
         with mock.patch("ui.dialogs.ask_yes_no") as ask:

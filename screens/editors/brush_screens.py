@@ -5,7 +5,9 @@ import data.constants as c
 from ui.background_styles import EDITOR_PANEL_STYLES
 from data import queries
 from ui.dialogs import pickers
+from ui.dialogs.list_select_screen import ListSelectScreen
 from ui.navigation.screen import EditorOverlayScreen
+from ui.navigation.screen_runner import _run_pygame_sub_screen
 from ui.widgets.ui_elements import Button, TextField, checkbox_label, make_back_button, toggle_color
 from ui import dialogs
 from ui.rendering.font_manager import fonts
@@ -236,37 +238,46 @@ class Bulk_Edit_Screen(EditorOverlayScreen):
         if queries.can_bulk_edit_map(self.map_screen):
             menus.open_clear_menu(self.map_screen)
 
-    def confirm_change(self, message, action):
+    def confirm_change(self, message, action, *, close_steps=(), on_decline=None):
         def confirmed(ok):
             if not ok:
+                if on_decline is not None:
+                    on_decline()
                 return
             try:
                 feedback = action()
             except ValueError as error:
                 dialogs.show_error("Bulk Edit", str(error))
                 return
+            for step in close_steps:
+                step.exit_screen()
             self.map_screen.show_feedback(feedback)
         dialogs.ask_yes_no("Bulk Edit Map", message, confirmed)
 
+    def _open_step_picker(self, title, prompt, items, on_select):
+        picker = ListSelectScreen(self, title, prompt, items, lambda value: on_select(value, picker), close_on_select=False)
+        _run_pygame_sub_screen(self.map_screen, picker)
+
     def pick_buildings(self):
         items = [(label, group) for group, label in queries.EDITOR_BUILDING_GROUPS.items()]
-        pickers.open_listbox_selector(self, "Set All Buildings", "Choose the building type to change:",
-                                      items, self.pick_building_level)
+        self._open_step_picker("Set All Buildings", "Choose the building type to change:", items, self.pick_building_level)
 
-    def pick_building_level(self, group):
+    def pick_building_level(self, group, group_picker):
         label = queries.EDITOR_BUILDING_GROUPS[group]
         targets = queries.editor_building_targets(self.map_screen, group)
         if not targets:
+            group_picker.exit_screen()
             self.map_screen.show_feedback(f"No {label.lower()} in the active building library.")
             return
 
-        def selected(target):
+        def selected(target, level_picker):
             self.confirm_change(
                 f"Set all existing {label.lower()} to {target}?\n"
                 f"Only tiles with existing {label.lower()} are changed.\n"
                 "Other buildings stay unchanged. Map Undo can reverse this change.",
-                lambda: f"Updated {queries.set_editor_buildings(self.map_screen, group, target)} {label.lower()}.")
-        pickers.open_listbox_selector(self, f"Set All {label}", "Choose the target building level:", targets, selected)
+                lambda: f"Updated {queries.set_editor_buildings(self.map_screen, group, target)} {label.lower()}.",
+                close_steps=(level_picker, group_picker))
+        self._open_step_picker(f"Set All {label}", "Choose the target building level:", targets, selected)
 
     def pick_recruitment_buildings(self):
         levels = queries.editor_recruitment_building_levels(self.map_screen)
@@ -276,7 +287,7 @@ class Bulk_Edit_Screen(EditorOverlayScreen):
 
         modes = {"same": "Same as Factory Level", "double": "2x Factory Level", "fixed": "Fixed Level"}
 
-        def confirm(mode, label, level=None):
+        def confirm(mode, label, close_steps, level=None):
             def apply():
                 count = queries.add_editor_recruitment_buildings(self.map_screen, mode, level)
                 noun = "building" if count == 1 else "buildings"
@@ -286,18 +297,18 @@ class Bulk_Edit_Screen(EditorOverlayScreen):
                 f"Add recruitment buildings to factories?\n"
                 f"{label} (maximum level {max(levels)})\n"
                 "Provinces with a recruitment building keep it.\n"
-                "Use Map Undo to reverse this change.", apply)
+                "Use Map Undo to reverse this change.", apply, close_steps=close_steps)
 
-        def selected(mode):
+        def selected(mode, mode_picker):
             if mode == "fixed":
                 items = [(f"Level {level}", level) for level in sorted(levels)]
-                pickers.open_listbox_selector(self, "Fixed Recruitment Level", "Choose a level:", items,
-                                              lambda level: confirm(mode, f"Fixed Level {level}", level))
+                self._open_step_picker("Fixed Recruitment Level", "Choose a level:", items,
+                                       lambda level, picker: confirm(mode, f"Fixed Level {level}", (picker, mode_picker), level))
             else:
-                confirm(mode, modes[mode])
+                confirm(mode, modes[mode], (mode_picker,))
 
-        pickers.open_listbox_selector(self, "Add Recruitment Buildings", "Choose how to set the level:",
-                                      [(label, mode) for mode, label in modes.items()], selected)
+        self._open_step_picker("Add Recruitment Buildings", "Choose how to set the level:",
+                               [(label, mode) for mode, label in modes.items()], selected)
 
     def pick_units(self):
         prompt = ("Enter the research year. Each family uses its latest equipment available by that year.\n"
@@ -311,12 +322,21 @@ class Bulk_Edit_Screen(EditorOverlayScreen):
                 changed, skipped = queries.set_editor_units(self.map_screen, "year", value)
                 return f"Updated {changed} units. Skipped {skipped} units without matching equipment."
 
+            def return_to_year():
+                # Give the reopened prompt a background without the closed confirmation.
+                self.draw(pygame.display.get_surface())
+                ask_year(value)
+
             self.confirm_change(
                 f"Set all placed army, naval, and air units to research year {value}?\n"
                 "Unit families and health percentages stay unchanged.\n"
-                "Orders on changed units are cleared. Map Undo can reverse this change.", apply)
-        dialogs.ask_integer("Set Army Equipment", prompt, selected, minvalue=1,
-                            initial=self.map_screen.world.time_manager.year)
+                "Orders on changed units are cleared. Map Undo can reverse this change.", apply,
+                on_decline=return_to_year)
+
+        def ask_year(initial):
+            dialogs.ask_integer("Set Army Equipment", prompt, selected, minvalue=1, initial=initial)
+
+        ask_year(self.map_screen.world.time_manager.year)
 
     def reset_diplomacy(self):
         def apply():
