@@ -219,7 +219,7 @@ class Bulk_Edit_Screen(EditorOverlayScreen):
         self.elements = [make_back_button(self.exit_screen, style="map")]
         actions = (
             ("Set All Buildings", "grey", self.pick_buildings),
-            (self.RECRUITMENT_TITLE, "grey", self.pick_recruitment_buildings),
+            (self.RECRUITMENT_TITLE, "blue", self.pick_recruitment_buildings),
             ("Set Army by Research Year", "green", self.pick_units),
             ("Reset All Diplomacy", "red", self.reset_diplomacy),
             ("Clear Map Items", "pink", self.open_clear_menu),
