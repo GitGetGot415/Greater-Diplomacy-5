@@ -36,7 +36,7 @@ from ui.panels.multiplayer_host_panel import export_next_turn, manage_keys_panel
 from ui.rendering.font_manager import fonts
 from ui.widgets import ui_elements
 from ui.widgets.text_utils import fit_text, wrap_text
-from ui.widgets.ui_elements import Button, Slider
+from ui.widgets.ui_elements import Button, Checkbox, Slider
 
 # ============================================================================ #
 #                                   LAYOUT                                     #
@@ -106,8 +106,8 @@ PLAYER_SLIDER_WIDTH = 300
 PLAYER_SLIDER_RIGHT_MARGIN = 30
 PLAYER_SLIDER_X = c.SCREEN_WIDTH - PLAYER_SLIDER_WIDTH - PLAYER_SLIDER_RIGHT_MARGIN
 PLAYER_SLIDER_Y = c.SCREEN_HEIGHT - 30
-IRONMAN_BUTTON_SIZE = (164, 32)
-IRONMAN_BUTTON_Y = PLAYER_SLIDER_Y - IRONMAN_BUTTON_SIZE[1] - 30
+IRONMAN_CHECKBOX_SIZE = (PLAYER_SLIDER_WIDTH, 32)
+IRONMAN_CHECKBOX_Y = PLAYER_SLIDER_Y - IRONMAN_CHECKBOX_SIZE[1] - 30
 _SELECTION_RULES_CENTER_X = (BTN_TACTICAL_X + SELECTION_MODE_BTN_SIZE[0] + PLAYER_SLIDER_X) // 2
 BTN_FOCUS_RULES_X = _SELECTION_RULES_CENTER_X - SELECTION_RULES_BTN_SIZE[0] - SELECTION_RULES_BTN_GAP // 2
 BTN_SCRIPTED_RULES_X = _SELECTION_RULES_CENTER_X + SELECTION_RULES_BTN_GAP // 2
@@ -655,9 +655,8 @@ def _build_general_buttons(map_screen):
         LEFT_UI_BAR_X, c.TOP_BAR_UI_CENTER_Y, INTERESTING_COUNTRIES_BUTTON_SIZE, "blue", "Interesting Countries",
         lambda: player_setup.open_interesting_countries(map_screen), font_preset="button_small")
     map_screen.btn_interesting_countries.fit_text = True
-    map_screen.btn_setup_ironman_mode = Button(
-        PLAYER_SLIDER_X, IRONMAN_BUTTON_Y, IRONMAN_BUTTON_SIZE, "blue", "Ironman Mode",
-        lambda: player_setup.toggle_ironman_mode(map_screen), font_preset="button_small")
+    map_screen.btn_setup_ironman_mode = Checkbox(PLAYER_SLIDER_X, IRONMAN_CHECKBOX_Y, IRONMAN_CHECKBOX_SIZE,
+                                                "Ironman Mode", lambda: player_setup.toggle_ironman_mode(map_screen))
     num_players = max(1, min(8, map_screen.session.num_players))
     map_screen.slider_num_players = Slider(
         PLAYER_SLIDER_X, PLAYER_SLIDER_Y, PLAYER_SLIDER_WIDTH,
@@ -896,11 +895,9 @@ def _update_selection_mode_buttons(map_screen):
     map_screen.slider_num_players.show_value_when_disabled = players_locked
     num_players = max(1, min(8, map_screen.session.num_players))
     map_screen.slider_num_players.text = f"Players: {num_players}"
-    ironman_mode = map_screen.world.ironman_mode
-    map_screen.btn_setup_ironman_mode.apply_state(
-        visible=map_screen.session.mode == LOCAL_PLAY, enabled=can_change_setup,
-        text=ui_elements.checkbox_label("Ironman Mode", ironman_mode),
-        color=ui_elements.on_off_color(ironman_mode))
+    map_screen.btn_setup_ironman_mode.visible = map_screen.session.mode == LOCAL_PLAY
+    map_screen.btn_setup_ironman_mode.disabled = not can_change_setup
+    map_screen.btn_setup_ironman_mode.is_selected = map_screen.world.ironman_mode
 
     is_multiplayer = map_screen.session.num_players > 1
 

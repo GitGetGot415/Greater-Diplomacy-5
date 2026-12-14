@@ -192,7 +192,7 @@ class MapMenuControlTests(unittest.TestCase):
             button = game.btn_setup_ironman_mode
             self.assertTrue(button.visible)
             self.assertFalse(button.disabled)
-            unchecked = button.text
+            self.assertFalse(button.is_selected)
             position = button.rect.center
             click = [pygame.event.Event(kind, pos=position, button=1)
                      for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP)]
@@ -201,8 +201,7 @@ class MapMenuControlTests(unittest.TestCase):
             self.assertIsNone(game.pending_selection)
             map_buttons.update_button_states(game)
             self.assertTrue(game.world.ironman_mode)
-            checked = button.text
-            self.assertNotEqual(checked, unchecked)
+            self.assertTrue(button.is_selected)
             button.callback()
             self.assertFalse(game.world.ironman_mode)
             button.callback()
@@ -214,7 +213,7 @@ class MapMenuControlTests(unittest.TestCase):
             map_buttons.update_button_states(game)
             self.assertTrue(button.visible)
             self.assertTrue(button.disabled)
-            self.assertEqual(button.text, checked)
+            self.assertTrue(button.is_selected)
             button.callback()
             self.assertTrue(game.world.ironman_mode)
 

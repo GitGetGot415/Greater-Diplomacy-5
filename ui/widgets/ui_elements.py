@@ -563,6 +563,38 @@ class Button:
                         sound_effects.play_ui_sound(self.sound_kind)
                     self.callback()
 
+
+class Checkbox(Button):
+    """A clickable label with a square check indicator at the right edge."""
+    BOX_SIZE = 22
+
+    def __init__(self, x, y, size, label, callback):
+        super().__init__(x, y, size, "grey", label, callback, font_preset="button_small")
+        self.set_colors(c.MODAL_BG, (55, 55, 65))
+
+    def draw(self, surface):
+        if not self.visible:
+            return
+
+        label_color = c.UI_TEXT_MUTED if self.disabled else c.UI_TEXT_BRIGHT
+        label = self.font.render(self.text, True, label_color)
+        label_rect = label.get_rect(midleft=self.rect.midleft)
+        surface.blit(self.font.render(self.text, True, (0, 0, 0)), label_rect.move(1, 1))
+        surface.blit(label, label_rect)
+
+        box = pygame.Rect(0, 0, self.BOX_SIZE, self.BOX_SIZE)
+        box.midright = self.rect.midright
+        hovered = self.rect.collidepoint(pygame.mouse.get_pos())
+        fill, border, width, _ = _button_style(
+            self.rect, self.color, self.hover_color, self.pressed_color, False, self.disabled, self.is_pressed,
+            border_color=None if hovered else c.INPUT_BORDER, hovered=hovered)
+        draw_pixel_panel(surface, box, fill, border, border_width=width, recessed=True)
+        if self.is_selected:
+            mark_color = c.UI_TEXT_MUTED if self.disabled else c.COLOR_SUCCESS_GREEN
+            points = ((box.left + 5, box.centery), (box.centerx - 1, box.bottom - 6), (box.right - 5, box.top + 6))
+            pygame.draw.lines(surface, mark_color, False, points, 3)
+
+
 #: Where a back button sits, by the kind of screen it is on.
 BACK_BTN_STYLES = {
     # Full-screen menus and editors draw their own title, so the button tucks
