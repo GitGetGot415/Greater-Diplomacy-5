@@ -24,6 +24,11 @@
 
 - option to set recruitment building levels for factories automatically
 
+## Curry's Suggestions
+
+- oh yeah add advisors
+- also ironman mode
+
 ## Spaceship's Suggestions
 
 - toggleable current turn counter next to the date (in settings)
@@ -31,6 +36,7 @@
 - assuming control of puppet troops / ordering troops of puppet countries (volunteers and whatnot with "joining wars")
 - clear all popup messages at once
 - allowing allies to use your factories / designated factories for "joint" use during wars
+- add check for if iillegal characters are in the save name first (e.x: ";:/?[]) before saving 
 
 ## Kaiserin's criticism about the magna world map
 
@@ -53,6 +59,7 @@
 - however each province they take, they're able to spawn a bunch of units
 - (Like if a province has 283 manpower, they could be able to spawn 28 zombies. If a province has 1354 manpower, then it will spawn 135 zombies)
 - `(now obviously the above is blatantly overpowered buuut i get what she's going for)`
+
 ## Check First
 
 - check why refreshing country data can show countries that don't exist anymore
@@ -192,6 +199,7 @@
 - Standalone map editor `(basic implementation exists, is just disabled for now)`
 - add a historical campaign from 1910 to 1940 `(this is INSANELY ambitious how the HELL are you going to railroad that) (maybe increasing the days per turn could help)`
 - think about continuous real-time gameplay `(ohhhhhhhh my god real time HOI4 multiplayer)`
+- hasn't this all already been implemented in https://github.com/GitGetGot415/Twilight-of-Eurasia?
 
 ## Custom Map Terrain Maker not just Painter
 
@@ -199,3 +207,4 @@
 - let players change the map's shape without losing countries or scenario data
 - keep province data when splitting provinces without copying units or resources into both
 - keep needed data and sort out ownership when merging provinces
+- again, i feel like this has already been implemented in https://github.com/GitGetGot415/Twilight-of-Eurasia, has it not?
