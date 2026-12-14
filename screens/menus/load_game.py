@@ -2,7 +2,7 @@ import os
 from ui import dialogs
 from ui.dialogs import pickers
 from ui.dialogs import file_exchange
-from data.map import history_io
+from data.map import history_io, load_map
 from ui.widgets.content_browser import ContentBrowserScreen
 from screens.game import map_launch
 from ui.widgets.ui_elements import Button, make_back_button
@@ -71,8 +71,9 @@ class Load_Game(ContentBrowserScreen):
                    font_preset="button_small"),
         ])
         if self.selected_entry:
+            ironman_mode = self.summary_for(self.selected_entry)["ironman_mode"]
             self.add_browser_action("History", lambda: self.call_selected(self.open_history_menu), 0, "purple",
-                                    enabled=self.selection_can_open, sound_kind=None)
+                                    enabled=self.selection_can_open and not ironman_mode, sound_kind=None)
             self.add_browser_action("Rename", lambda: self.call_selected(self.start_rename), 1, "blue")
             self.add_browser_action("Export", lambda: self.call_selected(self.export_save_zip), 2, "green")
             self.add_browser_action("Delete…", lambda: self.call_selected(self.start_delete), 3, "red")
@@ -102,7 +103,7 @@ class Load_Game(ContentBrowserScreen):
             return
         def read_dates():
             yield "Loading History..."
-            return history_io.read_turn_dates(save_dir)
+            return load_map.read_save_history_dates(save_dir)
 
         def show_turns(turn_dates):
             if not turn_dates:

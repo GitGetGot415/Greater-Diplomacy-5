@@ -578,6 +578,49 @@ class MapSaveFormatTests(unittest.TestCase):
         )
         self.assertFalse(map_screen.session.is_saving)
 
+    def test_ironman_survives_disk_save_and_prevents_loading_stale_history(self):
+        context = map_double()
+        context.session.mode = LOCAL_PLAY
+        context.world.ironman_mode = True
+        context.world.time_manager.total_turns = 9
+        context.terrain_map = context.id_map = save_map.pygame.Surface((2, 2))
+        context.show_feedback = mock.Mock()
+        history = {"3": {"date_str": "Past turn"}}
+        context.world.history = history.copy()
+
+        with tempfile.TemporaryDirectory() as directory, \
+                mock.patch.object(queries, "get_country_data", return_value={}), \
+                mock.patch.object(queries, "get_settings", return_value={}), \
+                mock.patch.object(save_map, "sync_persisted_dir"):
+            for filename in (history_io.PLAIN_NAME, history_io.GZ_NAME):
+                with open(os.path.join(directory, filename), "wb") as handle:
+                    handle.write(b"stale")
+            self.assertEqual(asyncio.run(save_map.save_map_data(context, overwrite=True, save_path=directory)), directory)
+            for filename in (history_io.PLAIN_NAME, history_io.GZ_NAME):
+                self.assertFalse(os.path.exists(os.path.join(directory, filename)))
+
+            self.assertTrue(queries.read_saved_content_summary(directory)["ironman_mode"])
+            history_io.write(directory, history)
+            with mock.patch.object(history_io, "read", side_effect=AssertionError("Ironman skips reading history")):
+                loaded = load_map.load_backend_state(directory, scenario_settings={}, skip_initial_income=True)
+                self.assertTrue(loaded.world.ironman_mode)
+                self.assertEqual(loaded.world.time_manager.total_turns, 9)
+                self.assertEqual(loaded.world.history, {})
+                with self.assertRaisesRegex(ValueError, "Ironman"):
+                    load_map.load_backend_state(directory, scenario_settings={}, history_turn=3, skip_initial_income=True)
+            with self.assertRaisesRegex(ValueError, "Ironman"):
+                load_map.read_save_history_dates(directory)
+
+            scenario = load_map.load_backend_state(directory, scenario_settings={}, is_scenario=True, skip_initial_income=True)
+            self.assertFalse(scenario.world.ironman_mode)
+            metadata, _map, _history = load_map.read_save_files(directory)
+            del metadata["ironman_mode"]
+            with open(os.path.join(directory, "meta.json"), "w", encoding="utf-8") as handle:
+                json.dump(metadata, handle)
+            older = load_map.load_backend_state(directory, scenario_settings={}, history_turn=3, skip_initial_income=True)
+            self.assertFalse(older.world.ironman_mode)
+            self.assertEqual(older.world.time_manager.total_turns, 3)
+
     def test_built_in_maps_omit_regenerable_layers_and_empty_histories(self):
         project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         for map_root in (os.path.join(project_root, "base_maps"),

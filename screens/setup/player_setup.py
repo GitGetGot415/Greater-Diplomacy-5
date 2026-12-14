@@ -1,5 +1,6 @@
 import data.constants as c
 from data import queries
+from data.session_state import LOCAL_PLAY
 from map_logic import tactical_rules
 from map_logic.system32 import combat_processor
 from ui.dialogs import pickers
@@ -41,6 +42,17 @@ def can_open_interesting_countries(map_screen):
     session = map_screen.session
     return (session.selection_mode and not session.tactical_mode and not session.is_editor
             and not session.is_networked and bool(map_screen.playable_interesting_countries))
+
+
+def can_change_local_setup(map_screen):
+    session = map_screen.session
+    return (session.mode == LOCAL_PLAY and session.selection_mode
+            and not session.active_players and not map_screen.pending_selection)
+
+
+def toggle_ironman_mode(map_screen):
+    if can_change_local_setup(map_screen):
+        map_screen.world.ironman_mode = not map_screen.world.ironman_mode
 
 
 def open_interesting_countries(map_screen):
@@ -137,9 +149,7 @@ def confirm_player_country(map_screen):
             # Everyone picked, start with Player 1
             map_screen.session.current_player_index = 0
             map_screen.session.player_country = map_screen.session.active_players[0]
-            map_screen.session.selection_mode = False
-            map_screen.pending_selection = None
-            map_screen.pending_unit = None
+            _finish_selection(map_screen)
             map_screen.set_play_view_defaults()
             if map_screen.session.tactical_mode:
                 map_screen.focus_camera_on_position(starting_province["center"], animate=True)
@@ -150,6 +160,15 @@ def confirm_player_country(map_screen):
             from screens.game import map_buttons
             map_buttons.render_buttons(map_screen)
             map_screen.refresh_map_layers("relations")
+
+
+def _finish_selection(map_screen):
+    map_screen.session.selection_mode = False
+    map_screen.pending_selection = None
+    map_screen.pending_unit = None
+    if map_screen.world.ironman_mode:
+        map_screen.world.history.clear()
+
 
 def cancel_selection(map_screen, *, sound_kind="back"):
     # Clean up ghost units
@@ -198,9 +217,7 @@ def start_spectator(map_screen):
     map_screen.session.active_players = ["Spectator"]
     map_screen.session.current_player_index = 0
     map_screen.session.player_country = "Spectator"
-    map_screen.session.selection_mode = False
-    map_screen.pending_selection = None
-    map_screen.pending_unit = None
+    _finish_selection(map_screen)
     map_screen.selected_province = None
     map_screen.hovered_province = None
     map_screen.hover_glow_surf = None

@@ -4,6 +4,7 @@ import copy
 
 
 from dataclasses import dataclass, field
+from data.constants import DEFAULT_IRONMAN_MODE
 from data.runtime_rules import RuntimeRules
 from map_logic.system32.time_handler import TimeHandler
 
@@ -17,6 +18,7 @@ class WorldState:
     nation_data: dict = field(default_factory=dict)
     raw_json_data: dict = field(default_factory=dict)
     history: dict = field(default_factory=dict)
+    ironman_mode: bool = DEFAULT_IRONMAN_MODE
     scenario_settings: dict = field(default_factory=dict)
     scenario_metadata: dict = field(default_factory=dict)
     # Map editor choices for a standalone game export. See queries.normalized_standalone_export_settings.

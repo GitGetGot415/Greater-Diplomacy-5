@@ -554,7 +554,7 @@ class Map(StateAccess, Screen):
 
     def set_players(self, val):
         """Update the local player count during country selection."""
-        if self.session.tactical_mode or self.session.active_players:
+        if self.session.tactical_mode or not player_setup.can_change_local_setup(self):
             return
         num_players = max(1, min(8, 1 + int(val * 7)))
         self.session.num_players = num_players

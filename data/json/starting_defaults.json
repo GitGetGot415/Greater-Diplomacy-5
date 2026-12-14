@@ -147,6 +147,9 @@
         "use_scripted_events": true,
         "use_focus_trees": true
     },
+    "local_game_setup": {
+        "ironman_mode": false
+    },
     "random_setup": {
         "custom_battle_terrain": "plains",
         "start_year": 1800,

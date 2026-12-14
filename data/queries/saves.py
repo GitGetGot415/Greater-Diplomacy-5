@@ -302,6 +302,11 @@ def build_saved_world_fields(context, *, include_provinces=True):
     return fields
 
 
+def saved_ironman_mode(metadata):
+    """Read the save-wide history setting. Only a JSON boolean can enable it."""
+    return isinstance(metadata, dict) and metadata.get("ironman_mode") is True
+
+
 def build_save_dict(context, *, include_provinces=True, compact_nations=False, include_local_preferences=False):
     """Standardize save state; only disk saves opt into country compaction.
 
@@ -345,6 +350,8 @@ def build_save_dict(context, *, include_provinces=True, compact_nations=False, i
         "unit_event_log": unit_events.saved_log(context),
         "unit_event_read_turns": unit_events.saved_reads(context),
     }
+    if world_state.ironman_mode:
+        save_dict["ironman_mode"] = world_state.ironman_mode
     if world_state.default_focus_tree:
         save_dict["default_focus_tree"] = copy.deepcopy(world_state.default_focus_tree)
     if include_local_preferences:

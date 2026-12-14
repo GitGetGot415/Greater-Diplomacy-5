@@ -1314,6 +1314,7 @@ HISTORICAL_LEADERS_DEFAULT_PATH = "data/json/historical_leaders_DEFAULT.json"
 # ==========================================
 
 RECORD_HISTORY = True
+DEFAULT_IRONMAN_MODE = get_starting_value("local_game_setup", "ironman_mode")
 # Plain history exports use indentation. Compressed history uses compact JSON.
 HISTORY_INDENT = 4
 # Library files in data/json/ keep four-space indentation.

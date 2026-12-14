@@ -78,12 +78,13 @@ async def save_map_data(self, save_name=None, *, overwrite=False, save_path=None
         # skipped at snapshot time for speed). Each snapshot is scrubbed
         # once and flagged: the work is identical every time, and redoing
         # it for all 130 turns on every save was most of the save's cost.
-        for turn_snap in self.world.history.values():
+        history = {} if self.world.ironman_mode else self.world.history
+        for turn_snap in history.values():
             nd = turn_snap.get("nation_data")
             if nd and not turn_snap.get(c.HISTORY_SCRUBBED_KEY):
                 queries.scrub_default_images(nd)
                 turn_snap[c.HISTORY_SCRUBBED_KEY] = True
-        history_io.write(save_path, self.world.history)
+        history_io.write(save_path, history)
         self.session.progress["save"].completed = 4
         await asyncio.sleep(0)
 

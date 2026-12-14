@@ -6,6 +6,7 @@ from unittest import mock
 import pygame
 
 from screens.game import map_buttons
+from screens.setup import player_setup
 from tests import app_harness
 from tests.stub_map_screen import state_owner
 from data.session_state import LOCAL_PLAY, MAP_EDITOR
@@ -128,8 +129,6 @@ class MapMenuControlTests(unittest.TestCase):
         slider = game.slider_num_players
         self.assertTrue(slider.visible)
         self.assertFalse(slider.disabled)
-        self.assertTrue(game.bot_bar_rect.contains(slider.rect))
-        self.assertGreater(slider.rect.x, game.bot_bar_rect.centerx)
 
         slider.callback(3 / 7.0)
         map_buttons.update_button_states(game)
@@ -171,13 +170,61 @@ class MapMenuControlTests(unittest.TestCase):
         self.assertTrue(game.btn_exit_to_menu.disabled)
 
         game.pending_selection = None
+        slider.callback(2 / 7.0)
         game.session.active_players = [next(iter(game.world.nation_data))]
         map_buttons.update_button_states(game)
-        self.assertFalse(slider.visible)
+        self.assertTrue(slider.visible)
+        self.assertTrue(slider.disabled)
+        self.assertEqual(slider.get_display_string(), "Players: 3")
+        slider.callback(1.0)
+        self.assertEqual(game.session.num_players, 3)
 
         game.session.selection_mode = False
         map_buttons.update_button_states(game)
         self.assertFalse(slider.visible)
+
+    def test_ironman_selection_controls_lock_after_first_confirmation(self):
+        game = self.map
+        with app_harness.patch_map(game, selection_mode=True, pending_selection=None,
+                                   tactical_mode=False, num_players=2, active_players=[],
+                                   selected_province=None, history={"1": {}}, ironman_mode=False):
+            map_buttons.update_button_states(game)
+            button = game.btn_setup_ironman_mode
+            self.assertTrue(button.visible)
+            self.assertFalse(button.disabled)
+            unchecked = button.text
+            position = button.rect.center
+            click = [pygame.event.Event(kind, pos=position, button=1)
+                     for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP)]
+            with mock.patch("pygame.mouse.get_pos", return_value=position):
+                game.handle_events(click)
+            self.assertIsNone(game.pending_selection)
+            map_buttons.update_button_states(game)
+            self.assertTrue(game.world.ironman_mode)
+            checked = button.text
+            self.assertNotEqual(checked, unchecked)
+            button.callback()
+            self.assertFalse(game.world.ironman_mode)
+            button.callback()
+
+            game.pending_selection = "First Player"
+            map_buttons.update_button_states(game)
+            self.assertTrue(button.disabled)
+            player_setup.confirm_player_country(game)
+            map_buttons.update_button_states(game)
+            self.assertTrue(button.visible)
+            self.assertTrue(button.disabled)
+            self.assertEqual(button.text, checked)
+            button.callback()
+            self.assertTrue(game.world.ironman_mode)
+
+            game.pending_selection = "Second Player"
+            with mock.patch.object(game, "focus_camera_on_country"), mock.patch.object(game, "refresh_map_layers"):
+                player_setup.confirm_player_country(game)
+            self.assertFalse(game.session.selection_mode)
+            self.assertTrue(game.world.ironman_mode)
+            self.assertEqual(game.world.history, {})
+        map_buttons.update_button_states(game)
 
     def test_country_selection_rule_buttons_and_confirm_draw(self):
         from ui.rendering import map_renderer

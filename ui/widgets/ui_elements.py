@@ -738,8 +738,9 @@ class Slider:
         self.click_track = click_track
         self.dragging = False
         self.visible = True
-        # A disabled slider is a locked track reading OFF that ignores input.
+        # A disabled slider ignores input. It normally reads OFF.
         self.disabled = False
+        self.show_value_when_disabled = False
         self.click_guard = None
 
         # --- COMBINED TRACKERS ---
@@ -750,7 +751,7 @@ class Slider:
         """
         Determines the exact text to render. 
         """
-        if self.disabled:
+        if self.disabled and not self.show_value_when_disabled:
             return f"{self.text.split(':')[0]}: OFF"
         if ":" in self.text:
             return self.text

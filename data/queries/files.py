@@ -10,7 +10,7 @@ import zipfile
 import beepbox_audio
 from data.queries.tech import get_tech_requirements
 from data.queries.countries import get_country_display_name
-from data.queries.saves import normalized_scenario_metadata
+from data.queries.saves import normalized_scenario_metadata, saved_ironman_mode
 from data import queries
 from data import migrations
 
@@ -29,7 +29,7 @@ def import_destination_path(source_path, saves_dir, prefix, fallback_name):
 
 def read_saved_content_summary(directory):
     """Read browser details without loading map geometry, images, or history."""
-    result = {"details": [], "error": "", "date_label": "", "author": "", "description": ""}
+    result = {"details": [], "error": "", "date_label": "", "author": "", "description": "", "ironman_mode": False}
     if not os.path.isfile(os.path.join(directory, "map_data.json")):
         result["error"] = "map_data.json is missing. Import a complete map or save."
     meta_path = os.path.join(directory, "meta.json")
@@ -47,6 +47,7 @@ def read_saved_content_summary(directory):
         return result
 
     details = result["details"]
+    result["ironman_mode"] = saved_ironman_mode(meta)
     result.update({key: metadata[key] for key in ("author", "description")})
     date = meta.get("date", {})
     if isinstance(date, dict):

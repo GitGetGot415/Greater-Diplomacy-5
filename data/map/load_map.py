@@ -57,7 +57,21 @@ def read_save_files(load_path):
     """
     # Prefers the compressed form, falls back to the plain history.json that
     # every save made before compression still carries.
-    return _read_save_metadata(load_path), _read_saved_provinces(load_path), history_io.read(load_path)
+    save_meta = _read_save_metadata(load_path)
+    map_data = _read_saved_provinces(load_path)
+    history = {} if queries.saved_ironman_mode(save_meta) else history_io.read(load_path)
+    return save_meta, map_data, history
+
+
+def _require_turn_history(save_meta):
+    if queries.saved_ironman_mode(save_meta):
+        raise ValueError("Ironman mode disables turn history.")
+
+
+def read_save_history_dates(load_path):
+    """Read the selectable turns for a save."""
+    _require_turn_history(_read_save_metadata(load_path))
+    return history_io.read_turn_dates(load_path)
 
 
 def read_scenario_country_selection(load_path, *, legacy_export_settings=None):
@@ -211,6 +225,7 @@ def _clear_loaded_world(context):
     faction_records.restore(world_state, {})
     context.country_economy_summaries = {}
     replace_mapping(world_state, "history", {})
+    world_state.ironman_mode = c.DEFAULT_IRONMAN_MODE
     replace_mapping(world_state, "raw_json_data", {})
     replace_mapping(world_state, "scenario_metadata", {})
     replace_mapping(world_state, "standalone_export_settings", {})
@@ -441,7 +456,9 @@ def _restore_session_properties(context, save_meta):
         world_state.global_rules = []
         world_state.time_manager = TimeHandler(start_year=c.START_YEAR)
 
-    local_metadata = {} if session_state.selection_mode or session_state.is_editor else save_meta or {}
+    use_saved_game_state = not (session_state.selection_mode or session_state.is_editor)
+    local_metadata = (save_meta or {}) if use_saved_game_state else {}
+    world_state.ironman_mode = queries.saved_ironman_mode(local_metadata) if use_saved_game_state else c.DEFAULT_IRONMAN_MODE
     if "player_supply" in local_metadata:
         context.player_supply_projection = queries.normalize_supply_projection(local_metadata["player_supply"])
     session_state.conversation_colors = queries.normalized_conversation_colors(local_metadata.get("conversation_colors"))
@@ -614,6 +631,7 @@ def _load_map_asset_steps(context, load_path, scenario_settings=None, *, load_pr
     migrations.upgrade_save(save_meta if save_meta is not None else {}, raw_map_data)
     # Other snapshots stay in their saved format. Only the selected turn becomes live state.
     if context.history_turn is not None:
+        _require_turn_history(save_meta)
         migrations.upgrade_history_turn(history.get(str(context.history_turn)), raw_map_data)
     restore_scenario_metadata(context, save_meta, load_path if has_explicit_path else None)
 
