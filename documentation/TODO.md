@@ -27,7 +27,7 @@
 ## Curry's Suggestions
 
 - oh yeah add advisors
-- also ironman mode
+- (ironman mode already added)
 
 ## Spaceship's Suggestions
 
@@ -38,19 +38,6 @@
 - allowing allies to use your factories / designated factories for "joint" use during wars
 - add check for if iillegal characters are in the save name first (e.x: ";:/?[]) before saving
 - more unit filters (maybe seperate tanks and infantry)
-
-## Kaiserin's criticism about the magna world map
-
-1. Haiti and Kuwait have less tiles then they do in the regular map (they only have on in this one). Idk I feel like maybe they should have a little bit more. Maybe like a second tile at least
-2. No bahrain
-3. The pacific feels really empty (I feel like they're should be a lot more islands (it would make a ww2 game on this map a lot more fun))
-4. Africa coast has less islands then in the regular map (again, I feel like a few extra islands would be nice, it doesn't need to be much, but just a couple islands would be cool)
-5. The area between trinidad and Guadeloupe could use a couple more islands (like idk 1 or 2) (This point can kinda of be skipped, although having 1 or 2 more islands in the caribean would be cool).
-6. Panama and egypt don't have there canals, it would be nice if those canel would be included on the map.
-
-- Island in the North Sea mayhaps?
-- El salvador and Belize having one extra tile 
-- Also some of africa border look pretty weird (specifically the area around burkina faso looks kinda of weird)
 
 ## Zombie mode?
 - World War Z
@@ -71,7 +58,6 @@
 - find specific examples of bad or predictable AI decisions `(losing as poland, but despite it all managing to get a favorable peace deal with germany because they're also fighting the allies)`
 - measure which parts of the game are slow before looking into C++ or vectorization
 - check whether saving during tournament move entry is allowed
-- check whether sending military access and then declaring war while the request is pending works
 - check whether low-health units should deal less damage `(lane targeting already spreads damage across the front rank, and the AI already rotates badly damaged units out)`
 - check whether overkill can kill a unit before the rest of the damage is applied
 - check the maximum country-data length `(search for max_length)`
@@ -94,10 +80,8 @@
 - let countries betray their faction right away without having to leave it first
 - let countries declare rivals, making relations worse and giving them a free reason to start a humiliation war, with limits based on country power
 - let players release a country and then play as it
-- let players release nations or puppets from spectator mode `(i think this was already added?)`
 - stop a country from giving up land in a peace deal unless it controls that land or the controller agrees
 - let countries leave or rejoin factions correctly after annexation
-- add custom country names, and make them work for subjects
 - add diplomatic plays from Victoria 3  `(ACTUAL DIPLOMACY??? IN GREATER DIPLOMACY 5???)`
 - check whether Integrated and Autonomous subjects give useful choices compared with annexing them
 - let much stronger neighboring countries demand cores or submission through ultimatums
@@ -175,7 +159,6 @@
 - add newspaper events that country actions can trigger
 - add a separate screen for setting up newspaper events
 - add more causes for rebellions besides core removal
-- add focus trees `(im sure scenario creators would love this)`
 - add rules for devastation and recovery `(see greater diplomacy 4 for more context on this)`
 
 ## Scenarios and Maps
@@ -184,7 +167,6 @@
 - figure out which controls are missing for historical country names, scenario maps, and resource maps `(huh?????)`
 - add sliders for minimum and maximum resource values in random scenarios `(not the resource spawn % im talking about the pure RAW values)`
 - make scenarios and saves use less space
-- make the JSON for saves and scenarios human-readable so changes are easy to diff, as long as the exported zip doesn't get much bigger
 - let scenarios use custom unit_data.json files `(AAAAAAAAAAAAAAA)`
 - let players export a timelapse from saved game history `(oh this might be fun)`
 
