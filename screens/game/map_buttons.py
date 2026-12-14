@@ -883,8 +883,10 @@ def _update_selection_mode_buttons(map_screen):
     # Keep bottom setup controls visible and disabled while confirming a country.
     # A standalone game has no tactical mode.
     show_tactical = not standalone_game.IS_STANDALONE
-    map_screen.slider_num_players.visible = not map_screen.session.active_players
-    map_screen.slider_num_players.disabled = pending or map_screen.session.tactical_mode
+    players_locked = bool(map_screen.session.active_players)
+    map_screen.slider_num_players.visible = True
+    map_screen.slider_num_players.disabled = players_locked or pending or map_screen.session.tactical_mode
+    map_screen.slider_num_players.show_value_when_disabled = players_locked
     num_players = max(1, min(8, map_screen.session.num_players))
     map_screen.slider_num_players.text = f"Players: {num_players}"
 

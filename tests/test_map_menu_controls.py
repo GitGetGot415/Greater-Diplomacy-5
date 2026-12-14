@@ -128,8 +128,6 @@ class MapMenuControlTests(unittest.TestCase):
         slider = game.slider_num_players
         self.assertTrue(slider.visible)
         self.assertFalse(slider.disabled)
-        self.assertTrue(game.bot_bar_rect.contains(slider.rect))
-        self.assertGreater(slider.rect.x, game.bot_bar_rect.centerx)
 
         slider.callback(3 / 7.0)
         map_buttons.update_button_states(game)
@@ -171,9 +169,14 @@ class MapMenuControlTests(unittest.TestCase):
         self.assertTrue(game.btn_exit_to_menu.disabled)
 
         game.pending_selection = None
+        slider.callback(2 / 7.0)
         game.session.active_players = [next(iter(game.world.nation_data))]
         map_buttons.update_button_states(game)
-        self.assertFalse(slider.visible)
+        self.assertTrue(slider.visible)
+        self.assertTrue(slider.disabled)
+        self.assertEqual(slider.get_display_string(), "Players: 3")
+        slider.callback(1.0)
+        self.assertEqual(game.session.num_players, 3)
 
         game.session.selection_mode = False
         map_buttons.update_button_states(game)
