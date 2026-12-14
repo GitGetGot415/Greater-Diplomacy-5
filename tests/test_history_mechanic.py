@@ -69,6 +69,13 @@ class HistoryMechanicTests(unittest.TestCase):
             4,
         )
 
+    def test_ironman_skips_snapshot_creation(self):
+        self.map_screen.world.ironman_mode = True
+        with mock.patch.object(queries, "build_saved_world_fields") as build:
+            snapshot_history(self.map_screen)
+        build.assert_not_called()
+        self.assertEqual(self.map_screen.world.history, {})
+
     def test_history_round_trip_and_selected_turn_preserve_resources(self):
         snapshot_history(self.map_screen)
         history_dir = tempfile.mkdtemp()

@@ -26,14 +26,14 @@ def button_named(screen, text):
     return next(el for el in screen.elements if getattr(el, "text", None) == text)
 
 
-def save_browser():
+def save_browser(*, ironman_mode=False):
     from screens.menus.load_game import Load_Game
     from ui.widgets.content_browser import ContentEntry
 
     screen = Load_Game()
     entry = ContentEntry("Save", os.path.join(screen.managed_dir, "Save"), 0, "Fixture date")
     screen.entries = [entry]
-    screen.summary_cache = {entry.path: {"details": [], "error": ""}}
+    screen.summary_cache = {entry.path: {"details": [], "error": "", "ironman_mode": ironman_mode}}
     screen.selected_entry = entry
     screen.refresh_ui()
     return screen
@@ -478,6 +478,11 @@ class ToggleAndFooterTests(SharedUiTestCase):
 
 
 class FolderRowTests(SharedUiTestCase):
+    def test_ironman_disables_history_and_allows_loading_the_current_turn(self):
+        screen = save_browser(ironman_mode=True)
+        self.assertTrue(button_named(screen, "History").disabled)
+        self.assertFalse(button_named(screen, "Load Game").disabled)
+
     def test_save_selection_and_actions_use_the_selected_folder(self):
         screen = save_browser()
         screen.select_entry(None)

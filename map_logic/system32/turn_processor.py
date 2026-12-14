@@ -157,6 +157,9 @@ async def prepare_turn(context):
 
 def snapshot_history(context):
     world_state = world_for(context)
+    if world_state.ironman_mode:
+        return
+    print("[SYSTEM] Saving Turn History Snapshot...")
     turn_idx = str(world_state.time_manager.total_turns)
 
     # History is JSON data, so recursively copy its lists and dictionaries.
@@ -298,7 +301,6 @@ async def _resolve_turn_logic(context): # Renamed from resolve_turn
         if is_multi and not near_batch_end and not is_spectator:
             pass # Skip deepcopying thousands of dictionaries on skipped turns
         else:
-            print("[SYSTEM] Saving Turn History Snapshot...")
             snapshot_history(context)
     else:
         print("[SYSTEM] History Recording Disabled. Skipping Snapshot...")

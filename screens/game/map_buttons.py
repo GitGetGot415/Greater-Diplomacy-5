@@ -13,6 +13,7 @@ import data.constants as c
 from data import queries
 from data.io import standalone_game
 from data.multiplayer.tournament import files as tournament_files
+from data.session_state import LOCAL_PLAY
 from map_logic import focus_trees
 from map_logic.ai.ai_evaluation import evaluate_verdict
 from map_logic.ai.scripted_events import scripted_event_response_forecast
@@ -105,6 +106,8 @@ PLAYER_SLIDER_WIDTH = 300
 PLAYER_SLIDER_RIGHT_MARGIN = 30
 PLAYER_SLIDER_X = c.SCREEN_WIDTH - PLAYER_SLIDER_WIDTH - PLAYER_SLIDER_RIGHT_MARGIN
 PLAYER_SLIDER_Y = c.SCREEN_HEIGHT - 30
+IRONMAN_BUTTON_SIZE = (164, 32)
+IRONMAN_BUTTON_Y = PLAYER_SLIDER_Y - IRONMAN_BUTTON_SIZE[1] - 30
 _SELECTION_RULES_CENTER_X = (BTN_TACTICAL_X + SELECTION_MODE_BTN_SIZE[0] + PLAYER_SLIDER_X) // 2
 BTN_FOCUS_RULES_X = _SELECTION_RULES_CENTER_X - SELECTION_RULES_BTN_SIZE[0] - SELECTION_RULES_BTN_GAP // 2
 BTN_SCRIPTED_RULES_X = _SELECTION_RULES_CENTER_X + SELECTION_RULES_BTN_GAP // 2
@@ -652,6 +655,9 @@ def _build_general_buttons(map_screen):
         LEFT_UI_BAR_X, c.TOP_BAR_UI_CENTER_Y, INTERESTING_COUNTRIES_BUTTON_SIZE, "blue", "Interesting Countries",
         lambda: player_setup.open_interesting_countries(map_screen), font_preset="button_small")
     map_screen.btn_interesting_countries.fit_text = True
+    map_screen.btn_setup_ironman_mode = Button(
+        PLAYER_SLIDER_X, IRONMAN_BUTTON_Y, IRONMAN_BUTTON_SIZE, "blue", "Ironman Mode",
+        lambda: player_setup.toggle_ironman_mode(map_screen), font_preset="button_small")
     num_players = max(1, min(8, map_screen.session.num_players))
     map_screen.slider_num_players = Slider(
         PLAYER_SLIDER_X, PLAYER_SLIDER_Y, PLAYER_SLIDER_WIDTH,
@@ -706,7 +712,7 @@ def render_buttons(map_screen):
         map_screen.btn_interesting_countries,
         map_screen.btn_view_foreign_politics,
         map_screen.btn_spec_mp_manage, map_screen.btn_spec_mp_export, map_screen.btn_spec_mp_keys,
-        map_screen.slider_camera_tilt, map_screen.slider_num_players
+        map_screen.slider_camera_tilt, map_screen.btn_setup_ironman_mode, map_screen.slider_num_players
     ]
 
     for el in map_screen.elements:
@@ -884,11 +890,17 @@ def _update_selection_mode_buttons(map_screen):
     # A standalone game has no tactical mode.
     show_tactical = not standalone_game.IS_STANDALONE
     players_locked = bool(map_screen.session.active_players)
+    can_change_setup = player_setup.can_change_local_setup(map_screen)
     map_screen.slider_num_players.visible = True
-    map_screen.slider_num_players.disabled = players_locked or pending or map_screen.session.tactical_mode
+    map_screen.slider_num_players.disabled = not can_change_setup or map_screen.session.tactical_mode
     map_screen.slider_num_players.show_value_when_disabled = players_locked
     num_players = max(1, min(8, map_screen.session.num_players))
     map_screen.slider_num_players.text = f"Players: {num_players}"
+    ironman_mode = map_screen.world.ironman_mode
+    map_screen.btn_setup_ironman_mode.apply_state(
+        visible=map_screen.session.mode == LOCAL_PLAY, enabled=can_change_setup,
+        text=ui_elements.checkbox_label("Ironman Mode", ironman_mode),
+        color=ui_elements.on_off_color(ironman_mode))
 
     is_multiplayer = map_screen.session.num_players > 1
 

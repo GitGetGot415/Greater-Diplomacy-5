@@ -57,9 +57,11 @@ def map_ui_bar_at_position(map_screen, position):
             or (flag_rect and flag_rect.collidepoint(position))):
         return True
 
-    # Both flags exist on a live Map; Orders unit tests use smaller map doubles.
-    if (map_screen.session.selection_mode
-            or map_screen.hide_raised_rect):
+    if map_screen.session.selection_mode:
+        # The checkbox sits above the bottom bar and still blocks map input.
+        checkbox = getattr(map_screen, "btn_setup_ironman_mode", None)
+        return bool(checkbox and checkbox.visible and checkbox.rect.collidepoint(position))
+    if map_screen.hide_raised_rect:
         return False
     raised = map_screen.raised_rect
     background = map_screen.ui_background_rect
