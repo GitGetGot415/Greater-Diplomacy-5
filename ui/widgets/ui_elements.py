@@ -577,7 +577,6 @@ class Checkbox(Button):
         if not self.visible:
             return
 
-        draw_pixel_panel(surface, self.rect, c.MODAL_BG, c.COLOR_DIM_BORDER)
         content = self.rect.inflate(-2 * self.PANEL_PADDING, 0)
         label_color = c.UI_TEXT_MUTED if self.disabled else c.UI_TEXT_BRIGHT
         label = self.font.render(self.text, True, label_color)

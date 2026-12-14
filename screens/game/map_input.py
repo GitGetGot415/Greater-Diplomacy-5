@@ -58,9 +58,8 @@ def map_ui_bar_at_position(map_screen, position):
         return True
 
     if map_screen.session.selection_mode:
-        # The checkbox sits above the bottom bar and still blocks map input.
-        checkbox = getattr(map_screen, "btn_setup_ironman_mode", None)
-        return bool(checkbox and checkbox.visible and checkbox.rect.collidepoint(position))
+        ironman_panel = ui_bars.map_ironman_panel_rect(map_screen)
+        return ironman_panel is not None and ironman_panel.collidepoint(position)
     if map_screen.hide_raised_rect:
         return False
     raised = map_screen.raised_rect

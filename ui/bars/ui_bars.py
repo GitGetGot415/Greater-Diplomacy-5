@@ -534,9 +534,25 @@ def _draw_map_bar(surface, rect, style_name):
                                 gradient_strength=style["gradient_strength"])
 
 
+def map_ironman_panel_rect(map_screen):
+    if not map_screen.session.selection_mode:
+        return None
+    # Lightweight map screens can omit the setup controls.
+    checkbox = getattr(map_screen, "btn_setup_ironman_mode", None)
+    if checkbox is None or not checkbox.visible:
+        return None
+    panel = checkbox.rect.copy()
+    panel.width = map_screen.bot_bar_rect.right - panel.left
+    panel.height = map_screen.bot_bar_rect.bottom - panel.top
+    return panel
+
+
 def draw_ui_bars(map_screen, surface):
     # --- LAYER 4: UI BARS & HUD ---
     _draw_map_bar(surface, map_screen.top_bar_rect, "top")
+    ironman_panel = map_ironman_panel_rect(map_screen)
+    if ironman_panel is not None:
+        ui_elements.draw_pixel_panel(surface, ironman_panel, c.MODAL_BG, c.COLOR_DIM_BORDER)
     _draw_map_bar(surface, map_screen.bot_bar_rect, "bottom")
     unit_view_rect = map_unit_view_bar_rect(map_screen)
     if unit_view_rect is not None:
