@@ -11,7 +11,7 @@ import copy
 from dataclasses import dataclass
 import uuid
 
-from data.state_access import world_for, session_for
+from data.state_access import world_for
 from map_logic.territory import ownership
 from data import queries
 from map_logic.diplomacy.diplomacy_events import log_global_event
@@ -238,6 +238,7 @@ def pull_puppets_into_peace(master, target, nation_data):
     apply_to_puppets_recursively(master, nation_data, lambda puppet: _settle_puppet_truce(nation_data, puppet, target, turns))
 
 def pull_puppets_into_faction(master, fac, map_data, nation_data):
+    # Local import: avoids a circular import with map_logic.diplomacy.faction_actions.
     from map_logic.diplomacy.faction_actions import settle_with_faction
 
     def _set_fac(p):
@@ -339,6 +340,7 @@ def finalize_spectator_country_removal(context, country, annexer=None):
     if annexer is not None and (annexer == country or not queries.is_playable(annexer, nation_data)
                                or annexer not in queries.get_living_nations(map_data)):
         return False
+    # Local import: avoids a circular import with map_logic.diplomacy.faction_actions.
     from map_logic.diplomacy import faction_actions
     country_name = queries.get_country_display_name(country, nation_data)
     volunteers.end_country_missions(context, country, annexer)
@@ -569,22 +571,24 @@ def _prepare_released_country(nation_data, master, core_nation, release_type, *,
             adjective = master_data.get("adjective")
             master_name = queries.get_country_display_name(master, nation_data)
             name = f"{adjective} {name}" if adjective else f"{master_name}'s Protectorate of {name}"
-        base_name, suffix = name, 1
-        names = {data.get("name", country) for country, data in nation_data.items()}
-        while name in names:
-            suffix += 1
-            name = f"{base_name} {suffix}"
+        name = queries.unique_country_name(name, nation_data)
         country = "country-" + uuid.uuid4().hex
     else:
         country = core_nation
 
+    color = (master_data.get("color", country_io.DEFAULT_NATION_COLOR) if integrated
+             else appearance.get("color", country_io.DEFAULT_NATION_COLOR))
+    research = master_data.get("research", {})
     if not separate and source is not None:
         break_puppet_link(nation_data, source.get("master", ""), country)
         data = source
+        data.update(name=name, color=list(color), research=copy.deepcopy(research), is_playable=True,
+                    **queries.blank_country_state())
     else:
-        data = {key: copy.deepcopy(appearance[key]) for key in c.COUNTRY_APPEARANCE_FIELDS if key in appearance}
-        data.update({key: template.get(key, 0) for key in c.ECON_RESOURCE_KEYS})
-        data.update(puppets=[], inbox=[])
+        looks = {key: copy.deepcopy(appearance[key]) for key in c.COUNTRY_APPEARANCE_FIELDS
+                 if key in appearance and key not in ("name", "color")}
+        data = queries.new_country_record(name, color, research, **looks,
+                                          **{key: template.get(key, 0) for key in c.ECON_RESOURCE_KEYS})
         if separate:
             data["release_source"] = core_nation
             if integrated:
@@ -598,12 +602,6 @@ def _prepare_released_country(nation_data, master, core_nation, release_type, *,
         portrait = queries.decode_b64_to_surf("DEFAULT", c.PORTRAIT_SIZE, is_portrait=True, country_name=core_nation)
         data["portrait_data"] = queries.encode_surf_to_b64(portrait)
     data.setdefault("flag_data", "DEFAULT")
-    color = (master_data.get("color", country_io.DEFAULT_NATION_COLOR) if integrated
-             else appearance.get("color", country_io.DEFAULT_NATION_COLOR))
-    data.update(name=name, color=list(color), research=copy.deepcopy(master_data.get("research", {})),
-                is_playable=True, at_war_with=[], pending_diplomacy={}, diplo_responses={}, draft_lists={},
-                claim_queue=[], revoke_queue=[], return_queue=[], release_puppet_queue=[],
-                master="", puppet_type="", spawned_territories=[])
     nation_data[country] = data
     return country
 
@@ -643,13 +641,3 @@ def apply_puppet_release(map_data, nation_data, master, core_nation, context, re
     }
     log_global_event(nation_data, event[plan.action])
     return country
-
-
-def finalize_create_puppet(map_data, nation_data, master, core_nation, context,
-                         keep_cores=False, release_type=c.PUPPET_TYPE_INTEGRATED, *, destination=None):
-    """Resolve a release immediately for callers outside the turn queue."""
-    plan = plan_puppet_release(map_data, nation_data, master, core_nation, release_type, keep_cores,
-                               destination=destination)
-    if plan.action:
-        return apply_puppet_release(map_data, nation_data, master, core_nation, context, release_type, plan)
-    return None

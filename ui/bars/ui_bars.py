@@ -5,7 +5,7 @@ import math
 from contextlib import contextmanager
 from functools import lru_cache
 import data.constants as c
-from ui.background_styles import MAP_BAR_STYLES, MAP_CONFIRM_STYLES, MAP_FRAME_COLOR, LEFT_FRAME_COLOR
+from ui.background_styles import MAP_BAR_STYLES, MAP_CONFIRM_STYLES
 
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils, ui_elements
@@ -267,7 +267,7 @@ def draw_confirm_prompt(surface, box_rect, question, subtitle=None,
 
     max_text_width = max(40, box_rect.width - 32)
     font = fonts.get("heading2")
-    head = font.render(text_utils.fit_text(question, font, max_text_width), True, (255, 255, 255))
+    head = font.render(text_utils.fit_text(question, font, max_text_width), True, c.COLOR_WHITE)
     surface.blit(head, head.get_rect(center=(box_rect.centerx, question_y)))
     if subtitle:
         sub_font = fonts.get("normal")
@@ -285,7 +285,7 @@ def draw_confirm_prompt(surface, box_rect, question, subtitle=None,
         # quit dialog's existing feedback; the picker had none.
         shade = tuple(max(0, ch - 50) for ch in color) if hover and not rect.collidepoint(mouse_pos) else color
         ui_elements.draw_pixel_button(surface, rect, shade, hover_color=color)
-        text = btn_font.render(label, True, (255, 255, 255))
+        text = btn_font.render(label, True, c.COLOR_WHITE)
         surface.blit(text, text.get_rect(center=rect.center))
 
     return yes_rect, no_rect
@@ -369,14 +369,14 @@ def release_surface(owns_display):
         pygame.display.quit()
 
 
-def draw_centered_title(surface, text, y_pos, font_preset="heading1", color=(255, 255, 255), shadow=False,
+def draw_centered_title(surface, text, y_pos, font_preset="heading1", color=c.COLOR_WHITE, shadow=False,
                         center_x=None):
     """Draws title text centered on the screen, or on center_x when given."""
     title_font = fonts.get(font_preset)
     title_surf = title_font.render(text, True, color)
     x_pos = (c.SCREEN_WIDTH // 2 if center_x is None else center_x) - title_surf.get_width() // 2
     if shadow:
-        surface.blit(title_font.render(text, True, (0, 0, 0)), (x_pos + 1, y_pos + 1))
+        surface.blit(title_font.render(text, True, c.COLOR_BLACK), (x_pos + 1, y_pos + 1))
     rect = title_surf.get_rect(topleft=(x_pos, y_pos))
     surface.blit(title_surf, rect)
     return rect

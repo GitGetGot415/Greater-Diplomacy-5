@@ -336,7 +336,7 @@ def _build_map_surface(map_screen, get_owner_and_color, inputs=None):
     return new_surf
 
 #: Color for a tile nobody owns, in every map mode that draws one.
-UNOWNED_COLOR = (255, 255, 255)
+UNOWNED_COLOR = c.COLOR_WHITE
 
 
 def _refresh_mode(map_screen, label, attr, mode, get_data):

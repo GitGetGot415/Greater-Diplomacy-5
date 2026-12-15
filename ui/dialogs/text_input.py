@@ -95,7 +95,7 @@ class _TextInputModal(_BaseTextInputModal):
                                    style_name="dialog", border_color=border_color)
         text_rect = self.input_rect.inflate(-8, -6)
         input_surf = self.msg_font.render(self.text or INPUT_HINT, True,
-                                          (255, 255, 255) if self.text else c.UI_TEXT_MUTED)
+                                          c.COLOR_WHITE if self.text else c.UI_TEXT_MUTED)
         # A value wider than the box slides left so the caret stays in view.
         shift = min(0, text_rect.width - CARET_WIDTH - 4 - input_surf.get_width()) if self.text else 0
         text_x = text_rect.x + 2 + shift
@@ -103,7 +103,7 @@ class _TextInputModal(_BaseTextInputModal):
         surface.blit(input_surf, input_surf.get_rect(midleft=(text_x, self.input_rect.centery)))
         if pygame.time.get_ticks() // CARET_BLINK_MS % 2 == 0:
             caret_x = text_x + (input_surf.get_width() if self.text else 0) + 1
-            pygame.draw.rect(surface, (255, 255, 255),
+            pygame.draw.rect(surface, c.COLOR_WHITE,
                              (caret_x, text_rect.y + 2, CARET_WIDTH, text_rect.height - 4))
         surface.set_clip(None)
 

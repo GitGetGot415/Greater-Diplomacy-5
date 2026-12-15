@@ -76,6 +76,7 @@ def _reply_text_issue(result):
 def _model_reply(result, mode, canned, nation, nation_data, accepted=None, recipient=None,
                  *, user_prompt=None, turn_id=None, states_verdict=True):
     """Keep the decision fields when rejected wording needs a fallback or repair."""
+    # Local import: avoids a circular import with map_logic.ai.ai_handler.
     from map_logic.ai import ai_handler
 
     reason = _reply_text_issue(result)
@@ -84,7 +85,7 @@ def _model_reply(result, mode, canned, nation, nation_data, accepted=None, recip
 
     provider_error = isinstance(result, dict) and result.get("error")
     reply = _reply(canned(), result if isinstance(result, dict) and not provider_error else None, accepted)
-    reply["llm_diagnostic"] = ("Model request was canceled." if result is None and ai_handler._aborted(turn_id)
+    reply["llm_diagnostic"] = ("Model request was cancelled." if result is None and ai_handler._aborted(turn_id)
                                else reason)
     if result is not None and user_prompt is not None and (not provider_error or result.get("invalid_json")):
         async def repair():
@@ -117,7 +118,7 @@ def llm_enabled_for(nation, world=None):
     if not nation:
         return None
 
-    nation_data = getattr(world, "nation_data", None) or {}
+    nation_data = world.nation_data if world is not None else {}
     tier = (nation_data.get(nation) or {}).get("llm_tier", ai_tuning.AI_TIER_AUTO)
     if tier == ai_tuning.AI_TIER_ALWAYS:
         return True
@@ -436,7 +437,7 @@ def _standing(nation_data, active_nations, nation, world=None, current_date=None
     else:
         lines.append("You are in no faction.")
     wars = [w for w in sorted(queries.get_enemies(nation, nation_data)) if w in active_nations]
-    days_per_turn = queries.get_days_per_turn(getattr(world, "scenario_settings", None))
+    days_per_turn = queries.get_days_per_turn(world.scenario_settings if world is not None else None)
     named = []
     for enemy in wars:
         origin = war_origin(nation_data, nation, enemy, current_date, days_per_turn)
@@ -627,6 +628,7 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
 
 
 async def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai_nation, sender_nation, action_type, custom_msg="", human_players=None, turn_id=None, world=None, scenario_settings=None, note="", current_date="Unknown"):
+    # Local import: avoids a circular import with map_logic.ai.ai_handler.
     from map_logic.ai import ai_handler
 
     if ai_handler._aborted(turn_id):
@@ -635,7 +637,7 @@ async def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai
         reply = canned_verdict_reply(nation_data, map_data, ai_nation, sender_nation,
                                      action_type, custom_msg, world=world,
                                      scenario_settings=scenario_settings)
-        reply["llm_diagnostic"] = "Model request was canceled."
+        reply["llm_diagnostic"] = "Model request was cancelled."
         return reply
 
     if human_players is None:
@@ -706,11 +708,12 @@ async def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai
                         turn_id=turn_id, states_verdict=action_type not in UNILATERAL_ACTIONS)
 
 async def process_custom_message(nation_data, active_nations, ai_nation, sender_nation, message_content, human_players=None, turn_id=None, current_date="Unknown", world=None):
+    # Local import: avoids a circular import with map_logic.ai.ai_handler.
     from map_logic.ai import ai_handler
 
     if ai_handler._aborted(turn_id):
         reply = _reply(ai_prompts.AI_FALLBACK_RESPONSES["GENERIC_MESSAGE"])
-        reply["llm_diagnostic"] = "Model request was canceled."
+        reply["llm_diagnostic"] = "Model request was cancelled."
         return reply
 
     if human_players is None:
@@ -744,6 +747,7 @@ async def generate_proactive_text(nation_data, active_nations, ai_nation, target
     caller's fallback"), because a proactive line has no verdict or follow-up
     action attached to it.
     """
+    # Local import: avoids a circular import with map_logic.ai.ai_handler.
     from map_logic.ai import ai_handler
 
     if ai_handler._aborted(turn_id): return None

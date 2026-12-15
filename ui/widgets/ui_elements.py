@@ -8,7 +8,7 @@ try:
     # Not available in pygame-ce's WASM build; clipboard calls elsewhere already
     # guard against pygame.scrap being missing with their own try/except.
     import pygame.scrap
-except Exception:
+except ImportError:
     pass
 import data.constants as c
 from data import queries
@@ -246,7 +246,7 @@ def _button_style(rect, color, hover_color, pressed_color, selected, disabled, p
         current_color = pressed_color or tuple(max(0, ch - _BUTTON_PRESSED_DARKEN) for ch in color[:3])
     elif hovered:
         current_color = hover_color or tuple(min(255, ch + _BUTTON_HIGHLIGHT) for ch in color[:3])
-    outline = border_color or ((255, 255, 255) if hovered else (20, 20, 20))
+    outline = border_color or (c.COLOR_WHITE if hovered else (20, 20, 20))
     if selected:
         outline = c.COLOR_GOLD_HIGHLIGHT
     elif disabled:
@@ -313,10 +313,10 @@ def draw_notification_badge(surface, rect, text, color=None):
     bx, by = rect.right - 10, rect.top + 10
     radius = max(12, 9 + 3 * (len(text) - 1))
     pygame.draw.circle(surface, color, (bx, by), radius)
-    pygame.draw.circle(surface, (255, 255, 255), (bx, by), radius, 1)
+    pygame.draw.circle(surface, c.COLOR_WHITE, (bx, by), radius, 1)
 
     font = fonts.get("tiny")
-    txt_surf = font.render(text, True, (255, 255, 255))
+    txt_surf = font.render(text, True, c.COLOR_WHITE)
     surface.blit(txt_surf, txt_surf.get_rect(center=(bx, by)))
 
 class Button:
@@ -447,7 +447,7 @@ class Button:
         if max_width:
             font, text = self.fit_label(text, max_width)
         if "\n" in text:
-            lines = [(line, font.render(line, True, (255, 255, 255)))
+            lines = [(line, font.render(line, True, c.COLOR_WHITE))
                      for line in text.splitlines()]
             block_rect = pygame.Rect(0, 0,
                                      max(line.get_width() for _text, line in lines),
@@ -458,14 +458,14 @@ class Button:
             for line_text, line in lines:
                 line_rect = (line.get_rect(left=block_rect.left, y=y) if self.text_align == "left"
                              else line.get_rect(centerx=block_rect.centerx, y=y))
-                shadow = font.render(line_text, True, (0, 0, 0))
+                shadow = font.render(line_text, True, c.COLOR_BLACK)
                 surface.blit(shadow, (line_rect.x + 1, line_rect.y + 1))
                 surface.blit(line, line_rect)
                 y += line.get_height()
             return block_rect
-        text_surf = font.render(text, True, (255, 255, 255))
+        text_surf = font.render(text, True, c.COLOR_WHITE)
         text_rect = text_surf.get_rect(**anchor)
-        surface.blit(font.render(text, True, (0, 0, 0)), (text_rect.x + 1, text_rect.y + 1))
+        surface.blit(font.render(text, True, c.COLOR_BLACK), (text_rect.x + 1, text_rect.y + 1))
         surface.blit(text_surf, text_rect)
         return text_rect
 
@@ -581,7 +581,7 @@ class Checkbox(Button):
         label_color = c.UI_TEXT_MUTED if self.disabled else c.UI_TEXT_BRIGHT
         label = self.font.render(self.text, True, label_color)
         label_rect = label.get_rect(midleft=content.midleft)
-        surface.blit(self.font.render(self.text, True, (0, 0, 0)), label_rect.move(1, 1))
+        surface.blit(self.font.render(self.text, True, c.COLOR_BLACK), label_rect.move(1, 1))
         surface.blit(label, label_rect)
 
         box = pygame.Rect(0, 0, self.BOX_SIZE, self.BOX_SIZE)
@@ -754,7 +754,7 @@ def draw_slider(surface, rect, handle_rect, *, dragging=False, allowed_ratio=1.0
     handle = _button_background(handle_rect.size, color, dragging, border,
                                 style["gradient_strength"])
     surface.blit(handle, handle_rect)
-    pygame.draw.rect(surface, (255, 255, 255) if hovered or dragging else _SLIDER_OUTLINE_COLOR,
+    pygame.draw.rect(surface, c.COLOR_WHITE if hovered or dragging else _SLIDER_OUTLINE_COLOR,
                      handle_rect, border)
 
 class Slider:
@@ -806,7 +806,7 @@ class Slider:
         
         display_text = self.get_display_string()
         txt = slider_font.render(display_text, True,
-                                 c.UI_TEXT_MUTED if self.disabled else (255, 255, 255))
+                                 c.UI_TEXT_MUTED if self.disabled else c.COLOR_WHITE)
             
         surface.blit(txt, (self.rect.x, self.rect.y - 25))
 
@@ -888,7 +888,7 @@ def draw_text_input_background(surface, rect, active=False, *, style_name=None,
 
 def draw_text_box(surface, rect, text, active=False, font=None, placeholder=None,
                   pad_x=10, show_caret=True, *, bg_color=None, border_color=None,
-                  gradient_strength=None, text_color=(255, 255, 255), wrap=False):
+                  gradient_strength=None, text_color=c.COLOR_WHITE, wrap=False):
     """Draw a text entry box with optional word wrapping.
 
     Nine screens carried their own copy of these four steps, between them using
@@ -1200,7 +1200,7 @@ class TextField:
             label_surf = label_font.render(self.label, True, c.UI_TEXT_BRIGHT)
             surface.blit(label_surf, label_surf.get_rect(midright=(self.rect.x - 10, self.rect.centery)))
 
-        text_color = c.UI_TEXT_MUTED if self.disabled else (255, 255, 255)
+        text_color = c.UI_TEXT_MUTED if self.disabled else c.COLOR_WHITE
         if self.wrap:
             self._draw_wrapped_text(surface, text_color)
         else:
@@ -1235,7 +1235,7 @@ def _clipboard_text():
         if not clip_bytes:
             raise RuntimeError("SDL clipboard is empty")
         return as_text(clip_bytes)
-    except Exception:
+    except (pygame.error, RuntimeError, AttributeError, NotImplementedError):
         # Clipboard support is optional on some SDL targets. On macOS, the
         # bundled app can have an SDL clipboard that is unavailable even when
         # the system clipboard is populated, so use Apple's built-in command
@@ -1251,7 +1251,7 @@ def _clipboard_text():
                 )
                 if result.returncode == 0:
                     return as_text(result.stdout)
-            except Exception:
+            except (OSError, subprocess.SubprocessError):
                 pass
 
         # Typing should continue to work normally when a platform does not

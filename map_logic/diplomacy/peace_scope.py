@@ -171,11 +171,6 @@ def binds_whole_bloc(role):
     return role in (BLOC_LEADER, MEMBER_SEPARATE_PEACE)
 
 
-def costs_membership(role):
-    """Whether signing this deal takes an individual member out of its faction."""
-    return role in (SEPARATE_PEACE, MEMBER_SEPARATE_PEACE)
-
-
 def departing_member(sender, target, nation_data):
     """Which signatory is settling on its own authority and owes its membership."""
     role = negotiation_role(sender, target, nation_data)
@@ -223,11 +218,6 @@ def has_current_terms(agreement, sender, target, nation_data):
     return (set(agreement["sides"][parties]) == set(mine)
             and set(deal_mod.opponents_of(agreement, sender)) == set(theirs)
             and agreement == with_separate_peace_cost(agreement, sender, target, nation_data))
-
-
-def is_member_separate_peace(role):
-    """Whether this settles one enemy faction member against a leader's bloc."""
-    return role == MEMBER_SEPARATE_PEACE
 
 
 def _leader_side_against(leader, opponent, nation_data):

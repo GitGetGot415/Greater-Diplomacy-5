@@ -920,7 +920,7 @@ def get_custom_army_symbol(rows, size, color=c.DEFAULT_ARMY_SYMBOL_COLOR):
         return None
     image = pygame.Surface((grid_size, grid_size), pygame.SRCALPHA)
     colors = {c.ARMY_CUSTOM_SYMBOL_RED: color,
-              c.ARMY_CUSTOM_SYMBOL_BLACK: (0, 0, 0)}
+              c.ARMY_CUSTOM_SYMBOL_BLACK: c.COLOR_BLACK}
     for y, row in enumerate(rows):
         for x, pixel in enumerate(row):
             pixel_color = colors.get(pixel)

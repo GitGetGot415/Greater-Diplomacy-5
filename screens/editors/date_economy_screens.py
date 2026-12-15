@@ -237,17 +237,17 @@ class Editor_Date_Screen(EditorFormScreen):
             y = int(self.fields["year"].text)
             b_dpt = int(self.fields["days_per_turn"].text)
         except ValueError:
-            dialogs.show_error("Error", "Please enter valid integers.")
+            dialogs.show_error("Set Start Date", "Please enter valid integers.")
             return
 
         if not (1 <= d <= 30):
-            dialogs.show_error("Error", "Day must be between 1 and 30.")
+            dialogs.show_error("Set Start Date", "Day must be between 1 and 30.")
             return
         if not (0 <= m <= 11):
-            dialogs.show_error("Error", "Month must be between 1 and 12.")
+            dialogs.show_error("Set Start Date", "Month must be between 1 and 12.")
             return
         if b_dpt <= 0:
-            dialogs.show_error("Error", "Days per turn must be positive.")
+            dialogs.show_error("Set Start Date", "Days per turn must be positive.")
             return
 
         tm = self.map_screen.world.time_manager
@@ -338,7 +338,7 @@ class Starting_Economy_List_Screen(NationListOverlayScreen):
                 if cid in self.map_screen.world.nation_data:
                     for res in c.ECON_RESOURCE_KEYS:
                         self.map_screen.world.nation_data[cid][res] = 0
-            self.map_screen.show_feedback("Reset starting economy for all nations!")
+            self.map_screen.show_feedback("Starting economy reset for all nations.")
             self.done = True
 
-        dialogs.ask_yes_no("Confirm Reset", "Are you sure you want to reset every starting economy to 0?", on_confirm)
+        dialogs.ask_yes_no("Reset Starting Economy", "Are you sure you want to reset every starting economy to 0?", on_confirm)

@@ -11,7 +11,6 @@ does, using the picker every other converted tool already uses.
 """
 import re
 import pygame
-from ui.navigation.screen import Screen
 import data.constants as c
 from ui.background_styles import EDITOR_PANEL_STYLES
 from data import queries
@@ -270,7 +269,7 @@ class _VariablesScreen(_ModalScreen):
         if not name:
             return
         if any(v["name"] == name for v in self.variables):
-            dialogs.show_error("Error", "Variable name must be unique.")
+            dialogs.show_error("Variables Editor", "Variable name must be unique.")
             return
         self.variables.append({"name": name, "type": self.var_type, "value": self.value_field.text})
         self.refresh_ui()
@@ -288,7 +287,7 @@ class _VariablesScreen(_ModalScreen):
         if old["name"] != new_name:
             for i, v in enumerate(self.variables):
                 if v["name"] == new_name and i != idx:
-                    dialogs.show_error("Error", "Variable name must be unique.")
+                    dialogs.show_error("Variables Editor", "Variable name must be unique.")
                     return
 
         usage = self._usage(old["name"])
@@ -342,14 +341,14 @@ class _VariablesScreen(_ModalScreen):
             msg = (f"Changing to string will force all non-equals conditionals to '==' and "
                    f"non-set actions to 'Set'.\nCountries using: {', '.join(self._nations_used(usage))}\n"
                    f"Events affected: {len(usage)}\nProceed?")
-            dialogs.ask_yes_no("Warning", msg, _coerce_to_string)
+            dialogs.ask_yes_no("Variables Editor", msg, _coerce_to_string)
             return
 
         if old["type"] == "string" and new_type in ("int", "double") and usage:
             msg = (f"Changing to int/double will reset non-numerical condition/action values to '0'.\n"
                    f"Countries using: {', '.join(self._nations_used(usage))}\n"
                    f"Events affected: {len(usage)}\nProceed?")
-            dialogs.ask_yes_no("Warning", msg, _coerce_to_numeric)
+            dialogs.ask_yes_no("Variables Editor", msg, _coerce_to_numeric)
             return
 
         _finish_rename_and_save()
@@ -378,7 +377,7 @@ class _VariablesScreen(_ModalScreen):
                         self.map_ref.world.nation_data[nat]["scripted_events"].remove(ev)
                 _finish()
 
-            dialogs.ask_yes_no("Warning", msg, on_confirm)
+            dialogs.ask_yes_no("Variables Editor", msg, on_confirm)
             return
 
         _finish()
@@ -445,7 +444,7 @@ class _VariablesScreen(_ModalScreen):
         self.label(surface, "Starting Value:", (self.form_x, p.y + 216))
 
         if not self.variables:
-            self.label(surface, "No variables yet.", (self.list_x + 4, self.list_top + 6), (150, 150, 150))
+            self.label(surface, "No variables yet.", (self.list_x + 4, self.list_top + 6), c.UI_TEXT_MUTED)
 
         self.draw_list_scrollbar(surface, self.list_x + self.LIST_W - 18, self.list_top,
                                  self.list_view_h, scroll=self.pane("vars"))
@@ -509,13 +508,13 @@ class _GlobalRulesScreen(_ModalScreen):
 
     def add_rule(self):
         if not self.country or not self.target:
-            dialogs.show_error("Error", "Choose both countries.")
+            dialogs.show_error("Global Rules", "Choose both countries.")
             return
         if self.country == self.target:
-            dialogs.show_error("Error", "A rule needs two different countries.")
+            dialogs.show_error("Global Rules", "A rule needs two different countries.")
             return
         if global_rules.find_rule(self.rules, self.rule_type, self.country, self.target):
-            dialogs.show_error("Error", "That rule already exists.")
+            dialogs.show_error("Global Rules", "That rule already exists.")
             return
         self.rules.append({"country": self.country, "rule": self.rule_type, "target": self.target,
                            "strength": self.strength, "bypass_scripted_events": self.bypass_scripted_events})
@@ -808,8 +807,8 @@ class _EventEditScreen(_ModalScreen):
                     img = pygame.image.load(path).convert_alpha()
                     size = c.PORTRAIT_SIZE if ACTIONS[row.type].field == "portrait" else c.FLAG_SIZE
                     row.field.text = queries.encode_surf_to_b64(pygame.transform.scale(img, size))
-                except Exception as e:
-                    dialogs.show_error("Error", f"Could not load image: {e}")
+                except (pygame.error, OSError) as e:
+                    dialogs.show_error("Scripted Events", f"Could not load image: {e}")
             self.refresh_ui()
 
         pickers.open_file_browser(self.map_screen, "Select Image", c.ASSETS_DIR,
@@ -1080,7 +1079,7 @@ class _EventEditScreen(_ModalScreen):
 
         if not self.acts:
             self.label(surface, "No actions yet -- add one below.",
-                       (self.list_x + 4, self.act_top + 8), (150, 150, 150))
+                       (self.list_x + 4, self.act_top + 8), c.UI_TEXT_MUTED)
 
         self.draw_list_scrollbar(surface, p.right - 26, self.cond_top, self.LIST_VIEW_H,
                                  scroll=self.pane("conds"))
@@ -1099,7 +1098,7 @@ class _EventEditScreen(_ModalScreen):
             except (ValueError, AttributeError):
                 color = (128, 128, 128)
             pygame.draw.rect(surface, color if len(color) == 3 else (128, 128, 128), rect)
-            pygame.draw.rect(surface, (255, 255, 255), rect, 1)
+            pygame.draw.rect(surface, c.COLOR_WHITE, rect, 1)
             return
 
         size = c.PORTRAIT_SIZE if kind == "portrait" else c.FLAG_SIZE
@@ -1110,9 +1109,9 @@ class _EventEditScreen(_ModalScreen):
             thumb = pygame.transform.smoothscale(surf, (max(1, int(surf.get_width() * scale)),
                                                         max(1, int(surf.get_height() * scale))))
             surface.blit(thumb, thumb.get_rect(center=rect.center))
-        except Exception:
+        except pygame.error:
             pygame.draw.rect(surface, (128, 128, 128), rect)
-        pygame.draw.rect(surface, (255, 255, 255), rect, 1)
+        pygame.draw.rect(surface, c.COLOR_WHITE, rect, 1)
 
 
 # ==========================================
@@ -1219,7 +1218,7 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
 
     def open_event(self, event_idx=None):
         if not self.target:
-            dialogs.show_warning("Warning", "Select a nation first.")
+            dialogs.show_warning("Scripted Events Editor", "Select a nation first.")
             return
         _run(_EventEditScreen(self.map_screen, self.map_ref, self.target, event_idx))
         self.refresh_ui()
@@ -1329,7 +1328,7 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
 
         if self.target and not self._events():
             self.label(surface, "No events for this nation yet.",
-                       (self.events_x + 4, self.events_top + 8), (150, 150, 150))
+                       (self.events_x + 4, self.events_top + 8), c.UI_TEXT_MUTED)
 
         self.draw_list_scrollbar(surface, self.nat_x + self.NAT_W - 18, self.nations_top,
                                  self.nations_view_h, scroll=self.pane("nations"))
@@ -1340,7 +1339,7 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
 def open_scripted_events_editor(map_screen):
     active_countries = queries.get_living_nations(map_screen.world.map_data)
     if not active_countries:
-        map_screen.show_feedback("No active countries on map!")
+        map_screen.show_feedback("No active countries on the map.")
         return
 
     _run(Scripted_Events_Editor_Screen(map_screen))

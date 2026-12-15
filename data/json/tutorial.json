@@ -31,7 +31,7 @@
                                 {"icon": "clock", "heading": "Date", "text": "The date is shown in the bottom bar. Each turn moves it forward."},
                                 {"icon": "political", "heading": "Country name", "text": "The top bar names your country, or the owner of the tile you selected."},
                                 {"icon": "settings", "heading": "Left bar", "text": "Opens your country's screens: Identity, Economy, R&D, Mail, Save, Settings, Music, Faction, Claims, Puppets, Automation, Politics, and Focus Trees. Focus Trees is available when enabled and your country has a tree."},
-                                {"icon": "mail", "heading": "Unit events", "text": "The yellow mail button beside the resource bar lists what happened to your units last turn."}
+                                {"icon": "mail", "heading": "Unit Events", "text": "The yellow mail button beside the resource bar lists what happened to your units last turn."}
                             ]
                         }
                     ]
@@ -429,8 +429,8 @@
                             "type": "steps",
                             "items": [
                                 {"heading": "Breakdown", "text": "Each resource is split into its sources and costs, so you can see what each one adds."},
-                                {"heading": "Conscription", "text": "The Conscription (Keep Manpower %) slider sets how much manpower you keep. The rest becomes materials."},
-                                {"heading": "Fuel conversion", "text": "The Convert % Mats to Fuel slider turns part of your materials into fuel. It needs Fuel Refining research."},
+                                {"heading": "Conscription", "text": "The Conscription (Manpower Kept %) slider sets how much manpower you keep. The rest becomes materials."},
+                                {"heading": "Fuel conversion", "text": "The Fuel Conversion (Materials %) slider turns part of your materials into fuel. It needs Fuel Refining research."},
                                 {"heading": "Expenses", "text": "Expenses lists the upkeep of your units."}
                             ]
                         }

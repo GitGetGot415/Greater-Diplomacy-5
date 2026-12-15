@@ -135,12 +135,6 @@ class TheFixturesFromTheRequestTests(unittest.TestCase):
             self.assertEqual(lane.slots, max(c.MIN_LANE_SLOTS_PER_SIDE,
                                              c.COMBAT_WIDTH // 6))
 
-    def test_coalitions_collapse_to_one_per_nation_when_nobody_is_allied(self):
-        screen, _prov, _troops = free_for_all_tile()
-
-        self.assertEqual(combat_rules.coalitions(["A", "B", "C"], screen.world.nation_data),
-                         [["A"], ["B"], ["C"]])
-
 
 class WidthTests(unittest.TestCase):
     def test_forecast_uses_the_scenarios_defense_floor(self):

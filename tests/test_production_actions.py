@@ -4,7 +4,6 @@ import copy
 import unittest
 from unittest.mock import patch
 
-import data.constants as c
 from data.state_access import BackendState
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError
 from map_logic.actions import production_actions as actions

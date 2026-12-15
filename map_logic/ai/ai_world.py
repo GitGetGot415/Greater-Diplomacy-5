@@ -3,7 +3,7 @@
 The strategy AI asks the same few questions over and over: how strong are these
 two nations along the border they share, who borders whom, who is holding land
 we have a claim on. Every one of those was a full sweep of map_data, and
-`ai_thinks_it_can_win` alone is three of them plus one per friendly and one per
+`ai_thinks_it_can_win` alone was three of them plus one per friendly and one per
 enemy nation. On a large map `_run_basic_proactive_ai` was paying for those
 thousands of times a turn, which is why the AI could not afford to think any
 harder than it did.
@@ -23,8 +23,8 @@ Validity: one turn, and only for the AI phases. Those queue actions into
 pending_diplomacy rather than moving units or transferring provinces, so
 nothing cached here can go stale underneath them. process_scripted_events,
 which *can* hand territory around, runs after every AI phase. The one thing
-that does change mid-pass is relation modifiers, so call invalidate_relations()
-after writing any.
+that does change mid-pass is relation modifiers. Relation scores are memoised
+for the pass, so a modifier written during it counts from the next AIWorld.
 
 No requests -- stdlib, `data`, and the pure-Python deal valuation -- so it
 imports under Pyodide alongside the rest of the heuristic AI.
@@ -336,7 +336,7 @@ class AIWorld:
         return strength
 
     def power_ratio(self, ai_nation, target_nation):
-        """The two quantities ai_thinks_it_can_win thresholds, as numbers.
+        """The two quantities the war strength thresholds compare, as numbers.
 
         Returns (border_ratio, global_ratio). The booleans that gate war today
         are just these two against AI_WAR_STRENGTH_THRESHOLD and
@@ -514,12 +514,8 @@ class AIWorld:
         self._relation[key] = score
         return score
 
-    def invalidate_relations(self):
-        """Drops memoised relation scores after a pass writes temp_modifiers."""
-        self._relation.clear()
-
     def core_claim_targets(self, nation):
-        """queries.get_nations_holding_our_cores_or_claims."""
+        """Foreign playable nations that own land where `nation` has a core or a claim."""
         cached = self._core_claim_targets.get(nation)
         if cached is None:
             cached = {holder for (holder, claimant), count in self.claim_pressure.items()

@@ -216,7 +216,7 @@ class EditorScreenSmokeTests(unittest.TestCase):
             clean = metadata.Editor_Metadata_Screen(self.map)
             clean.exit_screen()
             self.assertTrue(clean.done)
-            self.assertTrue(modal_stack.is_empty())
+            self.assertTrue(modal_stack.active() is None)
 
             dirty = metadata.Editor_Metadata_Screen(self.map)
             self.assertFalse(dirty.has_unsaved_changes())
@@ -263,7 +263,6 @@ class EditorScreenSmokeTests(unittest.TestCase):
             self.exercise(screen)
 
     def test_standalone_menu_is_one_column_of_equal_buttons(self):
-        import data.constants as c
         from screens.menus.menu import Menu
         menu = Menu("Fixture", {})
         column = [button for button in menu.elements if button is not getattr(menu, "exit_btn", None)]

@@ -19,7 +19,6 @@ from data import queries
 from ui.dialogs import pickers
 from map_logic import politics
 from map_logic.actions import production_actions
-from map_logic.diplomacy import restrictions
 from ui.bars import resource_hud, view_mode_buttons
 from screens.game import map_input
 from ui.dialogs.checkbox_list_screen import CheckboxItem, SectionHeader
@@ -196,7 +195,7 @@ class Production_Screen(Screen):
                     if self.btn_back and self.btn_back.rect.collidepoint(event.pos):
                         self.exit_screen() # Allow back button explicitly
                     else:
-                        self.map_screen.show_feedback("Tactical Mode: Cannot interact with national production.")
+                        self.map_screen.show_feedback("In tactical mode you cannot change national production.")
             return
 
         super().handle_events(events)
@@ -677,7 +676,7 @@ class Production_Screen(Screen):
         except ValueError:
             return
         self._mark_draft_changed()
-        self.map_screen.show_feedback("Cancelled & Refunded")
+        self.map_screen.show_feedback("Order cancelled and refunded.")
         self.refresh_ui()
 
     def additional_events(self, event):
@@ -788,7 +787,7 @@ class Production_Screen(Screen):
         # Determine the name to display at the top of the production queue!
         owner_nation = self.target_province.get("owner", "Unclaimed")
         owner_name = self.map_screen.world.nation_data.get(owner_nation, {}).get("name", owner_nation).upper()
-        surface.blit(title_font.render(f"{owner_name} PRODUCTION", True, (255, 255, 255)), HEADER_TITLE_POS)
+        surface.blit(title_font.render(f"{owner_name} PRODUCTION", True, c.COLOR_WHITE), HEADER_TITLE_POS)
 
         resource_hud.draw_resource_bar(surface, self.map_screen, target_nation=owner_nation,
                                        start_x=view_mode_buttons.RESOURCE_BAR_OFFSET_X)

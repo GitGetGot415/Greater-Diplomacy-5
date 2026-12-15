@@ -57,6 +57,7 @@ def get_combat_location_category(province, perspective_nation, nation_data,
             or perspective_nation in ("Spectator", "Editor")):
         return COMBAT_LOCATION_GENERIC
 
+    # Local import: avoids a circular import with map_logic.system32.combat_rules.
     from map_logic.system32 import combat_rules
 
     battle = combat_rules.build_battle(

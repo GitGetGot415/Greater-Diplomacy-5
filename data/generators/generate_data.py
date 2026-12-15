@@ -160,7 +160,7 @@ def main():
             # Cache invalidation is optional; offline generation does not require the game runtime.
             from data import queries
             queries.clear_json_caches()
-        except Exception:
+        except ImportError:
             pass
 
     if args.check and not changed_any:

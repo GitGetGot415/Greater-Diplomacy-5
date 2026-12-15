@@ -22,7 +22,7 @@ enough.
 Stdlib, `data` and war_score only.
 """
 
-from data.state_access import world_for, session_for
+from data.state_access import world_for
 import random
 
 import data.constants as c

@@ -66,7 +66,6 @@ from ui.widgets.flag_icons import flag_surface
 
 from data.map.load_map import load_backend_state
 from screens.setup.scenario_settings import Scenario_Settings
-from screens.game.map import Map
 
 
 def _delete_relay_quietly(token, droplet_id, firewall_id=None):
@@ -313,7 +312,7 @@ class Realtime_Host_Setup(_RealtimeScreen):
 
     def open_lobby(self):
         if IS_WEB:
-            dialogs.show_error("Desktop Only", "Real-time hosting is available in desktop builds only.")
+            dialogs.show_error("Desktop Only", "Real-time multiplayer is available in desktop builds only.")
             return
         server = advertiser = mapping = None
         try:

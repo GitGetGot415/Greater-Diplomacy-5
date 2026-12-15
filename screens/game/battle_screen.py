@@ -50,6 +50,7 @@ from ui.widgets.ui_elements import (
 from ui.widgets.text_utils import wrap_text
 
 from ui.rendering import overlay_renderer, symbol_loader
+from data.number_utils import count_label
 
 
 #: Lane list and the selected lane's two combined side rosters.
@@ -288,48 +289,6 @@ class Battle_Screen(ModalScreen):
 
     def can_edit_realtime(self):
         return queries.require_realtime_turn_open(self.map_screen, "battle orders")
-
-    def send_to_lane(self, unit, lane):
-        """Pins a unit to the duel against whoever is on the other side."""
-        if not self.can_command(unit) or not self.can_edit_realtime():
-            return
-        nation = queries.get_unit_combat_owner(unit)
-        far = lane.b if nation in lane.a.nations else lane.a
-        # A pin names an enemy nation; build_battle resolves it back to whichever
-        # lane has that nation on the other side.
-        target = next((enemy for enemy in far.nations
-                       if queries.are_at_war(nation, enemy, self.map_screen.world.nation_data)), None)
-        if target is None:
-            return
-        unit_actions.apply_battle_orders(
-            self.map_screen, self.player, self.province, [(unit, target, False)])
-        self.map_screen.invalidate_map_presentation_cache()
-        self.refresh_ui()
-
-    def toggle_stance(self, unit):
-        """Moves a unit to the back of its nation's queue for the front rank.
-
-        Not out of the fight: combat_rules._availability reorders on this flag
-        rather than filtering on it, so a held unit is seated once every unheld
-        one has a slot. A held unit can therefore still appear in the front
-        column, with its reserve preference shown as HELD.
-        """
-        if not self.can_command(unit) or not self.can_edit_realtime():
-            return
-        unit_actions.apply_battle_orders(
-            self.map_screen, self.player, self.province,
-            [(unit, None, unit.get("combat_stance") != "RESERVE")])
-        self.map_screen.invalidate_map_presentation_cache()
-        self.refresh_ui()
-
-    def clear_orders(self):
-        if not self.can_edit_realtime():
-            return
-        unit_actions.apply_battle_orders(
-            self.map_screen, self.player, self.province,
-            [(unit, None, False) for unit in self.my_units()])
-        self.map_screen.invalidate_map_presentation_cache()
-        self.refresh_ui()
 
     def open_editor(self):
         """Opens the battle editor; a player with no units here opens it read-only."""
@@ -775,7 +734,7 @@ class Battle_Screen(ModalScreen):
 
         lane, near, far = self.current()
         summary = (f"Combat width {self.battle.width} of {self.combat_width}   |   "
-                   f"{len(self.battle.lanes)} lane(s)   |   {lane.slots} slots per side")
+                   f"{count_label(len(self.battle.lanes), 'lane')}   |   {lane.slots} slots per side")
         if not (self.is_mine(near) or self.is_mine(far)):
             summary += "   |   OBSERVING - you have no units in this duel"
         self.label(surface, summary, (p.x + self.PAD, p.y + 30))

@@ -16,7 +16,6 @@ This developer tool is not required or shipped by any platform build.
 
 import argparse
 import copy
-import json
 from pathlib import Path
 import sys
 

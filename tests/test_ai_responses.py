@@ -19,6 +19,23 @@ import unittest
 from map_logic.ai import ai_prompts
 
 
+def lines_for(key):
+    """Every line ai_responses.json holds for `key`, conditions ignored."""
+    entry = ai_prompts.all_responses().get(key)
+    if isinstance(entry, str):
+        return [entry]
+    out = []
+    for group in entry if isinstance(entry, list) else []:
+        if isinstance(group, str):
+            out.append(group)
+        elif isinstance(group, dict):
+            lines = group.get("lines")
+            lines = [lines] if isinstance(lines, str) else lines
+            if isinstance(lines, list):
+                out.extend(line for line in lines if isinstance(line, str))
+    return out
+
+
 def nation(**over):
     base = {"at_war_with": [], "faction": "", "master": "",
             "puppets": [], "temp_modifiers": {}, "relations": {}}
@@ -42,7 +59,7 @@ class TableShapeTests(unittest.TestCase):
         from map_logic.ai import ai_diplomacy
         for action, spec in ai_diplomacy.PROACTIVE_PROPOSALS.items():
             with self.subTest(action=action):
-                self.assertTrue(ai_prompts.lines_for(spec.fallback_key))
+                self.assertTrue(lines_for(spec.fallback_key))
 
     def test_the_readme_is_not_offered_as_a_response(self):
         self.assertNotIn("_README", ai_prompts.AI_FALLBACK_RESPONSES)
@@ -51,11 +68,11 @@ class TableShapeTests(unittest.TestCase):
         """The complaint was that the hardcoded lines all felt the same."""
         for key in ("AI_OFF_ACCEPT", "AI_OFF_REJECT", "PROACTIVE_TRADE", "BETRAYAL"):
             with self.subTest(key=key):
-                self.assertGreater(len(ai_prompts.lines_for(key)), 1)
+                self.assertGreater(len(lines_for(key)), 1)
 
     def test_every_line_is_a_string(self):
         for key in ai_prompts.AI_FALLBACK_RESPONSES:
-            for line in ai_prompts.lines_for(key):
+            for line in lines_for(key):
                 self.assertIsInstance(line, str, key)
 
 

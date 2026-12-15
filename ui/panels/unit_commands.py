@@ -32,6 +32,8 @@ from ui import sound_effects
 from ui.dialogs.list_select_screen import ListSelectScreen
 from ui.rendering import map_utils
 from ui.navigation import screen_runner
+from data.number_utils import count_label
+from data.io import country_io
 
 UNIT_NAME_MAX_LENGTH = 50
 
@@ -203,15 +205,11 @@ class UnitCommandControls:
         """
         self.target_province = province
         self.map_screen = map_ref
-        self.return_to_province_menu = getattr(
-            map_ref, "_orders_return_to_province_menu", True)
-        if hasattr(map_ref, "_orders_return_to_province_menu"):
-            delattr(map_ref, "_orders_return_to_province_menu")
-        open_battle_on_entry = bool(
-            getattr(map_ref, "_orders_entered_from_combat_bubble", False))
+        self.return_to_province_menu = map_ref._orders_return_to_province_menu
+        map_ref._orders_return_to_province_menu = True
+        open_battle_on_entry = bool(map_ref._orders_entered_from_combat_bubble)
         self.entered_from_combat_bubble = open_battle_on_entry
-        if hasattr(map_ref, "_orders_entered_from_combat_bubble"):
-            delattr(map_ref, "_orders_entered_from_combat_bubble")
+        map_ref._orders_entered_from_combat_bubble = False
         self.battle_screen = None
         self.scroll.value = 0
         self.cancel_bombard_targeting(refresh=False)
@@ -328,7 +326,7 @@ class UnitCommandControls:
             self.map_screen.show_feedback(f"No selected units can {label.lower()} now.")
             return
         self._mark_draft_changed()
-        self.map_screen.show_feedback(f"{label} ordered for {count} selected unit{'s' if count != 1 else ''}.")
+        self.map_screen.show_feedback(f"{label} ordered for {count_label(count, 'selected unit')}.")
         self.refresh_ui()
 
     def _open_loaded_transport_menu(self, plane, province):
@@ -371,7 +369,7 @@ class UnitCommandControls:
             self.map_screen.show_feedback(
                 "This unit is recovering from an air drop and cannot be controlled."
                 if queries.unit_is_air_drop_recovering(unit) else
-                "Tactical Mode: You can only command your specific unit!")
+                "In tactical mode you can command only your own unit.")
             return True
         return False
 
@@ -485,17 +483,17 @@ class UnitCommandControls:
         if not owned:
             add(ACTION_COL_DISBAND, "grey", "Owner control only", lambda: None, "Disbanding", enabled=False)
         elif order_type == "DISBAND":
-            btn_disband = add(ACTION_COL_DISBAND, "red", "Cancel disband order",
-                              lambda idx=index, p=province: self.cancel_unit_order(idx, p), "Disbanding", sound_kind=None)
+            add(ACTION_COL_DISBAND, "red", "Cancel disband order",
+                lambda idx=index, p=province: self.cancel_unit_order(idx, p), "Disbanding", sound_kind=None)
         elif is_tactical and unit is self.map_screen.session.player_unit:
-            btn_disband = add(ACTION_COL_DISBAND, "grey", "Disband: unavailable in tactical mode",
-                              lambda: None, "Disbanding", enabled=False)
+            add(ACTION_COL_DISBAND, "grey", "Disband: unavailable in tactical mode",
+                lambda: None, "Disbanding", enabled=False)
         elif unit.get("air_cargo"):
-            btn_disband = add(ACTION_COL_DISBAND, "grey", "Disband: release cargo first",
-                              lambda: None, "Disbanding", enabled=False)
+            add(ACTION_COL_DISBAND, "grey", "Disband: release cargo first",
+                lambda: None, "Disbanding", enabled=False)
         else:
-            btn_disband = add(ACTION_COL_DISBAND, "red", "Disband unit",
-                              lambda idx=index, p=province: self.disband_unit(idx, p), "Disbanding")
+            add(ACTION_COL_DISBAND, "red", "Disband unit",
+                lambda idx=index, p=province: self.disband_unit(idx, p), "Disbanding")
 
         add_maintenance("REPAIR", ACTION_COL_REPAIR, "Repairing", "orange", "green", "repair order",
                         lambda _: ("Repair unit", lambda: self.repair_unit(index, province)))
@@ -526,22 +524,22 @@ class UnitCommandControls:
                 lambda idx=index, p=province, key=row_key: self.open_air_mission_select(idx, p, key),
                 c.AIR_MISSION_ICONS[mission])
         elif order_type == "BOMBARD":
-            btn_bombard = add(ACTION_COL_BOMBARD, "red", "Cancel bombardment",
-                              lambda idx=index, p=province: self.cancel_unit_order(idx, p),
-                              "Bombardment Arrows", sound_kind=None)
+            add(ACTION_COL_BOMBARD, "red", "Cancel bombardment",
+                lambda idx=index, p=province: self.cancel_unit_order(idx, p),
+                "Bombardment Arrows", sound_kind=None)
         elif not queries.can_bombard(unit_name, context=self.map_screen):
-            btn_bombard = add(ACTION_COL_BOMBARD, "grey", "Bombard: unit has no bombardment",
-                              lambda: None, "Bombardment Arrows", enabled=False)
+            add(ACTION_COL_BOMBARD, "grey", "Bombard: unit has no bombardment",
+                lambda: None, "Bombardment Arrows", enabled=False)
         elif queries.is_water_province(province) and not is_naval:
-            btn_bombard = add(ACTION_COL_BOMBARD, "grey", "Bombard: land guns cannot fire at sea",
-                              lambda: None, "Bombardment Arrows", enabled=False)
+            add(ACTION_COL_BOMBARD, "grey", "Bombard: land guns cannot fire at sea",
+                lambda: None, "Bombardment Arrows", enabled=False)
         elif self.bombarding_unit_index == row_key:
-            btn_bombard = add(ACTION_COL_BOMBARD, "orange", "Choose target (click to cancel)",
-                              self.cancel_bombard_targeting, "Bombardment Arrows")
+            add(ACTION_COL_BOMBARD, "orange", "Choose target (click to cancel)",
+                self.cancel_bombard_targeting, "Bombardment Arrows")
         else:
-            btn_bombard = add(ACTION_COL_BOMBARD, "yellow", "Choose bombardment target",
-                              lambda idx=index, p=province, key=row_key: self.start_bombard_targeting(idx, p, key),
-                              "Bombardment Arrows", sound_kind="bombardment_selected")
+            add(ACTION_COL_BOMBARD, "yellow", "Choose bombardment target",
+                lambda idx=index, p=province, key=row_key: self.start_bombard_targeting(idx, p, key),
+                "Bombardment Arrows", sound_kind="bombardment_selected")
 
         # Rename gets the name field and one Save glyph to itself. This is the
         # compact counterpart of the old row hiding its other five buttons.
@@ -687,7 +685,7 @@ class UnitCommandControls:
         self.bombarding_unit_index = index if row_key is None else row_key
         self.bombarding_unit_province = province
         self.bombarding_unit_actual_index = index
-        self.map_screen.show_feedback("Select a tile within range to bombard.")
+        self.map_screen.show_feedback("Select a province within range to bombard.")
         self.refresh_ui()
 
     def cancel_bombard_targeting(self, refresh=True):
@@ -721,7 +719,7 @@ class UnitCommandControls:
         # water by design.
         if (queries.is_water_province(province)
                 and not (unit.get("naval_unit") or queries.is_naval_unit(u_type, context=self.map_screen))):
-            self.map_screen.show_feedback("This unit cannot bombard from the water!")
+            self.map_screen.show_feedback("This unit cannot bombard from the water.")
             self.cancel_bombard_targeting(refresh=False)
             self.refresh_ui()
             return
@@ -730,14 +728,14 @@ class UnitCommandControls:
         in_range = queries.get_bombardment_targets(province, self.map_screen.world.id_to_province, bomb_range)
 
         if dest["id"] not in in_range:
-            self.map_screen.show_feedback("Target out of bombardment range!")
+            self.map_screen.show_feedback("Target out of bombardment range.")
             return
 
         # A gun that is firing stays put, so any queued movement is dropped
         unit_actions.apply_action(self.map_screen, self.map_screen.session.player_country, province, unit, {"type": "BOMBARD", "target_id": dest["id"]})
         self._mark_draft_changed()
         self.cancel_bombard_targeting(refresh=False)
-        self.map_screen.show_feedback(f"Bombarding Province {dest['id']} (cannot move this turn)")
+        self.map_screen.show_feedback(f"Bombarding province {dest['id']}. The unit cannot move this turn.")
         self.refresh_ui()
 
     def disband_unit(self, index, province=None):
@@ -752,7 +750,7 @@ class UnitCommandControls:
                 return
             unit_actions.apply_action(self.map_screen, self.map_screen.session.player_country, province, unit, {"type": "DISBAND", "turns_left": 1})
             self._mark_draft_changed()
-            self.map_screen.show_feedback(f"Disbanding {queries.get_unit_display_name(unit.get('type'), self.unit_library)} (1 turn)")
+            self.map_screen.show_feedback(f"Disbanding {queries.get_unit_display_name(unit.get('type'), self.unit_library)} ({count_label(1, 'turn')}).")
             self.refresh_ui()
 
     def convert_unit(self, index, province=None):
@@ -934,7 +932,7 @@ class UnitCommandControls:
                 if had_order:
                     self._play_order_sound("cancel_orders", [result])
                 self._mark_draft_changed()
-                self.map_screen.show_feedback("Order Cancelled")
+                self.map_screen.show_feedback("Order cancelled.")
                 self.refresh_ui()
 
     @property
@@ -1354,7 +1352,7 @@ class UnitCommandControls:
                                       CANCEL_BOX_SIZE, CANCEL_BOX_SIZE)
             pygame.draw.rect(surface, (145, 25, 25), cancel_rect)
             pygame.draw.rect(surface, (230, 120, 120), cancel_rect, 1)
-            x_label = tiny_font.render("X", True, (255, 255, 255))
+            x_label = tiny_font.render("X", True, c.COLOR_WHITE)
             surface.blit(x_label, x_label.get_rect(center=cancel_rect.center))
             self.cancel_rects.append((cancel_rect, unit_index, province))
 
@@ -1524,7 +1522,7 @@ class UnitCommandControls:
     def _cache_row_icon(self, row_key, unit):
         """Build one roster row's unit icon in its combat owner's color."""
         combat_owner = queries.get_unit_combat_owner(unit)
-        row_owner_color = self.map_screen.nation_colors.get(combat_owner, (200, 200, 200))
+        row_owner_color = self.map_screen.nation_colors.get(combat_owner, country_io.DEFAULT_NATION_COLOR)
         icon = symbol_loader.get_symbol(
             unit.get("type", ""), zoom=UNIT_ICON_ZOOM, color=row_owner_color, country=combat_owner)
         self.unit_row_icons[row_key] = self.fit_icon(

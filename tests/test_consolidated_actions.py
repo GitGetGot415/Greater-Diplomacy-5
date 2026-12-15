@@ -9,7 +9,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import Mock, call, patch
 
-from data import migrations, queries
+from data import queries
 from data.game_state import WorldState
 from data.state_access import BackendState
 from data.multiplayer.tournament import files as tournament_files
@@ -21,7 +21,7 @@ from map_logic.diplomacy import faction_actions, faction_leadership, faction_rec
 from map_logic.diplomacy.action_definitions import availability
 from map_logic.system32 import turn_processor
 from tests.research_fixtures import fixture_metadata
-from tests.stub_map_screen import synchronous_progress
+from tests.stub_map_screen import apply_drafts, synchronous_progress
 from tests.tournament_fixtures import fast_tournament_crypto
 
 
@@ -104,14 +104,13 @@ class RuntimeOwnerTests(unittest.TestCase):
             self.assertEqual(buildable_units(research, queries.get_unit_library(first)), ["Fixture"])
             self.assertEqual(buildable_units(research, queries.get_unit_library(second)), [])
     def test_planning_frames_reuse_forecasts_until_state_changes(self):
-        from screens.game.map_buttons import cached_bilateral_response_forecast, cached_bilateral_response_indicator
+        from screens.game.map_buttons import cached_bilateral_response_forecast
         context = game()
         context._presentation_cache_revision = 0
         result = ("YES", "Fixture acceptance reason")
         with patch("screens.game.map_buttons.bilateral_response_forecast", return_value=result) as forecast:
             for _ in range(3):
                 self.assertEqual(cached_bilateral_response_forecast(context, "B", "TRADE"), result)
-                self.assertEqual(cached_bilateral_response_indicator(context, "B", "TRADE"), result[0])
             self.assertEqual(forecast.call_count, 1)
             queries.set_country_faction(context.world.nation_data, "A", "Pact")
             cached_bilateral_response_forecast(context, "B", "TRADE")
@@ -170,7 +169,7 @@ class FactionOwnerTests(unittest.TestCase):
         self.assertEqual(record["members"], ["A", "B"])
         self.assertEqual(record["pre_war_borders"], {"1": "A", "2": "A"})
         self.assertNotIn("FACTION_WAR_MAPS", context.world.nation_data)
-        self.assertEqual(queries.get_historical_owner(context.world.map_data[1], "Renamed Pact", context.world.nation_data), "A")
+        self.assertEqual(faction_records.recorded_pre_war_owner(context.world.nation_data, 1), "A")
         snapshot = json.loads(json.dumps(queries.build_save_dict(context)))
         self.assertEqual(snapshot["nation_data"]["FACTION_WAR_MAPS"], {"Renamed Pact": {"1": "A", "2": "A"}})
         # Canonical records take precedence over stale country projections.
@@ -300,7 +299,7 @@ class SharedActionTests(unittest.TestCase):
         province = local.world.map_data[1]
         unit_actions.apply_action(local, "A", province, province["units"][0], {"type": "REPAIR"})
         commands = collect_map_commands(local, "A")
-        PlayerActions(realtime).apply_drafts({"A": commands})
+        apply_drafts(PlayerActions(realtime), {"A": commands})
         with tempfile.TemporaryDirectory() as directory:
             move = str(Path(directory, "fixture.gd5move"))
             tournament_files.export_move_file(local, move, "fixture-key")
@@ -322,7 +321,7 @@ class SharedActionTests(unittest.TestCase):
                      "items": [{"unit_type": "Fixture"}]}]
         before = copy.deepcopy((context.world.map_data, context.world.nation_data))
         with self.assertRaises(ValueError):
-            PlayerActions(context).apply_drafts({"A": commands})
+            apply_drafts(PlayerActions(context), {"A": commands})
         self.assertEqual((context.world.map_data, context.world.nation_data), before)
         with self.assertRaises(ValueError):
             MapRealtimeDriver(context).validate_draft("B", commands[:1])
@@ -348,7 +347,7 @@ class SharedActionTests(unittest.TestCase):
                      "order": {"type": "REPAIR"}},
                     {"type": "province_queue", "province_id": 1, "queue": "unit_queue", "items": []}]
         for _ in range(2):
-            PlayerActions(context).apply_drafts({"A": commands})
+            apply_drafts(PlayerActions(context), {"A": commands})
             self.assertEqual(context.world.nation_data["A"]["materials"], 0)
             self.assertEqual(context.world.map_data[1]["unit_queue"], [])
             self.assertEqual(context.world.map_data[1]["units"][0]["order"]["type"], "REPAIR")
@@ -368,7 +367,7 @@ class SharedActionTests(unittest.TestCase):
         self.assertFalse(error)
         commands = collect_map_commands(local, "A")
         for _ in range(2):
-            PlayerActions(host).apply_drafts({"A": commands})
+            apply_drafts(PlayerActions(host), {"A": commands})
             queries.normalize_armies(host.world.nation_data, host.world.map_data)
             mission = volunteers.missions(host.world.nation_data, "A")["B"]
             self.assertIs(mission["held_units"][0]["unit"], unit)
@@ -376,7 +375,7 @@ class SharedActionTests(unittest.TestCase):
             self.assertNotIn(unit, host.world.map_data[1]["units"])
         cancelled = copy.deepcopy(host)
         volunteers.cancel_offer(cancelled, "A", "B")
-        PlayerActions(host).apply_drafts({"A": collect_map_commands(cancelled, "A")})
+        apply_drafts(PlayerActions(host), {"A": collect_map_commands(cancelled, "A")})
         self.assertIn(unit, host.world.map_data[1]["units"])
         self.assertEqual(volunteers.missions(host.world.nation_data, "A"), {})
 
@@ -385,7 +384,7 @@ class SharedActionTests(unittest.TestCase):
         command = {"type": "country_diplomacy", "pending": {"B": {"action": "ANNEX_PUPPET"}}}
         before = copy.deepcopy(context.world.nation_data)
         with self.assertRaises(ValueError):
-            PlayerActions(context).apply_drafts({"A": [command]})
+            apply_drafts(PlayerActions(context), {"A": [command]})
         self.assertEqual(context.world.nation_data, before)
         queries.set_country_faction(context.world.nation_data, "A", "Pact")
         queries.set_country_faction(context.world.nation_data, "B", "Pact")

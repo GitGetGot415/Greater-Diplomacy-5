@@ -171,9 +171,9 @@ class Economy_Screen(Screen):
         p_data = self.map_screen.world.nation_data[self.map_screen.session.player_country]
         max_conversion = queries.get_max_fuel_conversion(p_data)
         slider_x = c.SCREEN_WIDTH // 2 - SLIDER_WIDTH // 2
-        conscription = Slider(slider_x, CONSCRIPTION_SLIDER_Y, SLIDER_WIDTH, "Conscription (Keep Manpower %)", queries.get_conscription_rate(p_data), self.set_conscription, click_track=True)
+        conscription = Slider(slider_x, CONSCRIPTION_SLIDER_Y, SLIDER_WIDTH, "Conscription (Manpower Kept %)", queries.get_conscription_rate(p_data), self.set_conscription, click_track=True)
         self.conscription_slider = conscription
-        conversion = Slider(slider_x, CONVERSION_SLIDER_Y, SLIDER_WIDTH, "Convert % Mats to Fuel", queries.get_fuel_conversion_rate(p_data, max_conversion=max_conversion), self.set_conversion, visual_max=c.MAX_CONVERSION_SLIDER_VAL, allowed_max=max_conversion, click_track=True)
+        conversion = Slider(slider_x, CONVERSION_SLIDER_Y, SLIDER_WIDTH, "Fuel Conversion (Materials %)", queries.get_fuel_conversion_rate(p_data, max_conversion=max_conversion), self.set_conversion, visual_max=c.MAX_CONVERSION_SLIDER_VAL, allowed_max=max_conversion, click_track=True)
         funding = Slider(slider_x, RESEARCH_FUNDING_SLIDER_Y, SLIDER_WIDTH, "Research Funding", queries.get_research_funding_rate(p_data), self.set_research_funding, click_track=True)
         for slider in (conscription, conversion, funding):
             slider.disabled = self.map_screen.session.tactical_mode

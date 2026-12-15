@@ -294,7 +294,7 @@ class EditCountryFieldTests(SharedUiTestCase):
 
             button_named(picker, "Cancel").callback()
             picker_modal.update()
-            self.assertTrue(modal_stack.is_empty())
+            self.assertTrue(modal_stack.active() is None)
             self.assertFalse(game.done)
 
     def test_typing_reaches_the_clicked_field_and_captures_the_keyboard(self):
@@ -357,10 +357,11 @@ class DeclareIndependenceFieldTests(SharedUiTestCase):
                 mock.patch.object(declare_independence.queries, "set_unit_owner"), \
                 mock.patch.object(declare_independence, "log_global_event"):
             screen.confirm_independence()
-        country = game.world.nation_data["Breakaway"]
+        country = game.world.nation_data[game.session.player_country]
         for resource, amount in c.TACTICAL_INDEPENDENCE_STOCKPILE.items():
             self.assertEqual(country[resource], amount)
-        self.assertEqual(game.session.player_country, "Breakaway")
+        self.assertEqual(country["name"], "Breakaway")
+        self.assertEqual(game.session.active_players, [game.session.player_country])
 
     def test_choosing_a_core_renames_and_enter_confirms(self):
         screen = self.screen()
@@ -713,7 +714,7 @@ class BackKeySoundTests(SharedUiTestCase):
 class OneSoundPerClickTests(SharedUiTestCase):
     def tearDown(self):
         from ui.navigation import modal_stack
-        while not modal_stack.is_empty():
+        while modal_stack.active() is not None:
             modal_stack.pop()
 
     def click_sounds(self, button, *modules):

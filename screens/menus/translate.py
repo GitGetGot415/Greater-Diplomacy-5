@@ -4,9 +4,9 @@ from ui.navigation.screen import Screen
 from ui.widgets.ui_elements import Button, make_back_button, make_choice_button
 from ui.rendering.font_manager import fonts
 from map_logic.imports import odtl
-from data import queries
 from ui.dialogs import pickers
 import data.constants as c
+from data.number_utils import count_label
 
 
 class Translate(Screen):
@@ -337,7 +337,7 @@ class Translate(Screen):
                            "Find Open Doctrines", self._find_od, font_preset="small"))
                 self.elements.append(
                     Button(c.SCREEN_WIDTH - 450, 25, "medium", "grey",
-                           "Choose folder...", self.choose_od_folder, font_preset="small"))
+                           "Choose Folder...", self.choose_od_folder, font_preset="small"))
             elif self.open_doctrines:
                 self.elements.append(
                     Button(c.SCREEN_WIDTH - 230, 25, "medium",
@@ -346,7 +346,7 @@ class Translate(Screen):
                            self.toggle_destination, font_preset="small"))
                 self.elements.append(
                     Button(c.SCREEN_WIDTH - 450, 25, "medium", "grey",
-                           "Choose folder...", self.choose_od_folder, font_preset="small"))
+                           "Choose Folder...", self.choose_od_folder, font_preset="small"))
             else:
                 # Searched, and either found nothing or lost what it found.
                 # The manual pick matters most here: a search that came back
@@ -354,10 +354,10 @@ class Translate(Screen):
                 # game does not.
                 self.elements.append(
                     Button(c.SCREEN_WIDTH - 230, 25, "medium", "light_blue",
-                           "Search again", self._find_od, font_preset="small"))
+                           "Search Again", self._find_od, font_preset="small"))
                 self.elements.append(
                     Button(c.SCREEN_WIDTH - 450, 25, "medium", "grey",
-                           "Choose folder...", self.choose_od_folder, font_preset="small"))
+                           "Choose Folder...", self.choose_od_folder, font_preset="small"))
 
         items = self._items()
         self.scroll.content_rect = pygame.Rect(0, 110, self.LIST_WIDTH,
@@ -444,7 +444,7 @@ class Translate(Screen):
         y += 22
 
         if self.notes:
-            fonts.draw_text_with_shadow(surface, f"{len(self.notes)} note(s):", x, y,
+            fonts.draw_text_with_shadow(surface, f"{count_label(len(self.notes), 'note')}:", x, y,
                                         "small", (220, 190, 110))
             y += 18
             for note in self.notes[:8]:

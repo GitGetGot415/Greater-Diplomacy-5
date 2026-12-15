@@ -24,6 +24,8 @@ from ui import sound_effects
 from ui.dialogs.list_select_screen import ListSelectScreen
 from ui.panels import sidebar_info
 from ui.navigation import screen_runner
+from data.number_utils import count_label
+from data.io import country_io
 
 
 # ==========================================
@@ -299,7 +301,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         if self.read_only:
             return
         if self.map_screen.session.tactical_mode:
-            self.map_screen.show_feedback("Tactical Mode: You can only command your specific unit!")
+            self.map_screen.show_feedback("In tactical mode you can command only your own unit.")
             return
         units = self.target_province.get("units", [])
         if index == "ALL":
@@ -423,8 +425,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         self._play_order_sound("cancel_orders", results)
         self._mark_draft_changed()
         self.map_screen.show_feedback(
-            f"Cancelled {order_type.lower()} for {len(ordered_units)} selected "
-            f"unit{'s' if len(ordered_units) != 1 else ''}.")
+            f"Cancelled {order_type.lower()} for {count_label(len(ordered_units), 'selected unit')}.")
         self.refresh_ui()
 
     def disband_selected_units(self):
@@ -613,7 +614,6 @@ class Orders_Screen(UnitCommandControls, Screen):
         self.unit_row_icons = {}
 
         is_tactical = self.map_screen.session.tactical_mode
-        player_country = self.map_screen.session.player_country
         rows = initial_rows
         player_units = [unit for _key, unit, _province, _index in rows
                         if self.map_screen.is_unit_selected(unit)]
@@ -845,7 +845,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         if cleared_any:
             played_sound = self._play_order_sound("cancel_orders", cancelled_orders)
             self._mark_draft_changed()
-            self.map_screen.show_feedback("All orders cleared")
+            self.map_screen.show_feedback("All orders cleared.")
         if cleared_any or cancelled_targeting:
             self.refresh_ui()
         return played_sound
@@ -928,7 +928,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         tiny_font = fonts.get("tiny")
         title = fit_text(self._panel_title_text,
                          title_font, self.PANEL_WIDTH - 62)
-        surface.blit(title_font.render(title, True, (255, 255, 255)),
+        surface.blit(title_font.render(title, True, c.COLOR_WHITE),
                      (self.PANEL_X + PANEL_INSET,
                       PANEL_Y + HEADER_TITLE_OFFSET_Y))
 
@@ -987,7 +987,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         tiny_font = fonts.get("tiny")
 
         read_only = self.read_only
-        owner_color = self.map_screen.nation_colors.get(self.map_screen.session.player_country, (255, 255, 0))
+        owner_color = self.map_screen.nation_colors.get(self.map_screen.session.player_country, country_io.DEFAULT_NATION_COLOR)
         rows = self._roster_rows
         player_units = [unit for _key, unit, _province, _index in rows
                         if self.map_screen.is_unit_selected(unit)]

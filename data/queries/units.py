@@ -1,6 +1,5 @@
 """Unit instances: stats refresh, owner changes, health loss, bombardment, view filters, and settings families."""
 
-import re
 
 import data.constants as c
 from data.state_access import world_for
@@ -210,6 +209,7 @@ def set_unit_owner(unit, country_id, *, context=None):
 
 def apply_unit_health_loss(unit, damage, *, sources=None, tile=None):
     """Cargo loses the same fraction of current health as its carrier."""
+    # Local import: avoids a circular import with map_logic.system32.unit_events.
     from map_logic.system32 import unit_events
     health = max(0, unit.get("health", 0))
     loss = min(health, max(0, damage))
@@ -378,11 +378,6 @@ def apply_library_stats(unit, unit_library, nation_data=None):
         unit["health"] = values["max_health"] * unit["health"] / max(1, old_max or 1)
     unit.update(values)
     return True
-
-
-def has_units_in_province(nation, province):
-    """Returns True if the given nation has any units in the target province."""
-    return any(u.get("owner") == nation for u in province.get("units", []))
 
 
 def get_best_unit(units, sort_keys):

@@ -105,7 +105,7 @@ class Convoy_Converter_Screen(_ProvinceUnitChecklistScreen):
 
         if changes:
             self.map_screen.queue_editor_visual_refresh()
-        self.map_screen.show_feedback("Unit transport status updated!")
+        self.map_screen.show_feedback("Unit transport status updated.")
         self.done = True
 
 
@@ -119,7 +119,7 @@ class Unit_Transfer_Screen(_ProvinceUnitChecklistScreen):
     CONFIRM_REQUIRES_SELECTION = True
 
     def _confirm_button(self, p):
-        return Button(self.centered_x("medium"), p.bottom - 55, "medium", "green", "Confirm Units", self.pick_country)
+        return Button(self.centered_x("medium"), p.bottom - 55, "medium", "green", "Confirm", self.pick_country)
 
     def _row_label(self, unit):
         name = queries.get_unit_display_name(unit.get("type", "Unknown"), context=self.map_screen)
@@ -169,7 +169,7 @@ class Resource_Brush_Screen(EditorOverlayScreen):
         self.elements = [
             make_back_button(self.exit_screen, style="map"),
             Button(self.centered_x("medium"), p.y + 90, "medium", "blue", f"Resource: {self.selected_resource}", self.pick_resource),
-            Button(p.centerx - 100, p.bottom - 55, "medium", "purple", "Confirm Selection", self.confirm),
+            Button(p.centerx - 100, p.bottom - 55, "medium", "purple", "Confirm", self.confirm),
             self.amount_field,
         ]
 
@@ -181,7 +181,7 @@ class Resource_Brush_Screen(EditorOverlayScreen):
         try:
             amt = int(self.amount_field.text)
         except ValueError:
-            dialogs.show_error("Error", "Amount must be a whole number.")
+            dialogs.show_error("Resource Brush", "Amount must be a whole number.")
             return
 
         self.map_screen.brush_resource_type = self.selected_resource
@@ -439,13 +439,13 @@ class Clear_Map_Screen(EditorOverlayScreen):
         r_val = self.selected_resource_type
 
         if self.needs_country() and not c_val:
-            dialogs.show_error("Error", "Please select a country.")
+            dialogs.show_error("Clear Map Items", "Please select a country.")
             return
         if self.needs_unit_type() and not u_val:
-            dialogs.show_error("Error", "Please select a unit type.")
+            dialogs.show_error("Clear Map Items", "Please select a unit type.")
             return
         if self.needs_resource_type() and not r_val:
-            dialogs.show_error("Error", "Please select a resource type.")
+            dialogs.show_error("Clear Map Items", "Please select a resource type.")
             return
 
         msg = f"Are you sure you want to clear:\n{opt}"
@@ -499,4 +499,4 @@ class Clear_Map_Screen(EditorOverlayScreen):
             self.map_screen.show_feedback("Map cleared according to criteria.")
             self.done = True
 
-        dialogs.ask_yes_no("Confirm Clear", msg, on_confirm)
+        dialogs.ask_yes_no("Clear Map Items", msg, on_confirm)

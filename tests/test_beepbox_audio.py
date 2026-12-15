@@ -10,7 +10,6 @@ from unittest import mock
 from beepbox_audio import (
     _JS_BRIDGE,
     _WEB_JS_BRIDGE,
-    BeepBoxStream,
     WebBeepBoxStream,
     has_beepbox_replacement,
     is_available,

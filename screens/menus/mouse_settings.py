@@ -128,7 +128,7 @@ class Mouse_Settings(Screen):
                     self.elements.append(exclude)
         self.elements.append(
             Button(c.SCREEN_WIDTH // 2 - c.SIZES["medium"][0] // 2,
-                   MOUSE_SETTINGS_RESET_Y, "medium", "red", "Reset Defaults",
+                   MOUSE_SETTINGS_RESET_Y, "medium", "red", "Reset to Defaults",
                    self.reset_defaults)
         )
 

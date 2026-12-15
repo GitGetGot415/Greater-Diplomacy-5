@@ -1,4 +1,4 @@
-from data.state_access import world_for, session_for, replace_mapping
+from data.state_access import world_for, replace_mapping
 import pygame
 import random
 import numpy as np

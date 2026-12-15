@@ -7,7 +7,7 @@ from unittest import mock
 from data import queries
 import data.constants as c
 from map_logic.ai import ai_tuning
-from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError
+from data.multiplayer.realtime.session import MapRealtimeDriver
 from map_logic import politics
 from map_logic.actions import production_actions
 from map_logic.ai.ai_construction import _apply_coring_priority
@@ -74,11 +74,11 @@ class AdministrativeConstructionTests(unittest.TestCase):
             duration = queries.get_administrative_turn_limits(order)[0] + 3
             self.settings["administrative_turn_overrides"][name] = duration
             intent = {"order_type": order, "turns_remaining": 999}
-            item, _cost = driver._build_queue_item("A", self.province, "building_queue", intent)
+            item = production_actions.prepare_production(driver.context, "A", self.province, "building_queue", intent).order
             self.assertEqual(item["turns_remaining"], duration)
             self.settings["administrative_disabled"] = [name]
-            with self.assertRaises(RealtimeError):
-                driver._build_queue_item("A", self.province, "building_queue", intent)
+            with self.assertRaises(ValueError):
+                production_actions.prepare_production(driver.context, "A", self.province, "building_queue", intent)
             self.settings["administrative_disabled"] = []
 
     def test_settings_survive_save_dictionary_and_json_round_trip(self):

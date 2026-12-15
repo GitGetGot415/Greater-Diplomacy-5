@@ -7,7 +7,6 @@ import tempfile
 import unittest
 from unittest import mock
 
-import pygame
 
 from data import queries
 import data.constants as c

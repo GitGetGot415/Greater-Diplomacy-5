@@ -155,6 +155,7 @@ def retire_exhausted_factions(context):
     a capture or was discovered while loading a save.
     """
     world_state = world_for(context)
+    # Local import: avoids a circular import with map_logic.diplomacy.faction_actions.
     from map_logic.diplomacy.faction_actions import disband_exhausted_factions
 
     dissolved = disband_exhausted_factions(
@@ -213,6 +214,7 @@ def retire_landless_nation(context, nation, *, force=False):
         # that no longer holds any ground.
         # Treaty execution can itself capture the last province of a country.
         from map_logic.diplomacy import peace_scope, treaty_effects, war_actions
+        # Local import: avoids a circular import with map_logic.diplomacy.faction_actions.
         from map_logic.diplomacy.faction_actions import leave_faction
         fac = queries.get_country_faction(nation, world_state.nation_data)
         was_leader = queries.is_faction_leader(nation, world_state.nation_data)

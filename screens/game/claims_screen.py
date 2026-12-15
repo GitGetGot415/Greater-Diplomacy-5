@@ -8,6 +8,8 @@ from ui.rendering import overlay_renderer
 from ui.bars import ui_bars
 from ui.background_styles import CLAIMS_PANEL_STYLES
 from ui.navigation.screen_runner import _run_pygame_sub_screen
+from data.number_utils import count_label
+from data.io import country_io
 
 
 class Claims_Screen(MapOverlayScreen):
@@ -143,7 +145,7 @@ class Claims_Screen(MapOverlayScreen):
 
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and not self.is_over_ui():
             if self.map_screen.session.tactical_mode:
-                self.map_screen.show_feedback("Tactical Mode: Cannot modify claims.")
+                self.map_screen.show_feedback("In tactical mode you cannot change claims.")
                 return
 
             dest = self.get_clicked_province(event.pos)
@@ -208,7 +210,7 @@ class Claims_Screen(MapOverlayScreen):
         # Begin fabricating a new claim (Cores are instant, so queued claims are always non-cores)
         turns = c.CLAIM_TURN_NON_CORE
         queue.append({"prov_id": pid, "turns_left": turns})
-        self.map_screen.show_feedback(f"Claim queued ({turns} turns).")
+        self.map_screen.show_feedback(f"Claim queued ({count_label(turns, 'turn')}).")
         self.refresh_ui()
 
     def return_foreign_claim(self, dest):
@@ -236,7 +238,7 @@ class Claims_Screen(MapOverlayScreen):
                     valid_recipients.append(n_name)
 
         if not valid_recipients:
-            self.map_screen.show_feedback("No foreign nation has a valid claim on this territory.")
+            self.map_screen.show_feedback("No foreign nation has a valid claim on this province.")
             return
 
         # Give it to the most valid claimant (Prioritizes Cores, then Claims)
@@ -247,12 +249,12 @@ class Claims_Screen(MapOverlayScreen):
 
         # Check if it's currently being returned, if so, cancel it
         if self._pop_queued_province(return_queue, pid):
-            self.map_screen.show_feedback("Return cancelled. Territory retained.")
+            self.map_screen.show_feedback("Return cancelled. Province retained.")
             self.refresh_ui()
             return
 
         return_queue.append({"prov_id": pid, "recipient": recipient, "turns_left": 1})
-        self.map_screen.show_feedback(f"Returning territory to {recipient} (1 turn).")
+        self.map_screen.show_feedback(f"Returning the province to {self._nation_label(recipient)} ({count_label(1, 'turn')}).")
         self.refresh_ui()
 
     # ------------------------------------------------------------------ #
@@ -265,10 +267,10 @@ class Claims_Screen(MapOverlayScreen):
         return "Territory Claims"
 
     def _nation_label(self, tag):
-        return self.map_screen.world.nation_data.get(tag, {}).get("name", tag)
+        return queries.get_country_display_name(tag, self.map_screen.world.nation_data)
 
     def _nation_color(self, tag):
-        return self.map_screen.nation_colors.get(tag, (255, 255, 255))
+        return self.map_screen.nation_colors.get(tag, country_io.DEFAULT_NATION_COLOR)
 
     def _panel_sections(self):
         """The panel's contents, as a list of (header, header color, rows,
@@ -280,7 +282,7 @@ class Claims_Screen(MapOverlayScreen):
         rows on screen didn't actually add up to.
         """
         if self.view_mode == "GLOBAL":
-            rows = [(f"- Prov {item['prov_id']} ({self._nation_label(item['nation'])})",
+            rows = [(f"- Province {item['prov_id']} ({self._nation_label(item['nation'])})",
                      self._nation_color(item["nation"]))
                     for item in self.global_claims_list]
             return [("All Map Claims:", c.COLOR_GOLD_HIGHLIGHT, rows, "No claims on the map.")]
@@ -290,7 +292,7 @@ class Claims_Screen(MapOverlayScreen):
             for q in self.queue:
                 prov = self.map_screen.world.id_to_province.get(q["prov_id"])
                 owner = prov.get("owner", "Unknown") if prov else "Unknown"
-                queued.append((f"- Prov {q['prov_id']} ({self._nation_label(owner)}): "
+                queued.append((f"- Province {q['prov_id']} ({self._nation_label(owner)}): "
                                f"{q['turns_left']} turns left", c.UI_TEXT_LIGHT))
 
             active = []
@@ -307,9 +309,9 @@ class Claims_Screen(MapOverlayScreen):
                     color = (255, 150, 200)
                 else:
                     status_text = ""
-                    color = (200, 200, 200)
+                    color = c.UI_TEXT_LIGHT
 
-                active.append((f"- Prov {pid} ({self._nation_label(owner)}){status_text}", color))
+                active.append((f"- Province {pid} ({self._nation_label(owner)}){status_text}", color))
 
             return [
                 ("Queued Claims:", c.MENU_BOTTOM_TEXT_LINK_COLOR, queued, "No claims queued."),
@@ -319,7 +321,7 @@ class Claims_Screen(MapOverlayScreen):
         # THEIRS: what other nations are claiming off us, justified or standing.
         def foreign_row(item, label):
             color = self._nation_color(item["nation"])
-            text = f"- Prov {item['prov_id']} ({self._nation_label(item['nation'])}): {label}"
+            text = f"- Province {item['prov_id']} ({self._nation_label(item['nation'])}): {label}"
             if item["prov_id"] in self.return_ids:
                 text += " (Returning in 1 turn)"
                 color = c.COLOR_SUCCESS_GREEN

@@ -212,7 +212,7 @@ class Credits(Screen):
         self.credits_list = []
         font = fonts.get("heading2")
         if self.is_standalone:
-            self.standalone_credit = font.render(standalone_game.made_with_text(), True, (255, 255, 255))
+            self.standalone_credit = font.render(standalone_game.made_with_text(), True, c.COLOR_WHITE)
             self.standalone_credit_rect = self.standalone_credit.get_rect(center=(c.SCREEN_WIDTH // 2, c.SCREEN_HEIGHT // 2))
             padding_x, padding_y = STANDALONE_CREDIT_PANEL_PADDING
             self.standalone_credit_panel = self.standalone_credit_rect.inflate(2 * padding_x, 2 * padding_y)
@@ -299,7 +299,7 @@ class Credits(Screen):
         for item in self.credits_list:
             # Draw Main Text
             if item["main_text"]:
-                text_surf = font.render(item["main_text"], True, (255, 255, 255))
+                text_surf = font.render(item["main_text"], True, c.COLOR_WHITE)
                 surface.blit(text_surf, item["main_rect"].topleft)
 
             # Draw Link Text
@@ -319,5 +319,5 @@ class Credits(Screen):
                                              (person["link_rect"].right, person["link_rect"].bottom - 2), 2)
                     # Non-clickable text like comma separators
                     else:
-                        text_surf = font.render(person["link_text"], True, (255, 255, 255))
+                        text_surf = font.render(person["link_text"], True, c.COLOR_WHITE)
                         surface.blit(text_surf, person["link_rect"].topleft)

@@ -35,7 +35,7 @@ CANCEL_BOX_SIZE = 25
 
 PANEL_BORDER_COLOR = c.HUD_PANEL_BORDER
 QUEUE_TEXT_COLOR = (255, 200, 50)
-MUTED_TEXT_COLOR = (150, 150, 150)
+MUTED_TEXT_COLOR = c.UI_TEXT_MUTED
 CANCEL_BOX_COLOR = (150, 0, 0)
 
 # Long-winded item names shortened so they fit a queue column.
@@ -68,7 +68,7 @@ def draw_cancel_box(surface, font, x, y):
     """Draws the red "X" cancel square and returns its rect for hit-testing."""
     rect = pygame.Rect(x, y, CANCEL_BOX_SIZE, CANCEL_BOX_SIZE)
     ui_elements.draw_pixel_button(surface, rect, CANCEL_BOX_COLOR)
-    label = font.render("X", True, (255, 255, 255))
+    label = font.render("X", True, c.COLOR_WHITE)
     surface.blit(label, label.get_rect(center=rect.center))
     return rect
 
@@ -88,8 +88,8 @@ def draw_recruitment_overlay(surface, target_province):
     font = fonts.get("heading1")
     small_font = fonts.get("button")
 
-    surface.blit(font.render("Buildings", True, (255, 255, 255)), (panel_rect.x + 20, panel_rect.y + 20))
-    surface.blit(font.render("Units", True, (255, 255, 255)), (panel_rect.x + 250, panel_rect.y + 20))
+    surface.blit(font.render("Buildings", True, c.COLOR_WHITE), (panel_rect.x + 20, panel_rect.y + 20))
+    surface.blit(font.render("Units", True, c.COLOR_WHITE), (panel_rect.x + 250, panel_rect.y + 20))
 
     def render_half(queue_list, q_type, start_x):
         for i, item in enumerate(queue_list):
@@ -131,8 +131,8 @@ def draw_map_queue_overlay(surface, target_province, map_screen=None):
 
     columns = ((b_queue, panel_rect.x + 10), (u_queue, panel_rect.centerx + 10))
 
-    surface.blit(font.render("Buildings", True, (255, 255, 255)), (columns[0][1], panel_rect.y + 10))
-    surface.blit(font.render("Units", True, (255, 255, 255)), (columns[1][1], panel_rect.y + 10))
+    surface.blit(font.render("Buildings", True, c.COLOR_WHITE), (columns[0][1], panel_rect.y + 10))
+    surface.blit(font.render("Units", True, c.COLOR_WHITE), (columns[1][1], panel_rect.y + 10))
 
     # If the province is hidden by fog, draw the hidden text under both columns and stop
     if not is_visible:
@@ -153,11 +153,11 @@ def draw_map_queue_overlay(surface, target_province, map_screen=None):
     scroll_offset = 0
     if map_screen is not None:
         map_screen.scroll_state("queue").content_rect = body_rect
-        scroll_max = getattr(map_screen, 'queue_scroll_max', 0)
+        scroll_max = map_screen.queue_scroll_max
         scroll_offset = max(0, min(map_screen.scroll_state("queue").value, scroll_max))
 
     content_bottom = body_top
-    scroll_max = getattr(map_screen, 'queue_scroll_max', 0) if map_screen is not None else 0
+    scroll_max = map_screen.queue_scroll_max if map_screen is not None else 0
     with ui_bars.clip_scroll_region(surface, body_rect,
                                     draw_top=scroll_offset != 0, draw_bottom=scroll_offset < scroll_max):
         for queue_list, start_x in columns:

@@ -287,28 +287,28 @@ class PeaceTests(unittest.TestCase):
         unconditionally, so no AI war ever resolved into a settlement."""
         self.nation_data["Avaria"]["war_durations"] = {"Borland": 60}
         self.rebuild()
-        self.assertTrue(ai_opinion.accepts_peace(
-            self.world, "Avaria", "Borland", self.demand("Avaria", "Borland", [3])))
+        self.assertTrue(ai_opinion.peace_verdict(
+            self.world, "Avaria", "Borland", self.demand("Avaria", "Borland", [3])).accepted)
 
     def test_but_not_while_it_is_winning(self):
         self.nation_data["Borland"]["war_durations"] = {"Avaria": 60}
         self.rebuild()
-        self.assertFalse(ai_opinion.accepts_peace(
-            self.world, "Borland", "Avaria", self.demand("Borland", "Avaria", [4, 5])))
+        self.assertFalse(ai_opinion.peace_verdict(
+            self.world, "Borland", "Avaria", self.demand("Borland", "Avaria", [4, 5])).accepted)
 
     def test_nor_before_the_war_has_even_started(self):
         self.nation_data["Avaria"]["war_durations"] = {"Borland": 0}
         self.rebuild()
-        self.assertFalse(ai_opinion.accepts_peace(
-            self.world, "Avaria", "Borland", self.demand("Avaria", "Borland", [3])))
+        self.assertFalse(ai_opinion.peace_verdict(
+            self.world, "Avaria", "Borland", self.demand("Avaria", "Borland", [3])).accepted)
 
     def test_nor_a_demand_for_everything_it_has(self):
         """Being asked to cease to exist is refused however badly the war goes:
         there is no leverage that justifies a demand of 1.0."""
         self.nation_data["Avaria"]["war_durations"] = {"Borland": 200}
         self.rebuild()
-        self.assertFalse(ai_opinion.accepts_peace(
-            self.world, "Avaria", "Borland", self.demand("Avaria", "Borland", [1, 2, 3])))
+        self.assertFalse(ai_opinion.peace_verdict(
+            self.world, "Avaria", "Borland", self.demand("Avaria", "Borland", [1, 2, 3])).accepted)
 
     def test_a_ceasefire_is_easier_to_agree_to_than_giving_up_land(self):
         # Read off the constant rather than written out: this fixture said 5 and
@@ -317,18 +317,18 @@ class PeaceTests(unittest.TestCase):
         # instead of the arithmetic.
         self.nation_data["Avaria"]["war_durations"] = {"Borland": ai_tuning.MIN_TURNS_FOR_CEASEFIRE}
         self.rebuild()
-        self.assertTrue(ai_opinion.accepts_peace(
-            self.world, "Avaria", "Borland", deal.ceasefire_deal("Borland", "Avaria")))
+        self.assertTrue(ai_opinion.peace_verdict(
+            self.world, "Avaria", "Borland", deal.ceasefire_deal("Borland", "Avaria")).accepted)
 
     def test_a_bigger_demand_is_harder_to_agree_to_than_a_smaller_one(self):
         """The property the whole rework turns on: terms are weighed by size,
         not matched against three magic prefixes."""
         self.nation_data["Avaria"]["war_durations"] = {"Borland": 60}
         self.rebuild()
-        self.assertTrue(ai_opinion.accepts_peace(
-            self.world, "Avaria", "Borland", self.demand("Avaria", "Borland", [3])))
-        self.assertFalse(ai_opinion.accepts_peace(
-            self.world, "Avaria", "Borland", self.demand("Avaria", "Borland", [1, 2, 3])))
+        self.assertTrue(ai_opinion.peace_verdict(
+            self.world, "Avaria", "Borland", self.demand("Avaria", "Borland", [3])).accepted)
+        self.assertFalse(ai_opinion.peace_verdict(
+            self.world, "Avaria", "Borland", self.demand("Avaria", "Borland", [1, 2, 3])).accepted)
 
     def test_prose_where_the_terms_belong_is_read_as_a_white_peace(self):
         """Every AI peace offer was exactly this -- a sentence and no
@@ -337,9 +337,9 @@ class PeaceTests(unittest.TestCase):
         on any turn of any war."""
         self.nation_data["Avaria"]["war_durations"] = {"Borland": 0}
         self.rebuild()
-        self.assertFalse(ai_opinion.accepts_peace(
+        self.assertFalse(ai_opinion.peace_verdict(
             self.world, "Avaria", "Borland",
-            "This war has cost us both too much. We propose terms."))
+            "This war has cost us both too much. We propose terms.").accepted)
 
     def test_a_war_getting_old_does_not_make_a_nation_want_out_of_it(self):
         """War weariness is gone, and this is what it did.
@@ -357,13 +357,19 @@ class PeaceTests(unittest.TestCase):
         self.assertEqual(ai_opinion.peace_appetite(self.world, "Avaria", "Borland"), early)
 
 
+def trade_appetite(world, nation, sender, receive, give, prices):
+    """Net goods value of a trade to `nation`, in its own price terms."""
+    gained, lost = ai_opinion._goods_flow(world, nation, sender, receive, give, prices, None)
+    return gained - lost
+
+
 class TradeTests(unittest.TestCase):
     def setUp(self):
         self.world, self.map_data, self.nation_data, self.id_to_province = build_world()
         self.prices = {"materials": 1.0, "manpower": 1.0, "fuel": 5.0}
 
     def appetite(self, receive, give, nation="Avaria", sender="Carrow"):
-        return ai_opinion.trade_appetite(self.world, nation, sender, receive, give,
+        return trade_appetite(self.world, nation, sender, receive, give,
                                          self.prices)
 
     def test_a_pure_gift_is_welcome(self):
@@ -382,12 +388,12 @@ class TradeTests(unittest.TestCase):
         even = ({"materials": 500}, {"materials": 500})
         self.nation_data["Avaria"]["temp_modifiers"]["Carrow"] = {"general": 150}
         friendly_world = ai_world.AIWorld(self.map_data, self.nation_data, self.id_to_province)
-        friendly = ai_opinion.trade_appetite(friendly_world, "Avaria", "Carrow",
+        friendly = trade_appetite(friendly_world, "Avaria", "Carrow",
                                              *even, prices=self.prices)
 
         self.nation_data["Avaria"]["temp_modifiers"]["Carrow"] = {"general": -150}
         hostile_world = ai_world.AIWorld(self.map_data, self.nation_data, self.id_to_province)
-        hostile = ai_opinion.trade_appetite(hostile_world, "Avaria", "Carrow",
+        hostile = trade_appetite(hostile_world, "Avaria", "Carrow",
                                             *even, prices=self.prices)
 
         self.assertGreater(friendly, hostile)

@@ -439,8 +439,8 @@ class VerdictTests(DealScreenTestCase):
         screen.pick(deal_screen.TAKE, self.their_province()["id"])
         screen.refresh_ui()
 
-        engine = ai_opinion.accepts_peace(screen.world, self.enemy, self.player,
-                                          screen.build_deal(), self.map.world.scenario_settings)
+        engine = ai_opinion.peace_verdict(screen.world, self.enemy, self.player,
+                                          screen.build_deal(), self.map.world.scenario_settings).accepted
         self.assertEqual(screen.verdict_accepted, engine)
 
     def test_the_verdict_is_graded_rather_than_a_yes_or_no(self):

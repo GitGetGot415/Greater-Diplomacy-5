@@ -14,6 +14,7 @@ from ui.bars import resource_hud, top_bar_text, ui_bars
 from screens.game import recruit_ui
 from screens.menus import menu
 from ui.panels import sidebar_info
+from data.io import country_io
 
 
 # The base and fog surfaces are immutable between explicit map-layer refreshes.
@@ -200,7 +201,7 @@ def draw_map_screen(map_screen, surface):
 
         font = fonts.get("title")
         display_name = map_screen.world.nation_data.get(map_screen.session.player_country, {}).get("name", map_screen.session.player_country)
-        txt = font.render(f"Player {map_screen.session.current_player_index + 1} ({display_name}) Ready?", True, (255, 255, 255))
+        txt = font.render(f"Player {map_screen.session.current_player_index + 1} ({display_name}) Ready?", True, c.COLOR_WHITE)
         surface.blit(txt, txt.get_rect(center=(surface.get_width()//2, surface.get_height()//2 - 50)))
 
         btn_font = fonts.get("heading2")
@@ -293,7 +294,7 @@ def draw_map_screen(map_screen, surface):
                     target_id = order.get("target_id")
                     if target_id is not None:
                         overlay_renderer.draw_split_movement_path(surface, map_screen, province,
-                            [target_id], 1, map_screen.nation_colors.get(owner, (255, 255, 0)),
+                            [target_id], 1, map_screen.nation_colors.get(owner, country_io.DEFAULT_NATION_COLOR),
                             force_visible=force_vis)
                 elif order.get("type") == "MOVE":
                     path = order.get("path", [])
@@ -309,7 +310,7 @@ def draw_map_screen(map_screen, surface):
 
                         # Dynamically pull the color of the unit's owner (fallback to yellow)
                         owner_color = map_screen.nation_colors.get(
-                            unit.get("owner", "Unclaimed"), (255, 255, 0))
+                            unit.get("owner", "Unclaimed"), country_io.DEFAULT_NATION_COLOR)
 
                         overlay_renderer.draw_split_movement_path(surface, map_screen, province, path, speed, owner_color, force_visible=force_vis)
 
@@ -367,7 +368,7 @@ def draw_map_screen(map_screen, surface):
         if map_screen.pending_selection:
             country = map_screen.pending_selection
             disp_name = queries.get_country_display_name(country, map_screen.world.nation_data)
-            if map_screen.session.tactical_mode and getattr(map_screen, "pending_unit", None):
+            if map_screen.session.tactical_mode and map_screen.pending_unit:
                 unit_name = queries.get_unit_display_name(map_screen.pending_unit.get("type"), context=map_screen)
                 instr_txt = f"Start Game as {unit_name}?"
                 subtitle_txt = disp_name

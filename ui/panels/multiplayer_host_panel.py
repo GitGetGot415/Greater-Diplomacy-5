@@ -7,6 +7,7 @@ import data.constants as c
 from ui.dialogs.checkbox_list_screen import CheckboxItem
 
 from ui import dialogs
+from data.number_utils import count_label
 def show_move_rejection(map_ref, rejection, on_result=None):
     """Show the file, country, and full rejection reason in a scrollable dialog."""
 
@@ -49,7 +50,7 @@ def load_multiplayer_moves(map_ref, on_result):
             if loaded and hasattr(map_ref, "refresh_all_maps"):
                 # Move imports can change cached map layers and order displays.
                 map_ref.refresh_all_maps()
-            detail = f"Loaded {loaded} move file{'s' if loaded != 1 else ''}. Rejected {rejected}."
+            detail = f"Loaded {count_label(loaded, 'move file')}. Rejected {rejected}."
             if summary["converted"]:
                 detail += f" Converted {summary['converted']} from an older game version."
             map_ref.show_feedback(detail)
@@ -98,7 +99,7 @@ def load_multiplayer_moves(map_ref, on_result):
 
                 question = ("This move was made with an older game version. Converting it can lose "
                             "choices the current version reads differently. Convert and validate it?")
-                dialogs.ask_yes_no("Convert older move?", f"{file_name}\nCountry: {country}\n\n{question}",
+                dialogs.ask_yes_no("Convert Older Move", f"{file_name}\nCountry: {country}\n\n{question}",
                                    on_result=after_choice, yes_label="Convert", no_label="Reject")
 
             show_move_rejection(map_ref, rejection, on_result=after_details)
@@ -112,7 +113,7 @@ def export_next_turn(map_ref):
     turn = map_ref.world.time_manager.total_turns
 
     tour_dir = map_ref.session.multiplayer_tournament_dir
-    if not tour_dir and hasattr(map_ref, 'loaded_tournament_path') and map_ref.loaded_tournament_path:
+    if not tour_dir and map_ref.loaded_tournament_path:
         tour_dir = os.path.dirname(map_ref.loaded_tournament_path)
     if not tour_dir:
         tour_dir = c.TOURNAMENT_SAVES_DIR
@@ -122,7 +123,7 @@ def export_next_turn(map_ref):
     keys_dict = map_ref.session.multiplayer_keys_dict
 
     if not master_key or not keys_dict:
-        map_ref.show_feedback("Error: Host keys missing. Did you init multiplayer?")
+        map_ref.show_feedback("Host keys are missing. Set up multiplayer first.")
         return
 
     def export(path, _overwrite):
@@ -137,7 +138,7 @@ def export_next_turn(map_ref):
         # Reset protected countries only after the export completes.
         map_ref.session.multiplayer_protected_countries = set()
         map_ref.session.submitted_moves = set()
-        map_ref.show_feedback(f"Tournament exported to {path}")
+        map_ref.show_feedback(f"Tournament exported to {path}.")
 
     file_exchange.choose_save_destination(export_path, export, game_state=map_ref,
                                           title="Export Tournament")
@@ -180,11 +181,12 @@ def manage_players_panel(map_ref):
         submitted_count = len(map_ref.session.submitted_moves)
 
         if submitted_count > 0 and skipped_ai_count > 0:
-            map_ref.show_feedback(f"{submitted_count} player move(s) loaded; {skipped_ai_count} country/countries set to skip AI.")
+            map_ref.show_feedback(f"{count_label(submitted_count, 'player move')} loaded; "
+                                  f"{count_label(skipped_ai_count, 'country', 'countries')} set to skip AI.")
         elif skipped_ai_count > 0:
-            map_ref.show_feedback(f"{skipped_ai_count} country/countries set to skip AI this turn.")
+            map_ref.show_feedback(f"{count_label(skipped_ai_count, 'country', 'countries')} set to skip AI this turn.")
         elif submitted_count > 0:
-            map_ref.show_feedback(f"{submitted_count} player move(s) loaded.")
+            map_ref.show_feedback(f"{count_label(submitted_count, 'player move')} loaded.")
         else:
             map_ref.show_feedback("All unsubmitted countries will be controlled by AI this turn.")
 
@@ -206,7 +208,7 @@ def manage_keys_panel(map_ref):
             return
 
         map_ref.session.multiplayer_pending_key_regen = set(queued)
-        map_ref.show_feedback(f"{len(queued)} country key(s) queued for regeneration upon export.")
+        map_ref.show_feedback(f"{count_label(len(queued), 'country key')} queued for regeneration upon export.")
 
     pickers.open_checkbox_list(
         map_ref, "Regenerate Player Keys",

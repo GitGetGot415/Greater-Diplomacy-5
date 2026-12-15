@@ -7,7 +7,6 @@ from ui import sound_effects
 from ui.navigation.screen import Screen, ScreenLayer
 from ui.navigation.modal_screen import ModalScreen
 from ui.navigation.screen_runner import _run_pygame_sub_screen
-from ui.bars import ui_bars
 from ui.background_styles import MUSIC_PANEL_STYLES
 from ui.widgets.scroll_panes import ScrollPanes
 from ui.widgets.text_utils import fit_text
@@ -165,7 +164,7 @@ class MusicScrubber:
         # Draw text above the track
         font = fonts.get("tiny")
         text_str = f"Progress:  {self.current_time_str} / {self.total_time_str}"
-        text_surf = font.render(text_str, True, (255, 255, 255))
+        text_surf = font.render(text_str, True, c.COLOR_WHITE)
         text_rect = text_surf.get_rect(topleft=(self.rect.x, self.rect.y - 20))
         surface.blit(text_surf, text_rect)
         
@@ -272,8 +271,8 @@ class Music_Player(ScrollPanes, Screen):
                             raw_img = pygame.image.load(icon_path).convert_alpha()
                             icon_img = pygame.transform.smoothscale(raw_img, ALBUM_COVER_SIZE)
                             break # Found an image, stop searching
-                        except Exception as e:
-                            print(f"Error loading icon {file} for {album}: {e}")
+                        except (pygame.error, OSError) as e:
+                            print(f"[ERROR] Could not load icon {file} for {album}: {e}")
             
             # Only registers a click (sound included) when below the clipping header!
             album_cb = self.start_new_album if album is None else (lambda a=album: self.toggle_album(a))
@@ -497,7 +496,7 @@ class Music_Player(ScrollPanes, Screen):
 
         # --- 5. Reset Audio Button ---
         reset_y = 300
-        self.elements.append(Button(slider_x, reset_y, "medium", "red", "Reset to Default", self.reset_audio_defaults))
+        self.elements.append(Button(slider_x, reset_y, "medium", "red", "Reset to Defaults", self.reset_audio_defaults))
 
         # The starting song is independent of active albums and shuffle exclusions.
         self.elements.append(ScreenLayer(self, "draw_starting_song_label"))
@@ -881,7 +880,7 @@ class Music_Player(ScrollPanes, Screen):
 
         font_title = fonts.get("heading1")
         font_norm = fonts.get("normal")
-        surface.blit(font_title.render("ALBUMS", True, (255, 255, 255)), (20, 80))
+        surface.blit(font_title.render("ALBUMS", True, c.COLOR_WHITE), (20, 80))
         now_playing = (f"Now Playing: {os.path.basename(self.controller.now_playing)}"
                        if self.controller.now_playing != "None" else "Now Playing: Nothing")
         surface.blit(font_norm.render(now_playing, True, c.COLOR_GOLD_HIGHLIGHT),
@@ -974,7 +973,7 @@ class TacticalSongsScreen(ModalScreen):
         self.elements.append(Button(
             self.panel_rect.centerx - TACTICAL_RESET_SIZE[0] // 2,
             self.panel_rect.bottom - TACTICAL_RESET_BOTTOM_GAP - TACTICAL_RESET_SIZE[1],
-            TACTICAL_RESET_SIZE, "red", "Reset to Default", self.reset_defaults))
+            TACTICAL_RESET_SIZE, "red", "Reset to Defaults", self.reset_defaults))
 
     def start_add_song(self, setting):
         items = [(f"{os.path.basename(track)} ({album})", track)

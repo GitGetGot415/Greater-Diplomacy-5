@@ -96,7 +96,7 @@ class Collector:
             if not availability(self.context, self.nation, candidate.target, candidate.action).allowed:
                 return False
             world = world_for(self.context)
-            nation_data = world if isinstance(world, dict) else getattr(world, "nation_data", {})
+            nation_data = world if isinstance(world, dict) else world.nation_data
             if mirrors_waiting_proposal(nation_data, self.nation, candidate.target, candidate.action):
                 return False
         return self._target_is_free(candidate.target)
@@ -282,7 +282,7 @@ def resource_offer(world, nation, partner, scenario_settings=None):
         return None
 
     person = ai_personality.get(world.nation_data, nation, scenario_settings)
-    turn = getattr(world, "total_turns", 0)
+    turn = world.total_turns
 
     # How hard this particular nation pushes this particular partner, this turn.
     # An ambitious one asks for more, one that likes you asks for less, one that
@@ -311,7 +311,7 @@ def resource_offer(world, nation, partner, scenario_settings=None):
     # figures while a small neighbour's spare fuel runs to two, the AI would
     # cheerfully offer 12,000 materials for 40 fuel and mean it. The comment here
     # used to say the recipient would price it properly, which was true and no
-    # help at all: trade_appetite only ever runs on the receiving side, so an
+    # help at all: the goods valuation only ever runs on the receiving side, so an
     # absurdly generous offer was generated and then trivially accepted.
     prices = ai_unit_eval.resource_prices(econ_a, stock_a)
     max_generosity = ai_tuning.AI_TRADE_EXCHANGE_BASE + ai_tuning.AI_TRADE_EXCHANGE_NEED

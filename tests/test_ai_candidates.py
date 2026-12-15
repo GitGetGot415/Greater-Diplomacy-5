@@ -200,7 +200,7 @@ class LegalityTests(unittest.TestCase):
 
     def emitted(self, game):
         ai_diplomacy.process_basic_proactive_ai(game)
-        asyncio.run(ai_diplomacy.process_proactive_llm_tasks(game))
+        asyncio.run(ai_diplomacy.finish_proactive_llm_tasks(game, ai_diplomacy.start_proactive_llm_tasks(game)))
         out = []
         for name, data in game.world.nation_data.items():
             if not isinstance(data, dict):
@@ -230,7 +230,6 @@ class LegalityTests(unittest.TestCase):
     def test_nothing_is_proposed_to_a_nation_that_is_gone(self):
         game = StubMapScreen(["A", "B"], human_players=[])
         game.world.map_data["2"]["owner"] = "A"      # B no longer owns anything
-        living = {name for name, _t, _a in self.emitted(game)}
         for name, target, _action in self.emitted(game):
             self.assertNotEqual(target, "B", "proposed to a dead nation")
 
@@ -244,7 +243,7 @@ class LegalityTests(unittest.TestCase):
         for i in range(1, 8):
             game.set_war("N0", f"N{i}")
         ai_diplomacy.process_basic_proactive_ai(game)
-        asyncio.run(ai_diplomacy.process_proactive_llm_tasks(game))
+        asyncio.run(ai_diplomacy.finish_proactive_llm_tasks(game, ai_diplomacy.start_proactive_llm_tasks(game)))
         for name, data in game.world.nation_data.items():
             if not isinstance(data, dict):
                 continue

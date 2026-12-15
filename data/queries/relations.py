@@ -351,10 +351,10 @@ def has_wargoal(nation, target_nation, nation_data, map_data=None):
 def power_ratio(ai_nation, target_nation, map_data, nation_data, id_to_province=None):
     """(border_ratio, global_ratio) between two nations.
 
-    The two quantities ai_thinks_it_can_win compares against its thresholds,
-    exposed as numbers so a caller can reason in degrees instead of a yes/no --
-    which is what lets a bold nation gamble on odds a careful one turns down.
-    ai_thinks_it_can_win is written in terms of this so the two cannot drift.
+    The two quantities compared against AI_WAR_STRENGTH_THRESHOLD and
+    AI_GLOBAL_STRENGTH_THRESHOLD, exposed as numbers so a caller can reason in
+    degrees instead of a yes/no -- which is what lets a bold nation gamble on
+    odds a careful one turns down.
     """
     if not id_to_province:
         id_to_province = {prov["id"]: prov for prov in map_data.values()}
@@ -379,14 +379,6 @@ def power_ratio(ai_nation, target_nation, map_data, nation_data, id_to_province=
     target_total_power = max(1.0, target_alliance_str + target_econ_power)
 
     return my_border_str / target_border_str, my_total_power / target_total_power
-
-
-def ai_thinks_it_can_win(ai_nation, target_nation, map_data, nation_data, id_to_province=None):
-    """Calculates if the AI believes it is strong enough to defeat the target (CTW)."""
-    border_ratio, global_ratio = power_ratio(ai_nation, target_nation, map_data, nation_data, id_to_province)
-
-    # AI needs local border superiority AND overall global viability
-    return border_ratio >= c.AI_WAR_STRENGTH_THRESHOLD and global_ratio >= c.AI_GLOBAL_STRENGTH_THRESHOLD
 
 
 def is_weaker_neighbor(ai_nation, target_nation, map_data, nation_data):

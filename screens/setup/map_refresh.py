@@ -12,6 +12,7 @@ from data.queries.content import apply_historical_leader_timeline
 from data.queries.saves import build_map_data_save, build_save_dict
 from data import queries
 from ui import dialogs
+from screens.game.map import Map
 
 
 def refresh_map_directories(screen, dirs_to_check, success_message="Data refreshed successfully!", options=None, *, context=None):
@@ -46,7 +47,6 @@ def refresh_map_directories(screen, dirs_to_check, success_message="Data refresh
     screen.refresh_status = "Initializing..."
 
     def _refresh_thread():
-        from screens.game.map import Map
         maps_processed = 0
 
         for scenario_dir, name, scenario_path, map_json_path in valid_scenarios:
@@ -63,8 +63,8 @@ def refresh_map_directories(screen, dirs_to_check, success_message="Data refresh
                             old_meta = json.load(f)
                             if "scenario_settings" in old_meta:
                                 temp_map_context.world.scenario_settings = old_meta["scenario_settings"]
-                    except Exception as e:
-                        print(f"Error reading meta.json for settings restoration: {e}")
+                    except (OSError, ValueError) as e:
+                        print(f"[ERROR] Could not read meta.json for settings restoration: {e}")
                 # ------------------------------------------------------------------
 
                 # 2. Execute the official resync pipeline
@@ -137,7 +137,8 @@ def refresh_map_directories(screen, dirs_to_check, success_message="Data refresh
                 screen.refresh_completed = maps_processed
 
             except Exception as e:
-                print(f"[REFRESH ERROR] Failed to automatically sync structural data profiles for '{name}': {e}")
+                # One broken map must not stop the refresh of the others: report it and go on.
+                print(f"[ERROR] Could not sync the structural data profiles for '{name}': {e}")
 
         screen.refresh_status = f"{success_message} Processed {maps_processed} maps."
         # Allow a short delay for the user to read the success message before closing the bar

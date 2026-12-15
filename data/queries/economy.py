@@ -217,7 +217,7 @@ def has_core(nation, province):
     touch the underlying `cores` list on the province, which other systems
     (claims, puppet release, etc.) still rely on.
     """
-    if getattr(c, "DISABLE_CORES", False):
+    if c.DISABLE_CORES:
         return True
     return nation in province.get("cores", [])
 
@@ -440,16 +440,7 @@ def generate_rebellion_name(cores_on_tile, nation_data):
     
     base_name = f"{combined_adj} {term}"
     
-    # Check for name collisions — only add number if needed, starting at 2
-    existing_names = {d.get("name", "") for d in nation_data.values() if isinstance(d, dict)}
-    
-    if base_name not in existing_names:
-        final_name = base_name
-    else:
-        suffix = 2
-        while f"{base_name} {suffix}" in existing_names:
-            suffix += 1
-        final_name = f"{base_name} {suffix}"
+    final_name = queries.unique_country_name(base_name, nation_data)
     
     # Generate a safe ID (lowercase)
     rebel_id = final_name.lower()
@@ -547,12 +538,6 @@ def refund_queue_item(nation_data_block, item, owner=None, map_data=None, *, con
 def can_afford(nation_data_block, costs_dict):
     """Returns True if the nation has enough resources to cover the costs."""
     return all(nation_data_block.get(res, 0) >= costs_dict.get(f"cost_{res}", 0) for res in c.ECON_RESOURCE_KEYS)
-
-
-def cancel_trade_escrow(proposer_data, params):
-    """Refunds escrowed resources from a pending trade proposal."""
-    for res in c.TRADE_RESOURCE_KEYS:
-        proposer_data[res] = proposer_data.get(res, 0) + params.get(f"give_{res}", 0)
 
 
 def get_conscription_damage_bonus(country_data):

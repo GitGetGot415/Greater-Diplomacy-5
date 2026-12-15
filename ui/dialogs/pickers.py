@@ -8,13 +8,18 @@ import subprocess
 import sys
 from data.platform import IS_WEB, pick_upload_file
 from ui import dialogs
+from ui.navigation.screen_runner import _run_pygame_sub_screen
+from ui.dialogs.color_picker_screen import ColorPickerScreen
+from ui import sound_effects
+from ui.dialogs.file_browser_screen import run_file_browser
+from ui.navigation.screen_runner import run_screen
+from ui.dialogs.checkbox_list_screen import CheckboxListScreen
+from ui.dialogs.list_select_screen import ListSelectScreen
 
 
 def open_listbox_selector(game_state, title, prompt, items, on_confirm_callback, *, is_enabled=None,
                           close_on_select=True, background_draw=None, selected_value=None):
     """Show a modal list, optionally redrawing its cached background after selections."""
-    from ui.dialogs.list_select_screen import ListSelectScreen
-    from ui.navigation.screen_runner import _run_pygame_sub_screen
     screen = ListSelectScreen(game_state, title, prompt, items, on_confirm_callback,
                               is_enabled=is_enabled, close_on_select=close_on_select,
                               background_draw=background_draw, selected_value=selected_value)
@@ -45,8 +50,6 @@ def open_checkbox_list(game_state, title, prompt, items, on_result, confirm_labe
     Answers on_result with the list of checked keys -- empty when nothing was
     ticked, None when the user cancelled, so the two cases stay distinguishable.
     """
-    from ui.dialogs.checkbox_list_screen import CheckboxListScreen
-    from ui.navigation.screen_runner import run_screen
     result = {}
     def _on_done(screen):
         _clear_phantom_hover(game_state)
@@ -62,8 +65,6 @@ def open_checkbox_list(game_state, title, prompt, items, on_result, confirm_labe
 
 def open_color_picker(game_state, title, initial_color, on_confirm_callback, *, on_reset=None):
     """In-engine RGB/hex color picker: replaces tkinter.colorchooser.askcolor."""
-    from ui.dialogs.color_picker_screen import ColorPickerScreen
-    from ui.navigation.screen_runner import _run_pygame_sub_screen
     screen = ColorPickerScreen(game_state, title, initial_color, on_confirm_callback, on_reset=on_reset)
     _run_pygame_sub_screen(game_state, screen)
 
@@ -71,8 +72,8 @@ def open_color_picker(game_state, title, initial_color, on_confirm_callback, *, 
 def open_character_picker(game_state, current_path, on_confirm_callback):
     """In-engine grid picker for choosing a character portrait: shows a
     thumbnail for every image under assets/characters/."""
+    # Local import: avoids a circular import with ui.dialogs.character_select_screen.
     from ui.dialogs.character_select_screen import CharacterSelectScreen
-    from ui.navigation.screen_runner import _run_pygame_sub_screen
     screen = CharacterSelectScreen(game_state, current_path, on_confirm_callback)
     _run_pygame_sub_screen(game_state, screen)
 
@@ -106,7 +107,6 @@ def open_file_browser(game_state, title, start_dir=None, mode="open_file", exten
         pick_upload_file(_on_result, extensions=extensions, multiple=(mode == "open_files"))
         return
 
-    from ui.dialogs.file_browser_screen import run_file_browser
     run_file_browser(title, start_dir, mode=mode, extensions=extensions,
                      game_state=game_state, on_result=_on_result,
                      initial_name=initial_name)
@@ -119,7 +119,7 @@ def copy_to_clipboard(text):
             pygame.scrap.init()
         pygame.scrap.put(pygame.SCRAP_TEXT, text.encode("utf-8"))
         return True
-    except Exception as e:
+    except (pygame.error, RuntimeError, AttributeError, NotImplementedError) as e:
         # pygame.scrap is unavailable in a number of macOS packaged builds.
         # pbcopy is part of macOS itself and gives reconnect/invite copying the
         # same reliable fallback as text-input paste uses through pbpaste.
@@ -130,13 +130,12 @@ def copy_to_clipboard(text):
                 return True
             except (OSError, subprocess.SubprocessError):
                 pass
-        print(f"Failed to copy to clipboard: {e}")
+        print(f"[WARN] Could not copy to the clipboard: {e}")
         return False
 
 
 def play_click_sound():
     """Plays the UI click sound."""
-    from ui import sound_effects
     sound_effects.play_ui_sound("click")
 
 
@@ -147,8 +146,6 @@ def ask_directory(game_state, title, initialdir, on_result):
 
 def ask_color(game_state, title, initial, on_result):
     """Native color picker; answers on_result with an (r, g, b) tuple, or None if cancelled."""
-    from ui.dialogs.color_picker_screen import ColorPickerScreen
-    from ui.navigation.screen_runner import _run_pygame_sub_screen
     result = {}
     screen = ColorPickerScreen(game_state, title, initial, lambda color: result.setdefault("color", color))
     _run_pygame_sub_screen(game_state, screen, on_done=lambda: on_result(result.get("color")))

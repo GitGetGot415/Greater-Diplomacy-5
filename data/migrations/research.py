@@ -155,6 +155,7 @@ def grant_research_prerequisites(saved, tech_tree):
     research tree. The equipment tracks are not changed, and no prerequisite uses them.
     It changes only the live state. A selected history turn becomes live state first.
     """
+    # Local import: avoids a circular import with data.queries.
     from data import queries
 
     def grant(research):

@@ -1,6 +1,6 @@
 """Volunteer division lifecycle and the rules shared by diplomacy and turns."""
 
-from data.state_access import world_for, session_for
+from data.state_access import world_for
 from collections import deque
 import math
 import copy

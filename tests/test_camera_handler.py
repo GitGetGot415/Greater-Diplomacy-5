@@ -1,6 +1,5 @@
 """Camera wrapping behavior for looping and bounded maps."""
 
-from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 

@@ -110,7 +110,7 @@ def draw(map_screen, surface):
     ui_elements.draw_pixel_button(surface, TOGGLE_RECT, TOGGLE_COLOR,
                                   hover_color=TOGGLE_HOVER, selected=is_open)
     label = fonts.get("button").render("HIDE THREADS" if is_open else "SHOW THREADS",
-                                       True, (255, 255, 255))
+                                       True, c.COLOR_WHITE)
     surface.blit(label, label.get_rect(center=TOGGLE_RECT.center))
     if is_open:
         _draw_panel(map_screen, surface)

@@ -607,7 +607,7 @@ class BattleEditorScreen(ScrollPanes, Screen):
 
         threshold = queries.format_number(c.AI_ROTATE_HEALTH_FRACTION * 100)
         dialogs.ask_yes_no(
-            "Organize Battle?",
+            "Organize Battle",
             "This replaces your manual arrangement across every lane of this battle. "
             "It clears lane assignments and Hold preferences for units you control, "
             "then assigns the frontline and reserves like how the AI would do it. "

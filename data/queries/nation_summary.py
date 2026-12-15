@@ -104,6 +104,7 @@ def get_country_summary(context, country_id):
     """
     world_state = world_for(context)
     session_state = session_for(context)
+    # Local import: avoids a circular import with map_logic.system32.combat_rules.
     from map_logic.system32 import combat_rules
 
     nation_data = world_state.nation_data

@@ -749,7 +749,6 @@ def air_unit_has_mission(unit, *, context=None):
 
 
 def is_air_transport(unit, *, context=None):
-    name = unit.get("type", "")
     # Truck names remain recognizable at the legacy-save/import boundary.
     if queries.is_in_transport(unit):
         original = queries.get_base_unit_type(unit)
@@ -797,5 +796,6 @@ def province_for_order(context, province_id):
 
 def canonical_unit_order(context, country_id, province, unit, order):
     """Preserve the public order-validation interface."""
+    # Local import: avoids a circular import with map_logic.actions.unit_actions.
     from map_logic.actions.unit_actions import canonical_order
     return canonical_order(context, country_id, province, unit, order)

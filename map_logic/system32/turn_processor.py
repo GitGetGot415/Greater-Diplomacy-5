@@ -23,7 +23,6 @@ def _reset_ai_progress(session_state, ai_total, model_total):
     for phase, total in totals.items():
         session_state.progress[phase].total = total
         session_state.progress[phase].completed = 0
-    session_state.proactive_llm_tasks = []
 
 
 def initialize_ai_progress(context, *, multi_turn=False):

@@ -57,7 +57,6 @@ class SessionState:
     multi_turn_processing_complete: bool = False
     multi_turn_abort_requested: bool = False
     loading_status_text: str = "Waiting..."
-    proactive_llm_tasks: list = field(default_factory=list)
     proactive_choices: list = field(default_factory=list)
     # This turn's AI letters as (sender, receiver, text), held for the send phase.
     queued_letters: list = field(default_factory=list)

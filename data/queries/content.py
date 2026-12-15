@@ -211,8 +211,8 @@ def save_scenario_settings(data):
     try:
         with open(cache_obj["path"], "w", encoding="utf-8") as f:
             json.dump(safe_data, f, indent=c.LIBRARY_JSON_INDENT)
-    except Exception as e:
-        print(f"Error saving {cache_obj['path']}: {e}")
+    except OSError as e:
+        print(f"[ERROR] Could not save {cache_obj['path']}: {e}")
 
 
 def clear_json_caches():
@@ -240,7 +240,7 @@ def _load_cached_json(cache_key, *, reload=False):
                 with open(file_path, "r", encoding="utf-8") as f:
                     cache_obj["data"] = json.load(f)
             except (OSError, ValueError) as e:
-                print(f"Error loading {file_path}: {e}")
+                print(f"[ERROR] Could not load {file_path}: {e}")
                 cache_obj["data"] = {}
         else:
             default_file = cache_obj.get("default")
@@ -273,12 +273,13 @@ def save_cached_json(cache_key, new_data):
     try:
         with open(cache_obj["path"], "w", encoding="utf-8") as f:
             json.dump(new_data, f, indent=c.LIBRARY_JSON_INDENT)
-    except Exception as e:
-        print(f"Error saving {cache_obj['path']}: {e}")
+    except OSError as e:
+        print(f"[ERROR] Could not save {cache_obj['path']}: {e}")
 
 
 def save_global_settings(controller):
     """Write the controller's settings through the current named schema."""
+    # Local import: avoids a circular import with data.io.keybind_io.
     from data.io import keybind_io
 
     keybind_io.save_settings_values(controller.keybinds, settings_schema.from_controller(controller))
@@ -296,6 +297,7 @@ def get_ai_threads():
     if saved:
         return saved
 
+    # Local import: avoids a circular import with map_logic.ai.ai_settings.
     from map_logic.ai import ai_settings
     return (c.DEFAULT_AI_THREADS_LOCAL if ai_settings.get_ai_mode() in ("OLLAMA", "CUSTOM")
             else c.DEFAULT_AI_THREADS)

@@ -243,7 +243,7 @@ def buildable_units(research, unit_library, *, research_index=None):
     Keeping it to one entry per family also holds the valuation at ~25 units
     instead of the 602 in the library.
     """
-    global _BUILDABLE_CACHE, _BUILDABLE_CACHE_LIBRARY
+    global _BUILDABLE_CACHE_LIBRARY
 
     # Compare the parsed index itself, not id() integers (identity tests on
     # large integers previously wiped this cache every call). Its identity

@@ -30,6 +30,7 @@ from data.queries.units import (
     unit_target_damage_multiplier,
 )
 from data import queries
+import numpy as np
 
 
 def is_tactical_player_unit(context, unit):
@@ -331,7 +332,6 @@ def get_air_unit_traits(unit_type, *, context=None):
     else:
         reposition = queries.air_order_radius(unit, "AIR_REPOSITION", context=context)
         traits = [f"Strike / Patrol range: {strike:g} map px; reposition: {reposition:g} px."]
-        patrol = queries.air_order_radius(unit, "AIR_PATROL", context=context)
         if stats["air_role"] == "fighter":
             multiplier = unit_target_damage_multiplier(unit, unit, air_to_air=True, context=context)
             traits.append(f"Air-to-air damage x{multiplier:g}; no bonus against ground targets.")
@@ -349,7 +349,6 @@ def build_air_geometry(context, id_surface=None):
     Rebuild after loading/repainting ID geometry; distances are discarded with it.
     """
     world_state = world_for(context)
-    import numpy as np
     surface = context.id_map if id_surface is None else id_surface
     pixels = pygame.surfarray.array2d(surface)
     colors = {surface.map_rgb(p["map_color"]): p["id"]
@@ -387,7 +386,6 @@ def air_distance_squared(context, base, target_id):
     runs = context._air_geometry.get(target_id)
     if runs is None or not len(runs):
         return float("inf")
-    import numpy as np
     x, y = base["center"]
     dx = np.maximum(np.maximum(runs[:, 0] - x, x - runs[:, 1]), 0)
     dy = np.maximum(np.maximum(runs[:, 2] - y, y - runs[:, 2] - 1), 0)
@@ -462,7 +460,6 @@ def get_air_targets(context, unit, base, kind, *, cache=None, candidate_ids=None
         queries.build_air_geometry(context)
     bounds = getattr(context, "_air_bounds", None)  # Headless fixtures can supply just pixel runs.
     if bounds is not None and isfinite(radius_squared):
-        import numpy as np
         ids, (left, right, bottom, top) = bounds
         x, y = base["center"]
         dx = np.maximum(np.maximum(left - x, x - right), 0)

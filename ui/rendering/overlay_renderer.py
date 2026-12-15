@@ -13,6 +13,7 @@ from map_logic.system32.combat_forecast import (
     estimated_combat_outcome,
     simulate_combat as _simulate_combat,
 )
+from data.io import country_io
 
 APPLY_TILT_TO_ARROWS = True # Whether the tilt compresses movement arrows
 APPLY_TILT_TO_STATUS_ICONS = True # Whether the tilt compresses training, disbanding, and construction icons
@@ -44,7 +45,7 @@ BUILDING_ICON_SCALE = 1.0
 UNIT_BOX_WIDTH = 80
 UNIT_BOX_HEIGHT = 40
 UNIT_BOX_BG_COLOR = (80, 80, 80, 200)
-UNIT_BOX_TEXT_COLOR = (255, 255, 255)
+UNIT_BOX_TEXT_COLOR = c.COLOR_WHITE
 
 #: How far outside the viewport a province centre may sit and still be drawn.
 #: A province is culled by its centre, but what hangs off it is much bigger than
@@ -414,7 +415,7 @@ def _draw_combat_bubble_turns(surface, rect, bubble, record, zoom):
     turns = record.get("estimated_turns")
     label = ("?" if not record.get("information_available", True)
              else "?" if turns is None else str(max(0, int(turns))))
-    text = fonts.get("tiny").render(label, True, (255, 255, 255))
+    text = fonts.get("tiny").render(label, True, c.COLOR_WHITE)
 
     # Render the label at the camera scale first. The subsequent fit is only a
     # guard against multi-digit values spilling over the bubble, so zooming the
@@ -676,11 +677,6 @@ def _midpoint_meetings(map_screen):
         if side_a and side_b:
             meetings.append((pair, prov_a, prov_b, side_a, side_b, pinned))
     return meetings
-
-
-def midpoint_bounce_pairs(map_screen):
-    """Return hostile crossings that survive the shared pinning check."""
-    return [meeting[0] for meeting in _midpoint_meetings(map_screen)]
 
 
 def midpoint_bounce_outcomes(map_screen):
@@ -991,21 +987,14 @@ def draw_overlay_content(map_screen, surface, draw_combat=True):
     for province, culled_sx, culled_sy in render_candidates:
         
         # --- FOG OF WAR VISIBILITY CHECK ---
-        is_vis = True
         is_partial = False
-        if map_screen.visible_provinces is not None:
-            if province["id"] in map_screen.visible_provinces:
-                is_vis = True
-            elif map_screen.partial_visible_provinces is not None and province["id"] in map_screen.partial_visible_provinces:
-                is_vis = False
+        if map_screen.visible_provinces is not None and province["id"] not in map_screen.visible_provinces:
+            if map_screen.partial_visible_provinces is not None and province["id"] in map_screen.partial_visible_provinces:
+                is_partial = True
+            elif map_screen.world.scenario_settings.get("fog_of_war_strength", c.DEFAULT_FOG_OF_WAR_STRENGTH) == "lite":
                 is_partial = True
             else:
-                fog_strength = map_screen.world.scenario_settings.get("fog_of_war_strength", c.DEFAULT_FOG_OF_WAR_STRENGTH)
-                if fog_strength == "lite":
-                    is_vis = False
-                    is_partial = True
-                else:
-                    continue # Completely hidden
+                continue # Completely hidden
             
         cx, cy = province["center"]
 
@@ -1112,7 +1101,7 @@ def draw_overlay_content(map_screen, surface, draw_combat=True):
                         if province.get("buildings") or province.get("building_queue"):
                             sym = symbol_loader.get_symbol("Unknown Building", map_screen.camera.zoom * BUILDING_ICON_SCALE)
                             if sym:
-                                sym = map_utils.apply_tilt(sym, map_screen.camera.tilt_factor, getattr(c, 'APPLY_TILT_TO_OVERLAYS', True))
+                                sym = map_utils.apply_tilt(sym, map_screen.camera.tilt_factor, c.APPLY_TILT_TO_OVERLAYS)
                                 draw_x = sx - (sym.get_width() // 2)
                                 draw_y = sy - (sym.get_height() // 2)
                                 surface.blit(sym, (draw_x, draw_y))
@@ -1200,7 +1189,7 @@ def draw_overlay_content(map_screen, surface, draw_combat=True):
                                 h_scaled
                             )
                             pygame.draw.rect(surface, color, rect)
-                            pygame.draw.rect(surface, (255, 255, 255), rect, 1) # Border
+                            pygame.draw.rect(surface, c.COLOR_WHITE, rect, 1) # Border
                     
                     # Draw Construction Hammer
                     if queries.is_constructing_building(province):
@@ -1254,7 +1243,7 @@ def draw_overlay_content(map_screen, surface, draw_combat=True):
                                     c_col, w_scaled, h_scaled = icon[2], icon[3], icon[4]
                                     rect = pygame.Rect(current_x, sy - (h_scaled // 2), w_scaled, h_scaled)
                                     pygame.draw.rect(surface, c_col, rect)
-                                    pygame.draw.rect(surface, (255, 255, 255), rect, 1)
+                                    pygame.draw.rect(surface, c.COLOR_WHITE, rect, 1)
                                     current_x += w_scaled + icon_spacing
 
     if map_screen.secondary_mode == "UNITS":
@@ -1309,7 +1298,7 @@ def unit_box_size(map_screen):
     display_scale = 0.25 + (map_screen.camera.zoom * 0.12)
     scaled_w = max(20, int(UNIT_BOX_WIDTH * display_scale))
     scaled_h = max(8, int(UNIT_BOX_HEIGHT * display_scale))
-    if map_screen.camera.tilt_factor < 0.99 and getattr(c, 'APPLY_TILT_TO_OVERLAYS', True):
+    if map_screen.camera.tilt_factor < 0.99 and c.APPLY_TILT_TO_OVERLAYS:
         scaled_h = max(8, int(scaled_h * map_screen.camera.tilt_factor))
     return scaled_w, scaled_h, display_scale
 
@@ -1426,9 +1415,9 @@ def _get_box_template(symbol_name, border_color, inverted, owner=None):
     box_surf = pygame.Surface((internal_w, internal_h), pygame.SRCALPHA)
 
     if inverted:
-        box_surf.fill((255, 255, 255))
-        pygame.draw.rect(box_surf, (0, 0, 0), box_surf.get_rect(), 4)
-        symbol = (symbol_loader.get_symbol(symbol_name, 2.5, color=(0, 0, 0), country=owner)
+        box_surf.fill(c.COLOR_WHITE)
+        pygame.draw.rect(box_surf, c.COLOR_BLACK, box_surf.get_rect(), 4)
+        symbol = (symbol_loader.get_symbol(symbol_name, 2.5, color=c.COLOR_BLACK, country=owner)
                   if symbol_name else None)
     else:
         box_surf.fill(UNIT_BOX_BG_COLOR)
@@ -1471,11 +1460,11 @@ def unit_box(symbol_name, border_color, count, inverted, size, owner=None):
         box_surf = template.copy()
 
         if inverted:
-            text_color = (0, 0, 0)
-            shadow_color = (255, 255, 255)
+            text_color = c.COLOR_BLACK
+            shadow_color = c.COLOR_WHITE
         else:
             text_color = UNIT_BOX_TEXT_COLOR
-            shadow_color = (0, 0, 0)
+            shadow_color = c.COLOR_BLACK
 
         # Draw Unit Count Text
         font = fonts.get("button")
@@ -1662,7 +1651,7 @@ def compact_army_group_icon(army, best_unit, owner_color, owner, size, count,
 
         font = fonts.get("button")
         count_text = font.render(str(count), True, UNIT_BOX_TEXT_COLOR)
-        count_shadow = font.render(str(count), True, (0, 0, 0))
+        count_shadow = font.render(str(count), True, c.COLOR_BLACK)
         max_count_size = max(1, round(diameter * 0.34))
         if (count_text.get_width() > max_count_size
                 or count_text.get_height() > max_count_size):
@@ -1740,7 +1729,7 @@ def compact_army_groups(map_screen, combat_unit_ids):
                 [unit for unit, _province in domain_records])
             if not best_unit:
                 continue
-            owner_color = map_screen.nation_colors.get(player_country, (200, 200, 200))
+            owner_color = map_screen.nation_colors.get(player_country, country_io.DEFAULT_NATION_COLOR)
             icon = compact_army_group_icon(army, best_unit, owner_color, player_country,
                                            box_size, len(units), zoom=map_screen.camera.zoom)
             groups.append({"army": army, "units": units,
@@ -1840,7 +1829,7 @@ def compact_area_unit_groups(map_screen, combat_unit_ids, organized_unit_object_
             best_unit = queries.get_best_unit_by_defense_then_attack_then_speed(units)
             if not best_unit:
                 continue
-            owner_color = map_screen.nation_colors.get(owner, (200, 200, 200))
+            owner_color = map_screen.nation_colors.get(owner, country_io.DEFAULT_NATION_COLOR)
             icon = compact_army_group_icon(None, best_unit, owner_color, owner,
                                            box_size, len(units), zoom=map_screen.camera.zoom)
             anchor_province = cluster_records[0][1]
@@ -2248,7 +2237,7 @@ def draw_unit_icon(map_screen, surface, sx, sy, province, is_partial=False,
             continue
 
         unit_count = len(owner_units)
-        owner_color = map_screen.nation_colors.get(owner, (200, 200, 200))
+        owner_color = map_screen.nation_colors.get(owner, country_io.DEFAULT_NATION_COLOR)
 
         # --- TACTICAL MODE INVERSION ---
         is_player_tactical = map_screen.session.tactical_mode and map_screen.session.player_unit is best_unit

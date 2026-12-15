@@ -3,7 +3,6 @@
 They are not conversion rules for older formats. A changed library changes their result.
 """
 
-import copy
 import re
 
 from map_logic.diplomacy.diplomacy_events import log_global_event
@@ -46,14 +45,6 @@ def clamp_building_queue(queue, building_library):
                 entry["item_name"] = clamped
 
 
-def normalize_production_order(entry, expected):
-    """Complete older queue entries without replacing explicit countdowns or payments."""
-    result = copy.deepcopy(entry)
-    for key, value in copy.deepcopy(expected).items():
-        result.setdefault(key, value)
-    return result
-
-
 def repair_faction_rosters(nation_data, map_data):
     """Drops from every faction roster the members who should never have been on it.
 
@@ -72,6 +63,7 @@ def repair_faction_rosters(nation_data, map_data):
     nation is deleted. Each repair is logged, so a roster changing between one
     session and the next is traceable rather than mysterious.
     """
+    # Local import: avoids a circular import with data.queries.
     from data import queries
 
     for name, data in list(nation_data.items()):

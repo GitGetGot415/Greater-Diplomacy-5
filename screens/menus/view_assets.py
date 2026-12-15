@@ -34,17 +34,6 @@ IMAGE_EXTENSIONS = (".png",)
 TEXT_EXTENSIONS = (".txt",)
 VIEWABLE_EXTENSIONS = IMAGE_EXTENSIONS + TEXT_EXTENSIONS
 
-def _truncate_text(text, font, max_width):
-    """Kept as a local name; the implementation moved to ui/widgets/text_utils.py, whose
-    fit_text is this same binary search shared with the file browser."""
-    return text_utils.fit_text(text, font, max_width)
-
-
-def _wrap_text(text, font, max_width):
-    """Kept as a local name; ui/text_utils.wrap_text is this implementation,
-    promoted to be the one every screen shares."""
-    return text_utils.wrap_text(text, font, max_width)
-
 
 # Folders that hold non-image, non-text assets and shouldn't show up as browsable albums.
 EXCLUDED_ASSET_FOLDERS = {"sounds", "fonts"}
@@ -147,7 +136,7 @@ class View_Assets(ScrollPanes, Screen):
         font = fonts.get(PREVIEW_TEXT_FONT)
         max_width = max(1, PREVIEW_W - PREVIEW_MARGIN * 2)
 
-        self.preview_lines = _wrap_text(raw_text, font, max_width)
+        self.preview_lines = text_utils.wrap_text(raw_text, font, max_width)
         self.preview_line_h = font.get_height() + 4
 
         avail_h = max(1, c.SCREEN_HEIGHT - HEADER_H - PREVIEW_MARGIN * 2)
@@ -196,7 +185,7 @@ class View_Assets(ScrollPanes, Screen):
                 raw_img = pygame.image.load(path).convert_alpha()
                 self.preview_surface = self._scale_to_fit(raw_img)
                 self.preview_kind = "image"
-        except Exception as e:
+        except (pygame.error, OSError) as e:
             self.preview_error = f"Failed to load {name}: {e}"
 
         self.refresh_ui()
@@ -265,7 +254,7 @@ class View_Assets(ScrollPanes, Screen):
             is_active = name == self.current_file
             color = "orange" if is_active else "grey"
             cb = lambda n=name: self.select_file(n)
-            label = _truncate_text(name, file_font, file_btn_w - 20)
+            label = text_utils.fit_text(name, file_font, file_btn_w - 20)
 
             btn = Button(FOLDER_PANE_W + 15, y, "asset_file", color, label, cb, font_preset=FILE_FONT_PRESET,
                          sound_kind="select_sub_category")
@@ -318,9 +307,9 @@ class View_Assets(ScrollPanes, Screen):
 
         font_title = fonts.get("heading2")
         # Sits below the Back button so the two never overlap.
-        surface.blit(font_title.render("FOLDERS", True, (255, 255, 255)), (20, 72))
+        surface.blit(font_title.render("FOLDERS", True, c.COLOR_WHITE), (20, 72))
         folder_label = self.current_folder.upper() if self.current_folder else "FILES"
-        surface.blit(font_title.render(folder_label, True, (255, 255, 255)), (FOLDER_PANE_W + 15, 72))
+        surface.blit(font_title.render(folder_label, True, c.COLOR_WHITE), (FOLDER_PANE_W + 15, 72))
 
         name_surf = fonts.get("normal").render(self.current_file or "No file selected",
                                                  True, c.COLOR_GOLD_HIGHLIGHT)
@@ -350,7 +339,7 @@ class View_Assets(ScrollPanes, Screen):
             self._draw_text_preview(surface)
         else:
             msg = self.preview_error or "No file selected"
-            color = (255, 100, 100) if self.preview_error else (150, 150, 150)
+            color = (255, 100, 100) if self.preview_error else c.UI_TEXT_MUTED
             text_surf = fonts.get("normal").render(msg, True, color)
             surface.blit(text_surf, text_surf.get_rect(center=center))
 

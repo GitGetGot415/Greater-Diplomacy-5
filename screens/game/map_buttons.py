@@ -268,6 +268,7 @@ def _build_editor_buttons(map_screen):
 
 
 def _submit_realtime_turn(map_screen):
+    # Local import: desktop-only real-time networking stays off web code paths.
     from data.multiplayer.realtime.session import collect_map_commands, RealtimeError
 
     turn = map_screen._realtime_snapshot_turn
@@ -311,6 +312,7 @@ def _submit_realtime_turn(map_screen):
 
 
 def _unsubmit_realtime_turn(map_screen):
+    # Local import: desktop-only real-time networking stays off web code paths.
     from data.multiplayer.realtime.session import RealtimeError
 
     def confirmed(accepted):
@@ -342,7 +344,7 @@ def _export_tournament_move(map_screen):
         except (OSError, ValueError) as error:
             map_screen.show_feedback(f"Move export failed: {error}")
             return
-        map_screen.show_feedback(f"Move exported to {path}")
+        map_screen.show_feedback(f"Move exported to {path}.")
 
     file_exchange.choose_save_destination(export_path, export, game_state=map_screen,
                                           title="Export Turn")
@@ -361,7 +363,7 @@ def _import_tournament_move(map_screen):
                     show_move_rejection(map_screen, rejection)
                 map_screen.show_feedback("Move import rejected. See the notification for details.")
                 return
-            map_screen.show_feedback(f"Move imported from {os.path.basename(file_path)}")
+            map_screen.show_feedback(f"Move imported from {os.path.basename(file_path)}.")
 
             map_screen.refresh_map_layers(
                 "political", "factions", "relations", "cores", "faction_territories")
@@ -395,7 +397,7 @@ def _build_turn_buttons(map_screen):
 
     report_rect = resource_hud.unit_event_button_rect()
     map_screen.btn_unit_events = Button(
-        report_rect.x, report_rect.y, "small_square", "yellow", "Unit events",
+        report_rect.x, report_rect.y, "small_square", "yellow", "Unit Events",
         _sub_screen_opener(map_screen, "screens.game.unit_events_screen", "UnitEventsScreen"),
         image=icons.get("mail"), show_text=False, sound_kind=None)
     unit_events.refresh_presentation(map_screen)
@@ -821,10 +823,6 @@ def bilateral_response_forecast(map_screen, target, action):
     return ("YES" if verdict.accepted else "NO"), verdict.reason
 
 
-def bilateral_response_indicator(map_screen, target, action):
-    return bilateral_response_forecast(map_screen, target, action)[0]
-
-
 def cached_bilateral_response_forecast(map_screen, target, action):
     """Reuse proposal availability and forecasts until input or world state changes."""
     revision = map_screen._presentation_cache_revision
@@ -843,10 +841,6 @@ def cached_bilateral_response_forecast(map_screen, target, action):
     return cache[1][key]
 
 
-def cached_bilateral_response_indicator(map_screen, target, action):
-    return cached_bilateral_response_forecast(map_screen, target, action)[0]
-
-
 def set_bilateral_response_indicator(map_screen, button, target, action,
                                     applicable=True):
     """Set the response image and its reason together."""
@@ -857,7 +851,7 @@ def set_bilateral_response_indicator(map_screen, button, target, action,
 
 @lru_cache(maxsize=32)
 def _render_response_tooltip(font, reason):
-    return tuple(font.render(line, True, (255, 255, 255))
+    return tuple(font.render(line, True, c.COLOR_WHITE)
                  for line in wrap_text(reason, font, AI_RESPONSE_TOOLTIP_WIDTH))
 
 
@@ -1060,7 +1054,6 @@ def _update_turn_buttons(map_screen, is_sel, is_thinking):
         session = map_screen.realtime_session
         player = session.players.get(map_screen.realtime_player_id)
         submission_pending = bool(map_screen.realtime_submission_pending)
-        locked = (session.phase != "TURN" or not player or player.submitted or player.eliminated)
         connection_lost = bool(map_screen.realtime_connection_error)
         map_screen.btn_next_turn.text = ("Submitting..." if submission_pending else
                                          "Unsubmit Turn" if player and player.submitted else "Submit Turn")

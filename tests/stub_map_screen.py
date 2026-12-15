@@ -47,6 +47,10 @@ UI_STATE = {
     "_relations_hovered_province": None,
     "_viewport_scale_cache": None, "_hover_glow_scale_cache": None,
     "_badge_state_cache": None, "is_unit_selected": lambda _unit: False,
+    "tactical_combat_supply": (None, None), "queue_scroll_max": 0, "loaded_tournament_path": None,
+    "pending_unit": None, "_orders_return_to_province_menu": True, "_orders_entered_from_combat_bubble": False,
+    "_tooltip_conversions": (None, None), "ready_btn_rect": None, "force_skip_btn_rect": None,
+    "multi_turn_abort_btn_rect": None, "confirm_rect": None, "cancel_rect": None,
     "map_mode": "POLITICAL", "secondary_mode": "BLANK",
 }
 
@@ -193,7 +197,6 @@ class StubMapScreen(MapDouble):
         self.session.loading_status_text = ""
         self.session.progress["responsive_tasks"].total = 0
         self.session.progress["responsive_tasks"].completed = 0
-        self.session.proactive_llm_tasks = []
         # Each AI nation's menu of legal moves, held between the proactive
         # pass that builds it and the director pass that picks from it.
         self.session.proactive_choices = []
@@ -237,7 +240,6 @@ class StubMapScreen(MapDouble):
         fill_state_defaults(self)
 
     def _add_nation(self, name):
-        prov_id = self._next_prov_id
         self.world.nation_data[name] = {
             "name": name,
             "is_playable": True,
@@ -370,6 +372,12 @@ class StubMapScreen(MapDouble):
         from map_logic.diplomacy import diplomacy_processor
         return diplomacy_processor.toggle_diplomatic_response(
             self.world.nation_data, responder, sender, verdict, action, message)
+
+
+def apply_drafts(actions, drafts):
+    """Validate every country's commands, then apply them, as tournament and real-time hosts do."""
+    actions.apply_validated_drafts({country: actions.validate_draft(country, commands)
+                                    for country, commands in drafts.items()})
 
 
 def synchronous_progress(jobs, worker, _caption, on_result):

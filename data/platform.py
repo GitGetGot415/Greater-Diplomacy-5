@@ -401,7 +401,7 @@ def pick_upload_file(on_result, extensions=None, multiple=False):
             dest = os.path.join("/tmp", name)
             try:
                 shutil.move(src, dest)
-            except Exception:
+            except OSError:
                 dest = src
             paths.append(dest)
 
@@ -557,6 +557,7 @@ async def restore_persisted_dir(root):
     """
     if not IS_WEB:
         return
+    # Local import: pygbag's browser-only platform module, not the standard library one.
     import platform
     _ensure_persist_js()
     # Absolute, not the bare "saves"/"tournament_saves" passed in: pygbag's cwd
@@ -585,6 +586,7 @@ def sync_persisted_dir(root):
     """
     if not IS_WEB or root not in _persisted_roots():
         return
+    # Local import: pygbag's browser-only platform module, not the standard library one.
     import platform
     # constants imports IS_WEB from this module; defer this import as above.
     import data.constants as c

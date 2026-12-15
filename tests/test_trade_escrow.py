@@ -6,7 +6,7 @@ trade screen's evaluate_input, which meant it happened for the player and for
 nobody else:
 
   - an accepted AI trade handed over materials the AI never paid, minting them;
-  - a rejected AI trade called cancel_trade_escrow on the AI, *refunding* an
+  - a rejected AI trade called the old refund helper on the AI, *refunding* an
     offer it had never funded -- so every offer the player turned down made the
     AI richer.
 

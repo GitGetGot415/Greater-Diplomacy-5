@@ -25,6 +25,7 @@ import unittest
 import data.constants as c
 from map_logic.ai import ai_director, ai_prompts
 from tests.stub_map_screen import MapDouble
+from tests.test_ai_responses import lines_for
 
 
 class VoiceRuleStatedTests(unittest.TestCase):
@@ -129,10 +130,10 @@ class ProactiveWordingTests(unittest.TestCase):
 
     def test_a_canned_verdict_line_is_not_reused_for_the_move(self):
         self.assertIn(self.retaliate("We reject your proposal.", llm=False)[0],
-                      ai_prompts.lines_for("PROACTIVE_CEASEFIRE"))
+                      lines_for("PROACTIVE_CEASEFIRE"))
 
     def test_an_empty_reply_falls_back_to_the_canned_line(self):
-        self.assertIn(self.retaliate("")[0], ai_prompts.lines_for("PROACTIVE_CEASEFIRE"))
+        self.assertIn(self.retaliate("")[0], lines_for("PROACTIVE_CEASEFIRE"))
 
     def test_a_third_person_reply_keeps_its_words(self):
         self.assertEqual(self.retaliate("Switzerland offers a ceasefire.")[0],

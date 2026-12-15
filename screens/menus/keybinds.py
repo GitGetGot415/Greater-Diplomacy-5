@@ -141,7 +141,7 @@ class Keybinds(Screen):
             y += KEYBINDS_ROW_GAP_Y
 
         self.elements.append(
-            Button(KEYBINDS_RESET_X, y + KEYBINDS_RESET_GAP_Y, "medium", "red", "Reset Keybinds", self.reset_defaults)
+            Button(KEYBINDS_RESET_X, y + KEYBINDS_RESET_GAP_Y, "medium", "red", "Reset to Defaults", self.reset_defaults)
         )
 
     def _add_binding_column(self, actions, x):

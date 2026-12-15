@@ -289,14 +289,11 @@ class LandBehavior:
             fighter.route.clear()
             fighter.position_goal = None
             return throttle, heading
-        revision = self.battlefield.revision
-        reconsider = (self.elapsed >= fighter.navigate_at or fighter.route_revision != revision
-                      or fighter.position_target is not target)
+        reconsider = self.elapsed >= fighter.navigate_at or fighter.position_target is not target
         retreating = (fighter.data["health"] < fighter.data["max_health"] * rules.FALL_BACK_HEALTH
                       and self._healthy_sides[fighter.side])
         if reconsider:
             fighter.navigate_at = self.elapsed + rules.NAVIGATION_SECONDS
-            fighter.route_revision = revision
             fighter.position_target = target
             fighter.position_goal = None
             flanking = rules.BEHAVIORS.get(fighter.shape) == "flank" and not fighter.flank_complete

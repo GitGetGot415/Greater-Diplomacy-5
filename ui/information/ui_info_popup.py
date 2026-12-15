@@ -6,6 +6,7 @@ from map_logic.diplomacy import military_attaches
 from ui.bars import ui_bars
 from ui.widgets.text_utils import fit_text
 from ui.widgets.ui_elements import draw_pixel_panel
+from data.number_utils import count_label
 
 # ==========================================
 # CONTENT LIMITS
@@ -164,7 +165,6 @@ def draw_unit_info(map_screen, surface):
         return
 
     owner = map_screen.selected_province.get("owner", "Unclaimed")
-    is_foreign = queries.is_foreign_playable(owner, map_screen.session.player_country, map_screen.world.nation_data)
 
     # --- Diplomatic Info (Faction & Wars) ---
     if owner not in c.UNPLAYABLE_NATIONS:
@@ -172,7 +172,7 @@ def draw_unit_info(map_screen, surface):
         pygame.draw.rect(surface, (40, 30, 40), dip_rect)
         pygame.draw.rect(surface, (150, 100, 250), dip_rect, 2)
 
-        dip_title = map_screen.font.render(DIPLOMATIC_INFO_TITLE, True, (255, 255, 255))
+        dip_title = map_screen.font.render(DIPLOMATIC_INFO_TITLE, True, c.COLOR_WHITE)
         surface.blit(dip_title, (dip_rect.x + 10, dip_rect.y + 10))
 
         # --- SCROLLABLE BODY ---
@@ -274,8 +274,8 @@ def draw_unit_info(map_screen, surface):
                 surface.blit(map_screen.small_font.render("Truce With:", True, (200, 200, 100)), (dip_rect.x + 10, y_offset))
                 y_offset += 20
                 for t, turns_left in truces.items():
-                    t_disp = map_screen.world.nation_data.get(t, {}).get("name", t)
-                    surface.blit(map_screen.small_font.render(f" - {t_disp} ({turns_left} turns)", True, c.UI_TEXT_LIGHT), (dip_rect.x + 10, y_offset))
+                    t_disp = queries.get_country_display_name(t, map_screen.world.nation_data)
+                    surface.blit(map_screen.small_font.render(f" - {t_disp} ({count_label(turns_left, 'turn')})", True, c.UI_TEXT_LIGHT), (dip_rect.x + 10, y_offset))
                     y_offset += 20
 
             # --- MILITARY ACCESS, BOTH WAYS ---

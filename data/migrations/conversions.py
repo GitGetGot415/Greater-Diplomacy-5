@@ -48,6 +48,7 @@ def convert_image_text(value, size):
     PNG text starts with the PNG signature, so this rule does nothing to current text.
     Other text stays unchanged; the image reader shows unreadable text as a blank image, as before.
     """
+    # Local import: avoids a circular import with data.queries.
     from data import queries
     if not isinstance(value, str) or value in ("", "DEFAULT"):
         return value
@@ -406,6 +407,7 @@ def _scripted_event(event, aliases, path):
 
 def _province(province, terrain, aliases, path):
     """Convert one province record. terrain is the province's map terrain."""
+    # Local import: avoids a circular import with data.queries.
     from data import queries
     buildings = container(province, "buildings", list, path, repair=True)
     buildings[:] = [name for name in buildings if isinstance(name, str)]

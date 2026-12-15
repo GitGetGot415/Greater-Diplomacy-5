@@ -64,7 +64,7 @@ def process_queues(context):
                 if item.get("order_type") == "CORE":
                     ownership.add_core(context, province, current_owner, refresh_visuals=False, primary=False)
                     if current_owner == session_state.player_country:
-                        context.show_feedback(f"CORED: Province {province.get('id')}")
+                        context.show_feedback(f"Province {province.get('id')} cored.")
                         
                 elif item.get("order_type") == "REMOVE_CORE":
                     
@@ -109,37 +109,16 @@ def process_queues(context):
                             
                         # Bake the actual image into base64 so the rendering system doesn't
                         # mistakenly try to load a local file named after the rebellion.
-                        try:
-                            surf = queries.decode_b64_to_surf(reb_flag_data, c.FLAG_SIZE, country_name=primary_core)
-                            reb_flag_data = queries.encode_surf_to_b64(surf)
-                        except Exception:
-                            pass
+                        surf = queries.decode_b64_to_surf(reb_flag_data, c.FLAG_SIZE, country_name=primary_core)
+                        reb_flag_data = queries.encode_surf_to_b64(surf)
                     
                     # --- Helper to create a rebellion country and spawn militia ---
                     def _spawn_rebellion(target_prov, cores_for_naming, militia_count):
                         reb_id, reb_name = queries.generate_rebellion_name(cores_for_naming, world_state.nation_data)
                         
-                        reb_data = {
-                            "name": reb_name,
-                            "color": list(reb_color),
-                            "flag_data": reb_flag_data,
-                            "is_playable": True,
-                            "is_rebellion": True,
-                            "research": {"militia": militia_lvl},
-                            "at_war_with": [current_owner],
-                            "pending_diplomacy": {},
-                            "diplo_responses": {},
-                            "claims": [],
-                            "claim_queue": [],
-                            "revoke_queue": [],
-                            "return_queue": [],
-                            "puppets": [],
-                            "master": "",
-                            "puppet_type": "",
-                            "manpower": 0,
-                            "materials": 0,
-                            "fuel": 0
-                        }
+                        reb_data = queries.new_country_record(reb_name, reb_color, {"militia": militia_lvl},
+                                                              flag_data=reb_flag_data, is_rebellion=True,
+                                                              at_war_with=[current_owner])
                         world_state.nation_data[reb_id] = reb_data
                         
                         if reb_id not in world_state.nation_data[current_owner].get("at_war_with", []):
@@ -177,7 +156,7 @@ def process_queues(context):
                     
                     # --- PRIMARY REBELLION (on the tile where cores were removed) ---
                     primary_militia = random.randint(c.REBELLION_MIN_MILITIA, c.REBELLION_MAX_MILITIA)
-                    primary_reb_id = _spawn_rebellion(province, foreign_cores, primary_militia)
+                    _spawn_rebellion(province, foreign_cores, primary_militia)
                     
                     # --- SECONDARY/TERTIARY REBELLIONS (nearby tiles with matching cores) ---
                     if primary_core:
@@ -201,7 +180,7 @@ def process_queues(context):
                                 _spawn_rebellion(ter_prov, ter_cores, c.REBELLION_TERTIARY_MILITIA)
                     
                     if current_owner == session_state.player_country:
-                        context.show_feedback(f"CORES REMOVED: Rebellion Sparked in {province.get('id')}!")
+                        context.show_feedback(f"Cores removed. Rebellion in province {province.get('id')}.")
                         
                         
                 else:
@@ -232,7 +211,7 @@ def process_queues(context):
                         province["buildings"].append(b_name)
                         
                         if current_owner == session_state.player_country:
-                            context.show_feedback(f"CONSTRUCTED: {b_name}")
+                            context.show_feedback(f"Constructed {b_name}.")
         
                 # --- CRITICAL FIX: Safely remove the item, accounting for list replacement ---
                 if item in b_queue:
@@ -256,7 +235,7 @@ def process_queues(context):
                 
                 province["units"].append(new_unit_data)
                 if current_owner == session_state.player_country:
-                    context.show_feedback(f"DEPLOYED: {unit_type}")
+                    context.show_feedback(f"Deployed {unit_type}.")
         
                 # --- CRITICAL FIX: Safely remove the item, accounting for list replacement ---
                 if item in u_queue:

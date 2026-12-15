@@ -25,7 +25,6 @@ from ui.dialogs import pickers
 from ui.dialogs import file_exchange
 from data.io.country_io import DEFAULT_NATION_COLOR
 from ui import dialogs
-from ui.bars import ui_bars
 from ui.background_styles import EDITOR_PANEL_STYLES
 from ui.widgets import ui_elements
 from ui import sound_effects
@@ -35,6 +34,7 @@ from ui.widgets.ui_elements import Button, TextField, make_back_button, make_cho
 from ui.rendering.font_manager import fonts
 
 from ui.navigation import screen_runner
+from data.number_utils import count_label
 
 
 PAD = 20
@@ -182,7 +182,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
         count = len(self.data.get(country, []))
         dialogs.ask_yes_no(
             "Remove Country",
-            f"Stop tracking {queries.get_country_display_name(country, queries.get_country_data())} and discard its {count} timeline entr{'y' if count == 1 else 'ies'}?\n"
+            f"Stop tracking {queries.get_country_display_name(country, queries.get_country_data())} and discard its {count_label(count, 'timeline entry', 'timeline entries')}?\n"
             f"This isn't written to disk until you Save Timeline.",
             on_confirm)
 
@@ -251,8 +251,8 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
             try:
                 img = pygame.image.load(file_path).convert_alpha()
                 scaled = pygame.transform.scale(img, size)
-            except Exception:
-                dialogs.show_error(f"Import Failed", f"Could not load that image as a {label.lower()}.")
+            except (pygame.error, OSError):
+                dialogs.show_error("Import Failed", f"Could not load that image as a {label.lower()}.")
                 return
             entry[field] = queries.encode_surf_to_b64(scaled)
             self.refresh_ui()
@@ -360,7 +360,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
         def on_loaded(data):
             if not self._is_valid_timeline(data):
                 dialogs.show_error(
-                    "Import Error", "That file doesn't look like a historical leaders timeline.")
+                    "Import Failed", "That file doesn't look like a historical leaders timeline.")
                 return
 
             def on_confirm(ok):
@@ -374,9 +374,9 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
                 self.refresh_ui()
 
             dialogs.ask_yes_no(
-                "Import Timeline?",
+                "Import Timeline",
                 "This replaces your current historical leaders timeline, including any unsaved "
-                "edits, with the imported file. This can't be undone.", on_confirm)
+                "edits, with the imported file. This cannot be undone.", on_confirm)
 
         file_exchange.import_json_file(self, "Select historical_leaders.json", on_loaded)
 
@@ -387,8 +387,8 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
             try:
                 with open(c.HISTORICAL_LEADERS_DEFAULT_PATH, "r", encoding="utf-8") as f:
                     default_data = json.load(f)
-            except Exception as e:
-                dialogs.show_error("Reset Error", str(e))
+            except (OSError, ValueError) as e:
+                dialogs.show_error("Reset Failed", str(e))
                 return
             queries.save_historical_leader_timeline(default_data)
             self._load_from_disk()
@@ -398,9 +398,9 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
             self.refresh_ui()
 
         dialogs.ask_yes_no(
-            "Reset to Defaults?",
+            "Reset to Defaults",
             "This overwrites historical_leaders.json with the game's built-in defaults, discarding "
-            "every custom entry and any unsaved edits. This can't be undone.", on_confirm)
+            "every custom entry and any unsaved edits. This cannot be undone.", on_confirm)
 
     # ------------------------------------------------------------------ #
     #                              BUILD UI                               #
@@ -582,13 +582,13 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
 
         header = fonts.get("heading2").render(
             f"Timeline: {self.active_country}" if self.active_country else "Select a country",
-            True, c.COLOR_GOLD_HIGHLIGHT if self.active_country else (200, 200, 200))
+            True, c.COLOR_GOLD_HIGHLIGHT if self.active_country else c.UI_TEXT_LIGHT)
         surface.blit(header, (self.timeline_rect.x, self.timeline_rect.y - 40))
 
         if self.active_country and not self.data.get(self.active_country):
             msg = fonts.get("normal").render(
                 "No entries yet -- Add Entry sets when this country's name/adjective/leader take effect.",
-                True, (200, 200, 200))
+                True, c.UI_TEXT_LIGHT)
             surface.blit(msg, (self.timeline_rect.x + 4, self.timeline_rect.y + 6))
 
         hint_line1 = fonts.get("small").render(

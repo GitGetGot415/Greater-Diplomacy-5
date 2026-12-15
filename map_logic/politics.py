@@ -18,7 +18,7 @@ combat_rules imports this module.
 
 import data.constants as c
 from data import runtime_rules
-from data.state_access import world_for, session_for
+from data.state_access import world_for
 from data.world_nations import WorldNations
 
 POLITICAL = "political"
@@ -202,11 +202,6 @@ def axis_drift(nation_data, nation, axis):
 def drift(nation_data, nation):
     """Which way the political axis is heading: -1 libertarian, 0 holding, +1 authoritarian."""
     return axis_drift(nation_data, nation, POLITICAL)
-
-
-def economic_drift(nation_data, nation):
-    """Read the economic direction: -1 planned, 0 hold, +1 market."""
-    return axis_drift(nation_data, nation, ECONOMIC)
 
 
 def set_axis_value(nation_data, nation, axis, new_value):

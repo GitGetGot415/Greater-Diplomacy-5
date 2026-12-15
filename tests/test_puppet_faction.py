@@ -16,8 +16,7 @@ import unittest
 
 
 import data.constants as c
-from data import queries
-from data.map import load_map
+from data import migrations, queries
 from map_logic.diplomacy import faction_actions, faction_records, puppet_actions, treaty_effects, war_actions
 from map_logic.territory import ownership as own
 from map_logic.system32 import combat_processor, movement_processor
@@ -384,7 +383,7 @@ class RosterRepairTests(unittest.TestCase):
                          "5": province(5, "Madagascar")}
 
     def repair(self):
-        load_map.repair_faction_rosters(self.nation_data, self.map_data)
+        migrations.repair_faction_rosters(self.nation_data, self.map_data)
         return set(queries.get_faction_members("Axis", self.nation_data))
 
     def test_a_puppet_whose_master_is_not_in_the_faction_is_dropped(self):

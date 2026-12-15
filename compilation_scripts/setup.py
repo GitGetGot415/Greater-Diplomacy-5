@@ -1,5 +1,4 @@
 import os
-import subprocess
 import sys
 
 # py2app runs this file as ``compilation_scripts/setup.py``.  Python puts that

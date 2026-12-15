@@ -16,7 +16,7 @@ the dropped terms are reported back so the players can be told.
 from contextlib import contextmanager
 from contextvars import ContextVar
 
-from data.state_access import world_for, session_for
+from data.state_access import world_for
 import data.constants as c
 from map_logic.diplomacy import deal as deal_mod, faction_records
 from map_logic.diplomacy.diplomacy_events import log_global_event
@@ -449,7 +449,7 @@ def announce(context, deal, dropped=()):
 # and given back if it is refused or lapses. This used to live in the trade
 # screen, which meant it applied to the player and to nobody else: an AI's offer
 # cost it nothing, so an accepted AI trade created materials out of thin air,
-# and cancel_trade_escrow then *refunded* the AI for a rejected offer it had
+# and the old refund helper then *refunded* the AI for a rejected offer it had
 # never paid for. One place, both sides, no minting.
 
 def escrow_holdings(deal, nation, economies=None):

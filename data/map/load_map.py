@@ -10,7 +10,6 @@ from data.io import country_io, starting_defaults
 import data.constants as c
 from data import migrations, queries
 # Preserve older imports without duplicate conversion rules.
-from data.migrations import repair_faction_rosters
 from data.map import history_io
 from data.map.map_cache import OPTIONAL_LAYER_FILES
 from data.platform import LoadingSteps
@@ -315,13 +314,13 @@ def _load_map_images(context, load_path, load_presentation):
         try:
             context.political_map = pygame.image.load(
                 os.path.join(load_path, OPTIONAL_LAYER_FILES["political"])).convert()
-        except Exception:
+        except (pygame.error, OSError):
             context.political_map = pygame.image.load(os.path.join(load_path, "id_map.png")).convert()
 
         try:
             context.cores_map = pygame.image.load(
                 os.path.join(load_path, OPTIONAL_LAYER_FILES["cores"])).convert()
-        except Exception:
+        except (pygame.error, OSError):
             context.cores_map = context.id_map.copy()
 
     else:

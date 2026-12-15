@@ -116,7 +116,7 @@ class FocusTreeScreenTests(unittest.TestCase):
             self.assertIs(modal_stack.active(), picker)
             picker.screen.exit_screen()
             picker.update()
-            self.assertTrue(modal_stack.is_empty())
+            self.assertTrue(modal_stack.active() is None)
             self.assertIs(self.controller.active_state, game)
             self.assertFalse(game.done)
 
@@ -227,7 +227,7 @@ class FocusTreeScreenTests(unittest.TestCase):
                 callback = modal.screen._confirm if confirm else modal.screen.exit_screen
                 next(button for button in modal.screen.elements if button.callback == callback).callback()
                 modal.update()
-                self.assertTrue(modal_stack.is_empty())
+                self.assertTrue(modal_stack.active() is None)
                 if not confirm:
                     self.assertEqual(game.world.default_focus_tree, tree)
 
@@ -268,7 +268,7 @@ class FocusTreeScreenTests(unittest.TestCase):
             cancel()
             self.assertEqual([item[1] for item in modal_stack.active().screen.items], [None])
             cancel()
-            self.assertTrue(modal_stack.is_empty())
+            self.assertTrue(modal_stack.active() is None)
         self.assertNotIn("conditions", game.world.default_focus_tree["survey"])
 
     def test_editor_selects_a_research_condition_level_from_the_shared_tree(self):
@@ -308,7 +308,7 @@ class FocusTreeScreenTests(unittest.TestCase):
             operator_menu = modal_stack.active()
             operator_menu.screen.select(">=")
             operator_menu.update()
-            self.assertTrue(modal_stack.is_empty())
+            self.assertTrue(modal_stack.active() is None)
         self.assertEqual(game.world.default_focus_tree["survey"]["conditions"],
                          [{"kind": "research_level", "technology": "fixture", "level": 2, "operator": ">="}])
         self.assertEqual(game.world.nation_data, {})
@@ -337,7 +337,7 @@ class FocusTreeScreenTests(unittest.TestCase):
             operator_menu = modal_stack.active()
             operator_menu.screen.select(">=")
             operator_menu.update()
-            self.assertTrue(modal_stack.is_empty())
+            self.assertTrue(modal_stack.active() is None)
             editor.save_event()
         self.assertEqual(game.world.nation_data["A"]["scripted_events"][0]["conditions"],
                          [{"type": "research_level", "chain": "AND",
@@ -424,7 +424,7 @@ class FocusTreeScreenTests(unittest.TestCase):
                 pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN, unicode="", mod=0, scancode=0),
             ])
             wrapper.update()
-            self.assertTrue(modal_stack.is_empty())
+            self.assertTrue(modal_stack.active() is None)
             self.assertEqual(game.world.default_focus_tree["survey"]["description"], "Detailed focus description.")
 
             editor.edit_text("survey", "name", "Name")

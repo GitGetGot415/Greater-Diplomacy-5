@@ -13,7 +13,6 @@ from types import SimpleNamespace
 from unittest import mock
 
 from data.multiplayer.realtime.session import (
-    DEFAULT_MAX_TURNS,
     RealtimeConfig,
     RealtimeError,
     RealtimeSession,
@@ -66,9 +65,9 @@ from screens.multiplayer.realtime_multiplayer import (
 )
 from screens.game.map import Map
 from ui.widgets.ui_elements import Button
-from tests.stub_map_screen import map_double
+from tests.stub_map_screen import apply_drafts, map_double
 from ui.dialogs import pickers
-from data.session_state import LOCAL_PLAY, REALTIME
+from data.session_state import REALTIME
 
 
 class Clock:
@@ -340,7 +339,6 @@ class ConvenienceNetworkingTests(unittest.TestCase):
 
 class RelayTransportTests(unittest.TestCase):
     def test_macos_clipboard_fallback_uses_pbcopy_when_sdl_clipboard_is_unavailable(self):
-        from data import queries
         with mock.patch("data.queries.pygame.scrap.get_init", side_effect=RuntimeError("no SDL clipboard")), \
              mock.patch("data.queries.sys.platform", "darwin"), \
              mock.patch("data.queries.subprocess.run") as run:
@@ -1340,7 +1338,7 @@ class RealtimeStrategicCommandCoverageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             driver.validate_draft("P", [roster])
         self.assertNotIn("order", unit)
-        driver.apply_drafts({"A": [command, roster]})
+        apply_drafts(driver, {"A": [command, roster]})
         self.assertEqual(unit["order"], command["order"])
         self.assertEqual(unit["owner"], "P")
         self.assertEqual(world.nation_data["A"]["armies"][0]["unit_ids"], ["delegated"])

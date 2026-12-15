@@ -80,8 +80,8 @@ MSG_OFFER_ROW_H = MSG_OFFER_BUTTON_SIZE[1] + MSG_OFFER_ROW_GAP
 MSG_BG_DARK = (25, 25, 30)
 # With no country selected the background is solid black with white text. Selecting a country
 # fades the checkerboard in with the bar roll; deselecting fades it back out.
-MSG_EMPTY_BG_COLOR = (0, 0, 0)
-MSG_EMPTY_TEXT_COLOR = (255, 255, 255)
+MSG_EMPTY_BG_COLOR = c.COLOR_BLACK
+MSG_EMPTY_TEXT_COLOR = c.COLOR_WHITE
 MSG_BUBBLE_PLAYER = (40, 100, 200)
 MSG_BUBBLE_AI = (60, 60, 80)
 MSG_BUBBLE_SYSTEM = (130, 48, 48)
@@ -118,7 +118,7 @@ class ConversationRow(Button):
         preview_font = fonts.get("small")
         badge_font = fonts.get("tiny")
         self.flag = flag
-        self.badge = badge_font.render(str(unread), True, (255, 255, 255)) if unread else None
+        self.badge = badge_font.render(str(unread), True, c.COLOR_WHITE) if unread else None
         self.badge_width = max(24, self.badge.get_width() + 12) if self.badge else 0
         flag_space = self.flag.get_width() + MSG_FLAG_GAP
         text_width = width - 32 - flag_space - (self.badge_width + 8 if unread else 0)
@@ -513,10 +513,10 @@ class Messages_Screen(Screen):
                             if pending.get("action") == "TRADE" and not diplomacy_messages.get_pending(
                                     self.map_screen.world.nation_data, self.map_screen.session.player_country, self.selected_recipient):
                                 sound_effects.play_ui_sound("delete_message")
-                            self.map_screen.show_feedback("Trade Offer Cancelled.")
+                            self.map_screen.show_feedback("Trade offer cancelled.")
                         elif idx == "WAR_DECLARATION":
                             diplomacy_messages.clear_pending(self.map_screen.world.nation_data, self.map_screen.session.player_country, self.selected_recipient)
-                            self.map_screen.show_feedback("War Declaration Cancelled.")
+                            self.map_screen.show_feedback("War declaration cancelled.")
                         elif isinstance(idx, str) and idx.startswith("FORMAL_"):
                             act_name = idx[7:]
                             pending = diplomacy_messages.get_pending(
@@ -530,7 +530,7 @@ class Messages_Screen(Screen):
                                     volunteers.cancel_offer(
                                         self.map_screen, self.map_screen.session.player_country,
                                         self.selected_recipient)
-                                    self.map_screen.show_feedback("Volunteer Offer Cancelled.")
+                                    self.map_screen.show_feedback("Volunteer offer cancelled.")
                                 else:
                                     self.map_screen.show_feedback("Cannot undo after the volunteer offer was delivered.")
                             elif act_name == volunteers.RECALL_ACTION:
@@ -540,7 +540,7 @@ class Messages_Screen(Screen):
                                 self.map_screen.show_feedback(msg)
                             else:
                                 diplomacy_messages.clear_pending(self.map_screen.world.nation_data, self.map_screen.session.player_country, self.selected_recipient)
-                                self.map_screen.show_feedback(f"{act_name.replace('_', ' ').title()} Cancelled.")
+                                self.map_screen.show_feedback(f"{act_name.replace('_', ' ').capitalize()} cancelled.")
                         else:
                             if isinstance(idx, int) and 0 <= idx < len(self.drafts):
                                 self.drafts.pop(idx)
@@ -1001,7 +1001,7 @@ class Messages_Screen(Screen):
         self.draft_edit_rects = []
         self.offer_buttons = []
         self.offer_button_rects = []
-        self.delete_label = fonts.get("small").render("X", True, (255, 255, 255))
+        self.delete_label = fonts.get("small").render("X", True, c.COLOR_WHITE)
         if not self.selected_recipient:
             return
 

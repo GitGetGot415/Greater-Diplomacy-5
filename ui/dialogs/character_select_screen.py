@@ -106,7 +106,7 @@ class CharacterSelectScreen(ModalScreen):
         if rel_path not in self._thumbnails:
             try:
                 thumb = _load_thumbnail(f"{CHARACTERS_DIR}/{rel_path}", *self.THUMB_MAX)
-            except Exception:
+            except (pygame.error, OSError):
                 thumb = None
             self._thumbnails[rel_path] = thumb
         return thumb

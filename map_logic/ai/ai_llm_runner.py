@@ -23,7 +23,7 @@ Kept a leaf (stdlib plus data.platform) so it can be imported from anywhere in
 the AI package without closing a cycle.
 """
 
-from data.state_access import world_for, session_for
+from data.state_access import session_for
 import asyncio
 import concurrent.futures
 import inspect
@@ -406,7 +406,7 @@ async def _settle_inline(job, call, on_result):
         # actual reply, which put "THREAD ERROR: ..." in front of the player as
         # a diplomatic message. Both paths use the canned answer now and log
         # the error where it belongs.
-        print(f"LLM task error: {exc}")
+        print(f"[ERROR] LLM task failed: {exc}")
         return False
     on_result(job, result)
     return True
@@ -419,7 +419,8 @@ def _settle_future(future, job, on_result):
     try:
         result = future.result()
     except Exception as exc:
-        print(f"LLM task error: {exc}")
+        # Same boundary as _settle_inline: log the failure and use the canned answer.
+        print(f"[ERROR] LLM task failed: {exc}")
         return False
     on_result(job, result)
     return True

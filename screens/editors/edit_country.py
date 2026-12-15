@@ -1,6 +1,5 @@
 # screens/editors/edit_country.py
 import pygame
-import os
 import unicodedata
 from ui.navigation.screen import Screen
 from ui.widgets.ui_elements import TextField, Button
@@ -26,14 +25,14 @@ EDIT_COUNTRY_UI_X3 = 850
 
 # https://smilebasic.com/en/e-manual/manual28/
 EDITOR_COLOR_PALETTE = [
-    (0,0,0),            # Black
+    c.COLOR_BLACK,            # Black
     (32,32,32),         # Very Dark Grey
     (64,64,64),         # Dark Grey
     (96,96,96),         # Darkish Grey
     (128,128,128),      # Grey
     (196,196,196),      # Light Grey
     (220,220,220),      # Very Light Grey
-    (255,255,255),      # White
+    c.COLOR_WHITE,      # White
     
     (255,96,96),        # Light Red
     (255,200,20),       # Light Orange
@@ -229,7 +228,7 @@ class Edit_Country_Screen(Screen):
         self.portrait_surf.fill((255, 255, 255, 255))
         
         # Editor State
-        self.active_color = (0, 0, 0)
+        self.active_color = c.COLOR_BLACK
         self.draw_mode = "BRUSH" # Can be "BRUSH" or "FILL"
         self.fields = {key: TextField(input_box_x, y, *EDIT_COUNTRY_FIELD_SIZE,
                                       max_length=c.COUNTRY_NAME_MAX_LENGTH, pad_x=10)
@@ -327,9 +326,9 @@ class Edit_Country_Screen(Screen):
                     new_img = pygame.image.load(file_path).convert()
                     self.flag_surf = pygame.transform.scale(new_img, self.flag_size)
                     self.save_state()
-                    self.map_screen.show_feedback("Flag Imported!")
-                except Exception as e:
-                    self.map_screen.show_feedback("Failed to import flag.")
+                    self.map_screen.show_feedback("Flag imported.")
+                except (pygame.error, OSError):
+                    self.map_screen.show_feedback("Flag import failed.")
 
         pickers.open_file_browser(self, "Select Flag Image", c.FLAGS_DIR,
                                   extensions=[".png", ".jpg", ".jpeg", ".bmp"], on_result=on_picked)
@@ -341,9 +340,9 @@ class Edit_Country_Screen(Screen):
                     new_img = pygame.image.load(file_path).convert()
                     self.portrait_surf = pygame.transform.scale(new_img, self.portrait_size)
                     self.save_state()
-                    self.map_screen.show_feedback("Portrait Imported!")
-                except Exception as e:
-                    self.map_screen.show_feedback("Failed to import portrait.")
+                    self.map_screen.show_feedback("Portrait imported.")
+                except (pygame.error, OSError):
+                    self.map_screen.show_feedback("Portrait import failed.")
 
         pickers.open_file_browser(self, "Select Portrait Image", c.PORTRAITS_DIR,
                                   extensions=[".png", ".jpg", ".jpeg", ".bmp"], on_result=on_picked)
@@ -389,7 +388,7 @@ class Edit_Country_Screen(Screen):
     def reset_map_color(self):
         """Resets the map color to the original value stored upon entering the editor."""
         self.new_map_color = list(self.orig_map_color)
-        self.map_screen.show_feedback("Map color reset to default!")
+        self.map_screen.show_feedback("Map color reset to default.")
         self.save_state()
 
     def confirm_reset(self, target_type):
@@ -398,7 +397,7 @@ class Edit_Country_Screen(Screen):
         elif target_type == "PORTRAIT":
             self.portrait_surf = queries.decode_b64_to_surf("DEFAULT", self.portrait_size, is_portrait=True, country_name=self.editing_country)
 
-        self.map_screen.show_feedback(f"{target_type.title()} reset to default!")
+        self.map_screen.show_feedback(f"{target_type.capitalize()} reset to default.")
         self.save_state()
 
     def open_switch_appearance_menu(self):
@@ -475,7 +474,7 @@ class Edit_Country_Screen(Screen):
                 and self.editing_country != self.map_screen.session.player_country):
             self.map_screen.session.pending_subject_appearances[self.editing_country] = queries.country_appearance_draft(p_data)
         
-        self.map_screen.show_feedback("Country Data Saved!")
+        self.map_screen.show_feedback("Country data saved.")
         self.finish_exit()
 
     def execute_draw(self, mx, my, is_click):
@@ -554,7 +553,7 @@ class Edit_Country_Screen(Screen):
         heading_font = fonts.get("heading2")
         normal_font = fonts.get("normal")
 
-        surface.blit(title_font.render("Edit Country Identity", True, (255, 255, 255)), (EDIT_COUNTRY_TITLE_X, EDIT_COUNTRY_TITLE_Y))
+        surface.blit(title_font.render("Edit Country Identity", True, c.COLOR_WHITE), (EDIT_COUNTRY_TITLE_X, EDIT_COUNTRY_TITLE_Y))
 
         # Render Scaled Canvases
         scaled_flag = pygame.transform.scale(self.flag_surf, (self.flag_rect.width, self.flag_rect.height))
@@ -589,7 +588,7 @@ class Edit_Country_Screen(Screen):
         else:
             pygame.draw.rect(surface, self.active_color, (color_x, color_y, 60, 60))
             
-        pygame.draw.rect(surface, (255, 255, 255), (color_x, color_y, 60, 60), 2)
+        pygame.draw.rect(surface, c.COLOR_WHITE, (color_x, color_y, 60, 60), 2)
         surface.blit(normal_font.render("Selected", True, c.UI_TEXT_LIGHT), (color_x, color_y - 20))
 
         # --- Map Color Preview ---
@@ -597,7 +596,7 @@ class Edit_Country_Screen(Screen):
         map_color_y = 600
         surface.blit(heading_font.render("Map Color", True, c.UI_TEXT_LIGHT), (map_color_x, map_color_y - 30))
         pygame.draw.rect(surface, self.new_map_color, (map_color_x, map_color_y, 60, 40))
-        pygame.draw.rect(surface, (255, 255, 255), (map_color_x, map_color_y, 60, 40), 2)
+        pygame.draw.rect(surface, c.COLOR_WHITE, (map_color_x, map_color_y, 60, 40), 2)
 
         # Text field labels sit above their boxes, which draw with the other elements.
         for _key, label, y in EDIT_COUNTRY_FIELDS:

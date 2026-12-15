@@ -38,7 +38,6 @@ from typing import Any, Callable
 import data.constants as c
 from data.map import history_io
 from data.platform import IS_WEB
-from map_logic import politics
 from map_logic.actions.player_actions import PlayerActions, PlayerActionError, collect_map_commands
 
 from data.runtime_rules import rebuild
@@ -141,6 +140,7 @@ def encode_relay_invite(relay_host: str, relay_port: int, session_id: str,
     not a provider credential and does not replace the optional lobby password
     or the inner certificate pin.
     """
+    # Local import: avoids a circular import with data.multiplayer.realtime.relay.
     from data.multiplayer.realtime.relay import relay_invite
     payload = relay_invite(relay_host, session_id, fingerprint, join_key, relay_port)
     encoded = base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode()).decode()
@@ -154,9 +154,10 @@ def decode_invite(value: str) -> dict[str, Any]:
             raw = raw[6:]
         raw += "=" * (-len(raw) % 4)
         data = json.loads(base64.urlsafe_b64decode(raw.encode()).decode("utf-8"))
-    except Exception as exc:
+    except ValueError as exc:
         raise RealtimeError("Invalid real-time invite code.") from exc
     if isinstance(data, dict) and data.get("transport") == "relay":
+        # Local import: avoids a circular import with data.multiplayer.realtime.relay.
         from data.multiplayer.realtime.relay import validate_relay_invite
         return validate_relay_invite(data)
     if (not isinstance(data, dict) or data.get("v") != PROTOCOL_VERSION
@@ -359,6 +360,7 @@ class RealtimeSession:
             try:
                 listener(state)
             except Exception:
+                # Listener boundary: one bad listener must not stop the others; the traceback is printed.
                 traceback.print_exc()
 
     def join(self, name: str, password: str = "") -> Player:
@@ -637,6 +639,7 @@ class RealtimeSession:
             if processor:
                 processor(drafts)
         except Exception as exc:
+            # Server boundary: a failed turn is reported to every player and the match keeps running.
             error = str(exc)
         with self.lock:
             if epoch != self.processing_epoch or not self._processing:
@@ -1307,6 +1310,7 @@ class RealtimeClient:
         if IS_WEB:
             raise RealtimeError("Real-time multiplayer is available on desktop builds only.")
         if self.invite.get("transport") == "relay":
+            # Local import: avoids a circular import with data.multiplayer.realtime.relay.
             from data.multiplayer.realtime.relay import connect_relay_client
             raw = connect_relay_client(self.invite, self.timeout)
         else:

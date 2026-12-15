@@ -399,6 +399,7 @@ class BeepBoxStream:
                                 # rendering it again wastes CPU and can starve playback.
                                 continue
         except Exception as exc:
+            # Worker boundary: the error is kept and surfaces through the stream's error state.
             self._worker_error = exc
             self._worker_done_generation = self._generation
 
@@ -465,6 +466,7 @@ class BeepBoxStream:
 
                 self._last_update_time = now
         except Exception as exc:
+            # Worker boundary: the error is kept and surfaces through the stream's error state.
             self._worker_error = exc
 
     def _halt_channel(self):
@@ -623,6 +625,7 @@ class WebBeepBoxStream:
         try:
             return float(getattr(self._window, "__gd5_beepbox_length")())
         except Exception as exc:
+            # Browser bridge: any JavaScript error is kept and surfaces through the stream's error state.
             self._error = exc
             return 0.0
 
@@ -633,6 +636,7 @@ class WebBeepBoxStream:
         try:
             return float(getattr(self._window, "__gd5_beepbox_position")())
         except Exception as exc:
+            # Browser bridge: any JavaScript error is kept and surfaces through the stream's error state.
             self._error = exc
             return 0.0
 
@@ -644,6 +648,7 @@ class WebBeepBoxStream:
                 if message:
                     self._error = RuntimeError(str(message))
             except Exception as exc:
+                # Browser bridge: any JavaScript error is kept and surfaces through the stream's error state.
                 self._error = exc
         return self._error
 
@@ -654,6 +659,7 @@ class WebBeepBoxStream:
         try:
             return bool(getattr(self._window, "__gd5_beepbox_finished")())
         except Exception as exc:
+            # Browser bridge: any JavaScript error is kept and surfaces through the stream's error state.
             self._error = exc
             return False
 
@@ -666,6 +672,7 @@ class WebBeepBoxStream:
         try:
             getattr(self._window, "__gd5_beepbox_pause")(bool(paused))
         except Exception as exc:
+            # Browser bridge: any JavaScript error is kept and surfaces through the stream's error state.
             self._error = exc
 
     def set_volume(self, volume):
@@ -675,6 +682,7 @@ class WebBeepBoxStream:
         try:
             getattr(self._window, "__gd5_beepbox_set_volume")(self.volume)
         except Exception as exc:
+            # Browser bridge: any JavaScript error is kept and surfaces through the stream's error state.
             self._error = exc
 
     def seek(self, position, speed=None):
@@ -687,6 +695,7 @@ class WebBeepBoxStream:
                 max(0.0, float(position)), self.speed
             )
         except Exception as exc:
+            # Browser bridge: any JavaScript error is kept and surfaces through the stream's error state.
             self._error = exc
 
     def stop(self):
@@ -695,6 +704,7 @@ class WebBeepBoxStream:
         try:
             getattr(self._window, "__gd5_beepbox_stop")()
         except Exception as exc:
+            # Browser bridge: any JavaScript error is kept and surfaces through the stream's error state.
             self._error = exc
         self._stopped = True
 

@@ -1,6 +1,6 @@
 """Edit a scenario's unit and building rules in one draft, separate from the active game library.
 
-Construction turns, enabled families, unit ranges, and building stats share one Save All Changes.
+Construction turns, enabled families, unit ranges, and building stats share one Save Changes button.
 Default turn rows store no override. Administrative actions and conversions use whole-turn sliders
 within their limits; conversions remain enabled.
 In Scenario Settings, each category has a Use Defaults row. While it is on, the category uses the map's defaults.
@@ -24,6 +24,7 @@ from ui.widgets.ui_elements import (Button, Slider, TextField, make_back_button,
                                     make_toggle_button)
 
 from ui.navigation import screen_runner
+from data.number_utils import count_label
 
 
 #: Marks the Use Defaults row at the top of each category.
@@ -89,7 +90,7 @@ class _TurnSlider(Slider):
 
     def get_display_string(self):
         turns = round(self.value) + self.minimum
-        return f"{turns} {'turn' if turns == 1 else 'turns'}"
+        return count_label(turns, "turn")
 
     def _set_turns(self, value):
         self.value = round(value)
@@ -403,7 +404,7 @@ class UnitStatsEditorScreen(ModalScreen):
                                        for keys in queries.EDITOR_CATEGORY_SETTINGS.values() for key in keys)
             self.refresh_ui()
 
-        dialogs.ask_yes_no("Confirm Reset", self.RESET_MESSAGE, on_confirm)
+        dialogs.ask_yes_no("Reset to Defaults", self.RESET_MESSAGE, on_confirm)
 
     # ------------------------------------------------------------------ #
     #                              LAYOUT                                #
@@ -491,7 +492,7 @@ class UnitStatsEditorScreen(ModalScreen):
         button_y = p.bottom - 52
         self.elements.extend([
             make_back_button(self.exit_screen, pos=(p.x + self.PAD, button_y)),
-            Button(p.centerx - 100, button_y - 5, "medium", "green", "Save All Changes", self.save_all),
+            Button(p.centerx - 100, button_y - 5, "medium", "green", "Save Changes", self.save_all),
             Button(p.right - self.PAD - 200, button_y - 5, "medium", "red",
                    "Reset to Defaults", self.reset_to_defaults),
         ])

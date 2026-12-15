@@ -810,11 +810,11 @@ class BattleSimulationTests(unittest.TestCase):
         self.assertIs(simulation.controlled, first)
         self.assertFalse(simulation.controlled.alive)
         # The division's other sub-units still count for the campaign, and they fight on automatically.
-        self.assertTrue(simulation.controlled_division_alive)
+        self.assertTrue(any(fighter.alive for fighter in division))
         for fighter in division:
             fighter.data["health"] = 0
         simulation.advance(rules.FIXED_STEP)
-        self.assertFalse(simulation.controlled_division_alive)
+        self.assertFalse(any(fighter.alive for fighter in division))
         self.assertIsNone(simulation.winner)  # The rest of the friendly army fights on.
 
     def test_normal_game_forecast_treats_the_armies_as_countries_at_war(self):
@@ -1688,8 +1688,6 @@ class TacticalTerrainTests(unittest.TestCase):
         self.assertTrue(battle_terrain.point_in_sight(origin, (1400, 550), radius, blockers))
         self.assertTrue(battle_terrain.point_in_sight(origin, (1000, 1000), radius, blockers))
         self.assertFalse(battle_terrain.point_in_sight(origin, (1000, 1001), radius, blockers))
-        field.destroy_tree(tree)
-        self.assertTrue(battle_terrain.point_in_sight(origin, (1400, 500), radius, field.sight_blockers(origin, radius)))
 
     def test_foliage_silhouettes_shade_without_becoming_opaque_sight_blockers(self):
         origin, radius = (1000, 500), 500
@@ -1700,8 +1698,6 @@ class TacticalTerrainTests(unittest.TestCase):
         self.assertTrue(battle_terrain.point_in_sight(origin, target, radius, field.sight_blockers(origin, radius)))
         self.assertFalse(battle_terrain.point_in_sight(origin, target, radius, field.foliage_silhouettes(origin, radius)))
         self.assertEqual(field.foliage_silhouettes((2000, 500), 100), ())
-        field.destroy_tree(tree)
-        self.assertEqual(field.foliage_silhouettes(origin, radius), ())
 
     def test_high_ground_sees_over_foliage_below_eye_height(self):
         field = self.field(battle_terrain.Feature("hill", 1000, 500, 80, 200),
@@ -1747,8 +1743,6 @@ class TacticalTerrainTests(unittest.TestCase):
                     simulation.advance(rules.FIXED_STEP)
                     self.assertEqual(target.data["health"], before)
                     self.assertEqual(simulation.projectiles, [])
-                    self.assertFalse(tree.destroyed)
-                    self.assertEqual(simulation.battlefield.revision, 0)
                     self.assertFalse(simulation._firing_lane(source, target))
                     self.assertFalse(simulation._firing_lane(target, source))
 
@@ -1762,17 +1756,6 @@ class TacticalTerrainTests(unittest.TestCase):
                                                   penetration=0)]
         simulation.advance(rules.FIXED_STEP)
         self.assertLess(target.data["health"], target.data["max_health"])
-        self.assertFalse(tree.destroyed)
-
-    def test_tree_removal_invalidates_navigation_and_opens_a_direct_route(self):
-        tree = battle_terrain.Feature("tree", 1200, 500, 20, 100)
-        field = self.field(tree)
-        start, end = (1000, 500), (1400, 500)
-        self.assertGreater(len(field.route(start, end)), 1)
-        field.destroy_tree(tree)
-        self.assertEqual(field.route(start, end), [end])
-        field.destroy_tree(tree)
-        self.assertEqual(field.revision, 1)
 
     def test_ground_collision_applies_to_player_motion_and_contact_displacement(self):
         for controlled in (None, 0):
@@ -2678,7 +2661,7 @@ class CustomBattleScreenTests(unittest.TestCase):
                 fighter.data["health"] = 0
         simulation.winner = 0
         self.screen.update()
-        self.assertFalse(simulation.controlled_division_alive)
+        self.assertFalse(any(fighter.alive for fighter in simulation.divisions[simulation.controlled.division]))
         self.assertEqual(player["health"], 1)
         self.assertEqual({id(unit) for unit in province["units"]}, {id(player), id(ally)})
         self.assertEqual(other["health"], 0)
@@ -4041,10 +4024,6 @@ class CustomBattleScreenTests(unittest.TestCase):
             enemy.x = player.x + rules.WEAPON_RANGE + 1
             self.screen._refresh_visibility()
             self.assertNotIn(id(enemy), self.screen.visible_fighters)
-        enemy.x, enemy.y = 1400, 500
-        field.destroy_tree(tree)
-        self.screen._refresh_visibility()
-        self.assertIn(id(enemy), self.screen.visible_fighters)
         player.data["health"] = 0
         self.screen._refresh_visibility()
         self.assertIsNone(self.screen.visibility_key)

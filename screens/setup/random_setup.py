@@ -142,8 +142,8 @@ class Random_Setup(Screen):
             
             # Controls
             make_toggle_button((c.SCREEN_WIDTH/2) + 120, 470, "medium", "1-Tile Start", self.single_tile_start, self.toggle_single_tile),
-            Button("centered", 550, "medium", "grey", "Reset Defaults", self.do_reset),
-            Button("centered", 630, "large", "green", "START GAME", self.start_game),
+            Button("centered", 550, "medium", "grey", "Reset to Defaults", self.do_reset),
+            Button("centered", 630, "large", "green", "Start Game", self.start_game),
         ]
         
         random_map_x = 20
@@ -183,7 +183,7 @@ class Random_Setup(Screen):
         
     def additional_draw(self, surface):
         ui_bars.draw_centered_title(surface, "RANDOM SCENARIO SETUP", 40)
-        ui_bars.draw_centered_title(surface, "Select Base Map", 95, font_preset="heading2", color=(200, 200, 200))
+        ui_bars.draw_centered_title(surface, "Select Base Map", 95, font_preset="heading2", color=c.UI_TEXT_LIGHT)
 
     def start_game(self):
         if not self.procedural_world and not self.available_maps: return

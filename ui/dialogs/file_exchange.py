@@ -82,7 +82,7 @@ def export_file(file_name, produce, *, game_state=None):
 
     def downloaded(status, error):
         if status == "error":
-            dialogs.show_error("Export Error", error)
+            dialogs.show_error("Export Failed", error)
         elif status in ("saved", "downloaded"):
             action = "exported" if status == "saved" else "downloaded"
             dialogs.show_success("Export Success", f"{file_name} {action}.")
@@ -99,7 +99,7 @@ def export_file(file_name, produce, *, game_state=None):
                 dialogs.show_success("Export Success", f"Exported to {dest_path}")
             return dest_path
         except (OSError, ValueError, pygame.error, zipfile.BadZipFile, zipfile.LargeZipFile) as e:
-            dialogs.show_error("Export Error", str(e))
+            dialogs.show_error("Export Failed", str(e))
             return None
 
     return choose_save_destination(default_path, export, game_state=game_state, title="Export File")
@@ -183,8 +183,8 @@ def import_json_file(game_state, title, on_loaded):
         try:
             with open(file_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-        except Exception as e:
-            dialogs.show_error("Import Error", f"Couldn't read that file as JSON: {e}")
+        except (OSError, ValueError) as e:
+            dialogs.show_error("Import Failed", f"Couldn't read that file as JSON: {e}")
             return
         on_loaded(data)
 
@@ -212,8 +212,8 @@ def import_zip_to_dir(game_state, target_parent_dir, on_success=None):
             dialogs.show_success("Import Success", "Imported successfully.")
             if on_success:
                 on_success()
-        except Exception as e:
-            dialogs.show_error("Import Error", str(e))
+        except (OSError, ValueError, zipfile.BadZipFile, zipfile.LargeZipFile) as e:
+            dialogs.show_error("Import Failed", str(e))
 
     pickers.open_file_browser(game_state, "Select Zip File", downloads_dir(),
                       extensions=[".zip"], on_result=_after_pick)
@@ -249,8 +249,8 @@ def import_mod_file(game_state, on_success=None):
                 "Mod imported. It is off for now. Turn it on in the Mods screen, then restart the game.")
             if on_success:
                 on_success()
-        except Exception as e:
-            dialogs.show_error("Import Error", str(e))
+        except OSError as e:
+            dialogs.show_error("Import Failed", str(e))
 
     def _after_pick(file_path):
         if not file_path:
@@ -264,7 +264,7 @@ def import_mod_file(game_state, on_success=None):
                             "sandboxing is a best-effort guard, not a hard "
                             "security boundary.")
         dialogs.ask_yes_no(
-            "Install Mod?",
+            "Install Mod",
             "This mod replaces part of the game's own code. "
             f"{sandbox_note}\n\n"
             "Only install mods from sources you trust.",
@@ -300,8 +300,8 @@ def import_character_portrait(game_state, on_success=None):
             sync_persisted_dir(custom_dir)
             if on_success:
                 on_success(f"{CUSTOM_SUBDIR}/{os.path.basename(dest)}")
-        except Exception as e:
-            dialogs.show_error("Import Error", str(e))
+        except OSError as e:
+            dialogs.show_error("Import Failed", str(e))
 
     pickers.open_file_browser(game_state, "Select a Portrait Image", downloads_dir(),
                       extensions=list(IMAGE_EXTENSIONS), on_result=_after_pick)

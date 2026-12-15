@@ -51,7 +51,6 @@ class Fighter:
     evasion_next_check: float = 0.0
     naval_controls: object = None  # Last applied throttle/turn, for short ally-motion predictions.
     route: list = field(default_factory=list)
-    route_revision: int = -1
     navigate_at: float = 0.0
     position_goal: object = None
     ally_blocked: bool = False  # Within weapon range with a clear terrain lane, but an ally in its line of fire.

@@ -1,6 +1,6 @@
 import pygame
 from ui.navigation.screen import Screen
-from ui.widgets.ui_elements import Button, Slider, parse_pos, make_back_button, make_info_button, make_toggle_button
+from ui.widgets.ui_elements import Button, Slider, make_back_button, make_info_button, make_toggle_button
 import data.constants as c
 from data import queries
 from data.io import starting_defaults

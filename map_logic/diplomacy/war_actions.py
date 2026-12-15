@@ -161,6 +161,7 @@ def _break_for_independence(map_data, nation_data, rebel, master, headline):
     independence forced on it. Either way the master keeps a claim on every
     province the rebel holds, which is what gives the war a wargoal.
     """
+    # Local import: avoids a circular import with map_logic.diplomacy.puppet_actions.
     from map_logic.diplomacy.puppet_actions import break_puppet_link
     break_puppet_link(nation_data, master, rebel, map_data=map_data)
 
@@ -206,7 +207,9 @@ def clear_own_pre_war_map_if_peace(nation_data, nation):
 
 
 def finalize_war(map_data, nation_data, a, b, activate_guarantees=True):
+    # Local import: avoids a circular import with map_logic.diplomacy.faction_actions.
     from map_logic.diplomacy.faction_actions import finalize_faction_leave, leave_faction
+    # Local import: avoids a circular import with map_logic.diplomacy.puppet_actions.
     from map_logic.diplomacy.puppet_actions import pull_puppets_into_war, pull_master_into_war
 
     master_a = nation_data.get(a, {}).get("master", "")
@@ -297,6 +300,7 @@ def finalize_war(map_data, nation_data, a, b, activate_guarantees=True):
     military_attaches.reconcile(nation_data)
 
 def finalize_neutral(nation_data, a, b):
+    # Local import: avoids a circular import with map_logic.diplomacy.puppet_actions.
     from map_logic.diplomacy.puppet_actions import pull_puppets_into_peace
 
     for country, other in [(a, b), (b, a)]:

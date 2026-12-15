@@ -314,7 +314,7 @@ class _NavigationIntroPopup:
     INITIAL_CENTER_Y_OFFSET = -32
     BORDER_COLOR = _KIND_ACCENTS["info"]
     MOUSE_DIR = os.path.join(c.ASSETS_ROOT_DIR, "mouse")
-    TITLE_COLOR = (255, 255, 255)
+    TITLE_COLOR = c.COLOR_WHITE
     HEADING_COLOR = (130, 205, 255)
     TEXT_COLOR = (225, 225, 225)
     SUBTITLE_COLOR = (205, 215, 225)

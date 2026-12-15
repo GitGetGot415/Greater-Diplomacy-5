@@ -14,6 +14,7 @@ from ui.rendering import overlay_renderer
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
 from ui.widgets.ui_elements import Button
+from data.number_utils import count_label
 
 
 class ProvincePickerScreen(MapOverlayScreen):
@@ -49,7 +50,7 @@ class ProvincePickerScreen(MapOverlayScreen):
         self.marked_ids = set(self.selected_ids)
         count = len(self.marked_ids)
         if self.multiple:
-            label = f"{count} {'province' if count == 1 else 'provinces'} selected"
+            label = f"{count_label(count, 'province')} selected"
         elif self.selected_ids:
             label = scenario_options.province_label(self.map_screen.world, self.selected_ids[0])
         else:

@@ -57,6 +57,7 @@ from map_logic.system32 import economy_processor, turn_processor
 from map_logic.ai import ai_handler
 from map_logic.actions import unit_actions
 from ui.information import feedback_text, tooltip, ui_info_popup
+from data.number_utils import count_label
 
 MAX_Y_TILT_FACTOR = 0.0 # The maximum compression of the Y axis (0.6 = 60% of original height)
 
@@ -134,7 +135,6 @@ class Map(StateAccess, Screen):
     llm_threads_selected = None
     llm_threads_scroll = 0
     _army_tray_right_click_active = False
-    sidebar_scroll_max = 0
     diplomatic_scroll_max = 0
     viewing_research_country = ""
     viewing_focus_country = ""
@@ -142,6 +142,20 @@ class Map(StateAccess, Screen):
     btn_realtime_details = None
     brush_resource_type = "Iron"
     brush_resource_amount = 50
+    tactical_combat_supply = (None, None)
+    queue_scroll_max = 0
+    loaded_tournament_path = None
+    pending_unit = None
+    # One-shot flags for the next orders screen. It reads them, then restores these defaults.
+    _orders_return_to_province_menu = True
+    _orders_entered_from_combat_bubble = False
+    _tooltip_conversions = (None, None)
+    # Click targets drawn by the turn prompts. None until the prompt is first drawn.
+    ready_btn_rect = None
+    force_skip_btn_rect = None
+    multi_turn_abort_btn_rect = None
+    confirm_rect = None
+    cancel_rect = None
     _viewport_scale_cache = None
     _minimap_image_cache = None
     _hover_glow_scale_cache = None
@@ -339,7 +353,6 @@ class Map(StateAccess, Screen):
         self.session.progress["movement_tasks"].completed = 0
         self.session.progress["proactive_llm_tasks"].total = 0
         self.session.progress["proactive_llm_tasks"].completed = 0
-        self.session.proactive_llm_tasks = []
         # Each AI nation's menu of legal moves, held between the proactive
         # pass that builds it and the director pass that picks from it.
         self.session.proactive_choices = []
@@ -370,7 +383,6 @@ class Map(StateAccess, Screen):
         # --- NEW REFRESH TRACKERS ---
         self.session.progress["refresh_tasks"].total = 0
         self.session.progress["refresh_tasks"].completed = 0
-        self.loading_spinner_angle = 0
 
         self.brush_building = "None"
         self.brush_unit = "None"
@@ -408,7 +420,6 @@ class Map(StateAccess, Screen):
             # the country-selection presentation.
             self.set_play_view_defaults()
 
-        self.painting_active = False
         self.editor_selection_tool = "BRUSH"
         self.brush_nation = "Unclaimed"
         self.session.viewing_ai_moves = False
@@ -476,8 +487,6 @@ class Map(StateAccess, Screen):
         self._unit_selection_player = self.session.player_country
         self.feedback_text = ""
         self.feedback_timer = 0
-
-        self.confirm_box_rect = pygame.Rect(0, 0, 400, 200)
 
     def open_tactical_battle(self):
         """Once per turn, put a tactical player whose unit is fighting into battle preview.
@@ -759,9 +768,10 @@ class Map(StateAccess, Screen):
                     progress.total = progress.completed
                     break
 
-        except Exception as e:
+        except Exception:
+            # Thread boundary: any crash is recorded and shown instead of killing the worker silently.
             self.session.thread_error = traceback.format_exc()
-            print(f"MULTI-TURN CRASH CAUGHT:\n{self.session.thread_error}")
+            print(f"[ERROR] Multi-turn processing crashed:\n{self.session.thread_error}")
         finally:
             ai_handler.FORCE_SKIP = False
             self.session.force_skip_llm = False
@@ -841,7 +851,7 @@ class Map(StateAccess, Screen):
             if isinstance(element, Button):
                 element.is_pressed = False
         map_buttons.update_button_states(self)
-        self.show_feedback("Map Unlocked")
+        self.show_feedback("Map unlocked.")
 
     def save_map_data(self, save_name=None, *, overwrite=False, save_path=None):
         if self.session.is_saving:
@@ -995,7 +1005,7 @@ class Map(StateAccess, Screen):
         refresh_map.invalidate_map_surface_cache(self)
         self.refresh_map_layers(*self.ALL_MAP_LAYERS)
         self.update_country_centers()
-        self.show_feedback("Maps refreshed!")
+        self.show_feedback("Maps refreshed.")
 
     def show_navigation_tutorial(self):
         """Reopen Help from the persistent Help button, at the topic viewed last."""
@@ -1008,7 +1018,7 @@ class Map(StateAccess, Screen):
                 for province in self.world.map_data.values():
                     owner = province.get("owner", "Unclaimed")
                     province["cores"] = [owner] if owner not in c.OWNERLESS_OWNERS else []
-                self.show_feedback("Auto-assigned all cores!")
+                self.show_feedback("All cores auto-assigned.")
                 if self.map_mode == "CORES":
                     self.refresh_map_layers("cores")
             else:
@@ -1016,7 +1026,7 @@ class Map(StateAccess, Screen):
 
         # Ask for confirmation first before doing anything destructive
         dialogs.ask_yes_no(
-            "Confirm Auto-Core",
+            "Auto-Assign Cores",
             "Are you sure you want to auto-assign all cores?\nThis will overwrite existing core data for every province on the map based on current ownership.",
             on_confirm
         )
@@ -1070,7 +1080,7 @@ class Map(StateAccess, Screen):
                                       "Leaving stops the server for every player. End this match?",
                                       close_match, yes_label="End Match", no_label="Cancel")
             return
-        dialogs.ask_yes_no("Quit to Main Menu?", "Unsaved progress will be lost.",
+        dialogs.ask_yes_no("Quit to Main Menu", "Unsaved progress will be lost.",
                            lambda confirmed: self.confirm_exit() if confirmed else self.cancel_exit(),
                            yes_label="Exit", no_label="Stay", destructive=True)
 
@@ -1082,13 +1092,12 @@ class Map(StateAccess, Screen):
             return
         self.realtime_temporary_relay = None
         try:
-            from data.multiplayer.realtime.relay import destroy_temporary_relay
             threading.Thread(target=lambda: _delete_relay_safely(token, relay.droplet_id, relay.firewall_id), daemon=True).start()
         except (ImportError, AttributeError):
             pass
 
     def cancel_exit(self):
-        self.show_feedback("Exit cancelled")
+        self.show_feedback("Exit cancelled.")
 
     def confirm_exit(self):
         sound_effects.play_ui_sound("back")
@@ -1218,7 +1227,7 @@ class Map(StateAccess, Screen):
         self.selected_unit_ids.update(unit["unit_id"] for unit in eligible)
         if eligible and self.selected_unit_ids != previous_selection and sound_kind is not None:
             sound_effects.play_ui_sound(sound_kind)
-        self.show_feedback(f"{len(self.selected_unit_ids)} unit{'s' if len(self.selected_unit_ids) != 1 else ''} selected")
+        self.show_feedback(f"{count_label(len(self.selected_unit_ids), 'unit')} selected.")
 
     def click_select_map_units(self, units, additive=False):
         """Apply the shared plain-click/Shift-click unit-selection convention.
@@ -1277,7 +1286,7 @@ class Map(StateAccess, Screen):
             self.show_feedback(str(exc))
             return False
         self.invalidate_map_presentation_cache()
-        self.show_feedback(f"{len(choices)} unit{'s' if len(choices) != 1 else ''} routed to province {destination['id']}")
+        self.show_feedback(f"{count_label(len(choices), 'unit')} routed to province {destination['id']}.")
         return True
 
     def can_issue_selected_move_orders(self, destination, append=False):
@@ -1308,7 +1317,7 @@ class Map(StateAccess, Screen):
         if army:
             sound_effects.play_ui_sound("create_army")
             self.invalidate_map_presentation_cache()
-            self.show_feedback(f"Created {army['name']}")
+            self.show_feedback(f"Created {army['name']}.")
         return army
 
     def assign_selection_to_army(self, army_id):
@@ -1319,7 +1328,7 @@ class Map(StateAccess, Screen):
             self.world.nation_data, self.world.map_data)
         if changed:
             self.invalidate_map_presentation_cache()
-            self.show_feedback("Selected units assigned to army")
+            self.show_feedback("Selected units assigned to the army.")
         return changed
 
     def ungroup_selection(self):
@@ -1330,7 +1339,7 @@ class Map(StateAccess, Screen):
                                         self.world.nation_data, self.world.map_data)
         if changed:
             self.invalidate_map_presentation_cache()
-            self.show_feedback("Selected units removed from their armies")
+            self.show_feedback("Selected units removed from their armies.")
         return changed
 
     def select_army(self, army_id, open_orders=True):
@@ -1375,7 +1384,7 @@ class Map(StateAccess, Screen):
         unit_library = queries.get_unit_library(self)
         building_library = queries.get_building_library(self)
         if not unit_library:
-            self.show_feedback("Error: unit library not found!")
+            self.show_feedback("Unit library not found.")
             return
 
         updated_count = 0
@@ -1541,7 +1550,7 @@ class Map(StateAccess, Screen):
 
         if self.session.thread_error:
             surface.fill((150, 0, 0))
-            title = fonts.get("heading1").render("FATAL THREAD ERROR", True, (255, 255, 255))
+            title = fonts.get("heading1").render("FATAL THREAD ERROR", True, c.COLOR_WHITE)
             surface.blit(title, (20, 20))
             y_offset = 80
             for line in self.session.thread_error.split('\n'):
@@ -1556,9 +1565,9 @@ class Map(StateAccess, Screen):
             color = (200, 50, 50) if btn_rect.collidepoint(mx, my) else (150, 30, 30)
 
             pygame.draw.rect(surface, color, btn_rect, border_radius=5)
-            pygame.draw.rect(surface, (255, 255, 255), btn_rect, 2, border_radius=5)
+            pygame.draw.rect(surface, c.COLOR_WHITE, btn_rect, 2, border_radius=5)
 
-            btn_txt = fonts.get("button").render("Copy to Clipboard", True, (255, 255, 255))
+            btn_txt = fonts.get("button").render("Copy to Clipboard", True, c.COLOR_WHITE)
             surface.blit(btn_txt, btn_txt.get_rect(center=btn_rect.center))
 
             # Show "Copied!" feedback text above the button
@@ -1580,38 +1589,23 @@ class Map(StateAccess, Screen):
                 "reset_colors": True,
             }
 
-        new_data = country_io.load_all_country_data()
-        added_count = 0
-        updated_count = 0
-
-        for country, data in new_data.items():
-            if country not in self.world.nation_data:
-                self.world.nation_data[country] = data
-                added_count += 1
-            else:
-                # SYNC FIX: Merge any missing top-level keys from the base template
-                for base_key, base_val in data.items():
-                    if base_key not in self.world.nation_data[country]:
-                        self.world.nation_data[country][base_key] = base_val
-
-                if "color" in data and options.get("reset_colors", True) and self.world.nation_data[country].get("color") != data["color"]:
-                    self.world.nation_data[country]["color"] = data["color"]
-                    updated_count += 1
-                if "name" in data and options.get("reset_names", True):
-                    self.world.nation_data[country]["name"] = data["name"]
-                if "adjective" in data and options.get("reset_adjectives", True):
-                    self.world.nation_data[country]["adjective"] = data["adjective"]
-                if "leader" in data and options.get("reset_leaders", True):
-                    self.world.nation_data[country]["leader"] = data["leader"]
-                if "leader_title" in data and options.get("reset_leaders", True):
-                    self.world.nation_data[country]["leader_title"] = data["leader_title"]
-
-                if "research" in data:
-                    current_res = self.world.nation_data[country].setdefault("research", {})
-                    for tech_key, start_val in data["research"].items():
-                        if tech_key not in current_res:
-                            current_res[tech_key] = start_val
-                            updated_count += 1
+        nation_data = self.world.nation_data
+        known_research = {country: set(data.get("research", {})) for country, data in nation_data.items()
+                          if isinstance(data, dict)}
+        # The load path adds missing countries, fields and research keys the same way.
+        queries.merge_country_templates(nation_data)
+        added_count = len(set(nation_data) - set(known_research))
+        updated_count = sum(len(set(nation_data[country].get("research", {})) - keys)
+                            for country, keys in known_research.items() if country in nation_data)
+        resets = {"color": "reset_colors", "name": "reset_names", "adjective": "reset_adjectives",
+                  "leader_name": "reset_leaders", "leader_title": "reset_leaders"}
+        for country, template in country_io.load_all_country_data().items():
+            if country not in known_research or country not in nation_data:
+                continue
+            for key, option in resets.items():
+                if key in template and options.get(option, True) and nation_data[country].get(key) != template[key]:
+                    nation_data[country][key] = copy.deepcopy(template[key])
+                    updated_count += key == "color"
 
         # --- NEW: AUTO-RESET ASSETS TO DISK DEFAULTS ---
         if options.get("reset_flags", True):
@@ -1643,7 +1637,7 @@ class Map(StateAccess, Screen):
         # Merge the unit sync into this function
         self.sync_units_to_data()
 
-        self.show_feedback(f"Data Resynced! Added {added_count}, Updated {updated_count}. Objects Synced.")
+        self.show_feedback(f"Data resynced. Added {added_count}, updated {updated_count}.")
 
     def set_editor_selection_tool(self, tool):
         """Select the local territory and core painting tool."""
@@ -1703,6 +1697,7 @@ class Map(StateAccess, Screen):
                         self.show_feedback(f"Order update rejected: {error}")
                 self._realtime_draft_dirty = False
         if self.session.is_realtime and self.realtime_client:
+            # Local import: desktop-only real-time networking stays off web code paths.
             from data.multiplayer.realtime.session import apply_realtime_turn_snapshot
             events = self.realtime_client.poll()
             # A socket close can be queued next to the host's explicit
@@ -1788,7 +1783,7 @@ class Map(StateAccess, Screen):
             self.session.viewing_ai_moves = False # Safely unlock PyGame UI rendering
 
             map_buttons.update_button_states(self)
-            self.show_feedback(f"Multi-Turn Processing Complete!")
+            self.show_feedback("Multi-turn processing complete.")
             return
 
         if self.session.ai_processing_complete:
@@ -1805,7 +1800,7 @@ class Map(StateAccess, Screen):
                 self.refresh_map_layers("political", "relations", "fog")
                 map_buttons.render_buttons(self)
                 elapsed_seconds = (pygame.time.get_ticks() - self.session.turn_start_time) / 1000.0
-                self.show_feedback(f"AI Strategy generated in {elapsed_seconds:.2f}s")
+                self.show_feedback(f"AI strategy generated in {elapsed_seconds:.2f}s.")
                 print(f"[PERFORMANCE] Phase 1 completed in {elapsed_seconds:.2f} seconds.")
 
         self.bg_color = camera_handler.get_dynamic_ocean_color(self.camera, self.min_zoom)

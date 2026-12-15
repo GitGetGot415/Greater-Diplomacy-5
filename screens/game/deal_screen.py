@@ -41,6 +41,7 @@ from ui.navigation.screen_runner import _run_pygame_sub_screen
 from ui.widgets.ui_elements import Button, draw_text_box, make_choice_button, process_text_input
 
 from map_logic.ai.scripted_events import scripted_event_response_preview
+from data.number_utils import count_label
 
 
 #: Which side of the table a picked province belongs to.
@@ -643,7 +644,8 @@ class Deal_Screen(MapOverlayScreen):
         if not self.can_pick(prov, self.picking):
             allowed = self.their_side if self.picking == TAKE else self.my_side
             self.map_screen.show_feedback(
-                f"Pick territory belonging to {' or '.join(allowed)}.")
+                f"Pick a province belonging to "
+                f"{' or '.join(queries.get_country_display_name(n, self.map_screen.world.nation_data) for n in allowed)}.")
             return
 
         # Land nobody on the receiving end can get to is not land that can
@@ -846,7 +848,7 @@ class Deal_Screen(MapOverlayScreen):
         """Recomputes the leverage bar and the acceptance line.
 
         Here rather than in draw_content so it happens on a change, not sixty
-        times a second -- accepts_peace prices every clause against every
+        times a second -- peace_verdict prices every clause against every
         province the deal names.
         """
         self.balance_terms = ""
@@ -935,7 +937,7 @@ class Deal_Screen(MapOverlayScreen):
             tiles = sum(len(cl.get("ids", [])) for cl in deal_mod.clauses(agreement)
                         if cl.get("type") == deal_mod.TILES and cl.get("to") == receiver)
             if tiles:
-                items.append(f"{tiles} province{'' if tiles == 1 else 's'}")
+                items.append(count_label(tiles, "province"))
             for clause in deal_mod.clauses(agreement):
                 if (clause.get("type") == deal_mod.RESOURCES
                         and clause.get("to") == receiver):
@@ -1009,7 +1011,7 @@ class Deal_Screen(MapOverlayScreen):
             self.map_screen.world.nation_data, self.player, self.target_nation,
             only_actions=["PEACE_TREATY", "CEASEFIRE", "TRADE"])
         self._clear_draft()
-        self.map_screen.show_feedback("Offer Cancelled.")
+        self.map_screen.show_feedback("Offer cancelled.")
         if removed and not self.is_peace:
             sound_effects.play_ui_sound("delete_message")
         self.done = True

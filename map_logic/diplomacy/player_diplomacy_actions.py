@@ -1,7 +1,7 @@
 
 # Screen helpers import these action callbacks. Load screens inside callbacks to avoid cycles and backend screen dependencies.
 
-from data.state_access import world_for, session_for
+from data.state_access import session_for
 from data import queries
 from map_logic.ai import ai_prompts
 from ui.dialogs import pickers
@@ -11,6 +11,7 @@ from map_logic.diplomacy import guarantees
 from map_logic.diplomacy import military_attaches
 from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, availability
 import data.constants as c
+from data.number_utils import count_label
 
 
 def _selected_diplomacy_target(context):
@@ -73,6 +74,7 @@ def handle_declare_war(context):
     open_wargoal_selection_menu(context, target)
 
 def open_claims_menu(context):
+    # Local import: rules code loads UI screens only when a player opens one.
     from screens.game.claims_screen import open_claims_menu
     open_claims_menu(context)
 
@@ -118,6 +120,7 @@ def handle_ceasefire(context):
     open_peace_menu(context, target)
 
 def open_puppets_menu(context):
+    # Local import: avoids a circular import with screens.game.puppets_screen.
     from screens.game.puppets_screen import open_puppets_menu
     open_puppets_menu(context)
 
@@ -134,7 +137,7 @@ def handle_specific_action(context, action_type):
     # Block puppets from creating/joining factions independently
     if action_type in ["CREATE_FACTION", "JOIN_FACTION_REQ", "FACTION_INVITE", "LEAVE_FACTION", "DISBAND_FACTION", "KICK_FACTION_MEMBER"]:
         if context.world.nation_data.get(context.session.player_country, {}).get("master"):
-            context.show_feedback("Puppets cannot handle faction diplomacy independently!")
+            context.show_feedback("Puppets cannot handle faction diplomacy independently.")
             return
 
     # Pre-flight Check: Ensure we don't accidentally leave/disband while an invite is pending
@@ -158,7 +161,7 @@ def handle_specific_action(context, action_type):
         
         # Block the action entirely if an invite is en route or military action is pending
         if has_blocking_action:
-            context.show_feedback("Cannot leave with pending invites or military actions!")
+            context.show_feedback("Cannot leave with pending invites or military actions.")
             return
         
         # Silently cancel any unsent invites and proceed
@@ -283,16 +286,16 @@ def handle_accept_req(context, target=None, custom_msg=None):
 
         if action == "FACTION_INVITE":
             if my_faction:
-                context.show_feedback("Must leave your current faction first!")
+                context.show_feedback("Leave your current faction first.")
                 return
         elif action == "JOIN_FACTION_REQ":
             # They are joining OUR faction, so having one is a requirement, not a blocker.
             if not queries.is_faction_leader(context.session.player_country, context.world.nation_data):
-                context.show_feedback("You are no longer the leader, cannot accept!")
+                context.show_feedback("You are no longer the leader and cannot accept.")
                 return
         elif action == "CREATE_FACTION":
             if my_faction:
-                context.show_feedback("Must leave your current faction first!")
+                context.show_feedback("Leave your current faction first.")
                 return
         elif action in ["PEACE_TREATY", "CEASEFIRE"]:
             reason = peace_scope.refusal_reason(context.session.player_country, target, context.world.nation_data)
@@ -384,6 +387,7 @@ def handle_send_volunteers(context):
     """Choose a bounded set of land divisions for a volunteer offer."""
     if not can_edit_diplomacy(context):
         return None
+    # Local import: rules code loads UI screens only when a player opens one.
     from ui.dialogs.checkbox_list_screen import CheckboxItem
 
     donor = context.session.player_country
@@ -433,8 +437,8 @@ def handle_send_volunteers(context):
                 return
             refs_for_server = []
         count, turns = details["count"], details["travel_turns"]
-        message = (f"We offer {count} volunteer {'division' if count == 1 else 'divisions'}. "
-                   f"They are estimated to arrive {turns} {'turn' if turns == 1 else 'turns'} after acceptance.")
+        message = (f"We offer {count_label(count, 'volunteer division')}. "
+                   f"They are estimated to arrive {count_label(turns, 'turn')} after acceptance.")
         msg = diplomacy_processor.toggle_diplomacy_action(
             context, donor, host, volunteers.ACTION, message,
             parameters=details)

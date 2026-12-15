@@ -26,7 +26,7 @@ from ui.rendering.standalone_background import StandaloneBackground
 from ui.dialogs.character_select_screen import CHARACTERS_DIR
 from ui import dialogs
 
-MENU_BOTTOM_TEXT_COLOR = (255, 255, 255)
+MENU_BOTTOM_TEXT_COLOR = c.COLOR_WHITE
 MENU_BOTTOM_TEXT_HOVER_COLOR = (100, 255, 100)
 
 # --- Dynamic Menu Text & Links ---
@@ -360,8 +360,8 @@ class Menu(Screen):
                 self.title_rect = self.title_image.get_rect()
                 self.title_rect.left = 20
                 self.title_rect.top = 20
-        except Exception as e:
-            print(f"Failed to load the title image: {e}")
+        except (pygame.error, OSError) as e:
+            print(f"[ERROR] Could not load the title image: {e}")
             self.title_image = None
             self.title_rect = None
 
@@ -480,7 +480,7 @@ class Menu(Screen):
             current_y += MENU_BOTTOM_TEXT_STEP_Y
 
         self.version_status = ""
-        self.version_color = (150, 150, 150) # Grey
+        self.version_color = c.UI_TEXT_MUTED # Grey
 
         # Add refresh button in bottom right, above the text status
         self.refresh_btn = Button(
@@ -596,8 +596,8 @@ class Menu(Screen):
             sign_anchor_y = 480
             self._sign_anchor_bottomright = (sign_anchor_x, sign_anchor_y)
             self.sign_rect = self.sign_image.get_rect(bottomright=self._sign_anchor_bottomright)
-        except Exception as e:
-            print(f"Failed to load the sign image: {e}")
+        except (pygame.error, OSError) as e:
+            print(f"[ERROR] Could not load the sign image: {e}")
             self.sign_image = None
             self.sign_rect = None
 
@@ -611,8 +611,8 @@ class Menu(Screen):
             self.right_ground_rect = self.right_ground_image.get_rect()
             self.right_ground_rect.left = 900
             self.right_ground_rect.top = 460
-        except Exception as e:
-            print(f"Failed to load the right ground image: {e}")
+        except (pygame.error, OSError) as e:
+            print(f"[ERROR] Could not load the right ground image: {e}")
             self.right_ground_image = None
             self.right_ground_rect = None
 
@@ -628,8 +628,8 @@ class Menu(Screen):
             self.left_ground_rect = self.left_ground_image.get_rect()
             self.left_ground_rect.right = c.SCREEN_WIDTH - 900
             self.left_ground_rect.top = 460
-        except Exception as e:
-            print(f"Failed to load the left ground image: {e}")
+        except (pygame.error, OSError) as e:
+            print(f"[ERROR] Could not load the left ground image: {e}")
             self.left_ground_image = None
             self.left_ground_rect = None
 
@@ -652,8 +652,8 @@ class Menu(Screen):
         try:
             self._hildehrand_plain_image = _load_scaled_image(
                 f"{CHARACTERS_DIR}/{self.hildehrand_choice}", self.HILDEHRAND_SCALE)
-        except Exception as e:
-            print(f"Failed to load the Hildehrand image: {e}")
+        except (pygame.error, OSError) as e:
+            print(f"[ERROR] Could not load the Hildehrand image: {e}")
             self._hildehrand_plain_image = None
         self._refresh_hildehrand_image()
 
@@ -728,8 +728,8 @@ class Menu(Screen):
     def set_hildehrand_choice(self, rel_path):
         try:
             image = _load_scaled_image(f"{CHARACTERS_DIR}/{rel_path}", self.HILDEHRAND_SCALE)
-        except Exception as e:
-            print(f"Failed to load the Hildehrand image: {e}")
+        except (pygame.error, OSError) as e:
+            print(f"[ERROR] Could not load the Hildehrand image: {e}")
             return
         self.hildehrand_choice = rel_path
         self._hildehrand_plain_image = image
@@ -784,7 +784,7 @@ class Menu(Screen):
     def trigger_version_check(self):
         if self.version_status != "Checking version...":
             self.version_status = "Checking version..."
-            self.version_color = (150, 150, 150)
+            self.version_color = c.UI_TEXT_MUTED
             if IS_WEB:
                 run_background(self.check_version_web)
             else:
@@ -864,7 +864,7 @@ class Menu(Screen):
         except urllib.error.URLError:
             self.version_status = f"Version: {c.GAME_VERSION} (Offline)"
             self.version_color = (255, 200, 100) # Orange
-        except Exception:
+        except (OSError, ValueError):
             self.version_status = f"Version: {c.GAME_VERSION} (Error checking)"
             self.version_color = (255, 100, 100) # Red
 
@@ -997,7 +997,6 @@ class Menu(Screen):
         if self.hildehrand_image:
             surface.blit(self.hildehrand_image, self._hildehrand_draw_pos)
 
-        font = fonts.get("heading2")
         mouse_pos = pygame.mouse.get_pos()
         
         for item in self.bottom_texts:

@@ -70,17 +70,17 @@ class BouncePreviewTests(unittest.TestCase):
         self.screen.session.viewing_ai_moves = True
 
         self.assertEqual(
-            overlay_renderer.midpoint_bounce_pairs(self.screen), [(1, 2)])
+            [outcome["pair"] for outcome in overlay_renderer.midpoint_bounce_outcomes(self.screen)], [(1, 2)])
 
     def test_normal_play_does_not_reveal_the_enemy_order(self):
         self.assertEqual(
-            overlay_renderer.midpoint_bounce_pairs(self.screen), [])
+            [outcome["pair"] for outcome in overlay_renderer.midpoint_bounce_outcomes(self.screen)], [])
 
     def test_spectator_can_preview_the_full_board(self):
         self.screen.session.player_country = "Spectator"
 
         self.assertEqual(
-            overlay_renderer.midpoint_bounce_pairs(self.screen), [(1, 2)])
+            [outcome["pair"] for outcome in overlay_renderer.midpoint_bounce_outcomes(self.screen)], [(1, 2)])
 
     def test_a_one_volley_wipe_is_predicted_as_an_overrun(self):
         self.screen.session.viewing_ai_moves = True
@@ -156,7 +156,6 @@ class BouncePreviewTests(unittest.TestCase):
         self.screen.camera.zoom = overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM
         surface = pygame.Surface((400, 300), pygame.SRCALPHA)
 
-        self.assertEqual(overlay_renderer.midpoint_bounce_pairs(self.screen), [])
         self.assertEqual(overlay_renderer.midpoint_bounce_outcomes(self.screen), [])
         overlay_renderer.draw_midpoint_bounces(self.screen, surface)
 
@@ -175,7 +174,6 @@ class BouncePreviewTests(unittest.TestCase):
         self.screen.session.player_unit = self.screen.world.map_data[1]["units"][0]
         with patch("data.queries.get_unit_library", return_value=library), \
                 patch.object(combat_forecast, "meeting_overrun_side") as forecast:
-            self.assertEqual(overlay_renderer.midpoint_bounce_pairs(self.screen), [])
             self.assertEqual(overlay_renderer.midpoint_bounce_outcomes(self.screen), [])
             forecast.assert_not_called()
 

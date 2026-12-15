@@ -18,6 +18,7 @@ from ui.navigation.modal_screen import ModalScreen
 from ui.navigation.screen_runner import _run_pygame_sub_screen
 from ui import dialogs
 from map_logic.system32.research_processor import select_research
+from data.number_utils import count_label
 
 ICON_WARNING = "Warning"
 MAX_RESEARCH_TURN_SIMULATION = 5000
@@ -265,7 +266,7 @@ class ResearchDetailsScreen(ModalScreen):
         # This estimate covers normal research. The next turn's funding is
         # shown separately because income and the queue can change each turn.
         base_time = (cost / pts_per_turn) if pts_per_turn > 0 else 0
-        time_txt = f"{max(1, int(base_time))} turns" if pts_per_turn > 0 else "normal research halted"
+        time_txt = count_label(max(1, int(base_time)), "turn") if pts_per_turn > 0 else "normal research halted"
         sharing_text = (f"; faction sharing +{int(faction_bonus * 100)}%"
                         if faction_bonus else "")
         self.cost_surface = fonts.get("heading2").render(
@@ -436,7 +437,7 @@ class ResearchDetailsScreen(ModalScreen):
                 draw_combat_stats(
                     surface, font_small, "Combat Stats:   ",
                     s.get('attack', 0), s.get('defense', 0), s.get('health', 0), s.get('speed', 0),
-                    text_x, y_off, (200, 200, 200)
+                    text_x, y_off, c.UI_TEXT_LIGHT
                 )
                 y_off += self.modal_body_line_step
 
@@ -444,14 +445,14 @@ class ResearchDetailsScreen(ModalScreen):
                     draw_bombardment_stats(
                         surface, font_small,
                         s.get('bombard_attack', 0), s.get('bombard_range', 0),
-                        text_x, y_off, (200, 200, 200)
+                        text_x, y_off, c.UI_TEXT_LIGHT
                     )
                     y_off += self.modal_body_line_step
 
                 draw_resource_string(
                     surface, font_small, "Production Cost:   ",
                     s.get('cost_materials', 0), s.get('cost_manpower', 0), s.get('cost_fuel', 0),
-                    text_x, y_off, (200, 200, 200)
+                    text_x, y_off, c.UI_TEXT_LIGHT
                 )
                 y_off += self.modal_body_line_step
 
@@ -474,7 +475,7 @@ class ResearchDetailsScreen(ModalScreen):
                 draw_resource_string(
                     surface, font_small, "Construction Cost:   ",
                     s.get('cost_materials', 0), s.get('cost_manpower', 0), s.get('cost_fuel', 0),
-                    text_x, y_off, (200, 200, 200)
+                    text_x, y_off, c.UI_TEXT_LIGHT
                 )
                 y_off += self.modal_body_line_step
 
@@ -852,7 +853,7 @@ class Research_Screen(Screen):
         category = self.current_category
         name = queries.get_country_display_name(self.subject, self.map_screen.world.nation_data)
         prefix = f"{name} -- " if self.editing_starting_research or self.subject != self.map_screen.session.player_country else ""
-        self.header_title_surface = font.render(f"{prefix}VIEWING: {category}", True, (255, 255, 255))
+        self.header_title_surface = font.render(f"{prefix}VIEWING: {category}", True, c.COLOR_WHITE)
         self.header_output_rect = None
         if self.editing_research_levels:
             hud_font = fonts.get("button")
@@ -1039,7 +1040,7 @@ class Research_Screen(Screen):
                                "Cancel the entire edit to keep the original research and progress.\n"
                                "Continue with this change?")
                     self.research_confirmation_pending = True
-                    dialogs.ask_yes_no("Discard Research Progress?", message, apply_edit)
+                    dialogs.ask_yes_no("Discard Research Progress", message, apply_edit)
                 else:
                     apply_edit(True)
                 return
@@ -1084,7 +1085,7 @@ class Research_Screen(Screen):
             elif save is False:
                 self._close_research_screen()
 
-        dialogs.ask_yes_no("Save Research Changes?",
+        dialogs.ask_yes_no("Save Research Changes",
                                   "Save applies all research edits. Don't save discards all edits and exits. "
                                   "Go back keeps your draft open on the research screen.",
                                   finish_exit, yes_label="Save", no_label="Don't save", back_label="Go back")
@@ -1305,7 +1306,7 @@ class Research_Screen(Screen):
                 else:
                     val_text = f": {lvl}"
 
-                color = (200, 200, 200) if lvl > 0 else (100, 100, 100)
+                color = c.UI_TEXT_LIGHT if lvl > 0 else (100, 100, 100)
 
                 cache_text(f"{display_name}{val_text}", text_font, color,
                            curr_x + COMPLETED_INDENT_X, curr_y,

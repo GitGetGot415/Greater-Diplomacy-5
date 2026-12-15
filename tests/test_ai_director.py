@@ -296,7 +296,7 @@ class EndToEndTests(NoNetworkTestCase):
 
     def run_pass(self, game):
         ai_diplomacy.process_basic_proactive_ai(game)
-        asyncio.run(ai_diplomacy.process_proactive_llm_tasks(game))
+        asyncio.run(ai_diplomacy.finish_proactive_llm_tasks(game, ai_diplomacy.start_proactive_llm_tasks(game)))
 
     def queued(self, game, nation):
         return {t: i.get("action") for t, i in
@@ -492,7 +492,7 @@ class RetaliationTests(unittest.TestCase):
             {"action": "WAR_DECLARATION", "target": "B", "reason": "spite", "turn": 0}]
 
         ai_diplomacy.process_basic_proactive_ai(game)
-        asyncio.run(ai_diplomacy.process_proactive_llm_tasks(game))
+        asyncio.run(ai_diplomacy.finish_proactive_llm_tasks(game, ai_diplomacy.start_proactive_llm_tasks(game)))
 
         self.assertNotEqual(
             (game.world.nation_data["A"].get("pending_diplomacy") or {}).get("B", {}).get("action"),

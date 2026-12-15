@@ -125,7 +125,7 @@ class MapSaveFormatTests(unittest.TestCase):
                     self.assertEqual(politics.value(loaded.world.nation_data, country), 6)
                     self.assertEqual(politics.drift(loaded.world.nation_data, country), -1)
                     self.assertEqual((politics.economic_value(loaded.world.nation_data, country),
-                                      politics.economic_drift(loaded.world.nation_data, country)), expected)
+                                      politics.axis_drift(loaded.world.nation_data, country, politics.ECONOMIC)), expected)
 
             metadata["version"] = f"v{migrations.CURRENT_VERSION - 1}"
             metadata["nation_data"][country].pop(politics.ECONOMIC_VALUE_KEY)
@@ -136,7 +136,7 @@ class MapSaveFormatTests(unittest.TestCase):
             self.assertEqual(politics.value(older.world.nation_data, country), 6)
             self.assertEqual(politics.drift(older.world.nation_data, country), -1)
             self.assertEqual(politics.economic_value(older.world.nation_data, country), c.POLITICS_START)
-            self.assertEqual(politics.economic_drift(older.world.nation_data, country), 0)
+            self.assertEqual(politics.axis_drift(older.world.nation_data, country, politics.ECONOMIC), 0)
 
     def test_treaty_border_correction_survives_save_and_selected_history(self):
         context = sample_map_screen()

@@ -303,8 +303,7 @@ class AirRulesTests(unittest.TestCase):
                 expected = {"AIR_DROP"} if stats.get("air_transport_capacity", 0) else {"AIR_ATTACK"}
                 if not stats.get("air_consumable"):
                     expected.add("AIR_REPOSITION")
-                if queries.air_unit_can_patrol({"type": name}):
-                    expected.add("AIR_PATROL")
+                # Patrol uses the strike radius (air_order_radius), so the note reads it once as "Strike / Patrol".
                 self.assertEqual({call.args[1] for call in radius.call_args_list}, expected)
                 self.assertTrue(traits)
                 self.assertTrue(set(traits).issubset(queries.get_tech_unlocks(key, 1)))

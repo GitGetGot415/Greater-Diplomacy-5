@@ -105,12 +105,10 @@ class BattleRender:
         Ground features and tree trunks draw beneath units. Foliage draws above them as the canopy.
         """
         field = self.simulation.battlefield
-        self.terrain_art_key = id(field), field.revision, self.zoom
+        self.terrain_art_key = id(field), self.zoom
         self.terrain_art = []
         self.canopy_art = []
         for feature in sorted(field.features, key=lambda feature: feature.kind == "tree"):
-            if feature.destroyed:
-                continue
             if feature.kind == "tree":
                 self.terrain_art.append((feature, self._trunk_sprite(feature.trunk, feature.radius * 2)))
                 # Only the green channel varies, so every tree stays a shade of FOLIAGE_COLOR.

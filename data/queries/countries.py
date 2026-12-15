@@ -1,6 +1,7 @@
 """Which countries exist, who plays them, and what a viewer can see of them."""
 
 import collections
+import copy
 import data.constants as c
 import random
 from collections import Counter
@@ -86,6 +87,7 @@ def get_visible_provinces(context):
     # grant movement or make either country friendly for any other rule.
     vision_nations = set(friendly_nations)
     if not (session_state.tactical_mode and session_state.player_unit):
+        # Local import: avoids a circular import with map_logic.diplomacy.military_attaches.
         from map_logic.diplomacy import military_attaches
         for host in military_attaches.hosts_for(player_country, nation_data):
             vision_nations.update(queries.get_all_friendly_nations(host, nation_data))
@@ -493,19 +495,30 @@ def get_peace_winner_loser(peace_type, proposer, target):
     return (proposer, target) if peace_type.startswith(c.PEACE_DEMAND_CLAIMS) else (target, proposer)
 
 
-def get_projected_owner(prov, peace_type, proposer, target, nation_data):
-    """Simulates the execution of a peace treaty to find who gets what territory."""
-    curr = prov.get("owner")
+def unique_country_name(base_name, nation_data):
+    """Return base_name, or base_name with the lowest free number from 2, so no two countries show one name."""
+    taken = {data.get("name", country) for country, data in nation_data.items() if isinstance(data, dict)}
+    name, suffix = base_name, 2
+    while name in taken:
+        name = f"{base_name} {suffix}"
+        suffix += 1
+    return name
 
-    if peace_type.startswith(c.PEACE_WHITE_PEACE):
-        return curr
 
-    frozen_ids = parse_peace_frozen_ids(peace_type)
-    winner, loser = get_peace_winner_loser(peace_type, proposer, target)
-    claims = nation_data.get(winner, {}).get("claims", [])
+def blank_country_state():
+    """Diplomacy, subject and order fields of a country with no wars, master, queues or messages."""
+    return {"at_war_with": [], "pending_diplomacy": {}, "diplo_responses": {}, "draft_lists": {},
+            "claim_queue": [], "revoke_queue": [], "return_queue": [], "release_puppet_queue": [],
+            "master": "", "puppet_type": "", "spawned_territories": []}
 
-    if curr == loser and (prov["id"] in frozen_ids or prov["id"] in claims
-                          or was_original_owner(prov, winner, nation_data)):
-        return winner
 
-    return curr
+def new_country_record(name, color, research, **fields):
+    """A new playable country. Rebellions, tactical independence and puppet releases share it.
+
+    `fields` add to or replace the defaults, for example a starting stockpile or wars.
+    """
+    record = {"name": name, "color": list(color), "flag_data": "DEFAULT", "is_playable": True,
+              "research": copy.deepcopy(research), "claims": [], "puppets": [], "inbox": [],
+              **{resource: 0 for resource in c.ECON_RESOURCE_KEYS}, **blank_country_state()}
+    record.update(fields)
+    return record

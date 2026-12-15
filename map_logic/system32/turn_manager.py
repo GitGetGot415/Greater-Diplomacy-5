@@ -100,9 +100,10 @@ async def run_ai_processing_thread(context):
     session_state = session_for(context)
     try:
         await turn_processor.prepare_turn(context)
-    except Exception as e:
+    except Exception:
+        # Thread boundary: any crash is recorded and shown instead of killing the worker silently.
         session_state.thread_error = traceback.format_exc()
-        print(f"BACKGROUND CRASH CAUGHT:\n{session_state.thread_error}")
+        print(f"[ERROR] Background turn crashed:\n{session_state.thread_error}")
     finally:
         session_state.ai_processing_complete = True # Always signal the main thread we are done
 
@@ -159,9 +160,10 @@ async def _resolve_turn_and_refresh(context):
         map_buttons.render_buttons(context)
 
         elapsed_seconds = (pygame.time.get_ticks() - session_state.turn_start_time) / 1000.0
-        context.show_feedback(f"Turn resolved in {elapsed_seconds:.2f}s")
+        context.show_feedback(f"Turn resolved in {elapsed_seconds:.2f}s.")
     except Exception:
+        # Thread boundary: any crash is recorded and shown instead of killing the worker silently.
         session_state.thread_error = traceback.format_exc()
-        print(f"BACKGROUND CRASH CAUGHT:\n{session_state.thread_error}")
+        print(f"[ERROR] Background turn crashed:\n{session_state.thread_error}")
         session_state.viewing_ai_moves = False
         session_state.is_refreshing = False

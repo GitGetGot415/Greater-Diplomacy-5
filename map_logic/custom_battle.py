@@ -220,16 +220,6 @@ class BattleSimulation(LandBehavior, NavalBehavior):
         """The share of full health a division has left across all its sub-units."""
         return sum(fighter.data["health"] for fighter in self.divisions[index]) / self._division_health[index]
 
-    @property
-    def controlled_division_alive(self):
-        """Whether any sub-unit of the controlled division survives.
-
-        Losing the controlled sub-unit ends control for the rest of the battle; the player spectates.
-        Campaign survival is determined separately when the finished result is applied.
-        """
-        return self.controlled is not None and any(
-            fighter.alive for fighter in self.divisions[self.controlled.division])
-
     def set_player_input(self, throttle=0.0, turn=0.0, fire=False, aim_point=None, secondary_fire=False, move_direction=None):
         """Receive held controls and the pointer in field coordinates.
 

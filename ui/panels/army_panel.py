@@ -4,7 +4,7 @@ import pygame
 
 import data.constants as c
 from data import queries
-from ui.background_styles import ARMY_EDITOR_STYLES, ARMY_BUTTON_STYLES, EDITOR_BG
+from ui.background_styles import ARMY_EDITOR_STYLES, ARMY_BUTTON_STYLES
 from ui.dialogs import pickers
 from ui.rendering import symbol_loader
 from ui.rendering.font_manager import fonts
@@ -53,27 +53,21 @@ CUSTOM_BRUSHES = (
 )
 
 
-def _blend_color(first, second, second_weight):
-    """Return a rounded blend of two RGB colors."""
-    return tuple(round(start * (1 - second_weight) + end * second_weight)
-                 for start, end in zip(first, second))
-
-
 def _muted_army_color(color):
     """Keep an army RGB's hue while making it suitable for a dark tray card."""
     red, green, blue = queries.normalize_army_symbol_color(color)
     neutral = round((red + green + blue) / 3)
-    muted = _blend_color((red, green, blue), (neutral, neutral, neutral),
-                          1 - TRAY_CARD_SATURATION)
-    return _blend_color(muted, (0, 0, 0), TRAY_CARD_DARKEN)
+    muted = queries.lerp_color((red, green, blue), (neutral, neutral, neutral),
+                                1 - TRAY_CARD_SATURATION)
+    return queries.lerp_color(muted, c.COLOR_BLACK, TRAY_CARD_DARKEN)
 
 
 def _tray_card_colors(color, selected):
     """Return muted fill and readable border colors for an army tray card."""
     muted = _muted_army_color(color)
-    fill = (_blend_color(muted, (255, 255, 255), TRAY_SELECTED_LIGHTEN)
+    fill = (queries.lerp_color(muted, c.COLOR_WHITE, TRAY_SELECTED_LIGHTEN)
             if selected else muted)
-    return fill, _blend_color(muted, (255, 255, 255), TRAY_BORDER_LIGHTEN)
+    return fill, queries.lerp_color(muted, c.COLOR_WHITE, TRAY_BORDER_LIGHTEN)
 
 
 def _editor_rect():
@@ -261,12 +255,12 @@ def _save_editor(map_screen):
         map_screen.world.nation_data,
         map_screen.world.map_data)
     if army is None:
-        map_screen.show_feedback("Army names cannot be blank")
+        map_screen.show_feedback("Enter a name.")
         return False
     map_screen.army_editor_state = None
     map_screen.army_custom_symbol_state = None
     _refresh_presentation(map_screen)
-    map_screen.show_feedback(f"Updated {army['name']}")
+    map_screen.show_feedback(f"Updated {army['name']}.")
     return True
 
 
@@ -317,7 +311,7 @@ def _set_custom_pixel(custom_state, canvas, position):
 def _apply_custom_symbol(map_screen, custom_state):
     custom_symbol = _custom_symbol_rows(custom_state["pixels"])
     if custom_symbol is None:
-        map_screen.show_feedback("Draw at least one red or black pixel")
+        map_screen.show_feedback("Draw at least one red or black pixel.")
         return
     editor_state = map_screen.army_editor_state
     editor_state["symbol"] = ""
@@ -522,7 +516,7 @@ def _draw_custom_symbol_editor(map_screen, surface):
     canvas = _custom_canvas_rect(rect)
     pygame.draw.rect(surface, CUSTOM_CANVAS_EMPTY_COLOR, canvas)
     pixel_colors = {c.ARMY_CUSTOM_SYMBOL_RED: c.DEFAULT_ARMY_SYMBOL_COLOR,
-                    c.ARMY_CUSTOM_SYMBOL_BLACK: (0, 0, 0),
+                    c.ARMY_CUSTOM_SYMBOL_BLACK: c.COLOR_BLACK,
                     c.ARMY_CUSTOM_SYMBOL_EMPTY: CUSTOM_CANVAS_EMPTY_COLOR}
     for row, pixels in enumerate(custom_state["pixels"]):
         for column, pixel in enumerate(pixels):
@@ -769,17 +763,17 @@ def handle_event(map_screen, event, orders_screen=None):
             queries.disband_army(map_screen.session.player_country, army["id"],
                                   map_screen.world.nation_data, map_screen.world.map_data)
             _refresh_presentation(map_screen)
-            map_screen.show_feedback(f"Disbanded {army['name']}")
+            map_screen.show_feedback(f"Disbanded {army['name']}.")
         elif _move_up_rect(rect).collidepoint(event.pos):
             if queries.move_army(map_screen.session.player_country, army["id"], -1,
                                   map_screen.world.nation_data, map_screen.world.map_data):
                 _refresh_presentation(map_screen)
-                map_screen.show_feedback(f"Moved {army['name']} up")
+                map_screen.show_feedback(f"Moved {army['name']} up.")
         elif _move_down_rect(rect).collidepoint(event.pos):
             if queries.move_army(map_screen.session.player_country, army["id"], 1,
                                   map_screen.world.nation_data, map_screen.world.map_data):
                 _refresh_presentation(map_screen)
-                map_screen.show_feedback(f"Moved {army['name']} down")
+                map_screen.show_feedback(f"Moved {army['name']} down.")
         elif _target_area_rect(rect).collidepoint(event.pos):
             _open_target_area(map_screen, army)
         elif _edit_rect(rect).collidepoint(event.pos):

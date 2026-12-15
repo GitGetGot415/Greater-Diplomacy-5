@@ -13,6 +13,7 @@ from ui import dialogs
 from map_logic.diplomacy import player_diplomacy_actions
 from ui.rendering import country_names
 from screens.game import map_input
+from data.number_utils import count_label
 # The roster deliberately ends above the action buttons.  Its content can grow
 # freely; this fixed viewport, rather than a growing sequence of row positions,
 # is what keeps a large faction usable at every screen height.
@@ -170,7 +171,7 @@ class Faction_Screen(Screen):
         if new_name and old_name and new_name != old_name:
             renamed = rename_player_faction(self.map_screen, new_name)
             if renamed:
-                self.map_screen.show_feedback(f"Faction renamed to {new_name}")
+                self.map_screen.show_feedback(f"Faction renamed to {new_name}.")
                 country_names.clear_country_name_cache(self.map_screen)
                 self.map_screen.refresh_diplomacy_maps()
             else:
@@ -193,7 +194,7 @@ class Faction_Screen(Screen):
         font_normal = fonts.get("normal")
 
         if not my_faction:
-            ui_bars.draw_centered_title(surface, "No Faction", 100, font_preset="title", color=(150, 150, 150))
+            ui_bars.draw_centered_title(surface, "No Faction", 100, font_preset="title", color=c.UI_TEXT_MUTED)
             return
 
         ui_bars.draw_centered_title(surface, f"Faction: {my_faction}", 40, font_preset="title")
@@ -244,8 +245,7 @@ class Faction_Screen(Screen):
                         when = "can claim it now"
                     else:
                         remaining = needed - held
-                        when = (f"{remaining} more turn"
-                                f"{'' if remaining == 1 else 's'} of holding it")
+                        when = f"{count_label(remaining, 'more turn')} of holding it"
                     text_x = draw_flag_centered(surface, nation, nation_data, left + 4,
                                                  y, ROSTER_ROW_HEIGHT)
                     line = font_normal.render(f"{name} -- {when}", True, c.UI_TEXT_LIGHT)
@@ -259,7 +259,7 @@ class Faction_Screen(Screen):
                 text_x = draw_flag_centered(surface, member, nation_data, left + 4,
                                              y, ROSTER_ROW_HEIGHT)
                 name = self._member_label(member, nation_data)
-                txt = font_normal.render(name, True, (255, 255, 255))
+                txt = font_normal.render(name, True, c.COLOR_WHITE)
                 surface.blit(txt, (text_x, y))
                 y += ROSTER_ROW_HEIGHT
 

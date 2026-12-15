@@ -128,7 +128,7 @@ class Select_Base_Map(ScenarioLibraryScreen):
                                                    success_message="Synced base maps successfully.")
 
         dialogs.ask_yes_no(
-            "Confirm Data Refresh",
+            "Refresh Data",
             "Are you sure you want to refresh base map data?\nThis process may take a while.",
             on_confirm
         )

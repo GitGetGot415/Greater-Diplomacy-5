@@ -33,6 +33,7 @@ from screens.game.custom_battle_camera import BattleCamera
 from screens.game.custom_battle_render import BattleRender
 from screens.game.custom_battle_roster import RosterCards
 from screens.game.custom_battle_touch import TouchControls
+from data.number_utils import count_label
 
 
 class CampaignBattle:
@@ -206,7 +207,7 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
         self.campaign = CampaignBattle(map_screen, province, friendly + enemy, self.rosters, self.columns)
         self.library = queries.get_unit_library(map_screen)
         self.country_data = map_screen.world.nation_data
-        turn, frozen_supply = getattr(map_screen, "tactical_combat_supply", (None, None))
+        turn, frozen_supply = map_screen.tactical_combat_supply
         if turn != map_screen.world.time_manager.total_turns:
             frozen_supply = queries.SupplySnapshot(map_screen)
         with queries.combat_supply(frozen_supply):
@@ -455,7 +456,7 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
         if turns is None:
             text, color = "Normal game: no clear winner", c.UI_TEXT_MUTED
         else:
-            span = f"{turns} turn" if turns == 1 else f"{turns} turns"
+            span = count_label(turns, "turn")
             if winner is None:
                 text, color = f"Normal game: both armies destroyed in {span}", c.UI_TEXT_MUTED
             else:
@@ -1054,7 +1055,7 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
             aim_point=(aim_point if self.touch_mode else self.to_field(pointer)) if driving else None,
             move_direction=move_direction if driving else None)
         self.simulation.advance(dt)
-        if self.terrain_art_key != (id(self.simulation.battlefield), self.simulation.battlefield.revision, self.zoom):
+        if self.terrain_art_key != (id(self.simulation.battlefield), self.zoom):
             self._cache_terrain_art()
         controlled = self.simulation.controlled
         if controlled is not None and controlled.alive:
@@ -1093,7 +1094,7 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
         field = self.simulation.battlefield
         origin = controlled.x, controlled.y
         reach = self.simulation.sight_range
-        key = field, field.revision, origin, reach
+        key = field, origin, reach
         if key != self.visibility_key:
             self.visibility_key = key
             self.visibility_blockers = field.sight_blockers(origin, reach)
@@ -1139,7 +1140,7 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
             return
         if self.preview_intro_started is None:
             self.preview_intro_started = pygame.time.get_ticks()
-            surface.fill((0, 0, 0))
+            surface.fill(c.COLOR_BLACK)
             return
         elapsed = (pygame.time.get_ticks() - self.preview_intro_started) / 1000.0
         if self.preview_intro_stage == 2:
@@ -1148,7 +1149,7 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
             elapsed -= layout.PREVIEW_SLIDE_IN_SECONDS + layout.PREVIEW_HOLD_SECONDS
             shown = 1.0 - min(1.0, max(0.0, elapsed / layout.PREVIEW_SLIDE_OUT_SECONDS))
         else:
-            surface.fill((0, 0, 0))
+            surface.fill(c.COLOR_BLACK)
             shown = min(1.0, max(0.0, elapsed / layout.PREVIEW_SLIDE_IN_SECONDS))
         top_height = c.SCREEN_HEIGHT // 2
         bottom_height = c.SCREEN_HEIGHT - top_height

@@ -23,3 +23,8 @@ def clamp_float(value, minimum, maximum, default):
         return clamp(float(value), minimum, maximum)
     except (TypeError, ValueError):
         return default
+
+
+def count_label(count, singular, plural=None):
+    """Join a count and its noun: "1 turn", "3 turns". The plural defaults to the singular plus "s"."""
+    return f"{count} {singular if count == 1 else plural or singular + 's'}"

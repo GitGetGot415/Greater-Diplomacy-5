@@ -95,6 +95,7 @@ class ModalScreen(ScrollPanes, Screen):
     def _choose(self, title, options, on_pick, is_enabled=None):
         # The dialogs package builds its dialogs on this class, so it loads after this module.
         from ui import dialogs
+        # Local import: avoids a circular import with ui.dialogs.pickers.
         from ui.dialogs import pickers
 
         options = list(options)

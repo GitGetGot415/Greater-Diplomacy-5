@@ -28,6 +28,7 @@ from map_logic.diplomacy import guarantees, war_calls
 
 from map_logic.diplomacy import deal as deal_mod, peace_scope, war_score
 from map_logic.ai import ai_unit_eval
+from data.number_utils import count_label
 
 
 def _sigmoid(value, midpoint, steepness):
@@ -66,7 +67,7 @@ def target_value(world, nation, target):
 def war_desire(world, nation, target, scenario_settings=None):
     """How much `nation` wants a war with `target`, 0..1.
 
-    On land the two power terms are those ai_thinks_it_can_win compares. Across
+    On land the two power terms are those of queries.power_ratio. Across
     nearby water, overall power stands in for a nonexistent land front. The
     terms are read as degrees rather than as a pass/fail, with the crossover moved
     by how cautious this nation is, so a bold country gambles on odds a careful
@@ -266,7 +267,7 @@ def peace_verdict(world, nation, proposer, agreement, scenario_settings=None):
         agreement = peace_scope.offered_peace(proposer, nation, "PEACE_TREATY", agreement, nation_data)
         agreement = peace_scope.with_separate_peace_cost(agreement, proposer, nation, nation_data)
 
-    map_data = getattr(world, "map_data", {}) or {}
+    map_data = world.map_data
     departing = (peace_scope.departing_member(nation, proposer, nation_data)
                  or peace_scope.departing_member(proposer, nation, nation_data))
     duration = peace_scope.war_age(agreement, nation, proposer, nation_data)
@@ -283,8 +284,7 @@ def peace_verdict(world, nation, proposer, agreement, scenario_settings=None):
     # turns old was settled for a single material.
     if not departing and duration < ai_tuning.MIN_TURNS_FOR_CEASEFIRE:
         return _verdict(False, _REFUSED_FLAT,
-                        f"{{we}} have been at war {duration} "
-                        f"{'turn' if duration == 1 else 'turns'}; "
+                        f"{{we}} have been at war {count_label(duration, 'turn')}; "
                         f"there is nothing to settle yet")
 
     book = deal_mod.ledger(agreement, nation, map_data, nation_data)
@@ -454,15 +454,6 @@ def _peace_reason(slack, demand, war_prize, leverage_share, occupied):
     return "{we} are not ready to stop"
 
 
-def accepts_peace(world, nation, proposer, agreement, scenario_settings=None):
-    """Whether this nation takes the offered terms.
-
-    The yes/no half of peace_verdict, kept because it is what the engine, the
-    screens and any mod already call.
-    """
-    return peace_verdict(world, nation, proposer, agreement, scenario_settings).accepted
-
-
 def verdict_band(slack):
     """(filled dots, out of, sentence) for a slack figure. See AI_VERDICT_BANDS."""
     total = len(ai_tuning.AI_VERDICT_BANDS)
@@ -511,24 +502,6 @@ def _goods_flow(world, nation, sender, receive, give, prices, scenario_settings=
     return gained, lost * (1.0 - ai_tuning.AI_TRADE_GOODWILL_DISCOUNT * goodwill)
 
 
-def trade_appetite(world, nation, sender, receive, give, prices, scenario_settings=None):
-    """What this nation makes of a trade, as a net value in its own price terms.
-
-    `receive` and `give` are {resource: amount}. Priced by scarcity, so a
-    fuel-starved nation will genuinely overpay for fuel, and shaded by how much
-    it likes the other side -- a friend gets a better rate, an enemy does not
-    get one at all. The old rule accepted a trade only if the AI gave literally
-    nothing, which is why no AI ever agreed to a deal a player would call fair.
-
-    Goods only. Territory goes through trade_balance, which is what actually
-    weighs a trade now; a friend gets a better rate on fuel and nobody gets a
-    discount on a province.
-    """
-    gained, lost = _goods_flow(world, nation, sender, receive, give, prices,
-                               scenario_settings)
-    return gained - lost
-
-
 def _trade_prices(world, nation):
     """What this nation's own scarcity says its goods are worth."""
 
@@ -566,7 +539,7 @@ def trade_balance(world, nation, sender, agreement, scenario_settings=None,
     nothing of us": it was telling the truth about what it could see.
     """
 
-    map_data = getattr(world, "map_data", {}) or {}
+    map_data = world.map_data
     nation_data = world.nation_data
     prices = _trade_prices(world, nation) if prices is None else prices
 
@@ -651,7 +624,7 @@ def trade_verdict(world, nation, sender, agreement, scenario_settings=None):
     if deal_mod.vassalizes(agreement, nation):
         return _verdict(False, _REFUSED_FLAT, "the terms are not {ours} to agree to")
 
-    map_data = getattr(world, "map_data", {}) or {}
+    map_data = world.map_data
     home_ground = deal_mod.homeland_losses(agreement, nation, map_data,
                                            world.nation_data)
     if home_ground:

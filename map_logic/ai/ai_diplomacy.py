@@ -4,8 +4,7 @@ from collections import namedtuple
 from map_logic.ai import (ai_candidates, ai_director, ai_evaluation,
                           ai_handler, ai_letters, ai_llm_runner, ai_opinion,
                           ai_personality, ai_politics, ai_prompts, ai_unit_eval, ai_world)
-from map_logic.diplomacy import (diplomacy_messages, diplomacy_events,
-                                 faction_leadership, war_actions, war_calls)
+from map_logic.diplomacy import diplomacy_events, faction_leadership, war_actions, war_calls
 from data import queries
 import data.constants as c
 from map_logic.ai import ai_tuning
@@ -43,27 +42,17 @@ def _longest_waiting_first(context, jobs):
     return ordered
 
 
-async def process_proactive_llm_tasks(context):
-    """Lets each nation's leader choose from the options its staff prepared.
-
-    One request per nation, carrying that nation's whole menu, and the same
-    reply supplies the wording -- so this replaces both the old per-action text
-    batch and the decisions that were made in Python before it ran. Fewer
-    requests per turn than before, deciding considerably more.
-
-    Everything on a menu was built by the ordinary rules, so a reply can only
-    ever pick something the heuristic layer had already judged legal. A nation
-    with nothing to choose between is not asked at all, which on a large map is
-    most of them.
-
-    prepare_turn calls the two halves separately, with research, economy and
-    movement between them; this runs them back to back.
-    """
-    await finish_proactive_llm_tasks(context, start_proactive_llm_tasks(context))
-
-
 def start_proactive_llm_tasks(context):
     """Sends the director requests. Returns the batch, or None with none to send.
+
+    Each nation's leader chooses from the options its staff prepared: one
+    request per nation, carrying that nation's whole menu, and the same reply
+    supplies the wording. Everything on a menu was built by the ordinary rules,
+    so a reply can only pick something the heuristic layer already judged legal.
+    A nation with nothing to choose between is not asked at all.
+
+    prepare_turn calls this and finish_proactive_llm_tasks separately, with
+    research, economy and movement between them.
 
     Every prompt is built here, on the turn's own thread, before any request
     goes out. The workers then only wait on the provider, so they never read
@@ -72,7 +61,6 @@ def start_proactive_llm_tasks(context):
     world_state = world_for(context)
     session_state = session_for(context)
     pending_choices = session_state.proactive_choices or []
-    session_state.proactive_llm_tasks = []
 
     if not pending_choices:
         session_state.progress["proactive_llm_tasks"].total = 0
@@ -904,7 +892,6 @@ def _invite_friends_to_faction(bag, context, ai_name, data, active_nations, worl
     for other in sorted(active_nations):
         if other == ai_name:
             continue
-        other_data = world_state.nation_data.get(other, {})
         if queries.get_country_faction(other, world_state.nation_data):
             continue
         # Courting somebody else's subject is courting their overlord's answer.

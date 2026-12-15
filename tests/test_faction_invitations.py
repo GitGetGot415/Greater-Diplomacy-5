@@ -7,7 +7,7 @@ from unittest import mock
 from data import queries
 from ui.dialogs import pickers
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError
-from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, faction_actions, faction_leadership, player_diplomacy_actions, treaty_effects
+from map_logic.diplomacy import diplomacy_messages, faction_actions, faction_leadership, player_diplomacy_actions, treaty_effects
 from tests.stub_map_screen import state_owner, StubMapScreen
 from screens.game import spectator_controls
 from data.session_state import LOCAL_PLAY
@@ -220,7 +220,7 @@ class FactionInvitationButtonTests(unittest.TestCase):
         self.map_buttons.update_button_states(game)
         self.assertTrue(game.btn_fac_invite.visible)
         self.assertFalse(game.btn_fac_invite.disabled)
-        self.assertEqual(self.map_buttons.bilateral_response_indicator(game, self.outsider, "FACTION_INVITE"), "NO")
+        self.assertEqual(self.map_buttons.bilateral_response_forecast(game, self.outsider, "FACTION_INVITE")[0], "NO")
         with mock.patch.object(game, "show_feedback") as feedback:
             game.btn_fac_invite.callback()
         feedback.assert_called_once_with("Only a faction leader may invite members.")
@@ -228,7 +228,7 @@ class FactionInvitationButtonTests(unittest.TestCase):
         game.session.player_country = self.leader
         self.map_buttons.update_button_states(game)
         self.assertFalse(game.btn_fac_invite.disabled)
-        self.assertEqual(self.map_buttons.bilateral_response_indicator(game, self.outsider, "FACTION_INVITE"), "MAYBE")
+        self.assertEqual(self.map_buttons.bilateral_response_forecast(game, self.outsider, "FACTION_INVITE")[0], "MAYBE")
         game.world.nation_data[self.member]["pending_diplomacy"][self.outsider] = {
             "action": "FACTION_INVITE", "turns": 0}
         game.session.player_country = self.member
@@ -274,7 +274,7 @@ class FactionInvitationButtonTests(unittest.TestCase):
         self.map_buttons.update_button_states(game)
         self.assertTrue(game.btn_fac_join_req.visible)
         self.assertFalse(game.btn_fac_join_req.disabled)
-        self.assertEqual(self.map_buttons.bilateral_response_indicator(game, self.member, "JOIN_FACTION_REQ"), "NO")
+        self.assertEqual(self.map_buttons.bilateral_response_forecast(game, self.member, "JOIN_FACTION_REQ")[0], "NO")
         with mock.patch.object(game, "show_feedback") as feedback:
             game.btn_fac_join_req.callback()
         self.assertIn("faction leader", feedback.call_args.args[0])
@@ -282,7 +282,7 @@ class FactionInvitationButtonTests(unittest.TestCase):
         game.selected_province = next(p for p in game.world.map_data.values()
                                       if p.get("owner") == self.leader)
         self.map_buttons.update_button_states(game)
-        self.assertEqual(self.map_buttons.bilateral_response_indicator(game, self.leader, "JOIN_FACTION_REQ"), "MAYBE")
+        self.assertEqual(self.map_buttons.bilateral_response_forecast(game, self.leader, "JOIN_FACTION_REQ")[0], "MAYBE")
 
     def test_tactical_player_cannot_invite_even_when_the_country_leads(self):
         self.game.session.player_country = self.leader

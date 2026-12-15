@@ -344,7 +344,7 @@ def _read(load_path, *, dates_only):
                 payload = json.load(f)
             return decode_history(payload, dates_only=dates_only)
         except (OSError, EOFError, UnicodeError, ValueError) as e:
-            print(f"Error loading {os.path.basename(path)}: {e}")
+            print(f"[ERROR] Could not load {os.path.basename(path)}: {e}")
             # A partially written compressed file should not hide a valid
             # legacy history.json beside it.  Try the next supported format.
             continue

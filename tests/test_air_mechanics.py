@@ -776,8 +776,8 @@ class AirResolutionTests(unittest.TestCase):
             with self.subTest(priority=priority):
                 self.base["units"] = []
                 self.defender_base["units"] = []
-                weak = self.attack()
-                strong = wing(self.base, order={"type": "AIR_ATTACK", "target_id": third_target["id"]})
+                self.attack()
+                wing(self.base, order={"type": "AIR_ATTACK", "target_id": third_target["id"]})
                 wing(self.base, order={"type": "AIR_ATTACK", "target_id": third_target["id"]})
                 defender = self.patrol(priority)
                 defender["health"] = defender["max_health"] = sum(
@@ -1356,7 +1356,7 @@ class AirGroundTransportTests(unittest.TestCase):
                 unit = wing(self.base, name)
                 radius = queries.air_order_radius(unit, "AIR_ATTACK")
                 self.game.id_map.fill((0, 0, 0), pygame.Rect(80, 0, 2300, 32))
-                target = tile(self.game, 4, int(self.base["center"][0] + radius + 8), owner="B")
+                tile(self.game, 4, int(self.base["center"][0] + radius + 8), owner="B")
                 queries.build_air_geometry(self.game)
                 with patch.dict(self.game.world.scenario_settings, {"fog_of_war": False}):
                     ai_movement._assign_air_orders(self.game, "A", [(unit, self.base)])
@@ -2146,7 +2146,7 @@ class AirAppSmokeTests(unittest.TestCase):
     def test_group_mission_callback_sets_orders_and_draws_from_cache(self):
         from ui.navigation import modal_stack
         from screens.game.orders import BATCH_BTN_ROW_OFFSET_Y
-        from ui.panels.unit_commands import PANEL_Y, ACTION_COL_BOMBARD
+        from ui.panels.unit_commands import PANEL_Y
         loaded = runtime_map()
         loaded.session.selection_mode = False
         loaded.session.player_country = "A"

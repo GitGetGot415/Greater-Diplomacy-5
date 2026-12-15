@@ -10,7 +10,6 @@ silently shuffle every player's saved settings. The golden lists below are
 written out by hand on purpose: they have to fail loudly if the table moves.
 """
 
-import os
 import unittest
 from unittest import mock
 
@@ -639,7 +638,6 @@ class SettingsScreenTests(unittest.TestCase):
         self.assertEqual(restored["kimi_model"], old_values["kimi_model"])
 
     def test_llm_ai_info_button_explains_every_level(self):
-        import pygame
         from types import SimpleNamespace
         from screens.menus.settings import Settings
         from tests import app_harness

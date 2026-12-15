@@ -23,9 +23,20 @@ from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, puppet_
 from map_logic.territory import ownership
 from screens.game import puppets_screen
 from tests import app_harness
-from tests.stub_map_screen import StubTimeManager, state_owner, map_double, sample_map_screen
+from tests.stub_map_screen import StubTimeManager, apply_drafts, state_owner, map_double, sample_map_screen
 from ui.navigation import modal_stack
 from data.session_state import LOCAL_PLAY, MAP_EDITOR, REALTIME, TOURNAMENT
+
+
+def release_now(map_data, nation_data, master, core_nation, context,
+                keep_cores=False, release_type=c.PUPPET_TYPE_INTEGRATED, *, destination=None):
+    """Plan and apply a release at once, as the turn's release queue does."""
+    plan = puppet_actions.plan_puppet_release(map_data, nation_data, master, core_nation, release_type, keep_cores,
+                                              destination=destination)
+    if plan.action:
+        return puppet_actions.apply_puppet_release(map_data, nation_data, master, core_nation, context,
+                                                   release_type, plan)
+    return None
 
 
 def release_map(player="Master"):
@@ -102,7 +113,7 @@ class PuppetDivisionCommandTests(unittest.TestCase):
         commands = [{"type": "country_diplomacy", "pending": {"Core": {
             "action": puppet_actions.TAKE_DIVISION_COMMAND, "parameters": {"unit_ids": ["division"]}}}}]
         service = PlayerActions(self.map)
-        service.apply_drafts({"Master": commands})
+        apply_drafts(service, {"Master": commands})
         self.assertNotIn("puppet_commander", self.unit)
         self.send()
         move = {"type": "unit_order", "province_id": self.province["id"], "unit_id": "division", "order": None}
@@ -130,7 +141,7 @@ class PuppetReleaseRuleTests(unittest.TestCase):
             self.map.world.map_data, self.map.world.nation_data, "Master", entries, old)
 
     def release(self, release_type=c.PUPPET_TYPE_INTEGRATED, keep_cores=False):
-        return puppet_actions.finalize_create_puppet(
+        return release_now(
             self.map.world.map_data, self.map.world.nation_data, "Master", "Core", self.map, keep_cores, release_type)
 
     def test_each_choice_uses_the_expected_master_faction_and_wars(self):
@@ -426,8 +437,8 @@ class PuppetReleaseRuleTests(unittest.TestCase):
                 world = self.map.world
                 first = self.release(release_type, keep_cores=True)
                 destination = {"action": puppet_actions.RELEASE_CREATE, "country": None}
-                second = puppet_actions.finalize_create_puppet(world.map_data, world.nation_data, "Master", "Core",
-                                                               self.map, release_type=release_type, destination=destination)
+                second = release_now(world.map_data, world.nation_data, "Master", "Core",
+                                     self.map, release_type=release_type, destination=destination)
                 self.assertEqual(first, "Core")
                 self.assertEqual(world.nation_data["Master"]["puppets"], [first, second])
                 self.assertEqual(world.nation_data[second]["puppet_type"], release_type)
@@ -593,8 +604,8 @@ class PuppetFlagInheritanceTests(unittest.TestCase):
                 world = release_map()
                 source = world.world.nation_data.pop("Core")
                 with mock.patch.object(puppet_actions.country_io, "get_country_stats", return_value=source):
-                    created = puppet_actions.finalize_create_puppet(world.world.map_data, world.world.nation_data,
-                                                                    "Master", "Core", world, release_type=kind)
+                    created = release_now(world.world.map_data, world.world.nation_data,
+                                          "Master", "Core", world, release_type=kind)
                     self.assertEqual(created, "Core")
                     self.assertEqual(queries.encode_surf_to_b64(queries.decode_b64_to_surf(
                         world.world.nation_data[created]["flag_data"], c.FLAG_SIZE, country_name=created)), self.expected_flag)
@@ -928,7 +939,7 @@ class PuppetReleaseControlTests(unittest.TestCase):
                 self.assertIs(modal_stack.active(), picker_modal)
                 self.assertFalse(picker.done)
             self.click_button(picker_modal, picker.elements[0])
-            self.assertTrue(modal_stack.is_empty())
+            self.assertTrue(modal_stack.active() is None)
 
     def test_generic_picker_still_closes_on_selection_by_default(self):
         with mock.patch.object(modal_stack, "_stack", []):
@@ -938,7 +949,7 @@ class PuppetReleaseControlTests(unittest.TestCase):
             modal.screen.select(modal.screen.items[0])
             modal.update()
             selected.assert_called_once_with("ID")
-            self.assertTrue(modal_stack.is_empty())
+            self.assertTrue(modal_stack.active() is None)
 
     def test_cannot_queue_twice_or_queue_land_reserved_by_another_release(self):
         screen = puppets_screen.Create_Puppet_Screen(self.map)
@@ -1065,7 +1076,7 @@ class PuppetReleaseControlTests(unittest.TestCase):
 
     def test_add_land_picker_queues_the_subject_selected_by_name(self):
         world = self.map.world
-        puppet_actions.finalize_create_puppet(world.map_data, world.nation_data, "Master", "Core", self.map, keep_cores=True)
+        release_now(world.map_data, world.nation_data, "Master", "Core", self.map, keep_cores=True)
         screen = puppets_screen.Create_Puppet_Screen(self.map)
         separate = next(item for item in screen.elements if item.text == "Create\nSeperate")
         self.click_button(screen, separate)

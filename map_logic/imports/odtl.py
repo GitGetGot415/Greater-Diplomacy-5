@@ -104,7 +104,7 @@ def _load():
         try:
             # Translation can be unavailable without preventing the rest of the game from loading.
             import dragoman
-        except Exception as exc:
+        except (ImportError, OSError) as exc:
             _load_error = f"open-dragoman is not installed ({exc})"
             return
         try:
@@ -113,6 +113,7 @@ def _load():
                                f"this needs {REQUIRED_ABI}")
                 return
         except Exception as exc:
+            # Third-party boundary: any open-dragoman failure disables translation, not the game.
             _load_error = f"open-dragoman would not answer: {exc}"
             return
         _package = dragoman
@@ -140,7 +141,7 @@ def _load():
         tried.append(candidate)
         try:
             lib = _declare(ctypes.CDLL(candidate))
-        except Exception:
+        except OSError:
             continue
         if lib.dg_abi_version() != REQUIRED_ABI:
             _load_error = (f"{candidate} speaks ABI {lib.dg_abi_version()}, "
@@ -320,7 +321,7 @@ def write_locator():
                   encoding="utf-8") as handle:
             json.dump(payload, handle, indent=2)
         return True
-    except Exception:
+    except OSError:
         return False
 
 
@@ -460,7 +461,7 @@ def _js():
     try:
         from platform import window
         return window
-    except Exception:
+    except ImportError:
         return None
 
 
@@ -499,6 +500,7 @@ def offer_download(path, suggested_name):
             "})(" + json.dumps(path) + "," + json.dumps(safe) + ")")
         return True
     except Exception:
+        # Browser bridge: any JavaScript error means this browser step failed.
         return False
 
 
@@ -541,6 +543,7 @@ def ask_for_upload():
             "})(" + json.dumps(_UPLOAD_DIR) + ")")
         return True
     except Exception:
+        # Browser bridge: any JavaScript error means this browser step failed.
         return False
 
 
@@ -558,6 +561,7 @@ def take_upload(into_dir):
     try:
         pending = window.eval("window.__gd5_upload || ''")
     except Exception:
+        # Browser bridge: any JavaScript error means this browser step failed.
         return ""
     name = os.path.basename(str(pending or ""))
     if not name:
@@ -565,6 +569,7 @@ def take_upload(into_dir):
     try:
         window.eval("window.__gd5_upload=null")
     except Exception:
+        # Browser bridge: any JavaScript error means this browser step failed.
         pass
 
     source = os.path.join(_UPLOAD_DIR, name)

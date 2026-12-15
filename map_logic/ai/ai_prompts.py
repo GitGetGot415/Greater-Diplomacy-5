@@ -130,34 +130,6 @@ def all_responses():
     return queries.get_ai_responses()
 
 
-def lines_for(key):
-    """Every line this key could ever produce, conditions ignored.
-
-    For auditing and for tests: with variants in play "the line for X" is no
-    longer a single string, so anything checking that a literal has not drifted
-    from the table has to ask whether it is still one of them.
-    """
-    entry = all_responses().get(key)
-    if isinstance(entry, str):
-        return [entry]
-    if not isinstance(entry, list):
-        return []
-
-    out = []
-    for group in entry:
-        if isinstance(group, str):
-            out.append(group)
-            continue
-        if not isinstance(group, dict):
-            continue
-        lines = group.get("lines")
-        if isinstance(lines, str):
-            lines = [lines]
-        if isinstance(lines, list):
-            out.extend(line for line in lines if isinstance(line, str))
-    return out
-
-
 def resolve(key, sender=None, target=None, nation_data=None, world=None,
             map_data=None, default=None, rng=None, fmt=None):
     """The line this nation says for `key`, given who it is talking to.

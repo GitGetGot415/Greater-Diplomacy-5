@@ -94,18 +94,6 @@ def get_military_strength(nation, map_data):
     return strength
 
 
-def get_nations_holding_our_cores_or_claims(nation, map_data, nation_data):
-    """Returns a set of foreign nations that own territory where the given nation has a core or a claim."""
-    targets = set()
-    claims = nation_data.get(nation, {}).get("claims", [])
-    for prov in map_data.values():
-        owner = prov.get("owner")
-        if owner and owner != nation and owner not in c.UNPLAYABLE_NATIONS:
-            if nation in prov.get("cores", []) or prov["id"] in claims:
-                targets.add(owner)
-    return targets
-
-
 def get_border_strength(nation_a, nation_b, map_data, id_to_province, nation_data):
     """Calculates the military strength of both nations localized to their shared border zone."""
     combined_border_provs = set()
@@ -201,6 +189,7 @@ def get_front_and_relief(units, count=None, terrain=None):
     reach a slot before the tile resolves.
     """
     if count is None:
+        # Local import: avoids a circular import with map_logic.system32.combat_rules.
         from map_logic.system32 import combat_rules
 
         slots = combat_rules.lane_slots(

@@ -373,7 +373,7 @@ class LoadingRunnerTests(unittest.TestCase):
         background.assert_not_called()
         self.done.assert_called_once_with("map")
         self.error.assert_not_called()
-        self.assertTrue(modal_stack.is_empty())
+        self.assertTrue(modal_stack.active() is None)
 
     def test_desktop_completion_returns_to_the_ui_thread(self):
         worker_ids = []
@@ -412,7 +412,7 @@ class LoadingRunnerTests(unittest.TestCase):
 
         loader = self.loader(work())
         self.draw(loader)
-        self.error.side_effect = lambda error: self.assertTrue(modal_stack.is_empty())
+        self.error.side_effect = lambda error: self.assertTrue(modal_stack.active() is None)
         with mock.patch.object(screen_runner, "IS_WEB", True):
             loader.update()
             loader.update()

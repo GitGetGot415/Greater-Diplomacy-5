@@ -183,7 +183,7 @@ class ThreadedOutcomeTests(unittest.TestCase):
 class StampTests(unittest.TestCase):
     """The rotation is only fair if something actually writes the stamp.
 
-    _longest_waiting_first reads llm_last_turn; process_proactive_llm_tasks is
+    _longest_waiting_first reads llm_last_turn; the proactive LLM pass is
     the only thing that sets it, so testing the sort alone proves nothing about
     whether the queue ever moves.
     """
@@ -217,7 +217,7 @@ class StampTests(unittest.TestCase):
             "chosen": ranked[:1],
             "messages": {},
         }]
-        asyncio.run(ai_diplomacy.process_proactive_llm_tasks(game))
+        asyncio.run(ai_diplomacy.finish_proactive_llm_tasks(game, ai_diplomacy.start_proactive_llm_tasks(game)))
         return game
 
     def test_being_consulted_moves_a_nation_to_the_back_of_the_queue(self):

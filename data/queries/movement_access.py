@@ -42,6 +42,7 @@ def has_surprise_attack_entry(moving_nation, target_owner, nation_data):
     if not queries.get_scenario_flag("surprise_attack", c.DEFAULT_SURPRISE_ATTACK, queries.get_scenario_settings()):
         return False
 
+    # Local import: avoids a circular import with map_logic.diplomacy.diplomacy_messages.
     from map_logic.diplomacy import diplomacy_messages
     if diplomacy_messages.get_pending_action(nation_data, moving_nation, target_owner) == "WAR_DECLARATION":
         return True

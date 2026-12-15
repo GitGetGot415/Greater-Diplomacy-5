@@ -317,6 +317,7 @@ def build_save_dict(context, *, include_provinces=True, compact_nations=False, i
     world_state = world_for(context)
     normalize_saved_diplomacy(world_state)
     session_state = session_for(context)
+    # Local import: avoids a circular import with map_logic.system32.unit_events.
     from map_logic.system32 import unit_events
     scenario_settings = world_state.scenario_settings or {}
     # Keep this setting explicit in every new save. Older base maps omit it,
@@ -394,6 +395,7 @@ def player_snapshot_projection(context, snapshot, country_id, *, player_supply=N
     metadata = result.get("scenario_metadata")
     if isinstance(metadata, dict):
         metadata.pop("interesting_countries", None)
+    # Local import: avoids a circular import with map_logic.system32.unit_events.
     from map_logic.system32 import unit_events
     report = unit_events.normalize_log(result.get("unit_event_log"),
                                       result.get("date", {}).get("total_turns", 0))
