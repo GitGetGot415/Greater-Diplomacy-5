@@ -73,6 +73,8 @@ GENERAL_COLOR_SWATCH_X = SETTINGS_SECOND_X + GENERAL_COLOR_LABEL_WIDTH
 GENERAL_COLOR_BUTTON_SIZE = (76, 30)
 GENERAL_COLOR_GAP = 8
 GENERAL_UNIT_ART_Y = GENERAL_COLOR_Y + 2 * GENERAL_COLOR_ROW_GAP + 4
+GENERAL_COMPACT_MARKER_SLIDER_Y = GENERAL_UNIT_ART_Y + 62
+COMPACT_MARKER_ZOOM_LABEL = "Compact Marker Zoom"
 
 SETTINGS_AI_INFO_TITLE = "LLM AI"
 SETTINGS_AI_INFO_TEXT = (
@@ -168,6 +170,7 @@ def render_settings_buttons(settings_screen):
     screen.ai_fields = {}
     screen.fps_slider = screen.ai_thread_slider = None
     screen.checkerboard_gradient_slider = screen.checkerboard_speed_slider = None
+    screen.compact_unit_marker_zoom_slider = None
 
     if screen.sub_state == "GENERAL":
         rows = (
@@ -213,6 +216,16 @@ def render_settings_buttons(settings_screen):
         # A standalone game ships only the classic unit art.
         if not screen.is_standalone:
             screen.elements.append(Button(screen.second_x, GENERAL_UNIT_ART_Y, SETTINGS_LINK_SIZE, "blue", "Unit Art", screen.open_unit_art, image=ui_bars.get_ui_image("Brush.png", scale=0.6), font_preset="small"))
+        marker_x = screen.second_x + SETTINGS_LINK_SIZE[0] + SETTINGS_LINK_GAP
+        markers_enabled = screen.controller.compact_unit_markers
+        screen.elements.append(make_toggle_button(marker_x, GENERAL_UNIT_ART_Y, GENERAL_OPTION_SIZE, "Compact Unit Markers", markers_enabled, screen.toggle_compact_unit_markers, font_preset="small"))
+        zoom = screen.controller.compact_unit_marker_zoom
+        zoom_span = c.MAX_COMPACT_UNIT_MARKER_ZOOM - c.MIN_COMPACT_UNIT_MARKER_ZOOM
+        marker_zoom_slider = Slider(marker_x, GENERAL_COMPACT_MARKER_SLIDER_Y, GENERAL_OPTION_SIZE[0], f"{COMPACT_MARKER_ZOOM_LABEL}: {zoom:.1f}×", zoom - c.MIN_COMPACT_UNIT_MARKER_ZOOM, screen.set_compact_unit_marker_zoom, visual_max=zoom_span, allowed_max=zoom_span, click_track=True)
+        marker_zoom_slider.disabled = not markers_enabled
+        marker_zoom_slider.show_value_when_disabled = True
+        screen.compact_unit_marker_zoom_slider = marker_zoom_slider
+        screen.elements.append(marker_zoom_slider)
 
     elif screen.sub_state == "AI":
         ai_is_on = screen.ai_mode != "OFF"
@@ -283,7 +296,7 @@ class Settings(Screen):
 
     # Category resets retain credentials, models, URLs, audio, and Unit Art.
     CATEGORY_RESET_FIELDS = {
-        "GENERAL": ("show_strategic_intro_popup", "show_tactical_intro_popup", "show_unclaimed", "battle_display_mode", "army_group_animations", "map_navigation_mode", "control_mode", "mouse_button_actions", "orders_key_changes_screen", "economy_key_changes_screen", "target_fps", "show_fps", "show_turn_counter", "checkerboard_water", "checkerboard_gradient_strength", "checkerboard_scroll_speed", "ocean_light_color", "ocean_dark_color"),
+        "GENERAL": ("show_strategic_intro_popup", "show_tactical_intro_popup", "show_unclaimed", "battle_display_mode", "army_group_animations", "compact_unit_markers", "compact_unit_marker_zoom", "map_navigation_mode", "control_mode", "mouse_button_actions", "orders_key_changes_screen", "economy_key_changes_screen", "target_fps", "show_fps", "show_turn_counter", "checkerboard_water", "checkerboard_gradient_strength", "checkerboard_scroll_speed", "ocean_light_color", "ocean_dark_color"),
         "AI": ("ai_mode", "ai_immersion_level", "ai_threads"),
         "FILES": tuple(DIR_FIELDS),
     }
@@ -535,6 +548,13 @@ class Settings(Screen):
         self.save_settings()
         self.refresh_ui()
 
+    def toggle_compact_unit_markers(self):
+        enabled = not self.controller.compact_unit_markers
+        self.controller.compact_unit_markers = enabled
+        self.apply_runtime_settings({"compact_unit_markers": enabled})
+        self.save_settings()
+        self.refresh_ui()
+
     def set_ai_threads(self, val):
         # Scale 0.0-1.0 to 1-8
         threads = 1 + int(val * 7)
@@ -598,7 +618,7 @@ class Settings(Screen):
             "target_fps", "ai_threads", "show_fps", "show_turn_counter",
             "checkerboard_water", "checkerboard_gradient_strength", "checkerboard_scroll_speed",
             "show_strategic_intro_popup", "show_tactical_intro_popup", "show_unclaimed", "map_navigation_mode", "control_mode",
-            "battle_display_mode", "army_group_animations", "mouse_button_actions",
+            "battle_display_mode", "army_group_animations", "compact_unit_markers", "compact_unit_marker_zoom", "mouse_button_actions",
         )
         self._reset_fields(names + tuple(self.COLOR_FIELDS))
 
@@ -676,6 +696,15 @@ class Settings(Screen):
         self.controller.checkerboard_scroll_speed = speed
         self.apply_runtime_settings({"checkerboard_scroll_speed": speed})
         self.checkerboard_speed_slider.text = f"Checkerboard Speed: {speed}"
+        self.save_settings()
+
+    def set_compact_unit_marker_zoom(self, value):
+        zoom = settings_schema.normalize_compact_unit_marker_zoom(c.MIN_COMPACT_UNIT_MARKER_ZOOM + value)
+        if zoom == self.controller.compact_unit_marker_zoom:
+            return
+        self.controller.compact_unit_marker_zoom = zoom
+        self.apply_runtime_settings({"compact_unit_marker_zoom": zoom})
+        self.compact_unit_marker_zoom_slider.text = f"{COMPACT_MARKER_ZOOM_LABEL}: {zoom:.1f}×"
         self.save_settings()
 
     def set_fps(self, val):

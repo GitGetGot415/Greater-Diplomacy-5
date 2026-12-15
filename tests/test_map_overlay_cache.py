@@ -303,6 +303,20 @@ class CombatDisplayTests(unittest.TestCase):
         predictions.assert_not_called()
         draw.assert_not_called()
 
+    def test_compact_marker_preference_changes_the_shared_detail_level(self):
+        self.map.camera = SimpleNamespace(zoom=3.5)
+        self.map.session.tactical_mode = False
+        with mock.patch.object(c, "COMPACT_UNIT_MARKERS", True), mock.patch.object(c, "COMPACT_UNIT_MARKER_ZOOM", 3.5):
+            self.assertTrue(overlay_renderer.uses_compact_army_icons(self.map))
+            self.assertFalse(overlay_renderer.combat_bubbles_are_visible(self.map))
+            self.map.camera.zoom = 3.6
+            self.assertFalse(overlay_renderer.uses_compact_army_icons(self.map))
+            self.map.camera.zoom = 3.0
+            with mock.patch.object(c, "COMPACT_UNIT_MARKERS", False):
+                self.assertTrue(overlay_renderer.combat_bubbles_are_visible(self.map))
+            self.map.session.tactical_mode = True
+            self.assertFalse(overlay_renderer.uses_compact_army_icons(self.map))
+
     def test_informed_uninvolved_battle_uses_muted_expected_owner_color(self):
         attacker = dict(self.mine, owner="A", health=100, max_health=100,
                         attack=100, defense=0)

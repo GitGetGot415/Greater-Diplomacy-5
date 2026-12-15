@@ -695,10 +695,12 @@ class Map(StateAccess, Screen):
 
     def focus_camera_on_position(self, center, animate=False):
         """Frame a world position at the unit-visible zoom."""
+        marker_zoom = overlay_renderer.compact_unit_marker_zoom(self)
+        detail_zoom = max(c.DEFAULT_COMPACT_UNIT_MARKER_ZOOM, marker_zoom or 0)
         target_zoom = max(
             self.min_zoom,
             min(c.MAX_CAMERA_ZOOM,
-                overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM + COUNTRY_FOCUS_UNIT_ZOOM_MARGIN),
+                detail_zoom + COUNTRY_FOCUS_UNIT_ZOOM_MARGIN),
         )
         camera_handler.focus_camera_on_position(
             self.camera, center, c.SCREEN_WIDTH, c.SCREEN_HEIGHT,

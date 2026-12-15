@@ -54,6 +54,13 @@ def _coerce_checkerboard_speed(value):
     return max(0.0, min(float(value), c.MAX_CHECKERBOARD_SCROLL_SPEED))
 
 
+def normalize_compact_unit_marker_zoom(value):
+    """Keep the saved and displayed threshold in the slider range."""
+    if type(value) not in (int, float) or (isinstance(value, float) and not math.isfinite(value)):
+        return c.DEFAULT_COMPACT_UNIT_MARKER_ZOOM
+    return round(max(c.MIN_COMPACT_UNIT_MARKER_ZOOM, min(value, c.MAX_COMPACT_UNIT_MARKER_ZOOM)), 1)
+
+
 def _coerce_song_list(value):
     """Keep the song paths of a saved tactical song list, with forward slashes."""
     if not isinstance(value, list):
@@ -107,6 +114,8 @@ SETTINGS_FIELDS = (
     _field("battle_display_mode", "battle_display_mode"),
     _field("mouse_button_actions", "mouse_button_actions", coerce=c.normalize_mouse_button_actions),
     _field("army_group_animations", "army_group_animations"),
+    _field("compact_unit_markers", "compact_unit_markers", coerce=lambda value: value if isinstance(value, bool) else c.DEFAULT_COMPACT_UNIT_MARKERS),
+    _field("compact_unit_marker_zoom", "compact_unit_marker_zoom", coerce=normalize_compact_unit_marker_zoom),
     _field("music_pitch_timeline", "music_pitch_timeline",
            coerce=_coerce_music_pitch_timeline),
     _field("show_unclaimed", "show_unclaimed"),

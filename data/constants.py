@@ -177,6 +177,10 @@ BATTLE_DISPLAY_MODE = DEFAULT_BATTLE_DISPLAY_MODE
 # map.  This is a presentation preference only; it never changes unit state.
 DEFAULT_ARMY_GROUP_ANIMATIONS = get_starting_value("settings_config.json", "army_group_animations")
 ARMY_GROUP_ANIMATIONS = DEFAULT_ARMY_GROUP_ANIMATIONS
+DEFAULT_COMPACT_UNIT_MARKERS = get_starting_value("settings_config.json", "compact_unit_markers")
+COMPACT_UNIT_MARKERS = DEFAULT_COMPACT_UNIT_MARKERS
+DEFAULT_COMPACT_UNIT_MARKER_ZOOM = get_starting_value("settings_config.json", "compact_unit_marker_zoom")
+COMPACT_UNIT_MARKER_ZOOM = DEFAULT_COMPACT_UNIT_MARKER_ZOOM
 
 # Show the fixed army card for owned units outside saved army groups.
 DEFAULT_SHOW_UNCLAIMED = get_starting_value("settings_config.json", "show_unclaimed")
@@ -698,6 +702,8 @@ MSG_NOTIFICATION_COLOR = (255, 50, 50)
 # ==========================================
 
 MAX_CAMERA_ZOOM = 10.0
+MIN_COMPACT_UNIT_MARKER_ZOOM = 0.1
+MAX_COMPACT_UNIT_MARKER_ZOOM = MAX_CAMERA_ZOOM - 0.1
 AIR_MISSION_CHOICES = (
     ("NONE", "No mission", "No Mission"),
     ("MOVE", "Move (select a destination)", "Air Move"),
@@ -1394,6 +1400,8 @@ RUNTIME_SETTINGS = {
     "control_mode": "CONTROL_MODE",
     "battle_display_mode": "BATTLE_DISPLAY_MODE",
     "army_group_animations": "ARMY_GROUP_ANIMATIONS",
+    "compact_unit_markers": "COMPACT_UNIT_MARKERS",
+    "compact_unit_marker_zoom": "COMPACT_UNIT_MARKER_ZOOM",
     "show_unclaimed": "SHOW_UNCLAIMED",
     "show_turn_counter": "SHOW_TURN_COUNTER",
     "mouse_button_actions": "MOUSE_BUTTON_ACTIONS",

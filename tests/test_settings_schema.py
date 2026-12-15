@@ -35,6 +35,7 @@ GOLDEN_JSON_KEYS = {
     "battle_display_mode",
     "mouse_button_actions",
     "army_group_animations",
+    "compact_unit_markers", "compact_unit_marker_zoom",
     "music_pitch_timeline",
     "show_unclaimed",
     "openrouter_api_key", "openrouter_model",
@@ -64,6 +65,18 @@ class SchemaContractTests(unittest.TestCase):
 
 
 class RoundTripTests(unittest.TestCase):
+    def test_compact_unit_marker_preferences_load_old_settings_and_round_trip(self):
+        names = ("compact_unit_markers", "compact_unit_marker_zoom")
+        legacy = settings_schema.from_json_dict({})
+        self.assertTrue(legacy[names[0]])
+        self.assertEqual(legacy[names[1]], c.DEFAULT_COMPACT_UNIT_MARKER_ZOOM)
+
+        saved = settings_schema.to_json_dict(dict(compact_unit_markers=False, compact_unit_marker_zoom=3.4))
+        loaded = settings_schema.from_json_dict(saved)
+        self.assertEqual([loaded[name] for name in names], [False, 3.4])
+        malformed = settings_schema.from_json_dict(dict(compact_unit_markers="false", compact_unit_marker_zoom=float("nan")))
+        self.assertEqual([malformed[name] for name in names], [legacy[name] for name in names])
+
     def test_tutorial_preferences_round_trip_independently(self):
         for strategic in (False, True):
             for tactical in (False, True):
@@ -413,6 +426,31 @@ class SettingsCategoryTests(unittest.TestCase):
         self.screen.reset_category_defaults()
         self.assertFalse(self.save.call_args.args[1]["show_turn_counter"])
         self.assertFalse(c.SHOW_TURN_COUNTER)
+
+    def test_compact_unit_marker_slider_drags_and_keeps_its_value_when_disabled(self):
+        slider = self.screen.compact_unit_marker_zoom_slider
+        start = slider.handle_rect.center
+        end = slider.rect.center
+        for kind, pos, fields in (
+            (self.pygame.MOUSEBUTTONDOWN, start, {"button": 1}),
+            (self.pygame.MOUSEMOTION, end, {"mobile_touch": True}),
+            (self.pygame.MOUSEBUTTONUP, end, {"button": 1}),
+        ):
+            self.screen.handle_events([self.pygame.event.Event(kind, pos=pos, **fields)])
+        zoom = self.controller.compact_unit_marker_zoom
+        self.assertGreater(zoom, c.DEFAULT_COMPACT_UNIT_MARKER_ZOOM)
+        self.assertEqual(self.save.call_args.args[1]["compact_unit_marker_zoom"], zoom)
+        self.assertEqual(c.COMPACT_UNIT_MARKER_ZOOM, zoom)
+
+        for enabled in (False, True):
+            button = next(element for element in self.screen.elements if element.callback == self.screen.toggle_compact_unit_markers)
+            self.click(button.text)
+            self.assertEqual(c.COMPACT_UNIT_MARKERS, enabled)
+            self.assertEqual(self.screen.compact_unit_marker_zoom_slider.disabled, not enabled)
+            self.assertEqual(self.save.call_args.args[1]["compact_unit_marker_zoom"], zoom)
+
+        self.screen.reset_category_defaults()
+        self.assertEqual(self.controller.compact_unit_marker_zoom, c.DEFAULT_COMPACT_UNIT_MARKER_ZOOM)
 
     def test_settings_refresh_reads_both_tutorial_opt_outs(self):
         from types import SimpleNamespace

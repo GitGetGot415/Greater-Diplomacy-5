@@ -1289,7 +1289,8 @@ ARMY_EMBLEM_MAX_SIZE = 32
 ARMY_EMBLEM_HEIGHT_RATIO = 0.8
 ARMY_EMBLEM_GAP = 6
 AIR_MISSION_GAP = 5
-ARMY_GROUP_ICON_MAX_ZOOM = 2.0
+# Zoom at which the compact icon reaches full size.
+ARMY_GROUP_ICON_MAX_ZOOM = c.DEFAULT_COMPACT_UNIT_MARKER_ZOOM
 ARMY_GROUP_TRANSITION_SECONDS = 0.1
 # Compact markers must read as a formation rather than an ordinary division.
 COMPACT_GROUP_MARKER_SCALE = 1.4
@@ -1364,10 +1365,17 @@ def _space_compact_groups(groups):
             group["screen_offset"] = (0, round((index - (len(colliding_groups) - 1) / 2) * spacing))
 
 
+def compact_unit_marker_zoom(map_screen):
+    """Return the active strategic marker threshold, if enabled."""
+    if c.COMPACT_UNIT_MARKERS and not map_screen.session.tactical_mode:
+        return c.COMPACT_UNIT_MARKER_ZOOM
+    return None
+
+
 def uses_compact_army_icons(map_screen):
     """Whether the current strategic zoom replaces army stacks with icons."""
-    return (not map_screen.session.tactical_mode
-            and map_screen.camera.zoom <= ARMY_GROUP_ICON_MAX_ZOOM)
+    marker_zoom = compact_unit_marker_zoom(map_screen)
+    return marker_zoom is not None and map_screen.camera.zoom <= marker_zoom
 
 
 def strategic_unit_fade_alphas(map_screen):

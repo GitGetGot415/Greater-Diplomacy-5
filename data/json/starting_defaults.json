@@ -115,6 +115,8 @@
             }
         },
         "army_group_animations": true,
+        "compact_unit_markers": true,
+        "compact_unit_marker_zoom": 2.0,
         "music_pitch_timeline": "STATIC",
         "show_unclaimed": true,
         "openrouter_api_key": "",
