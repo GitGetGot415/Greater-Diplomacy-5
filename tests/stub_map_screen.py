@@ -236,7 +236,6 @@ class StubMapScreen(MapDouble):
         fill_state_defaults(self)
 
     def _add_nation(self, name):
-        prov_id = self._next_prov_id
         self.world.nation_data[name] = {
             "name": name,
             "is_playable": True,

@@ -230,7 +230,6 @@ class LegalityTests(unittest.TestCase):
     def test_nothing_is_proposed_to_a_nation_that_is_gone(self):
         game = StubMapScreen(["A", "B"], human_players=[])
         game.world.map_data["2"]["owner"] = "A"      # B no longer owns anything
-        living = {name for name, _t, _a in self.emitted(game)}
         for name, target, _action in self.emitted(game):
             self.assertNotEqual(target, "B", "proposed to a dead nation")
 

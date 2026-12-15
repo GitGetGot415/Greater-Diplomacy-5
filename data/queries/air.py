@@ -331,7 +331,6 @@ def get_air_unit_traits(unit_type, *, context=None):
     else:
         reposition = queries.air_order_radius(unit, "AIR_REPOSITION", context=context)
         traits = [f"Strike / Patrol range: {strike:g} map px; reposition: {reposition:g} px."]
-        patrol = queries.air_order_radius(unit, "AIR_PATROL", context=context)
         if stats["air_role"] == "fighter":
             multiplier = unit_target_damage_multiplier(unit, unit, air_to_air=True, context=context)
             traits.append(f"Air-to-air damage x{multiplier:g}; no bonus against ground targets.")

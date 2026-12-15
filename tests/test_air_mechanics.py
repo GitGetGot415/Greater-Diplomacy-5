@@ -776,8 +776,8 @@ class AirResolutionTests(unittest.TestCase):
             with self.subTest(priority=priority):
                 self.base["units"] = []
                 self.defender_base["units"] = []
-                weak = self.attack()
-                strong = wing(self.base, order={"type": "AIR_ATTACK", "target_id": third_target["id"]})
+                self.attack()
+                wing(self.base, order={"type": "AIR_ATTACK", "target_id": third_target["id"]})
                 wing(self.base, order={"type": "AIR_ATTACK", "target_id": third_target["id"]})
                 defender = self.patrol(priority)
                 defender["health"] = defender["max_health"] = sum(
@@ -1356,7 +1356,7 @@ class AirGroundTransportTests(unittest.TestCase):
                 unit = wing(self.base, name)
                 radius = queries.air_order_radius(unit, "AIR_ATTACK")
                 self.game.id_map.fill((0, 0, 0), pygame.Rect(80, 0, 2300, 32))
-                target = tile(self.game, 4, int(self.base["center"][0] + radius + 8), owner="B")
+                tile(self.game, 4, int(self.base["center"][0] + radius + 8), owner="B")
                 queries.build_air_geometry(self.game)
                 with patch.dict(self.game.world.scenario_settings, {"fog_of_war": False}):
                     ai_movement._assign_air_orders(self.game, "A", [(unit, self.base)])

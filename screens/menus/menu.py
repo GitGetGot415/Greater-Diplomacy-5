@@ -997,7 +997,6 @@ class Menu(Screen):
         if self.hildehrand_image:
             surface.blit(self.hildehrand_image, self._hildehrand_draw_pos)
 
-        font = fonts.get("heading2")
         mouse_pos = pygame.mouse.get_pos()
         
         for item in self.bottom_texts:

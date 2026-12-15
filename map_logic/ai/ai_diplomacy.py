@@ -892,7 +892,6 @@ def _invite_friends_to_faction(bag, context, ai_name, data, active_nations, worl
     for other in sorted(active_nations):
         if other == ai_name:
             continue
-        other_data = world_state.nation_data.get(other, {})
         if queries.get_country_faction(other, world_state.nation_data):
             continue
         # Courting somebody else's subject is courting their overlord's answer.

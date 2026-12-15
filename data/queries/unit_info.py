@@ -749,7 +749,6 @@ def air_unit_has_mission(unit, *, context=None):
 
 
 def is_air_transport(unit, *, context=None):
-    name = unit.get("type", "")
     # Truck names remain recognizable at the legacy-save/import boundary.
     if queries.is_in_transport(unit):
         original = queries.get_base_unit_type(unit)

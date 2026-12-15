@@ -1781,7 +1781,7 @@ class Map(StateAccess, Screen):
             self.session.viewing_ai_moves = False # Safely unlock PyGame UI rendering
 
             map_buttons.update_button_states(self)
-            self.show_feedback(f"Multi-Turn Processing Complete!")
+            self.show_feedback("Multi-Turn Processing Complete!")
             return
 
         if self.session.ai_processing_complete:

@@ -1052,7 +1052,6 @@ def _update_turn_buttons(map_screen, is_sel, is_thinking):
         session = map_screen.realtime_session
         player = session.players.get(map_screen.realtime_player_id)
         submission_pending = bool(map_screen.realtime_submission_pending)
-        locked = (session.phase != "TURN" or not player or player.submitted or player.eliminated)
         connection_lost = bool(map_screen.realtime_connection_error)
         map_screen.btn_next_turn.text = ("Submitting..." if submission_pending else
                                          "Unsubmit Turn" if player and player.submitted else "Submit Turn")

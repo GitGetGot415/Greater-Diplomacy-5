@@ -164,7 +164,6 @@ def draw_unit_info(map_screen, surface):
         return
 
     owner = map_screen.selected_province.get("owner", "Unclaimed")
-    is_foreign = queries.is_foreign_playable(owner, map_screen.session.player_country, map_screen.world.nation_data)
 
     # --- Diplomatic Info (Faction & Wars) ---
     if owner not in c.UNPLAYABLE_NATIONS:

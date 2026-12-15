@@ -177,7 +177,7 @@ def process_queues(context):
                     
                     # --- PRIMARY REBELLION (on the tile where cores were removed) ---
                     primary_militia = random.randint(c.REBELLION_MIN_MILITIA, c.REBELLION_MAX_MILITIA)
-                    primary_reb_id = _spawn_rebellion(province, foreign_cores, primary_militia)
+                    _spawn_rebellion(province, foreign_cores, primary_militia)
                     
                     # --- SECONDARY/TERTIARY REBELLIONS (nearby tiles with matching cores) ---
                     if primary_core:

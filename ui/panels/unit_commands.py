@@ -485,17 +485,17 @@ class UnitCommandControls:
         if not owned:
             add(ACTION_COL_DISBAND, "grey", "Owner control only", lambda: None, "Disbanding", enabled=False)
         elif order_type == "DISBAND":
-            btn_disband = add(ACTION_COL_DISBAND, "red", "Cancel disband order",
-                              lambda idx=index, p=province: self.cancel_unit_order(idx, p), "Disbanding", sound_kind=None)
+            add(ACTION_COL_DISBAND, "red", "Cancel disband order",
+                lambda idx=index, p=province: self.cancel_unit_order(idx, p), "Disbanding", sound_kind=None)
         elif is_tactical and unit is self.map_screen.session.player_unit:
-            btn_disband = add(ACTION_COL_DISBAND, "grey", "Disband: unavailable in tactical mode",
-                              lambda: None, "Disbanding", enabled=False)
+            add(ACTION_COL_DISBAND, "grey", "Disband: unavailable in tactical mode",
+                lambda: None, "Disbanding", enabled=False)
         elif unit.get("air_cargo"):
-            btn_disband = add(ACTION_COL_DISBAND, "grey", "Disband: release cargo first",
-                              lambda: None, "Disbanding", enabled=False)
+            add(ACTION_COL_DISBAND, "grey", "Disband: release cargo first",
+                lambda: None, "Disbanding", enabled=False)
         else:
-            btn_disband = add(ACTION_COL_DISBAND, "red", "Disband unit",
-                              lambda idx=index, p=province: self.disband_unit(idx, p), "Disbanding")
+            add(ACTION_COL_DISBAND, "red", "Disband unit",
+                lambda idx=index, p=province: self.disband_unit(idx, p), "Disbanding")
 
         add_maintenance("REPAIR", ACTION_COL_REPAIR, "Repairing", "orange", "green", "repair order",
                         lambda _: ("Repair unit", lambda: self.repair_unit(index, province)))
@@ -526,22 +526,22 @@ class UnitCommandControls:
                 lambda idx=index, p=province, key=row_key: self.open_air_mission_select(idx, p, key),
                 c.AIR_MISSION_ICONS[mission])
         elif order_type == "BOMBARD":
-            btn_bombard = add(ACTION_COL_BOMBARD, "red", "Cancel bombardment",
-                              lambda idx=index, p=province: self.cancel_unit_order(idx, p),
-                              "Bombardment Arrows", sound_kind=None)
+            add(ACTION_COL_BOMBARD, "red", "Cancel bombardment",
+                lambda idx=index, p=province: self.cancel_unit_order(idx, p),
+                "Bombardment Arrows", sound_kind=None)
         elif not queries.can_bombard(unit_name, context=self.map_screen):
-            btn_bombard = add(ACTION_COL_BOMBARD, "grey", "Bombard: unit has no bombardment",
-                              lambda: None, "Bombardment Arrows", enabled=False)
+            add(ACTION_COL_BOMBARD, "grey", "Bombard: unit has no bombardment",
+                lambda: None, "Bombardment Arrows", enabled=False)
         elif queries.is_water_province(province) and not is_naval:
-            btn_bombard = add(ACTION_COL_BOMBARD, "grey", "Bombard: land guns cannot fire at sea",
-                              lambda: None, "Bombardment Arrows", enabled=False)
+            add(ACTION_COL_BOMBARD, "grey", "Bombard: land guns cannot fire at sea",
+                lambda: None, "Bombardment Arrows", enabled=False)
         elif self.bombarding_unit_index == row_key:
-            btn_bombard = add(ACTION_COL_BOMBARD, "orange", "Choose target (click to cancel)",
-                              self.cancel_bombard_targeting, "Bombardment Arrows")
+            add(ACTION_COL_BOMBARD, "orange", "Choose target (click to cancel)",
+                self.cancel_bombard_targeting, "Bombardment Arrows")
         else:
-            btn_bombard = add(ACTION_COL_BOMBARD, "yellow", "Choose bombardment target",
-                              lambda idx=index, p=province, key=row_key: self.start_bombard_targeting(idx, p, key),
-                              "Bombardment Arrows", sound_kind="bombardment_selected")
+            add(ACTION_COL_BOMBARD, "yellow", "Choose bombardment target",
+                lambda idx=index, p=province, key=row_key: self.start_bombard_targeting(idx, p, key),
+                "Bombardment Arrows", sound_kind="bombardment_selected")
 
         # Rename gets the name field and one Save glyph to itself. This is the
         # compact counterpart of the old row hiding its other five buttons.

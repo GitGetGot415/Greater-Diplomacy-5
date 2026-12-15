@@ -251,7 +251,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
                 img = pygame.image.load(file_path).convert_alpha()
                 scaled = pygame.transform.scale(img, size)
             except Exception:
-                dialogs.show_error(f"Import Failed", f"Could not load that image as a {label.lower()}.")
+                dialogs.show_error("Import Failed", f"Could not load that image as a {label.lower()}.")
                 return
             entry[field] = queries.encode_surf_to_b64(scaled)
             self.refresh_ui()

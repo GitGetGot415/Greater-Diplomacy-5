@@ -613,7 +613,6 @@ class Orders_Screen(UnitCommandControls, Screen):
         self.unit_row_icons = {}
 
         is_tactical = self.map_screen.session.tactical_mode
-        player_country = self.map_screen.session.player_country
         rows = initial_rows
         player_units = [unit for _key, unit, _province, _index in rows
                         if self.map_screen.is_unit_selected(unit)]

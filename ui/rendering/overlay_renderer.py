@@ -986,21 +986,14 @@ def draw_overlay_content(map_screen, surface, draw_combat=True):
     for province, culled_sx, culled_sy in render_candidates:
         
         # --- FOG OF WAR VISIBILITY CHECK ---
-        is_vis = True
         is_partial = False
-        if map_screen.visible_provinces is not None:
-            if province["id"] in map_screen.visible_provinces:
-                is_vis = True
-            elif map_screen.partial_visible_provinces is not None and province["id"] in map_screen.partial_visible_provinces:
-                is_vis = False
+        if map_screen.visible_provinces is not None and province["id"] not in map_screen.visible_provinces:
+            if map_screen.partial_visible_provinces is not None and province["id"] in map_screen.partial_visible_provinces:
+                is_partial = True
+            elif map_screen.world.scenario_settings.get("fog_of_war_strength", c.DEFAULT_FOG_OF_WAR_STRENGTH) == "lite":
                 is_partial = True
             else:
-                fog_strength = map_screen.world.scenario_settings.get("fog_of_war_strength", c.DEFAULT_FOG_OF_WAR_STRENGTH)
-                if fog_strength == "lite":
-                    is_vis = False
-                    is_partial = True
-                else:
-                    continue # Completely hidden
+                continue # Completely hidden
             
         cx, cy = province["center"]
 

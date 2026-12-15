@@ -79,7 +79,7 @@ class TransportTests(TransportFixture, unittest.TestCase):
             queries.air_move_order(self.game, self.plane, self.base, far, "AIR_DROP")
 
     def test_air_drop_requires_cargo_enemy_land_and_current_launch_base(self):
-        target = self.plan_drop()
+        self.plan_drop()
         good = deepcopy(self.plane["order"])
         sea = tile(self.game, 5, 40, water=True)
         queries.build_air_geometry(self.game)
