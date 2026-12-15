@@ -18,6 +18,7 @@ from ui.navigation.modal_screen import ModalScreen
 from ui.navigation.screen_runner import _run_pygame_sub_screen
 from ui import dialogs
 from map_logic.system32.research_processor import select_research
+from data.number_utils import count_label
 
 ICON_WARNING = "Warning"
 MAX_RESEARCH_TURN_SIMULATION = 5000
@@ -265,7 +266,7 @@ class ResearchDetailsScreen(ModalScreen):
         # This estimate covers normal research. The next turn's funding is
         # shown separately because income and the queue can change each turn.
         base_time = (cost / pts_per_turn) if pts_per_turn > 0 else 0
-        time_txt = f"{max(1, int(base_time))} turns" if pts_per_turn > 0 else "normal research halted"
+        time_txt = count_label(max(1, int(base_time)), "turn") if pts_per_turn > 0 else "normal research halted"
         sharing_text = (f"; faction sharing +{int(faction_bonus * 100)}%"
                         if faction_bonus else "")
         self.cost_surface = fonts.get("heading2").render(

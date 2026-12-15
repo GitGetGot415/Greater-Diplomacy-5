@@ -9,6 +9,7 @@ note in map_logic/ai/ai_world.py.
 """
 
 from data import queries
+from data.number_utils import count_label
 
 _FACTION_REJOIN_PREFIX = "faction_rejoin:"
 
@@ -46,8 +47,7 @@ def faction_rejoin_block_reason(host, joiner, nation_data):
     turns = turns_left(joiner, nation_data, _FACTION_REJOIN_PREFIX + faction_id) if faction_id else 0
     if turns <= 0:
         return ""
-    unit = "turn" if turns == 1 else "turns"
-    return f"That country can rejoin this faction in {turns} {unit}."
+    return f"That country can rejoin this faction in {count_label(turns, 'turn')}."
 
 
 def faction_request_block_reason(action, sender, target, nation_data):

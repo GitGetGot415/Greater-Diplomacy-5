@@ -24,6 +24,7 @@ from ui.widgets.ui_elements import (Button, Slider, TextField, make_back_button,
                                     make_toggle_button)
 
 from ui.navigation import screen_runner
+from data.number_utils import count_label
 
 
 #: Marks the Use Defaults row at the top of each category.
@@ -89,7 +90,7 @@ class _TurnSlider(Slider):
 
     def get_display_string(self):
         turns = round(self.value) + self.minimum
-        return f"{turns} {'turn' if turns == 1 else 'turns'}"
+        return count_label(turns, "turn")
 
     def _set_turns(self, value):
         self.value = round(value)

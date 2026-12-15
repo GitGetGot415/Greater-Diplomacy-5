@@ -41,6 +41,7 @@ from ui.navigation.screen_runner import _run_pygame_sub_screen
 from ui.widgets.ui_elements import Button, draw_text_box, make_choice_button, process_text_input
 
 from map_logic.ai.scripted_events import scripted_event_response_preview
+from data.number_utils import count_label
 
 
 #: Which side of the table a picked province belongs to.
@@ -935,7 +936,7 @@ class Deal_Screen(MapOverlayScreen):
             tiles = sum(len(cl.get("ids", [])) for cl in deal_mod.clauses(agreement)
                         if cl.get("type") == deal_mod.TILES and cl.get("to") == receiver)
             if tiles:
-                items.append(f"{tiles} province{'' if tiles == 1 else 's'}")
+                items.append(count_label(tiles, "province"))
             for clause in deal_mod.clauses(agreement):
                 if (clause.get("type") == deal_mod.RESOURCES
                         and clause.get("to") == receiver):

@@ -7,6 +7,7 @@ import data.constants as c
 from ui.dialogs.checkbox_list_screen import CheckboxItem
 
 from ui import dialogs
+from data.number_utils import count_label
 def show_move_rejection(map_ref, rejection, on_result=None):
     """Show the file, country, and full rejection reason in a scrollable dialog."""
 
@@ -49,7 +50,7 @@ def load_multiplayer_moves(map_ref, on_result):
             if loaded and hasattr(map_ref, "refresh_all_maps"):
                 # Move imports can change cached map layers and order displays.
                 map_ref.refresh_all_maps()
-            detail = f"Loaded {loaded} move file{'s' if loaded != 1 else ''}. Rejected {rejected}."
+            detail = f"Loaded {count_label(loaded, 'move file')}. Rejected {rejected}."
             if summary["converted"]:
                 detail += f" Converted {summary['converted']} from an older game version."
             map_ref.show_feedback(detail)
@@ -180,11 +181,12 @@ def manage_players_panel(map_ref):
         submitted_count = len(map_ref.session.submitted_moves)
 
         if submitted_count > 0 and skipped_ai_count > 0:
-            map_ref.show_feedback(f"{submitted_count} player move(s) loaded; {skipped_ai_count} country/countries set to skip AI.")
+            map_ref.show_feedback(f"{count_label(submitted_count, 'player move')} loaded; "
+                                  f"{count_label(skipped_ai_count, 'country', 'countries')} set to skip AI.")
         elif skipped_ai_count > 0:
-            map_ref.show_feedback(f"{skipped_ai_count} country/countries set to skip AI this turn.")
+            map_ref.show_feedback(f"{count_label(skipped_ai_count, 'country', 'countries')} set to skip AI this turn.")
         elif submitted_count > 0:
-            map_ref.show_feedback(f"{submitted_count} player move(s) loaded.")
+            map_ref.show_feedback(f"{count_label(submitted_count, 'player move')} loaded.")
         else:
             map_ref.show_feedback("All unsubmitted countries will be controlled by AI this turn.")
 
@@ -206,7 +208,7 @@ def manage_keys_panel(map_ref):
             return
 
         map_ref.session.multiplayer_pending_key_regen = set(queued)
-        map_ref.show_feedback(f"{len(queued)} country key(s) queued for regeneration upon export.")
+        map_ref.show_feedback(f"{count_label(len(queued), 'country key')} queued for regeneration upon export.")
 
     pickers.open_checkbox_list(
         map_ref, "Regenerate Player Keys",

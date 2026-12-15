@@ -33,6 +33,7 @@ from screens.game.custom_battle_camera import BattleCamera
 from screens.game.custom_battle_render import BattleRender
 from screens.game.custom_battle_roster import RosterCards
 from screens.game.custom_battle_touch import TouchControls
+from data.number_utils import count_label
 
 
 class CampaignBattle:
@@ -455,7 +456,7 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
         if turns is None:
             text, color = "Normal game: no clear winner", c.UI_TEXT_MUTED
         else:
-            span = f"{turns} turn" if turns == 1 else f"{turns} turns"
+            span = count_label(turns, "turn")
             if winner is None:
                 text, color = f"Normal game: both armies destroyed in {span}", c.UI_TEXT_MUTED
             else:

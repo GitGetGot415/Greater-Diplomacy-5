@@ -11,6 +11,7 @@ from ui.navigation.screen import Screen
 from ui.rendering.font_manager import fonts
 from ui.widgets import ui_elements
 from ui.widgets.text_utils import render_inline_text, wrap_text
+from data.number_utils import count_label
 
 
 MARGIN = 22
@@ -297,7 +298,7 @@ class FocusTreeScreen(Screen):
             cursor_y += DETAIL_BLOCK_GAP
 
         turns = node["turns"]
-        add_pair("Duration: ", f"{turns} turn{'s' if turns != 1 else ''}")
+        add_pair("Duration: ", count_label(turns, "turn"))
         if state == "active":
             add_pair("Turns remaining: ", str(self.progress["turns_remaining"]), c.COLOR_GOLD_HIGHLIGHT)
 
@@ -390,7 +391,7 @@ class FocusTreeScreen(Screen):
         active = self.tree.get(self.progress.get("active"))
         if active:
             remaining = self.progress["turns_remaining"]
-            source += f"  •  {active['name']}  •  {remaining} turn{'s' if remaining != 1 else ''} left"
+            source += f"  •  {active['name']}  •  {count_label(remaining, 'turn')} left"
         return source
 
     def additional_draw(self, surface):

@@ -11,6 +11,7 @@ from map_logic.diplomacy import guarantees
 from map_logic.diplomacy import military_attaches
 from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, availability
 import data.constants as c
+from data.number_utils import count_label
 
 
 def _selected_diplomacy_target(context):
@@ -433,8 +434,8 @@ def handle_send_volunteers(context):
                 return
             refs_for_server = []
         count, turns = details["count"], details["travel_turns"]
-        message = (f"We offer {count} volunteer {'division' if count == 1 else 'divisions'}. "
-                   f"They are estimated to arrive {turns} {'turn' if turns == 1 else 'turns'} after acceptance.")
+        message = (f"We offer {count_label(count, 'volunteer division')}. "
+                   f"They are estimated to arrive {count_label(turns, 'turn')} after acceptance.")
         msg = diplomacy_processor.toggle_diplomacy_action(
             context, donor, host, volunteers.ACTION, message,
             parameters=details)

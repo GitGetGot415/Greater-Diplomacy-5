@@ -57,6 +57,7 @@ from map_logic.system32 import economy_processor, turn_processor
 from map_logic.ai import ai_handler
 from map_logic.actions import unit_actions
 from ui.information import feedback_text, tooltip, ui_info_popup
+from data.number_utils import count_label
 
 MAX_Y_TILT_FACTOR = 0.0 # The maximum compression of the Y axis (0.6 = 60% of original height)
 
@@ -1211,7 +1212,7 @@ class Map(StateAccess, Screen):
         self.selected_unit_ids.update(unit["unit_id"] for unit in eligible)
         if eligible and self.selected_unit_ids != previous_selection and sound_kind is not None:
             sound_effects.play_ui_sound(sound_kind)
-        self.show_feedback(f"{len(self.selected_unit_ids)} unit{'s' if len(self.selected_unit_ids) != 1 else ''} selected")
+        self.show_feedback(f"{count_label(len(self.selected_unit_ids), 'unit')} selected")
 
     def click_select_map_units(self, units, additive=False):
         """Apply the shared plain-click/Shift-click unit-selection convention.
@@ -1270,7 +1271,7 @@ class Map(StateAccess, Screen):
             self.show_feedback(str(exc))
             return False
         self.invalidate_map_presentation_cache()
-        self.show_feedback(f"{len(choices)} unit{'s' if len(choices) != 1 else ''} routed to province {destination['id']}")
+        self.show_feedback(f"{count_label(len(choices), 'unit')} routed to province {destination['id']}")
         return True
 
     def can_issue_selected_move_orders(self, destination, append=False):

@@ -13,6 +13,7 @@ from ui import dialogs
 from map_logic.diplomacy import player_diplomacy_actions
 from ui.rendering import country_names
 from screens.game import map_input
+from data.number_utils import count_label
 # The roster deliberately ends above the action buttons.  Its content can grow
 # freely; this fixed viewport, rather than a growing sequence of row positions,
 # is what keeps a large faction usable at every screen height.
@@ -244,8 +245,7 @@ class Faction_Screen(Screen):
                         when = "can claim it now"
                     else:
                         remaining = needed - held
-                        when = (f"{remaining} more turn"
-                                f"{'' if remaining == 1 else 's'} of holding it")
+                        when = f"{count_label(remaining, 'more turn')} of holding it"
                     text_x = draw_flag_centered(surface, nation, nation_data, left + 4,
                                                  y, ROSTER_ROW_HEIGHT)
                     line = font_normal.render(f"{name} -- {when}", True, c.UI_TEXT_LIGHT)

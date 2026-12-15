@@ -6,6 +6,7 @@ from map_logic.diplomacy import military_attaches
 from ui.bars import ui_bars
 from ui.widgets.text_utils import fit_text
 from ui.widgets.ui_elements import draw_pixel_panel
+from data.number_utils import count_label
 
 # ==========================================
 # CONTENT LIMITS
@@ -274,7 +275,7 @@ def draw_unit_info(map_screen, surface):
                 y_offset += 20
                 for t, turns_left in truces.items():
                     t_disp = map_screen.world.nation_data.get(t, {}).get("name", t)
-                    surface.blit(map_screen.small_font.render(f" - {t_disp} ({turns_left} turns)", True, c.UI_TEXT_LIGHT), (dip_rect.x + 10, y_offset))
+                    surface.blit(map_screen.small_font.render(f" - {t_disp} ({count_label(turns_left, 'turn')})", True, c.UI_TEXT_LIGHT), (dip_rect.x + 10, y_offset))
                     y_offset += 20
 
             # --- MILITARY ACCESS, BOTH WAYS ---

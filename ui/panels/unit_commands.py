@@ -32,6 +32,7 @@ from ui import sound_effects
 from ui.dialogs.list_select_screen import ListSelectScreen
 from ui.rendering import map_utils
 from ui.navigation import screen_runner
+from data.number_utils import count_label
 
 UNIT_NAME_MAX_LENGTH = 50
 
@@ -328,7 +329,7 @@ class UnitCommandControls:
             self.map_screen.show_feedback(f"No selected units can {label.lower()} now.")
             return
         self._mark_draft_changed()
-        self.map_screen.show_feedback(f"{label} ordered for {count} selected unit{'s' if count != 1 else ''}.")
+        self.map_screen.show_feedback(f"{label} ordered for {count_label(count, 'selected unit')}.")
         self.refresh_ui()
 
     def _open_loaded_transport_menu(self, plane, province):

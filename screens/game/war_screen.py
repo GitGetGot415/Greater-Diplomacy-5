@@ -8,6 +8,7 @@ from ui.widgets.ui_elements import Button, make_choice_button
 from ui.navigation.screen_runner import _run_pygame_sub_screen
 
 from screens.game.claims_screen import open_claim_picker
+from data.number_utils import count_label
 
 
 class Declare_War_Screen(MapOverlayScreen):
@@ -162,9 +163,8 @@ class Declare_War_Screen(MapOverlayScreen):
         # A claim takes turns to mature, so say so here rather than leaving the
         # player wondering why Take Claims is still greyed out.
         soonest = min(q.get("turns_left", 0) for q in self.justifying)
-        line = (f"Justifying {len(self.justifying)} "
-                f"{'claim' if len(self.justifying) == 1 else 'claims'} "
-                f"-- {soonest} turn{'s' if soonest != 1 else ''} until the first is ready.")
+        line = (f"Justifying {count_label(len(self.justifying), 'claim')} "
+                f"-- {count_label(soonest, 'turn')} until the first is ready.")
         text = fonts.get("small").render(line, True, c.COLOR_GOLD_HIGHLIGHT)
         surface.blit(text, (self.panel_rect.centerx - text.get_width() // 2,
                             self.panel_rect.bottom - 148))

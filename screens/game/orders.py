@@ -24,6 +24,7 @@ from ui import sound_effects
 from ui.dialogs.list_select_screen import ListSelectScreen
 from ui.panels import sidebar_info
 from ui.navigation import screen_runner
+from data.number_utils import count_label
 
 
 # ==========================================
@@ -423,8 +424,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         self._play_order_sound("cancel_orders", results)
         self._mark_draft_changed()
         self.map_screen.show_feedback(
-            f"Cancelled {order_type.lower()} for {len(ordered_units)} selected "
-            f"unit{'s' if len(ordered_units) != 1 else ''}.")
+            f"Cancelled {order_type.lower()} for {count_label(len(ordered_units), 'selected unit')}.")
         self.refresh_ui()
 
     def disband_selected_units(self):

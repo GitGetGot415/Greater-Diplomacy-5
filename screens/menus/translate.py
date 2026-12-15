@@ -6,6 +6,7 @@ from ui.rendering.font_manager import fonts
 from map_logic.imports import odtl
 from ui.dialogs import pickers
 import data.constants as c
+from data.number_utils import count_label
 
 
 class Translate(Screen):
@@ -443,7 +444,7 @@ class Translate(Screen):
         y += 22
 
         if self.notes:
-            fonts.draw_text_with_shadow(surface, f"{len(self.notes)} note(s):", x, y,
+            fonts.draw_text_with_shadow(surface, f"{count_label(len(self.notes), 'note')}:", x, y,
                                         "small", (220, 190, 110))
             y += 18
             for note in self.notes[:8]:

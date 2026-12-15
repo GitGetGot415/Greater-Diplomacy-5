@@ -28,6 +28,7 @@ from map_logic.diplomacy import guarantees, war_calls
 
 from map_logic.diplomacy import deal as deal_mod, peace_scope, war_score
 from map_logic.ai import ai_unit_eval
+from data.number_utils import count_label
 
 
 def _sigmoid(value, midpoint, steepness):
@@ -283,8 +284,7 @@ def peace_verdict(world, nation, proposer, agreement, scenario_settings=None):
     # turns old was settled for a single material.
     if not departing and duration < ai_tuning.MIN_TURNS_FOR_CEASEFIRE:
         return _verdict(False, _REFUSED_FLAT,
-                        f"{{we}} have been at war {duration} "
-                        f"{'turn' if duration == 1 else 'turns'}; "
+                        f"{{we}} have been at war {count_label(duration, 'turn')}; "
                         f"there is nothing to settle yet")
 
     book = deal_mod.ledger(agreement, nation, map_data, nation_data)

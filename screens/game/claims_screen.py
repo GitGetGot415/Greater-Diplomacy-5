@@ -8,6 +8,7 @@ from ui.rendering import overlay_renderer
 from ui.bars import ui_bars
 from ui.background_styles import CLAIMS_PANEL_STYLES
 from ui.navigation.screen_runner import _run_pygame_sub_screen
+from data.number_utils import count_label
 
 
 class Claims_Screen(MapOverlayScreen):
@@ -208,7 +209,7 @@ class Claims_Screen(MapOverlayScreen):
         # Begin fabricating a new claim (Cores are instant, so queued claims are always non-cores)
         turns = c.CLAIM_TURN_NON_CORE
         queue.append({"prov_id": pid, "turns_left": turns})
-        self.map_screen.show_feedback(f"Claim queued ({turns} turns).")
+        self.map_screen.show_feedback(f"Claim queued ({count_label(turns, 'turn')}).")
         self.refresh_ui()
 
     def return_foreign_claim(self, dest):

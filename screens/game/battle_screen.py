@@ -50,6 +50,7 @@ from ui.widgets.ui_elements import (
 from ui.widgets.text_utils import wrap_text
 
 from ui.rendering import overlay_renderer, symbol_loader
+from data.number_utils import count_label
 
 
 #: Lane list and the selected lane's two combined side rosters.
@@ -733,7 +734,7 @@ class Battle_Screen(ModalScreen):
 
         lane, near, far = self.current()
         summary = (f"Combat width {self.battle.width} of {self.combat_width}   |   "
-                   f"{len(self.battle.lanes)} lane(s)   |   {lane.slots} slots per side")
+                   f"{count_label(len(self.battle.lanes), 'lane')}   |   {lane.slots} slots per side")
         if not (self.is_mine(near) or self.is_mine(far)):
             summary += "   |   OBSERVING - you have no units in this duel"
         self.label(surface, summary, (p.x + self.PAD, p.y + 30))

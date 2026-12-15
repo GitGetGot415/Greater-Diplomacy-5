@@ -16,6 +16,7 @@ from ui.widgets.text_utils import fit_text, wrap_text
 from data.io import country_io
 from map_logic.diplomacy.player_diplomacy_actions import can_edit_diplomacy
 from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, puppet_actions
+from data.number_utils import count_label
 
 
 class Puppets_Screen(Screen):
@@ -215,7 +216,7 @@ class Puppets_Screen(Screen):
         if pending:
             status = "Pending: " + pending.replace("_", " ").title()
             if turns:
-                status += f" ({turns} turns)"
+                status += f" ({count_label(turns, 'turn')})"
             self.detail_surface.blit(font.render(fit_text(status, font, detail.width - self.CREATE_BUTTON_WIDTH - self.CONTROL_GAP), True, c.UI_TEXT_MUTED),
                                      (0, self.NAME_HEIGHT + self.STATUS_HEIGHT))
 

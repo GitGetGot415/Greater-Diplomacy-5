@@ -34,6 +34,7 @@ from ui.widgets.ui_elements import Button, TextField, make_back_button, make_cho
 from ui.rendering.font_manager import fonts
 
 from ui.navigation import screen_runner
+from data.number_utils import count_label
 
 
 PAD = 20
@@ -181,7 +182,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
         count = len(self.data.get(country, []))
         dialogs.ask_yes_no(
             "Remove Country",
-            f"Stop tracking {queries.get_country_display_name(country, queries.get_country_data())} and discard its {count} timeline entr{'y' if count == 1 else 'ies'}?\n"
+            f"Stop tracking {queries.get_country_display_name(country, queries.get_country_data())} and discard its {count_label(count, 'timeline entry', 'timeline entries')}?\n"
             f"This isn't written to disk until you Save Timeline.",
             on_confirm)
 

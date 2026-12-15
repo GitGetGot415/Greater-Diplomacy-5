@@ -8,6 +8,7 @@ from ui.navigation.screen import MapOverlayScreen
 from ui.rendering import overlay_renderer
 from ui.rendering.font_manager import fonts
 from ui.widgets.ui_elements import Button
+from data.number_utils import count_label
 
 
 class DefenseAreaScreen(MapOverlayScreen):
@@ -78,10 +79,9 @@ class DefenseAreaScreen(MapOverlayScreen):
         queued = queries.queue_army_defense_orders(
             self.map_screen, self.player, self.army_id)
         self.map_screen.invalidate_map_presentation_cache()
-        tile_word = "tile" if len(army["defense_area"]) == 1 else "tiles"
         self.map_screen.show_feedback(
-            f"Target area saved: {len(army['defense_area'])} {tile_word}; "
-            f"{queued} route(s) queued.")
+            f"Target area saved: {count_label(len(army['defense_area']), 'tile')}; "
+            f"{count_label(queued, 'route')} queued.")
         self.exit_screen()
 
     def draw(self, surface):
@@ -110,7 +110,7 @@ class DefenseAreaScreen(MapOverlayScreen):
         instructions = (
             f"Select target tiles for {army_name}. Confirming gives its units orders now."
         )
-        count = f"{len(self.selected_ids)} tile{'s' if len(self.selected_ids) != 1 else ''} selected"
+        count = f"{count_label(len(self.selected_ids), 'tile')} selected"
         surface.blit(text_font.render(instructions, True, c.UI_TEXT_LIGHT),
                      (self.panel_rect.x + 24, self.panel_rect.y + 52))
         surface.blit(text_font.render(count, True, c.COLOR_GOLD_HIGHLIGHT),
