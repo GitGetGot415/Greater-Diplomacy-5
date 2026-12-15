@@ -358,6 +358,7 @@ class RealtimeSession:
             try:
                 listener(state)
             except Exception:
+                # Listener boundary: one bad listener must not stop the others; the traceback is printed.
                 traceback.print_exc()
 
     def join(self, name: str, password: str = "") -> Player:

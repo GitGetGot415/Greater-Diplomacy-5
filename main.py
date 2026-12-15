@@ -760,6 +760,7 @@ class Controller:
 
             self.now_playing = track_path
         except Exception as e:
+            # Playback boundary: any decoder or audio error skips the track.
             print(f"[ERROR] Could not play track {track_path}: {e}")
             # A failed temporary battle song must not be retried every frame.
             # Cache the failure before trying its audio counterpart as well.
@@ -1042,10 +1043,12 @@ def _write_crash_log(crash_log_path=None):
     try:
         header_lines.append(f"Version: {sys.modules['data.constants'].GAME_VERSION}")
     except Exception:
+        # Crash reporting must never raise over the original error.
         pass
     try:
         header_lines.append(f"Pygame: {sys.modules['pygame'].version.ver}")
     except Exception:
+        # Crash reporting must never raise over the original error.
         pass
 
     tb_text = _scrub_build_paths(traceback.format_exc())
@@ -1075,6 +1078,7 @@ def _write_crash_log(crash_log_path=None):
         )
         root.destroy()
     except Exception:
+        # Crash reporting must never raise over the original error.
         pass
 
 

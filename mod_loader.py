@@ -347,6 +347,7 @@ def describe_mod(filename):
     except SyntaxError as e:
         info["error"] = f"syntax error: {e}"
     except Exception as e:
+        # Mod boundary: mod code and mod files can raise anything; the game continues without that mod.
         info["error"] = str(e)
 
     # Passing the compile check only means the mod is syntactically valid --
@@ -637,6 +638,7 @@ async def restore_mods_dir_from_indexeddb():
         try:
             platform.window.console.log(str(msg))
         except Exception:
+            # Browser console logging is optional.
             pass
 
     target = os.path.abspath(MODS_DIR)
@@ -731,6 +733,7 @@ def install():
             try:
                 target, source, declared_sandbox, legacy = _read_mod_full(filename)
             except Exception as e:
+                # Mod boundary: mod code and mod files can raise anything; the game continues without that mod.
                 print(f"[WARN] Skipping mod '{filename}': {e}")
                 continue
 
@@ -787,8 +790,10 @@ def install():
                 import platform
                 platform.window.console.log(f"[gd5 mods] install() finished, active mods: {sorted(_active_mods)}")
             except Exception:
+                # Browser console logging is optional.
                 pass
     except Exception as e:
+        # Mod boundary: mod code and mod files can raise anything; the game continues without that mod.
         print(f"[ERROR] Mod loading failed, continuing without mods: {e}")
         if sys.platform == "emscripten":
             try:
@@ -796,4 +801,5 @@ def install():
                 platform.window.console.log(f"[gd5 mods] install() raised: {e}")
                 platform.window.console.log(traceback.format_exc())
             except Exception:
+                # Browser console logging is optional.
                 pass
