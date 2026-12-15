@@ -5,6 +5,7 @@
 
 import pickle
 from dataclasses import dataclass, field
+from data.world_nations import WorldNations
 
 
 
@@ -29,6 +30,7 @@ class RuntimeRules:
         Each Unit / Building Stats category uses the map's defaults or the player's values.
         The map editor always uses the map's defaults.
         """
+        # Local import: avoids a circular import with data.queries.
         from data import queries
 
         settings = queries.effective_scenario_settings(settings, map_editor=map_editor)
@@ -78,7 +80,9 @@ class RuntimeRules:
 
 def for_world(context):
     """Initialize world content lazily. A library carries the rules of the world it came from."""
+    # Local import: avoids a circular import with data.queries.
     from data import queries
+    # Local import: avoids a circular import with data.state_access.
     from data.state_access import world_for
 
     if isinstance(context, ActiveLibrary):
@@ -93,15 +97,17 @@ def for_world(context):
 
 
 def _is_map_editor(context):
+    # Local import: avoids a circular import with data.game_state.
     from data.game_state import WorldState
-    from data.world_nations import WorldNations
     # A world and its country records carry no session. Only a game context can be the map editor.
     return not isinstance(context, (WorldState, WorldNations)) and context.session.is_editor
 
 
 def rebuild(context, *, reload_defaults=False):
     """Reconstruct one world's content after loading, editing, or snapshot replacement."""
+    # Local import: avoids a circular import with data.queries.
     from data import queries
+    # Local import: avoids a circular import with data.state_access.
     from data.state_access import world_for
 
     runtime = for_world(context)
@@ -112,12 +118,15 @@ def rebuild(context, *, reload_defaults=False):
 
 
 def flag(context, name, default=False):
+    # Local import: avoids a circular import with data.queries.
     from data import queries
+    # Local import: avoids a circular import with data.state_access.
     from data.state_access import world_for
     return queries.get_scenario_flag(name, default, world_for(context).scenario_settings)
 
 
 def value(context, name, default, cast=float):
+    # Local import: avoids a circular import with data.state_access.
     from data.state_access import world_for
     raw = world_for(context).scenario_settings.get(name, default)
     try:

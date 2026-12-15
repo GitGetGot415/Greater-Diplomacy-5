@@ -209,6 +209,7 @@ def set_unit_owner(unit, country_id, *, context=None):
 
 def apply_unit_health_loss(unit, damage, *, sources=None, tile=None):
     """Cargo loses the same fraction of current health as its carrier."""
+    # Local import: avoids a circular import with map_logic.system32.unit_events.
     from map_logic.system32 import unit_events
     health = max(0, unit.get("health", 0))
     loss = min(health, max(0, damage))

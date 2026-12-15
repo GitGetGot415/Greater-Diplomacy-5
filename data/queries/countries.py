@@ -87,6 +87,7 @@ def get_visible_provinces(context):
     # grant movement or make either country friendly for any other rule.
     vision_nations = set(friendly_nations)
     if not (session_state.tactical_mode and session_state.player_unit):
+        # Local import: avoids a circular import with map_logic.diplomacy.military_attaches.
         from map_logic.diplomacy import military_attaches
         for host in military_attaches.hosts_for(player_country, nation_data):
             vision_nations.update(queries.get_all_friendly_nations(host, nation_data))

@@ -76,6 +76,7 @@ def _reply_text_issue(result):
 def _model_reply(result, mode, canned, nation, nation_data, accepted=None, recipient=None,
                  *, user_prompt=None, turn_id=None, states_verdict=True):
     """Keep the decision fields when rejected wording needs a fallback or repair."""
+    # Local import: avoids a circular import with map_logic.ai.ai_handler.
     from map_logic.ai import ai_handler
 
     reason = _reply_text_issue(result)
@@ -627,6 +628,7 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
 
 
 async def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai_nation, sender_nation, action_type, custom_msg="", human_players=None, turn_id=None, world=None, scenario_settings=None, note="", current_date="Unknown"):
+    # Local import: avoids a circular import with map_logic.ai.ai_handler.
     from map_logic.ai import ai_handler
 
     if ai_handler._aborted(turn_id):
@@ -706,6 +708,7 @@ async def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai
                         turn_id=turn_id, states_verdict=action_type not in UNILATERAL_ACTIONS)
 
 async def process_custom_message(nation_data, active_nations, ai_nation, sender_nation, message_content, human_players=None, turn_id=None, current_date="Unknown", world=None):
+    # Local import: avoids a circular import with map_logic.ai.ai_handler.
     from map_logic.ai import ai_handler
 
     if ai_handler._aborted(turn_id):
@@ -744,6 +747,7 @@ async def generate_proactive_text(nation_data, active_nations, ai_nation, target
     caller's fallback"), because a proactive line has no verdict or follow-up
     action attached to it.
     """
+    # Local import: avoids a circular import with map_logic.ai.ai_handler.
     from map_logic.ai import ai_handler
 
     if ai_handler._aborted(turn_id): return None

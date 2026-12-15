@@ -50,6 +50,7 @@ def run_with_progress(jobs, worker, caption, on_result):
     identical copy of this loop, down to the pygame.event.pump() that keeps the
     window responsive while the pool works.
     """
+    # Local import: tournament files stay importable without the UI (headless hosts).
     from ui.panels import turn_progress 
     surface = pygame.display.get_surface()
     total = len(jobs)

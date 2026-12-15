@@ -268,6 +268,7 @@ def _build_editor_buttons(map_screen):
 
 
 def _submit_realtime_turn(map_screen):
+    # Local import: desktop-only real-time networking stays off web code paths.
     from data.multiplayer.realtime.session import collect_map_commands, RealtimeError
 
     turn = map_screen._realtime_snapshot_turn
@@ -311,6 +312,7 @@ def _submit_realtime_turn(map_screen):
 
 
 def _unsubmit_realtime_turn(map_screen):
+    # Local import: desktop-only real-time networking stays off web code paths.
     from data.multiplayer.realtime.session import RealtimeError
 
     def confirmed(accepted):

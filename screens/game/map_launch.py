@@ -9,6 +9,8 @@ import os
 import shutil
 from data.platform import LoadingSteps
 from data.session_state import REALTIME
+import data.constants as c
+from ui import dialogs
 
 
 def _map_loading_total(**settings):
@@ -89,9 +91,8 @@ def _open_tournament_map_steps(app, screen, *, incremental=True):
     """Build and filter the tournament view before publishing it."""
     # Tournament files load cryptography dependencies only when a player opens one.
     from data.multiplayer.tournament import files as tournament_files
+    # Local import: avoids a circular import with screens.game.map_buttons.
     from screens.game import map_buttons
-    from ui import dialogs
-    import data.constants as c
 
     path = screen.selected_tournament_path
     key = screen.selected_tournament_key
@@ -138,6 +139,7 @@ def _open_tournament_map_steps(app, screen, *, incremental=True):
 
 def enter_realtime_map(app, realtime_map, session, player_id, country_id, after_layers=None):
     """Make a loaded map the active real-time board for one player."""
+    # Local import: avoids a circular import with screens.game.map_buttons.
     from screens.game import map_buttons
 
     realtime_map.session.selection_mode = False

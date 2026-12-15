@@ -238,6 +238,7 @@ def pull_puppets_into_peace(master, target, nation_data):
     apply_to_puppets_recursively(master, nation_data, lambda puppet: _settle_puppet_truce(nation_data, puppet, target, turns))
 
 def pull_puppets_into_faction(master, fac, map_data, nation_data):
+    # Local import: avoids a circular import with map_logic.diplomacy.faction_actions.
     from map_logic.diplomacy.faction_actions import settle_with_faction
 
     def _set_fac(p):
@@ -339,6 +340,7 @@ def finalize_spectator_country_removal(context, country, annexer=None):
     if annexer is not None and (annexer == country or not queries.is_playable(annexer, nation_data)
                                or annexer not in queries.get_living_nations(map_data)):
         return False
+    # Local import: avoids a circular import with map_logic.diplomacy.faction_actions.
     from map_logic.diplomacy import faction_actions
     country_name = queries.get_country_display_name(country, nation_data)
     volunteers.end_country_missions(context, country, annexer)

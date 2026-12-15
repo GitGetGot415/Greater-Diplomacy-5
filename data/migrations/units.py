@@ -160,6 +160,7 @@ LEGACY_UNIT_NAMES = {
 
 def equipment_stage_aliases():
     """Map supported older equipment identifiers to current named stages."""
+    # Local import: avoids a circular import with data.queries.
     from data import queries
     # The generator must be importable before its output exists.
     from data.migrations.released_content import EQUIPMENT

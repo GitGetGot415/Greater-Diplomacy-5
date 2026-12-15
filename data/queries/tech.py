@@ -196,6 +196,7 @@ def _best_unit_for_role(player_research, unit_library, role, preference_list, *,
     The old preference list survives as the fallback for a caller with no
     research at all, where there is nothing to score.
     """
+    # Local import: avoids a circular import with map_logic.ai.ai_unit_eval.
     from map_logic.ai import ai_unit_eval
 
     candidates = ai_unit_eval.buildable_units(player_research, unit_library)
@@ -211,6 +212,7 @@ def _best_unit_for_role(player_research, unit_library, role, preference_list, *,
 
 def get_best_offensive_unit(player_research, unit_library, *, context=None):
     """Finds the best offensive unit the nation has unlocked."""
+    # Local import: avoids a circular import with map_logic.ai.ai_unit_eval.
     from map_logic.ai import ai_unit_eval
     return _best_unit_for_role(player_research, unit_library,
                                ai_unit_eval.ROLE_ASSAULT, c.AI_OFFENSIVE_UNIT_PREFERENCE, context=context)
@@ -218,6 +220,7 @@ def get_best_offensive_unit(player_research, unit_library, *, context=None):
 
 def get_best_naval_unit(player_research, unit_library, *, context=None):
     """Finds the best naval unit the nation has unlocked."""
+    # Local import: avoids a circular import with map_logic.ai.ai_unit_eval.
     from map_logic.ai import ai_unit_eval
     return _best_unit_for_role(player_research, unit_library,
                                ai_unit_eval.ROLE_NAVAL, c.AI_NAVAL_UNIT_PREFERENCE, context=context)

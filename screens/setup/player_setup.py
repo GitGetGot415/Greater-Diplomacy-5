@@ -157,6 +157,7 @@ def confirm_player_country(map_screen):
                 map_screen.focus_camera_on_country(map_screen.session.player_country, animate=True)
             
             map_screen.show_feedback(f"Now playing as {queries.get_country_display_name(map_screen.session.player_country, map_screen.world.nation_data)}.")
+            # Local import: avoids a circular import with screens.game.map_buttons.
             from screens.game import map_buttons
             map_buttons.render_buttons(map_screen)
             map_screen.refresh_map_layers("relations")
@@ -227,6 +228,7 @@ def start_spectator(map_screen):
     map_screen.set_play_view_defaults()
     map_screen.show_feedback("Entered spectator mode.")
 
+    # Local import: avoids a circular import with screens.game.map_buttons.
     from screens.game import map_buttons
     map_buttons.render_buttons(map_screen)
     map_screen.refresh_map_layers("relations")

@@ -189,6 +189,7 @@ def get_front_and_relief(units, count=None, terrain=None):
     reach a slot before the tile resolves.
     """
     if count is None:
+        # Local import: avoids a circular import with map_logic.system32.combat_rules.
         from map_logic.system32 import combat_rules
 
         slots = combat_rules.lane_slots(

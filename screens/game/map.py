@@ -1683,6 +1683,7 @@ class Map(StateAccess, Screen):
                         self.show_feedback(f"Order update rejected: {error}")
                 self._realtime_draft_dirty = False
         if self.session.is_realtime and self.realtime_client:
+            # Local import: desktop-only real-time networking stays off web code paths.
             from data.multiplayer.realtime.session import apply_realtime_turn_snapshot
             events = self.realtime_client.poll()
             # A socket close can be queued next to the host's explicit

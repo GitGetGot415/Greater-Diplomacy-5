@@ -74,6 +74,7 @@ def handle_declare_war(context):
     open_wargoal_selection_menu(context, target)
 
 def open_claims_menu(context):
+    # Local import: rules code loads UI screens only when a player opens one.
     from screens.game.claims_screen import open_claims_menu
     open_claims_menu(context)
 
@@ -119,6 +120,7 @@ def handle_ceasefire(context):
     open_peace_menu(context, target)
 
 def open_puppets_menu(context):
+    # Local import: avoids a circular import with screens.game.puppets_screen.
     from screens.game.puppets_screen import open_puppets_menu
     open_puppets_menu(context)
 
@@ -385,6 +387,7 @@ def handle_send_volunteers(context):
     """Choose a bounded set of land divisions for a volunteer offer."""
     if not can_edit_diplomacy(context):
         return None
+    # Local import: rules code loads UI screens only when a player opens one.
     from ui.dialogs.checkbox_list_screen import CheckboxItem
 
     donor = context.session.player_country

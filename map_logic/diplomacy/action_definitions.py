@@ -56,6 +56,7 @@ def _check_subject_control(context, sender, target, action_type, nation_data, se
 
 
 def _check_division_command(context, sender, target, action_type, nation_data, sender_data, target_data):
+    # Local import: avoids a circular import with data.queries.
     from data import queries
     if not queries.controls_integrated_puppet(sender, target, nation_data):
         return False, "You can only command divisions of your Integrated puppets."
@@ -63,6 +64,7 @@ def _check_division_command(context, sender, target, action_type, nation_data, s
 
 
 def _check_faction_control(context, sender, target, action_type, nation_data, sender_data, target_data):
+    # Local import: avoids a circular import with data.queries.
     from data import queries
     if not queries.is_faction_leader(sender, nation_data):
         return False, "Only a faction leader may issue this action."
@@ -72,6 +74,7 @@ def _check_faction_control(context, sender, target, action_type, nation_data, se
 
 
 def _check_war_declaration(context, sender, target, action_type, nation_data, sender_data, target_data):
+    # Local import: avoids a circular import with data.queries.
     from data import queries
     if sender == target:
         return (False, 'a country cannot declare war on itself')
@@ -93,18 +96,22 @@ def _check_war_declaration(context, sender, target, action_type, nation_data, se
     return True, ""
 
 def _check_ceasefire(context, sender, target, action_type, nation_data, sender_data, target_data):
+    # Local import: avoids a circular import with map_logic.diplomacy.peace_scope.
     from map_logic.diplomacy import peace_scope
     if not peace_scope.has_settleable_war(sender, target, nation_data):
         return (False, 'there is no war these countries may settle')
     return True, ""
 
 def _factions_disabled(context):
+    # Local import: avoids a circular import with data.queries.
     from data import queries
     return queries.get_scenario_flag("disable_factions", c.DEFAULT_DISABLE_FACTIONS,
                                      world_for(context).scenario_settings)
 
 def _check_faction_invite(context, sender, target, action_type, nation_data, sender_data, target_data):
+    # Local import: avoids a circular import with data.queries.
     from data import queries
+    # Local import: avoids a circular import with map_logic.diplomacy.restrictions.
     from map_logic.diplomacy import restrictions
     if _factions_disabled(context):
         return (False, 'factions are disabled')
@@ -119,7 +126,9 @@ def _check_faction_invite(context, sender, target, action_type, nation_data, sen
     return not reason, reason
 
 def _check_join_faction_req(context, sender, target, action_type, nation_data, sender_data, target_data):
+    # Local import: avoids a circular import with data.queries.
     from data import queries
+    # Local import: avoids a circular import with map_logic.diplomacy.restrictions.
     from map_logic.diplomacy import restrictions
     if _factions_disabled(context):
         return (False, 'factions are disabled')
@@ -136,6 +145,7 @@ def _check_join_faction_req(context, sender, target, action_type, nation_data, s
     return not reason, reason
 
 def _check_create_faction(context, sender, target, action_type, nation_data, sender_data, target_data):
+    # Local import: avoids a circular import with data.queries.
     from data import queries
     if _factions_disabled(context):
         return (False, 'factions are disabled')
@@ -146,6 +156,7 @@ def _check_create_faction(context, sender, target, action_type, nation_data, sen
     return True, ""
 
 def _check_guarantee(context, sender, target, action_type, nation_data, sender_data, target_data):
+    # Local import: avoids a circular import with map_logic.diplomacy.guarantees.
     from map_logic.diplomacy import guarantees
     legal, reason = guarantees.is_eligible(sender, target, nation_data)
     if not legal:
@@ -153,6 +164,7 @@ def _check_guarantee(context, sender, target, action_type, nation_data, sender_d
     return True, ""
 
 def _check_send_military_attache(context, sender, target, action_type, nation_data, sender_data, target_data):
+    # Local import: avoids a circular import with map_logic.diplomacy.military_attaches.
     from map_logic.diplomacy import military_attaches
     legal, reason = military_attaches.is_eligible(sender, target, nation_data)
     if not legal:
@@ -160,6 +172,7 @@ def _check_send_military_attache(context, sender, target, action_type, nation_da
     return True, ""
 
 def _check_req_military_access(context, sender, target, action_type, nation_data, sender_data, target_data):
+    # Local import: avoids a circular import with data.queries.
     from data import queries
     if sender == target:
         return (False, 'a country already has access to itself')
@@ -174,7 +187,9 @@ def _check_req_military_access(context, sender, target, action_type, nation_data
     return True, ""
 
 def _check_join_wars(context, sender, target, action_type, nation_data, sender_data, target_data):
+    # Local import: avoids a circular import with data.queries.
     from data import queries
+    # Local import: avoids a circular import with map_logic.diplomacy.war_calls.
     from map_logic.diplomacy import war_calls
     if not queries.are_in_same_faction(sender, target, nation_data):
         return (False, 'the countries are not in the same faction')
@@ -182,6 +197,7 @@ def _check_join_wars(context, sender, target, action_type, nation_data, sender_d
     return not reason, reason
 
 def _check_leave_faction(context, sender, target, action_type, nation_data, sender_data, target_data):
+    # Local import: avoids a circular import with data.queries.
     from data import queries
     if not queries.get_country_faction(sender, nation_data):
         return False, "the sender is outside a faction"
@@ -376,6 +392,7 @@ def availability(context, sender, target, action, *, phase="draft", scripted=Fal
     `scripted` says a scripted event chose this action, which global rules may exempt.
     A focus reward can allow a member to disband its own faction at delivery.
     """
+    # Local import: avoids a circular import with map_logic.diplomacy.global_rules.
     from map_logic.diplomacy import global_rules, peace_scope
     world = world_for(context)
     nation_data = world.nation_data
@@ -390,6 +407,7 @@ def availability(context, sender, target, action, *, phase="draft", scripted=Fal
     if definition is None:
         return Availability(False, "unknown diplomatic action")
     if allow_member_disband and action == "DISBAND_FACTION" and phase == "send" and sender == target:
+        # Local import: avoids a circular import with data.queries.
         from data import queries
         allowed = bool(queries.get_country_faction(sender, nation_data))
         reason = "" if allowed else "the sender is outside a faction"

@@ -140,6 +140,7 @@ def encode_relay_invite(relay_host: str, relay_port: int, session_id: str,
     not a provider credential and does not replace the optional lobby password
     or the inner certificate pin.
     """
+    # Local import: avoids a circular import with data.multiplayer.realtime.relay.
     from data.multiplayer.realtime.relay import relay_invite
     payload = relay_invite(relay_host, session_id, fingerprint, join_key, relay_port)
     encoded = base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode()).decode()
@@ -156,6 +157,7 @@ def decode_invite(value: str) -> dict[str, Any]:
     except ValueError as exc:
         raise RealtimeError("Invalid real-time invite code.") from exc
     if isinstance(data, dict) and data.get("transport") == "relay":
+        # Local import: avoids a circular import with data.multiplayer.realtime.relay.
         from data.multiplayer.realtime.relay import validate_relay_invite
         return validate_relay_invite(data)
     if (not isinstance(data, dict) or data.get("v") != PROTOCOL_VERSION
@@ -1308,6 +1310,7 @@ class RealtimeClient:
         if IS_WEB:
             raise RealtimeError("Real-time multiplayer is available on desktop builds only.")
         if self.invite.get("transport") == "relay":
+            # Local import: avoids a circular import with data.multiplayer.realtime.relay.
             from data.multiplayer.realtime.relay import connect_relay_client
             raw = connect_relay_client(self.invite, self.timeout)
         else:

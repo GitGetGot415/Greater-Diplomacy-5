@@ -796,5 +796,6 @@ def province_for_order(context, province_id):
 
 def canonical_unit_order(context, country_id, province, unit, order):
     """Preserve the public order-validation interface."""
+    # Local import: avoids a circular import with map_logic.actions.unit_actions.
     from map_logic.actions.unit_actions import canonical_order
     return canonical_order(context, country_id, province, unit, order)

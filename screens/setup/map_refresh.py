@@ -12,6 +12,7 @@ from data.queries.content import apply_historical_leader_timeline
 from data.queries.saves import build_map_data_save, build_save_dict
 from data import queries
 from ui import dialogs
+from screens.game.map import Map
 
 
 def refresh_map_directories(screen, dirs_to_check, success_message="Data refreshed successfully!", options=None, *, context=None):
@@ -46,7 +47,6 @@ def refresh_map_directories(screen, dirs_to_check, success_message="Data refresh
     screen.refresh_status = "Initializing..."
 
     def _refresh_thread():
-        from screens.game.map import Map
         maps_processed = 0
 
         for scenario_dir, name, scenario_path, map_json_path in valid_scenarios:

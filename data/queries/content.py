@@ -279,6 +279,7 @@ def save_cached_json(cache_key, new_data):
 
 def save_global_settings(controller):
     """Write the controller's settings through the current named schema."""
+    # Local import: avoids a circular import with data.io.keybind_io.
     from data.io import keybind_io
 
     keybind_io.save_settings_values(controller.keybinds, settings_schema.from_controller(controller))
@@ -296,6 +297,7 @@ def get_ai_threads():
     if saved:
         return saved
 
+    # Local import: avoids a circular import with map_logic.ai.ai_settings.
     from map_logic.ai import ai_settings
     return (c.DEFAULT_AI_THREADS_LOCAL if ai_settings.get_ai_mode() in ("OLLAMA", "CUSTOM")
             else c.DEFAULT_AI_THREADS)
