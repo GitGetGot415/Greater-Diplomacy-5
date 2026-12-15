@@ -66,7 +66,7 @@ def main():
         platform_name="linux",
         label="Linux",
         pyinstaller_args=manifest.linux_arguments(),
-        archive_base=f"GD5 LINUX {c.GAME_VERSION}",
+        archive_base=f"{manifest.LINUX_ARCHIVE_PREFIX} {c.GAME_VERSION}",
         archive_format="gztar",
         archive_ext="tar.gz",
         executable_mode=0o755,

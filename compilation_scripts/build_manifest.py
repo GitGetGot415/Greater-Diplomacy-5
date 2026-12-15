@@ -9,6 +9,7 @@ from data.io.starting_defaults import PREFERENCE_FILES, STARTING_DEFAULTS_PATH, 
 WINDOWS_DIST_DIR = "dist/windows"
 WINDOWS7_DIST_DIR = "dist/windows7"
 LINUX_DIST_DIR = "dist/linux"
+LINUX_ARCHIVE_PREFIX = "GD5 LINUX"
 MACOS_DIST_DIR = "dist/macos"
 MACOS_BUILD_DIR = "build/macos"
 WEB_DIST_DIR = "dist/web"
