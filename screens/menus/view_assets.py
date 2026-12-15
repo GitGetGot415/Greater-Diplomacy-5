@@ -34,17 +34,6 @@ IMAGE_EXTENSIONS = (".png",)
 TEXT_EXTENSIONS = (".txt",)
 VIEWABLE_EXTENSIONS = IMAGE_EXTENSIONS + TEXT_EXTENSIONS
 
-def _truncate_text(text, font, max_width):
-    """Kept as a local name; the implementation moved to ui/widgets/text_utils.py, whose
-    fit_text is this same binary search shared with the file browser."""
-    return text_utils.fit_text(text, font, max_width)
-
-
-def _wrap_text(text, font, max_width):
-    """Kept as a local name; ui/text_utils.wrap_text is this implementation,
-    promoted to be the one every screen shares."""
-    return text_utils.wrap_text(text, font, max_width)
-
 
 # Folders that hold non-image, non-text assets and shouldn't show up as browsable albums.
 EXCLUDED_ASSET_FOLDERS = {"sounds", "fonts"}
@@ -147,7 +136,7 @@ class View_Assets(ScrollPanes, Screen):
         font = fonts.get(PREVIEW_TEXT_FONT)
         max_width = max(1, PREVIEW_W - PREVIEW_MARGIN * 2)
 
-        self.preview_lines = _wrap_text(raw_text, font, max_width)
+        self.preview_lines = text_utils.wrap_text(raw_text, font, max_width)
         self.preview_line_h = font.get_height() + 4
 
         avail_h = max(1, c.SCREEN_HEIGHT - HEADER_H - PREVIEW_MARGIN * 2)
@@ -265,7 +254,7 @@ class View_Assets(ScrollPanes, Screen):
             is_active = name == self.current_file
             color = "orange" if is_active else "grey"
             cb = lambda n=name: self.select_file(n)
-            label = _truncate_text(name, file_font, file_btn_w - 20)
+            label = text_utils.fit_text(name, file_font, file_btn_w - 20)
 
             btn = Button(FOLDER_PANE_W + 15, y, "asset_file", color, label, cb, font_preset=FILE_FONT_PRESET,
                          sound_kind="select_sub_category")

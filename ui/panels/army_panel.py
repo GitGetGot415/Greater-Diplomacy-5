@@ -53,27 +53,21 @@ CUSTOM_BRUSHES = (
 )
 
 
-def _blend_color(first, second, second_weight):
-    """Return a rounded blend of two RGB colors."""
-    return tuple(round(start * (1 - second_weight) + end * second_weight)
-                 for start, end in zip(first, second))
-
-
 def _muted_army_color(color):
     """Keep an army RGB's hue while making it suitable for a dark tray card."""
     red, green, blue = queries.normalize_army_symbol_color(color)
     neutral = round((red + green + blue) / 3)
-    muted = _blend_color((red, green, blue), (neutral, neutral, neutral),
-                          1 - TRAY_CARD_SATURATION)
-    return _blend_color(muted, (0, 0, 0), TRAY_CARD_DARKEN)
+    muted = queries.lerp_color((red, green, blue), (neutral, neutral, neutral),
+                                1 - TRAY_CARD_SATURATION)
+    return queries.lerp_color(muted, (0, 0, 0), TRAY_CARD_DARKEN)
 
 
 def _tray_card_colors(color, selected):
     """Return muted fill and readable border colors for an army tray card."""
     muted = _muted_army_color(color)
-    fill = (_blend_color(muted, (255, 255, 255), TRAY_SELECTED_LIGHTEN)
+    fill = (queries.lerp_color(muted, (255, 255, 255), TRAY_SELECTED_LIGHTEN)
             if selected else muted)
-    return fill, _blend_color(muted, (255, 255, 255), TRAY_BORDER_LIGHTEN)
+    return fill, queries.lerp_color(muted, (255, 255, 255), TRAY_BORDER_LIGHTEN)
 
 
 def _editor_rect():
