@@ -1216,6 +1216,44 @@ class UnassignedArmyPanelTests(unittest.TestCase):
         army_panel.prepare(self.map)
         self.assertEqual(army_panel._armies(self.map), [])
 
+    def test_commanded_puppet_division_can_be_selected_and_added_from_unassigned(self):
+        from screens.game.map import Map
+
+        nations = self.map.world.nation_data
+        map_data = self.map.world.map_data
+        nations["A"]["puppets"] = ["P"]
+        nations["P"] = {"master": "A", "puppet_type": c.PUPPET_TYPE_INTEGRATED}
+        division = {"owner": "P", "unit_id": "attached", "type": "Fixture"}
+        map_data["home"]["units"].append(division)
+        self.assertIsNotNone(queries.create_army("P", ["attached"], nations, map_data))
+        army = queries.create_army("A", self.ids, nations, map_data)
+        division["puppet_commander"] = "A"
+        queries.normalize_armies(nations, map_data)
+        army_panel.prepare(self.map)
+
+        with patch.object(c, "SHOW_UNCLAIMED", False):
+            self.assertEqual([item["id"] for item in army_panel._armies(self.map)], [army["id"]])
+        card, _army = army_panel._armies(self.map)
+        self.assertEqual(card["unit_ids"], ["attached"])
+        self.assertEqual(queries.get_armies("P", nations, map_data), [])
+        self.map.select_map_units = Mock()
+        self.map.refresh_ui = Mock()
+        self.map.focus_camera_on_army = Mock()
+        self.assertTrue(Map.select_army(self.map, card["id"], open_orders=False))
+        self.map.select_map_units.assert_called_once_with([division])
+        self.map.army_panel_visible_in_orders = True
+        self.map.selected_unit_records = lambda: [(division, map_data["home"])]
+        self.map.selected_map_unit_ids = lambda: Map.selected_map_unit_ids(self.map)
+        self.map.invalidate_map_presentation_cache = lambda: army_panel.prepare(self.map)
+        self.assertTrue(Map.assign_selection_to_army(self.map, army["id"]))
+        self.assertEqual(queries.army_for_unit(division, nations)["id"], army["id"])
+        self.assertEqual(army_panel._armies(self.map), queries.get_armies("A", nations, map_data))
+
+        division.pop("puppet_commander")
+        queries.normalize_armies(nations, map_data)
+        self.assertEqual(queries.get_armies("A", nations, map_data)[0]["unit_ids"], self.ids)
+        self.assertEqual(queries.get_unassigned_army("P", nations, map_data)["unit_ids"], ["attached"])
+
     def test_virtual_card_has_no_editor_target_reorder_or_delete_controls(self):
         tray, _armies = army_panel._layout(self.map)
         card = map_top_right_layout.card_rect(tray, 0, self.map.scroll_state("army_panel").value)

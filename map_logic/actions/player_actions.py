@@ -106,14 +106,12 @@ class PlayerActions:
         country_data["armies"] = copy.deepcopy(command["armies"])
 
     def _validate_army_roster(self, country_id: str, command: dict[str, Any], *, context=None) -> dict[str, Any]:
-        """Validate organization metadata without trusting client unit ownership."""
+        """Validate organization metadata against server-side command authority."""
         supplied = command.get("armies", [])
         if not isinstance(supplied, list) or len(supplied) > 200:
             raise PlayerActionError("Invalid army roster.")
         world = self.world if context is None else world_for(context)
-        owned = {unit.get("unit_id") for province in world.map_data.values()
-                 for unit in queries.units_with_air_cargo(province.get("units", []))
-                 if unit.get("owner") == country_id}
+        commandable = queries.army_unit_ids_by_commander(world.map_data, world.nation_data).get(country_id, set())
         armies, army_ids, assigned = [], set(), set()
         for raw in supplied:
             if not isinstance(raw, dict):
@@ -147,14 +145,14 @@ class PlayerActions:
                     or army_id == c.UNASSIGNED_ARMY_ID
                     or army_id in army_ids or not isinstance(name, str)
                     or not name.strip() or len(name.strip()) > 80
-                    or not isinstance(unit_ids, list) or len(unit_ids) > len(owned)
+                    or not isinstance(unit_ids, list) or len(unit_ids) > len(commandable)
                     or not valid_symbol or not valid_color or not valid_rotation or not valid_flipped
                     or not valid_custom_symbol or not valid_defense_area
                     or (symbol and custom_symbol)):
                 raise PlayerActionError("Invalid army roster.")
-            if any(not isinstance(unit_id, str) or unit_id not in owned
+            if any(not isinstance(unit_id, str) or unit_id not in commandable
                    or unit_id in assigned for unit_id in unit_ids):
-                raise PlayerActionError("Army members must be distinct owned units.")
+                raise PlayerActionError("Army members must be distinct units under your command.")
             army_ids.add(army_id)
             assigned.update(unit_ids)
             if unit_ids:
@@ -1008,6 +1006,8 @@ class PlayerActions:
         for command in commands:
             if command["type"] == "unit_order":
                 command = self._validate_unit_order(country_id, command, context=view)
+            elif command["type"] == "army_roster":
+                command = {"type": "army_roster", **self._validate_army_roster(country_id, command, context=view)}
             elif command["type"] == "province_queue":
                 command = self._validate_queue(country_id, command)
             refreshed.append(command)

@@ -1298,8 +1298,7 @@ class Map(StateAccess, Screen):
     def selected_map_unit_ids(self):
         """Persistent IDs for the currently commandable selection."""
         return [unit["unit_id"] for unit, _province in self.selected_unit_records()
-                if unit.get("owner") == self.session.player_country
-                and isinstance(unit.get("unit_id"), str) and not queries.unit_is_air_drop_recovering(unit)]
+                if isinstance(unit.get("unit_id"), str) and not queries.unit_is_air_drop_recovering(unit)]
 
     def create_army_from_selection(self):
         if not self.can_select_map_units():
@@ -1349,7 +1348,7 @@ class Map(StateAccess, Screen):
             unit.get("unit_id"): (unit, province)
             for province in self.world.map_data.values()
             for unit in province.get("units", [])
-            if unit.get("owner") == self.session.player_country
+            if unit_actions.unit_permission(self, self.session.player_country, unit)
         }
         records = [records_by_id[unit_id] for unit_id in army.get("unit_ids", [])
                    if unit_id in records_by_id]

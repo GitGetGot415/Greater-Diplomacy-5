@@ -77,22 +77,22 @@ def repair_spawned_territories(nation_data, map_data):
                                                if province.get("owner") == name]
 
 
-def _army_unit_ids_by_owner(map_data, *, controllable_only=False, nation_data=None):
-    """Return the live persistent unit IDs indexed by their owning country."""
-    owners = {}
+def army_unit_ids_by_commander(map_data, nation_data, *, controllable_only=False, include_held=False):
+    """Return the live persistent army member IDs by command country."""
+    commanders = {}
     for province in (map_data or {}).values():
         for unit in units_with_air_cargo(province.get("units", [])) if isinstance(province, dict) else ():
             if controllable_only and unit_is_air_drop_recovering(unit):
                 continue
-            owner, unit_id = unit.get("owner"), unit.get("unit_id")
-            if isinstance(owner, str) and isinstance(unit_id, str) and unit_id:
-                owners.setdefault(owner, set()).add(unit_id)
-    if nation_data is not None and not controllable_only:
+            commander, unit_id = queries.unit_command_country(unit, nation_data), unit.get("unit_id")
+            if isinstance(commander, str) and isinstance(unit_id, str) and unit_id:
+                commanders.setdefault(commander, set()).add(unit_id)
+    if include_held:
         for unit in held_volunteer_units(nation_data):
             owner, unit_id = unit.get("owner"), unit.get("unit_id")
             if isinstance(owner, str) and isinstance(unit_id, str) and unit_id:
-                owners.setdefault(owner, set()).add(unit_id)
-    return owners
+                commanders.setdefault(owner, set()).add(unit_id)
+    return commanders
 
 
 def army_symbol_choices():
@@ -183,7 +183,7 @@ def normalize_army_defense_area(province_ids, map_data):
 
 
 def normalize_armies(nation_data, map_data):
-    """Repair persistent army rosters against the current owned-unit state.
+    """Repair persistent army rosters against current command authority.
 
     An army is deliberately only an organizational collection.  It may not
     retain dead, transferred, duplicate, or foreign units, and an empty army
@@ -191,7 +191,7 @@ def normalize_armies(nation_data, map_data):
     load, turn resolution, and multiplayer imports.
     """
     ensure_unit_ids(map_data, nation_data)
-    live_by_owner = _army_unit_ids_by_owner(map_data, nation_data=nation_data)
+    live_by_commander = army_unit_ids_by_commander(map_data, nation_data, include_held=True)
     for country_id, country in (nation_data or {}).items():
         if (country_id in ("GLOBAL_EVENTS", "FACTION_WAR_MAPS")
                 or country_id in c.UNPLAYABLE_NATIONS or not isinstance(country, dict)):
@@ -201,7 +201,7 @@ def normalize_armies(nation_data, map_data):
             country["armies"] = []
             continue
         valid, assigned, army_ids = [], set(), set()
-        live = live_by_owner.get(country_id, set())
+        live = live_by_commander.get(country_id, set())
         for raw in raw_armies:
             if not isinstance(raw, dict):
                 continue
@@ -249,7 +249,7 @@ def get_armies(country_id, nation_data, map_data):
 
 
 def get_unassigned_army(country_id, nation_data, map_data):
-    """Build the fixed list entry from current owned units outside saved armies.
+    """Build the fixed list entry from commanded units outside saved armies.
 
     Call at state or input changes. Cache the result for frame rendering.
     This entry never changes map stack identity, saved rosters, or unit orders.
@@ -260,7 +260,7 @@ def get_unassigned_army(country_id, nation_data, map_data):
                 for unit_id in army.get("unit_ids", [])}
     unit_ids = [unit["unit_id"] for province in (map_data or {}).values()
                 for unit in province.get("units", [])
-                if unit.get("owner") == country_id and unit.get("unit_id") not in assigned]
+                if queries.unit_command_country(unit, nation_data) == country_id and unit.get("unit_id") not in assigned]
     return {"id": c.UNASSIGNED_ARMY_ID, "name": "Unassigned", "unit_ids": unit_ids,
             "symbol": "", "custom_symbol": None,
             "symbol_color": list(c.UNASSIGNED_ARMY_COLOR),
@@ -277,14 +277,14 @@ def _army_name(armies):
 
 
 def create_army(country_id, unit_ids, nation_data, map_data):
-    """Create an automatically named army from owned unit IDs.
+    """Create an automatically named army from commanded unit IDs.
 
     Selected units are reassigned out of prior armies.  Returns the new record
-    or ``None`` when no live owned unit was supplied.
+    or ``None`` when no commandable unit was supplied.
     """
     normalize_armies(nation_data, map_data)
     armies = get_armies(country_id, nation_data, map_data)
-    live = _army_unit_ids_by_owner(map_data, controllable_only=True).get(country_id, set())
+    live = army_unit_ids_by_commander(map_data, nation_data, controllable_only=True).get(country_id, set())
     members = []
     for unit_id in unit_ids if isinstance(unit_ids, (list, tuple, set)) else ():
         if isinstance(unit_id, str) and unit_id in live and unit_id not in members:
@@ -310,7 +310,7 @@ def create_army(country_id, unit_ids, nation_data, map_data):
 
 
 def assign_units_to_army(country_id, army_id, unit_ids, nation_data, map_data):
-    """Move owned units into an existing army and return whether it changed."""
+    """Move commanded units into an existing army and return whether it changed."""
     if army_id == c.UNASSIGNED_ARMY_ID:
         return False
     normalize_armies(nation_data, map_data)
@@ -318,7 +318,7 @@ def assign_units_to_army(country_id, army_id, unit_ids, nation_data, map_data):
     target = next((army for army in armies if army.get("id") == army_id), None)
     if target is None:
         return False
-    live = _army_unit_ids_by_owner(map_data, controllable_only=True).get(country_id, set())
+    live = army_unit_ids_by_commander(map_data, nation_data, controllable_only=True).get(country_id, set())
     members = []
     for unit_id in unit_ids if isinstance(unit_ids, (list, tuple, set)) else ():
         if isinstance(unit_id, str) and unit_id in live and unit_id not in members:
@@ -335,10 +335,10 @@ def assign_units_to_army(country_id, army_id, unit_ids, nation_data, map_data):
 
 
 def ungroup_units(country_id, unit_ids, nation_data, map_data):
-    """Remove selected owned units from every army without deleting units."""
+    """Remove selected commanded units from their armies."""
     normalize_armies(nation_data, map_data)
     armies = get_armies(country_id, nation_data, map_data)
-    live = _army_unit_ids_by_owner(map_data, controllable_only=True).get(country_id, set())
+    live = army_unit_ids_by_commander(map_data, nation_data, controllable_only=True).get(country_id, set())
     members = {unit_id for unit_id in unit_ids if isinstance(unit_id, str) and unit_id in live}
     changed = False
     for army in armies:
@@ -456,7 +456,7 @@ def validate_air_drop_recovery_armies(country_id, armies, nation_data, map_data)
     """Keep recovering units in their existing army, including unassigned units."""
     recovering = [unit for province in map_data.values()
                   for unit in units_with_air_cargo(province.get("units", []))
-                  if unit.get("owner") == country_id and unit_is_air_drop_recovering(unit)]
+                  if queries.unit_command_country(unit, nation_data) == country_id and unit_is_air_drop_recovering(unit)]
     if not recovering:
         return
 
@@ -491,7 +491,6 @@ def _queue_army_balanced_area_orders(context, country_id, army, destination_ids,
     for province in world_state.map_data.values():
         for unit in province.get("units", []):
             if (queries.unit_command_country(unit, world_state.nation_data) != country_id
-                    or unit.get("owner") != country_id
                     or unit.get("unit_id") not in members):
                 continue
             if unit_is_air_drop_recovering(unit):
@@ -615,39 +614,33 @@ def queue_idle_army_defense_orders(context):
 
 
 def army_for_unit(unit, nation_data):
-    """Return the owning army for a unit, if it has one.
-
-    The map only calls this for already-visible owned units, so it cannot leak
-    army organization through fog-of-war rendering.
-    """
+    """Find the unit in its commander's armies."""
     if not isinstance(unit, dict):
         return None
-    owner, unit_id = unit.get("owner"), unit.get("unit_id")
-    if not isinstance(owner, str) or not isinstance(unit_id, str):
+    commander, unit_id = queries.unit_command_country(unit, nation_data), unit.get("unit_id")
+    if not isinstance(commander, str) or not isinstance(unit_id, str):
         return None
-    for army in get_armies(owner, nation_data, None):
+    for army in get_armies(commander, nation_data, None):
         if unit_id in army.get("unit_ids", []):
             return army
     return None
 
 
 def group_units_by_army(units, nation_data):
-    """Return same-owner units split into their persistent army groups.
+    """Return units of the same commander split into their persistent army groups.
 
     The result preserves the supplied unit order and contains ``(army, units)``
     pairs.  Units outside an army share one ``None`` group, which lets map
     rendering keep an unorganized force compact while giving each organized
-    army its own selectable stack.  Callers must pass units belonging to one
-    country; owner stacks are intentionally kept separate before this helper is
-    used.
+    army its own selectable stack.
     """
     if not units:
         return []
 
-    owner = units[0].get("owner") if isinstance(units[0], dict) else None
+    commander = queries.unit_command_country(units[0], nation_data) if isinstance(units[0], dict) else None
     armies_by_unit_id = {}
-    if isinstance(owner, str):
-        for army in get_armies(owner, nation_data, None):
+    if isinstance(commander, str):
+        for army in get_armies(commander, nation_data, None):
             if not isinstance(army, dict):
                 continue
             for unit_id in army.get("unit_ids", []):

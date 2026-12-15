@@ -170,12 +170,12 @@
                             "type": "steps",
                             "items": [
                                 {"heading": "Select units", "text": "Left-click stacks or drag in Units view. In Orders, right-click a unit row to add or remove it without changing the other selected units. With Mobile controls, tap stacks and hold and release on rows for their right-click action."},
-                                {"heading": "Unassigned", "text": "Select units outside armies with this first, dark grey card. It has no emblem or editing controls. It hides when all units are assigned or Settings > Show Unassigned is OFF. Unassigned units keep their map icons."},
+                                {"heading": "Unassigned", "text": "Select divisions under your command that are outside armies with this first, dark grey card. It has no emblem or editing controls. It hides when all those divisions are assigned or Settings > Show Unassigned is OFF. Unassigned divisions keep their map icons."},
                                 {"heading": "Create an army", "text": "In Orders, click + Create Army in the Army tray. (Located on the right side of the screen)"},
                                 {"heading": "Personalize", "text": "Click a card to select the units in said army. Pressing the E button edits its name and emblem."},
                                 {"heading": "Target areas", "text": "Press T on an army card, select its target tiles, and confirm. The army fills uncovered tiles first, then balances its units. Units that have no orders given will automatically be ordered to fill in the target area next turn."},
                                 {"heading": "Need to Assign more units?", "text": "With units selected, right-click an army card. With Mobile controls, hold and release on the army card."},
-                                {"heading": "Puppet divisions", "text": "Open Puppets, select an Integrated puppet, and click Divisions. Select divisions on the map and click Take Command. You can give them movement and battle orders next turn. To hand them back, select Under Your Command and click Return Command after selecting the divisions."}
+                                {"heading": "Puppet divisions", "text": "Open Puppets, select an Integrated puppet, and click Divisions. Select divisions on the map and click Take Command. Next turn you can give them movement and battle orders and add them to your armies. To hand them back, select Under Your Command and click Return Command after selecting the divisions."}
                             ]
                         }
                     ]

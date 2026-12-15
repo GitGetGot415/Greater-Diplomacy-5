@@ -124,7 +124,7 @@ SETTINGS_INFO_ROWS = (
     ("show_turn_counter", "Show Turn Counter",
      "Shows the current turn number next to the date on the map."),
     ("show_unclaimed", "Show Unassigned",
-     "Shows the Unassigned army card for your units outside army groups. "
+     "Shows the Unassigned army card for divisions under your command that are outside army groups. "
      "Enabled by default. The card stays hidden when all units are assigned."),
     ("show_strategic_intro_popup", "Show Strategic Tutorial",
      "Shows the Help window when a fresh strategic game begins. Its categories cover the "

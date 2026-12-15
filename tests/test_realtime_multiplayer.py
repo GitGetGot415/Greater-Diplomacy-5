@@ -1329,18 +1329,27 @@ class RealtimeStrategicCommandCoverageTests(unittest.TestCase):
         world.nation_data["P"]["master"] = "A"
         unit = {"owner": "P", "unit_id": "delegated", "type": "Fixture", "puppet_commander": "A", "health": 10}
         world.id_to_province[1]["units"].append(unit)
-        command = next(choice for choice in collect_map_commands(map_ref, "A") if choice.get("unit_id") == "delegated")
+        world.nation_data["A"]["armies"] = [{"id": "army", "name": "Army", "unit_ids": ["delegated"]}]
+        choices = collect_map_commands(map_ref, "A")
+        command = next(choice for choice in choices if choice.get("unit_id") == "delegated")
+        roster = next(choice for choice in choices if choice["type"] == "army_roster")
         command["order"] = {"type": "MOVE", "path": []}
         driver = MapRealtimeDriver(map_ref)
         with self.assertRaises(ValueError):
             driver.validate_draft("P", [command])
+        with self.assertRaises(ValueError):
+            driver.validate_draft("P", [roster])
         self.assertNotIn("order", unit)
-        driver.apply_drafts({"A": [command]})
+        driver.apply_drafts({"A": [command, roster]})
         self.assertEqual(unit["order"], command["order"])
         self.assertEqual(unit["owner"], "P")
+        self.assertEqual(world.nation_data["A"]["armies"][0]["unit_ids"], ["delegated"])
+        valid = driver.validate_draft("A", [roster])
         world.nation_data["P"]["puppet_type"] = c.PUPPET_TYPE_AUTONOMOUS
         with self.assertRaises(ValueError):
             driver.validate_draft("A", [command])
+        with self.assertRaises(ValueError):
+            driver.apply_validated_drafts({"A": valid})
 
     def test_visible_enemy_hold_preferences_survive_projection_without_private_orders(self):
         from data import queries

@@ -38,6 +38,7 @@ class MapSaveFormatTests(unittest.TestCase):
         snapshot_history(context)
         world.time_manager.total_turns += 1
         info["puppet_commander"] = "Avaria"
+        army = queries.create_army("Avaria", [info["unit_id"]], nation_data, world.map_data)
         snapshot_history(context)
 
         with tempfile.TemporaryDirectory() as directory, mock.patch.object(queries, "get_settings", return_value={}):
@@ -53,6 +54,11 @@ class MapSaveFormatTests(unittest.TestCase):
                     unit = loaded.world.id_to_province[8]["units"][0]
                     self.assertEqual(unit["owner"], "Borland")
                     self.assertEqual(queries.unit_command_country(unit, loaded.world.nation_data), commander)
+                    roster = queries.army_for_unit(unit, loaded.world.nation_data)
+                    if commander == "Avaria":
+                        self.assertEqual(roster["id"], army["id"])
+                    else:
+                        self.assertIsNone(roster)
 
     def test_faction_rejoin_block_survives_disk_save_and_selected_history(self):
         context = sample_map_screen()

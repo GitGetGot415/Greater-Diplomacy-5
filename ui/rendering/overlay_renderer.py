@@ -964,7 +964,7 @@ def draw_overlay_content(map_screen, surface, draw_combat=True):
     organized_unit_object_ids = {
         id(unit)
         for unit, _province in unit_index.records
-        if (unit.get("owner") == map_screen.session.player_country
+        if (queries.unit_command_country(unit, map_screen.world.nation_data) == map_screen.session.player_country
             and unit.get("unit_id") in organized_unit_ids)
     }
     area_groups = compact_area_unit_groups(
@@ -1542,11 +1542,13 @@ def draw_army_unit_bands(surface, owner_units, owner, player_country, nation_dat
     Neither form reveals organization information for another country.
     Returns the left edge reserved for any further stack-side indicators.
     """
-    if owner != player_country:
+    commanded_units = [unit for unit in owner_units if unit.get("owner") == owner
+                       and queries.unit_command_country(unit, nation_data) == player_country]
+    if not commanded_units:
         return box_rect.left
     colors = ([tuple(queries.normalize_army_symbol_color(army.get("symbol_color")))]
               if army is not None else
-              [queries.army_color_for_unit(unit, nation_data) for unit in owner_units])
+              [queries.army_color_for_unit(unit, nation_data) for unit in commanded_units])
     colors = [color for color in colors if color is not None]
     if not colors:
         return box_rect.left
@@ -1706,7 +1708,7 @@ def compact_army_groups(map_screen, combat_unit_ids):
     live_by_id = {
         unit.get("unit_id"): (unit, province)
         for unit, province in unit_index.records
-        if unit.get("owner") == player_country
+        if queries.unit_command_country(unit, map_screen.world.nation_data) == player_country
         and isinstance(unit.get("unit_id"), str)
     }
     scaled_w, scaled_h, _display_scale = unit_box_size(map_screen)
@@ -2164,23 +2166,21 @@ def draw_unit_icon(map_screen, surface, sx, sy, province, is_partial=False,
         surface.blit(final_surf, final_surf.get_rect(center=(sx, int(sy))))
         return
 
-    # Keep each donor's volunteers in their own stack. They remain visibly the
-    # donor's divisions even though combat and capture use their host side.
-    units_by_owner = {}
-    for u in units:
-        owner = u.get("owner", "Unclaimed")
-        units_by_owner.setdefault(owner, []).append(u)
+    # Keep each owner's colors and split the divisions the player commands by army.
+    nation_data = map_screen.world.nation_data
+    player = map_screen.session.player_country
+    units_by_owner_and_command = {}
+    for unit in units:
+        owner = unit.get("owner", "Unclaimed")
+        local_command = queries.unit_command_country(unit, nation_data) == player
+        units_by_owner_and_command.setdefault((owner, local_command), []).append(unit)
 
-    # Local players can see their own organization, so split their force by
-    # army.  Other countries stay as one owner stack: their army records are
-    # private information even when their units happen to be visible.
     unit_stacks = []
-    for owner, owner_units in units_by_owner.items():
-        if owner == map_screen.session.player_country:
+    for (owner, local_command), owner_units in units_by_owner_and_command.items():
+        if local_command:
             unit_stacks.extend((owner, army, army_units)
                                for army, army_units in
-                               queries.group_units_by_army(owner_units,
-                                                            map_screen.world.nation_data))
+                               queries.group_units_by_army(owner_units, nation_data))
         else:
             unit_stacks.append((owner, None, owner_units))
 

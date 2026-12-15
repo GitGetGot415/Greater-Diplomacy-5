@@ -1020,6 +1020,25 @@ class TournamentMoveTests(unittest.TestCase):
             self.assertTrue(diplomacy_processor._send_diplomatic_request(authority, "Leader", "Subject", draft, {}))
         self.assertEqual(queries.unit_command_country(unit, authority.world.nation_data), "Leader")
 
+    def test_commanded_puppet_army_roster_round_trips_in_a_tournament_move(self):
+        client, authority = Host(), Host()
+        for host in (client, authority):
+            host.session.player_country = "Leader"
+            host.session.active_players = ["Leader"]
+            host.session.mode = TOURNAMENT
+            province = {"id": 1, "json_key": "subject", "owner": "Subject", "units": [
+                {"owner": "Subject", "unit_id": "chosen", "type": "Fixture", "health": 10, "puppet_commander": "Leader"}]}
+            host.world.map_data["subject"] = province
+            host.world.id_to_province[1] = province
+        army = queries.create_army("Leader", ["chosen"], client.world.nation_data, client.world.map_data)
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "out.gd5move")
+            tournament_files.export_move_file(client, path, self.keys["Leader"])
+            summary = self.import_moves(authority, [path])
+        self.assertEqual(summary["loaded"], 1, summary["rejections"])
+        self.assertEqual(authority.world.nation_data["Leader"]["armies"], [army])
+        self.assertEqual(authority.world.id_to_province[1]["units"][0]["owner"], "Subject")
+
     def test_empty_intent_move_preserves_host_units(self):
         host = Host()
         host.world.map_data = {
