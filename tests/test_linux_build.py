@@ -5,12 +5,9 @@ where the output goes, and the separator PyInstaller wants in --add-binary.
 """
 
 import os
-from pathlib import Path
-import tempfile
 import unittest
 
 from compilation_scripts import build_manifest as manifest, build_support as support
-from compilation_scripts.build_linux_wsl import publish_archive
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -46,29 +43,6 @@ class LinuxBuildTests(unittest.TestCase):
         """soloud.py selects this file on Linux, so the build has to carry the file."""
         self.assertIn("lin64-libsoloud.so", manifest.NATIVE_BINARIES)
         self.assertIn("lin64-libsoloud.so:.", manifest.linux_arguments())
-
-    def test_wsl_removes_older_linux_archives_after_publishing(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            output = root / "packages/linux"
-            output.mkdir(parents=True)
-            previous = output / f"{manifest.LINUX_ARCHIVE_PREFIX} old.tar.gz"
-            previous.write_bytes(b"previous release")
-            unrelated = output / "backup.tar.gz"
-            unrelated.write_bytes(b"keep")
-            source = root / f"{manifest.LINUX_ARCHIVE_PREFIX} new.tar.gz"
-
-            with self.assertRaises(FileNotFoundError):
-                publish_archive(source, output)
-            self.assertEqual(set(output.iterdir()), {previous, unrelated})
-            self.assertEqual(previous.read_bytes(), b"previous release")
-
-            source.write_bytes(b"new release")
-            publish_archive(source, output)
-            published = output / source.name
-            self.assertEqual(set(output.iterdir()), {published, unrelated})
-            self.assertEqual(published.read_bytes(), b"new release")
-            self.assertEqual(unrelated.read_bytes(), b"keep")
 
 
 if __name__ == "__main__":

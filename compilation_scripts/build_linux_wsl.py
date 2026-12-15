@@ -64,9 +64,6 @@ def publish_archive(archive, output_dir):
         temporary.replace(destination)
     finally:
         temporary.unlink(missing_ok=True)
-    for stale in output_dir.glob(f"{manifest.LINUX_ARCHIVE_PREFIX} *.tar.gz"):
-        if stale != destination and stale.is_file():
-            stale.unlink(missing_ok=True)
     print(f"Linux archive ready: {destination}", flush=True)
 
 
