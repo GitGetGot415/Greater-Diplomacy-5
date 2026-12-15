@@ -26,7 +26,7 @@ GOLDEN_JSON_KEYS = {
     "gemini_api_key", "chatgpt_api_key", "claude_api_key", "ollama_base_url",
     "gemini_model", "chatgpt_model", "claude_model", "ollama_model",
     "ai_immersion_level", "music_pitch", "sfx_pitch", "target_fps",
-    "ai_threads", "show_fps", "show_strategic_intro_popup", "saves_dir",
+    "ai_threads", "show_fps", "show_turn_counter", "show_strategic_intro_popup", "saves_dir",
     "custom_scenarios_dir", "ocean_light_color", "ocean_dark_color",
     "tournament_saves_dir", "checkerboard_water",
     "deepseek_api_key", "kimi_api_key", "deepseek_model", "kimi_model",
@@ -401,6 +401,18 @@ class SettingsCategoryTests(unittest.TestCase):
         self.assertEqual(self.screen.sub_state, "GENERAL")
         self.click("Keybinds")
         self.assertEqual(self.screen.next_state, "KEYBINDS")
+
+    def test_turn_counter_starts_off_and_can_be_saved_and_reset(self):
+        self.assertFalse(settings_schema.from_json_dict({})["show_turn_counter"])
+        for enabled in (True, False, True):
+            button = next(element for element in self.screen.elements if element.callback == self.screen.toggle_turn_counter)
+            self.click(button.text)
+            saved = self.save.call_args.args[1]
+            self.assertEqual(settings_schema.from_json_dict(saved)["show_turn_counter"], enabled)
+            self.assertEqual(c.SHOW_TURN_COUNTER, enabled)
+        self.screen.reset_category_defaults()
+        self.assertFalse(self.save.call_args.args[1]["show_turn_counter"])
+        self.assertFalse(c.SHOW_TURN_COUNTER)
 
     def test_settings_refresh_reads_both_tutorial_opt_outs(self):
         from types import SimpleNamespace

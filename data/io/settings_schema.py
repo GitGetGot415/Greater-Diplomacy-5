@@ -84,6 +84,7 @@ SETTINGS_FIELDS = (
     _field("target_fps", "target_fps"),
     _field("ai_threads", "ai_threads"),
     _field("show_fps", "show_fps"),
+    _field("show_turn_counter", "show_turn_counter"),
     _field("show_strategic_intro_popup", "show_strategic_intro_popup"),
     _field("saves_dir", "saves_dir"),
     _field("custom_scenarios_dir", "custom_scenarios_dir"),

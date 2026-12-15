@@ -181,6 +181,7 @@ ARMY_GROUP_ANIMATIONS = DEFAULT_ARMY_GROUP_ANIMATIONS
 # Show the fixed army card for owned units outside saved army groups.
 DEFAULT_SHOW_UNCLAIMED = get_starting_value("settings_config.json", "show_unclaimed")
 SHOW_UNCLAIMED = DEFAULT_SHOW_UNCLAIMED
+SHOW_TURN_COUNTER = get_starting_value("settings_config.json", "show_turn_counter")
 
 # Which unit art set ui.rendering.symbol_loader draws unit icons from.
 # "classic" is the flat assets/classic unit art set the game has always shipped with;
@@ -1394,6 +1395,7 @@ RUNTIME_SETTINGS = {
     "battle_display_mode": "BATTLE_DISPLAY_MODE",
     "army_group_animations": "ARMY_GROUP_ANIMATIONS",
     "show_unclaimed": "SHOW_UNCLAIMED",
+    "show_turn_counter": "SHOW_TURN_COUNTER",
     "mouse_button_actions": "MOUSE_BUTTON_ACTIONS",
 }
 

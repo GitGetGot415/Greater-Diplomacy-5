@@ -64,6 +64,7 @@
         "target_fps": 60,
         "ai_threads": 4,
         "show_fps": false,
+        "show_turn_counter": false,
         "show_strategic_intro_popup": true,
         "show_tactical_intro_popup": true,
         "saves_dir": "saves",

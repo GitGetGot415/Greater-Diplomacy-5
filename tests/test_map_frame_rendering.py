@@ -8,7 +8,7 @@ import pygame
 
 import data.constants as c
 from ui import background_styles
-from ui.bars import ui_bars
+from ui.bars import top_bar_text, ui_bars
 from ui.widgets import ui_elements
 from tests.stub_map_screen import map_double
 
@@ -112,6 +112,29 @@ class MapFrameRenderingTests(unittest.TestCase):
             self.assertIs(ui_bars.get_province_menu_background((800, 600)), frame)
             load.assert_called_once_with(ui_bars.PROVINCE_BG_FILE, directory=c.BACKGROUNDS_DIR)
             scale.assert_called_once_with(template, (800, 600))
+
+    def test_date_counter_uses_the_turn_for_the_displayed_map(self):
+        date = "15 January, 1939 AD"
+        time_manager = SimpleNamespace(get_date_string=lambda: date, total_turns=6)
+        game = SimpleNamespace(hide_top_info=False, world=SimpleNamespace(time_manager=time_manager),
+                               realtime_session=None, _realtime_snapshot_turn=None)
+        with patch.object(top_bar_text.fonts, "get") as font:
+            render = font.return_value.render
+            render.return_value = pygame.Surface((40, 20))
+            with patch.object(c, "SHOW_TURN_COUNTER", False):
+                top_bar_text.draw_top_text(game, self.surface, show_country=False)
+                self.assertEqual(render.call_args.args[0], date)
+            with patch.object(c, "SHOW_TURN_COUNTER", True):
+                for expected_turn in (6, 7):
+                    top_bar_text.draw_top_text(game, self.surface, show_country=False)
+                    self.assertIn(f"Turn {expected_turn}", render.call_args.args[0])
+                    time_manager.total_turns += 1
+                game.realtime_session = SimpleNamespace(turn_number=11)
+                game._realtime_snapshot_turn = 10
+                top_bar_text.draw_top_text(game, self.surface, show_country=False)
+                text = render.call_args.args[0]
+                self.assertIn(date, text)
+                self.assertIn("Turn 10", text)
 
     def test_map_bars_use_cached_shading_without_loading_images(self):
         with patch.object(ui_bars, "get_ui_image", side_effect=AssertionError("Unexpected image load")):

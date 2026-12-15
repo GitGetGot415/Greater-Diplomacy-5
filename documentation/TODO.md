@@ -22,7 +22,7 @@
 
 ## Map editor convenience
 
-- option to set recruitment building levels for factories automatically
+- option to set recruitment building levels for factories automatically (added)
 
 ## Curry's Suggestions
 

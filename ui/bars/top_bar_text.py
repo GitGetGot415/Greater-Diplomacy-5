@@ -39,8 +39,14 @@ def draw_top_text(map_screen, surface, show_country=True):
                                        border_color=TOP_BAR_TEXT_BORDER_COLOR, border_width=1)
         surface.blit(surf_text, (x, y))
 
-    # 1. Draw Date (Centered)
-    date_str = map_screen.world.time_manager.get_date_string()
+    time_manager = map_screen.world.time_manager
+    date_str = time_manager.get_date_string()
+    if c.SHOW_TURN_COUNTER:
+        turn = time_manager.total_turns
+        if map_screen.realtime_session is not None:
+            # Use the turn that supplied the displayed date, if a snapshot has been applied.
+            turn = map_screen._realtime_snapshot_turn or map_screen.realtime_session.turn_number
+        date_str = f"{date_str}  |  Turn {turn}"
     date_surf = fonts.get("date_bar").render(date_str, True, (255, 255, 255))
     draw_with_bg(date_surf, DATE_X, c.BOTTOM_BAR_UI_CENTER_Y + DATE_Y_OFFSET)
 

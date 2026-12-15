@@ -119,6 +119,8 @@ SETTINGS_INFO_ROWS = (
      "camera movement, zoom, and tilt. Off by default."),
     ("show_fps", "Show FPS",
      "Displays a live frames-per-second counter on screen."),
+    ("show_turn_counter", "Show Turn Counter",
+     "Shows the current turn number next to the date on the map."),
     ("show_unclaimed", "Show Unassigned",
      "Shows the Unassigned army card for your units outside army groups. "
      "Enabled by default. The card stays hidden when all units are assigned."),
@@ -186,6 +188,9 @@ def render_settings_buttons(settings_screen):
             y = values_y + index * GENERAL_ROW_GAP
             screen.elements.append(Button(screen.content_x, y, GENERAL_OPTION_SIZE, "purple", label, callback, font_preset="small"))
             screen.add_setting_info(key, y, height=GENERAL_OPTION_SIZE[1])
+        turn_counter_y = y + GENERAL_ROW_GAP
+        screen.elements.append(make_toggle_button(screen.content_x, turn_counter_y, GENERAL_OPTION_SIZE, "Show Turn Counter", screen.show_turn_counter, screen.toggle_turn_counter, font_preset="small"))
+        screen.add_setting_info("show_turn_counter", turn_counter_y, height=GENERAL_OPTION_SIZE[1])
         shortcuts_y = y + GENERAL_PLAYER_SLIDER_GAP + GENERAL_SHORTCUT_GAP
         screen.elements.extend([
             Button(screen.content_x, shortcuts_y, SETTINGS_LINK_SIZE, "purple", "Keybinds", screen.open_keybinds, image=ui_bars.get_ui_image("Keybind.png", scale=0.6), font_preset="small"),
@@ -278,7 +283,7 @@ class Settings(Screen):
 
     # Category resets retain credentials, models, URLs, audio, and Unit Art.
     CATEGORY_RESET_FIELDS = {
-        "GENERAL": ("show_strategic_intro_popup", "show_tactical_intro_popup", "show_unclaimed", "battle_display_mode", "army_group_animations", "map_navigation_mode", "control_mode", "mouse_button_actions", "orders_key_changes_screen", "economy_key_changes_screen", "target_fps", "show_fps", "checkerboard_water", "checkerboard_gradient_strength", "checkerboard_scroll_speed", "ocean_light_color", "ocean_dark_color"),
+        "GENERAL": ("show_strategic_intro_popup", "show_tactical_intro_popup", "show_unclaimed", "battle_display_mode", "army_group_animations", "map_navigation_mode", "control_mode", "mouse_button_actions", "orders_key_changes_screen", "economy_key_changes_screen", "target_fps", "show_fps", "show_turn_counter", "checkerboard_water", "checkerboard_gradient_strength", "checkerboard_scroll_speed", "ocean_light_color", "ocean_dark_color"),
         "AI": ("ai_mode", "ai_immersion_level", "ai_threads"),
         "FILES": tuple(DIR_FIELDS),
     }
@@ -326,6 +331,7 @@ class Settings(Screen):
 
         self.ai_threads = self.controller.ai_threads
         self.show_fps = self.controller.show_fps
+        self.show_turn_counter = self.controller.show_turn_counter
         self.checkerboard_water = self.controller.checkerboard_water
         self.map_navigation_mode = self.controller.map_navigation_mode
         self.control_mode = self.controller.control_mode
@@ -514,6 +520,13 @@ class Settings(Screen):
         self.save_settings()
         self.refresh_ui()
 
+    def toggle_turn_counter(self):
+        self.show_turn_counter = not self.show_turn_counter
+        self.controller.show_turn_counter = self.show_turn_counter
+        self.apply_runtime_settings({"show_turn_counter": self.show_turn_counter})
+        self.save_settings()
+        self.refresh_ui()
+
     def toggle_army_group_animations(self):
         """Persist whether strategic army markers animate between presentations."""
         self.army_group_animations = not self.army_group_animations
@@ -582,7 +595,7 @@ class Settings(Screen):
         # Preserve this control's scope: provider credentials, audio and the
         # other preferences outside this list are not part of this reset.
         names = (
-            "target_fps", "ai_threads", "show_fps",
+            "target_fps", "ai_threads", "show_fps", "show_turn_counter",
             "checkerboard_water", "checkerboard_gradient_strength", "checkerboard_scroll_speed",
             "show_strategic_intro_popup", "show_tactical_intro_popup", "show_unclaimed", "map_navigation_mode", "control_mode",
             "battle_display_mode", "army_group_animations", "mouse_button_actions",
