@@ -1011,7 +1011,7 @@ class Map(StateAccess, Screen):
 
         # Ask for confirmation first before doing anything destructive
         dialogs.ask_yes_no(
-            "Confirm Auto-Core",
+            "Auto-Assign Cores",
             "Are you sure you want to auto-assign all cores?\nThis will overwrite existing core data for every province on the map based on current ownership.",
             on_confirm
         )
@@ -1065,7 +1065,7 @@ class Map(StateAccess, Screen):
                                       "Leaving stops the server for every player. End this match?",
                                       close_match, yes_label="End Match", no_label="Cancel")
             return
-        dialogs.ask_yes_no("Quit to Main Menu?", "Unsaved progress will be lost.",
+        dialogs.ask_yes_no("Quit to Main Menu", "Unsaved progress will be lost.",
                            lambda confirmed: self.confirm_exit() if confirmed else self.cancel_exit(),
                            yes_label="Exit", no_label="Stay", destructive=True)
 

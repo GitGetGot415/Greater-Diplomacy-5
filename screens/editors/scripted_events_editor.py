@@ -269,7 +269,7 @@ class _VariablesScreen(_ModalScreen):
         if not name:
             return
         if any(v["name"] == name for v in self.variables):
-            dialogs.show_error("Error", "Variable name must be unique.")
+            dialogs.show_error("Variables Editor", "Variable name must be unique.")
             return
         self.variables.append({"name": name, "type": self.var_type, "value": self.value_field.text})
         self.refresh_ui()
@@ -287,7 +287,7 @@ class _VariablesScreen(_ModalScreen):
         if old["name"] != new_name:
             for i, v in enumerate(self.variables):
                 if v["name"] == new_name and i != idx:
-                    dialogs.show_error("Error", "Variable name must be unique.")
+                    dialogs.show_error("Variables Editor", "Variable name must be unique.")
                     return
 
         usage = self._usage(old["name"])
@@ -341,14 +341,14 @@ class _VariablesScreen(_ModalScreen):
             msg = (f"Changing to string will force all non-equals conditionals to '==' and "
                    f"non-set actions to 'Set'.\nCountries using: {', '.join(self._nations_used(usage))}\n"
                    f"Events affected: {len(usage)}\nProceed?")
-            dialogs.ask_yes_no("Warning", msg, _coerce_to_string)
+            dialogs.ask_yes_no("Variables Editor", msg, _coerce_to_string)
             return
 
         if old["type"] == "string" and new_type in ("int", "double") and usage:
             msg = (f"Changing to int/double will reset non-numerical condition/action values to '0'.\n"
                    f"Countries using: {', '.join(self._nations_used(usage))}\n"
                    f"Events affected: {len(usage)}\nProceed?")
-            dialogs.ask_yes_no("Warning", msg, _coerce_to_numeric)
+            dialogs.ask_yes_no("Variables Editor", msg, _coerce_to_numeric)
             return
 
         _finish_rename_and_save()
@@ -377,7 +377,7 @@ class _VariablesScreen(_ModalScreen):
                         self.map_ref.world.nation_data[nat]["scripted_events"].remove(ev)
                 _finish()
 
-            dialogs.ask_yes_no("Warning", msg, on_confirm)
+            dialogs.ask_yes_no("Variables Editor", msg, on_confirm)
             return
 
         _finish()
@@ -508,13 +508,13 @@ class _GlobalRulesScreen(_ModalScreen):
 
     def add_rule(self):
         if not self.country or not self.target:
-            dialogs.show_error("Error", "Choose both countries.")
+            dialogs.show_error("Global Rules", "Choose both countries.")
             return
         if self.country == self.target:
-            dialogs.show_error("Error", "A rule needs two different countries.")
+            dialogs.show_error("Global Rules", "A rule needs two different countries.")
             return
         if global_rules.find_rule(self.rules, self.rule_type, self.country, self.target):
-            dialogs.show_error("Error", "That rule already exists.")
+            dialogs.show_error("Global Rules", "That rule already exists.")
             return
         self.rules.append({"country": self.country, "rule": self.rule_type, "target": self.target,
                            "strength": self.strength, "bypass_scripted_events": self.bypass_scripted_events})
@@ -808,7 +808,7 @@ class _EventEditScreen(_ModalScreen):
                     size = c.PORTRAIT_SIZE if ACTIONS[row.type].field == "portrait" else c.FLAG_SIZE
                     row.field.text = queries.encode_surf_to_b64(pygame.transform.scale(img, size))
                 except Exception as e:
-                    dialogs.show_error("Error", f"Could not load image: {e}")
+                    dialogs.show_error("Scripted Events", f"Could not load image: {e}")
             self.refresh_ui()
 
         pickers.open_file_browser(self.map_screen, "Select Image", c.ASSETS_DIR,
@@ -1218,7 +1218,7 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
 
     def open_event(self, event_idx=None):
         if not self.target:
-            dialogs.show_warning("Warning", "Select a nation first.")
+            dialogs.show_warning("Scripted Events Editor", "Select a nation first.")
             return
         _run(_EventEditScreen(self.map_screen, self.map_ref, self.target, event_idx))
         self.refresh_ui()

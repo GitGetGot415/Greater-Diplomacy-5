@@ -1040,7 +1040,7 @@ class Research_Screen(Screen):
                                "Cancel the entire edit to keep the original research and progress.\n"
                                "Continue with this change?")
                     self.research_confirmation_pending = True
-                    dialogs.ask_yes_no("Discard Research Progress?", message, apply_edit)
+                    dialogs.ask_yes_no("Discard Research Progress", message, apply_edit)
                 else:
                     apply_edit(True)
                 return
@@ -1085,7 +1085,7 @@ class Research_Screen(Screen):
             elif save is False:
                 self._close_research_screen()
 
-        dialogs.ask_yes_no("Save Research Changes?",
+        dialogs.ask_yes_no("Save Research Changes",
                                   "Save applies all research edits. Don't save discards all edits and exits. "
                                   "Go back keeps your draft open on the research screen.",
                                   finish_exit, yes_label="Save", no_label="Don't save", back_label="Go back")

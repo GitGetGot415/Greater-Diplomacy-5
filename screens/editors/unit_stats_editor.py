@@ -404,7 +404,7 @@ class UnitStatsEditorScreen(ModalScreen):
                                        for keys in queries.EDITOR_CATEGORY_SETTINGS.values() for key in keys)
             self.refresh_ui()
 
-        dialogs.ask_yes_no("Confirm Reset", self.RESET_MESSAGE, on_confirm)
+        dialogs.ask_yes_no("Reset to Defaults", self.RESET_MESSAGE, on_confirm)
 
     # ------------------------------------------------------------------ #
     #                              LAYOUT                                #

@@ -99,7 +99,7 @@ def load_multiplayer_moves(map_ref, on_result):
 
                 question = ("This move was made with an older game version. Converting it can lose "
                             "choices the current version reads differently. Convert and validate it?")
-                dialogs.ask_yes_no("Convert older move?", f"{file_name}\nCountry: {country}\n\n{question}",
+                dialogs.ask_yes_no("Convert Older Move", f"{file_name}\nCountry: {country}\n\n{question}",
                                    on_result=after_choice, yes_label="Convert", no_label="Reject")
 
             show_move_rejection(map_ref, rejection, on_result=after_details)

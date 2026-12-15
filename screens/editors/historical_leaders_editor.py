@@ -360,7 +360,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
         def on_loaded(data):
             if not self._is_valid_timeline(data):
                 dialogs.show_error(
-                    "Import Error", "That file doesn't look like a historical leaders timeline.")
+                    "Import Failed", "That file doesn't look like a historical leaders timeline.")
                 return
 
             def on_confirm(ok):
@@ -374,9 +374,9 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
                 self.refresh_ui()
 
             dialogs.ask_yes_no(
-                "Import Timeline?",
+                "Import Timeline",
                 "This replaces your current historical leaders timeline, including any unsaved "
-                "edits, with the imported file. This can't be undone.", on_confirm)
+                "edits, with the imported file. This cannot be undone.", on_confirm)
 
         file_exchange.import_json_file(self, "Select historical_leaders.json", on_loaded)
 
@@ -388,7 +388,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
                 with open(c.HISTORICAL_LEADERS_DEFAULT_PATH, "r", encoding="utf-8") as f:
                     default_data = json.load(f)
             except Exception as e:
-                dialogs.show_error("Reset Error", str(e))
+                dialogs.show_error("Reset Failed", str(e))
                 return
             queries.save_historical_leader_timeline(default_data)
             self._load_from_disk()
@@ -398,9 +398,9 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
             self.refresh_ui()
 
         dialogs.ask_yes_no(
-            "Reset to Defaults?",
+            "Reset to Defaults",
             "This overwrites historical_leaders.json with the game's built-in defaults, discarding "
-            "every custom entry and any unsaved edits. This can't be undone.", on_confirm)
+            "every custom entry and any unsaved edits. This cannot be undone.", on_confirm)
 
     # ------------------------------------------------------------------ #
     #                              BUILD UI                               #

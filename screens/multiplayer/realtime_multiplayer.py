@@ -312,7 +312,7 @@ class Realtime_Host_Setup(_RealtimeScreen):
 
     def open_lobby(self):
         if IS_WEB:
-            dialogs.show_error("Desktop Only", "Real-time hosting is available in desktop builds only.")
+            dialogs.show_error("Desktop Only", "Real-time multiplayer is available in desktop builds only.")
             return
         server = advertiser = mapping = None
         try:

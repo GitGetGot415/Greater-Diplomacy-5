@@ -802,7 +802,7 @@ class TournamentMoveTests(unittest.TestCase):
                     multiplayer_host_panel.load_multiplayer_moves(host, completed)
                     browser.call_args.kwargs["on_result"]([path])
                     message.call_args.kwargs["on_result"]()
-                    self.assertEqual(ask.call_args.args[0], "Convert older move?")
+                    self.assertEqual(ask.call_args.args[0], "Convert Older Move")
                     completed.assert_not_called()
                     ask.call_args.kwargs["on_result"](choice)
                 completed.assert_called_once_with(choice)
