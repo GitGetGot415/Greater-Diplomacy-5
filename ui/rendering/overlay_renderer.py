@@ -1101,7 +1101,7 @@ def draw_overlay_content(map_screen, surface, draw_combat=True):
                         if province.get("buildings") or province.get("building_queue"):
                             sym = symbol_loader.get_symbol("Unknown Building", map_screen.camera.zoom * BUILDING_ICON_SCALE)
                             if sym:
-                                sym = map_utils.apply_tilt(sym, map_screen.camera.tilt_factor, getattr(c, 'APPLY_TILT_TO_OVERLAYS', True))
+                                sym = map_utils.apply_tilt(sym, map_screen.camera.tilt_factor, c.APPLY_TILT_TO_OVERLAYS)
                                 draw_x = sx - (sym.get_width() // 2)
                                 draw_y = sy - (sym.get_height() // 2)
                                 surface.blit(sym, (draw_x, draw_y))
@@ -1298,7 +1298,7 @@ def unit_box_size(map_screen):
     display_scale = 0.25 + (map_screen.camera.zoom * 0.12)
     scaled_w = max(20, int(UNIT_BOX_WIDTH * display_scale))
     scaled_h = max(8, int(UNIT_BOX_HEIGHT * display_scale))
-    if map_screen.camera.tilt_factor < 0.99 and getattr(c, 'APPLY_TILT_TO_OVERLAYS', True):
+    if map_screen.camera.tilt_factor < 0.99 and c.APPLY_TILT_TO_OVERLAYS:
         scaled_h = max(8, int(scaled_h * map_screen.camera.tilt_factor))
     return scaled_w, scaled_h, display_scale
 

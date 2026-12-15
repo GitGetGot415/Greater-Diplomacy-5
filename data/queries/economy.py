@@ -217,7 +217,7 @@ def has_core(nation, province):
     touch the underlying `cores` list on the province, which other systems
     (claims, puppet release, etc.) still rely on.
     """
-    if getattr(c, "DISABLE_CORES", False):
+    if c.DISABLE_CORES:
         return True
     return nation in province.get("cores", [])
 
