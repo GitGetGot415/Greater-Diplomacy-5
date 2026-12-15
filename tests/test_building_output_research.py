@@ -71,7 +71,7 @@ class OutputBonusTests(unittest.TestCase):
                 tooltip.prepare_building_yields(screen)
                 tooltip.draw_tooltip(screen, pygame.Surface((400, 400)))
             rendered = [call.args[0] for call in screen.small_font.render.call_args_list]
-            self.assertTrue(any("Basic Factory" in line and "+46Mat" in line for line in rendered))
+            self.assertTrue(any("Basic Factory" in line and "+46 Materials" in line for line in rendered))
             province["cores"] = []
             screen.world.nation_data["A"]["economic_value"] = c.POLITICS_MAX
             screen._presentation_cache_revision += 1
@@ -173,14 +173,14 @@ class OutputBonusTests(unittest.TestCase):
                 100 * 0.5 * politics.effect_at("non_core_province_output", c.POLITICS_MIN)
                 * politics.effect_at("tile_manpower", c.POLITICS_MIN)
             )
-            self.assertTrue(any(line.startswith(f"Tile Yield: +{expected_man}Man") for line in own_lines))
+            self.assertTrue(any(line.startswith(f"Province Yield: +{expected_man} Manpower") for line in own_lines))
             self.assertTrue(any(line.startswith("Conscription:") and "Manpower" in line and "Materials" in line for line in own_lines))
             self.assertTrue(any("Basic Factory (Under Construction)" in line for line in own_lines))
 
             screen.hovered_province = fogged
             tooltip.prepare_building_yields(screen)
             fogged_lines = tooltip._province_tooltip_lines(screen, fogged)
-            self.assertIn("Tile Yield: (Hidden by Fog of War)", fogged_lines)
+            self.assertIn("Province Yield: (Hidden by Fog of War)", fogged_lines)
             self.assertFalse(any("Man," in line for line in fogged_lines))
             self.assertFalse(any(line.startswith("Conscription:") for line in fogged_lines))
 

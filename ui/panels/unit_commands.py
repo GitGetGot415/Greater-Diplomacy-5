@@ -689,7 +689,7 @@ class UnitCommandControls:
         self.bombarding_unit_index = index if row_key is None else row_key
         self.bombarding_unit_province = province
         self.bombarding_unit_actual_index = index
-        self.map_screen.show_feedback("Select a tile within range to bombard.")
+        self.map_screen.show_feedback("Select a province within range to bombard.")
         self.refresh_ui()
 
     def cancel_bombard_targeting(self, refresh=True):

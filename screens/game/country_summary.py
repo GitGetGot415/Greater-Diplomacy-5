@@ -115,7 +115,7 @@ class CountrySummaryScreen(Screen):
             height += ECONOMY_ROW_HEIGHT * (len(economy_data["resources"]) + 1)
             details_y = height + CARD_PADDING
             details = [f"Conscription (manpower kept): {economy_data['conscription']:.0%}",
-                       f"Materials to fuel: {economy_data['conversion']:.0%}"]
+                       f"Fuel conversion (materials): {economy_data['conversion']:.0%}"]
             # Older multiplayer summaries may omit the amount or the rate.
             if (spent := economy_data.get("research_funding_spent")) is not None:
                 funding = f"{spent:,} materials per turn"

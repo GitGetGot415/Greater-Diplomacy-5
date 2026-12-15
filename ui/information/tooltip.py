@@ -165,7 +165,7 @@ def _province_tooltip_lines(map_screen, prov):
 
     elif map_screen.secondary_mode == "ECONOMY":
         if not is_visible:
-            lines.append("Tile Yield: (Hidden by Fog of War)")
+            lines.append("Province Yield: (Hidden by Fog of War)")
         else:
             output_multiplier = map_screen._tooltip_output_multiplier
             if output_multiplier != 1.0:
@@ -176,9 +176,9 @@ def _province_tooltip_lines(map_screen, prov):
             else:
                 is_core = getattr(map_screen, "_tooltip_tile_is_core", queries.has_core(owner_id, prov))
             lines.append(
-                f"Tile Yield: +{queries.format_number(tile_yields['manpower'])}Man, "
-                f"+{queries.format_number(tile_yields['materials'])}Mat, "
-                f"+{queries.format_number(tile_yields['fuel'])}Fuel"
+                f"Province Yield: +{queries.format_number(tile_yields['manpower'])} Manpower, "
+                f"+{queries.format_number(tile_yields['materials'])} Materials, "
+                f"+{queries.format_number(tile_yields['fuel'])} Fuel"
             )
             if not is_core and owner_id not in c.UNPLAYABLE_NATIONS:
                 lines.append("  *(Non-Core Penalties Applied)*")
@@ -212,9 +212,9 @@ def _province_tooltip_lines(map_screen, prov):
                 p_fuel = output['fuel']
 
                 yields = []
-                if p_man > 0: yields.append(f"+{queries.format_number(p_man)}Man")
-                if p_mat > 0: yields.append(f"+{queries.format_number(p_mat)}Mat")
-                if p_fuel > 0: yields.append(f"+{queries.format_number(p_fuel)}Fuel")
+                if p_man > 0: yields.append(f"+{queries.format_number(p_man)} Manpower")
+                if p_mat > 0: yields.append(f"+{queries.format_number(p_mat)} Materials")
+                if p_fuel > 0: yields.append(f"+{queries.format_number(p_fuel)} Fuel")
 
                 prod_hint = f"({', '.join(yields)})" if yields else ""
                 lines.append(f"- {b} {prod_hint}")

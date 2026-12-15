@@ -80,7 +80,7 @@ class DefenseAreaScreen(MapOverlayScreen):
             self.map_screen, self.player, self.army_id)
         self.map_screen.invalidate_map_presentation_cache()
         self.map_screen.show_feedback(
-            f"Target area saved: {count_label(len(army['defense_area']), 'tile')}; "
+            f"Target area saved: {count_label(len(army['defense_area']), 'province')}; "
             f"{count_label(queued, 'route')} queued.")
         self.exit_screen()
 
@@ -110,7 +110,7 @@ class DefenseAreaScreen(MapOverlayScreen):
         instructions = (
             f"Select target tiles for {army_name}. Confirming gives its units orders now."
         )
-        count = f"{count_label(len(self.selected_ids), 'tile')} selected"
+        count = f"{count_label(len(self.selected_ids), 'province')} selected"
         surface.blit(text_font.render(instructions, True, c.UI_TEXT_LIGHT),
                      (self.panel_rect.x + 24, self.panel_rect.y + 52))
         surface.blit(text_font.render(count, True, c.COLOR_GOLD_HIGHLIGHT),

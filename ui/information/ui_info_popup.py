@@ -274,7 +274,7 @@ def draw_unit_info(map_screen, surface):
                 surface.blit(map_screen.small_font.render("Truce With:", True, (200, 200, 100)), (dip_rect.x + 10, y_offset))
                 y_offset += 20
                 for t, turns_left in truces.items():
-                    t_disp = map_screen.world.nation_data.get(t, {}).get("name", t)
+                    t_disp = queries.get_country_display_name(t, map_screen.world.nation_data)
                     surface.blit(map_screen.small_font.render(f" - {t_disp} ({count_label(turns_left, 'turn')})", True, c.UI_TEXT_LIGHT), (dip_rect.x + 10, y_offset))
                     y_offset += 20
 

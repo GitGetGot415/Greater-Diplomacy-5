@@ -644,7 +644,8 @@ class Deal_Screen(MapOverlayScreen):
         if not self.can_pick(prov, self.picking):
             allowed = self.their_side if self.picking == TAKE else self.my_side
             self.map_screen.show_feedback(
-                f"Pick territory belonging to {' or '.join(allowed)}.")
+                f"Pick a province belonging to "
+                f"{' or '.join(queries.get_country_display_name(n, self.map_screen.world.nation_data) for n in allowed)}.")
             return
 
         # Land nobody on the receiving end can get to is not land that can
