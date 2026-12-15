@@ -138,7 +138,7 @@ DEATH_EXPLOSION_DRAW_PARTICLE = {"circle": pygame.draw.ellipse, "square": pygame
 # A torpedo hit on a ship reuses the explosion animation in white and blue, as a splash of water.
 TORPEDO_SPLASH_CIRCLE_COLOR = (190, 225, 255)
 
-TORPEDO_SPLASH_COLORS = ((255, 255, 255), (220, 240, 255), (120, 185, 240), (45, 110, 200))
+TORPEDO_SPLASH_COLORS = (c.COLOR_WHITE, (220, 240, 255), (120, 185, 240), (45, 110, 200))
 
 # (expanding circle color, particle colors from start to finish) for each explosion animation.
 DEATH_EXPLOSION_PALETTE = (DEATH_EXPLOSION_CIRCLE_COLOR, DEATH_EXPLOSION_COLORS)
@@ -445,7 +445,7 @@ CONTROL_STATS_COLOR = (46, 56, 72)
 
 CONTROL_STATS_BORDER = (13, 17, 24)
 
-CONTROL_STATS_TEXT_BACKGROUND = (0, 0, 0)
+CONTROL_STATS_TEXT_BACKGROUND = c.COLOR_BLACK
 
 ARROW_STRETCH = 26  # Extra arrow length at top speed.
 

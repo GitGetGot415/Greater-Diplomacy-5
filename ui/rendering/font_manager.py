@@ -37,7 +37,7 @@ class FallbackFont:
         return self._fallback_font
 
     def _picture(self, ch):
-        surf = self._primary.render(ch, False, (255, 255, 255))
+        surf = self._primary.render(ch, False, c.COLOR_WHITE)
         return surf.get_size(), pygame.image.tobytes(surf, "RGBA")
 
     def _lacks(self, ch):
@@ -164,7 +164,7 @@ class FontManager:
             self.cache[cache_key] = self._open(self.font_path, size, bold)
         return self.cache[cache_key]
 
-    def draw_text_with_shadow(self, surface, text, x, y, preset_name="normal", text_color=(255, 255, 255), shadow_color=(0, 0, 0), offset=1):
+    def draw_text_with_shadow(self, surface, text, x, y, preset_name="normal", text_color=c.COLOR_WHITE, shadow_color=c.COLOR_BLACK, offset=1):
         """Helper to draw text with a drop shadow."""
         font = self.get(preset_name)
         shadow_surf = font.render(text, True, shadow_color)

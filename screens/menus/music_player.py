@@ -164,7 +164,7 @@ class MusicScrubber:
         # Draw text above the track
         font = fonts.get("tiny")
         text_str = f"Progress:  {self.current_time_str} / {self.total_time_str}"
-        text_surf = font.render(text_str, True, (255, 255, 255))
+        text_surf = font.render(text_str, True, c.COLOR_WHITE)
         text_rect = text_surf.get_rect(topleft=(self.rect.x, self.rect.y - 20))
         surface.blit(text_surf, text_rect)
         
@@ -880,7 +880,7 @@ class Music_Player(ScrollPanes, Screen):
 
         font_title = fonts.get("heading1")
         font_norm = fonts.get("normal")
-        surface.blit(font_title.render("ALBUMS", True, (255, 255, 255)), (20, 80))
+        surface.blit(font_title.render("ALBUMS", True, c.COLOR_WHITE), (20, 80))
         now_playing = (f"Now Playing: {os.path.basename(self.controller.now_playing)}"
                        if self.controller.now_playing != "None" else "Now Playing: Nothing")
         surface.blit(font_norm.render(now_playing, True, c.COLOR_GOLD_HIGHLIGHT),

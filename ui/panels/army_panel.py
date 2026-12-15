@@ -59,15 +59,15 @@ def _muted_army_color(color):
     neutral = round((red + green + blue) / 3)
     muted = queries.lerp_color((red, green, blue), (neutral, neutral, neutral),
                                 1 - TRAY_CARD_SATURATION)
-    return queries.lerp_color(muted, (0, 0, 0), TRAY_CARD_DARKEN)
+    return queries.lerp_color(muted, c.COLOR_BLACK, TRAY_CARD_DARKEN)
 
 
 def _tray_card_colors(color, selected):
     """Return muted fill and readable border colors for an army tray card."""
     muted = _muted_army_color(color)
-    fill = (queries.lerp_color(muted, (255, 255, 255), TRAY_SELECTED_LIGHTEN)
+    fill = (queries.lerp_color(muted, c.COLOR_WHITE, TRAY_SELECTED_LIGHTEN)
             if selected else muted)
-    return fill, queries.lerp_color(muted, (255, 255, 255), TRAY_BORDER_LIGHTEN)
+    return fill, queries.lerp_color(muted, c.COLOR_WHITE, TRAY_BORDER_LIGHTEN)
 
 
 def _editor_rect():
@@ -516,7 +516,7 @@ def _draw_custom_symbol_editor(map_screen, surface):
     canvas = _custom_canvas_rect(rect)
     pygame.draw.rect(surface, CUSTOM_CANVAS_EMPTY_COLOR, canvas)
     pixel_colors = {c.ARMY_CUSTOM_SYMBOL_RED: c.DEFAULT_ARMY_SYMBOL_COLOR,
-                    c.ARMY_CUSTOM_SYMBOL_BLACK: (0, 0, 0),
+                    c.ARMY_CUSTOM_SYMBOL_BLACK: c.COLOR_BLACK,
                     c.ARMY_CUSTOM_SYMBOL_EMPTY: CUSTOM_CANVAS_EMPTY_COLOR}
     for row, pixels in enumerate(custom_state["pixels"]):
         for column, pixel in enumerate(pixels):

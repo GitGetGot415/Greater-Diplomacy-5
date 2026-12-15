@@ -437,7 +437,7 @@ class ResearchDetailsScreen(ModalScreen):
                 draw_combat_stats(
                     surface, font_small, "Combat Stats:   ",
                     s.get('attack', 0), s.get('defense', 0), s.get('health', 0), s.get('speed', 0),
-                    text_x, y_off, (200, 200, 200)
+                    text_x, y_off, c.UI_TEXT_LIGHT
                 )
                 y_off += self.modal_body_line_step
 
@@ -445,14 +445,14 @@ class ResearchDetailsScreen(ModalScreen):
                     draw_bombardment_stats(
                         surface, font_small,
                         s.get('bombard_attack', 0), s.get('bombard_range', 0),
-                        text_x, y_off, (200, 200, 200)
+                        text_x, y_off, c.UI_TEXT_LIGHT
                     )
                     y_off += self.modal_body_line_step
 
                 draw_resource_string(
                     surface, font_small, "Production Cost:   ",
                     s.get('cost_materials', 0), s.get('cost_manpower', 0), s.get('cost_fuel', 0),
-                    text_x, y_off, (200, 200, 200)
+                    text_x, y_off, c.UI_TEXT_LIGHT
                 )
                 y_off += self.modal_body_line_step
 
@@ -475,7 +475,7 @@ class ResearchDetailsScreen(ModalScreen):
                 draw_resource_string(
                     surface, font_small, "Construction Cost:   ",
                     s.get('cost_materials', 0), s.get('cost_manpower', 0), s.get('cost_fuel', 0),
-                    text_x, y_off, (200, 200, 200)
+                    text_x, y_off, c.UI_TEXT_LIGHT
                 )
                 y_off += self.modal_body_line_step
 
@@ -853,7 +853,7 @@ class Research_Screen(Screen):
         category = self.current_category
         name = queries.get_country_display_name(self.subject, self.map_screen.world.nation_data)
         prefix = f"{name} -- " if self.editing_starting_research or self.subject != self.map_screen.session.player_country else ""
-        self.header_title_surface = font.render(f"{prefix}VIEWING: {category}", True, (255, 255, 255))
+        self.header_title_surface = font.render(f"{prefix}VIEWING: {category}", True, c.COLOR_WHITE)
         self.header_output_rect = None
         if self.editing_research_levels:
             hud_font = fonts.get("button")
@@ -1306,7 +1306,7 @@ class Research_Screen(Screen):
                 else:
                     val_text = f": {lvl}"
 
-                color = (200, 200, 200) if lvl > 0 else (100, 100, 100)
+                color = c.UI_TEXT_LIGHT if lvl > 0 else (100, 100, 100)
 
                 cache_text(f"{display_name}{val_text}", text_font, color,
                            curr_x + COMPLETED_INDENT_X, curr_y,

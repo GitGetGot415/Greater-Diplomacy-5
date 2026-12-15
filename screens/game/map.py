@@ -1535,7 +1535,7 @@ class Map(StateAccess, Screen):
 
         if self.session.thread_error:
             surface.fill((150, 0, 0))
-            title = fonts.get("heading1").render("FATAL THREAD ERROR", True, (255, 255, 255))
+            title = fonts.get("heading1").render("FATAL THREAD ERROR", True, c.COLOR_WHITE)
             surface.blit(title, (20, 20))
             y_offset = 80
             for line in self.session.thread_error.split('\n'):
@@ -1550,9 +1550,9 @@ class Map(StateAccess, Screen):
             color = (200, 50, 50) if btn_rect.collidepoint(mx, my) else (150, 30, 30)
 
             pygame.draw.rect(surface, color, btn_rect, border_radius=5)
-            pygame.draw.rect(surface, (255, 255, 255), btn_rect, 2, border_radius=5)
+            pygame.draw.rect(surface, c.COLOR_WHITE, btn_rect, 2, border_radius=5)
 
-            btn_txt = fonts.get("button").render("Copy to Clipboard", True, (255, 255, 255))
+            btn_txt = fonts.get("button").render("Copy to Clipboard", True, c.COLOR_WHITE)
             surface.blit(btn_txt, btn_txt.get_rect(center=btn_rect.center))
 
             # Show "Copied!" feedback text above the button

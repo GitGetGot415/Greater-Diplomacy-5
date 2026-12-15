@@ -582,13 +582,13 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
 
         header = fonts.get("heading2").render(
             f"Timeline: {self.active_country}" if self.active_country else "Select a country",
-            True, c.COLOR_GOLD_HIGHLIGHT if self.active_country else (200, 200, 200))
+            True, c.COLOR_GOLD_HIGHLIGHT if self.active_country else c.UI_TEXT_LIGHT)
         surface.blit(header, (self.timeline_rect.x, self.timeline_rect.y - 40))
 
         if self.active_country and not self.data.get(self.active_country):
             msg = fonts.get("normal").render(
                 "No entries yet -- Add Entry sets when this country's name/adjective/leader take effect.",
-                True, (200, 200, 200))
+                True, c.UI_TEXT_LIGHT)
             surface.blit(msg, (self.timeline_rect.x + 4, self.timeline_rect.y + 6))
 
         hint_line1 = fonts.get("small").render(

@@ -307,9 +307,9 @@ class View_Assets(ScrollPanes, Screen):
 
         font_title = fonts.get("heading2")
         # Sits below the Back button so the two never overlap.
-        surface.blit(font_title.render("FOLDERS", True, (255, 255, 255)), (20, 72))
+        surface.blit(font_title.render("FOLDERS", True, c.COLOR_WHITE), (20, 72))
         folder_label = self.current_folder.upper() if self.current_folder else "FILES"
-        surface.blit(font_title.render(folder_label, True, (255, 255, 255)), (FOLDER_PANE_W + 15, 72))
+        surface.blit(font_title.render(folder_label, True, c.COLOR_WHITE), (FOLDER_PANE_W + 15, 72))
 
         name_surf = fonts.get("normal").render(self.current_file or "No file selected",
                                                  True, c.COLOR_GOLD_HIGHLIGHT)
@@ -339,7 +339,7 @@ class View_Assets(ScrollPanes, Screen):
             self._draw_text_preview(surface)
         else:
             msg = self.preview_error or "No file selected"
-            color = (255, 100, 100) if self.preview_error else (150, 150, 150)
+            color = (255, 100, 100) if self.preview_error else c.UI_TEXT_MUTED
             text_surf = fonts.get("normal").render(msg, True, color)
             surface.blit(text_surf, text_surf.get_rect(center=center))
 

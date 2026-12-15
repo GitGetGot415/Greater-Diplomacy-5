@@ -25,6 +25,7 @@ from ui.dialogs.list_select_screen import ListSelectScreen
 from ui.panels import sidebar_info
 from ui.navigation import screen_runner
 from data.number_utils import count_label
+from data.io import country_io
 
 
 # ==========================================
@@ -927,7 +928,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         tiny_font = fonts.get("tiny")
         title = fit_text(self._panel_title_text,
                          title_font, self.PANEL_WIDTH - 62)
-        surface.blit(title_font.render(title, True, (255, 255, 255)),
+        surface.blit(title_font.render(title, True, c.COLOR_WHITE),
                      (self.PANEL_X + PANEL_INSET,
                       PANEL_Y + HEADER_TITLE_OFFSET_Y))
 
@@ -986,7 +987,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         tiny_font = fonts.get("tiny")
 
         read_only = self.read_only
-        owner_color = self.map_screen.nation_colors.get(self.map_screen.session.player_country, (255, 255, 0))
+        owner_color = self.map_screen.nation_colors.get(self.map_screen.session.player_country, country_io.DEFAULT_NATION_COLOR)
         rows = self._roster_rows
         player_units = [unit for _key, unit, _province, _index in rows
                         if self.map_screen.is_unit_selected(unit)]

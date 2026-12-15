@@ -47,7 +47,7 @@ def draw_top_text(map_screen, surface, show_country=True):
             # Use the turn that supplied the displayed date, if a snapshot has been applied.
             turn = map_screen._realtime_snapshot_turn or map_screen.realtime_session.turn_number
         date_str = f"{date_str}  |  Turn {turn}"
-    date_surf = fonts.get("date_bar").render(date_str, True, (255, 255, 255))
+    date_surf = fonts.get("date_bar").render(date_str, True, c.COLOR_WHITE)
     draw_with_bg(date_surf, DATE_X, c.BOTTOM_BAR_UI_CENTER_Y + DATE_Y_OFFSET)
 
     if not show_country or flag_renderer.country_header_hidden(map_screen):

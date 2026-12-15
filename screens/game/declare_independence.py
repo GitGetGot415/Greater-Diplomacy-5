@@ -188,9 +188,9 @@ class Declare_Independence_Screen(MapOverlayScreen):
             surface.blit(txt, (panel_rect.x + 30, y_off))
             y_off += 20
             
-        surface.blit(font.render("Country Name:", True, (255, 255, 255)), (panel_rect.x + 30, panel_rect.y + self.input_y + 60))
+        surface.blit(font.render("Country Name:", True, c.COLOR_WHITE), (panel_rect.x + 30, panel_rect.y + self.input_y + 60))
         surface.blit(font.render("Claim Heritage (Cores):", True, c.COLOR_GOLD_HIGHLIGHT), (panel_rect.x + 450, panel_rect.y + 60))
 
         color_rect = pygame.Rect(panel_rect.x + 30, panel_rect.y + self.input_y + 150, 40, 40)
         pygame.draw.rect(surface, self.new_country_color, color_rect)
-        pygame.draw.rect(surface, (255, 255, 255), color_rect, 2)
+        pygame.draw.rect(surface, c.COLOR_WHITE, color_rect, 2)

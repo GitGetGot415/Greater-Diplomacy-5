@@ -30,10 +30,10 @@ MAP_CONFIRM_STYLES = {
 }
 
 TEXT_INPUT_STYLES = {
-    "inactive": {"color": (0, 0, 0), "gradient_strength": 0.0},
-    "active": {"color": (0, 0, 0), "gradient_strength": 0.0},
-    "dialog": {"color": (0, 0, 0), "gradient_strength": 0.0},
-    "message": {"color": (0, 0, 0), "gradient_strength": 0.0},
+    "inactive": {"color": c.COLOR_BLACK, "gradient_strength": 0.0},
+    "active": {"color": c.COLOR_BLACK, "gradient_strength": 0.0},
+    "dialog": {"color": c.COLOR_BLACK, "gradient_strength": 0.0},
+    "message": {"color": c.COLOR_BLACK, "gradient_strength": 0.0},
 }
 
 # Credits, help, confirmations, and other dialogs share this background.
@@ -194,7 +194,7 @@ TUTORIAL_PANEL_STYLES = {
 # The main style applies to both the army editor and the custom emblem editor.
 ARMY_EDITOR_STYLES = {
     "main": {"color": EDITOR_BG, "gradient_strength": 0.0},
-    "name_field": {"color": (0, 0, 0), "gradient_strength": 0.0},
+    "name_field": {"color": c.COLOR_BLACK, "gradient_strength": 0.0},
     "emblem_preview": {"color": (10, 20, 40), "gradient_strength": 1.0},
 }
 

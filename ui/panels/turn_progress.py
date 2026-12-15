@@ -29,7 +29,7 @@ def draw_simple_refresh_bar(surface, status_text, completed, total):
     center_x, center_y = c.SCREEN_WIDTH // 2, c.SCREEN_HEIGHT // 2
     
     font_title = fonts.get("title")
-    txt = font_title.render(status_text, True, (255, 255, 255))
+    txt = font_title.render(status_text, True, c.COLOR_WHITE)
     surface.blit(txt, txt.get_rect(center=(center_x, center_y - 40)))
 
     bar_w, bar_h = 400, 30
@@ -38,7 +38,7 @@ def draw_simple_refresh_bar(surface, status_text, completed, total):
     progress_ratio = (completed / float(total)) if total > 0 else 0.0
     ui_elements.draw_progress_bar(surface, pygame.Rect(bar_x, center_y, bar_w, bar_h), progress_ratio)
 
-    pct_txt = fonts.get("tiny").render(f"{completed} / {total}", True, (255, 255, 255))
+    pct_txt = fonts.get("tiny").render(f"{completed} / {total}", True, c.COLOR_WHITE)
     surface.blit(pct_txt, pct_txt.get_rect(center=(center_x, center_y + bar_h // 2)))
 
 def draw_turn_loading_screen(map_screen, surface):
@@ -50,7 +50,7 @@ def draw_turn_loading_screen(map_screen, surface):
     center_y = c.SCREEN_HEIGHT // 2
 
     font_title = fonts.get("title")
-    txt = font_title.render(session_state.loading_status_text, True, (255, 255, 255))
+    txt = font_title.render(session_state.loading_status_text, True, c.COLOR_WHITE)
     surface.blit(txt, txt.get_rect(center=(center_x, center_y + TURN_PROGRESS_TITLE_OFFSET)))
 
     # Configuration for bars
@@ -67,7 +67,7 @@ def draw_turn_loading_screen(map_screen, surface):
         ui_elements.draw_progress_bar(surface, pygame.Rect(bar_x, y_pos, bar_w, bar_h),
                                       progress_ratio, disabled=(total == 0))
 
-        pct_txt = fonts.get("tiny").render(display_text, True, (255, 255, 255))
+        pct_txt = fonts.get("tiny").render(display_text, True, c.COLOR_WHITE)
         surface.blit(pct_txt, pct_txt.get_rect(center=(center_x, y_pos + bar_h // 2)))
 
     # --- NEW MULTI TURN LOGIC ---
@@ -86,7 +86,7 @@ def draw_turn_loading_screen(map_screen, surface):
         ui_elements.draw_pixel_button(surface, abort_btn_rect, (150, 40, 40),
                                       hover_color=(200, 60, 60), disabled=already_aborting)
 
-        abort_txt = fonts.get("button").render(abort_label, True, (255, 255, 255))
+        abort_txt = fonts.get("button").render(abort_label, True, c.COLOR_WHITE)
         surface.blit(abort_txt, abort_txt.get_rect(center=abort_btn_rect.center))
 
         # Store for the event handler
@@ -112,7 +112,7 @@ def draw_turn_loading_screen(map_screen, surface):
         skip_btn_rect = pygame.Rect(center_x - 100, center_y + TURN_PROGRESS_SKIP_OFFSET, 200, 40)
         ui_elements.draw_pixel_button(surface, skip_btn_rect, (150, 40, 40), hover_color=(200, 60, 60))
 
-        skip_txt = fonts.get("button").render("FORCE SKIP AI", True, (255, 255, 255))
+        skip_txt = fonts.get("button").render("FORCE SKIP AI", True, c.COLOR_WHITE)
         surface.blit(skip_txt, skip_txt.get_rect(center=skip_btn_rect.center))
 
         # Store for the event handler

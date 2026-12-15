@@ -787,7 +787,7 @@ class Production_Screen(Screen):
         # Determine the name to display at the top of the production queue!
         owner_nation = self.target_province.get("owner", "Unclaimed")
         owner_name = self.map_screen.world.nation_data.get(owner_nation, {}).get("name", owner_nation).upper()
-        surface.blit(title_font.render(f"{owner_name} PRODUCTION", True, (255, 255, 255)), HEADER_TITLE_POS)
+        surface.blit(title_font.render(f"{owner_name} PRODUCTION", True, c.COLOR_WHITE), HEADER_TITLE_POS)
 
         resource_hud.draw_resource_bar(surface, self.map_screen, target_nation=owner_nation,
                                        start_x=view_mode_buttons.RESOURCE_BAR_OFFSET_X)

@@ -523,10 +523,10 @@ class Unit_Art(Screen):
         pygame.draw.rect(surface, (22, 22, 28), (GALLERY_X, 0, GALLERY_W, c.SCREEN_HEIGHT))
         pygame.draw.line(surface, (90, 90, 90), (STYLE_PANE_W, 0), (STYLE_PANE_W, c.SCREEN_HEIGHT), 2)
 
-        surface.blit(fonts.get("heading2").render("UNIT ART", True, (255, 255, 255)), (20, 70))
+        surface.blit(fonts.get("heading2").render("UNIT ART", True, c.COLOR_WHITE), (20, 70))
         style_label = STYLE_LABELS.get(self.style, self.style.title())
         subject = self.tab_labels.get(self.country, GENERIC_TAB_LABEL)
-        surface.blit(fonts.get("heading2").render(f"{style_label} Preview - {subject}", True, (255, 255, 255)),
+        surface.blit(fonts.get("heading2").render(f"{style_label} Preview - {subject}", True, c.COLOR_WHITE),
                     (GALLERY_X + ROW_PAD_X, 55))
 
         clip = surface.get_clip()
@@ -580,7 +580,7 @@ class Unit_Art(Screen):
                     icon = self._fit_icon(icon, ICON_BOX - 12, ICON_BOX - 12)
                     surface.blit(icon, icon.get_rect(center=icon_box.center))
                 else:
-                    miss = fonts.get("small").render("No Art", True, (150, 150, 150))
+                    miss = fonts.get("small").render("No Art", True, c.UI_TEXT_MUTED)
                     surface.blit(miss, miss.get_rect(center=icon_box.center))
 
                 if cell["label"]:

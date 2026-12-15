@@ -172,7 +172,7 @@ def draw_unit_info(map_screen, surface):
         pygame.draw.rect(surface, (40, 30, 40), dip_rect)
         pygame.draw.rect(surface, (150, 100, 250), dip_rect, 2)
 
-        dip_title = map_screen.font.render(DIPLOMATIC_INFO_TITLE, True, (255, 255, 255))
+        dip_title = map_screen.font.render(DIPLOMATIC_INFO_TITLE, True, c.COLOR_WHITE)
         surface.blit(dip_title, (dip_rect.x + 10, dip_rect.y + 10))
 
         # --- SCROLLABLE BODY ---

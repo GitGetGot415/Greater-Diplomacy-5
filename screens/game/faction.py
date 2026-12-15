@@ -194,7 +194,7 @@ class Faction_Screen(Screen):
         font_normal = fonts.get("normal")
 
         if not my_faction:
-            ui_bars.draw_centered_title(surface, "No Faction", 100, font_preset="title", color=(150, 150, 150))
+            ui_bars.draw_centered_title(surface, "No Faction", 100, font_preset="title", color=c.UI_TEXT_MUTED)
             return
 
         ui_bars.draw_centered_title(surface, f"Faction: {my_faction}", 40, font_preset="title")
@@ -259,7 +259,7 @@ class Faction_Screen(Screen):
                 text_x = draw_flag_centered(surface, member, nation_data, left + 4,
                                              y, ROSTER_ROW_HEIGHT)
                 name = self._member_label(member, nation_data)
-                txt = font_normal.render(name, True, (255, 255, 255))
+                txt = font_normal.render(name, True, c.COLOR_WHITE)
                 surface.blit(txt, (text_x, y))
                 y += ROSTER_ROW_HEIGHT
 

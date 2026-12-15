@@ -10,6 +10,7 @@ from ui.widgets.ui_elements import ICON_SPEED, RESOURCE_ICONS, draw_bombardment_
 from ui.widgets import flag_icons
 from ui.widgets.text_utils import fit_text
 from map_logic.system32 import combat_rules
+from data.io import country_io
 
 TERRAINS_DIR = "assets/terrains"
 
@@ -181,7 +182,7 @@ def draw_unit_roster(map_screen, surface, province, units, is_visible, x, y, wid
     if is_combat:
         header = map_screen.font.render("--- COMBAT ZONE ---", True, (255, 50, 50))
     else:
-        header = map_screen.font.render("--- ACTIVE GARRISON ---", True, (255, 255, 255))
+        header = map_screen.font.render("--- ACTIVE GARRISON ---", True, c.COLOR_WHITE)
     surface.blit(header, (text_x, current_y))
     current_y += 25
 
@@ -209,7 +210,7 @@ def draw_unit_roster(map_screen, surface, province, units, is_visible, x, y, wid
             nonlocal current_y
 
             side_display = queries.get_country_display_name(side_id, map_screen.world.nation_data)
-            side_color = map_screen.nation_colors.get(side_id, (200, 200, 200))
+            side_color = map_screen.nation_colors.get(side_id, country_io.DEFAULT_NATION_COLOR)
 
             # Flag next to the side/category name -- individual unit rows below stay as-is
             name_x = flag_icons.draw_flag_centered(
@@ -264,7 +265,7 @@ def draw_unit_roster(map_screen, surface, province, units, is_visible, x, y, wid
                     surface, map_screen.small_font, "",
                     row["attack"], row["defense"],
                     int(profile.get("health", 0)), row["speed"],
-                    row_x, current_y, (200, 200, 200), labeled=False,
+                    row_x, current_y, c.UI_TEXT_LIGHT, labeled=False,
                     defense_bonus=row["fort"]
                 )
 
@@ -276,7 +277,7 @@ def draw_unit_roster(map_screen, surface, province, units, is_visible, x, y, wid
                     draw_bombardment_stats(
                         surface, map_screen.small_font,
                         *row["bombard"],
-                        text_x + 20, current_y, (200, 200, 200), base_text="", labeled=False
+                        text_x + 20, current_y, c.UI_TEXT_LIGHT, base_text="", labeled=False
                     )
                     current_y += 18
 
@@ -339,7 +340,7 @@ def draw_unit_roster(map_screen, surface, province, units, is_visible, x, y, wid
             draw_combat_stats(
                 surface, map_screen.small_font, "",
                 row["attack"], row["defense"], int(profile.get("health", 0)), row["speed"],
-                row_x, current_y, (200, 200, 200), labeled=False
+                row_x, current_y, c.UI_TEXT_LIGHT, labeled=False
             )
 
             current_y += 20
@@ -350,7 +351,7 @@ def draw_unit_roster(map_screen, surface, province, units, is_visible, x, y, wid
                 draw_bombardment_stats(
                     surface, map_screen.small_font,
                     *row["bombard"],
-                    text_x + 15, current_y, (200, 200, 200), base_text="", labeled=False
+                    text_x + 15, current_y, c.UI_TEXT_LIGHT, base_text="", labeled=False
                 )
                 current_y += 18
 
@@ -383,7 +384,7 @@ def _prepare_owner_portrait(map_screen, owner_id):
     portrait.blit(picture, (x, y))
     fonts.draw_text_with_shadow(portrait, name, x, y + size + 5, "heading2")
     if title:
-        fonts.draw_text_with_shadow(portrait, title, x, y + size + 35, "normal", text_color=(200, 200, 200))
+        fonts.draw_text_with_shadow(portrait, title, x, y + size + 35, "normal", text_color=c.UI_TEXT_LIGHT)
     return portrait
 
 
@@ -403,12 +404,12 @@ def prepare_province_sidebar(map_screen, province):
     y += picture.get_height() + 10
     for line in (f"Province ID: {province['id']}", f"Owner: {owner.upper()}",
                  f"Terrain: {terrain.replace('_', ' ').upper()}"):
-        header.blit(font.render(line, True, (255, 255, 255)), (x, y))
+        header.blit(font.render(line, True, c.COLOR_WHITE), (x, y))
         y += 25
 
     y += 10
     scroll_rect = pygame.Rect(info_rect.x, y, info_rect.width, info_rect.bottom - y)
-    rows.blit(map_screen.font.render("--- BUILDINGS ---", True, (255, 255, 255)), (x, y))
+    rows.blit(map_screen.font.render("--- BUILDINGS ---", True, c.COLOR_WHITE), (x, y))
     y += 25
     buildings = province.get("buildings", ())
     if visible and buildings:

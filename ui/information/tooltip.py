@@ -233,7 +233,7 @@ def draw_tooltip(map_screen, surface):
     else:
         return
 
-    rendered_lines = [map_screen.small_font.render(line, True, (255, 255, 255)) for line in lines]
+    rendered_lines = [map_screen.small_font.render(line, True, c.COLOR_WHITE) for line in lines]
     draw_text_tooltip(surface, rendered_lines, pygame.mouse.get_pos())
 
 

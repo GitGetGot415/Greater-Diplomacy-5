@@ -849,7 +849,7 @@ def set_bilateral_response_indicator(map_screen, button, target, action,
 
 @lru_cache(maxsize=32)
 def _render_response_tooltip(font, reason):
-    return tuple(font.render(line, True, (255, 255, 255))
+    return tuple(font.render(line, True, c.COLOR_WHITE)
                  for line in wrap_text(reason, font, AI_RESPONSE_TOOLTIP_WIDTH))
 
 

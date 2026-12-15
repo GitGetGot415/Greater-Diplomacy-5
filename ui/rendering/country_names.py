@@ -100,14 +100,14 @@ def draw_country_names(map_screen, surface):
                         continue
                     # Cache normal country name
                     disp = data.get("name", c_id).upper()
-                    surf = name_font.render(disp, True, (255, 255, 255)).convert_alpha()
+                    surf = name_font.render(disp, True, c.COLOR_WHITE).convert_alpha()
                     shadow = name_font.render(disp, True, (20, 20, 20)).convert_alpha()
                     map_screen.country_name_surfs[c_id] = (surf, shadow)
 
                     # Cache faction name
                     fac = queries.get_country_faction(c_id, map_screen.world.nation_data).upper()
                     if fac:
-                        f_surf = name_font.render(fac, True, (255, 255, 255)).convert_alpha()
+                        f_surf = name_font.render(fac, True, c.COLOR_WHITE).convert_alpha()
                         f_shadow = name_font.render(fac, True, (20, 20, 20)).convert_alpha()
                         map_screen.faction_name_surfs[c_id] = (f_surf, f_shadow)
 

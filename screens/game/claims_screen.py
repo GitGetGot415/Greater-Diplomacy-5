@@ -9,6 +9,7 @@ from ui.bars import ui_bars
 from ui.background_styles import CLAIMS_PANEL_STYLES
 from ui.navigation.screen_runner import _run_pygame_sub_screen
 from data.number_utils import count_label
+from data.io import country_io
 
 
 class Claims_Screen(MapOverlayScreen):
@@ -269,7 +270,7 @@ class Claims_Screen(MapOverlayScreen):
         return self.map_screen.world.nation_data.get(tag, {}).get("name", tag)
 
     def _nation_color(self, tag):
-        return self.map_screen.nation_colors.get(tag, (255, 255, 255))
+        return self.map_screen.nation_colors.get(tag, country_io.DEFAULT_NATION_COLOR)
 
     def _panel_sections(self):
         """The panel's contents, as a list of (header, header color, rows,
@@ -308,7 +309,7 @@ class Claims_Screen(MapOverlayScreen):
                     color = (255, 150, 200)
                 else:
                     status_text = ""
-                    color = (200, 200, 200)
+                    color = c.UI_TEXT_LIGHT
 
                 active.append((f"- Prov {pid} ({self._nation_label(owner)}){status_text}", color))
 

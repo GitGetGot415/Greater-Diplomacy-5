@@ -1140,7 +1140,7 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
             return
         if self.preview_intro_started is None:
             self.preview_intro_started = pygame.time.get_ticks()
-            surface.fill((0, 0, 0))
+            surface.fill(c.COLOR_BLACK)
             return
         elapsed = (pygame.time.get_ticks() - self.preview_intro_started) / 1000.0
         if self.preview_intro_stage == 2:
@@ -1149,7 +1149,7 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
             elapsed -= layout.PREVIEW_SLIDE_IN_SECONDS + layout.PREVIEW_HOLD_SECONDS
             shown = 1.0 - min(1.0, max(0.0, elapsed / layout.PREVIEW_SLIDE_OUT_SECONDS))
         else:
-            surface.fill((0, 0, 0))
+            surface.fill(c.COLOR_BLACK)
             shown = min(1.0, max(0.0, elapsed / layout.PREVIEW_SLIDE_IN_SECONDS))
         top_height = c.SCREEN_HEIGHT // 2
         bottom_height = c.SCREEN_HEIGHT - top_height

@@ -26,7 +26,7 @@ from ui.rendering.standalone_background import StandaloneBackground
 from ui.dialogs.character_select_screen import CHARACTERS_DIR
 from ui import dialogs
 
-MENU_BOTTOM_TEXT_COLOR = (255, 255, 255)
+MENU_BOTTOM_TEXT_COLOR = c.COLOR_WHITE
 MENU_BOTTOM_TEXT_HOVER_COLOR = (100, 255, 100)
 
 # --- Dynamic Menu Text & Links ---
@@ -480,7 +480,7 @@ class Menu(Screen):
             current_y += MENU_BOTTOM_TEXT_STEP_Y
 
         self.version_status = ""
-        self.version_color = (150, 150, 150) # Grey
+        self.version_color = c.UI_TEXT_MUTED # Grey
 
         # Add refresh button in bottom right, above the text status
         self.refresh_btn = Button(
@@ -784,7 +784,7 @@ class Menu(Screen):
     def trigger_version_check(self):
         if self.version_status != "Checking version...":
             self.version_status = "Checking version..."
-            self.version_color = (150, 150, 150)
+            self.version_color = c.UI_TEXT_MUTED
             if IS_WEB:
                 run_background(self.check_version_web)
             else:

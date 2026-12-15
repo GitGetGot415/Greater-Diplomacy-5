@@ -33,6 +33,7 @@ from ui.dialogs.list_select_screen import ListSelectScreen
 from ui.rendering import map_utils
 from ui.navigation import screen_runner
 from data.number_utils import count_label
+from data.io import country_io
 
 UNIT_NAME_MAX_LENGTH = 50
 
@@ -1355,7 +1356,7 @@ class UnitCommandControls:
                                       CANCEL_BOX_SIZE, CANCEL_BOX_SIZE)
             pygame.draw.rect(surface, (145, 25, 25), cancel_rect)
             pygame.draw.rect(surface, (230, 120, 120), cancel_rect, 1)
-            x_label = tiny_font.render("X", True, (255, 255, 255))
+            x_label = tiny_font.render("X", True, c.COLOR_WHITE)
             surface.blit(x_label, x_label.get_rect(center=cancel_rect.center))
             self.cancel_rects.append((cancel_rect, unit_index, province))
 
@@ -1525,7 +1526,7 @@ class UnitCommandControls:
     def _cache_row_icon(self, row_key, unit):
         """Build one roster row's unit icon in its combat owner's color."""
         combat_owner = queries.get_unit_combat_owner(unit)
-        row_owner_color = self.map_screen.nation_colors.get(combat_owner, (200, 200, 200))
+        row_owner_color = self.map_screen.nation_colors.get(combat_owner, country_io.DEFAULT_NATION_COLOR)
         icon = symbol_loader.get_symbol(
             unit.get("type", ""), zoom=UNIT_ICON_ZOOM, color=row_owner_color, country=combat_owner)
         self.unit_row_icons[row_key] = self.fit_icon(

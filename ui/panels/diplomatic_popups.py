@@ -86,7 +86,7 @@ class DiplomaticPopup:
 
         # Draw close button
         ui_elements.draw_pixel_button(surface, self.x_rect, (150, 0, 0))
-        x_surf = self.font_body.render("X", True, (255, 255, 255))
+        x_surf = self.font_body.render("X", True, c.COLOR_WHITE)
         surface.blit(x_surf, (self.x_rect.x + 8, self.x_rect.y + 3))
 
         # Draw Title

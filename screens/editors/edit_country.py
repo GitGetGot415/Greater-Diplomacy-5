@@ -25,14 +25,14 @@ EDIT_COUNTRY_UI_X3 = 850
 
 # https://smilebasic.com/en/e-manual/manual28/
 EDITOR_COLOR_PALETTE = [
-    (0,0,0),            # Black
+    c.COLOR_BLACK,            # Black
     (32,32,32),         # Very Dark Grey
     (64,64,64),         # Dark Grey
     (96,96,96),         # Darkish Grey
     (128,128,128),      # Grey
     (196,196,196),      # Light Grey
     (220,220,220),      # Very Light Grey
-    (255,255,255),      # White
+    c.COLOR_WHITE,      # White
     
     (255,96,96),        # Light Red
     (255,200,20),       # Light Orange
@@ -228,7 +228,7 @@ class Edit_Country_Screen(Screen):
         self.portrait_surf.fill((255, 255, 255, 255))
         
         # Editor State
-        self.active_color = (0, 0, 0)
+        self.active_color = c.COLOR_BLACK
         self.draw_mode = "BRUSH" # Can be "BRUSH" or "FILL"
         self.fields = {key: TextField(input_box_x, y, *EDIT_COUNTRY_FIELD_SIZE,
                                       max_length=c.COUNTRY_NAME_MAX_LENGTH, pad_x=10)
@@ -553,7 +553,7 @@ class Edit_Country_Screen(Screen):
         heading_font = fonts.get("heading2")
         normal_font = fonts.get("normal")
 
-        surface.blit(title_font.render("Edit Country Identity", True, (255, 255, 255)), (EDIT_COUNTRY_TITLE_X, EDIT_COUNTRY_TITLE_Y))
+        surface.blit(title_font.render("Edit Country Identity", True, c.COLOR_WHITE), (EDIT_COUNTRY_TITLE_X, EDIT_COUNTRY_TITLE_Y))
 
         # Render Scaled Canvases
         scaled_flag = pygame.transform.scale(self.flag_surf, (self.flag_rect.width, self.flag_rect.height))
@@ -588,7 +588,7 @@ class Edit_Country_Screen(Screen):
         else:
             pygame.draw.rect(surface, self.active_color, (color_x, color_y, 60, 60))
             
-        pygame.draw.rect(surface, (255, 255, 255), (color_x, color_y, 60, 60), 2)
+        pygame.draw.rect(surface, c.COLOR_WHITE, (color_x, color_y, 60, 60), 2)
         surface.blit(normal_font.render("Selected", True, c.UI_TEXT_LIGHT), (color_x, color_y - 20))
 
         # --- Map Color Preview ---
@@ -596,7 +596,7 @@ class Edit_Country_Screen(Screen):
         map_color_y = 600
         surface.blit(heading_font.render("Map Color", True, c.UI_TEXT_LIGHT), (map_color_x, map_color_y - 30))
         pygame.draw.rect(surface, self.new_map_color, (map_color_x, map_color_y, 60, 40))
-        pygame.draw.rect(surface, (255, 255, 255), (map_color_x, map_color_y, 60, 40), 2)
+        pygame.draw.rect(surface, c.COLOR_WHITE, (map_color_x, map_color_y, 60, 40), 2)
 
         # Text field labels sit above their boxes, which draw with the other elements.
         for _key, label, y in EDIT_COUNTRY_FIELDS:

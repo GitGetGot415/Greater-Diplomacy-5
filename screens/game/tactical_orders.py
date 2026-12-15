@@ -22,6 +22,7 @@ from ui.panels.unit_commands import (
 from screens.game import map_input
 from ui.background_styles import ORDERS_PANEL_STYLES
 from ui.widgets import ui_elements
+from data.io import country_io
 
 
 # ==========================================
@@ -195,7 +196,7 @@ class Tactical_Orders_Screen(UnitCommandControls, Screen):
         title_font = fonts.get("heading2")
         tiny_font = fonts.get("tiny")
         title = fit_text("TACTICAL ORDERS", title_font, self.PANEL_WIDTH - 62)
-        surface.blit(title_font.render(title, True, (255, 255, 255)),
+        surface.blit(title_font.render(title, True, c.COLOR_WHITE),
                      (self.PANEL_X + PANEL_INSET, PANEL_Y + TITLE_OFFSET_Y))
 
         help_text = self._hovered_action_help(pygame.mouse.get_pos())
@@ -226,7 +227,7 @@ class Tactical_Orders_Screen(UnitCommandControls, Screen):
         self.cancel_rects = []
         small_font = fonts.get("small")
         tiny_font = fonts.get("tiny")
-        owner_color = map_ref.nation_colors.get(map_ref.session.player_country, (255, 255, 0))
+        owner_color = map_ref.nation_colors.get(map_ref.session.player_country, country_io.DEFAULT_NATION_COLOR)
 
         if self._player_record is not None:
             unit, province, _index = self._player_record

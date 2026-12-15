@@ -444,7 +444,7 @@ class _VariablesScreen(_ModalScreen):
         self.label(surface, "Starting Value:", (self.form_x, p.y + 216))
 
         if not self.variables:
-            self.label(surface, "No variables yet.", (self.list_x + 4, self.list_top + 6), (150, 150, 150))
+            self.label(surface, "No variables yet.", (self.list_x + 4, self.list_top + 6), c.UI_TEXT_MUTED)
 
         self.draw_list_scrollbar(surface, self.list_x + self.LIST_W - 18, self.list_top,
                                  self.list_view_h, scroll=self.pane("vars"))
@@ -1079,7 +1079,7 @@ class _EventEditScreen(_ModalScreen):
 
         if not self.acts:
             self.label(surface, "No actions yet -- add one below.",
-                       (self.list_x + 4, self.act_top + 8), (150, 150, 150))
+                       (self.list_x + 4, self.act_top + 8), c.UI_TEXT_MUTED)
 
         self.draw_list_scrollbar(surface, p.right - 26, self.cond_top, self.LIST_VIEW_H,
                                  scroll=self.pane("conds"))
@@ -1098,7 +1098,7 @@ class _EventEditScreen(_ModalScreen):
             except (ValueError, AttributeError):
                 color = (128, 128, 128)
             pygame.draw.rect(surface, color if len(color) == 3 else (128, 128, 128), rect)
-            pygame.draw.rect(surface, (255, 255, 255), rect, 1)
+            pygame.draw.rect(surface, c.COLOR_WHITE, rect, 1)
             return
 
         size = c.PORTRAIT_SIZE if kind == "portrait" else c.FLAG_SIZE
@@ -1111,7 +1111,7 @@ class _EventEditScreen(_ModalScreen):
             surface.blit(thumb, thumb.get_rect(center=rect.center))
         except Exception:
             pygame.draw.rect(surface, (128, 128, 128), rect)
-        pygame.draw.rect(surface, (255, 255, 255), rect, 1)
+        pygame.draw.rect(surface, c.COLOR_WHITE, rect, 1)
 
 
 # ==========================================
@@ -1328,7 +1328,7 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
 
         if self.target and not self._events():
             self.label(surface, "No events for this nation yet.",
-                       (self.events_x + 4, self.events_top + 8), (150, 150, 150))
+                       (self.events_x + 4, self.events_top + 8), c.UI_TEXT_MUTED)
 
         self.draw_list_scrollbar(surface, self.nat_x + self.NAT_W - 18, self.nations_top,
                                  self.nations_view_h, scroll=self.pane("nations"))

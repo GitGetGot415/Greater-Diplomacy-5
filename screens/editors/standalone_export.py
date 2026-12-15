@@ -64,7 +64,7 @@ SWATCH_SIZE = (36, 36)
 TEXT_COLOR = (230, 230, 230)
 PANEL_COLOR = (34, 40, 52)
 PANEL_BORDER_COLOR = (90, 110, 140)
-SWATCH_BORDER_COLOR = (255, 255, 255)
+SWATCH_BORDER_COLOR = c.COLOR_WHITE
 FOOTER_Y = c.SCREEN_HEIGHT - 70
 FOOTER_BUTTON_SIZE = (180, 44)
 # The large Close Preview button stays in the bottom-left on every preview screen.

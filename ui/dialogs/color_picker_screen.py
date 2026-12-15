@@ -99,7 +99,7 @@ class ColorPickerScreen(ModalScreen):
         swatch_rect = pygame.Rect(0, 0, 80, 80)
         swatch_rect.center = (self.panel_rect.right - 80, self.panel_rect.y + 90)
         pygame.draw.rect(surface, self.current_color, swatch_rect)
-        pygame.draw.rect(surface, (255, 255, 255), swatch_rect, 2)
+        pygame.draw.rect(surface, c.COLOR_WHITE, swatch_rect, 2)
 
         hex_label = fonts.get("normal").render("Hex:", True, c.UI_TEXT_BRIGHT)
         surface.blit(hex_label, hex_label.get_rect(midright=(self.hex_field.rect.x - 4, self.hex_field.rect.centery)))
