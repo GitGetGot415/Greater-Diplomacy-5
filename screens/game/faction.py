@@ -171,7 +171,7 @@ class Faction_Screen(Screen):
         if new_name and old_name and new_name != old_name:
             renamed = rename_player_faction(self.map_screen, new_name)
             if renamed:
-                self.map_screen.show_feedback(f"Faction renamed to {new_name}")
+                self.map_screen.show_feedback(f"Faction renamed to {new_name}.")
                 country_names.clear_country_name_cache(self.map_screen)
                 self.map_screen.refresh_diplomacy_maps()
             else:

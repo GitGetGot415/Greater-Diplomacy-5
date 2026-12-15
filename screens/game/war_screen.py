@@ -141,7 +141,7 @@ class Declare_War_Screen(MapOverlayScreen):
                 if not draft_lists[self.target_nation]:
                     del draft_lists[self.target_nation]
 
-            self.map_screen.show_feedback("War Declaration Cancelled.")
+            self.map_screen.show_feedback("War declaration cancelled.")
             self.done = True
         else:
             # Overwrites any existing declaration without triggering the toggle/delete logic

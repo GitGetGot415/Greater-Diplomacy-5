@@ -1010,7 +1010,7 @@ class Deal_Screen(MapOverlayScreen):
             self.map_screen.world.nation_data, self.player, self.target_nation,
             only_actions=["PEACE_TREATY", "CEASEFIRE", "TRADE"])
         self._clear_draft()
-        self.map_screen.show_feedback("Offer Cancelled.")
+        self.map_screen.show_feedback("Offer cancelled.")
         if removed and not self.is_peace:
             sound_effects.play_ui_sound("delete_message")
         self.done = True

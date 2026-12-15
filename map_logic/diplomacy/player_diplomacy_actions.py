@@ -135,7 +135,7 @@ def handle_specific_action(context, action_type):
     # Block puppets from creating/joining factions independently
     if action_type in ["CREATE_FACTION", "JOIN_FACTION_REQ", "FACTION_INVITE", "LEAVE_FACTION", "DISBAND_FACTION", "KICK_FACTION_MEMBER"]:
         if context.world.nation_data.get(context.session.player_country, {}).get("master"):
-            context.show_feedback("Puppets cannot handle faction diplomacy independently!")
+            context.show_feedback("Puppets cannot handle faction diplomacy independently.")
             return
 
     # Pre-flight Check: Ensure we don't accidentally leave/disband while an invite is pending
@@ -159,7 +159,7 @@ def handle_specific_action(context, action_type):
         
         # Block the action entirely if an invite is en route or military action is pending
         if has_blocking_action:
-            context.show_feedback("Cannot leave with pending invites or military actions!")
+            context.show_feedback("Cannot leave with pending invites or military actions.")
             return
         
         # Silently cancel any unsent invites and proceed
@@ -284,16 +284,16 @@ def handle_accept_req(context, target=None, custom_msg=None):
 
         if action == "FACTION_INVITE":
             if my_faction:
-                context.show_feedback("Must leave your current faction first!")
+                context.show_feedback("Leave your current faction first.")
                 return
         elif action == "JOIN_FACTION_REQ":
             # They are joining OUR faction, so having one is a requirement, not a blocker.
             if not queries.is_faction_leader(context.session.player_country, context.world.nation_data):
-                context.show_feedback("You are no longer the leader, cannot accept!")
+                context.show_feedback("You are no longer the leader and cannot accept.")
                 return
         elif action == "CREATE_FACTION":
             if my_faction:
-                context.show_feedback("Must leave your current faction first!")
+                context.show_feedback("Leave your current faction first.")
                 return
         elif action in ["PEACE_TREATY", "CEASEFIRE"]:
             reason = peace_scope.refusal_reason(context.session.player_country, target, context.world.nation_data)

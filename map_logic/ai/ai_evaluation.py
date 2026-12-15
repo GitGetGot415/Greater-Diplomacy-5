@@ -84,7 +84,7 @@ def _model_reply(result, mode, canned, nation, nation_data, accepted=None, recip
 
     provider_error = isinstance(result, dict) and result.get("error")
     reply = _reply(canned(), result if isinstance(result, dict) and not provider_error else None, accepted)
-    reply["llm_diagnostic"] = ("Model request was canceled." if result is None and ai_handler._aborted(turn_id)
+    reply["llm_diagnostic"] = ("Model request was cancelled." if result is None and ai_handler._aborted(turn_id)
                                else reason)
     if result is not None and user_prompt is not None and (not provider_error or result.get("invalid_json")):
         async def repair():
@@ -635,7 +635,7 @@ async def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai
         reply = canned_verdict_reply(nation_data, map_data, ai_nation, sender_nation,
                                      action_type, custom_msg, world=world,
                                      scenario_settings=scenario_settings)
-        reply["llm_diagnostic"] = "Model request was canceled."
+        reply["llm_diagnostic"] = "Model request was cancelled."
         return reply
 
     if human_players is None:
@@ -710,7 +710,7 @@ async def process_custom_message(nation_data, active_nations, ai_nation, sender_
 
     if ai_handler._aborted(turn_id):
         reply = _reply(ai_prompts.AI_FALLBACK_RESPONSES["GENERIC_MESSAGE"])
-        reply["llm_diagnostic"] = "Model request was canceled."
+        reply["llm_diagnostic"] = "Model request was cancelled."
         return reply
 
     if human_players is None:

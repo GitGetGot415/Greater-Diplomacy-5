@@ -46,7 +46,7 @@ def _has_active_countries(map_screen):
     Six of them used to carry this check written out verbatim, message and all.
     """
     if not queries.get_living_nations(map_screen.world.map_data):
-        map_screen.show_feedback("No active countries on map!")
+        map_screen.show_feedback("No active countries on the map.")
         return False
     return True
 
@@ -85,7 +85,7 @@ def editor_load_map(map_screen):
 
             screen_runner.run_loading(
                 LoadingSteps(load_steps(), load_map.map_asset_loading_step_count(path) + 1), "Loading Map...",
-                on_done=lambda _: map_screen.show_feedback("Map Loaded into Editor"))
+                on_done=lambda _: map_screen.show_feedback("Map loaded into the editor."))
 
     pickers.open_file_browser(map_screen, "Select Map Folder to Edit", c.SCENARIOS_CUSTOM_DIR,
                               mode="select_folder", on_result=on_picked)
@@ -411,7 +411,7 @@ def open_convoy_converter(map_screen, province):
     """Opens a native screen to select which units on a tile should be converted to convoys/trucks."""
     units = province.get("units", [])
     if not units:
-        map_screen.show_feedback("No units on tile to convert!")
+        map_screen.show_feedback("No units in this province to convert.")
         return
 
     _launch_editor_screen(map_screen, "Convoy_Converter_Screen", province)
@@ -419,7 +419,7 @@ def open_convoy_converter(map_screen, province):
 def open_unit_transfer(map_screen, province):
     """Opens a native screen to give selected units on a tile to another country."""
     if not province.get("units"):
-        map_screen.show_feedback("No units on tile to transfer!")
+        map_screen.show_feedback("No units in this province to transfer.")
         return
 
     _launch_editor_screen(map_screen, "Unit_Transfer_Screen", province)

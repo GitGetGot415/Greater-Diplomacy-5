@@ -513,10 +513,10 @@ class Messages_Screen(Screen):
                             if pending.get("action") == "TRADE" and not diplomacy_messages.get_pending(
                                     self.map_screen.world.nation_data, self.map_screen.session.player_country, self.selected_recipient):
                                 sound_effects.play_ui_sound("delete_message")
-                            self.map_screen.show_feedback("Trade Offer Cancelled.")
+                            self.map_screen.show_feedback("Trade offer cancelled.")
                         elif idx == "WAR_DECLARATION":
                             diplomacy_messages.clear_pending(self.map_screen.world.nation_data, self.map_screen.session.player_country, self.selected_recipient)
-                            self.map_screen.show_feedback("War Declaration Cancelled.")
+                            self.map_screen.show_feedback("War declaration cancelled.")
                         elif isinstance(idx, str) and idx.startswith("FORMAL_"):
                             act_name = idx[7:]
                             pending = diplomacy_messages.get_pending(
@@ -530,7 +530,7 @@ class Messages_Screen(Screen):
                                     volunteers.cancel_offer(
                                         self.map_screen, self.map_screen.session.player_country,
                                         self.selected_recipient)
-                                    self.map_screen.show_feedback("Volunteer Offer Cancelled.")
+                                    self.map_screen.show_feedback("Volunteer offer cancelled.")
                                 else:
                                     self.map_screen.show_feedback("Cannot undo after the volunteer offer was delivered.")
                             elif act_name == volunteers.RECALL_ACTION:
@@ -540,7 +540,7 @@ class Messages_Screen(Screen):
                                 self.map_screen.show_feedback(msg)
                             else:
                                 diplomacy_messages.clear_pending(self.map_screen.world.nation_data, self.map_screen.session.player_country, self.selected_recipient)
-                                self.map_screen.show_feedback(f"{act_name.replace('_', ' ').title()} Cancelled.")
+                                self.map_screen.show_feedback(f"{act_name.replace('_', ' ').capitalize()} cancelled.")
                         else:
                             if isinstance(idx, int) and 0 <= idx < len(self.drafts):
                                 self.drafts.pop(idx)

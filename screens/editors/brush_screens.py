@@ -105,7 +105,7 @@ class Convoy_Converter_Screen(_ProvinceUnitChecklistScreen):
 
         if changes:
             self.map_screen.queue_editor_visual_refresh()
-        self.map_screen.show_feedback("Unit transport status updated!")
+        self.map_screen.show_feedback("Unit transport status updated.")
         self.done = True
 
 

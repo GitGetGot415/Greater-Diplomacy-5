@@ -91,12 +91,12 @@ class Declare_Independence_Screen(MapOverlayScreen):
             self.map_screen.show_feedback("Tactical independence is unavailable in multiplayer.")
             return
         if not self.name_field.text.strip():
-            self.map_screen.show_feedback("Please enter a name!")
+            self.map_screen.show_feedback("Enter a name.")
             return
             
         unit = self.map_screen.session.player_unit
         if not unit:
-            self.map_screen.show_feedback("Error: No tactical unit found.")
+            self.map_screen.show_feedback("No tactical unit found.")
             return
             
         old_tag = self.map_screen.session.player_country

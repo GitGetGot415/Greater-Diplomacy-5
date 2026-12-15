@@ -326,7 +326,7 @@ class Edit_Country_Screen(Screen):
                     new_img = pygame.image.load(file_path).convert()
                     self.flag_surf = pygame.transform.scale(new_img, self.flag_size)
                     self.save_state()
-                    self.map_screen.show_feedback("Flag Imported!")
+                    self.map_screen.show_feedback("Flag imported.")
                 except Exception as e:
                     self.map_screen.show_feedback("Failed to import flag.")
 
@@ -340,7 +340,7 @@ class Edit_Country_Screen(Screen):
                     new_img = pygame.image.load(file_path).convert()
                     self.portrait_surf = pygame.transform.scale(new_img, self.portrait_size)
                     self.save_state()
-                    self.map_screen.show_feedback("Portrait Imported!")
+                    self.map_screen.show_feedback("Portrait imported.")
                 except Exception as e:
                     self.map_screen.show_feedback("Failed to import portrait.")
 
@@ -388,7 +388,7 @@ class Edit_Country_Screen(Screen):
     def reset_map_color(self):
         """Resets the map color to the original value stored upon entering the editor."""
         self.new_map_color = list(self.orig_map_color)
-        self.map_screen.show_feedback("Map color reset to default!")
+        self.map_screen.show_feedback("Map color reset to default.")
         self.save_state()
 
     def confirm_reset(self, target_type):
@@ -397,7 +397,7 @@ class Edit_Country_Screen(Screen):
         elif target_type == "PORTRAIT":
             self.portrait_surf = queries.decode_b64_to_surf("DEFAULT", self.portrait_size, is_portrait=True, country_name=self.editing_country)
 
-        self.map_screen.show_feedback(f"{target_type.title()} reset to default!")
+        self.map_screen.show_feedback(f"{target_type.capitalize()} reset to default.")
         self.save_state()
 
     def open_switch_appearance_menu(self):
@@ -474,7 +474,7 @@ class Edit_Country_Screen(Screen):
                 and self.editing_country != self.map_screen.session.player_country):
             self.map_screen.session.pending_subject_appearances[self.editing_country] = queries.country_appearance_draft(p_data)
         
-        self.map_screen.show_feedback("Country Data Saved!")
+        self.map_screen.show_feedback("Country data saved.")
         self.finish_exit()
 
     def execute_draw(self, mx, my, is_click):

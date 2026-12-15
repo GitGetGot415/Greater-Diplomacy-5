@@ -836,7 +836,7 @@ class Map(StateAccess, Screen):
             if isinstance(element, Button):
                 element.is_pressed = False
         map_buttons.update_button_states(self)
-        self.show_feedback("Map Unlocked")
+        self.show_feedback("Map unlocked.")
 
     def save_map_data(self, save_name=None, *, overwrite=False, save_path=None):
         if self.session.is_saving:
@@ -990,7 +990,7 @@ class Map(StateAccess, Screen):
         refresh_map.invalidate_map_surface_cache(self)
         self.refresh_map_layers(*self.ALL_MAP_LAYERS)
         self.update_country_centers()
-        self.show_feedback("Maps refreshed!")
+        self.show_feedback("Maps refreshed.")
 
     def show_navigation_tutorial(self):
         """Reopen Help from the persistent Help button, at the topic viewed last."""
@@ -1003,7 +1003,7 @@ class Map(StateAccess, Screen):
                 for province in self.world.map_data.values():
                     owner = province.get("owner", "Unclaimed")
                     province["cores"] = [owner] if owner not in c.OWNERLESS_OWNERS else []
-                self.show_feedback("Auto-assigned all cores!")
+                self.show_feedback("All cores auto-assigned.")
                 if self.map_mode == "CORES":
                     self.refresh_map_layers("cores")
             else:
@@ -1082,7 +1082,7 @@ class Map(StateAccess, Screen):
             pass
 
     def cancel_exit(self):
-        self.show_feedback("Exit cancelled")
+        self.show_feedback("Exit cancelled.")
 
     def confirm_exit(self):
         sound_effects.play_ui_sound("back")
@@ -1212,7 +1212,7 @@ class Map(StateAccess, Screen):
         self.selected_unit_ids.update(unit["unit_id"] for unit in eligible)
         if eligible and self.selected_unit_ids != previous_selection and sound_kind is not None:
             sound_effects.play_ui_sound(sound_kind)
-        self.show_feedback(f"{count_label(len(self.selected_unit_ids), 'unit')} selected")
+        self.show_feedback(f"{count_label(len(self.selected_unit_ids), 'unit')} selected.")
 
     def click_select_map_units(self, units, additive=False):
         """Apply the shared plain-click/Shift-click unit-selection convention.
@@ -1271,7 +1271,7 @@ class Map(StateAccess, Screen):
             self.show_feedback(str(exc))
             return False
         self.invalidate_map_presentation_cache()
-        self.show_feedback(f"{count_label(len(choices), 'unit')} routed to province {destination['id']}")
+        self.show_feedback(f"{count_label(len(choices), 'unit')} routed to province {destination['id']}.")
         return True
 
     def can_issue_selected_move_orders(self, destination, append=False):
@@ -1302,7 +1302,7 @@ class Map(StateAccess, Screen):
         if army:
             sound_effects.play_ui_sound("create_army")
             self.invalidate_map_presentation_cache()
-            self.show_feedback(f"Created {army['name']}")
+            self.show_feedback(f"Created {army['name']}.")
         return army
 
     def assign_selection_to_army(self, army_id):
@@ -1313,7 +1313,7 @@ class Map(StateAccess, Screen):
             self.world.nation_data, self.world.map_data)
         if changed:
             self.invalidate_map_presentation_cache()
-            self.show_feedback("Selected units assigned to army")
+            self.show_feedback("Selected units assigned to the army.")
         return changed
 
     def ungroup_selection(self):
@@ -1324,7 +1324,7 @@ class Map(StateAccess, Screen):
                                         self.world.nation_data, self.world.map_data)
         if changed:
             self.invalidate_map_presentation_cache()
-            self.show_feedback("Selected units removed from their armies")
+            self.show_feedback("Selected units removed from their armies.")
         return changed
 
     def select_army(self, army_id, open_orders=True):
@@ -1369,7 +1369,7 @@ class Map(StateAccess, Screen):
         unit_library = queries.get_unit_library(self)
         building_library = queries.get_building_library(self)
         if not unit_library:
-            self.show_feedback("Error: unit library not found!")
+            self.show_feedback("Unit library not found.")
             return
 
         updated_count = 0
@@ -1622,7 +1622,7 @@ class Map(StateAccess, Screen):
         # Merge the unit sync into this function
         self.sync_units_to_data()
 
-        self.show_feedback(f"Data Resynced! Added {added_count}, Updated {updated_count}. Objects Synced.")
+        self.show_feedback(f"Data resynced. Added {added_count}, updated {updated_count}.")
 
     def set_editor_selection_tool(self, tool):
         """Select the local territory and core painting tool."""
@@ -1767,7 +1767,7 @@ class Map(StateAccess, Screen):
             self.session.viewing_ai_moves = False # Safely unlock PyGame UI rendering
 
             map_buttons.update_button_states(self)
-            self.show_feedback("Multi-Turn Processing Complete!")
+            self.show_feedback("Multi-turn processing complete.")
             return
 
         if self.session.ai_processing_complete:
@@ -1784,7 +1784,7 @@ class Map(StateAccess, Screen):
                 self.refresh_map_layers("political", "relations", "fog")
                 map_buttons.render_buttons(self)
                 elapsed_seconds = (pygame.time.get_ticks() - self.session.turn_start_time) / 1000.0
-                self.show_feedback(f"AI Strategy generated in {elapsed_seconds:.2f}s")
+                self.show_feedback(f"AI strategy generated in {elapsed_seconds:.2f}s.")
                 print(f"[PERFORMANCE] Phase 1 completed in {elapsed_seconds:.2f} seconds.")
 
         self.bg_color = camera_handler.get_dynamic_ocean_color(self.camera, self.min_zoom)

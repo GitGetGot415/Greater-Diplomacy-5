@@ -99,7 +99,7 @@ def save_editor_state(context):
 def restore_editor_state(context):
     """Restores the last map state from the editor history (Undo)."""
     if not context.session.editor_history:
-        context.show_feedback("Nothing to undo!")
+        context.show_feedback("Nothing to undo.")
         return
         
     # Save the current state to the redo stack before replacing it
@@ -107,13 +107,13 @@ def restore_editor_state(context):
         
     last_state = context.session.editor_history.pop()
     _apply_map_state(context, last_state)
-    context.show_feedback("Undo Successful")
+    context.show_feedback("Undo complete.")
 
 
 def redo_editor_state(context):
     """Restores the next map state from the redo history (Redo)."""
     if not context.session.editor_redo_history:
-        context.show_feedback("Nothing to redo!")
+        context.show_feedback("Nothing to redo.")
         return
         
     # Save the current state to the undo stack before replacing it
@@ -121,7 +121,7 @@ def redo_editor_state(context):
         
     next_state = context.session.editor_redo_history.pop()
     _apply_map_state(context, next_state)
-    context.show_feedback("Redo Successful")
+    context.show_feedback("Redo complete.")
 
 
 def can_bulk_edit_map(context):

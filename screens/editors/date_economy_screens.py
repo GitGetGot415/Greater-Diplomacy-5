@@ -338,7 +338,7 @@ class Starting_Economy_List_Screen(NationListOverlayScreen):
                 if cid in self.map_screen.world.nation_data:
                     for res in c.ECON_RESOURCE_KEYS:
                         self.map_screen.world.nation_data[cid][res] = 0
-            self.map_screen.show_feedback("Reset starting economy for all nations!")
+            self.map_screen.show_feedback("Starting economy reset for all nations.")
             self.done = True
 
         dialogs.ask_yes_no("Confirm Reset", "Are you sure you want to reset every starting economy to 0?", on_confirm)

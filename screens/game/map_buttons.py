@@ -342,7 +342,7 @@ def _export_tournament_move(map_screen):
         except (OSError, ValueError) as error:
             map_screen.show_feedback(f"Move export failed: {error}")
             return
-        map_screen.show_feedback(f"Move exported to {path}")
+        map_screen.show_feedback(f"Move exported to {path}.")
 
     file_exchange.choose_save_destination(export_path, export, game_state=map_screen,
                                           title="Export Turn")
@@ -361,7 +361,7 @@ def _import_tournament_move(map_screen):
                     show_move_rejection(map_screen, rejection)
                 map_screen.show_feedback("Move import rejected. See the notification for details.")
                 return
-            map_screen.show_feedback(f"Move imported from {os.path.basename(file_path)}")
+            map_screen.show_feedback(f"Move imported from {os.path.basename(file_path)}.")
 
             map_screen.refresh_map_layers(
                 "political", "factions", "relations", "cores", "faction_territories")

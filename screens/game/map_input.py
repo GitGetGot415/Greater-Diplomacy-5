@@ -587,7 +587,7 @@ def _paint_building(map_screen, province, before_change):
     # Stop Advanced Buildings on empty tiles
     is_advanced = "Refinery" in map_screen.brush_building or "Recruitment" in map_screen.brush_building
     if is_advanced and not queries.has_basic_factory(province):
-        map_screen.show_feedback("Requires a Basic Factory first!")
+        map_screen.show_feedback("Requires a Basic Factory first.")
         return False
 
     new_list = _buildings_after_brush(current_buildings, map_screen.brush_building)
@@ -645,7 +645,7 @@ def _place_unit_with_brush(map_screen, province, before_change=None):
             if before_change:
                 before_change()
             province["units"] = []
-            map_screen.show_feedback("Units cleared from province")
+            map_screen.show_feedback("Units cleared from the province.")
             return True
         return False
     if map_screen.brush_unit == "Convoy":
@@ -659,7 +659,7 @@ def _place_unit_with_brush(map_screen, province, before_change=None):
 
     owner = province.get("owner", "Unclaimed")
     if owner in c.UNPLAYABLE_NATIONS:
-        map_screen.show_feedback("Cannot place units in unowned territory!")
+        map_screen.show_feedback("Cannot place units in an unowned province.")
         return False
     try:
         unit_actions.place_units(map_screen, province, owner, map_screen.brush_unit, before_change=before_change)
@@ -668,7 +668,7 @@ def _place_unit_with_brush(map_screen, province, before_change=None):
         return False
     owner_name = queries.get_country_display_name(owner, map_screen.world.nation_data)
     label = queries.get_unit_display_name(map_screen.brush_unit, context=map_screen)
-    map_screen.show_feedback(f"Placed {label} for {owner_name}")
+    map_screen.show_feedback(f"Placed {label} for {owner_name}.")
     return True
 
 
@@ -796,7 +796,7 @@ def _handle_mail_box(map_screen, event):
     if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
         if mail_rect.collidepoint(event.pos):
             if map_screen.session.tactical_mode:
-                map_screen.show_feedback("Tactical Mode: Cannot send messages directly.")
+                map_screen.show_feedback("In tactical mode you cannot send messages.")
                 map_screen.mail_input_active = False
             else:
                 map_screen.mail_input_active = True

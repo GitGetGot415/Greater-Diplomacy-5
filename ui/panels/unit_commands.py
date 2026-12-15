@@ -373,7 +373,7 @@ class UnitCommandControls:
             self.map_screen.show_feedback(
                 "This unit is recovering from an air drop and cannot be controlled."
                 if queries.unit_is_air_drop_recovering(unit) else
-                "Tactical Mode: You can only command your specific unit!")
+                "In tactical mode you can command only your own unit.")
             return True
         return False
 
@@ -723,7 +723,7 @@ class UnitCommandControls:
         # water by design.
         if (queries.is_water_province(province)
                 and not (unit.get("naval_unit") or queries.is_naval_unit(u_type, context=self.map_screen))):
-            self.map_screen.show_feedback("This unit cannot bombard from the water!")
+            self.map_screen.show_feedback("This unit cannot bombard from the water.")
             self.cancel_bombard_targeting(refresh=False)
             self.refresh_ui()
             return
@@ -732,14 +732,14 @@ class UnitCommandControls:
         in_range = queries.get_bombardment_targets(province, self.map_screen.world.id_to_province, bomb_range)
 
         if dest["id"] not in in_range:
-            self.map_screen.show_feedback("Target out of bombardment range!")
+            self.map_screen.show_feedback("Target out of bombardment range.")
             return
 
         # A gun that is firing stays put, so any queued movement is dropped
         unit_actions.apply_action(self.map_screen, self.map_screen.session.player_country, province, unit, {"type": "BOMBARD", "target_id": dest["id"]})
         self._mark_draft_changed()
         self.cancel_bombard_targeting(refresh=False)
-        self.map_screen.show_feedback(f"Bombarding Province {dest['id']} (cannot move this turn)")
+        self.map_screen.show_feedback(f"Bombarding province {dest['id']}. The unit cannot move this turn.")
         self.refresh_ui()
 
     def disband_unit(self, index, province=None):
@@ -754,7 +754,7 @@ class UnitCommandControls:
                 return
             unit_actions.apply_action(self.map_screen, self.map_screen.session.player_country, province, unit, {"type": "DISBAND", "turns_left": 1})
             self._mark_draft_changed()
-            self.map_screen.show_feedback(f"Disbanding {queries.get_unit_display_name(unit.get('type'), self.unit_library)} (1 turn)")
+            self.map_screen.show_feedback(f"Disbanding {queries.get_unit_display_name(unit.get('type'), self.unit_library)} ({count_label(1, 'turn')}).")
             self.refresh_ui()
 
     def convert_unit(self, index, province=None):
@@ -936,7 +936,7 @@ class UnitCommandControls:
                 if had_order:
                     self._play_order_sound("cancel_orders", [result])
                 self._mark_draft_changed()
-                self.map_screen.show_feedback("Order Cancelled")
+                self.map_screen.show_feedback("Order cancelled.")
                 self.refresh_ui()
 
     @property

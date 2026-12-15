@@ -195,7 +195,7 @@ class Production_Screen(Screen):
                     if self.btn_back and self.btn_back.rect.collidepoint(event.pos):
                         self.exit_screen() # Allow back button explicitly
                     else:
-                        self.map_screen.show_feedback("Tactical Mode: Cannot interact with national production.")
+                        self.map_screen.show_feedback("In tactical mode you cannot change national production.")
             return
 
         super().handle_events(events)
@@ -676,7 +676,7 @@ class Production_Screen(Screen):
         except ValueError:
             return
         self._mark_draft_changed()
-        self.map_screen.show_feedback("Cancelled & Refunded")
+        self.map_screen.show_feedback("Order cancelled and refunded.")
         self.refresh_ui()
 
     def additional_events(self, event):

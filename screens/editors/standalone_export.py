@@ -389,7 +389,7 @@ class Standalone_Export_Screen(Screen):
     def _run_export(self, steps):
         screen_runner.run_loading(
             steps, "Exporting Standalone Game...",
-            on_done=lambda path: self.map_screen.show_feedback(f"Exported standalone game to {path}"),
+            on_done=lambda path: self.map_screen.show_feedback(f"Exported standalone game to {path}."),
             on_error=lambda error: dialogs.show_error("Standalone Export", str(error)))
 
 

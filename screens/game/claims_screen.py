@@ -145,7 +145,7 @@ class Claims_Screen(MapOverlayScreen):
 
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and not self.is_over_ui():
             if self.map_screen.session.tactical_mode:
-                self.map_screen.show_feedback("Tactical Mode: Cannot modify claims.")
+                self.map_screen.show_feedback("In tactical mode you cannot change claims.")
                 return
 
             dest = self.get_clicked_province(event.pos)

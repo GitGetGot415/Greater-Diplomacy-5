@@ -159,7 +159,7 @@ async def _resolve_turn_and_refresh(context):
         map_buttons.render_buttons(context)
 
         elapsed_seconds = (pygame.time.get_ticks() - session_state.turn_start_time) / 1000.0
-        context.show_feedback(f"Turn resolved in {elapsed_seconds:.2f}s")
+        context.show_feedback(f"Turn resolved in {elapsed_seconds:.2f}s.")
     except Exception:
         session_state.thread_error = traceback.format_exc()
         print(f"[ERROR] Background turn crashed:\n{session_state.thread_error}")

@@ -301,7 +301,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         if self.read_only:
             return
         if self.map_screen.session.tactical_mode:
-            self.map_screen.show_feedback("Tactical Mode: You can only command your specific unit!")
+            self.map_screen.show_feedback("In tactical mode you can command only your own unit.")
             return
         units = self.target_province.get("units", [])
         if index == "ALL":
@@ -845,7 +845,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         if cleared_any:
             played_sound = self._play_order_sound("cancel_orders", cancelled_orders)
             self._mark_draft_changed()
-            self.map_screen.show_feedback("All orders cleared")
+            self.map_screen.show_feedback("All orders cleared.")
         if cleared_any or cancelled_targeting:
             self.refresh_ui()
         return played_sound

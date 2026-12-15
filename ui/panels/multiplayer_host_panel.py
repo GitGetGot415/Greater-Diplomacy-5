@@ -123,7 +123,7 @@ def export_next_turn(map_ref):
     keys_dict = map_ref.session.multiplayer_keys_dict
 
     if not master_key or not keys_dict:
-        map_ref.show_feedback("Error: Host keys missing. Did you init multiplayer?")
+        map_ref.show_feedback("Host keys are missing. Set up multiplayer first.")
         return
 
     def export(path, _overwrite):
@@ -138,7 +138,7 @@ def export_next_turn(map_ref):
         # Reset protected countries only after the export completes.
         map_ref.session.multiplayer_protected_countries = set()
         map_ref.session.submitted_moves = set()
-        map_ref.show_feedback(f"Tournament exported to {path}")
+        map_ref.show_feedback(f"Tournament exported to {path}.")
 
     file_exchange.choose_save_destination(export_path, export, game_state=map_ref,
                                           title="Export Tournament")

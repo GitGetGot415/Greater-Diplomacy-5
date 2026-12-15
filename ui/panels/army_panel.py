@@ -255,12 +255,12 @@ def _save_editor(map_screen):
         map_screen.world.nation_data,
         map_screen.world.map_data)
     if army is None:
-        map_screen.show_feedback("Army names cannot be blank")
+        map_screen.show_feedback("Enter a name.")
         return False
     map_screen.army_editor_state = None
     map_screen.army_custom_symbol_state = None
     _refresh_presentation(map_screen)
-    map_screen.show_feedback(f"Updated {army['name']}")
+    map_screen.show_feedback(f"Updated {army['name']}.")
     return True
 
 
@@ -311,7 +311,7 @@ def _set_custom_pixel(custom_state, canvas, position):
 def _apply_custom_symbol(map_screen, custom_state):
     custom_symbol = _custom_symbol_rows(custom_state["pixels"])
     if custom_symbol is None:
-        map_screen.show_feedback("Draw at least one red or black pixel")
+        map_screen.show_feedback("Draw at least one red or black pixel.")
         return
     editor_state = map_screen.army_editor_state
     editor_state["symbol"] = ""
@@ -763,17 +763,17 @@ def handle_event(map_screen, event, orders_screen=None):
             queries.disband_army(map_screen.session.player_country, army["id"],
                                   map_screen.world.nation_data, map_screen.world.map_data)
             _refresh_presentation(map_screen)
-            map_screen.show_feedback(f"Disbanded {army['name']}")
+            map_screen.show_feedback(f"Disbanded {army['name']}.")
         elif _move_up_rect(rect).collidepoint(event.pos):
             if queries.move_army(map_screen.session.player_country, army["id"], -1,
                                   map_screen.world.nation_data, map_screen.world.map_data):
                 _refresh_presentation(map_screen)
-                map_screen.show_feedback(f"Moved {army['name']} up")
+                map_screen.show_feedback(f"Moved {army['name']} up.")
         elif _move_down_rect(rect).collidepoint(event.pos):
             if queries.move_army(map_screen.session.player_country, army["id"], 1,
                                   map_screen.world.nation_data, map_screen.world.map_data):
                 _refresh_presentation(map_screen)
-                map_screen.show_feedback(f"Moved {army['name']} down")
+                map_screen.show_feedback(f"Moved {army['name']} down.")
         elif _target_area_rect(rect).collidepoint(event.pos):
             _open_target_area(map_screen, army)
         elif _edit_rect(rect).collidepoint(event.pos):

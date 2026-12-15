@@ -64,7 +64,7 @@ def process_queues(context):
                 if item.get("order_type") == "CORE":
                     ownership.add_core(context, province, current_owner, refresh_visuals=False, primary=False)
                     if current_owner == session_state.player_country:
-                        context.show_feedback(f"CORED: Province {province.get('id')}")
+                        context.show_feedback(f"Province {province.get('id')} cored.")
                         
                 elif item.get("order_type") == "REMOVE_CORE":
                     
@@ -183,7 +183,7 @@ def process_queues(context):
                                 _spawn_rebellion(ter_prov, ter_cores, c.REBELLION_TERTIARY_MILITIA)
                     
                     if current_owner == session_state.player_country:
-                        context.show_feedback(f"CORES REMOVED: Rebellion Sparked in {province.get('id')}!")
+                        context.show_feedback(f"Cores removed. Rebellion in province {province.get('id')}.")
                         
                         
                 else:
@@ -214,7 +214,7 @@ def process_queues(context):
                         province["buildings"].append(b_name)
                         
                         if current_owner == session_state.player_country:
-                            context.show_feedback(f"CONSTRUCTED: {b_name}")
+                            context.show_feedback(f"Constructed {b_name}.")
         
                 # --- CRITICAL FIX: Safely remove the item, accounting for list replacement ---
                 if item in b_queue:
@@ -238,7 +238,7 @@ def process_queues(context):
                 
                 province["units"].append(new_unit_data)
                 if current_owner == session_state.player_country:
-                    context.show_feedback(f"DEPLOYED: {unit_type}")
+                    context.show_feedback(f"Deployed {unit_type}.")
         
                 # --- CRITICAL FIX: Safely remove the item, accounting for list replacement ---
                 if item in u_queue:

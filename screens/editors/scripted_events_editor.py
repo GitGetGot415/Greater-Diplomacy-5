@@ -1339,7 +1339,7 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
 def open_scripted_events_editor(map_screen):
     active_countries = queries.get_living_nations(map_screen.world.map_data)
     if not active_countries:
-        map_screen.show_feedback("No active countries on map!")
+        map_screen.show_feedback("No active countries on the map.")
         return
 
     _run(Scripted_Events_Editor_Screen(map_screen))

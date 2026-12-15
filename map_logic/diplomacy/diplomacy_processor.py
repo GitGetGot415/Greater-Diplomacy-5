@@ -1124,7 +1124,7 @@ def _send_justify_wargoal(send):
     world.nation_data[send.country].setdefault("wargoals", {})[send.target] = {"type": c.WARGOAL_TAKE_CLAIMS}
     log_global_event(world.nation_data, f"{send.country} has justified a wargoal against {send.target}.")
     if send.country == send.session.player_country:
-        send.context.show_feedback(f"Wargoal Justification Complete against {send.target}!")
+        send.context.show_feedback(f"Wargoal justified against {queries.get_country_display_name(send.target, world.nation_data)}.")
     return True
 
 
@@ -1859,7 +1859,7 @@ def _process_claim_queues(context):
                 claim_queue.pop(0)
 
                 if country_name == session_state.player_country:
-                    context.show_feedback(f"Claim on Province {prov_id} complete!")
+                    context.show_feedback(f"Claim on province {prov_id} complete.")
 
         # --- PROCESS REVOKE QUEUE (Simultaneous) ---
         revoke_queue = data.get("revoke_queue", [])
@@ -1883,7 +1883,7 @@ def _process_claim_queues(context):
                     revoke_queue.pop(i)
 
                     if country_name == session_state.player_country:
-                        context.show_feedback(f"Claim on Province {prov_id} revoked!")
+                        context.show_feedback(f"Claim on province {prov_id} revoked.")
         # --- PROCESS RETURN QUEUE (Simultaneous) ---
         return_queue = data.get("return_queue", [])
         if return_queue:
@@ -1901,7 +1901,7 @@ def _process_claim_queues(context):
                         ownership.conquer_province(context, prov, recipient)
 
                         if country_name == session_state.player_country:
-                            context.show_feedback(f"Returned Province {prov_id} to {recipient}!")
+                            context.show_feedback(f"Returned province {prov_id} to {queries.get_country_display_name(recipient, world_state.nation_data)}.")
 
                     return_queue.pop(i)
 

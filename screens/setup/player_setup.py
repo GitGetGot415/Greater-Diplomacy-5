@@ -17,7 +17,7 @@ def select_player_country(map_screen, province):
         _stage_player_country(map_screen, owner, province)
         sound_effects.play_ui_sound("click_province")
     else:
-        map_screen.show_feedback("Cannot select unowned or non-playable territory")
+        map_screen.show_feedback("Cannot select an unowned or unplayable province.")
 
 
 def _stage_player_country(map_screen, country, province):
@@ -33,7 +33,7 @@ def preselect_player_country(map_screen, country):
         return
     if country not in queries.playable_start_countries(map_screen.world.map_data, map_screen.world.nation_data):
         name = queries.get_country_display_name(country, map_screen.world.nation_data)
-        map_screen.show_feedback(f"{name} cannot be played. Pick a country!")
+        map_screen.show_feedback(f"{name} cannot be played. Pick a country.")
         return
     _stage_player_country(map_screen, country, None)
 
@@ -67,7 +67,7 @@ def select_tactical_unit(map_screen, province, candidate_units=None):
     library = queries.get_unit_library(map_screen)
     eligible_units = [unit for unit in units if tactical_rules.tactical_unit_eligible(unit.get("type"), library) and unit.get("owner") not in c.UNPLAYABLE_NATIONS]
     if units and not eligible_units:
-        map_screen.show_feedback("No eligible division to control")
+        map_screen.show_feedback("No eligible division to control.")
         return
     units = eligible_units
 
@@ -75,13 +75,13 @@ def select_tactical_unit(map_screen, province, candidate_units=None):
         # SPAWN A BLANK UNIT for the tile's owner.
         owner = province.get("owner", "Unclaimed")
         if owner in c.UNPLAYABLE_NATIONS:
-            map_screen.show_feedback("Cannot spawn in unplayable territory!")
+            map_screen.show_feedback("Cannot spawn in an unplayable province.")
             return
         nation_data = map_screen.world.nation_data.get(owner, {})
         unit_type = queries.get_highest_infantry(nation_data, queries.get_tech_tree(map_screen), queries.get_unit_library(map_screen), allow_fuel_units=False, context=map_screen)
 
         if unit_type is None:
-            map_screen.show_feedback("No buildable unit available to spawn (Infantry may be disabled for this scenario)")
+            map_screen.show_feedback("No buildable unit is available to spawn. Infantry may be disabled for this scenario.")
             return
 
         # Enforce default year if they literally have nothing
@@ -125,7 +125,7 @@ def confirm_player_country(map_screen):
         if map_screen.session.tactical_mode:
             unit = map_screen.pending_unit
             if not unit or not tactical_rules.tactical_unit_eligible(unit.get("type"), queries.get_unit_library(map_screen)):
-                map_screen.show_feedback("No eligible division to control")
+                map_screen.show_feedback("No eligible division to control.")
                 return
         sound_effects.play_ui_sound("start")
         map_screen.session.active_players.append(map_screen.pending_selection)
@@ -142,7 +142,7 @@ def confirm_player_country(map_screen):
         map_screen.hover_glow_surf = None
         
         if len(map_screen.session.active_players) < map_screen.session.num_players:
-            map_screen.show_feedback(f"Player {len(map_screen.session.active_players) + 1}, pick a country!")
+            map_screen.show_feedback(f"Player {len(map_screen.session.active_players) + 1}, pick a country.")
             map_screen.pending_selection = None
             map_screen.pending_unit = None
         else:
@@ -156,7 +156,7 @@ def confirm_player_country(map_screen):
             else:
                 map_screen.focus_camera_on_country(map_screen.session.player_country, animate=True)
             
-            map_screen.show_feedback(f"Now playing as {map_screen.session.player_country}")
+            map_screen.show_feedback(f"Now playing as {queries.get_country_display_name(map_screen.session.player_country, map_screen.world.nation_data)}.")
             from screens.game import map_buttons
             map_buttons.render_buttons(map_screen)
             map_screen.refresh_map_layers("relations")
@@ -225,7 +225,7 @@ def start_spectator(map_screen):
     # confirmed nation.  Keep its global permissions separate, but restore the
     # normal operational map layer (units on, country names off).
     map_screen.set_play_view_defaults()
-    map_screen.show_feedback("Entered Spectator Mode")
+    map_screen.show_feedback("Entered spectator mode.")
 
     from screens.game import map_buttons
     map_buttons.render_buttons(map_screen)

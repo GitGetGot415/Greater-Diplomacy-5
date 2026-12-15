@@ -410,4 +410,4 @@ def randomize_all_provinces(context, settings):
                     border_idx += 1
                     target_prov.setdefault("units", []).append(generate_unit(nation, u_name))
 
-    context.show_feedback(f"Randomized {target_country_count} nations for {start_year}!")
+    context.show_feedback(f"Randomized {target_country_count} nations for {start_year}.")
