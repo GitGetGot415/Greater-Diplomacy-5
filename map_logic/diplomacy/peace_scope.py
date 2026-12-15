@@ -225,11 +225,6 @@ def has_current_terms(agreement, sender, target, nation_data):
             and agreement == with_separate_peace_cost(agreement, sender, target, nation_data))
 
 
-def is_member_separate_peace(role):
-    """Whether this settles one enemy faction member against a leader's bloc."""
-    return role == MEMBER_SEPARATE_PEACE
-
-
 def _leader_side_against(leader, opponent, nation_data):
     """The leader's faction members actually bound against one opponent."""
     return [nation for nation in _bloc(leader, nation_data)

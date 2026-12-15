@@ -63,7 +63,6 @@ from data.migrations.conversions import (convert_historical_leader_images, conve
 from data.migrations.repairs import (
     clamp_building_level,
     clamp_building_queue,
-    normalize_production_order,
     repair_faction_rosters,
 )
 from data.migrations.tournament import (

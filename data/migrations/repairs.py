@@ -3,7 +3,6 @@
 They are not conversion rules for older formats. A changed library changes their result.
 """
 
-import copy
 import re
 
 from map_logic.diplomacy.diplomacy_events import log_global_event
@@ -44,14 +43,6 @@ def clamp_building_queue(queue, building_library):
             clamped = clamp_building_level(entry.get("item_name"), building_library)
             if clamped:
                 entry["item_name"] = clamped
-
-
-def normalize_production_order(entry, expected):
-    """Complete older queue entries without replacing explicit countdowns or payments."""
-    result = copy.deepcopy(entry)
-    for key, value in copy.deepcopy(expected).items():
-        result.setdefault(key, value)
-    return result
 
 
 def repair_faction_rosters(nation_data, map_data):

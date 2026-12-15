@@ -493,19 +493,3 @@ def get_peace_winner_loser(peace_type, proposer, target):
     return (proposer, target) if peace_type.startswith(c.PEACE_DEMAND_CLAIMS) else (target, proposer)
 
 
-def get_projected_owner(prov, peace_type, proposer, target, nation_data):
-    """Simulates the execution of a peace treaty to find who gets what territory."""
-    curr = prov.get("owner")
-
-    if peace_type.startswith(c.PEACE_WHITE_PEACE):
-        return curr
-
-    frozen_ids = parse_peace_frozen_ids(peace_type)
-    winner, loser = get_peace_winner_loser(peace_type, proposer, target)
-    claims = nation_data.get(winner, {}).get("claims", [])
-
-    if curr == loser and (prov["id"] in frozen_ids or prov["id"] in claims
-                          or was_original_owner(prov, winner, nation_data)):
-        return winner
-
-    return curr

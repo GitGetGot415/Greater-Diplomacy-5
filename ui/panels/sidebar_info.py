@@ -425,7 +425,6 @@ def prepare_province_sidebar(map_screen, province):
     presentation = _ProvinceSidebar(province, header, rows, scroll_rect,
                                    _prepare_owner_portrait(map_screen, owner_id))
     map_screen._province_sidebar = presentation
-    map_screen.sidebar_scroll_max = scroll_max
     scroll = map_screen.scroll_state("sidebar")
     scroll.content_rect = scroll_rect
     scroll.value = max(0, min(scroll.value, scroll_max))

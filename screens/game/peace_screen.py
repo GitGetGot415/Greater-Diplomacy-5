@@ -7,7 +7,7 @@ reason. What is left is the other half -- looking at what has been proposed to
 you, on the map, before answering it.
 
 That view used to lie. It read the terms out of `parameters` falling back to
-`message`, and an AI's offer carried prose in both, so get_projected_owner found
+`message`, and an AI's offer carried prose in both, so the old projection found
 a string starting with none of the three magic prefixes, concluded from that
 that *you* were the winner, and painted every province you had ever claimed as
 about to become yours. Then the treaty executed as a white peace and nothing

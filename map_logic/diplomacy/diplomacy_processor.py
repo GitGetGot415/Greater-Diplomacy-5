@@ -960,7 +960,7 @@ def _hold_offer_escrow(context, sender, target, info):
 
     This used to happen in the trade screen, which meant only the player ever
     paid: an AI's offer cost it nothing, an accepted AI trade created materials
-    from thin air, and cancel_trade_escrow then handed the AI a refund for an
+    from thin air, and the old refund helper then handed the AI a refund for an
     offer it had never funded. Both sides go through here now.
     """
     world_state = world_for(context)

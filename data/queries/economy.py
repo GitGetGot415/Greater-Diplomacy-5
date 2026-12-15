@@ -549,12 +549,6 @@ def can_afford(nation_data_block, costs_dict):
     return all(nation_data_block.get(res, 0) >= costs_dict.get(f"cost_{res}", 0) for res in c.ECON_RESOURCE_KEYS)
 
 
-def cancel_trade_escrow(proposer_data, params):
-    """Refunds escrowed resources from a pending trade proposal."""
-    for res in c.TRADE_RESOURCE_KEYS:
-        proposer_data[res] = proposer_data.get(res, 0) + params.get(f"give_{res}", 0)
-
-
 def get_conscription_damage_bonus(country_data):
     """Return the extra damage fraction from reduced conscription.
 

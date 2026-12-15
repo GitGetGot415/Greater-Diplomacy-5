@@ -134,7 +134,6 @@ class Map(StateAccess, Screen):
     llm_threads_selected = None
     llm_threads_scroll = 0
     _army_tray_right_click_active = False
-    sidebar_scroll_max = 0
     diplomatic_scroll_max = 0
     viewing_research_country = ""
     viewing_focus_country = ""
@@ -370,7 +369,6 @@ class Map(StateAccess, Screen):
         # --- NEW REFRESH TRACKERS ---
         self.session.progress["refresh_tasks"].total = 0
         self.session.progress["refresh_tasks"].completed = 0
-        self.loading_spinner_angle = 0
 
         self.brush_building = "None"
         self.brush_unit = "None"
@@ -408,7 +406,6 @@ class Map(StateAccess, Screen):
             # the country-selection presentation.
             self.set_play_view_defaults()
 
-        self.painting_active = False
         self.editor_selection_tool = "BRUSH"
         self.brush_nation = "Unclaimed"
         self.session.viewing_ai_moves = False
@@ -476,8 +473,6 @@ class Map(StateAccess, Screen):
         self._unit_selection_player = self.session.player_country
         self.feedback_text = ""
         self.feedback_timer = 0
-
-        self.confirm_box_rect = pygame.Rect(0, 0, 400, 200)
 
     def open_tactical_battle(self):
         """Once per turn, put a tactical player whose unit is fighting into battle preview.

@@ -380,11 +380,6 @@ def apply_library_stats(unit, unit_library, nation_data=None):
     return True
 
 
-def has_units_in_province(nation, province):
-    """Returns True if the given nation has any units in the target province."""
-    return any(u.get("owner") == nation for u in province.get("units", []))
-
-
 def get_best_unit(units, sort_keys):
     """Generic helper to find the unit with the highest combination of given stats."""
     if not units:

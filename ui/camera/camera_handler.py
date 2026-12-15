@@ -32,13 +32,8 @@ class MapCamera:
         self.manual_tilt_factor = 1.0 # Added explicit manual control factor
         self._middle_drag_last_pos = None
         self._ignore_middle_until_release = False
-        # Compatibility mirrors for the original middle/right gestures. The
-        # active gesture itself is now tracked independently of button number.
-        self._right_drag_last_pos = None
-        self._right_drag_moved = False
         # Mouse Settings can assign map panning to any of the three buttons.
-        # The old middle/right attributes remain as compatibility mirrors for
-        # map overlays and focused camera tests.
+        # The old middle-button attribute remains as a mirror for map overlays.
         self._pan_drag_button = None
         self._pan_drag_last_pos = None
         self._pan_drag_moved = False
@@ -74,9 +69,6 @@ class MapCamera:
         self._pan_drag_moved = False
         if button == 2:
             self._middle_drag_last_pos = None
-        elif button == 3:
-            self._right_drag_last_pos = None
-            self._right_drag_moved = False
 
     def _pan_from_drag(self, current_pos, previous_pos):
         """Move the camera by a logical cursor displacement at the live zoom."""
@@ -189,9 +181,6 @@ class MapCamera:
             self._pan_drag_moved = False
             if event.button == 2:
                 self._middle_drag_last_pos = self._pan_drag_last_pos
-            elif event.button == 3:
-                self._right_drag_last_pos = self._pan_drag_last_pos
-                self._right_drag_moved = False
             return
         if event.type == pygame.MOUSEBUTTONUP:
             if event.button == 2:
@@ -219,13 +208,10 @@ class MapCamera:
                 previous_pos = self._pan_drag_last_pos
             if current_pos != previous_pos:
                 self._pan_from_drag(current_pos, previous_pos)
-                self._right_drag_moved = True
                 self._pan_drag_moved = True
             self._pan_drag_last_pos = current_pos
             if button == 2:
                 self._middle_drag_last_pos = current_pos
-            elif button == 3:
-                self._right_drag_last_pos = current_pos
         elif event.type == pygame.MOUSEMOTION and button == 2 and not drag_active:
             self._clear_pan_drag(button)
 

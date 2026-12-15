@@ -449,7 +449,7 @@ def announce(context, deal, dropped=()):
 # and given back if it is refused or lapses. This used to live in the trade
 # screen, which meant it applied to the player and to nobody else: an AI's offer
 # cost it nothing, so an accepted AI trade created materials out of thin air,
-# and cancel_trade_escrow then *refunded* the AI for a rejected offer it had
+# and the old refund helper then *refunded* the AI for a rejected offer it had
 # never paid for. One place, both sides, no minting.
 
 def escrow_holdings(deal, nation, economies=None):
