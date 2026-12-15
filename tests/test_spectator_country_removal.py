@@ -251,7 +251,7 @@ class SpectatorRemovalControlTests(unittest.TestCase):
             spectator_controls.spec_delete_country(self.game)
             modal_stack.active().handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)])
             modal_stack.active().update()
-            self.assertTrue(modal_stack.is_empty())
+            self.assertTrue(modal_stack.active() is None)
             self.assertIn("Source", self.game.world.nation_data)
 
     def test_confirmation_delete_button_applies_removal(self):
@@ -264,7 +264,7 @@ class SpectatorRemovalControlTests(unittest.TestCase):
                                  pygame.event.Event(pygame.MOUSEBUTTONUP, pos=yes, button=1)])
             self.assertIn("Target", self.game.world.nation_data)
             modal.update()
-            self.assertTrue(modal_stack.is_empty())
+            self.assertTrue(modal_stack.active() is None)
             self.assertNotIn("Target", self.game.world.nation_data)
 
 

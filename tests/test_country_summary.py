@@ -376,7 +376,7 @@ class CountrySummaryTests(unittest.TestCase):
             self.assertEqual(modal.screen.country_id, "B")
             modal.screen.elements[0].callback()
             modal.update()
-            self.assertTrue(modal_stack.is_empty())
+            self.assertTrue(modal_stack.active() is None)
         self.assertIs(game.selected_province, selected)
         self.assertEqual(game.session.player_country, "A")
 

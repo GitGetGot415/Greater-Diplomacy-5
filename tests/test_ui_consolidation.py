@@ -294,7 +294,7 @@ class EditCountryFieldTests(SharedUiTestCase):
 
             button_named(picker, "Cancel").callback()
             picker_modal.update()
-            self.assertTrue(modal_stack.is_empty())
+            self.assertTrue(modal_stack.active() is None)
             self.assertFalse(game.done)
 
     def test_typing_reaches_the_clicked_field_and_captures_the_keyboard(self):
@@ -713,7 +713,7 @@ class BackKeySoundTests(SharedUiTestCase):
 class OneSoundPerClickTests(SharedUiTestCase):
     def tearDown(self):
         from ui.navigation import modal_stack
-        while not modal_stack.is_empty():
+        while modal_stack.active() is not None:
             modal_stack.pop()
 
     def click_sounds(self, button, *modules):

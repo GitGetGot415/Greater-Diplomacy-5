@@ -678,11 +678,6 @@ def _midpoint_meetings(map_screen):
     return meetings
 
 
-def midpoint_bounce_pairs(map_screen):
-    """Return hostile crossings that survive the shared pinning check."""
-    return [meeting[0] for meeting in _midpoint_meetings(map_screen)]
-
-
 def midpoint_bounce_outcomes(map_screen):
     """Describe each predicted swap and whether it becomes an immediate overrun.
 

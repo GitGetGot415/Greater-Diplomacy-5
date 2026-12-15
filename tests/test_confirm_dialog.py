@@ -51,7 +51,7 @@ class DialogTests(unittest.TestCase):
         cls.surface = pygame.display.set_mode((c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
 
     def setUp(self):
-        while not modal_stack.is_empty():
+        while modal_stack.active() is not None:
             modal_stack.pop()
         self.answers = []
 
@@ -77,7 +77,7 @@ class DialogTests(unittest.TestCase):
         modal.handle_events(press(modal.yes_rect.center))
         self.settle()
         self.assertEqual(self.answers, [True])
-        self.assertTrue(modal_stack.is_empty())
+        self.assertTrue(modal_stack.active() is None)
 
     def test_yes_no_cancels(self):
         dialogs.ask_yes_no("T", "Sure?", self.answers.append)
@@ -282,7 +282,7 @@ class DialogTests(unittest.TestCase):
             sound.assert_called_once_with("back")
         self.settle()
         self.assertEqual(calls, [True])
-        self.assertTrue(modal_stack.is_empty())
+        self.assertTrue(modal_stack.active() is None)
 
     def test_message_ok_cancels_when_released_outside_like_other_buttons(self):
         dialogs.show_info("T", "Help text.")
@@ -297,7 +297,7 @@ class DialogTests(unittest.TestCase):
             modal.handle_events([click(modal.ok_rect.center), release(modal.ok_rect.center)])
             sound.assert_called_once_with("back")
         self.settle()
-        self.assertTrue(modal_stack.is_empty())
+        self.assertTrue(modal_stack.active() is None)
 
     def test_only_the_blue_popups_play_the_help_and_back_sounds(self):
         for kind, opened, clicked in (("info", ["info"], "back"), ("success", [], "click"),
@@ -323,7 +323,7 @@ class DialogTests(unittest.TestCase):
             modal.handle_events([release(modal.ok_rect.center)])
             sound.assert_called_once_with("back")
         self.settle()
-        self.assertTrue(modal_stack.is_empty())
+        self.assertTrue(modal_stack.active() is None)
 
     def test_info_button_leaves_the_help_sound_to_the_popup(self):
         from ui.widgets.ui_elements import make_info_button
@@ -370,7 +370,7 @@ class DialogTests(unittest.TestCase):
         modal = self.dialog()
         modal.handle_events([key(pygame.K_RETURN)])
         self.settle()
-        self.assertTrue(modal_stack.is_empty())
+        self.assertTrue(modal_stack.active() is None)
 
     def long_message_modal(self, inline):
         from ui.dialogs.message_box import _MessageModal
@@ -425,7 +425,7 @@ class DialogTests(unittest.TestCase):
         modal.draw(self.surface)
         modal.handle_events([key(pygame.K_ESCAPE)])
         self.settle()
-        self.assertTrue(modal_stack.is_empty())
+        self.assertTrue(modal_stack.active() is None)
 
     def test_person_info_without_links_or_text(self):
         dialogs.show_person_info("Name", "", [])
@@ -631,7 +631,7 @@ class ScreenRunnerTests(unittest.TestCase):
         _controller, cls.surface = app_harness.boot()
 
     def setUp(self):
-        while not modal_stack.is_empty():
+        while modal_stack.active() is not None:
             modal_stack.pop()
 
     def make_screen(self):
@@ -653,7 +653,7 @@ class ScreenRunnerTests(unittest.TestCase):
 
         screen.done = True
         modal_stack.active().update()
-        self.assertTrue(modal_stack.is_empty())
+        self.assertTrue(modal_stack.active() is None)
         self.assertEqual(done, [screen])
 
     def test_sub_screen_clears_hover_and_calls_back_with_no_args(self):
@@ -669,7 +669,7 @@ class ScreenRunnerTests(unittest.TestCase):
 
         screen.done = True
         modal_stack.active().update()
-        self.assertTrue(modal_stack.is_empty())
+        self.assertTrue(modal_stack.active() is None)
         self.assertEqual(calls, [True])
         self.assertIsNone(host.hovered_province,
                           "closing a map-layered sub-screen left the province highlighted")

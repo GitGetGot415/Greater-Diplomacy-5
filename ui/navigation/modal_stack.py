@@ -45,5 +45,3 @@ def active():
     return _stack[-1] if _stack else None
 
 
-def is_empty():
-    return not _stack

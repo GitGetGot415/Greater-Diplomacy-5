@@ -939,7 +939,7 @@ class PuppetReleaseControlTests(unittest.TestCase):
                 self.assertIs(modal_stack.active(), picker_modal)
                 self.assertFalse(picker.done)
             self.click_button(picker_modal, picker.elements[0])
-            self.assertTrue(modal_stack.is_empty())
+            self.assertTrue(modal_stack.active() is None)
 
     def test_generic_picker_still_closes_on_selection_by_default(self):
         with mock.patch.object(modal_stack, "_stack", []):
@@ -949,7 +949,7 @@ class PuppetReleaseControlTests(unittest.TestCase):
             modal.screen.select(modal.screen.items[0])
             modal.update()
             selected.assert_called_once_with("ID")
-            self.assertTrue(modal_stack.is_empty())
+            self.assertTrue(modal_stack.active() is None)
 
     def test_cannot_queue_twice_or_queue_land_reserved_by_another_release(self):
         screen = puppets_screen.Create_Puppet_Screen(self.map)

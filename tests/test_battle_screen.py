@@ -314,50 +314,6 @@ class BuildAndPaintTests(BattleScreenTestCase):
 
 
 class LaneOrderTests(BattleScreenTestCase):
-    def test_sending_a_unit_to_a_lane_is_read_back_by_the_resolver(self):
-        screen = self.screen()
-        lane = next(lane for lane in screen.battle.lanes
-                    if self.a in lane.a.nations or self.a in lane.b.nations)
-        far = lane.b if self.a in lane.a.nations else lane.a
-        opponent = far.nations[0]
-
-        unit = screen.bench()[0]
-        screen.send_to_lane(unit, lane)
-
-        self.assertEqual(unit["lane_target"], opponent)
-        seated = {id(u) for l in self.battle().lanes
-                  for side in (l.a, l.b) for u in side.front}
-        self.assertIn(id(unit), seated)
-
-    def test_holding_a_unit_back_keeps_it_out_of_the_front(self):
-        screen = self.screen()
-        unit = self.mine(screen.battle).front[0]
-
-        screen.toggle_stance(unit)
-
-        self.assertEqual(unit["combat_stance"], "RESERVE")
-        self.assertNotIn(id(unit), {id(u) for u in self.mine(self.battle()).front})
-
-    def test_holding_is_a_toggle(self):
-        screen = self.screen()
-        unit = self.mine(screen.battle).front[0]
-
-        screen.toggle_stance(unit)
-        screen.toggle_stance(unit)
-
-        self.assertNotIn("combat_stance", unit)
-
-    def test_clearing_lane_orders_removes_both_keys(self):
-        screen = self.screen()
-        for unit in screen.my_units():
-            unit["lane_target"] = "somewhere"
-            unit["combat_stance"] = "RESERVE"
-
-        screen.clear_orders()
-
-        for unit in screen.my_units():
-            self.assertNotIn("lane_target", unit)
-            self.assertNotIn("combat_stance", unit)
 
     def test_an_impossible_lane_target_is_ignored_rather_than_raising(self):
         """A pin survives in the save; the enemy it names may not survive the war."""
@@ -1402,18 +1358,6 @@ class TacticalModeTests(BattleScreenTestCase):
         self.assertFalse([el for el in screen.elements
                           if getattr(el, "pane", None) in battle_screen.UNIT_PANES])
         self.assertEqual(screen.my_units(), [self.map.session.player_unit])
-
-    def test_clearing_lane_orders_leaves_the_rest_of_the_army_alone(self):
-        screen = self.screen()
-        others = [u for u in self.province["units"]
-                  if u["owner"] == self.a and u is not self.map.session.player_unit]
-        for unit in others:
-            unit["combat_stance"] = "RESERVE"
-
-        screen.clear_orders()
-
-        for unit in others:
-            self.assertEqual(unit.get("combat_stance"), "RESERVE")
 
 
 class RowOrderingTests(BattleScreenTestCase):

@@ -216,7 +216,7 @@ class EditorScreenSmokeTests(unittest.TestCase):
             clean = metadata.Editor_Metadata_Screen(self.map)
             clean.exit_screen()
             self.assertTrue(clean.done)
-            self.assertTrue(modal_stack.is_empty())
+            self.assertTrue(modal_stack.active() is None)
 
             dirty = metadata.Editor_Metadata_Screen(self.map)
             self.assertFalse(dirty.has_unsaved_changes())

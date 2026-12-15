@@ -810,11 +810,11 @@ class BattleSimulationTests(unittest.TestCase):
         self.assertIs(simulation.controlled, first)
         self.assertFalse(simulation.controlled.alive)
         # The division's other sub-units still count for the campaign, and they fight on automatically.
-        self.assertTrue(simulation.controlled_division_alive)
+        self.assertTrue(any(fighter.alive for fighter in division))
         for fighter in division:
             fighter.data["health"] = 0
         simulation.advance(rules.FIXED_STEP)
-        self.assertFalse(simulation.controlled_division_alive)
+        self.assertFalse(any(fighter.alive for fighter in division))
         self.assertIsNone(simulation.winner)  # The rest of the friendly army fights on.
 
     def test_normal_game_forecast_treats_the_armies_as_countries_at_war(self):
@@ -2661,7 +2661,7 @@ class CustomBattleScreenTests(unittest.TestCase):
                 fighter.data["health"] = 0
         simulation.winner = 0
         self.screen.update()
-        self.assertFalse(simulation.controlled_division_alive)
+        self.assertFalse(any(fighter.alive for fighter in simulation.divisions[simulation.controlled.division]))
         self.assertEqual(player["health"], 1)
         self.assertEqual({id(unit) for unit in province["units"]}, {id(player), id(ally)})
         self.assertEqual(other["health"], 0)

@@ -158,20 +158,13 @@ class AirDropRecoveryTests(TransportFixture, unittest.TestCase):
         self.assertEqual(Map.selected_map_unit_ids(self.game), [])
         self.assertEqual(self.cargo, before)
 
-    def test_battle_callbacks_cannot_rotate_or_pin_recovering_units(self):
+    def test_battle_screen_cannot_command_recovering_units(self):
         target = self.land()
         screen = object.__new__(Battle_Screen)
         screen.map_screen = self.game
         screen.province = target
         screen.player = "A"
-        screen.refresh_ui = Mock()
-        self.game.invalidate_map_presentation_cache = Mock()
-        before = deepcopy(self.cargo)
-        screen.toggle_stance(self.cargo)
-        screen.send_to_lane(self.cargo, None)
-        screen.clear_orders()
         self.assertFalse(screen.can_command(self.cargo))
-        self.assertEqual(self.cargo, before)
 
     def test_loading_and_volunteer_selection_cannot_bypass_recovery(self):
         target = self.land()

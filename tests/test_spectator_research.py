@@ -307,7 +307,7 @@ class SubjectTests(unittest.TestCase):
         modal.handle_events([pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=back),
                              pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=back)])
         modal.update()
-        self.assertTrue(modal_stack.is_empty())
+        self.assertTrue(modal_stack.active() is None)
         self.assertFalse(self.screen.done)
         self.assertIs(self.screen.spectator_draft, draft)
         self.assertEqual(self.map.world.nation_data[target]["research"], {})

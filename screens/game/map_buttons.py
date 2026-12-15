@@ -821,10 +821,6 @@ def bilateral_response_forecast(map_screen, target, action):
     return ("YES" if verdict.accepted else "NO"), verdict.reason
 
 
-def bilateral_response_indicator(map_screen, target, action):
-    return bilateral_response_forecast(map_screen, target, action)[0]
-
-
 def cached_bilateral_response_forecast(map_screen, target, action):
     """Reuse proposal availability and forecasts until input or world state changes."""
     revision = map_screen._presentation_cache_revision
@@ -841,10 +837,6 @@ def cached_bilateral_response_forecast(map_screen, target, action):
     if key not in cache[1]:
         cache[1][key] = bilateral_response_forecast(map_screen, target, action)
     return cache[1][key]
-
-
-def cached_bilateral_response_indicator(map_screen, target, action):
-    return cached_bilateral_response_forecast(map_screen, target, action)[0]
 
 
 def set_bilateral_response_indicator(map_screen, button, target, action,

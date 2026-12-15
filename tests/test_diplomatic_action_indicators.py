@@ -9,7 +9,7 @@ import pygame
 from map_logic.ai import ai_evaluation, ai_prompts
 from map_logic.diplomacy.action_definitions import availability
 from screens.game import map_buttons
-from screens.game.map_buttons import bilateral_response_indicator
+from screens.game.map_buttons import bilateral_response_forecast
 from tests.stub_map_screen import map_double
 from ui.widgets.ui_elements import Button
 
@@ -36,22 +36,22 @@ class BilateralResponseIndicatorTests(unittest.TestCase):
     def test_ai_target_uses_the_real_verdict(self):
         self.screen.world.nation_data["Target"]["at_war_with"] = ["Enemy"]
         self.assertEqual(
-            bilateral_response_indicator(self.screen, "Target",
-                                         "SEND_MILITARY_ATTACHE"),
+            bilateral_response_forecast(self.screen, "Target",
+                                         "SEND_MILITARY_ATTACHE")[0],
             "YES")
 
     def test_legal_human_target_is_unpredictable(self):
         self.screen.world.nation_data["Target"]["at_war_with"] = ["Enemy"]
         self.screen.session.active_players.append("Target")
         self.assertEqual(
-            bilateral_response_indicator(self.screen, "Target",
-                                         "SEND_MILITARY_ATTACHE"),
+            bilateral_response_forecast(self.screen, "Target",
+                                         "SEND_MILITARY_ATTACHE")[0],
             "MAYBE")
 
     def test_invalid_target_has_no_indicator(self):
         self.assertIsNone(
-            bilateral_response_indicator(self.screen, "Missing",
-                                         "SEND_MILITARY_ATTACHE"))
+            bilateral_response_forecast(self.screen, "Missing",
+                                         "SEND_MILITARY_ATTACHE")[0])
 
     def test_access_mark_and_hover_use_the_same_verdict(self):
         pygame.font.init()
@@ -122,27 +122,27 @@ class BilateralResponseIndicatorTests(unittest.TestCase):
         for human_target in (False, True):
             with self.subTest(human_target=human_target):
                 self.screen.session.active_players = ["Sender", "Target"] if human_target else ["Sender"]
-                self.assertEqual(bilateral_response_indicator(
-                    self.screen, "Target", "JOIN_FACTION_REQ"), "NO")
+                self.assertEqual(bilateral_response_forecast(
+                    self.screen, "Target", "JOIN_FACTION_REQ")[0], "NO")
 
     def test_legal_leader_invitation_keeps_the_ai_acceptance_prediction(self):
         queries.set_country_faction(self.screen.world.nation_data, 'Sender', 'Pact')
         queries.set_faction_leadership(self.screen.world.nation_data, 'Sender', True)
         for nation_name in ("Sender", "Target"):
             self.screen.world.nation_data[nation_name]["at_war_with"] = ["Enemy"]
-        self.assertEqual(bilateral_response_indicator(
-            self.screen, "Target", "FACTION_INVITE"), "YES")
+        self.assertEqual(bilateral_response_forecast(
+            self.screen, "Target", "FACTION_INVITE")[0], "YES")
         self.screen.world.nation_data["Target"]["truces"] = {"Sender": 2}
-        self.assertEqual(bilateral_response_indicator(
-            self.screen, "Target", "FACTION_INVITE"), "NO")
+        self.assertEqual(bilateral_response_forecast(
+            self.screen, "Target", "FACTION_INVITE")[0], "NO")
 
     def test_legal_join_request_keeps_the_ai_acceptance_prediction(self):
         from map_logic.ai import ai_tuning
         self.screen.world.nation_data['Target'].update(temp_modifiers={'Sender': {'general': ai_tuning.AI_RELATION_FACTION_THRESHOLD}})
         queries.set_country_faction(self.screen.world.nation_data, 'Target', 'Pact')
         queries.set_faction_leadership(self.screen.world.nation_data, 'Target', True)
-        self.assertEqual(bilateral_response_indicator(
-            self.screen, "Target", "JOIN_FACTION_REQ"), "YES")
+        self.assertEqual(bilateral_response_forecast(
+            self.screen, "Target", "JOIN_FACTION_REQ")[0], "YES")
 
 
 if __name__ == "__main__":
