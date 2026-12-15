@@ -263,7 +263,6 @@ class EditorScreenSmokeTests(unittest.TestCase):
             self.exercise(screen)
 
     def test_standalone_menu_is_one_column_of_equal_buttons(self):
-        import data.constants as c
         from screens.menus.menu import Menu
         menu = Menu("Fixture", {})
         column = [button for button in menu.elements if button is not getattr(menu, "exit_btn", None)]

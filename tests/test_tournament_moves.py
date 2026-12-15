@@ -295,7 +295,6 @@ class TournamentMoveTests(unittest.TestCase):
                         self.assertEqual(host.world.nation_data, before)
 
     def test_production_uses_shared_costs_and_rejects_cumulative_overspend(self):
-        from map_logic.actions import production_actions
         from tests.research_fixtures import fixture_metadata
         library = {"Fixture recruit": {"metadata": fixture_metadata(level=0),
                                       "cost_materials": 11, "cost_manpower": 3, "cost_fuel": 2,

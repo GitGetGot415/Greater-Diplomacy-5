@@ -1076,7 +1076,6 @@ class Map(StateAccess, Screen):
             return
         self.realtime_temporary_relay = None
         try:
-            from data.multiplayer.realtime.relay import destroy_temporary_relay
             threading.Thread(target=lambda: _delete_relay_safely(token, relay.droplet_id, relay.firewall_id), daemon=True).start()
         except (ImportError, AttributeError):
             pass

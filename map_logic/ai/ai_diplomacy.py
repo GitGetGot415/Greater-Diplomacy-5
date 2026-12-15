@@ -4,8 +4,7 @@ from collections import namedtuple
 from map_logic.ai import (ai_candidates, ai_director, ai_evaluation,
                           ai_handler, ai_letters, ai_llm_runner, ai_opinion,
                           ai_personality, ai_politics, ai_prompts, ai_unit_eval, ai_world)
-from map_logic.diplomacy import (diplomacy_messages, diplomacy_events,
-                                 faction_leadership, war_actions, war_calls)
+from map_logic.diplomacy import diplomacy_events, faction_leadership, war_actions, war_calls
 from data import queries
 import data.constants as c
 from map_logic.ai import ai_tuning

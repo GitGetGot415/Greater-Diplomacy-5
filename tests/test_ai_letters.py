@@ -15,7 +15,7 @@ import data.constants as c
 from map_logic.ai import ai_tuning
 from data import queries
 from map_logic.ai import (ai_candidates as ac, ai_diplomacy, ai_director, ai_handler,
-                          ai_letters, ai_llm_runner, ai_opinion, ai_settings, ai_world)
+                          ai_letters, ai_opinion, ai_settings, ai_world)
 from map_logic.diplomacy import peace_scope
 from tests.stub_map_screen import StubMapScreen
 

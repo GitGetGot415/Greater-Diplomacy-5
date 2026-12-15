@@ -66,7 +66,6 @@ from ui.widgets.flag_icons import flag_surface
 
 from data.map.load_map import load_backend_state
 from screens.setup.scenario_settings import Scenario_Settings
-from screens.game.map import Map
 
 
 def _delete_relay_quietly(token, droplet_id, firewall_id=None):

@@ -17,7 +17,7 @@ from map_logic.actions import production_actions
 from map_logic.ai import ai_tech_eval
 from map_logic.system32 import combat_processor, economy_processor, research_processor, turn_processor
 from tests.combat_fixtures import unit
-from tests.stub_map_screen import state_owner, map_double, sample_map_screen
+from tests.stub_map_screen import map_double, sample_map_screen
 from tests.research_fixtures import research_lock_cases
 from data.session_state import LOCAL_PLAY, REALTIME, TOURNAMENT
 from ui.information import tooltip

@@ -4,7 +4,7 @@ import pygame
 
 import data.constants as c
 from data import queries
-from ui.background_styles import ARMY_EDITOR_STYLES, ARMY_BUTTON_STYLES, EDITOR_BG
+from ui.background_styles import ARMY_EDITOR_STYLES, ARMY_BUTTON_STYLES
 from ui.dialogs import pickers
 from ui.rendering import symbol_loader
 from ui.rendering.font_manager import fonts

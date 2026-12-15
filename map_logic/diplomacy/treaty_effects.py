@@ -28,7 +28,6 @@ from map_logic.diplomacy import war_actions, war_calls
 from data import queries
 from data.state_access import session_for
 from map_logic.diplomacy import peace_scope, deal_effects, global_rules, ratification, military_attaches, restrictions, volunteers
-from map_logic.diplomacy.peace_scope import with_separate_peace_cost  # Public compatibility alias.
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
 from map_logic.diplomacy.action_definitions import handlers_for
 from map_logic.diplomacy.faction_actions import finalize_create_faction, finalize_faction_join, join_faction_wars

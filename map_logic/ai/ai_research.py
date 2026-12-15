@@ -1,4 +1,4 @@
-from data.state_access import world_for, session_for
+from data.state_access import world_for
 import data.constants as c
 from map_logic.ai import ai_tuning
 from data import queries

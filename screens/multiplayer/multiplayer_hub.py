@@ -1,7 +1,6 @@
 from ui.navigation.screen import ButtonMenuScreen
 from ui.widgets.ui_elements import Button
 import data.constants as c
-from data import queries
 
 from ui import dialogs
 class Multiplayer_Hub(ButtonMenuScreen):

@@ -10,7 +10,6 @@ from data.io import country_io, starting_defaults
 import data.constants as c
 from data import migrations, queries
 # Preserve older imports without duplicate conversion rules.
-from data.migrations import repair_faction_rosters
 from data.map import history_io
 from data.map.map_cache import OPTIONAL_LAYER_FILES
 from data.platform import LoadingSteps

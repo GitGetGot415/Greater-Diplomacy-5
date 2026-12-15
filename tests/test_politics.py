@@ -25,7 +25,6 @@ from unittest.mock import Mock, patch
 
 
 import data.constants as c
-from map_logic.ai import ai_tuning
 import pygame
 from data import queries
 from data.queries import relations
@@ -1101,7 +1100,6 @@ class QualityResearchYearTests(unittest.TestCase):
 
 class AircraftRangeTests(unittest.TestCase):
     def test_strategy_scales_every_mission_radius(self):
-        from types import SimpleNamespace
         library = {"Fixture Bomber": {"air_role": "bomber", "air_range_px": 10}}
         bomber = {"type": "Fixture Bomber", "owner": "A"}
         with patch.object(queries, "get_unit_library", return_value=library):

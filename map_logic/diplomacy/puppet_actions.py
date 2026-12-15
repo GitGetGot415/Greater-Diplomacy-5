@@ -11,7 +11,7 @@ import copy
 from dataclasses import dataclass
 import uuid
 
-from data.state_access import world_for, session_for
+from data.state_access import world_for
 from map_logic.territory import ownership
 from data import queries
 from map_logic.diplomacy.diplomacy_events import log_global_event

@@ -1,7 +1,6 @@
 """Regression coverage for procedural map pixel-to-province setup."""
 
 import unittest
-from types import SimpleNamespace
 from unittest.mock import patch
 
 

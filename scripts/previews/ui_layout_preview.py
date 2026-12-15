@@ -8,7 +8,6 @@ the map maker. View 9 shows the main menu as an exported standalone game shows
 it; standalone mode is switched on only while that view is open.
 """
 
-import os
 import sys
 import tempfile
 import time

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest import mock
 
-from data.session_state import LOCAL_PLAY, REALTIME, TOURNAMENT
+from data.session_state import REALTIME, TOURNAMENT
 from data.state_access import BackendState
 from map_logic.actions.player_actions import PlayerActionError
 from map_logic.ai import ai_letters, ai_movement

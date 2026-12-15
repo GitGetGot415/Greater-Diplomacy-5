@@ -38,7 +38,6 @@ from typing import Any, Callable
 import data.constants as c
 from data.map import history_io
 from data.platform import IS_WEB
-from map_logic import politics
 from map_logic.actions.player_actions import PlayerActions, PlayerActionError, collect_map_commands
 
 from data.runtime_rules import rebuild

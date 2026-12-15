@@ -1,6 +1,5 @@
 """Unit instances: stats refresh, owner changes, health loss, bombardment, view filters, and settings families."""
 
-import re
 
 import data.constants as c
 from data.state_access import world_for

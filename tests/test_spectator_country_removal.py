@@ -12,7 +12,6 @@ from data import queries
 from ui.dialogs import pickers
 from map_logic.diplomacy import puppet_actions, volunteers, faction_leadership, faction_records
 from map_logic.system32 import turn_processor
-from map_logic.territory import ownership
 from tests import app_harness
 from tests.stub_map_screen import state_owner, sample_map_screen
 from screens.game import spectator_controls

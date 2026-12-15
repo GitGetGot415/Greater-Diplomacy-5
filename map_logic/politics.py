@@ -18,7 +18,7 @@ combat_rules imports this module.
 
 import data.constants as c
 from data import runtime_rules
-from data.state_access import world_for, session_for
+from data.state_access import world_for
 from data.world_nations import WorldNations
 
 POLITICAL = "political"

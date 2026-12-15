@@ -5,7 +5,7 @@ import math
 from contextlib import contextmanager
 from functools import lru_cache
 import data.constants as c
-from ui.background_styles import MAP_BAR_STYLES, MAP_CONFIRM_STYLES, MAP_FRAME_COLOR, LEFT_FRAME_COLOR
+from ui.background_styles import MAP_BAR_STYLES, MAP_CONFIRM_STYLES
 
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils, ui_elements

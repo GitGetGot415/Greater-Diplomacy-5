@@ -7,7 +7,7 @@ from unittest import mock
 from data import queries
 from ui.dialogs import pickers
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError
-from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, faction_actions, faction_leadership, player_diplomacy_actions, treaty_effects
+from map_logic.diplomacy import diplomacy_messages, faction_actions, faction_leadership, player_diplomacy_actions, treaty_effects
 from tests.stub_map_screen import state_owner, StubMapScreen
 from screens.game import spectator_controls
 from data.session_state import LOCAL_PLAY

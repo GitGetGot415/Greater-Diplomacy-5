@@ -23,7 +23,7 @@ Kept a leaf (stdlib plus data.platform) so it can be imported from anywhere in
 the AI package without closing a cycle.
 """
 
-from data.state_access import world_for, session_for
+from data.state_access import session_for
 import asyncio
 import concurrent.futures
 import inspect

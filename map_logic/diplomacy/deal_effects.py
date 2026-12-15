@@ -16,7 +16,7 @@ the dropped terms are reported back so the players can be told.
 from contextlib import contextmanager
 from contextvars import ContextVar
 
-from data.state_access import world_for, session_for
+from data.state_access import world_for
 import data.constants as c
 from map_logic.diplomacy import deal as deal_mod, faction_records
 from map_logic.diplomacy.diplomacy_events import log_global_event

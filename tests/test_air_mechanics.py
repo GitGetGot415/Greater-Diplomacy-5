@@ -2146,7 +2146,7 @@ class AirAppSmokeTests(unittest.TestCase):
     def test_group_mission_callback_sets_orders_and_draws_from_cache(self):
         from ui.navigation import modal_stack
         from screens.game.orders import BATCH_BTN_ROW_OFFSET_Y
-        from ui.panels.unit_commands import PANEL_Y, ACTION_COL_BOMBARD
+        from ui.panels.unit_commands import PANEL_Y
         loaded = runtime_map()
         loaded.session.selection_mode = False
         loaded.session.player_country = "A"

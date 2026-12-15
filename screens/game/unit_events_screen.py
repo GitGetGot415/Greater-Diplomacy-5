@@ -1,6 +1,5 @@
 """Show the current viewer's events from the last completed turn."""
 import data.constants as c
-from data import queries
 from ui.dialogs import pickers
 from map_logic.system32 import unit_events
 from ui.rendering.font_manager import fonts

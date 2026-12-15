@@ -7,7 +7,6 @@ from ui import sound_effects
 from ui.navigation.screen import Screen, ScreenLayer
 from ui.navigation.modal_screen import ModalScreen
 from ui.navigation.screen_runner import _run_pygame_sub_screen
-from ui.bars import ui_bars
 from ui.background_styles import MUSIC_PANEL_STYLES
 from ui.widgets.scroll_panes import ScrollPanes
 from ui.widgets.text_utils import fit_text

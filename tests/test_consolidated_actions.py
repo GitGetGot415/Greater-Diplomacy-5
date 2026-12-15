@@ -9,7 +9,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import Mock, call, patch
 
-from data import migrations, queries
+from data import queries
 from data.game_state import WorldState
 from data.state_access import BackendState
 from data.multiplayer.tournament import files as tournament_files

@@ -1,7 +1,6 @@
 """Country name labels are rendered only for countries placed on the map."""
 
 import unittest
-from types import SimpleNamespace
 from unittest import mock
 
 from tests import app_harness

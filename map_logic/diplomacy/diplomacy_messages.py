@@ -1,5 +1,5 @@
 
-from data.state_access import world_for, session_for
+from data.state_access import world_for
 import copy
 import uuid
 

@@ -8,7 +8,6 @@ blocks; these tests pin the behaviour the table-driven version has to keep.
 """
 
 import unittest
-from types import SimpleNamespace
 from unittest import mock
 
 import pygame

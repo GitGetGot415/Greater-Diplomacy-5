@@ -375,7 +375,6 @@ class PerceptionTests(unittest.TestCase):
 
     def test_the_public_war_score_ignores_fog_and_a_viewer_reads_its_own(self):
         """The war-score bar stays exact; only a viewer's reading uses perception."""
-        from map_logic.ai import ai_opinion
         from map_logic.diplomacy import war_score
 
         open_world = self.world(fog=False)

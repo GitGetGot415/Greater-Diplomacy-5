@@ -601,7 +601,7 @@ class WarDeclarationTests(unittest.TestCase):
         """A nation that knows it is outmatched declares war differently from
         one that knows it is not -- which is what the fallback table is for and
         what this action never reached."""
-        from map_logic.ai import ai_diplomacy, ai_prompts
+        from map_logic.ai import ai_diplomacy
 
         game = StubMapScreen(["Strong", "Weak"], human_players=[])
         for prov in list(game.world.map_data.values())[:6]:

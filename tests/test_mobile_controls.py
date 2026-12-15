@@ -8,7 +8,6 @@ import pygame
 
 from data import constants as c, platform as game_platform, queries
 from data.io import settings_schema
-from map_logic.actions import unit_actions
 from screens.game import map_input
 from screens.game.map import Map
 from screens.game.orders import Orders_Screen, _OrdersRowHitbox

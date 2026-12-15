@@ -3,7 +3,6 @@
 import pygame
 
 import data.constants as c
-from data import queries
 from data.io import starting_defaults
 from ui.background_styles import PORTRAIT_EDITOR_STYLES
 from ui.dialogs import pickers

@@ -5,7 +5,6 @@ import pygame
 
 import data.constants as c
 from tests import app_harness
-from ui.widgets.ui_elements import Slider
 
 
 class EditPortraitTests(unittest.TestCase):

@@ -1,6 +1,5 @@
 # screens/editors/edit_country.py
 import pygame
-import os
 import unicodedata
 from ui.navigation.screen import Screen
 from ui.widgets.ui_elements import TextField, Button

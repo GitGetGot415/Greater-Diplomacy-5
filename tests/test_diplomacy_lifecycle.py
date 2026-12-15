@@ -5,7 +5,6 @@ import json
 import random
 import unittest
 
-from data import migrations
 from data.state_access import BackendState
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle, diplomacy_messages as messages

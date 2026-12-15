@@ -4,7 +4,6 @@ from ui.navigation.screen import Screen
 from ui.widgets.ui_elements import Button, make_back_button, make_choice_button
 from ui.rendering.font_manager import fonts
 from map_logic.imports import odtl
-from data import queries
 from ui.dialogs import pickers
 import data.constants as c
 

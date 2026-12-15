@@ -25,7 +25,6 @@ from ui.dialogs import pickers
 from ui.dialogs import file_exchange
 from data.io.country_io import DEFAULT_NATION_COLOR
 from ui import dialogs
-from ui.bars import ui_bars
 from ui.background_styles import EDITOR_PANEL_STYLES
 from ui.widgets import ui_elements
 from ui import sound_effects
