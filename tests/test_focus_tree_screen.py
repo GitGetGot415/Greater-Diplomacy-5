@@ -36,11 +36,15 @@ class FocusTreeScreenTests(unittest.TestCase):
 
     def test_country_picker_toggle_and_player_button_share_the_world_setting(self):
         game = self.game
+        self.addCleanup(map_buttons.update_button_states, game)
         with patch.object(game.world, "default_focus_tree", TREE), patch.object(game.session, "selection_mode", True), \
                 patch.object(game, "pending_selection", None), patch.dict(game.world.scenario_settings, use_focus_trees=False):
-            game.draw(self.surface)
-            click = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=game.focus_checkbox_rect.center)
-            map_input._handle_country_selection(game, click, *click.pos, False)
+            map_buttons.update_button_states(game)
+            button = game.btn_setup_focus_trees
+            self.assertTrue(button.visible)
+            self.assertFalse(button.disabled)
+            game.handle_events([pygame.event.Event(event_type, button=1, pos=button.rect.center)
+                                for event_type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP)])
             self.assertTrue(focus_trees.enabled(game.world))
             game.session.selection_mode = False
             with patch.object(game, "selected_province", None):
@@ -50,17 +54,18 @@ class FocusTreeScreenTests(unittest.TestCase):
 
     def test_country_picker_keeps_the_disabled_focus_option_and_consumes_its_click(self):
         game = self.game
+        self.addCleanup(map_buttons.update_button_states, game)
         with patch.object(focus_trees, "has_trees", return_value=False), patch.object(game.session, "selection_mode", True), \
-                patch.object(game, "pending_selection", None), patch.object(game, "focus_checkbox_rect", None, create=True), \
-                patch.object(game, "hovered_province", None), patch.object(game, "hovered_combat_bubble", None), \
-                patch.object(game, "hovered_unit_stack", None), patch.dict(game.world.scenario_settings, use_focus_trees=False), \
-                patch.object(map_input, "_interactive_province") as pick_province:
-            game.draw(self.surface)
-            self.assertIsNotNone(game.focus_checkbox_rect)
-            click = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=game.focus_checkbox_rect.center)
-            map_input._handle_country_selection(game, click, *click.pos, False)
+                patch.object(game, "pending_selection", None), patch.dict(game.world.scenario_settings, use_focus_trees=False), \
+                patch.object(map_input, "handle_map_events") as map_events:
+            map_buttons.update_button_states(game)
+            button = game.btn_setup_focus_trees
+            self.assertTrue(button.visible)
+            self.assertTrue(button.disabled)
+            game.handle_events([pygame.event.Event(event_type, button=1, pos=button.rect.center)
+                                for event_type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP)])
             self.assertFalse(focus_trees.enabled(game.world))
-            pick_province.assert_not_called()
+            map_events.assert_not_called()
 
     def test_player_can_select_and_undo_without_leaving_the_board(self):
         game = self.game
@@ -434,7 +439,9 @@ class FocusTreeScreenTests(unittest.TestCase):
     def test_realtime_host_switch_updates_the_saved_world_and_lobby_rules(self):
         game = BackendState()
         config = RealtimeConfig("test", {"use_focus_trees": False}, max_players=2)
-        session = RealtimeSession(config, ["A", "B"], "Host", MapRealtimeDriver(game))
+        driver = MapRealtimeDriver(game)
+        driver.configure_scenario_settings(config.scenario_settings)
+        session = RealtimeSession(config, ["A", "B"], "Host", driver)
         lobby = self.controller.states["REALTIME_LOBBY"]
         with patch.object(lobby, "session", session), patch.object(lobby, "server_map", game), \
                 patch.object(lobby, "host_setup", SimpleNamespace(settings={})), patch.object(lobby, "elements", []):

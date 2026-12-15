@@ -13,10 +13,8 @@ faction membership for JOIN_WARS, war state for CEASEFIRE and existing
 membership for JOIN_FACTION_REQ, and checked nothing whatsoever for
 CALL_TO_ARMS.
 
-The other half of the same hole is direction. An autonomous puppet's wars are
-its master's by construction, so a puppet has no war to call its master into --
-what it means is "let us join you", and it sent the mirror image of that,
-arriving as "we request your aid" from the nation offering to give it.
+The direction of a request depends on which country is already fighting.
+An overlord decides whether its subject joins a war.
 """
 
 import asyncio
@@ -112,14 +110,12 @@ class DirectionTests(unittest.TestCase):
         self.nd["Ally"]["at_war_with"] = ["Caller"]
         self.assertIsNone(war_calls.intended_action("Caller", "Ally", self.nd))
 
-    def test_a_puppet_with_no_war_of_its_own_offers_to_join_instead(self):
-        """The reported case. The subject inherits its master's wars, so it can
-        never have one to call the master into; it meant the other message."""
+    def test_a_puppet_cannot_decide_to_join_its_overlords_war(self):
         nd = {"Master": nation(at_war_with=["Enemy"], puppets=["Subject"]),
               "Subject": nation(master="Master", puppet_type=c.PUPPET_TYPE_AUTONOMOUS),
               "Enemy": nation(at_war_with=["Master"])}
-        self.assertEqual(war_calls.intended_action("Subject", "Master", nd),
-                         war_calls.JOIN_WARS)
+        self.assertEqual(war_calls.unshared_wars("Master", "Subject", nd), ["Enemy"])
+        self.assertIsNone(war_calls.intended_action("Subject", "Master", nd))
 
 
 class HonestyTests(unittest.TestCase):

@@ -15,7 +15,7 @@ from data import constants as c, queries
 from data.queries import relations
 from map_logic import politics
 from map_logic.ai import ai_movement, ai_unit_eval, ai_tech_eval
-from map_logic.diplomacy import diplomacy_processor as dp, diplomacy_messages as messages, faction_records
+from map_logic.diplomacy import diplomacy_processor as dp, diplomacy_messages as messages, faction_records, treaty_effects
 from ui.information import ui_info_popup
 from ui.rendering import refresh_map
 from screens.game import map_input
@@ -60,16 +60,24 @@ class SparseDiplomacyTests(unittest.TestCase):
 
     def test_pair_reads_live_actions_after_an_earlier_effect_removes_them(self):
         game = StubMapScreen(["A", "B", "C"])
+        data = game.world.nation_data
         for target in ("B", "C"):
-            messages.set_pending(game.world.nation_data, "A", target, "CEASEFIRE")
-            messages.set_pending(game.world.nation_data, target, "A", "CEASEFIRE")
+            game.set_war("A", target)
+            messages.set_pending(data, "A", target, "CEASEFIRE")
+            messages.set_pending(data, target, "A", "CEASEFIRE")
 
-        def settle(data, left, right):
+        apply_effect = treaty_effects.apply_treaty_effect
+
+        def settle(context, action, left, right):
+            outcome = apply_effect(context, action, left, right)
             messages.clear_pending(data, "A", "C")
+            return outcome
 
-        with mock.patch.object(dp, "finalize_neutral", side_effect=settle) as effect:
+        with mock.patch.object(treaty_effects, "apply_treaty_effect", side_effect=settle) as effect:
             dp._resolve_simultaneous_clashes(game)
-        effect.assert_called_once_with(game.world.nation_data, "A", "B")
+        effect.assert_called_once_with(game, "CEASEFIRE", "A", "B")
+        self.assertFalse(queries.are_at_war("A", "B", data))
+        self.assertTrue(queries.are_at_war("A", "C", data))
 
 
 class PathSearchCacheTests(unittest.TestCase):

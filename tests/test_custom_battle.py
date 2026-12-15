@@ -194,7 +194,7 @@ class BattleSimulationTests(unittest.TestCase):
         self.assertAlmostEqual(trucks[0]["health"], fraction * trucks[0]["max_health"])
         self.assertEqual(trucks[1]["health"], 0)
         self.assertEqual(province["units"], [trucks[0]])
-        self.assertEqual(rosters, [[before[0]], [before[1]]])
+        self.assertEqual(rosters, [[dict(unit, _supply_multiplier=queries.unit_supply_multiplier(unit))] for unit in before])
 
     def test_units_use_library_stats_without_mutating_content_or_rosters(self):
         before = copy.deepcopy(self.library)

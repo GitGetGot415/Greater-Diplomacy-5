@@ -17,6 +17,8 @@ import unittest
 
 
 import data.constants as c
+from data import queries
+from map_logic.ai import ai_tuning
 from map_logic.diplomacy import diplomacy_processor, faction_actions, faction_leadership
 from tests.stub_map_screen import map_double
 
@@ -166,8 +168,10 @@ class FollowUpTests(unittest.TestCase):
                    Borland=nation("Axis", leader=True, at_war=["Avaria"]))
         self.assertFalse(self.legal(nd, "Avaria", "Borland", "JOIN_FACTION_REQ"))
 
-    def test_an_unaligned_nation_at_peace_may_ask(self):
+    def test_a_friendly_unaligned_nation_at_peace_may_ask(self):
         nd = world(Avaria=nation(), Borland=nation("Axis", leader=True))
+        score = queries.get_relation_score("Avaria", "Borland", nd)
+        queries.add_temporary_modifier("Avaria", "Borland", "general", ai_tuning.AI_RELATION_FACTION_THRESHOLD - score, nd)
         self.assertTrue(self.legal(nd, "Avaria", "Borland", "JOIN_FACTION_REQ"))
 
 

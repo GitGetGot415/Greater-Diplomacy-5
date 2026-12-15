@@ -394,8 +394,7 @@ class UnitViewFilterTests(unittest.TestCase):
         self.game.unit_view_filter = "AIR"
         with (patch.object(queries, "is_province_in_active_combat", return_value=False),
               patch.object(sidebar_info.combat_rules, "build_battle",
-                           return_value=SimpleNamespace(profiles={})),
-              patch.object(sidebar_info, "unit_roster_row", return_value={})):
+                           return_value=SimpleNamespace(profiles={}))):
             sidebar_info.prepare_unit_roster(self.game, self.province)
         rows = self.game._unit_roster_cache[self.province["id"]][2]
         self.assertEqual(set(rows), {id(unit) for unit in self.units})

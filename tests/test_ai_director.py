@@ -102,37 +102,36 @@ class ValidationTests(NoNetworkTestCase):
         self.assertEqual([cand.target for cand in chosen], ["C"])
         self.assertEqual(messages, {"1": "hello"})
 
-    def test_messages_survive_only_when_they_are_strings(self):
+    def test_blank_and_non_string_messages_are_dropped(self):
         _chosen, messages = ai_director.parse(
             {"picks": [0], "messages": {"0": "text", "1": 42, "2": "  "}}, self.cands, 2)
         self.assertEqual(messages, {"0": "text"})
 
-    def test_placeholder_and_menu_text_is_dropped(self):
-        """The proposal then carries its canned line instead."""
-        _chosen, messages = ai_director.parse({"picks": [1], "messages": {
-            "0": "We offer our surplus of [insert resource] for yours.",
-            "1": "We offer this trade, with a staff rating of 0.40.",
-            "2": "We offer you 500 materials for 600 fuel."}}, self.cands, 2)
-        self.assertEqual(messages, {"2": "We offer you 500 materials for 600 fuel."})
-
-    def test_a_message_that_quotes_its_menu_is_dropped(self):
-        """Italy sent its option line word for word, own-initiative note and all."""
+    def test_nonblank_prose_is_preserved_without_changing_the_selected_action(self):
         bag = ac.Collector("A", {})
-        bag.add(ac.make("TRADE", "C", 0.4, "our spare resources for what we lack"))
-        bag.add_initiative(ac.make("REQ_MILITARY_ACCESS", "B", 0.0, "passage through their territory"))
-        cands = bag.ranked()
-        _chosen, messages = ai_director.parse({"picks": [cands[0].cid], "messages": {
-            "0": "We request access -- your own initiative, not a staff proposal.",
-            "1": "We request access, passage through their territory.",
-            "2": "We offer our spare resources for what we lack.",
-            "3": "We offer you coal for your oil."}}, cands, 2)
-        self.assertEqual(messages, {"3": "We offer you coal for your oil."})
-
-    def test_a_short_reason_is_not_counted_as_copied(self):
-        _chosen, messages = ai_director.parse(
-            {"picks": [1], "messages": {"1": "We propose this because it helps us both."}},
-            self.cands, 2)
-        self.assertEqual(messages, {"1": "We propose this because it helps us both."})
+        bag.add(ac.make("WAR_DECLARATION", "B", 0.9, "our claims"))
+        bag.add(ac.make("TRADE", "C", 0.5, "our spare resources for what we lack"))
+        bag.add(ac.make("CALL_TO_ARMS", "D", 0.3, "sworn", context_target="E"))
+        bag.add_initiative(ac.make("REQ_MILITARY_ACCESS", "F", 0.0, "passage through their territory"))
+        options = bag.ranked()
+        by_action = {option.action: option for option in options}
+        for action, text in (
+            ("TRADE", "We offer our surplus of [insert resource] for yours."),
+            ("TRADE", "We offer this trade, with a staff rating of 0.40."),
+            ("TRADE", "We offer our spare resources for what we lack."),
+            ("TRADE", "We would welcome your offer of coal."),
+            ("REQ_MILITARY_ACCESS", "We request access -- your own initiative, not a staff proposal."),
+            ("REQ_MILITARY_ACCESS", "We request passage through F to reach our enemy."),
+            ("WAR_DECLARATION", "We propose a peaceful transfer of the disputed territory."),
+            ("WAR_DECLARATION", "We believe a joint venture would be mutually beneficial."),
+            ("CALL_TO_ARMS", " This is a request to join your war against E. "),
+        ):
+            with self.subTest(action=action, text=text):
+                option = by_action[action]
+                prose = {option.cid: text}
+                chosen, messages = ai_director.parse({"picks": [option.cid], "messages": prose}, options, 1)
+                self.assertEqual(chosen, [option])
+                self.assertEqual(messages, prose)
 
     def test_an_option_states_its_terms_from_the_proposers_side(self):
         """Without the terms, the model wrote "[insert resource]" into a trade offer."""
@@ -162,43 +161,6 @@ class ValidationTests(NoNetworkTestCase):
         self.assertNotIn("a proposal you make first", system)
         self.assertIn("A declaration of war declares the war", system)
 
-    def test_a_war_declaration_that_makes_an_offer_is_dropped(self):
-        bag = ac.Collector("A", {})
-        bag.add(ac.make("WAR_DECLARATION", "B", 0.9, "our claims", context_target="B"))
-        bag.add(ac.make("TRADE", "C", 0.4, "goods"))
-        cands = bag.ranked()
-        war = next(cand.cid for cand in cands if cand.action == "WAR_DECLARATION")
-        trade = next(cand.cid for cand in cands if cand.action == "TRADE")
-        _chosen, messages = ai_director.parse({"picks": [war, trade], "messages": {
-            war: "We propose a peaceful transfer of the disputed territory.",
-            trade: "We offer you coal for your oil."}}, cands, 2)
-        self.assertEqual(messages, {trade: "We offer you coal for your oil."})
-        _chosen, messages = ai_director.parse({"picks": [war], "messages": {
-            war: "You have held our land long enough. The army marches."}}, cands, 2)
-        self.assertEqual(messages, {war: "You have held our land long enough. The army marches."})
-
-    def test_a_war_declaration_that_sounds_friendly_is_dropped(self):
-        """The Reich declared war on the Soviet Union with its notebook's plans
-        for Slovakia."""
-        bag = ac.Collector("A", {})
-        bag.add(ac.make("WAR_DECLARATION", "B", 0.9, "our claims", context_target="B"))
-        cands = bag.ranked()
-        for text in ("We believe a joint venture would be mutually beneficial.",
-                     "We are open to discussing the details and exploring opportunities "
-                     "for cooperation.",
-                     "We seek to strengthen our ties."):
-            with self.subTest(text=text):
-                _chosen, messages = ai_director.parse(
-                    {"picks": ["0"], "messages": {"0": text}}, cands, 1)
-                self.assertEqual(messages, {})
-
-    def test_only_a_war_declaration_is_held_to_that(self):
-        cands = candidates(("TRADE", "B", 0.4))
-        text = "We believe this exchange would be mutually beneficial."
-        _chosen, messages = ai_director.parse({"picks": ["0"], "messages": {"0": text}},
-                                              cands, 1)
-        self.assertEqual(messages, {"0": text})
-
     def test_each_option_says_what_it_does(self):
         """"call to arms Italy" alone, and the Reich called it a joint training exercise."""
         bag = ac.Collector("A", {})
@@ -219,37 +181,6 @@ class ValidationTests(NoNetworkTestCase):
         for action, text in ai_tuning.AI_ACTION_EFFECTS.items():
             for pronoun in ("them", "their", "they"):
                 self.assertNotRegex(text, rf"\b{pronoun}\b", action)
-
-    def test_a_message_that_quotes_what_an_option_does_is_dropped(self):
-        bag = ac.Collector("A", {})
-        bag.add(ac.make("CALL_TO_ARMS", "B", 0.5, "sworn", context_target="D"))
-        cands = bag.ranked()
-        _chosen, messages = ai_director.parse({"picks": ["0"], "messages": {
-            "0": "This is a request to join your war against D."}}, cands, 1)
-        self.assertEqual(messages, {})
-
-    def test_a_message_that_names_its_recipient_is_dropped(self):
-        """The Soviet Union asked the German Reich for access "to counter the
-        German Reich's aggressive expansion"."""
-        bag = ac.Collector("Soviet Union", {})
-        bag.add(ac.make("REQ_MILITARY_ACCESS", "German Reich", 0.5, "same enemy",
-                        context_target="Poland"))
-        bag.add(ac.make("TRADE", "Italy", 0.4, "goods"))
-        cands = bag.ranked()
-        access = next(cand.cid for cand in cands if cand.target == "German Reich")
-        trade = next(cand.cid for cand in cands if cand.target == "Italy")
-        _chosen, messages = ai_director.parse({"picks": [access, trade], "messages": {
-            access: "We request passage to reach Poland and counter the German Reich's expansion.",
-            trade: "We offer you coal for your oil."}}, cands, 2)
-        self.assertEqual(messages, {trade: "We offer you coal for your oil."})
-
-    def test_a_message_that_answers_a_proposal_nobody_made_is_dropped(self):
-        """Switzerland wrote "We are interested in your proposal" to open its own trade."""
-        _chosen, messages = ai_director.parse({"picks": [1], "messages": {
-            "0": "We are interested in your proposal, as outlined in your terms.",
-            "1": "We would welcome your offer of coal.",
-            "2": "We propose an exchange of coal for oil."}}, self.cands, 2)
-        self.assertEqual(messages, {"2": "We propose an exchange of coal for oil."})
 
     def test_nothing_to_choose_between_is_not_worth_asking(self):
         """On a large map this is most nations most turns, and skipping them is

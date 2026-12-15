@@ -17,6 +17,7 @@ import unittest
 from unittest import mock
 
 import data.constants as c
+from map_logic.ai import ai_tuning
 from map_logic.diplomacy import diplomacy_messages as dm
 from tests.stub_map_screen import StubMapScreen
 from tests.test_ai_responses import lines_for
@@ -465,6 +466,8 @@ class EndToEndMarkingTests(unittest.TestCase):
         from map_logic.diplomacy import diplomacy_processor
         game = StubMapScreen(["A", "B", "C"], human_players=[])
         game.set_war("A", "B")
+        for nation, enemy in (("A", "B"), ("B", "A")):
+            game.world.nation_data[nation]["war_durations"] = {enemy: ai_tuning.MIN_TURNS_FOR_CEASEFIRE}
         game.session.force_skip_llm = False
         ai_diplomacy.process_basic_proactive_ai(game)
         asyncio.run(ai_diplomacy.finish_proactive_llm_tasks(game, ai_diplomacy.start_proactive_llm_tasks(game)))

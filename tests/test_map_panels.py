@@ -13,6 +13,7 @@ from unittest import mock
 import pygame
 
 import data.constants as c
+from data import queries
 from tests import app_harness
 from screens.game import map_input
 from ui.information import ui_info_popup
@@ -228,19 +229,21 @@ class RelationIndicatorTests(unittest.TestCase):
               mock.patch.object(map_input.sound_effects, "play_ui_sound")):
             self.assertTrue(map_input._select_map_province(game, (400, 200), navigate=False))
 
+        expected = queries.get_mutual_relation_breakdowns("B", "A", game.world.nation_data, game.world.id_to_province)
         surface = pygame.Surface((400, 360))
         with mock.patch.object(ui_info_popup, "_draw_relation_breakdown") as draw_breakdown:
-            for rect, modifier in zip(ui_info_popup.RELATION_ROW_RECTS, (-12, 6)):
+            for rect, breakdown in zip(ui_info_popup.RELATION_ROW_RECTS, expected):
                 draw_breakdown.reset_mock()
                 with mock.patch.object(pygame.mouse, "get_pos", return_value=rect.center):
                     ui_info_popup.draw_relation_indicators(game, surface)
                 draw_breakdown.assert_called_once()
                 _, score, factors = draw_breakdown.call_args.args[-1]
-                self.assertEqual(score, c.REL_MOD_PER_CLAIM + modifier)
-                self.assertCountEqual([value for _, value in factors], [c.REL_MOD_PER_CLAIM, modifier])
+                values = [value for _, value, _ in breakdown if value]
+                self.assertEqual(score, sum(values))
+                self.assertCountEqual([value for _, value in factors], values)
 
             draw_breakdown.reset_mock()
-            with mock.patch.object(pygame.mouse, "get_pos", return_value=(400, 200)):
+            with mock.patch.object(pygame.mouse, "get_pos", return_value=(-1, -1)):
                 ui_info_popup.draw_relation_indicators(game, surface)
             draw_breakdown.assert_not_called()
 

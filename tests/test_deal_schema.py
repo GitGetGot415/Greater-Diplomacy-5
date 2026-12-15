@@ -277,7 +277,7 @@ class ValuationTests(unittest.TestCase):
 
 class DescriptionTests(unittest.TestCase):
     def test_every_clause_type_says_something(self):
-        agreement = deal.new(deal.KIND_PEACE, ["A"], ["B"], [
+        for clause in (
             deal.white_peace(),
             deal.tiles_clause("B", "A", [3, 4]),
             deal.resources_clause("B", "A", "materials", 500),
@@ -286,10 +286,12 @@ class DescriptionTests(unittest.TestCase):
             {"type": deal.MILITARY_ACCESS, "grantor": "B", "grantee": "A"},
             {"type": deal.FACTION_EXIT, "nation": "B"},
             {"type": deal.WAR_EXIT, "nation": "B", "against": "A"},
-        ])
-        lines = deal.describe(agreement, viewer="A")
-        self.assertEqual(len(lines), 7)
-        self.assertTrue(all(line.strip() for line in lines))
+        ):
+            with self.subTest(clause=clause["type"]):
+                agreement = deal.new(deal.KIND_PEACE, ["A"], ["B"], [clause])
+                lines = deal.describe(agreement, viewer="A")
+                self.assertTrue(lines)
+                self.assertTrue(all(line.strip() for line in lines))
 
     def test_terms_never_describe_a_mixed_deal_as_white_peace(self):
         # Older saves can still contain the old marker-plus-demand shape. It
