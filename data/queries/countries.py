@@ -491,5 +491,3 @@ def get_peace_winner_loser(peace_type, proposer, target):
     """Returns (winner, loser) for a treaty type, so the preview and the
     execution can never disagree about which side is taking territory."""
     return (proposer, target) if peace_type.startswith(c.PEACE_DEMAND_CLAIMS) else (target, proposer)
-
-

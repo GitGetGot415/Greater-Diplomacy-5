@@ -43,5 +43,3 @@ def pop():
 
 def active():
     return _stack[-1] if _stack else None
-
-
