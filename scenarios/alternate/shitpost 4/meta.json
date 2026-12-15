@@ -4098,8 +4098,8 @@
   },
   "script_variables": [],
   "tactical_player_unit_id": null,
-  "version": "v53",
-  "generated_at": "2026-12-05T13:34:14.007500",
+  "version": "v54",
+  "generated_at": "2026-12-15T10:01:21.597971",
   "date": {
     "day": 15,
     "month": 0,
@@ -4346,6 +4346,5 @@
         }
       ]
     }
-  },
-  "conversation_colors": {}
+  }
 }
