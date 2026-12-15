@@ -496,7 +496,7 @@ class Music_Player(ScrollPanes, Screen):
 
         # --- 5. Reset Audio Button ---
         reset_y = 300
-        self.elements.append(Button(slider_x, reset_y, "medium", "red", "Reset to Default", self.reset_audio_defaults))
+        self.elements.append(Button(slider_x, reset_y, "medium", "red", "Reset to Defaults", self.reset_audio_defaults))
 
         # The starting song is independent of active albums and shuffle exclusions.
         self.elements.append(ScreenLayer(self, "draw_starting_song_label"))
@@ -973,7 +973,7 @@ class TacticalSongsScreen(ModalScreen):
         self.elements.append(Button(
             self.panel_rect.centerx - TACTICAL_RESET_SIZE[0] // 2,
             self.panel_rect.bottom - TACTICAL_RESET_BOTTOM_GAP - TACTICAL_RESET_SIZE[1],
-            TACTICAL_RESET_SIZE, "red", "Reset to Default", self.reset_defaults))
+            TACTICAL_RESET_SIZE, "red", "Reset to Defaults", self.reset_defaults))
 
     def start_add_song(self, setting):
         items = [(f"{os.path.basename(track)} ({album})", track)

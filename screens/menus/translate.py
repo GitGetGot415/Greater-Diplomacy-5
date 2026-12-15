@@ -337,7 +337,7 @@ class Translate(Screen):
                            "Find Open Doctrines", self._find_od, font_preset="small"))
                 self.elements.append(
                     Button(c.SCREEN_WIDTH - 450, 25, "medium", "grey",
-                           "Choose folder...", self.choose_od_folder, font_preset="small"))
+                           "Choose Folder...", self.choose_od_folder, font_preset="small"))
             elif self.open_doctrines:
                 self.elements.append(
                     Button(c.SCREEN_WIDTH - 230, 25, "medium",
@@ -346,7 +346,7 @@ class Translate(Screen):
                            self.toggle_destination, font_preset="small"))
                 self.elements.append(
                     Button(c.SCREEN_WIDTH - 450, 25, "medium", "grey",
-                           "Choose folder...", self.choose_od_folder, font_preset="small"))
+                           "Choose Folder...", self.choose_od_folder, font_preset="small"))
             else:
                 # Searched, and either found nothing or lost what it found.
                 # The manual pick matters most here: a search that came back
@@ -354,10 +354,10 @@ class Translate(Screen):
                 # game does not.
                 self.elements.append(
                     Button(c.SCREEN_WIDTH - 230, 25, "medium", "light_blue",
-                           "Search again", self._find_od, font_preset="small"))
+                           "Search Again", self._find_od, font_preset="small"))
                 self.elements.append(
                     Button(c.SCREEN_WIDTH - 450, 25, "medium", "grey",
-                           "Choose folder...", self.choose_od_folder, font_preset="small"))
+                           "Choose Folder...", self.choose_od_folder, font_preset="small"))
 
         items = self._items()
         self.scroll.content_rect = pygame.Rect(0, 110, self.LIST_WIDTH,

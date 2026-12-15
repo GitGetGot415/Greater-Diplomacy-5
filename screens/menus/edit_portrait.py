@@ -138,7 +138,7 @@ class Edit_Portrait(Screen):
             make_toggle_button(CONTROLS_X, gradient_y, "medium", "Gradient", enabled, self.toggle_gradient),
             stepped_button,
             dithering_button,
-            Button(CONTROLS_X, CONTROLS_Y + 4 * CONTROLS_GAP_Y, "medium", "red", "Reset to Default", self.reset_settings),
+            Button(CONTROLS_X, CONTROLS_Y + 4 * CONTROLS_GAP_Y, "medium", "red", "Reset to Defaults", self.reset_settings),
             self.strength_slider,
             self.bands_slider,
         ]

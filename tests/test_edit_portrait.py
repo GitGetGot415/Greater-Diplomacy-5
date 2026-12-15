@@ -38,7 +38,7 @@ class EditPortraitTests(unittest.TestCase):
         self.menu.hildehrand_gradient_stepped = not c.HILDEHRAND_GRADIENT_DEFAULT_STEPPED
         self.menu.hildehrand_gradient_bands = c.HILDEHRAND_GRADIENT_MIN_BANDS
         self.menu.hildehrand_gradient_dithering = not queries.DEFAULT_PORTRAIT_DITHERING
-        button = next(e for e in self.screen.elements if getattr(e, "text", "") == "Reset to Default")
+        button = next(e for e in self.screen.elements if getattr(e, "text", "") == "Reset to Defaults")
         button.callback()
         self.save.assert_called_once_with(
             queries.DEFAULT_PORTRAIT, c.HILDEHRAND_GRADIENT_DEFAULT_ENABLED,

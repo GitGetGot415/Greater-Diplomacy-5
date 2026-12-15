@@ -142,8 +142,8 @@ class Random_Setup(Screen):
             
             # Controls
             make_toggle_button((c.SCREEN_WIDTH/2) + 120, 470, "medium", "1-Tile Start", self.single_tile_start, self.toggle_single_tile),
-            Button("centered", 550, "medium", "grey", "Reset Defaults", self.do_reset),
-            Button("centered", 630, "large", "green", "START GAME", self.start_game),
+            Button("centered", 550, "medium", "grey", "Reset to Defaults", self.do_reset),
+            Button("centered", 630, "large", "green", "Start Game", self.start_game),
         ]
         
         random_map_x = 20

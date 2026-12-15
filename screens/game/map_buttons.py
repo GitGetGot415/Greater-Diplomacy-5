@@ -395,7 +395,7 @@ def _build_turn_buttons(map_screen):
 
     report_rect = resource_hud.unit_event_button_rect()
     map_screen.btn_unit_events = Button(
-        report_rect.x, report_rect.y, "small_square", "yellow", "Unit events",
+        report_rect.x, report_rect.y, "small_square", "yellow", "Unit Events",
         _sub_screen_opener(map_screen, "screens.game.unit_events_screen", "UnitEventsScreen"),
         image=icons.get("mail"), show_text=False, sound_kind=None)
     unit_events.refresh_presentation(map_screen)

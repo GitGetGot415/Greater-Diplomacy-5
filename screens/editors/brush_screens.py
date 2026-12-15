@@ -119,7 +119,7 @@ class Unit_Transfer_Screen(_ProvinceUnitChecklistScreen):
     CONFIRM_REQUIRES_SELECTION = True
 
     def _confirm_button(self, p):
-        return Button(self.centered_x("medium"), p.bottom - 55, "medium", "green", "Confirm Units", self.pick_country)
+        return Button(self.centered_x("medium"), p.bottom - 55, "medium", "green", "Confirm", self.pick_country)
 
     def _row_label(self, unit):
         name = queries.get_unit_display_name(unit.get("type", "Unknown"), context=self.map_screen)
@@ -169,7 +169,7 @@ class Resource_Brush_Screen(EditorOverlayScreen):
         self.elements = [
             make_back_button(self.exit_screen, style="map"),
             Button(self.centered_x("medium"), p.y + 90, "medium", "blue", f"Resource: {self.selected_resource}", self.pick_resource),
-            Button(p.centerx - 100, p.bottom - 55, "medium", "purple", "Confirm Selection", self.confirm),
+            Button(p.centerx - 100, p.bottom - 55, "medium", "purple", "Confirm", self.confirm),
             self.amount_field,
         ]
 

@@ -51,7 +51,7 @@ class UnitEventsScreen(TableScreen):
                         self.detail_inline_parts(row), fonts.get("small"), text_width, c.UI_TEXT_BRIGHT)[0]
                 render = lambda row: row["_details_surface"]
             columns.append(TableColumn(key, label, width, align="left", fmt=fit, icon=icon, render=render))
-        super().__init__(map_screen, "Unit events - Last turn", columns, rows,
+        super().__init__(map_screen, "Unit Events - Last Turn", columns, rows,
                          empty_message=self.empty_report_message(),
                          on_row_click=self.show_event)
         self.bg_color = BACKGROUND_COLOR
@@ -62,7 +62,7 @@ class UnitEventsScreen(TableScreen):
         super().refresh_ui()
         self.btn_mark_all_unread = Button(
             c.SCREEN_WIDTH - UNREAD_BUTTON_MARGIN - UNREAD_BUTTON_SIZE[0],
-            UNREAD_BUTTON_MARGIN, UNREAD_BUTTON_SIZE, "yellow", "Mark all unread",
+            UNREAD_BUTTON_MARGIN, UNREAD_BUTTON_SIZE, "yellow", "Mark All Unread",
             self.mark_all_unread, font_preset="button_small")
         self.btn_mark_all_unread.apply_state(enabled=bool(self.all_rows))
         label = unit_events.EVENT_LABELS[self.event_filter] if self.event_filter else "Filter events"

@@ -1,6 +1,6 @@
 """Edit a scenario's unit and building rules in one draft, separate from the active game library.
 
-Construction turns, enabled families, unit ranges, and building stats share one Save All Changes.
+Construction turns, enabled families, unit ranges, and building stats share one Save Changes button.
 Default turn rows store no override. Administrative actions and conversions use whole-turn sliders
 within their limits; conversions remain enabled.
 In Scenario Settings, each category has a Use Defaults row. While it is on, the category uses the map's defaults.
@@ -492,7 +492,7 @@ class UnitStatsEditorScreen(ModalScreen):
         button_y = p.bottom - 52
         self.elements.extend([
             make_back_button(self.exit_screen, pos=(p.x + self.PAD, button_y)),
-            Button(p.centerx - 100, button_y - 5, "medium", "green", "Save All Changes", self.save_all),
+            Button(p.centerx - 100, button_y - 5, "medium", "green", "Save Changes", self.save_all),
             Button(p.right - self.PAD - 200, button_y - 5, "medium", "red",
                    "Reset to Defaults", self.reset_to_defaults),
         ])
