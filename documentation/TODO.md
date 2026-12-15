@@ -14,6 +14,8 @@
 - **have years on infantry names** or at least make that an option
 - consider making core removal a policy
 
+- TWILIGHT OF EURASIA STYLE UI
+
 - reconsider (swap) planned and market economy in terms of how they handle non-core territory
 - rebellion / garrison system so taking non core territory has consequences
 - also makes puppets potentially able to revolt
