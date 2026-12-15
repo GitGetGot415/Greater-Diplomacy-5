@@ -207,7 +207,7 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
         self.campaign = CampaignBattle(map_screen, province, friendly + enemy, self.rosters, self.columns)
         self.library = queries.get_unit_library(map_screen)
         self.country_data = map_screen.world.nation_data
-        turn, frozen_supply = getattr(map_screen, "tactical_combat_supply", (None, None))
+        turn, frozen_supply = map_screen.tactical_combat_supply
         if turn != map_screen.world.time_manager.total_turns:
             frozen_supply = queries.SupplySnapshot(map_screen)
         with queries.combat_supply(frozen_supply):

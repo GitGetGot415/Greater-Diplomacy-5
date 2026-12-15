@@ -47,6 +47,10 @@ UI_STATE = {
     "_relations_hovered_province": None,
     "_viewport_scale_cache": None, "_hover_glow_scale_cache": None,
     "_badge_state_cache": None, "is_unit_selected": lambda _unit: False,
+    "tactical_combat_supply": (None, None), "queue_scroll_max": 0, "loaded_tournament_path": None,
+    "pending_unit": None, "_orders_return_to_province_menu": True, "_orders_entered_from_combat_bubble": False,
+    "_tooltip_conversions": (None, None), "ready_btn_rect": None, "force_skip_btn_rect": None,
+    "multi_turn_abort_btn_rect": None, "confirm_rect": None, "cancel_rect": None,
     "map_mode": "POLITICAL", "secondary_mode": "BLANK",
 }
 

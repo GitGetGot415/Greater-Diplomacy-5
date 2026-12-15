@@ -257,7 +257,7 @@ def _handle_blocking_state(map_screen, event, mx, my):
     # --- HOTSEAT MULTIPLAYER HIJACK ---
     if map_screen.show_player_ready_screen:
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            if hasattr(map_screen, 'ready_btn_rect') and map_screen.ready_btn_rect.collidepoint(mx, my):
+            if map_screen.ready_btn_rect is not None and map_screen.ready_btn_rect.collidepoint(mx, my):
                 map_screen.show_player_ready_screen = False
 
                 # CRITICAL: Re-bake the relations/cores from the perspective of the new player!
@@ -278,7 +278,7 @@ def _handle_blocking_state(map_screen, event, mx, my):
             return True
         if (event.type == pygame.MOUSEBUTTONDOWN and event.button == 1
                 and not getattr(event, "mobile_drag", False)):
-            if hasattr(map_screen, 'force_skip_btn_rect') and map_screen.force_skip_btn_rect.collidepoint(mx, my):
+            if map_screen.force_skip_btn_rect is not None and map_screen.force_skip_btn_rect.collidepoint(mx, my):
                 map_screen.session.force_skip_llm = True
 
                 # --- IMPORTANT: Set the module-level abort flag so running threads instantly die ---
@@ -286,7 +286,7 @@ def _handle_blocking_state(map_screen, event, mx, my):
                 ai_handler.abort_ai_generation()
 
                 map_screen.show_feedback("Forcing AI to skip LLM generation...")
-            elif hasattr(map_screen, 'multi_turn_abort_btn_rect') and map_screen.multi_turn_abort_btn_rect.collidepoint(mx, my):
+            elif map_screen.multi_turn_abort_btn_rect is not None and map_screen.multi_turn_abort_btn_rect.collidepoint(mx, my):
                 if not map_screen.session.multi_turn_abort_requested:
                     map_screen.session.multi_turn_abort_requested = True
                     map_screen.show_feedback("Multi-turn processing will stop after this turn...")
@@ -721,12 +721,12 @@ def _handle_country_selection(map_screen, event, mx, my, on_ui):
         return
 
     if map_screen.pending_selection:
-        if hasattr(map_screen, 'confirm_rect') and map_screen.confirm_rect.collidepoint(mx, my):
+        if map_screen.confirm_rect is not None and map_screen.confirm_rect.collidepoint(mx, my):
             player_setup.confirm_player_country(map_screen)
             # Refresh the fog map as soon as the player officially takes control of the country
             map_screen.refresh_map_layers("fog")
             map_screen.update_country_centers()
-        elif hasattr(map_screen, 'cancel_rect') and map_screen.cancel_rect.collidepoint(mx, my):
+        elif map_screen.cancel_rect is not None and map_screen.cancel_rect.collidepoint(mx, my):
             player_setup.cancel_selection(map_screen)
         return  # <--- CRITICAL FIX: Stops any clicks on the map behind the popup
 

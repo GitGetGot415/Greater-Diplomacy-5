@@ -153,11 +153,11 @@ def draw_map_queue_overlay(surface, target_province, map_screen=None):
     scroll_offset = 0
     if map_screen is not None:
         map_screen.scroll_state("queue").content_rect = body_rect
-        scroll_max = getattr(map_screen, 'queue_scroll_max', 0)
+        scroll_max = map_screen.queue_scroll_max
         scroll_offset = max(0, min(map_screen.scroll_state("queue").value, scroll_max))
 
     content_bottom = body_top
-    scroll_max = getattr(map_screen, 'queue_scroll_max', 0) if map_screen is not None else 0
+    scroll_max = map_screen.queue_scroll_max if map_screen is not None else 0
     with ui_bars.clip_scroll_region(surface, body_rect,
                                     draw_top=scroll_offset != 0, draw_bottom=scroll_offset < scroll_max):
         for queue_list, start_x in columns:

@@ -123,6 +123,7 @@ def _spawn_spectator_release_notices(map_screen):
 
 def spawn_popups_for_player(map_screen):
     """Show unseen alerts for the current country's inbox or local spectator orders."""
+    # Headless turn contexts, such as the real-time server, have no popup list.
     if not hasattr(map_screen, 'diplomatic_popups'):
         map_screen.diplomatic_popups = []
 

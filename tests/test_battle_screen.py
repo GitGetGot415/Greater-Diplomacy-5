@@ -239,7 +239,7 @@ class BuildAndPaintTests(BattleScreenTestCase):
         select_units.assert_not_called()
         self.assertIsNotNone(orders.battle_screen)
         self.assertTrue(orders.battle_screen.embedded)
-        self.assertFalse(hasattr(self.map, "_orders_entered_from_combat_bubble"))
+        self.assertFalse(self.map._orders_entered_from_combat_bubble)
 
     def test_combat_bubble_orders_exit_returns_to_the_map(self):
         from screens.game.orders import Orders_Screen

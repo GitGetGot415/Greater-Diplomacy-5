@@ -113,7 +113,7 @@ def export_next_turn(map_ref):
     turn = map_ref.world.time_manager.total_turns
 
     tour_dir = map_ref.session.multiplayer_tournament_dir
-    if not tour_dir and hasattr(map_ref, 'loaded_tournament_path') and map_ref.loaded_tournament_path:
+    if not tour_dir and map_ref.loaded_tournament_path:
         tour_dir = os.path.dirname(map_ref.loaded_tournament_path)
     if not tour_dir:
         tour_dir = c.TOURNAMENT_SAVES_DIR

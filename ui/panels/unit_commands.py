@@ -205,15 +205,11 @@ class UnitCommandControls:
         """
         self.target_province = province
         self.map_screen = map_ref
-        self.return_to_province_menu = getattr(
-            map_ref, "_orders_return_to_province_menu", True)
-        if hasattr(map_ref, "_orders_return_to_province_menu"):
-            delattr(map_ref, "_orders_return_to_province_menu")
-        open_battle_on_entry = bool(
-            getattr(map_ref, "_orders_entered_from_combat_bubble", False))
+        self.return_to_province_menu = map_ref._orders_return_to_province_menu
+        map_ref._orders_return_to_province_menu = True
+        open_battle_on_entry = bool(map_ref._orders_entered_from_combat_bubble)
         self.entered_from_combat_bubble = open_battle_on_entry
-        if hasattr(map_ref, "_orders_entered_from_combat_bubble"):
-            delattr(map_ref, "_orders_entered_from_combat_bubble")
+        map_ref._orders_entered_from_combat_bubble = False
         self.battle_screen = None
         self.scroll.value = 0
         self.cancel_bombard_targeting(refresh=False)

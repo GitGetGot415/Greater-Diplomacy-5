@@ -37,7 +37,7 @@ def prepare_building_yields(map_screen):
     map_screen._tooltip_tile_is_core = is_core
     map_screen._tooltip_tile_yields = tile_yields
     if conversion_key:
-        cached_key, countries = getattr(map_screen, "_tooltip_conversions", (None, {}))
+        cached_key, countries = map_screen._tooltip_conversions
         if conversion_key != cached_key:
             countries = {}
             map_screen._tooltip_conversions = conversion_key, countries
@@ -183,7 +183,7 @@ def _province_tooltip_lines(map_screen, prov):
             if not is_core and owner_id not in c.UNPLAYABLE_NATIONS:
                 lines.append("  *(Non-Core Penalties Applied)*")
 
-            cached_key, countries = getattr(map_screen, "_tooltip_conversions", (None, {}))
+            cached_key, countries = map_screen._tooltip_conversions
             if cached_key and cached_key == _conversion_key(map_screen):
                 conversion = countries.get(owner_id, {}).get(prov["id"])
                 if conversion:

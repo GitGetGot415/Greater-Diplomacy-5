@@ -142,6 +142,20 @@ class Map(StateAccess, Screen):
     btn_realtime_details = None
     brush_resource_type = "Iron"
     brush_resource_amount = 50
+    tactical_combat_supply = (None, None)
+    queue_scroll_max = 0
+    loaded_tournament_path = None
+    pending_unit = None
+    # One-shot flags for the next orders screen. It reads them, then restores these defaults.
+    _orders_return_to_province_menu = True
+    _orders_entered_from_combat_bubble = False
+    _tooltip_conversions = (None, None)
+    # Click targets drawn by the turn prompts. None until the prompt is first drawn.
+    ready_btn_rect = None
+    force_skip_btn_rect = None
+    multi_turn_abort_btn_rect = None
+    confirm_rect = None
+    cancel_rect = None
     _viewport_scale_cache = None
     _minimap_image_cache = None
     _hover_glow_scale_cache = None

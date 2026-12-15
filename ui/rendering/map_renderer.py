@@ -368,7 +368,7 @@ def draw_map_screen(map_screen, surface):
         if map_screen.pending_selection:
             country = map_screen.pending_selection
             disp_name = queries.get_country_display_name(country, map_screen.world.nation_data)
-            if map_screen.session.tactical_mode and getattr(map_screen, "pending_unit", None):
+            if map_screen.session.tactical_mode and map_screen.pending_unit:
                 unit_name = queries.get_unit_display_name(map_screen.pending_unit.get("type"), context=map_screen)
                 instr_txt = f"Start Game as {unit_name}?"
                 subtitle_txt = disp_name
