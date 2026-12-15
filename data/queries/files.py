@@ -15,6 +15,20 @@ from data import queries
 from data import migrations
 
 
+_ILLEGAL_FILE_NAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+_RESERVED_FILE_NAMES = re.compile(r"CON|PRN|AUX|NUL|(?:COM|LPT)[1-9]", re.IGNORECASE)
+
+
+def _is_reserved_file_name(name):
+    return _RESERVED_FILE_NAMES.fullmatch(name.split(".", 1)[0]) is not None
+
+
+def portable_save_name(name):
+    """Return a portable name for one file or folder in a save destination."""
+    name = _ILLEGAL_FILE_NAME_CHARS.sub("", name).lstrip().rstrip(" .") or "Save"
+    return f"_{name}" if _is_reserved_file_name(name) else name
+
+
 def import_destination_path(source_path, saves_dir, prefix, fallback_name):
     """Choose an unused save folder for a file imported from another game."""
     stem = re.sub(r"[^A-Za-z0-9 _-]+", "", os.path.splitext(os.path.basename(source_path))[0]).strip()
@@ -84,11 +98,9 @@ def validated_scenario_name(name, label="Scenario Name"):
     name = name.strip()
     if not name:
         return ""
-    if (name in (".", "..") or name.endswith(".")
-            or any(char in '<>:"/\\|?*' or ord(char) < 32 for char in name)):
+    if name.endswith(".") or _ILLEGAL_FILE_NAME_CHARS.search(name):
         raise ValueError(f'{label} cannot contain <>:"/\\|?*, control characters, or end with a period.')
-    base = name.split(".", 1)[0].upper()
-    if base in ("CON", "PRN", "AUX", "NUL") or re.fullmatch(r"(?:COM|LPT)[1-9]", base):
+    if _is_reserved_file_name(name):
         raise ValueError(f"{label} is reserved by the operating system. Choose another name.")
     return name
 

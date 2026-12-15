@@ -156,18 +156,32 @@ def _run_screen_standalone(screen, on_done, surface):
             events = pygame.event.get()
             if any(event.type == pygame.QUIT for event in events):
                 break
-            events = touch_input.process_events(events, screen, c.CONTROL_MODE)
+            modal = modal_stack.active()
+            active_screen = screen if modal is None else getattr(modal, "screen", modal)
+            events = touch_input.process_events(events, active_screen, c.CONTROL_MODE)
             events = synthesize_keybind_mouse_events(
-                events, allow_keydown=not keyboard_input_is_captured(screen))
-            for event in events:
-                dispatch_global_keys(screen, event)
-            screen.handle_events(events)
-            screen.update()
-            screen.draw(surface)
-            touch_input.draw(surface, screen, c.CONTROL_MODE)
+                events, allow_keydown=not keyboard_input_is_captured(active_screen))
+            if modal is None:
+                for event in events:
+                    dispatch_global_keys(screen, event)
+                screen.handle_events(events)
+            else:
+                modal.handle_events(events)
+            modal = modal_stack.active()
+            if modal is None:
+                screen.update()
+                screen.draw(surface)
+            else:
+                modal.update()
+                modal.draw(surface)
+            modal = modal_stack.active()
+            active_screen = screen if modal is None else getattr(modal, "screen", modal)
+            touch_input.draw(surface, active_screen, c.CONTROL_MODE)
             pygame.display.flip()
             clock.tick(c.TARGET_FPS)
     finally:
+        while modal_stack.active() is not None:
+            modal_stack.pop()
         ui_bars.release_surface(True)
 
     if on_done:

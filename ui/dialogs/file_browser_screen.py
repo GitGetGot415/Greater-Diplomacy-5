@@ -26,11 +26,12 @@ import pygame
 import data.constants as c
 from data.platform import downloads_dir
 from data.queries.content import IMAGE_EXTENSIONS
+from data.queries.files import portable_save_name
 from ui.bars import ui_bars
 from ui.navigation.modal_screen import ModalScreen
 from ui.background_styles import DIALOG_STYLES
 from ui.widgets import text_utils, ui_elements
-from ui import sound_effects
+from ui import dialogs, sound_effects
 from ui.widgets.ui_elements import Button, TextField
 from ui.rendering.font_manager import fonts
 
@@ -401,6 +402,7 @@ class FileBrowserScreen(ModalScreen):
         self.on_confirm = on_confirm
         self.mode = mode
         self._save_name = initial_name
+        self._name_confirmation_open = False
         self.extensions = tuple(e.lower() for e in extensions) if extensions else None
         self.confirm_label = confirm_label or ("Save" if mode.startswith("save_") else
                                                "Select Folder" if mode == "select_folder" else "Open")
@@ -810,29 +812,29 @@ class FileBrowserScreen(ModalScreen):
         self._confirm()
 
     def _confirm(self):
-        if not self._has_valid_selection():
+        if self.done or self._name_confirmation_open or not self._has_valid_selection():
             return
         if self.mode.startswith("save_"):
-            result = self._resolve_typed(self.name_field.text)
+            result, name_changed = self._save_destination()
             if self.mode == "save_file":
-                if os.path.isdir(result):
+                if not name_changed and os.path.isdir(result):
                     self._navigate(result)
                     return
                 if self.extensions and not result.lower().endswith(self.extensions):
                     result += self.extensions[0]
-            parent = os.path.dirname(result)
-            unwritten_default = _same_path(parent, self.current_dir) and not os.path.exists(parent)
-            if not os.path.isdir(parent) and not unwritten_default:
-                self.status = "The destination folder does not exist."
-            elif self.mode == "save_folder" and os.path.lexists(result) and not os.path.isdir(result):
-                self.status = "A file already uses this folder name."
-            elif self.mode == "save_folder" and _is_root(result):
-                self.status = "Choose a save folder inside this drive."
+            if name_changed:
+                self._name_confirmation_open = True
+
+                def confirm_name(confirmed):
+                    self._name_confirmation_open = False
+                    if confirmed:
+                        self._confirm_save(result)
+
+                dialogs.ask_yes_no("Change Save Name?",
+                                   f'This save name is invalid.\n\nSave as "{os.path.basename(result)}"?',
+                                   on_result=confirm_name)
             else:
-                self.on_confirm(result)
-                self.exit_screen()
-                return
-            self.refresh_ui()
+                self._confirm_save(result)
             return
         if self.mode == "select_folder":
             result = self.selected_folder or self.current_dir
@@ -842,6 +844,42 @@ class FileBrowserScreen(ModalScreen):
             result = next(iter(self.selected))
         self.on_confirm(result)
         self.exit_screen()
+
+    def _save_destination(self):
+        typed = self.name_field.text.strip()
+        path_text = typed[1:-1] if typed.startswith('"') and typed.endswith('"') else typed
+        path = os.path.expanduser(os.path.expandvars(path_text))
+        folder, name = os.path.split(path)
+        drive = os.path.splitdrive(path)[0]
+        if not folder or (folder == drive and not os.path.isabs(path)):
+            # A colon in a simple name can look like a drive prefix on Windows.
+            folder, name = "", os.path.expandvars(typed)
+        elif (self.mode == "save_folder" and not drive and not path.startswith((".", "/", "\\"))
+              and not os.path.isdir(os.path.join(self.current_dir, folder))):
+            # A relative name can contain a separator by mistake. Keep paths
+            # with an explicit location or an existing parent as paths.
+            folder, name = "", path
+        elif not name or name in (".", ".."):
+            return self._resolve_typed(typed), False
+        save_name = portable_save_name(name)
+        return os.path.abspath(os.path.join(self.current_dir, folder, save_name)), name != save_name
+
+    def _confirm_save(self, result):
+        parent = os.path.dirname(result)
+        unwritten_default = _same_path(parent, self.current_dir) and not os.path.exists(parent)
+        if not os.path.isdir(parent) and not unwritten_default:
+            self.status = "The destination folder does not exist."
+        elif self.mode == "save_folder" and os.path.lexists(result) and not os.path.isdir(result):
+            self.status = "A file already uses this folder name."
+        elif self.mode == "save_folder" and _is_root(result):
+            self.status = "Choose a save folder inside this drive."
+        elif self.mode == "save_file" and os.path.isdir(result):
+            self.status = "A folder already uses this file name."
+        else:
+            self.on_confirm(result)
+            self.exit_screen()
+            return
+        self.refresh_ui()
 
     # ------------------------------------------------------------------ #
     #                                INPUT                               #
@@ -861,6 +899,8 @@ class FileBrowserScreen(ModalScreen):
 
     def handle_events(self, events):
         for event in events:
+            if self.done or self._name_confirmation_open:
+                return
             if self.type_menu_open:
                 self._menu_event(event)
             elif event.type == pygame.KEYDOWN and not self.listening_for:

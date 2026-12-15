@@ -36,8 +36,10 @@
 - (added) assuming control of puppet troops / ordering troops of puppet countries (volunteers and whatnot with "joining wars")
 - clear all popup messages at once
 - allowing allies to use your factories / designated factories for "joint" use during wars
-- add check for if iillegal characters are in the save name first (e.x: ";:/?[]) before saving
+- (added) add check for if iillegal characters are in the save name first (e.x: ";:/?[]) before saving
 - more unit filters (maybe seperate tanks and infantry)
+- specific types of units (like mountaineering infantry units or desert units) which gain a speed point in their preferred terrain, but cost more, and move normally when not in preferred terrain
+- make a dedicated crash folder and save crash logs there
 
 ## Zombie mode?
 - World War Z

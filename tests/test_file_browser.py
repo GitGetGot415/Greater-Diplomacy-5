@@ -264,6 +264,41 @@ class FileBrowserTests(unittest.TestCase):
                 self.assertEqual(self.picked, [self.path(name)])
         self.assertFalse(os.path.exists(self.path("New Save")))
 
+    def test_invalid_save_name_waits_for_confirmation_and_keeps_the_draft_on_no(self):
+        name = 'A: "Campaign"?'
+        screen = self.browser("save_folder", initial_name=name)
+        with mock.patch.object(fb.dialogs, "ask_yes_no") as ask:
+            screen.handle_events([key(pygame.K_RETURN), key(pygame.K_RETURN)])
+            ask.assert_called_once()
+            self.assertIn('"A Campaign"', ask.call_args.args[1])
+            self.assertEqual(self.picked, [])
+            self.assertFalse(screen.done)
+            ask.call_args.kwargs["on_result"](False)
+
+            self.assertEqual(screen.name_field.text, name)
+            self.assertEqual(self.picked, [])
+            self.assertFalse(screen.done)
+            screen._open_action()
+            ask.call_args.kwargs["on_result"](True)
+
+        self.assertEqual(self.picked, [self.path("A Campaign")])
+        self.assertTrue(screen.done)
+
+    def test_save_warning_shows_the_name_that_the_picker_returns(self):
+        for mode, typed, parent, expected in (
+                ("save_folder", "Campaign/Final?", self.root, "CampaignFinal"),
+                ("save_folder", "*?", self.root, "Save"),
+                ("save_folder", "CON.", self.root, "_CON"),
+                ("save_file", self.path("alpha", 'Act:B?"'), self.path("alpha"), "ActB.zip")):
+            with self.subTest(mode=mode, typed=typed), mock.patch.object(fb.dialogs, "ask_yes_no") as ask:
+                self.picked.clear()
+                screen = self.browser(mode, initial_name=typed)
+                screen._open_action()
+                self.assertEqual(self.picked, [])
+                self.assertIn(f'"{expected}"', ask.call_args.args[1])
+                ask.call_args.kwargs["on_result"](True)
+                self.assertEqual(self.picked, [os.path.join(parent, expected)])
+
     def test_save_mode_rejects_missing_parents_and_folder_names_used_by_files(self):
         for mode, name in (("save_file", "missing/new.zip"), ("save_folder", "notes.txt")):
             with self.subTest(mode=mode):
