@@ -756,7 +756,7 @@ class Map(StateAccess, Screen):
 
         except Exception as e:
             self.session.thread_error = traceback.format_exc()
-            print(f"MULTI-TURN CRASH CAUGHT:\n{self.session.thread_error}")
+            print(f"[ERROR] Multi-turn processing crashed:\n{self.session.thread_error}")
         finally:
             ai_handler.FORCE_SKIP = False
             self.session.force_skip_llm = False

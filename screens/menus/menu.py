@@ -361,7 +361,7 @@ class Menu(Screen):
                 self.title_rect.left = 20
                 self.title_rect.top = 20
         except Exception as e:
-            print(f"Failed to load the title image: {e}")
+            print(f"[ERROR] Could not load the title image: {e}")
             self.title_image = None
             self.title_rect = None
 
@@ -597,7 +597,7 @@ class Menu(Screen):
             self._sign_anchor_bottomright = (sign_anchor_x, sign_anchor_y)
             self.sign_rect = self.sign_image.get_rect(bottomright=self._sign_anchor_bottomright)
         except Exception as e:
-            print(f"Failed to load the sign image: {e}")
+            print(f"[ERROR] Could not load the sign image: {e}")
             self.sign_image = None
             self.sign_rect = None
 
@@ -612,7 +612,7 @@ class Menu(Screen):
             self.right_ground_rect.left = 900
             self.right_ground_rect.top = 460
         except Exception as e:
-            print(f"Failed to load the right ground image: {e}")
+            print(f"[ERROR] Could not load the right ground image: {e}")
             self.right_ground_image = None
             self.right_ground_rect = None
 
@@ -629,7 +629,7 @@ class Menu(Screen):
             self.left_ground_rect.right = c.SCREEN_WIDTH - 900
             self.left_ground_rect.top = 460
         except Exception as e:
-            print(f"Failed to load the left ground image: {e}")
+            print(f"[ERROR] Could not load the left ground image: {e}")
             self.left_ground_image = None
             self.left_ground_rect = None
 
@@ -653,7 +653,7 @@ class Menu(Screen):
             self._hildehrand_plain_image = _load_scaled_image(
                 f"{CHARACTERS_DIR}/{self.hildehrand_choice}", self.HILDEHRAND_SCALE)
         except Exception as e:
-            print(f"Failed to load the Hildehrand image: {e}")
+            print(f"[ERROR] Could not load the Hildehrand image: {e}")
             self._hildehrand_plain_image = None
         self._refresh_hildehrand_image()
 
@@ -729,7 +729,7 @@ class Menu(Screen):
         try:
             image = _load_scaled_image(f"{CHARACTERS_DIR}/{rel_path}", self.HILDEHRAND_SCALE)
         except Exception as e:
-            print(f"Failed to load the Hildehrand image: {e}")
+            print(f"[ERROR] Could not load the Hildehrand image: {e}")
             return
         self.hildehrand_choice = rel_path
         self._hildehrand_plain_image = image

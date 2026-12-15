@@ -786,7 +786,7 @@ async def call_ollama(system_prompt, user_prompt, turn_id=None, schema=None):
         # If the connection was forcefully closed by the skip button, fail silently
         if _aborted(turn_id):
             return None
-        print(f"Ollama Connection Error: {e}")
+        print(f"[ERROR] Ollama connection failed: {e}")
         return _provider_error(f"OLLAMA ERROR: {str(e)}", timed_out=isinstance(e, TimeoutError))
     finally:
         if conn in ACTIVE_OLLAMA_CONNECTIONS:

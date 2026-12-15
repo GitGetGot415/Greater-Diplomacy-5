@@ -99,7 +99,7 @@ def _open_tournament_map_steps(app, screen, *, incremental=True):
     result = tournament_files.load_tournament(path, key)
     success, role, country_id, temp_dir, keys_dict, message = result[:6]
     if not success:
-        print(f"Failed to load tournament: {message}")
+        print(f"[ERROR] Could not load tournament: {message}")
         screen.done = False
         screen.next_state = "MULTIPLAYER_HUB"
         if incremental:

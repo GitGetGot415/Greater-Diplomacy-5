@@ -406,7 +406,7 @@ async def _settle_inline(job, call, on_result):
         # actual reply, which put "THREAD ERROR: ..." in front of the player as
         # a diplomatic message. Both paths use the canned answer now and log
         # the error where it belongs.
-        print(f"LLM task error: {exc}")
+        print(f"[ERROR] LLM task failed: {exc}")
         return False
     on_result(job, result)
     return True
@@ -419,7 +419,7 @@ def _settle_future(future, job, on_result):
     try:
         result = future.result()
     except Exception as exc:
-        print(f"LLM task error: {exc}")
+        print(f"[ERROR] LLM task failed: {exc}")
         return False
     on_result(job, result)
     return True

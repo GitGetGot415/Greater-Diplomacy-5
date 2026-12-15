@@ -272,7 +272,7 @@ class Music_Player(ScrollPanes, Screen):
                             icon_img = pygame.transform.smoothscale(raw_img, ALBUM_COVER_SIZE)
                             break # Found an image, stop searching
                         except Exception as e:
-                            print(f"Error loading icon {file} for {album}: {e}")
+                            print(f"[ERROR] Could not load icon {file} for {album}: {e}")
             
             # Only registers a click (sound included) when below the clipping header!
             album_cb = self.start_new_album if album is None else (lambda a=album: self.toggle_album(a))

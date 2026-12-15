@@ -102,7 +102,7 @@ async def run_ai_processing_thread(context):
         await turn_processor.prepare_turn(context)
     except Exception as e:
         session_state.thread_error = traceback.format_exc()
-        print(f"BACKGROUND CRASH CAUGHT:\n{session_state.thread_error}")
+        print(f"[ERROR] Background turn crashed:\n{session_state.thread_error}")
     finally:
         session_state.ai_processing_complete = True # Always signal the main thread we are done
 
@@ -162,6 +162,6 @@ async def _resolve_turn_and_refresh(context):
         context.show_feedback(f"Turn resolved in {elapsed_seconds:.2f}s")
     except Exception:
         session_state.thread_error = traceback.format_exc()
-        print(f"BACKGROUND CRASH CAUGHT:\n{session_state.thread_error}")
+        print(f"[ERROR] Background turn crashed:\n{session_state.thread_error}")
         session_state.viewing_ai_moves = False
         session_state.is_refreshing = False

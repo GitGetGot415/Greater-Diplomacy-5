@@ -245,7 +245,7 @@ class Controller:
         # If the user requested SoLoud, but their hardware isn't compatible (like an M1 Mac),
         # gracefully override their setting and force Pygame Mixer.
         if c.USE_SOLOUD and not soloud_compatible:
-            print(f"Notice: SoLoud is not compatible with {system} ({arch}). Auto-switching to Pygame Mixer.")
+            print(f"[WARN] SoLoud is not compatible with {system} ({arch}). Auto-switching to Pygame Mixer.")
             c.USE_SOLOUD = False
 
         # --- HYBRID AUDIO ENGINE INITIALIZATION ---
@@ -264,10 +264,10 @@ class Controller:
                     sound_effects.slider_sound.load(c.SOUND_SLIDER_PATH)
                     sound_effects.load_music_ui_sounds(Wav, soloud=True)
                 except Exception:
-                    print("Warning: Sound files not found in assets folder")
+                    print("[WARN] Sound files not found in assets folder")
 
             except Exception as e:
-                print(f"Failed to load SoLoud DLL: {e}. Auto-switching to Pygame Mixer.")
+                print(f"[WARN] Could not load the SoLoud DLL: {e}. Auto-switching to Pygame Mixer.")
                 c.USE_SOLOUD = False # Fallback triggered!
 
         # If SoLoud is disabled, or if it failed the try/except block above, boot Pygame.
@@ -289,7 +289,7 @@ class Controller:
             icon = pygame.image.load('assets/icon/icon.png')
             pygame.display.set_icon(icon)
         except FileNotFoundError:
-            print("Icon not found")
+            print("[WARN] Icon not found")
 
         symbol_loader.load_symbols()
 
@@ -757,7 +757,7 @@ class Controller:
 
             self.now_playing = track_path
         except Exception as e:
-            print(f"Error playing track {track_path}: {e}")
+            print(f"[ERROR] Could not play track {track_path}: {e}")
             # A failed temporary battle song must not be retried every frame.
             # Cache the failure before trying its audio counterpart as well.
             self._failed_music_tracks.add(track_path)
@@ -766,7 +766,7 @@ class Controller:
                 fallback = self._beepbox_audio_fallback(track_path)
                 if fallback and fallback not in self._failed_music_tracks:
                     extension = os.path.splitext(fallback)[1][1:].upper()
-                    print(f"Falling back to the matching {extension} track.")
+                    print(f"[WARN] Falling back to the matching {extension} track.")
                     self.play_specific_song(fallback)
                     return
             self.play_random_song()
@@ -826,10 +826,10 @@ class Controller:
                                 if failed_track.lower().endswith('.json') else None)
                     if fallback:
                         extension = os.path.splitext(fallback)[1][1:].upper()
-                        print(f"BeepBox playback failed ({music.error}); using the {extension} fallback.")
+                        print(f"[WARN] BeepBox playback failed ({music.error}); using the {extension} fallback.")
                         self.play_specific_song(fallback)
                     else:
-                        print(f"Music playback failed: {music.error}")
+                        print(f"[ERROR] Music playback failed: {music.error}")
                         self.play_random_song()
                     if self.active_state == self.states.get("MUSIC_PLAYER"):
                         self.states["MUSIC_PLAYER"].refresh_ui()

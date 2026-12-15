@@ -212,7 +212,7 @@ def save_scenario_settings(data):
         with open(cache_obj["path"], "w", encoding="utf-8") as f:
             json.dump(safe_data, f, indent=c.LIBRARY_JSON_INDENT)
     except Exception as e:
-        print(f"Error saving {cache_obj['path']}: {e}")
+        print(f"[ERROR] Could not save {cache_obj['path']}: {e}")
 
 
 def clear_json_caches():
@@ -240,7 +240,7 @@ def _load_cached_json(cache_key, *, reload=False):
                 with open(file_path, "r", encoding="utf-8") as f:
                     cache_obj["data"] = json.load(f)
             except (OSError, ValueError) as e:
-                print(f"Error loading {file_path}: {e}")
+                print(f"[ERROR] Could not load {file_path}: {e}")
                 cache_obj["data"] = {}
         else:
             default_file = cache_obj.get("default")
@@ -274,7 +274,7 @@ def save_cached_json(cache_key, new_data):
         with open(cache_obj["path"], "w", encoding="utf-8") as f:
             json.dump(new_data, f, indent=c.LIBRARY_JSON_INDENT)
     except Exception as e:
-        print(f"Error saving {cache_obj['path']}: {e}")
+        print(f"[ERROR] Could not save {cache_obj['path']}: {e}")
 
 
 def save_global_settings(controller):

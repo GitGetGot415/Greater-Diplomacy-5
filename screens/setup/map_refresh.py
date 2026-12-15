@@ -64,7 +64,7 @@ def refresh_map_directories(screen, dirs_to_check, success_message="Data refresh
                             if "scenario_settings" in old_meta:
                                 temp_map_context.world.scenario_settings = old_meta["scenario_settings"]
                     except Exception as e:
-                        print(f"Error reading meta.json for settings restoration: {e}")
+                        print(f"[ERROR] Could not read meta.json for settings restoration: {e}")
                 # ------------------------------------------------------------------
 
                 # 2. Execute the official resync pipeline
@@ -137,7 +137,7 @@ def refresh_map_directories(screen, dirs_to_check, success_message="Data refresh
                 screen.refresh_completed = maps_processed
 
             except Exception as e:
-                print(f"[REFRESH ERROR] Failed to automatically sync structural data profiles for '{name}': {e}")
+                print(f"[ERROR] Could not sync the structural data profiles for '{name}': {e}")
 
         screen.refresh_status = f"{success_message} Processed {maps_processed} maps."
         # Allow a short delay for the user to read the success message before closing the bar

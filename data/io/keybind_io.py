@@ -81,5 +81,5 @@ def load_settings_result(default_binds, default_volume=None, default_music_volum
 
         return settings_schema.SettingsLoadResult(_load_keybinds(saved_data, default_binds), values)
     except Exception as e:
-        print(f"Error loading settings: {e}")
+        print(f"[ERROR] Could not load settings: {e}")
         return settings_schema.SettingsLoadResult(dict(default_binds), fallback)

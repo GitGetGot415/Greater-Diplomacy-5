@@ -104,7 +104,7 @@ async def save_map_data(self, save_name=None, *, overwrite=False, save_path=None
         self.show_feedback(f"Exported: {save_name} to {save_path}" if self.session.is_editor else f"Saved: {save_name} to {save_path}")
         return save_path
     except Exception as e:
-        print(f"SAVE FAILED:\n{traceback.format_exc()}")
+        print(f"[ERROR] Save failed:\n{traceback.format_exc()}")
         self.show_feedback(f"Save failed: {e}")
     finally:
         self.session.is_saving = False
