@@ -288,7 +288,7 @@ def _flush_queued_ai_actions(context):
                     elif action_type == "CREATE_FACTION":
                         msg = "We propose establishing a new faction together."
                     else:
-                        msg = ai_prompts.AI_FALLBACK_RESPONSES.get("FOLLOW_UP_DECLARATION", "")
+                        msg = ai_prompts.AI_FALLBACK_RESPONSES["FOLLOW_UP_DECLARATION"]
 
                     lifecycle.put_request(world_state.nation_data, country_name, target, action_type, message=msg)
             data["queued_ai_actions"] = []
@@ -718,7 +718,7 @@ class _Retaliation:
     def queue(self, action, target, message):
         self.delayed_responses.append((self.country, target, action, 0, message))
 
-    def worded(self, fallback_key, default):
+    def worded(self, fallback_key):
         """The leader's own line for the move it just decided to make.
 
         Every handler had the reply in hand as reply["message"] and
@@ -732,7 +732,7 @@ class _Retaliation:
         own_words = self.reply.get("message") if self.reply.get("llm") else None
         if ai_prompts.usable_message_text(own_words):
             return own_words
-        return ai_prompts.AI_FALLBACK_RESPONSES.get(fallback_key, default)
+        return ai_prompts.AI_FALLBACK_RESPONSES[fallback_key]
 
 
 def _retaliate_war_declaration(move):
@@ -769,14 +769,14 @@ def _retaliate_war_declaration(move):
 def _retaliate_join_wars(move):
     nation_data = move.world_state.nation_data
     if queries.are_in_same_faction(move.country, move.target, nation_data):
-        move.queue("JOIN_WARS", move.target, move.worded("PROACTIVE_JOIN_WAR", "We stand with you."))
+        move.queue("JOIN_WARS", move.target, move.worded("PROACTIVE_JOIN_WAR"))
     elif war_calls.are_pledged(move.country, move.target, nation_data):
         # A puppet is bound to its master without necessarily sharing its
         # faction, and offering to join the wars it is already being dragged
         # into is the one diplomatic move it has. It used to fall through to
         # the branch below and file a war declaration on every enemy of its
         # own overlord.
-        move.queue("JOIN_WARS", move.target, move.worded("PROACTIVE_JOIN_WAR", "We stand with you."))
+        move.queue("JOIN_WARS", move.target, move.worded("PROACTIVE_JOIN_WAR"))
     elif not c.AI_LLM_DIRECT_RETALIATION:
         # Asking to join a non-faction-mate's war used to silently expand
         # into a declaration on every one of that nation's enemies at once.
@@ -791,7 +791,7 @@ def _retaliate_join_wars(move):
     else:
         for enemy in queries.get_enemies(move.target, nation_data):
             if queries.has_active_truce(move.country, enemy, nation_data): continue
-            move.queue("WAR_DECLARATION", enemy, ai_prompts.AI_FALLBACK_RESPONSES.get("PROACTIVE_DECLARE_WAR", "We have declared WAR upon you!"))
+            move.queue("WAR_DECLARATION", enemy, ai_prompts.AI_FALLBACK_RESPONSES["PROACTIVE_DECLARE_WAR"])
 
 
 def _retaliate_leave_faction(move):
@@ -807,7 +807,7 @@ def _retaliate_leave_faction(move):
 
 def _retaliate_join_faction_request(move):
     if not queries.get_country_faction(move.country, move.world_state.nation_data):
-        move.queue("JOIN_FACTION_REQ", move.target, move.worded("PROACTIVE_JOIN_FACTION", "We formally request to join your faction."))
+        move.queue("JOIN_FACTION_REQ", move.target, move.worded("PROACTIVE_JOIN_FACTION"))
 
 
 def _retaliate_ceasefire(move):
@@ -825,7 +825,7 @@ def _retaliate_ceasefire(move):
     elif not peace_scope.negotiation_role(move.country, move.target, nation_data):
         print(f"[AI GUARDRAIL] Aborting CEASEFIRE: {move.country} may not settle with {move.target}.")
     else:
-        move.queue("CEASEFIRE", move.target, move.worded("PROACTIVE_CEASEFIRE", "We offer terms for a ceasefire."))
+        move.queue("CEASEFIRE", move.target, move.worded("PROACTIVE_CEASEFIRE"))
 
 
 def _retaliate_call_to_arms(move):
@@ -842,22 +842,22 @@ def _retaliate_call_to_arms(move):
     # from somebody offering theirs.
     honest = war_calls.intended_action(move.country, move.target, move.world_state.nation_data)
     if honest == war_calls.CALL_TO_ARMS:
-        move.queue("CALL_TO_ARMS", move.target, move.worded("PROACTIVE_CALL_TO_ARMS", "We request your aid!"))
+        move.queue("CALL_TO_ARMS", move.target, move.worded("PROACTIVE_CALL_TO_ARMS"))
     elif honest == war_calls.JOIN_WARS:
         print(f"[AI GUARDRAIL] Rewriting CALL_TO_ARMS from {move.country} as JOIN_WARS: "
               f"{move.target} is the one at war.")
-        move.queue("JOIN_WARS", move.target, move.worded("PROACTIVE_JOIN_WAR", "We stand with you."))
+        move.queue("JOIN_WARS", move.target, move.worded("PROACTIVE_JOIN_WAR"))
     else:
         print(f"[AI GUARDRAIL] Aborting CALL_TO_ARMS: {move.country} has no war "
               f"{move.target} could be called into.")
 
 
 def _retaliate_create_faction(move):
-    move.queue("CREATE_FACTION", move.target, move.worded("PROACTIVE_CREATE_FACTION", "We propose establishing a new faction."))
+    move.queue("CREATE_FACTION", move.target, move.worded("PROACTIVE_CREATE_FACTION"))
 
 
 def _retaliate_kick_member(move):
-    move.queue("KICK_FACTION_MEMBER", move.target, move.worded("KICKED_FROM_FACTION", "You are expelled."))
+    move.queue("KICK_FACTION_MEMBER", move.target, move.worded("KICKED_FROM_FACTION"))
 
 
 def _retaliate_disband_faction(move):
@@ -1579,9 +1579,9 @@ def _auto_decline(context, sender, target, action, info):
 def _resolve_unilateral_replies(context, ai_results, active_nations_list, delayed_responses, sender, target, action, info):
     session_state = session_for(context)
     if action in ("DISBAND_FACTION", "LEAVE_FACTION"):
-        fallback = (ai_prompts.AI_FALLBACK_RESPONSES.get("FACTION_DISBANDED", "It is a shame to see our alliance broken.")
+        fallback = (ai_prompts.AI_FALLBACK_RESPONSES["FACTION_DISBANDED"]
                     if action == "DISBAND_FACTION"
-                    else ai_prompts.AI_FALLBACK_RESPONSES.get("FACTION_ABANDONED", "We will not forget your abandonment."))
+                    else ai_prompts.AI_FALLBACK_RESPONSES["FACTION_ABANDONED"])
         for member in info.get("cached_members", []):
             if member != sender and member not in session_state.active_players:
                 reply_dict = ai_results.get((sender, member, action), {})
@@ -1593,7 +1593,7 @@ def _resolve_unilateral_replies(context, ai_results, active_nations_list, delaye
 
     elif target != sender and target not in session_state.active_players:
         reply_dict = ai_results.get((sender, target, action), {})
-        message = reply_dict.get("message", ai_prompts.AI_FALLBACK_RESPONSES.get("GENERIC_MESSAGE", "Message received."))
+        message = reply_dict.get("message", ai_prompts.AI_FALLBACK_RESPONSES["GENERIC_MESSAGE"])
         _react_to_reply(context, active_nations_list, delayed_responses, target, sender, reply_dict)
         send_message(context, target, sender, message, "DIPLOMACY",
                      extra={"action": action},
