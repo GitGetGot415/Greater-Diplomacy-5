@@ -754,7 +754,8 @@ class Map(StateAccess, Screen):
                     progress.total = progress.completed
                     break
 
-        except Exception as e:
+        except Exception:
+            # Thread boundary: any crash is recorded and shown instead of killing the worker silently.
             self.session.thread_error = traceback.format_exc()
             print(f"[ERROR] Multi-turn processing crashed:\n{self.session.thread_error}")
         finally:

@@ -401,7 +401,7 @@ def pick_upload_file(on_result, extensions=None, multiple=False):
             dest = os.path.join("/tmp", name)
             try:
                 shutil.move(src, dest)
-            except Exception:
+            except OSError:
                 dest = src
             paths.append(dest)
 

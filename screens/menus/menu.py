@@ -360,7 +360,7 @@ class Menu(Screen):
                 self.title_rect = self.title_image.get_rect()
                 self.title_rect.left = 20
                 self.title_rect.top = 20
-        except Exception as e:
+        except (pygame.error, OSError) as e:
             print(f"[ERROR] Could not load the title image: {e}")
             self.title_image = None
             self.title_rect = None
@@ -596,7 +596,7 @@ class Menu(Screen):
             sign_anchor_y = 480
             self._sign_anchor_bottomright = (sign_anchor_x, sign_anchor_y)
             self.sign_rect = self.sign_image.get_rect(bottomright=self._sign_anchor_bottomright)
-        except Exception as e:
+        except (pygame.error, OSError) as e:
             print(f"[ERROR] Could not load the sign image: {e}")
             self.sign_image = None
             self.sign_rect = None
@@ -611,7 +611,7 @@ class Menu(Screen):
             self.right_ground_rect = self.right_ground_image.get_rect()
             self.right_ground_rect.left = 900
             self.right_ground_rect.top = 460
-        except Exception as e:
+        except (pygame.error, OSError) as e:
             print(f"[ERROR] Could not load the right ground image: {e}")
             self.right_ground_image = None
             self.right_ground_rect = None
@@ -628,7 +628,7 @@ class Menu(Screen):
             self.left_ground_rect = self.left_ground_image.get_rect()
             self.left_ground_rect.right = c.SCREEN_WIDTH - 900
             self.left_ground_rect.top = 460
-        except Exception as e:
+        except (pygame.error, OSError) as e:
             print(f"[ERROR] Could not load the left ground image: {e}")
             self.left_ground_image = None
             self.left_ground_rect = None
@@ -652,7 +652,7 @@ class Menu(Screen):
         try:
             self._hildehrand_plain_image = _load_scaled_image(
                 f"{CHARACTERS_DIR}/{self.hildehrand_choice}", self.HILDEHRAND_SCALE)
-        except Exception as e:
+        except (pygame.error, OSError) as e:
             print(f"[ERROR] Could not load the Hildehrand image: {e}")
             self._hildehrand_plain_image = None
         self._refresh_hildehrand_image()
@@ -728,7 +728,7 @@ class Menu(Screen):
     def set_hildehrand_choice(self, rel_path):
         try:
             image = _load_scaled_image(f"{CHARACTERS_DIR}/{rel_path}", self.HILDEHRAND_SCALE)
-        except Exception as e:
+        except (pygame.error, OSError) as e:
             print(f"[ERROR] Could not load the Hildehrand image: {e}")
             return
         self.hildehrand_choice = rel_path
@@ -864,7 +864,7 @@ class Menu(Screen):
         except urllib.error.URLError:
             self.version_status = f"Version: {c.GAME_VERSION} (Offline)"
             self.version_color = (255, 200, 100) # Orange
-        except Exception:
+        except (OSError, ValueError):
             self.version_status = f"Version: {c.GAME_VERSION} (Error checking)"
             self.version_color = (255, 100, 100) # Red
 

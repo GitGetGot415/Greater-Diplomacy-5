@@ -183,7 +183,7 @@ def import_json_file(game_state, title, on_loaded):
         try:
             with open(file_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-        except Exception as e:
+        except (OSError, ValueError) as e:
             dialogs.show_error("Import Failed", f"Couldn't read that file as JSON: {e}")
             return
         on_loaded(data)
@@ -212,7 +212,7 @@ def import_zip_to_dir(game_state, target_parent_dir, on_success=None):
             dialogs.show_success("Import Success", "Imported successfully.")
             if on_success:
                 on_success()
-        except Exception as e:
+        except (OSError, ValueError, zipfile.BadZipFile, zipfile.LargeZipFile) as e:
             dialogs.show_error("Import Failed", str(e))
 
     pickers.open_file_browser(game_state, "Select Zip File", downloads_dir(),
@@ -249,7 +249,7 @@ def import_mod_file(game_state, on_success=None):
                 "Mod imported. It is off for now. Turn it on in the Mods screen, then restart the game.")
             if on_success:
                 on_success()
-        except Exception as e:
+        except OSError as e:
             dialogs.show_error("Import Failed", str(e))
 
     def _after_pick(file_path):
@@ -300,7 +300,7 @@ def import_character_portrait(game_state, on_success=None):
             sync_persisted_dir(custom_dir)
             if on_success:
                 on_success(f"{CUSTOM_SUBDIR}/{os.path.basename(dest)}")
-        except Exception as e:
+        except OSError as e:
             dialogs.show_error("Import Failed", str(e))
 
     pickers.open_file_browser(game_state, "Select a Portrait Image", downloads_dir(),

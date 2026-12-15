@@ -807,7 +807,7 @@ class _EventEditScreen(_ModalScreen):
                     img = pygame.image.load(path).convert_alpha()
                     size = c.PORTRAIT_SIZE if ACTIONS[row.type].field == "portrait" else c.FLAG_SIZE
                     row.field.text = queries.encode_surf_to_b64(pygame.transform.scale(img, size))
-                except Exception as e:
+                except (pygame.error, OSError) as e:
                     dialogs.show_error("Scripted Events", f"Could not load image: {e}")
             self.refresh_ui()
 
@@ -1109,7 +1109,7 @@ class _EventEditScreen(_ModalScreen):
             thumb = pygame.transform.smoothscale(surf, (max(1, int(surf.get_width() * scale)),
                                                         max(1, int(surf.get_height() * scale))))
             surface.blit(thumb, thumb.get_rect(center=rect.center))
-        except Exception:
+        except pygame.error:
             pygame.draw.rect(surface, (128, 128, 128), rect)
         pygame.draw.rect(surface, c.COLOR_WHITE, rect, 1)
 

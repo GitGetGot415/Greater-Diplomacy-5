@@ -211,7 +211,7 @@ def save_scenario_settings(data):
     try:
         with open(cache_obj["path"], "w", encoding="utf-8") as f:
             json.dump(safe_data, f, indent=c.LIBRARY_JSON_INDENT)
-    except Exception as e:
+    except OSError as e:
         print(f"[ERROR] Could not save {cache_obj['path']}: {e}")
 
 
@@ -273,7 +273,7 @@ def save_cached_json(cache_key, new_data):
     try:
         with open(cache_obj["path"], "w", encoding="utf-8") as f:
             json.dump(new_data, f, indent=c.LIBRARY_JSON_INDENT)
-    except Exception as e:
+    except OSError as e:
         print(f"[ERROR] Could not save {cache_obj['path']}: {e}")
 
 

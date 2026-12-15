@@ -251,7 +251,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
             try:
                 img = pygame.image.load(file_path).convert_alpha()
                 scaled = pygame.transform.scale(img, size)
-            except Exception:
+            except (pygame.error, OSError):
                 dialogs.show_error("Import Failed", f"Could not load that image as a {label.lower()}.")
                 return
             entry[field] = queries.encode_surf_to_b64(scaled)
@@ -387,7 +387,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
             try:
                 with open(c.HISTORICAL_LEADERS_DEFAULT_PATH, "r", encoding="utf-8") as f:
                     default_data = json.load(f)
-            except Exception as e:
+            except (OSError, ValueError) as e:
                 dialogs.show_error("Reset Failed", str(e))
                 return
             queries.save_historical_leader_timeline(default_data)

@@ -184,7 +184,7 @@ def reset_clients():
         if _SESSION is not None:
             try:
                 _SESSION.close()
-            except Exception:
+            except OSError:
                 pass
         _SESSION = None
         _CLAUDE_MODEL_LIMITS.clear()
@@ -222,7 +222,7 @@ def abort_active_requests():
             if getattr(conn, 'sock', None):
                 conn.sock.shutdown(socket.SHUT_RDWR)
             conn.close()
-        except Exception:
+        except OSError:
             pass
     ACTIVE_OLLAMA_CONNECTIONS.clear()
 
@@ -423,6 +423,7 @@ async def _request_json(url, payload, headers, extract, turn_id=None, *, streami
                 return None if _aborted(turn_id) else _parse_reply_json(text)
             return _parse_reply_json(extract(response.json()))
     except Exception as e:
+        # Provider boundary: any failure becomes an error reply, and the rule-based AI decides instead.
         if _aborted(turn_id):
             return None
         return _provider_error(f"API ERROR: {str(e)}", timed_out=_timed_out(e))
@@ -783,6 +784,7 @@ async def call_ollama(system_prompt, user_prompt, turn_id=None, schema=None):
         return _ollama_reply(_ollama_stream_text(iter(response.readline, b""), turn_id))
 
     except Exception as e:
+        # Provider boundary: any failure becomes an error reply, and the rule-based AI decides instead.
         # If the connection was forcefully closed by the skip button, fail silently
         if _aborted(turn_id):
             return None
@@ -793,7 +795,7 @@ async def call_ollama(system_prompt, user_prompt, turn_id=None, schema=None):
             ACTIVE_OLLAMA_CONNECTIONS.remove(conn)
         try:
             conn.close()
-        except Exception:
+        except OSError:
             pass
 
 
@@ -811,6 +813,7 @@ async def _call_ollama_browser(url_str, payload, turn_id):
                 return _ollama_http_error(response.status_code, response.text)
             return _ollama_reply(_ollama_stream_text(response.iter_lines(), turn_id))
     except Exception as e:
+        # Provider boundary: any failure becomes an error reply, and the rule-based AI decides instead.
         if _aborted(turn_id):
             return None
         return _provider_error(f"OLLAMA ERROR: {str(e)}", timed_out=_timed_out(e))

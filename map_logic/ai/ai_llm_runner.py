@@ -419,6 +419,7 @@ def _settle_future(future, job, on_result):
     try:
         result = future.result()
     except Exception as exc:
+        # Same boundary as _settle_inline: log the failure and use the canned answer.
         print(f"[ERROR] LLM task failed: {exc}")
         return False
     on_result(job, result)

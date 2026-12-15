@@ -119,7 +119,7 @@ def copy_to_clipboard(text):
             pygame.scrap.init()
         pygame.scrap.put(pygame.SCRAP_TEXT, text.encode("utf-8"))
         return True
-    except Exception as e:
+    except (pygame.error, RuntimeError, AttributeError, NotImplementedError) as e:
         # pygame.scrap is unavailable in a number of macOS packaged builds.
         # pbcopy is part of macOS itself and gives reconnect/invite copying the
         # same reliable fallback as text-input paste uses through pbpaste.
@@ -130,7 +130,7 @@ def copy_to_clipboard(text):
                 return True
             except (OSError, subprocess.SubprocessError):
                 pass
-        print(f"Failed to copy to clipboard: {e}")
+        print(f"[WARN] Could not copy to the clipboard: {e}")
         return False
 
 

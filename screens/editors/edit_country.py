@@ -327,8 +327,8 @@ class Edit_Country_Screen(Screen):
                     self.flag_surf = pygame.transform.scale(new_img, self.flag_size)
                     self.save_state()
                     self.map_screen.show_feedback("Flag imported.")
-                except Exception as e:
-                    self.map_screen.show_feedback("Failed to import flag.")
+                except (pygame.error, OSError):
+                    self.map_screen.show_feedback("Flag import failed.")
 
         pickers.open_file_browser(self, "Select Flag Image", c.FLAGS_DIR,
                                   extensions=[".png", ".jpg", ".jpeg", ".bmp"], on_result=on_picked)
@@ -341,8 +341,8 @@ class Edit_Country_Screen(Screen):
                     self.portrait_surf = pygame.transform.scale(new_img, self.portrait_size)
                     self.save_state()
                     self.map_screen.show_feedback("Portrait imported.")
-                except Exception as e:
-                    self.map_screen.show_feedback("Failed to import portrait.")
+                except (pygame.error, OSError):
+                    self.map_screen.show_feedback("Portrait import failed.")
 
         pickers.open_file_browser(self, "Select Portrait Image", c.PORTRAITS_DIR,
                                   extensions=[".png", ".jpg", ".jpeg", ".bmp"], on_result=on_picked)

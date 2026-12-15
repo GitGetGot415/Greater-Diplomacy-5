@@ -137,7 +137,7 @@ def list_drives():
         drives = [f"{letter}:\\" for i, letter in enumerate(string.ascii_uppercase) if bitmask >> i & 1]
         if drives:
             return drives
-    except Exception:
+    except (AttributeError, OSError):
         pass
     # Probing every letter touches the drive, so it is only the fallback.
     return [f"{letter}:\\" for letter in string.ascii_uppercase if os.path.exists(f"{letter}:\\")]
@@ -151,7 +151,7 @@ def _drive_type(root):
     try:
         import ctypes
         return _DRIVE_TYPES.get(ctypes.windll.kernel32.GetDriveTypeW(ctypes.c_wchar_p(root)), "Drive")
-    except Exception:
+    except (AttributeError, OSError):
         return "Drive"
 
 

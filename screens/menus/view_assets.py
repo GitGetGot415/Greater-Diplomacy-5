@@ -185,7 +185,7 @@ class View_Assets(ScrollPanes, Screen):
                 raw_img = pygame.image.load(path).convert_alpha()
                 self.preview_surface = self._scale_to_fit(raw_img)
                 self.preview_kind = "image"
-        except Exception as e:
+        except (pygame.error, OSError) as e:
             self.preview_error = f"Failed to load {name}: {e}"
 
         self.refresh_ui()

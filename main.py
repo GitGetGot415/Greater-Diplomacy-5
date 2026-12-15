@@ -264,9 +264,11 @@ class Controller:
                     sound_effects.slider_sound.load(c.SOUND_SLIDER_PATH)
                     sound_effects.load_music_ui_sounds(Wav, soloud=True)
                 except Exception:
+                    # SoLoud reports a missing or unreadable file with its own error types.
                     print("[WARN] Sound files not found in assets folder")
 
             except Exception as e:
+                # Any SoLoud failure falls back to the pygame mixer.
                 print(f"[WARN] Could not load the SoLoud DLL: {e}. Auto-switching to Pygame Mixer.")
                 c.USE_SOLOUD = False # Fallback triggered!
 
@@ -383,6 +385,7 @@ class Controller:
             from map_logic.imports import odtl
             odtl.write_locator()
         except Exception:
+            # The locator is optional and must never stop the game from starting.
             pass
 
         self.states = {

@@ -135,8 +135,8 @@ class FontManager:
                 if bold:
                     font.set_bold(True)
                 return FallbackFont(font, c.FONT_PATH_FALLBACK, size, bold)
-            except Exception as e:
-                print(f"Failed to load custom font ({e}). Falling back to SysFont.")
+            except (pygame.error, OSError) as e:
+                print(f"[WARN] Could not load the custom font ({e}). Falling back to SysFont.")
         return pygame.font.SysFont("Arial", size, bold=bold)
 
     def get(self, preset_name):

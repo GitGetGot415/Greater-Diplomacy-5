@@ -153,7 +153,7 @@ def decode_invite(value: str) -> dict[str, Any]:
             raw = raw[6:]
         raw += "=" * (-len(raw) % 4)
         data = json.loads(base64.urlsafe_b64decode(raw.encode()).decode("utf-8"))
-    except Exception as exc:
+    except ValueError as exc:
         raise RealtimeError("Invalid real-time invite code.") from exc
     if isinstance(data, dict) and data.get("transport") == "relay":
         from data.multiplayer.realtime.relay import validate_relay_invite
@@ -636,6 +636,7 @@ class RealtimeSession:
             if processor:
                 processor(drafts)
         except Exception as exc:
+            # Server boundary: a failed turn is reported to every player and the match keeps running.
             error = str(exc)
         with self.lock:
             if epoch != self.processing_epoch or not self._processing:

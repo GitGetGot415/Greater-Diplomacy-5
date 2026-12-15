@@ -109,11 +109,8 @@ def process_queues(context):
                             
                         # Bake the actual image into base64 so the rendering system doesn't
                         # mistakenly try to load a local file named after the rebellion.
-                        try:
-                            surf = queries.decode_b64_to_surf(reb_flag_data, c.FLAG_SIZE, country_name=primary_core)
-                            reb_flag_data = queries.encode_surf_to_b64(surf)
-                        except Exception:
-                            pass
+                        surf = queries.decode_b64_to_surf(reb_flag_data, c.FLAG_SIZE, country_name=primary_core)
+                        reb_flag_data = queries.encode_surf_to_b64(surf)
                     
                     # --- Helper to create a rebellion country and spawn militia ---
                     def _spawn_rebellion(target_prov, cores_for_naming, militia_count):

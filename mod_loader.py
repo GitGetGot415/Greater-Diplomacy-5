@@ -731,7 +731,7 @@ def install():
             try:
                 target, source, declared_sandbox, legacy = _read_mod_full(filename)
             except Exception as e:
-                print(f"Skipping mod '{filename}': {e}")
+                print(f"[WARN] Skipping mod '{filename}': {e}")
                 continue
 
             if legacy:
@@ -789,7 +789,7 @@ def install():
             except Exception:
                 pass
     except Exception as e:
-        print(f"Mod loading failed, continuing without mods: {e}")
+        print(f"[ERROR] Mod loading failed, continuing without mods: {e}")
         if sys.platform == "emscripten":
             try:
                 import platform

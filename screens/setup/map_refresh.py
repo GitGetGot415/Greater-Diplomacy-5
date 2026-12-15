@@ -63,7 +63,7 @@ def refresh_map_directories(screen, dirs_to_check, success_message="Data refresh
                             old_meta = json.load(f)
                             if "scenario_settings" in old_meta:
                                 temp_map_context.world.scenario_settings = old_meta["scenario_settings"]
-                    except Exception as e:
+                    except (OSError, ValueError) as e:
                         print(f"[ERROR] Could not read meta.json for settings restoration: {e}")
                 # ------------------------------------------------------------------
 
@@ -137,6 +137,7 @@ def refresh_map_directories(screen, dirs_to_check, success_message="Data refresh
                 screen.refresh_completed = maps_processed
 
             except Exception as e:
+                # One broken map must not stop the refresh of the others: report it and go on.
                 print(f"[ERROR] Could not sync the structural data profiles for '{name}': {e}")
 
         screen.refresh_status = f"{success_message} Processed {maps_processed} maps."

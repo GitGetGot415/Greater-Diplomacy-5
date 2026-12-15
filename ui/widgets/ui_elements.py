@@ -8,7 +8,7 @@ try:
     # Not available in pygame-ce's WASM build; clipboard calls elsewhere already
     # guard against pygame.scrap being missing with their own try/except.
     import pygame.scrap
-except Exception:
+except ImportError:
     pass
 import data.constants as c
 from data import queries
@@ -1235,7 +1235,7 @@ def _clipboard_text():
         if not clip_bytes:
             raise RuntimeError("SDL clipboard is empty")
         return as_text(clip_bytes)
-    except Exception:
+    except (pygame.error, RuntimeError, AttributeError, NotImplementedError):
         # Clipboard support is optional on some SDL targets. On macOS, the
         # bundled app can have an SDL clipboard that is unavailable even when
         # the system clipboard is populated, so use Apple's built-in command
@@ -1251,7 +1251,7 @@ def _clipboard_text():
                 )
                 if result.returncode == 0:
                     return as_text(result.stdout)
-            except Exception:
+            except (OSError, subprocess.SubprocessError):
                 pass
 
         # Typing should continue to work normally when a platform does not
