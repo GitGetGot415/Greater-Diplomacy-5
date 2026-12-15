@@ -693,14 +693,23 @@ class PuppetManagementControlTests(unittest.TestCase):
         screen = open_screen.call_args.args[1]
         units = screen.stacks[0][1]
         self.assertEqual([unit["unit_id"] for unit in units], ["chosen"])
+        screen.choose_action(screen.RETURN)
+        self.assertEqual(screen.stacks, [])
+        screen.choose_action(screen.TAKE)
         rect = pygame.Rect(130, 140, 30, 20)
-        screen.hitboxes = [(rect, units)]
+        screen.hitboxes = [(rect, screen.stacks[0][1])]
         screen.handle_events([pygame.event.Event(pygame.MOUSEBUTTONUP, pos=rect.center, button=1)])
         self.assertEqual(screen.selected, {"chosen"})
         screen.commit()
         pending = diplomacy_messages.get_pending(self.map.world.nation_data, "Master", "Core")
         self.assertEqual(pending["parameters"], {"unit_ids": ["chosen"]})
         self.assertNotIn("puppet_commander", units[0])
+        units[0]["puppet_commander"] = "Master"
+        province["units"].append(dict(units[0], unit_id="available", puppet_commander=None))
+        for action, expected in ((screen.RETURN, "chosen"), (screen.TAKE, "available")):
+            with self.subTest(action=action):
+                screen.choose_action(action)
+                self.assertEqual([unit["unit_id"] for _, stack, _ in screen.stacks for unit in stack], [expected])
         screen.exit_screen()
         open_screen.call_args.kwargs["on_done"]()
         self.assertEqual(self.screen.selected_subject, "Core")

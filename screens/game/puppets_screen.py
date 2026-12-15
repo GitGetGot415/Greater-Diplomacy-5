@@ -650,18 +650,23 @@ class Puppet_Divisions_Screen(MapOverlayScreen):
         self.selected = set()
         self.hitboxes = []
         self.stack = ()
-        self.stacks = []
-        for province in world.map_data.values():
-            units = [unit for unit in province.get("units", ()) if unit.get("owner") == subject
-                     and queries.is_unit_visible_on_map(unit, self.player, province, world.nation_data, map_screen.visible_provinces)]
-            if units:
-                best = queries.get_best_unit_by_defense_then_attack_then_speed(units)
-                if best:
-                    self.stacks.append((province["center"], units, overlay_renderer.unit_symbol_name(best)))
+        self.refresh_stacks()
         map_screen.camera = self.preview_camera
         if not map_screen.focus_camera_on_country(subject) and self.stacks:
             map_screen.focus_camera_on_position(self.stacks[0][0])
         self.refresh_ui()
+
+    def refresh_stacks(self):
+        world = self.map_screen.world
+        self.stacks = []
+        self.hitboxes.clear()
+        for province in world.map_data.values():
+            units = [unit for unit in province.get("units", ()) if self.can_select(unit)
+                     and queries.is_unit_visible_on_map(unit, self.player, province, world.nation_data, self.map_screen.visible_provinces)]
+            if units:
+                best = queries.get_best_unit_by_defense_then_attack_then_speed(units)
+                if best:
+                    self.stacks.append((province["center"], units, overlay_renderer.unit_symbol_name(best)))
 
     def pending(self):
         return diplomacy_messages.get_pending(self.map_screen.world.nation_data, self.player, self.subject)
@@ -677,6 +682,7 @@ class Puppet_Divisions_Screen(MapOverlayScreen):
         self.action = action
         self.selected.clear()
         self.close_stack()
+        self.refresh_stacks()
         self.refresh_ui()
 
     def can_select(self, unit):

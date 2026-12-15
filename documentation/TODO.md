@@ -33,7 +33,7 @@
 
 - (added) toggleable current turn counter next to the date (in settings)
 - (added) make the minimized "bubble" mode have more options so you can edit when it shows up as well as how far out you have to be for it to show up
-- assuming control of puppet troops / ordering troops of puppet countries (volunteers and whatnot with "joining wars")
+- (added) assuming control of puppet troops / ordering troops of puppet countries (volunteers and whatnot with "joining wars")
 - clear all popup messages at once
 - allowing allies to use your factories / designated factories for "joint" use during wars
 - add check for if iillegal characters are in the save name first (e.x: ";:/?[]) before saving
