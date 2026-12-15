@@ -464,7 +464,7 @@ def main(argv=None):
         platform_name="windows7",
         label="Windows 7",
         pyinstaller_args=manifest.windows7_arguments(extra_binaries=extra_binaries),
-        archive_base=f"GD5 WINDOWS 7 {c.GAME_VERSION}",
+        archive_base=f"GD5 WINDOWS 7 {c.GAME_VERSION} (for older computers)",
         archive_format="zip",
         archive_ext="zip",
         python_executable=target_python,
