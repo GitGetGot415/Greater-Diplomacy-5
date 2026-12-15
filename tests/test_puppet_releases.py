@@ -23,7 +23,7 @@ from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, puppet_
 from map_logic.territory import ownership
 from screens.game import puppets_screen
 from tests import app_harness
-from tests.stub_map_screen import StubTimeManager, state_owner, map_double, sample_map_screen
+from tests.stub_map_screen import StubTimeManager, apply_drafts, state_owner, map_double, sample_map_screen
 from ui.navigation import modal_stack
 from data.session_state import LOCAL_PLAY, MAP_EDITOR, REALTIME, TOURNAMENT
 
@@ -113,7 +113,7 @@ class PuppetDivisionCommandTests(unittest.TestCase):
         commands = [{"type": "country_diplomacy", "pending": {"Core": {
             "action": puppet_actions.TAKE_DIVISION_COMMAND, "parameters": {"unit_ids": ["division"]}}}}]
         service = PlayerActions(self.map)
-        service.apply_drafts({"Master": commands})
+        apply_drafts(service, {"Master": commands})
         self.assertNotIn("puppet_commander", self.unit)
         self.send()
         move = {"type": "unit_order", "province_id": self.province["id"], "unit_id": "division", "order": None}

@@ -904,15 +904,6 @@ class PlayerActions:
         except ValueError as error:
             raise PlayerActionError(str(error)) from error
 
-    def _build_queue_item(self, country_id: str, province: dict[str, Any], queue_type: str,
-                          intent: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
-        """Reconstruct untrusted client intent through shared production rules."""
-        try:
-            result = production_actions.prepare_production(self.context, country_id, province, queue_type, intent)
-        except ValueError as error:
-            raise PlayerActionError(str(error)) from error
-        return result.order, result.cost
-
     def _validate_queue_budget(self, country_id: str, commands: list[dict[str, Any]]) -> None:
         """Ensure queue changes can be paid for before accepting a draft."""
         try:
@@ -964,11 +955,6 @@ class PlayerActions:
         except ValueError as error:
             raise PlayerActionError(str(error)) from error
         return result
-
-    def apply_drafts(self, drafts: dict[str, list[dict[str, Any]]]) -> None:
-        # Validate every complete submission before any country's state changes.
-        drafts = {country: self.validate_draft(country, commands) for country, commands in drafts.items()}
-        self.apply_validated_drafts(drafts)
 
     def apply_validated_drafts(self, drafts):
         """Apply host-validated domain data in its established processing order."""

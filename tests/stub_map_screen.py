@@ -371,6 +371,12 @@ class StubMapScreen(MapDouble):
             self.world.nation_data, responder, sender, verdict, action, message)
 
 
+def apply_drafts(actions, drafts):
+    """Validate every country's commands, then apply them, as tournament and real-time hosts do."""
+    actions.apply_validated_drafts({country: actions.validate_draft(country, commands)
+                                    for country, commands in drafts.items()})
+
+
 def synchronous_progress(jobs, worker, _caption, on_result):
     """Stand in for run_with_progress by running each job inline, in order."""
     for job in jobs:

@@ -21,7 +21,7 @@ from unittest.mock import patch
 # Running this file directly puts tests/ on the path rather than the repo root,
 # so put the root back before importing anything from the game.
 
-from tests.stub_map_screen import StubMapScreen
+from tests.stub_map_screen import StubMapScreen, apply_drafts
 from data import queries
 
 from map_logic.actions.player_actions import PlayerActions, PlayerActionError, collect_map_commands
@@ -368,7 +368,7 @@ class PeaceCounterofferTests(unittest.TestCase):
         service = PlayerActions(game)
         selection = {"round_id": choice["round_id"], "proposer": "B"}
         command = {"type": "peace_choices", "selections": {"B": selection}}
-        service.apply_drafts({"A": [command]})
+        apply_drafts(service, {"A": [command]})
         self.assertEqual(choice["selected"], "B")
         self.assertIn(command, collect_map_commands(game, "A"))
         self.assertIsNone(peace_scope.pending_choice(n, "B", "A").get("selected"))

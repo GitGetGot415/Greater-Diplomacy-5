@@ -66,7 +66,7 @@ from screens.multiplayer.realtime_multiplayer import (
 )
 from screens.game.map import Map
 from ui.widgets.ui_elements import Button
-from tests.stub_map_screen import map_double
+from tests.stub_map_screen import apply_drafts, map_double
 from ui.dialogs import pickers
 from data.session_state import LOCAL_PLAY, REALTIME
 
@@ -1340,7 +1340,7 @@ class RealtimeStrategicCommandCoverageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             driver.validate_draft("P", [roster])
         self.assertNotIn("order", unit)
-        driver.apply_drafts({"A": [command, roster]})
+        apply_drafts(driver, {"A": [command, roster]})
         self.assertEqual(unit["order"], command["order"])
         self.assertEqual(unit["owner"], "P")
         self.assertEqual(world.nation_data["A"]["armies"][0]["unit_ids"], ["delegated"])
