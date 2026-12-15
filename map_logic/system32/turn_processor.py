@@ -39,10 +39,17 @@ def initialize_ai_progress(context, *, multi_turn=False):
     _reset_ai_progress(session_for(context), ai_total, model_total)
 
 
+async def turn_checkpoint(context):
+    """Give the render loop time and stop a turn whose game is closing."""
+    await asyncio.sleep(0)
+    if session_for(context).turn_exit_requested:
+        raise asyncio.CancelledError
+
+
 async def prepare_turn(context):
     """Phase 1: Calculate diplomacy and generate AI movement paths.
 
-    Yields with `await asyncio.sleep(0)` between phases so run_background
+    Yields at phase boundaries so run_background
     (data/platform.py) can interleave this with the main render loop -- on
     web that's what actually lets the loading bar animate and keeps the
     browser tab/audio scheduling alive instead of freezing for the whole
@@ -75,21 +82,21 @@ async def prepare_turn(context):
         # Built after the tactical hide so the masked unit is excluded from
         # strength exactly as it is from every other AI query, and torn down in
         # the finally so nothing can read a stale one next turn.
-        context.ai_world = ai_world.build(context)
-
         director = None
         try:
+            context.ai_world = ai_world.build(context)
+            await turn_checkpoint(context)
             # --- Letters ---
             # Before the proactive pass, so each nation decides what to propose
             # with this turn's letters read and its notebook up to date.
             session_state.loading_status_text = "Writing Letters..."
             await ai_letters.process_letters(context)
-            await asyncio.sleep(0)
+            await turn_checkpoint(context)
 
             # --- Basic Proactive AI & Grand Strategy ---
             print("[SYSTEM] Running Proactive AI...")
             ai_diplomacy.process_basic_proactive_ai(context)
-            await asyncio.sleep(0)
+            await turn_checkpoint(context)
 
             # The director's menus are complete now. Its requests wait on the
             # model while research, economy and movement run, and its answers
@@ -100,24 +107,24 @@ async def prepare_turn(context):
             print("[SYSTEM] Running AI Research...")
             ai_research.process_ai_research(context)
             focus_trees.queue_ai_focuses(context)
-            await asyncio.sleep(0)
+            await turn_checkpoint(context)
 
             session_state.loading_status_text = "Running AI Economy & Construction..."
             print("[SYSTEM] Running AI Economy & Construction...")
             ai_construction.process_ai_economy_decisions(context, prioritize_naval_repairs=True)
-            await asyncio.sleep(0)
+            await turn_checkpoint(context)
 
             session_state.loading_status_text = "Generating AI Movement Orders..."
             print("[SYSTEM] Generating AI Movement Orders...")
 
             ai_movement.process_ai_unit_orders(context)
-            await asyncio.sleep(0)
+            await turn_checkpoint(context)
 
             session_state.loading_status_text = "Drafting Proactive Responses..."
             print("[SYSTEM] Drafting Proactive Responses...")
             await ai_diplomacy.finish_proactive_llm_tasks(context, director)
             director = None
-            await asyncio.sleep(0)
+            await turn_checkpoint(context)
         finally:
             # A pass that raised before the director's answers were collected
             # must not leave its requests running.
@@ -143,14 +150,15 @@ async def prepare_turn(context):
     session_state.loading_status_text = "Running Scripted Events..."
     print("[SYSTEM] Running Scripted Events...")
     scripted_events.process_scripted_events(context)
+    await turn_checkpoint(context)
     await scripted_events.write_event_messages(context)
-    await asyncio.sleep(0)
+    await turn_checkpoint(context)
 
     # MOVED: Diplomacy is now processed AFTER AI movement generation.
     session_state.loading_status_text = "Processing Pending Diplomacy..."
     print("[SYSTEM] Processing Pending Diplomacy...")
     await diplomacy_processor.process_diplomacy_turn(context)
-    await asyncio.sleep(0)
+    await turn_checkpoint(context)
 
     print("--- [PHASE 1] COMPLETE ---")
 
@@ -192,7 +200,7 @@ async def resolve_turn_logic(context):
 async def _resolve_turn_logic(context): # Renamed from resolve_turn
     """Executes time, combat, movement, and economy logic (no refreshes).
 
-    Yields with `await asyncio.sleep(0)` between the major sub-phases -- see
+    Yields between the major sub-phases -- see
     prepare_turn's docstring for why.
     """
     world_state = world_for(context)
@@ -225,25 +233,28 @@ async def _resolve_turn_logic(context): # Renamed from resolve_turn
     
     print("[SYSTEM] Executing Unit Orders & Combat...")
     unit_events.run_step(context, "Unit maintenance", movement_processor.process_unit_maintenance_orders)
-    await asyncio.sleep(0)
+    await turn_checkpoint(context)
 
     # Process Queues (Deployments) so new units can defend
     print("[SYSTEM] Processing Queues (Deployments)...")
     unit_events.run_step(context, "Deployments", economy_processor.process_queues)
-    await asyncio.sleep(0)
+    await turn_checkpoint(context)
 
     frozen_supply = queries.freeze_combat_supply(context)
     if session_state.tactical_mode:
         context.tactical_combat_supply = (world_state.time_manager.total_turns, frozen_supply)
     with queries.combat_supply(frozen_supply):
         unit_events.run_step(context, "Air missions", air_processor.process_air_orders)
+        await turn_checkpoint(context)
         unit_events.run_step(context, "Bombardment", combat_processor.process_bombardments)
         unit_events.run_step(context, "Pinning", combat_processor.process_pinning)
         unit_events.run_step(context, "Meeting engagements", combat_processor.process_meeting_engagements)
+        await turn_checkpoint(context)
         unit_events.run_step(context, "Movement", movement_processor.process_movement)
+        await turn_checkpoint(context)
         unit_events.run_step(context, "Ground combat", combat_processor.process_combat)
         combat_processor.check_for_post_combat_captures(context)
-    await asyncio.sleep(0)
+    await turn_checkpoint(context)
 
     # Exile any units left standing on foreign soil without a legal right to be there
     unit_events.run_step(context, "Return from foreign territory", movement_processor.process_stranded_units)
@@ -277,16 +288,16 @@ async def _resolve_turn_logic(context): # Renamed from resolve_turn
     queued_target_returns = queries.queue_idle_army_defense_orders(context)
     if queued_target_returns:
         print(f"[SYSTEM] Queued {queued_target_returns} army target-area return order(s).")
-    await asyncio.sleep(0)
+    await turn_checkpoint(context)
 
     print("[SYSTEM] Calculating Economy...")
     economies = queries.calculate_all_economies(world_state.map_data, world_state.nation_data, context=context)
     economy_processor.process_economy(context, economies=economies)
-    await asyncio.sleep(0)
+    await turn_checkpoint(context)
 
     research_processor.process_national_research(context, economies=economies)
     focus_trees.tick(context)
-    await asyncio.sleep(0)
+    await turn_checkpoint(context)
 
     diplomacy_processor.report_release_territory_losses(context)
 

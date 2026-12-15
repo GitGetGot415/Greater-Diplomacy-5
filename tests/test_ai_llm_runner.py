@@ -110,6 +110,29 @@ class BatchTests(unittest.TestCase):
         self.assertIn("slow", rec.fallbacks)
         self.assertCountEqual(rec.progress, ["quick", "slow"])
 
+    def test_cancelling_the_turn_interrupts_a_wait_for_model_jobs(self):
+        rec = Recorder()
+        started, release = threading.Event(), threading.Event()
+
+        def call(job):
+            started.set()
+            release.wait(2)
+            return job
+
+        async def run():
+            task = asyncio.create_task(ai_llm_runner.run_llm_batch(["slow"], call, rec.on_result, rec.on_fallback, poll=0.01))
+            try:
+                self.assertTrue(await asyncio.to_thread(started.wait, 2))
+                task.cancel()
+                with self.assertRaises(asyncio.CancelledError):
+                    await task
+            finally:
+                release.set()
+
+        asyncio.run(run())
+        self.assertEqual(rec.results, {})
+        self.assertEqual(rec.fallbacks, [])
+
     def test_a_job_answered_just_before_the_skip_keeps_its_answer(self):
         """The proposal-response copy dropped these on the floor entirely --
         no result and no fallback -- leaving the caller with no entry at all."""
@@ -418,6 +441,30 @@ class WebBatchTests(unittest.TestCase):
         self.assertEqual(rec.fallbacks, ["slow"])
         self.assertEqual(stopped, ["slow"])
         self.assertEqual(rec.outcome.reason, "budget")
+
+    def test_cancelling_the_turn_closes_the_pending_model_jobs(self):
+        rec = Recorder()
+
+        async def run():
+            started, stopped = asyncio.Event(), asyncio.Event()
+
+            async def call(job):
+                started.set()
+                try:
+                    await asyncio.Future()
+                finally:
+                    stopped.set()
+
+            task = asyncio.create_task(ai_llm_runner.run_llm_batch(["slow"], call, rec.on_result, rec.on_fallback))
+            await asyncio.wait_for(started.wait(), timeout=2)
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+            await asyncio.wait_for(stopped.wait(), timeout=2)
+
+        asyncio.run(run())
+        self.assertEqual(rec.results, {})
+        self.assertEqual(rec.fallbacks, [])
 
     def test_a_job_that_raises_falls_back(self):
         async def call(job):

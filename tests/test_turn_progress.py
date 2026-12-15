@@ -3,10 +3,12 @@
 import asyncio
 from contextlib import ExitStack
 import random
+import threading
 from types import SimpleNamespace
 import unittest
 from unittest import mock
 
+from data import platform
 from data.session_state import REALTIME, TOURNAMENT
 from data.state_access import BackendState
 from map_logic.actions.player_actions import PlayerActionError
@@ -120,9 +122,9 @@ class TurnCounterTests(unittest.TestCase):
                 mock.patch.object(turn_manager.ai_handler, "CURRENT_TURN_ID", 0), \
                 mock.patch.object(turn_manager.pygame.display, "get_surface"), \
                 mock.patch.object(turn_manager.pygame.display, "flip"), \
-                mock.patch.object(turn_manager, "run_background") as background:
+                mock.patch.object(turn_manager, "start_turn_worker") as background:
             turn_manager.trigger_ai_thread(context)
-        background.assert_called_once_with(turn_manager.run_ai_processing_thread, context)
+        background.assert_called_once_with(context, turn_manager.run_ai_processing_thread, context)
         return context
 
     def test_model_off_leaves_rule_based_work_active(self):
@@ -200,6 +202,78 @@ class TurnCounterTests(unittest.TestCase):
                 mock.patch.object(ai_letters.ai_evaluation, "llm_enabled_for", return_value=None):
             asyncio.run(ai_letters.process_letters(context))
         self.assertEqual((context.session.progress["letters"].completed, context.session.progress["letters"].total), (0, 0))
+
+
+class TurnExitTests(unittest.IsolatedAsyncioTestCase):
+    async def test_confirmed_exit_cancels_preparation_resolution_and_multiple_turns(self):
+        for phase in ("prepare", "resolve", "multiple"):
+            with self.subTest(phase=phase):
+                game = Map.__new__(Map)
+                game.btn_exit_to_menu = mock.Mock()
+                game.change_state = mock.Mock()
+                entered = asyncio.Event()
+                cleaned_up = asyncio.Event()
+
+                async def processing(_context):
+                    entered.set()
+                    try:
+                        await asyncio.Future()
+                    finally:
+                        cleaned_up.set()
+
+                with mock.patch.object(platform, "IS_WEB", True), \
+                        mock.patch.object(turn_manager.ai_handler, "abort_active_requests") as abort, \
+                        mock.patch.object(turn_manager.ai_handler, "FORCE_SKIP", False), \
+                        mock.patch.object(turn_manager.ai_handler, "CURRENT_TURN_ID", 0), \
+                        mock.patch("screens.game.map.sound_effects.play_ui_sound"), \
+                        mock.patch.object(turn_processor, "prepare_turn", side_effect=processing) as prepare, \
+                        mock.patch.object(turn_processor, "resolve_turn_logic", side_effect=processing) as resolve:
+                    if phase == "prepare":
+                        process, args = turn_manager.run_ai_processing_thread, (game,)
+                    elif phase == "resolve":
+                        process, args = turn_manager._resolve_turn_and_refresh, (game,)
+                    else:
+                        process, args = game._run_multi_turn_thread, (3,)
+                    turn_manager.start_turn_worker(game, process, *args)
+                    await asyncio.wait_for(entered.wait(), timeout=2)
+                    game.confirm_exit()
+                    game.update()
+                    game.change_state.assert_not_called()
+                    await asyncio.wait_for(cleaned_up.wait(), timeout=2)
+                    game.update()
+                    abort.assert_called_once()
+                    game.change_state.assert_called_once_with("MENU")
+                    self.assertFalse(game.session.turn_worker_running)
+                    self.assertFalse(game.session.ai_processing_complete)
+                    self.assertFalse(game.session.multi_turn_processing_complete)
+                    self.assertIsNone(game.session.thread_error)
+                    self.assertEqual(game.session.progress["multi_turns"].completed, 0)
+                    (resolve if phase != "resolve" else prepare).assert_not_called()
+
+    async def test_exit_stops_desktop_turn_before_the_next_step(self):
+        context = BackendState()
+        entered = threading.Event()
+        later_step = mock.Mock()
+
+        async def processing():
+            entered.set()
+            await asyncio.Future()
+            later_step()
+
+        with mock.patch.object(platform, "IS_WEB", False), \
+                mock.patch.object(turn_manager.ai_handler, "abort_active_requests"), \
+                mock.patch.object(turn_manager.ai_handler, "FORCE_SKIP", False), \
+                mock.patch.object(turn_manager.ai_handler, "CURRENT_TURN_ID", 0):
+            turn_manager.start_turn_worker(context, processing)
+            self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+            self.assertTrue(turn_manager.stop_turn_for_exit(context))
+
+            async def wait_for_worker():
+                while context.session.turn_worker_running:
+                    await asyncio.sleep(0.01)
+
+            await asyncio.wait_for(wait_for_worker(), timeout=2)
+        later_step.assert_not_called()
 
 
 class MultiTurnProgressTests(unittest.TestCase):

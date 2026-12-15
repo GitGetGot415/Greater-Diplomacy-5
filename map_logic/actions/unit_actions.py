@@ -55,14 +55,6 @@ def unit_permission(context, country_id, unit, *, authority="player"):
     return session.player_country == country_id
 
 
-def is_operational_order(order):
-    """Orders delegated to a puppet's commander carry no owner expenses."""
-    if order is None or order == {}:
-        return True
-    kind = order.get("type") if isinstance(order, dict) else None
-    return isinstance(kind, str) and (kind in ("MOVE", "BOMBARD") or kind in queries.AIR_ORDER_TYPES)
-
-
 def validate_battle_choices(context, unit, stance, target):
     """Shared local-draft, tournament-host and real-time battle validation."""
     if stance not in (None, "RESERVE"):
@@ -129,8 +121,6 @@ def prepare_action(context, country_id, province, unit, order):
     if not unit_permission(context, country_id, unit, authority="server"):
         raise ValueError("You cannot command that unit.")
     existing = unit.get("order")
-    if owner != country_id and (not is_operational_order(order) or not is_operational_order(existing) or order_refund(unit)):
-        raise ValueError("Puppet command allows only movement and combat orders.")
     if isinstance(existing, dict) and isinstance(order, dict) and order:
         kind = order.get("type")
         if not isinstance(kind, str):

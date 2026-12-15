@@ -11,8 +11,51 @@ import data.constants as c
 
 import traceback
 
+def start_turn_worker(context, process, *args):
+    session = session_for(context)
+    session.turn_worker_running = True
+    run_background(_run_turn_worker, context, process, args)
+
+
+async def _run_turn_worker(context, process, args):
+    session = session_for(context)
+    session.turn_worker_task = asyncio.current_task()
+    try:
+        if not session.turn_exit_requested:
+            await process(*args)
+    except asyncio.CancelledError:
+        if not session.turn_exit_requested:
+            raise
+    finally:
+        session.turn_worker_task = None
+        session.turn_worker_running = False
+
+
+def stop_turn_for_exit(context):
+    """Cancel a local turn and let the map wait for the worker to stop."""
+    session = session_for(context)
+    if not session.turn_worker_running:
+        return False
+    session.turn_exit_requested = True
+    ai_handler.FORCE_SKIP = True
+    ai_handler.CURRENT_TURN_ID += 1
+    ai_handler.abort_active_requests()
+    task = session.turn_worker_task
+    if task is not None:
+        loop = task.get_loop()
+        try:
+            loop.call_soon_threadsafe(task.cancel)
+        except RuntimeError:
+            # The worker can finish and close its desktop loop before this call.
+            if not loop.is_closed():
+                raise
+    return True
+
+
 def advance_time(context):
     session_state = session_for(context)
+    if session_state.turn_worker_running or session_state.turn_exit_requested:
+        return
     if not session_state.viewing_ai_moves and not local_orders_are_valid(context):
         return
     diplomatic_popups.clear_popups(context)
@@ -31,7 +74,7 @@ def advance_time(context):
         # background coroutine below to yield often enough to let that render
         # loop keep running, which is what actually fixes the "loading bar
         # never shows up, tab just freezes" bug on web.
-        run_background(_resolve_turn_and_refresh, context)
+        start_turn_worker(context, _resolve_turn_and_refresh, context)
         return
 
     # PHASE 1: Prepare the turn and generate AI moves
@@ -87,13 +130,11 @@ def trigger_ai_thread(context):
     session_state.progress["refresh_tasks"].total = 7
     session_state.progress["refresh_tasks"].completed = 0
 
-    # Force the loading screen to actually appear before run_background either
-    # spawns a thread (desktop) or, on web, blocks the frame running synchronously.
+    # Show the loading screen before turn preparation starts.
     context.draw(pygame.display.get_surface())
     pygame.display.flip()
 
-    # Fire and forget the background process
-    run_background(run_ai_processing_thread, context)
+    start_turn_worker(context, run_ai_processing_thread, context)
 
 async def run_ai_processing_thread(context):
     """This runs in the background. Pygame keeps running!"""
@@ -105,7 +146,7 @@ async def run_ai_processing_thread(context):
         session_state.thread_error = traceback.format_exc()
         print(f"[ERROR] Background turn crashed:\n{session_state.thread_error}")
     finally:
-        session_state.ai_processing_complete = True # Always signal the main thread we are done
+        session_state.ai_processing_complete = not session_state.turn_exit_requested
 
 async def _resolve_turn_and_refresh(context):
     """Background body for advance_time's Phase 2 (see run_background)."""
@@ -146,7 +187,7 @@ async def _resolve_turn_and_refresh(context):
 
             func() # Execute the refresh
             session_state.progress["refresh_tasks"].completed += 1
-            await asyncio.sleep(0)
+            await turn_processor.turn_checkpoint(context)
 
         session_state.viewing_ai_moves = False
         session_state.is_refreshing = False

@@ -964,8 +964,9 @@ def _update_unassigned_viewer_buttons(map_screen, is_sel, is_thinking):
     set_btn(map_screen.btn_next_turn,
             local_turn_preview and not is_sel and not is_thinking,
             not is_thinking, "Resolve Turn", "red")
-    map_screen.btn_exit_to_menu.visible = not is_sel
-    map_screen.btn_close_info.visible = is_sel
+    processing = map_screen.session.turn_worker_running
+    map_screen.btn_exit_to_menu.visible = processing or not is_sel
+    map_screen.btn_close_info.visible = is_sel and not processing
     map_screen.btn_realtime_details.visible = bool(
         map_screen.session.is_realtime) and not is_sel
 
@@ -1477,7 +1478,8 @@ def update_button_states(map_screen):
     # Leave the map controls and a way to close the selection/exit available,
     # but expose no country-owned actions until the state has a real owner.
     has_player_country = map_screen.session.player_country in map_screen.world.nation_data
-    is_thinking = map_screen.session.ai_is_thinking or map_screen.session.is_refreshing or map_screen.session.is_saving
+    is_thinking = (map_screen.session.turn_worker_running or map_screen.session.ai_is_thinking
+                   or map_screen.session.is_refreshing or map_screen.session.is_saving)
     map_screen.btn_unit_events.visible = (
         not map_screen.session.is_editor and not map_screen.hide_resource_hud
         and (has_player_country or map_screen.session.player_country == "Spectator")
@@ -1499,8 +1501,9 @@ def update_button_states(map_screen):
     _update_turn_buttons(map_screen, is_sel, is_thinking)
     _update_gameplay_buttons(map_screen, is_sel, is_thinking)
 
-    map_screen.btn_exit_to_menu.visible = not is_sel
-    map_screen.btn_close_info.visible = is_sel
+    processing = map_screen.session.turn_worker_running
+    map_screen.btn_exit_to_menu.visible = processing or not is_sel
+    map_screen.btn_close_info.visible = is_sel and not processing
     map_screen.btn_realtime_details.visible = bool(map_screen.session.is_realtime) and not is_sel
     selected_owner = (map_screen.selected_province or {}).get("owner")
     map_screen.btn_view_foreign_politics.visible = bool(

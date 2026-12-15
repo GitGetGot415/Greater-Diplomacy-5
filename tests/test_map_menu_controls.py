@@ -37,6 +37,25 @@ class MapMenuControlTests(unittest.TestCase):
                 setattr(state_owner(game, attr), attr, value)
             map_buttons.update_button_states(game)
 
+    def test_exit_remains_available_during_processing_with_a_selected_province(self):
+        game = self.map
+        self.addCleanup(map_buttons.update_button_states, game)
+        with app_harness.patch_map(game, selection_mode=False, ai_is_thinking=True, turn_worker_running=True), \
+                mock.patch("screens.game.map.dialogs.ask_yes_no") as ask:
+            map_buttons.update_button_states(game)
+            self.assertTrue(game.btn_exit_to_menu.visible)
+            self.assertFalse(game.btn_exit_to_menu.disabled)
+            self.assertFalse(game.btn_close_info.visible)
+            position = game.btn_exit_to_menu.rect.center
+            game.handle_events([
+                pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=position, button=1),
+                pygame.event.Event(pygame.MOUSEBUTTONUP, pos=position, button=1),
+            ])
+            ask.assert_called_once()
+            ask.call_args.args[2](False)
+            self.assertTrue(game.session.turn_worker_running)
+            self.assertFalse(game.session.turn_exit_requested)
+
     def test_claims_is_on_a_players_left_bar(self):
         """The Claims tab is a game screen, not only an authoring one.
 

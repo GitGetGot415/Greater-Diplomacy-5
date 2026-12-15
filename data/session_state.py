@@ -49,6 +49,9 @@ class SessionState:
     conversation_colors: dict = field(default_factory=dict)
     ai_is_thinking: bool = False
     ai_processing_complete: bool = False
+    turn_worker_running: bool = False
+    turn_worker_task: object = None
+    turn_exit_requested: bool = False
     is_refreshing: bool = False
     is_saving: bool = False
     progress: dict = field(default_factory=new_progress)

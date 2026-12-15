@@ -869,8 +869,6 @@ class PlayerActions:
         if isinstance(canonical_order, dict) and canonical_order.get("type") == "REPAIR":
             canonical_order["realtime_cost"] = prepared.cost
         custom_name = command.get("custom_name")
-        if unit.get("owner") != country_id and custom_name != unit.get("custom_name"):
-            raise PlayerActionError("Only the owner can name a division.")
         if custom_name is not None and (not isinstance(custom_name, str) or len(custom_name.strip()) > 120
                                         or any(ord(character) < 32 for character in custom_name)):
             raise PlayerActionError("Invalid unit name.")
@@ -1059,8 +1057,7 @@ def collect_map_commands(context, country_id: str) -> list[dict[str, Any]]:
     commands: list[dict[str, Any]] = queries.air_transport_commands(context, country_id)
     for province in world_state.map_data.values():
         for index, unit in enumerate(province.get("units", [])):
-            if (unit_actions.unit_permission(context, country_id, unit, authority="server")
-                    and (unit.get("owner") == country_id or unit_actions.is_operational_order(unit.get("order")))):
+            if unit_actions.unit_permission(context, country_id, unit, authority="server"):
                 commands.append({"type": "unit_order", "province_id": province["id"],
                                  "unit_index": index, "unit_id": unit.get("unit_id"),
                                  "order": copy.deepcopy(unit.get("order")),

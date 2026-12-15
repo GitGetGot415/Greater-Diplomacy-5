@@ -355,9 +355,6 @@ class UnitCommandControls:
             return True
         if not self._has_unit_command(unit):
             return True
-        if (unit.get("owner") != map_ref.session.player_country
-                and (not unit_actions.is_operational_order(unit.get("order")) or unit_actions.order_refund(unit))):
-            return True
         can_command = getattr(map_ref, "can_select_map_units", None)
         if can_command and not can_command():
             return True
@@ -433,7 +430,6 @@ class UnitCommandControls:
         is_truck = unit_name.startswith("Truck")
         is_naval = queries.is_naval_unit(unit_name, context=self.map_screen)
         is_tactical = self.map_screen.session.tactical_mode
-        owned = unit.get("owner") == self.map_screen.session.player_country
         buttons = []
         combat_cache = {}
 
@@ -446,8 +442,6 @@ class UnitCommandControls:
             return button
 
         def add_maintenance(kind, slot, icon, active_color, start_color, label, start):
-            if not owned:
-                return add(slot, "grey", "Owner control only", lambda: None, icon, enabled=False)
             if order_type == kind:
                 return add(slot, active_color, f"Cancel {label}", lambda: self.cancel_unit_order(index, province),
                            icon, sound_kind=None)
@@ -480,9 +474,7 @@ class UnitCommandControls:
 
         add_maintenance("CONVERT", ACTION_COL_CONVERT, convert_icon, "red", "blue", "conversion", conversion_button)
 
-        if not owned:
-            add(ACTION_COL_DISBAND, "grey", "Owner control only", lambda: None, "Disbanding", enabled=False)
-        elif order_type == "DISBAND":
+        if order_type == "DISBAND":
             add(ACTION_COL_DISBAND, "red", "Cancel disband order",
                 lambda idx=index, p=province: self.cancel_unit_order(idx, p), "Disbanding", sound_kind=None)
         elif is_tactical and unit is self.map_screen.session.player_unit:
@@ -501,11 +493,9 @@ class UnitCommandControls:
         if self.renaming_unit_index == row_key:
             btn_rename = add(ACTION_COL_CONVERT, "green", "Save unit name (Enter)",
                              lambda idx=index, p=province: self.save_unit_name(idx, p), "Text")
-        elif owned:
+        else:
             btn_rename = add(ACTION_COL_RENAME, "blue", "Rename unit",
                              lambda idx=index, p=province, key=row_key: self.start_renaming(idx, p, key), "Text")
-        else:
-            btn_rename = add(ACTION_COL_RENAME, "grey", "Owner control only", lambda: None, "Text", enabled=False)
 
         def upgrade_button(prepared):
             target = prepared["target_type"]
@@ -614,7 +604,7 @@ class UnitCommandControls:
         province = province or self.target_province
         units = province.get("units", [])
         if 0 <= index < len(units):
-            if units[index].get("owner") != self.map_screen.session.player_country or self._command_blocked(units[index]):
+            if self._command_blocked(units[index]):
                 return
             self.rename_text = units[index].get("custom_name", "")
         self.renaming_unit_index = index if row_key is None else row_key
@@ -626,7 +616,7 @@ class UnitCommandControls:
         province = province or self.renaming_unit_province or self.target_province
         units = province.get("units", [])
         if 0 <= index < len(units):
-            if units[index].get("owner") != self.map_screen.session.player_country or self._command_blocked(units[index]):
+            if self._command_blocked(units[index]):
                 return
             if self.rename_text.strip():
                 units[index]["custom_name"] = self.rename_text.strip()

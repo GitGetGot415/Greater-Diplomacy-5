@@ -160,7 +160,11 @@ async def run_llm_batch(jobs, call, on_result, on_fallback, **options):
     caller is expected to tell the player when that is fewer than it asked for:
     running out of budget used to look exactly like having nothing to say.
     """
-    return await start_llm_batch(jobs, call, on_result, on_fallback, **options).collect()
+    batch = start_llm_batch(jobs, call, on_result, on_fallback, **options)
+    try:
+        return await batch.collect()
+    finally:
+        batch.close()
 
 
 def start_llm_batch(jobs, call, on_result, on_fallback, **options):
@@ -352,6 +356,8 @@ class LLMBatch:
         # so this wait blocks nothing else.
         done, _ = concurrent.futures.wait(futures.keys(), timeout=self.poll,
                                           return_when=concurrent.futures.FIRST_COMPLETED)
+        # Let the turn's event loop deliver a cancellation requested by the UI.
+        await asyncio.sleep(0)
         return done
 
     def close(self):

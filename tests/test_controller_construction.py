@@ -281,9 +281,9 @@ class ControllerConstructionTests(unittest.TestCase):
                 game.btn_gp_music.callback()
             self.assertEqual(change.call_args_list,
                              [mock.call("SETTINGS"), mock.call("MUSIC_PLAYER")])
-            with mock.patch.object(turn_manager, "run_background") as resolve:
+            with mock.patch.object(turn_manager, "start_turn_worker") as resolve:
                 game.btn_next_turn.callback()
-            resolve.assert_called_once_with(turn_manager._resolve_turn_and_refresh, game)
+            resolve.assert_called_once_with(game, turn_manager._resolve_turn_and_refresh, game)
 
     def test_unassigned_turn_control_only_allows_idle_local_ai_preview(self):
         from screens.game.map_buttons import update_button_states

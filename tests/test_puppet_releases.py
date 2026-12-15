@@ -102,8 +102,9 @@ class PuppetDivisionCommandTests(unittest.TestCase):
         self.assertTrue(unit_actions.unit_permission(self.map, "Master", self.unit))
         self.assertFalse(unit_actions.unit_permission(self.map, "Core", self.unit, authority="ai"))
         unit_actions.apply_action(self.map, "Master", self.province, self.unit, {"type": "MOVE", "path": []})
-        with self.assertRaises(ValueError):
-            unit_actions.apply_action(self.map, "Master", self.province, self.unit, {"type": "DISBAND"})
+        unit_actions.apply_action(self.map, "Master", self.province, self.unit, {"type": "DISBAND"})
+        self.assertEqual(self.unit["order"]["type"], "DISBAND")
+        unit_actions.cancel_action(self.map, "Master", self.province, self.unit)
         self.draft(puppet_actions.RETURN_DIVISION_COMMAND)
         self.assertTrue(unit_actions.unit_permission(self.map, "Master", self.unit))
         self.send()
@@ -681,6 +682,11 @@ class PuppetManagementControlTests(unittest.TestCase):
         self.assertTrue(self.button("Annex").disabled)
         self.assertTrue(self.button("Take Puppets").disabled)
         self.assertTrue(self.button("Units").disabled)
+        sliders = [element for element in self.screen.elements if isinstance(element, puppets_screen.Slider)]
+        self.assertEqual(len(sliders), len(c.ECON_RESOURCE_KEYS))
+        self.assertTrue(all(slider.visible and slider.disabled for slider in sliders))
+        self.click(sliders[0], pos=sliders[0].handle_rect.center)
+        self.assertFalse(sliders[0].dragging)
         self.assertFalse(self.button("Release").disabled)
         self.click(self.button("Release"))
         self.assertEqual(queries.get_diplomatic_status("Master", "Second", self.map.world.nation_data)[0], "RELEASE_PUPPET")

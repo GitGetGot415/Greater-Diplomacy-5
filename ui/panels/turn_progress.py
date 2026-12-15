@@ -50,7 +50,8 @@ def draw_turn_loading_screen(map_screen, surface):
     center_y = c.SCREEN_HEIGHT // 2
 
     font_title = fonts.get("title")
-    txt = font_title.render(session_state.loading_status_text, True, c.COLOR_WHITE)
+    status = "Stopping Turn..." if session_state.turn_exit_requested else session_state.loading_status_text
+    txt = font_title.render(status, True, c.COLOR_WHITE)
     surface.blit(txt, txt.get_rect(center=(center_x, center_y + TURN_PROGRESS_TITLE_OFFSET)))
 
     # Configuration for bars

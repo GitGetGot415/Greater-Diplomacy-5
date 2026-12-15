@@ -366,8 +366,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         if records is None:
             records = self.map_screen.selected_unit_records()
         for unit, province in records:
-            if (self._command_blocked_silent(unit)
-                    or (command != "MISSION" and unit.get("owner") != self.map_screen.session.player_country)):
+            if self._command_blocked_silent(unit):
                 continue
             province_key = id(province)
             if command == "DISBAND":

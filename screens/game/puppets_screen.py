@@ -226,15 +226,16 @@ class Puppets_Screen(Screen):
         units_button.apply_state(enabled=editable and self.owns_subject(subject, integrated=True))
         self.elements.append(units_button)
 
+        siphon = queries.get_siphon_rates(data) if integrated else {}
+        can_edit_siphon = editable and self.owns_subject(subject, integrated=True)
+        for index, resource in enumerate(c.ECON_RESOURCE_KEYS):
+            slider = Slider(detail.left, detail.top + self.RESOURCE_TOP + index * self.RESOURCE_ROW_HEIGHT,
+                            self.SLIDER_WIDTH, resource.title(), min(siphon.get(resource, 0), c.MAX_PUPPET_SIPHON),
+                            lambda value, nation=subject, key=resource: self.set_siphon(nation, key, value),
+                            visual_max=c.MAX_PUPPET_SIPHON, allowed_max=c.MAX_PUPPET_SIPHON)
+            slider.disabled = not can_edit_siphon
+            self.elements.append(slider)
         if integrated:
-            siphon = queries.get_siphon_rates(data)
-            for index, resource in enumerate(c.ECON_RESOURCE_KEYS):
-                slider = Slider(detail.left, detail.top + self.RESOURCE_TOP + index * self.RESOURCE_ROW_HEIGHT,
-                                self.SLIDER_WIDTH, resource.title(), min(siphon[resource], c.MAX_PUPPET_SIPHON),
-                                lambda value, nation=subject, key=resource: self.set_siphon(nation, key, value),
-                                visual_max=c.MAX_PUPPET_SIPHON, allowed_max=c.MAX_PUPPET_SIPHON)
-                slider.disabled = not (editable and self.owns_subject(subject, integrated=True))
-                self.elements.append(slider)
             self._prepare_resource_totals()
 
         action_width = (detail.width - self.CONTROL_GAP) // 2

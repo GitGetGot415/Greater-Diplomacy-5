@@ -45,6 +45,7 @@
                             "items": [
                                 {"heading": "Next Turn", "text": "Press Next Turn in the bottom bar when your orders are ready. In real-time multiplayer the button reads Submit Turn, and in tournaments it reads Export Turn."},
                                 {"heading": "What happens", "text": "Unit orders such as conversions, disbanding, repairs, and upgrades advance first. Then production, air missions, bombardment, movement, and battles resolve. Income and research come last."},
+                                {"heading": "What if you exit while it's processing?", "text": "If you exit to the main menu while the turn is processing, the game stops the turn and discards unsaved progress."},
                                 {"icon": "save", "heading": "Save", "text": "Press Save on the left bar and choose a name. Load the game again from Load Game in the main menu."}
                             ]
                         }

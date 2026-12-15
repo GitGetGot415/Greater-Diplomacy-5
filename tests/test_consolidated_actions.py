@@ -10,16 +10,17 @@ import unittest
 from unittest.mock import Mock, call, patch
 
 from data import queries
+import data.constants as c
 from data.game_state import WorldState
 from data.state_access import BackendState
 from data.multiplayer.tournament import files as tournament_files
 from data.multiplayer.realtime.session import MapRealtimeDriver, apply_authoritative_snapshot
 from map_logic.actions import unit_actions
-from map_logic.actions.player_actions import PlayerActions, collect_map_commands
+from map_logic.actions.player_actions import PlayerActionError, PlayerActions, collect_map_commands
 from map_logic.ai import automation_logic
 from map_logic.diplomacy import faction_actions, faction_leadership, faction_records
 from map_logic.diplomacy.action_definitions import availability
-from map_logic.system32 import turn_processor
+from map_logic.system32 import movement_processor, turn_processor
 from tests.research_fixtures import fixture_metadata
 from tests.stub_map_screen import apply_drafts, synchronous_progress
 from tests.tournament_fixtures import fast_tournament_crypto
@@ -311,6 +312,44 @@ class SharedActionTests(unittest.TestCase):
             for key in ("materials", "manpower", "fuel"):
                 self.assertEqual(other.world.nation_data["A"][key], local.world.nation_data["A"][key])
             self.assertEqual(other.world.map_data[1]["units"][0]["order"], local.world.map_data[1]["units"][0]["order"])
+
+    def test_puppet_division_repair_and_name_travel_through_both_multiplayer_modes(self):
+        local, realtime, tournament = game(), game(), game()
+        for context in (local, realtime, tournament):
+            context.world.nation_data["A"]["puppets"] = ["B"]
+            context.world.nation_data["B"].update(master="A", puppet_type=c.PUPPET_TYPE_INTEGRATED)
+            context.world.map_data[1]["units"][0].update(owner="B", puppet_commander="A")
+
+        province = local.world.map_data[1]
+        unit = province["units"][0]
+        unit_actions.apply_action(local, "A", province, unit, {"type": "REPAIR"})
+        unit["custom_name"] = "First Division"
+        commands = collect_map_commands(local, "A")
+        order = next(command for command in commands if command["type"] == "unit_order")
+        driver = MapRealtimeDriver(realtime)
+        for country, draft in (("B", order), ("A", dict(order, custom_name=[])),
+                               ("A", dict(order, unit_id="missing"))):
+            with self.subTest(country=country, draft=draft), self.assertRaises(PlayerActionError):
+                driver.validate_draft(country, [draft])
+        apply_drafts(driver, {"A": commands})
+        with tempfile.TemporaryDirectory() as directory:
+            move = str(Path(directory, "fixture.gd5move"))
+            tournament_files.export_move_file(local, move, "fixture-key")
+            with patch.object(tournament_files, "run_with_progress", synchronous_progress):
+                result = tournament_files.load_move_files(tournament, [move], {"A": "fixture-key"})
+                self.assertEqual(result["loaded"], 1, result)
+
+        for context in (local, realtime, tournament):
+            with self.subTest(context=context):
+                nations = context.world.nation_data
+                repaired = context.world.map_data[1]["units"][0]
+                self.assertEqual(nations["A"]["materials"], 80)
+                self.assertEqual(nations["B"]["materials"], 100)
+                self.assertEqual(repaired["custom_name"], "First Division")
+                self.assertEqual(repaired["order"]["type"], "REPAIR")
+                movement_processor.process_unit_maintenance_orders(context)
+                self.assertEqual(repaired["health"], repaired["max_health"])
+                self.assertEqual(repaired["owner"], "B")
 
     def test_invalid_complete_draft_and_combined_budget_leave_state_unchanged(self):
         context = game()

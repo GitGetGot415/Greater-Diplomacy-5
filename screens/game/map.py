@@ -2,7 +2,6 @@
 
 # Load real-time networking inside its callbacks. This map screen also serves local and browser games.
 
-import asyncio
 import copy
 import traceback
 import threading
@@ -729,13 +728,13 @@ class Map(StateAccess, Screen):
     def trigger_multi_turn(self):
 
         def on_turns(turns):
-            if turns:
+            if turns and not (self.session.turn_worker_running or self.session.turn_exit_requested):
                 self.session.progress["multi_turns"].total = turns
                 self.session.progress["multi_turns"].completed = 0
                 self.session.multi_turn_abort_requested = False
                 self.session.ai_is_thinking = True
                 self.session.loading_status_text = f"Skipping {turns} Turns..."
-                run_background(self._run_multi_turn_thread, turns)
+                turn_manager.start_turn_worker(self, self._run_multi_turn_thread, turns)
 
         dialogs.ask_integer("Process Multiple Turns", "How many turns to process at once?",
                                    on_turns, minvalue=1, maxvalue=5000)
@@ -758,12 +757,9 @@ class Map(StateAccess, Screen):
                 # Extra yield so the multi-turn progress bar (map_renderer.py)
                 # gets at least one render between turns even if a turn's own
                 # internal phases all happened to resolve without yielding.
-                await asyncio.sleep(0)
+                await turn_processor.turn_checkpoint(self)
 
-                # --- ABORT CHECK ---
-                # Can't interrupt a turn mid-computation, so the turn that was
-                # running when the user clicked Abort finishes normally, and
-                # simply becomes the last one processed.
+                # Abort Multi-Turn finishes the current turn before stopping the batch.
                 if self.session.multi_turn_abort_requested:
                     progress.total = progress.completed
                     break
@@ -776,7 +772,7 @@ class Map(StateAccess, Screen):
             ai_handler.FORCE_SKIP = False
             self.session.force_skip_llm = False
             self.session.multi_turn_abort_requested = False
-            self.session.multi_turn_processing_complete = True
+            self.session.multi_turn_processing_complete = not self.session.turn_exit_requested
 
     def update_country_centers(self):
         """Calculates new label centers and text blobs for the map."""
@@ -1100,6 +1096,10 @@ class Map(StateAccess, Screen):
         self.show_feedback("Exit cancelled.")
 
     def confirm_exit(self):
+        if not turn_manager.stop_turn_for_exit(self):
+            self._finish_exit()
+
+    def _finish_exit(self):
         sound_effects.play_ui_sound("back")
         diplomatic_popups.clear_popups(self)
         self.change_state("MENU")
@@ -1165,6 +1165,8 @@ class Map(StateAccess, Screen):
 
     def handle_events(self, events):
         """Route the live navigation guide before HUD buttons and map input."""
+        if self.session.turn_exit_requested:
+            return
         for event in events:
             map_input.resolve_map_mouse_gesture_conflict(self, event)
             popup = self.navigation_intro_popup
@@ -1667,6 +1669,13 @@ class Map(StateAccess, Screen):
         apply_realtime_turn_snapshot(self, snapshot, turn, phase)
 
     def update(self):
+        if self.session.turn_exit_requested:
+            if self.session.turn_worker_running:
+                self.btn_exit_to_menu.apply_state(enabled=False)
+            else:
+                ai_handler.FORCE_SKIP = False
+                self._finish_exit()
+            return
         self._advance_unit_view_animation()
         if (self._unit_selection_turn != self.world.time_manager.total_turns
                 or self._unit_selection_player != self.session.player_country):
@@ -1770,7 +1779,7 @@ class Map(StateAccess, Screen):
         if is_playing and not self.session.is_refreshing:
             self.open_tactical_battle()
 
-        if self.session.multi_turn_processing_complete:
+        if self.session.multi_turn_processing_complete and not self.session.turn_worker_running:
             self.session.multi_turn_processing_complete = False
             self.session.progress["multi_turns"].total = 0
             self.session.ai_is_thinking = False
@@ -1786,7 +1795,7 @@ class Map(StateAccess, Screen):
             self.show_feedback("Multi-turn processing complete.")
             return
 
-        if self.session.ai_processing_complete:
+        if self.session.ai_processing_complete and not self.session.turn_worker_running:
             self.session.ai_processing_complete = False
             self.session.ai_is_thinking = False
 

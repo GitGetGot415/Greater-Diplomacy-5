@@ -639,6 +639,32 @@ class OrdersBatchCommandsTests(unittest.TestCase):
         self.assertEqual(second["order"]["target_type"], "Fixture upgraded infantry")
         self.assertIn("2 selected units", feedback[-1])
 
+    def test_taken_puppet_division_accepts_roster_and_group_actions(self):
+        first = {"owner": "B", "puppet_commander": "A", "type": "Fixture", "health": 50, "max_health": 100}
+        second = {"owner": "B", "type": "Fixture", "health": 50, "max_health": 100}
+        screen, game, _feedback = self._screen(first, second)
+        game.world.nation_data["A"]["puppets"] = ["B"]
+        game.world.nation_data["B"] = {"master": "A", "puppet_type": c.PUPPET_TYPE_INTEGRATED,
+                                       "research": {"fixture_track": 2}}
+        from tests.research_fixtures import fixture_metadata
+        screen.unit_library["Fixture"] = dict(screen.unit_library["Infantry"], metadata=fixture_metadata())
+        screen.unit_library["Fixture II"] = {"metadata": fixture_metadata(tier=2, level=2)}
+        origin = game.selected_unit_records()[0][1]
+
+        screen.start_renaming(0, origin)
+        screen.rename_text = "Puppet Division"
+        screen.save_unit_name(0, origin)
+        self.assertEqual(first["custom_name"], "Puppet Division")
+        screen.repair_selected_units()
+        self.assertEqual(first["order"]["type"], "REPAIR")
+        self.assertEqual(game.world.nation_data["A"]["materials"], 950)
+        screen.upgrade_selected_units()
+        self.assertEqual(first["order"]["target_type"], "Fixture II")
+        self.assertEqual(game.world.nation_data["A"]["materials"], 1000)
+        screen.disband_selected_units()
+        self.assertEqual(first["order"]["type"], "DISBAND")
+        self.assertNotIn("order", second)
+
     def test_cancel_selected_disband_removes_every_selected_disband_order(self):
         first = {"owner": "A", "type": "Infantry", "order": {"type": "DISBAND"}}
         second = {"owner": "A", "type": "Infantry", "order": {"type": "DISBAND"}}
