@@ -110,7 +110,6 @@ class Feature:
     y: float
     radius: float
     height: float = 0.0
-    destroyed: bool = False
     # Trees only: the Trunk image size and the foliage circle's radius. Foliage shades sight but never blocks it, shots, or movement.
     trunk: int = 1
     foliage_radius: float = 0.0
@@ -125,7 +124,6 @@ class Battlefield:
         self.size = size
         self.body_radius = body_radius
         self.features = list(features)
-        self.revision = 0
         self._buckets = {}
         self._navigation = {}
         self._routes = {}
@@ -182,8 +180,6 @@ class Battlefield:
     def _index_features(self):
         self._buckets.clear()
         for feature in self.features:
-            if feature.destroyed:
-                continue
             for cx in range(int((feature.x - feature.radius) // FEATURE_CELL),
                             int((feature.x + feature.radius) // FEATURE_CELL) + 1):
                 for cy in range(int((feature.y - feature.radius) // FEATURE_CELL),
@@ -200,7 +196,7 @@ class Battlefield:
             for cy in range(int((min(start[1], end[1]) - padding) // FEATURE_CELL),
                             int((max(start[1], end[1]) + padding) // FEATURE_CELL) + 1):
                 for feature in self._buckets.get((cx, cy), ()):
-                    if feature not in seen and not feature.destroyed:
+                    if feature not in seen:
                         seen.add(feature)
                         yield feature
 
@@ -238,7 +234,7 @@ class Battlefield:
         """Foliage circles casting translucent sight shadows, separate from opaque blockers."""
         eye = self.elevation(origin) + WEAPON_HEIGHT
         return tuple(((feature.x, feature.y), feature.foliage_radius) for feature in self.features
-                     if feature.kind == "tree" and not feature.destroyed and feature.foliage_radius > 0
+                     if feature.kind == "tree" and feature.foliage_radius > 0
                      and math.dist(origin, (feature.x, feature.y)) - feature.foliage_radius < radius
                      and self.elevation((feature.x, feature.y)) + feature.height >= eye)
 
@@ -304,12 +300,6 @@ class Battlefield:
             self._sight[key] = self.first_hit(start, end, self.elevation(start) + WEAPON_HEIGHT,
                                              self.elevation(end) + WEAPON_HEIGHT)
         return self._sight[key]
-
-    def destroy_tree(self, feature):
-        if feature.kind == "tree" and not feature.destroyed:
-            feature.destroyed = True
-            self.revision += 1
-            self._index_features()
 
     def _grid(self, padding=None):
         radius = self.body_radius if padding is None else padding

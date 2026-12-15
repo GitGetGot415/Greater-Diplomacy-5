@@ -257,7 +257,6 @@ class TacticalWeaponTests(unittest.TestCase):
                 simulation.projectiles = [tactical_units.Projectile(source, dict(source.data), source.x, source.y,
                                                            18000, 0, 1, weapon_data=dict(source.weapon(slot)))]
                 simulation.advance(rules.FIXED_STEP)
-                self.assertFalse(tree.destroyed)
                 self.assertEqual(second.data["health"], second.data["max_health"])
 
     def test_both_ai_sides_use_independent_weapons(self):

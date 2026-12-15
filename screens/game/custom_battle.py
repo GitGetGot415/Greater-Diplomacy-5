@@ -1054,7 +1054,7 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
             aim_point=(aim_point if self.touch_mode else self.to_field(pointer)) if driving else None,
             move_direction=move_direction if driving else None)
         self.simulation.advance(dt)
-        if self.terrain_art_key != (id(self.simulation.battlefield), self.simulation.battlefield.revision, self.zoom):
+        if self.terrain_art_key != (id(self.simulation.battlefield), self.zoom):
             self._cache_terrain_art()
         controlled = self.simulation.controlled
         if controlled is not None and controlled.alive:
@@ -1093,7 +1093,7 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
         field = self.simulation.battlefield
         origin = controlled.x, controlled.y
         reach = self.simulation.sight_range
-        key = field, field.revision, origin, reach
+        key = field, origin, reach
         if key != self.visibility_key:
             self.visibility_key = key
             self.visibility_blockers = field.sight_blockers(origin, reach)
