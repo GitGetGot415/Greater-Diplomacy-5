@@ -96,7 +96,7 @@ class Collector:
             if not availability(self.context, self.nation, candidate.target, candidate.action).allowed:
                 return False
             world = world_for(self.context)
-            nation_data = world if isinstance(world, dict) else getattr(world, "nation_data", {})
+            nation_data = world if isinstance(world, dict) else world.nation_data
             if mirrors_waiting_proposal(nation_data, self.nation, candidate.target, candidate.action):
                 return False
         return self._target_is_free(candidate.target)
@@ -282,7 +282,7 @@ def resource_offer(world, nation, partner, scenario_settings=None):
         return None
 
     person = ai_personality.get(world.nation_data, nation, scenario_settings)
-    turn = getattr(world, "total_turns", 0)
+    turn = world.total_turns
 
     # How hard this particular nation pushes this particular partner, this turn.
     # An ambitious one asks for more, one that likes you asks for less, one that

@@ -205,7 +205,7 @@ class StandingTests(unittest.TestCase):
     def test_its_neighbors_come_from_the_turns_world(self):
         """Without geography, Belgium named Austria-Hungary as its neighbor."""
         from types import SimpleNamespace
-        world = SimpleNamespace(neighbors={"Alpha": {"Beta", "Ocean"}},
+        world = SimpleNamespace(scenario_settings={}, neighbors={"Alpha": {"Beta", "Ocean"}},
                                 sea_targets={"Alpha": {"Beta": {1}, "Gamma": {2}}})
         context = ai_evaluation.get_world_context(self.data, set(NATIONS), "Alpha", world=world)
         tail = context[context.index(ai_prompts.SHARED_CONTEXT_END):]
@@ -214,7 +214,7 @@ class StandingTests(unittest.TestCase):
 
     def test_a_country_with_no_land_border_is_told_so(self):
         from types import SimpleNamespace
-        world = SimpleNamespace(neighbors={}, sea_targets={})
+        world = SimpleNamespace(scenario_settings={}, neighbors={}, sea_targets={})
         self.assertIn("You border no country by land.",
                       ai_evaluation.get_world_context(self.data, set(NATIONS), "Alpha", world=world))
 

@@ -267,7 +267,7 @@ def peace_verdict(world, nation, proposer, agreement, scenario_settings=None):
         agreement = peace_scope.offered_peace(proposer, nation, "PEACE_TREATY", agreement, nation_data)
         agreement = peace_scope.with_separate_peace_cost(agreement, proposer, nation, nation_data)
 
-    map_data = getattr(world, "map_data", {}) or {}
+    map_data = world.map_data
     departing = (peace_scope.departing_member(nation, proposer, nation_data)
                  or peace_scope.departing_member(proposer, nation, nation_data))
     duration = peace_scope.war_age(agreement, nation, proposer, nation_data)
@@ -539,7 +539,7 @@ def trade_balance(world, nation, sender, agreement, scenario_settings=None,
     nothing of us": it was telling the truth about what it could see.
     """
 
-    map_data = getattr(world, "map_data", {}) or {}
+    map_data = world.map_data
     nation_data = world.nation_data
     prices = _trade_prices(world, nation) if prices is None else prices
 
@@ -624,7 +624,7 @@ def trade_verdict(world, nation, sender, agreement, scenario_settings=None):
     if deal_mod.vassalizes(agreement, nation):
         return _verdict(False, _REFUSED_FLAT, "the terms are not {ours} to agree to")
 
-    map_data = getattr(world, "map_data", {}) or {}
+    map_data = world.map_data
     home_ground = deal_mod.homeland_losses(agreement, nation, map_data,
                                            world.nation_data)
     if home_ground:

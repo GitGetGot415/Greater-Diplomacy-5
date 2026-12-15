@@ -118,7 +118,7 @@ def llm_enabled_for(nation, world=None):
     if not nation:
         return None
 
-    nation_data = getattr(world, "nation_data", None) or {}
+    nation_data = world.nation_data if world is not None else {}
     tier = (nation_data.get(nation) or {}).get("llm_tier", ai_tuning.AI_TIER_AUTO)
     if tier == ai_tuning.AI_TIER_ALWAYS:
         return True
@@ -437,7 +437,7 @@ def _standing(nation_data, active_nations, nation, world=None, current_date=None
     else:
         lines.append("You are in no faction.")
     wars = [w for w in sorted(queries.get_enemies(nation, nation_data)) if w in active_nations]
-    days_per_turn = queries.get_days_per_turn(getattr(world, "scenario_settings", None))
+    days_per_turn = queries.get_days_per_turn(world.scenario_settings if world is not None else None)
     named = []
     for enemy in wars:
         origin = war_origin(nation_data, nation, enemy, current_date, days_per_turn)
