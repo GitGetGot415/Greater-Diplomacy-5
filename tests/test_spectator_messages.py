@@ -19,6 +19,7 @@ from unittest import mock
 import data.constants as c
 from map_logic.diplomacy import diplomacy_messages as dm
 from tests.stub_map_screen import StubMapScreen
+from tests.test_ai_responses import lines_for
 from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, UNILATERAL_ACTIONS
 
 
@@ -466,7 +467,7 @@ class EndToEndMarkingTests(unittest.TestCase):
         game.set_war("A", "B")
         game.session.force_skip_llm = False
         ai_diplomacy.process_basic_proactive_ai(game)
-        asyncio.run(ai_diplomacy.process_proactive_llm_tasks(game))
+        asyncio.run(ai_diplomacy.finish_proactive_llm_tasks(game, ai_diplomacy.start_proactive_llm_tasks(game)))
         diplomacy_processor._process_pass1_immediate_actions(game)
         return [m for n in ("A", "B", "C")
                 for m in game.world.nation_data[n].get("inbox", [])]
@@ -573,9 +574,8 @@ class WarDeclarationTests(unittest.TestCase):
         self.assertIn(c.WARGOAL_TAKE_CLAIMS, msg["content"])
 
     def test_with_no_model_a_canned_line_is_used_rather_than_a_constant(self):
-        from map_logic.ai import ai_prompts
         _entry, msg = self.declare(None)
-        lines = ai_prompts.lines_for("PROACTIVE_DECLARE_WAR")
+        lines = lines_for("PROACTIVE_DECLARE_WAR")
         self.assertTrue(any(line in msg["content"] for line in lines),
                         f"{msg['content']!r} is not one of the war-declaration lines")
         self.assertFalse(msg.get("llm"))

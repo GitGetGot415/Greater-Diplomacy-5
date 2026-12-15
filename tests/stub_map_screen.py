@@ -193,7 +193,6 @@ class StubMapScreen(MapDouble):
         self.session.loading_status_text = ""
         self.session.progress["responsive_tasks"].total = 0
         self.session.progress["responsive_tasks"].completed = 0
-        self.session.proactive_llm_tasks = []
         # Each AI nation's menu of legal moves, held between the proactive
         # pass that builds it and the director pass that picks from it.
         self.session.proactive_choices = []

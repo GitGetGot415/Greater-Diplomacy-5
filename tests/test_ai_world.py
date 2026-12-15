@@ -85,6 +85,14 @@ def build_world():
 NATIONS = ("Avaria", "Borland", "Carrow", "Dunmar")
 
 
+def holders_of_cores_or_claims(nation, map_data, nation_data):
+    """Full-sweep reference: foreign playable owners of land where `nation` has a core or claim."""
+    claims = nation_data.get(nation, {}).get("claims", [])
+    return {prov["owner"] for prov in map_data.values()
+            if prov.get("owner") and prov["owner"] != nation and prov["owner"] not in c.UNPLAYABLE_NATIONS
+            and (nation in prov.get("cores", []) or prov["id"] in claims)}
+
+
 class AIWorldParityTests(unittest.TestCase):
     def setUp(self):
         self.world, self.map_data, self.nation_data, self.id_to_province = build_world()
@@ -177,15 +185,6 @@ class AIWorldParityTests(unittest.TestCase):
                              queries.is_weaker_neighbor(a, b, self.map_data, self.nation_data),
                              f"{a} vs {b}")
 
-    def test_power_ratio_agrees_with_its_own_thresholds(self):
-        for a, b in self.pairs():
-            border_ratio, global_ratio = self.world.power_ratio(a, b)
-            expected = (border_ratio >= c.AI_WAR_STRENGTH_THRESHOLD
-                        and global_ratio >= c.AI_GLOBAL_STRENGTH_THRESHOLD)
-            self.assertEqual(
-                queries.ai_thinks_it_can_win(a, b, self.map_data, self.nation_data, self.id_to_province),
-                expected, f"{a} vs {b}")
-
     # --- diplomacy -----------------------------------------------------
 
     def test_relation_matches_the_full_score(self):
@@ -211,18 +210,10 @@ class AIWorldParityTests(unittest.TestCase):
         for n in NATIONS:
             self.assertEqual(self.world.relation(n, n), 0)
 
-    def test_invalidate_relations_picks_up_a_new_modifier(self):
-        before = self.world.relation("Avaria", "Carrow")
-        queries.add_temporary_modifier("Avaria", "Carrow", "general", -50, self.nation_data)
-        self.assertEqual(self.world.relation("Avaria", "Carrow"), before,
-                         "stale until invalidated, which is the documented contract")
-        self.world.invalidate_relations()
-        self.assertEqual(self.world.relation("Avaria", "Carrow"), before - 50)
-
     def test_core_claim_targets_match(self):
         for n in NATIONS:
             self.assertEqual(self.world.core_claim_targets(n),
-                             queries.get_nations_holding_our_cores_or_claims(n, self.map_data, self.nation_data),
+                             holders_of_cores_or_claims(n, self.map_data, self.nation_data),
                              n)
 
     def test_core_claim_targets_are_only_ever_consumed_in_sorted_order(self):
@@ -239,7 +230,7 @@ class AIWorldParityTests(unittest.TestCase):
         for n in NATIONS:
             self.assertEqual(
                 sorted(world.core_claim_targets(n)),
-                sorted(queries.get_nations_holding_our_cores_or_claims(
+                sorted(holders_of_cores_or_claims(
                     n, self.map_data, self.nation_data)), n)
 
     def test_core_claim_targets_exclude_unplayable_owners(self):

@@ -311,7 +311,7 @@ def resource_offer(world, nation, partner, scenario_settings=None):
     # figures while a small neighbour's spare fuel runs to two, the AI would
     # cheerfully offer 12,000 materials for 40 fuel and mean it. The comment here
     # used to say the recipient would price it properly, which was true and no
-    # help at all: trade_appetite only ever runs on the receiving side, so an
+    # help at all: the goods valuation only ever runs on the receiving side, so an
     # absurdly generous offer was generated and then trivially accepted.
     prices = ai_unit_eval.resource_prices(econ_a, stock_a)
     max_generosity = ai_tuning.AI_TRADE_EXCHANGE_BASE + ai_tuning.AI_TRADE_EXCHANGE_NEED

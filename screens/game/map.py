@@ -338,7 +338,6 @@ class Map(StateAccess, Screen):
         self.session.progress["movement_tasks"].completed = 0
         self.session.progress["proactive_llm_tasks"].total = 0
         self.session.progress["proactive_llm_tasks"].completed = 0
-        self.session.proactive_llm_tasks = []
         # Each AI nation's menu of legal moves, held between the proactive
         # pass that builds it and the director pass that picks from it.
         self.session.proactive_choices = []

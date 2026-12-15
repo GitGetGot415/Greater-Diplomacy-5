@@ -377,7 +377,7 @@ class NotebookTests(LetterTestCase):
         self.game.set_war("A", "C")
         self.game.set_war("B", "C")
         ai_diplomacy.process_basic_proactive_ai(self.game)
-        asyncio.run(ai_diplomacy.process_proactive_llm_tasks(self.game))
+        asyncio.run(ai_diplomacy.finish_proactive_llm_tasks(self.game, ai_diplomacy.start_proactive_llm_tasks(self.game)))
         self.assertTrue(any("Ally with B." in user for user in seen))
 
     def test_other_countries_never_see_it_in_a_multiplayer_snapshot(self):
@@ -524,7 +524,7 @@ class InitiativeTests(LetterTestCase):
             return {"picks": [cid], "messages": {cid: "Let us found a pact."}}
         self.patch(ai_handler, "_run_provider", fake)
         ai_diplomacy.process_basic_proactive_ai(self.game)
-        asyncio.run(ai_diplomacy.process_proactive_llm_tasks(self.game))
+        asyncio.run(ai_diplomacy.finish_proactive_llm_tasks(self.game, ai_diplomacy.start_proactive_llm_tasks(self.game)))
         self.assertEqual(self.game.pending_action("A", "B"), "CREATE_FACTION")
 
     def test_the_model_cannot_propose_a_faction_during_a_truce(self):

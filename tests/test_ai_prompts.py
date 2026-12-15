@@ -11,6 +11,7 @@ import unittest
 
 
 from map_logic.ai import ai_prompts
+from tests.test_ai_responses import lines_for
 
 
 class SharedTailTests(unittest.TestCase):
@@ -91,7 +92,7 @@ class FallbackTableTests(unittest.TestCase):
                 # The defensive literal must not have drifted from the table.
                 # A key may now hold several interchangeable lines, so the
                 # question is whether the literal is still one of them.
-                lines = ai_prompts.lines_for(spec.fallback_key)
+                lines = lines_for(spec.fallback_key)
                 if any("{enemy}" in line for line in lines):
                     # Lines that name the war's enemy fall back to the plain
                     # literal when no enemy is named, so it must not need one.

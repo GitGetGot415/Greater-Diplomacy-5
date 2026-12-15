@@ -43,27 +43,17 @@ def _longest_waiting_first(context, jobs):
     return ordered
 
 
-async def process_proactive_llm_tasks(context):
-    """Lets each nation's leader choose from the options its staff prepared.
-
-    One request per nation, carrying that nation's whole menu, and the same
-    reply supplies the wording -- so this replaces both the old per-action text
-    batch and the decisions that were made in Python before it ran. Fewer
-    requests per turn than before, deciding considerably more.
-
-    Everything on a menu was built by the ordinary rules, so a reply can only
-    ever pick something the heuristic layer had already judged legal. A nation
-    with nothing to choose between is not asked at all, which on a large map is
-    most of them.
-
-    prepare_turn calls the two halves separately, with research, economy and
-    movement between them; this runs them back to back.
-    """
-    await finish_proactive_llm_tasks(context, start_proactive_llm_tasks(context))
-
-
 def start_proactive_llm_tasks(context):
     """Sends the director requests. Returns the batch, or None with none to send.
+
+    Each nation's leader chooses from the options its staff prepared: one
+    request per nation, carrying that nation's whole menu, and the same reply
+    supplies the wording. Everything on a menu was built by the ordinary rules,
+    so a reply can only pick something the heuristic layer already judged legal.
+    A nation with nothing to choose between is not asked at all.
+
+    prepare_turn calls this and finish_proactive_llm_tasks separately, with
+    research, economy and movement between them.
 
     Every prompt is built here, on the turn's own thread, before any request
     goes out. The workers then only wait on the provider, so they never read
@@ -72,7 +62,6 @@ def start_proactive_llm_tasks(context):
     world_state = world_for(context)
     session_state = session_for(context)
     pending_choices = session_state.proactive_choices or []
-    session_state.proactive_llm_tasks = []
 
     if not pending_choices:
         session_state.progress["proactive_llm_tasks"].total = 0

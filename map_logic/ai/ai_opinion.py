@@ -66,7 +66,7 @@ def target_value(world, nation, target):
 def war_desire(world, nation, target, scenario_settings=None):
     """How much `nation` wants a war with `target`, 0..1.
 
-    On land the two power terms are those ai_thinks_it_can_win compares. Across
+    On land the two power terms are those of queries.power_ratio. Across
     nearby water, overall power stands in for a nonexistent land front. The
     terms are read as degrees rather than as a pass/fail, with the crossover moved
     by how cautious this nation is, so a bold country gambles on odds a careful
@@ -454,15 +454,6 @@ def _peace_reason(slack, demand, war_prize, leverage_share, occupied):
     return "{we} are not ready to stop"
 
 
-def accepts_peace(world, nation, proposer, agreement, scenario_settings=None):
-    """Whether this nation takes the offered terms.
-
-    The yes/no half of peace_verdict, kept because it is what the engine, the
-    screens and any mod already call.
-    """
-    return peace_verdict(world, nation, proposer, agreement, scenario_settings).accepted
-
-
 def verdict_band(slack):
     """(filled dots, out of, sentence) for a slack figure. See AI_VERDICT_BANDS."""
     total = len(ai_tuning.AI_VERDICT_BANDS)
@@ -509,24 +500,6 @@ def _goods_flow(world, nation, sender, receive, give, prices, scenario_settings=
 
     goodwill = (world.relation(nation, sender) / 200.0) * person.get("trust", 0.5)
     return gained, lost * (1.0 - ai_tuning.AI_TRADE_GOODWILL_DISCOUNT * goodwill)
-
-
-def trade_appetite(world, nation, sender, receive, give, prices, scenario_settings=None):
-    """What this nation makes of a trade, as a net value in its own price terms.
-
-    `receive` and `give` are {resource: amount}. Priced by scarcity, so a
-    fuel-starved nation will genuinely overpay for fuel, and shaded by how much
-    it likes the other side -- a friend gets a better rate, an enemy does not
-    get one at all. The old rule accepted a trade only if the AI gave literally
-    nothing, which is why no AI ever agreed to a deal a player would call fair.
-
-    Goods only. Territory goes through trade_balance, which is what actually
-    weighs a trade now; a friend gets a better rate on fuel and nobody gets a
-    discount on a province.
-    """
-    gained, lost = _goods_flow(world, nation, sender, receive, give, prices,
-                               scenario_settings)
-    return gained - lost
 
 
 def _trade_prices(world, nation):

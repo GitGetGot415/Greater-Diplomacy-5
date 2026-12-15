@@ -846,7 +846,7 @@ class Deal_Screen(MapOverlayScreen):
         """Recomputes the leverage bar and the acceptance line.
 
         Here rather than in draw_content so it happens on a change, not sixty
-        times a second -- accepts_peace prices every clause against every
+        times a second -- peace_verdict prices every clause against every
         province the deal names.
         """
         self.balance_terms = ""
