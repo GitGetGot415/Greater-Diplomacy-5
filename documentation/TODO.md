@@ -22,23 +22,14 @@
 
 - make puppets less weird to work with `(essentially, try to cut down on unessecary tag creations and messages that are sent by one tag only to never have that tag send you messages ever again)`
 
-## Map editor convenience
-
-- option to set recruitment building levels for factories automatically (added)
-
 ## Curry's Suggestions
 
 - oh yeah add advisors
-- (ironman mode already added)
 
 ## Spaceship's Suggestions
 
-- (added) toggleable current turn counter next to the date (in settings)
-- (added) make the minimized "bubble" mode have more options so you can edit when it shows up as well as how far out you have to be for it to show up
-- (added) assuming control of puppet troops / ordering troops of puppet countries (volunteers and whatnot with "joining wars")
 - clear all popup messages at once
 - allowing allies to use your factories / designated factories for "joint" use during wars
-- (added) add check for if iillegal characters are in the save name first (e.x: ";:/?[]) before saving
 - more unit filters (maybe seperate tanks and infantry)
 - specific types of units (like mountaineering infantry units or desert units) which gain a speed point in their preferred terrain, but cost more, and move normally when not in preferred terrain
 - make a dedicated crash folder and save crash logs there
