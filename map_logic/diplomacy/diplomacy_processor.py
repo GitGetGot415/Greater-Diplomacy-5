@@ -8,7 +8,7 @@ from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
 # Import from our newly created submodules
 from map_logic.diplomacy.diplomacy_events import log_global_event
 from map_logic.diplomacy import (
-    faction_actions, faction_leadership, global_rules, guarantees, military_attaches, peace_scope, ratification, restrictions, treaty_effects, volunteers, war_actions, war_calls
+    faction_actions, faction_leadership, global_rules, guarantees, military_attaches, peace_scope, puppet_actions, ratification, restrictions, treaty_effects, volunteers, war_actions, war_calls
 )
 from map_logic.diplomacy.diplomacy_messages import (
     get_pending, get_pending_action, send_message, send_treaty_message, forward_message,
@@ -96,6 +96,11 @@ def _submit_diplomacy_action(context, player_name, target_name, action_type, cus
                              allow_member_disband=allow_member_disband)
     if not available.allowed:
         return available.reason
+    if action_type in puppet_actions.DIVISION_COMMAND_ACTIONS:
+        try:
+            puppet_actions.division_command_targets(context, player_name, target_name, action_type, parameters)
+        except ValueError as error:
+            return str(error)
     leadership_error = queries.faction_request_leadership_error(
         player_name, target_name, action_type, nation_data)
     if leadership_error:
@@ -1244,6 +1249,24 @@ def _send_release_puppet(send):
 def _send_take_puppets(send):
     finalize_take_puppets(send.world.map_data, send.world.nation_data, send.country, send.target)
     send.context.show_feedback(f"Assumed control of {send.target}'s puppets.")
+    return True
+
+
+def _send_division_command(send):
+    try:
+        units = puppet_actions.division_command_targets(
+            send.context, send.country, send.target, send.action, send.info.get("parameters"), require_visible=False)
+    except ValueError as error:
+        if send.country == send.session.player_country:
+            send.context.show_feedback(str(error))
+        return True
+    taking = send.action == puppet_actions.TAKE_DIVISION_COMMAND
+    for unit in units:
+        if taking:
+            unit["puppet_commander"] = send.country
+        else:
+            unit.pop("puppet_commander", None)
+    _announce(send)
     return True
 
 

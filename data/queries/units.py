@@ -200,6 +200,8 @@ def set_unit_owner(unit, country_id, *, context=None):
     for member in units_with_air_cargo([unit]):
         old_owner = member.get("owner")
         member["owner"] = country_id
+        if country_id != old_owner:
+            member.pop("puppet_commander", None)
         if context is not None and country_id != old_owner:
             nation_data = world_for(context).nation_data
             if politics.unit_stat_policies(nation_data, old_owner) or politics.unit_stat_policies(nation_data, country_id):
@@ -232,10 +234,11 @@ def unit_map_stack_key(unit, *, context=None):
     return domain, air_unit_mission_icon(unit) if domain == "AIR" else None
 
 
-def can_view_unit_orders(unit, player_country, viewing_ai_moves=False):
+def can_view_unit_orders(unit, player_country, viewing_ai_moves=False, *, nation_data=None):
     """Use the same order visibility for map arrows and mission badges."""
     return (unit.get("owner") == player_country or player_country == "Spectator"
-            or viewing_ai_moves)
+            or viewing_ai_moves or (nation_data is not None
+                                    and queries.unit_command_country(unit, nation_data) == player_country))
 
 
 def unit_matches_view_filter(unit, view_filter, *, context=None):

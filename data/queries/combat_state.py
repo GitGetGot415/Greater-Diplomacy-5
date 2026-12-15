@@ -15,6 +15,23 @@ def get_unit_combat_owner(unit):
     return unit.get("volunteer_host") or unit.get("owner", "")
 
 
+def controls_integrated_puppet(master, subject, nation_data):
+    if not isinstance(master, str) or not master or not isinstance(subject, str) or master == subject:
+        return False
+    country = nation_data.get(subject, {})
+    return (country.get("master") == master
+            and country.get("puppet_type") == c.PUPPET_TYPE_INTEGRATED
+            and subject in nation_data.get(master, {}).get("puppets", ()))
+
+
+def unit_command_country(unit, nation_data):
+    owner = unit.get("owner")
+    commander = unit.get("puppet_commander")
+    if commander and controls_integrated_puppet(commander, owner, nation_data):
+        return commander
+    return owner
+
+
 def is_province_in_active_combat(province, nation_data):
     """Returns True if ANY units from mutually hostile nations occupy this province."""
     units = province.get("units", [])
@@ -69,7 +86,7 @@ def filter_visible_units(units, viewer_nation, province, nation_data):
 
 def is_unit_visible_on_map(unit, viewer, province, nation_data, visible_provinces):
     """Apply province fog and unit visibility to a viewer's map records."""
-    return (unit.get("owner") == viewer
+    return (unit.get("owner") == viewer or unit_command_country(unit, nation_data) == viewer
             or (visible_provinces is None or province["id"] in visible_provinces)
             and queries.is_unit_visible_to(unit, viewer, province, nation_data))
 

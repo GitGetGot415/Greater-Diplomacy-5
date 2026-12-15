@@ -194,7 +194,7 @@ class Battle_Screen(ModalScreen):
 
     def is_mine(self, side):
         return side is not None and any(
-            unit.get("owner") == self.player
+            unit.get("owner") == self.player or unit_actions.unit_permission(self.map_screen, self.player, unit)
             for unit in side.front + side.reserve)
 
     def near_far(self, lane):
@@ -237,11 +237,9 @@ class Battle_Screen(ModalScreen):
         otherwise the one screen you open in the middle of a battle is the one
         that hands you the whole army back.
         """
-        mine = [u for u in self.province.get("units", [])
-                if u.get("owner") == self.player and not queries.unit_is_air_drop_recovering(u)]
-        if self.map_screen.session.tactical_mode:
-            return [u for u in mine if u is self.map_screen.session.player_unit]
-        return mine
+        return [u for u in self.province.get("units", [])
+                if unit_actions.unit_permission(self.map_screen, self.player, u)
+                and not queries.unit_is_air_drop_recovering(u)]
 
     def can_command(self, unit):
         """Whether this particular unit takes orders from the player."""

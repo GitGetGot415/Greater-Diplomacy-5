@@ -693,7 +693,8 @@ def _assign_air_transport(context, country, plane, base, repositions, units_info
     cargo = plane.get("air_cargo", [])
     selected = cargo
     if not cargo:
-        ground = [unit for unit in base.get("units", ()) if queries.air_cargo_is_eligible(plane, unit, context=context)]
+        ground = [unit for unit in base.get("units", ()) if unit_actions.unit_permission(context, country, unit, authority="ai")
+                  and queries.air_cargo_is_eligible(plane, unit, context=context)]
         limit = queries.air_transport_capacity(plane, context=context)
         if base["id"] in guards:
             limit = min(limit, max(0, len(ground) - 1))
@@ -997,7 +998,8 @@ def _reset_orders_and_collect_units(context, ai_nations):
         nation_units[ai_name] = []
 
         for unit, prov in units:
-            if not _can_replan_unit(context, unit):
+            if (not _can_replan_unit(context, unit)
+                    or not unit_actions.unit_permission(context, ai_name, unit, authority="ai")):
                 continue
 
             # Clear old path so the AI can rethink its strategy every turn
@@ -2936,7 +2938,7 @@ def _rotate_damaged_units(context, ai_name, active_battles):
         if not province:
             continue
 
-        mine = [u for u in province.get("units", ()) if u.get("owner") == ai_name
+        mine = [u for u in province.get("units", ()) if unit_actions.unit_permission(context, ai_name, u, authority="ai")
                 and not queries.is_tactical_player_unit(context, u)
                 and not queries.unit_is_air_drop_recovering(u)]
         if len(mine) < 2:

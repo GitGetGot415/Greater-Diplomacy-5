@@ -21,6 +21,39 @@ from data.session_state import LOCAL_PLAY, MAP_EDITOR, REALTIME, TOURNAMENT
 
 
 class MapSaveFormatTests(unittest.TestCase):
+    def test_puppet_command_survives_save_and_uses_the_selected_history_turn(self):
+        context = sample_map_screen()
+        world = context.world
+        nation_data = world.nation_data
+        nation_data["Avaria"].update(is_playable=True, puppets=["Borland"])
+        nation_data["Borland"] = {"name": "Borland", "is_playable": True, "master": "Avaria", "puppet_type": c.PUPPET_TYPE_INTEGRATED}
+        home = next(iter(world.map_data.values()))
+        home.update(units=[], unit_queue=[])
+        info = {"unit_id": "fixture-division", "type": "Fixture Infantry I", "owner": "Borland",
+                "health": 9, "max_health": 10, "speed": 1, "attack": 2, "defense": 3, "custom_name": "Fixture Division"}
+        subject = dict(home, id=8, json_key="(8, 0, 0)", map_color=[8, 0, 0], owner="Borland", cores=["Borland"], units=[info])
+        world.map_data[(8, 0, 0)] = subject
+        world.time_manager.get_date_string = lambda: "Fixture date"
+        before = world.time_manager.total_turns
+        snapshot_history(context)
+        world.time_manager.total_turns += 1
+        info["puppet_commander"] = "Avaria"
+        snapshot_history(context)
+
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(queries, "get_settings", return_value={}):
+            with open(os.path.join(directory, "meta.json"), "w", encoding="utf-8") as handle:
+                json.dump(queries.build_save_dict(context, include_provinces=False), handle)
+            with open(os.path.join(directory, "map_data.json"), "w", encoding="utf-8") as handle:
+                json.dump(queries.build_map_data_save(context), handle)
+            shutil.copyfile(os.path.join(c.BACKGROUNDS_DIR, "Province.png"), os.path.join(directory, "id_map.png"))
+            history_io.write(directory, world.history)
+            for turn, commander in ((None, "Avaria"), (before + 1, "Avaria"), (before, "Borland")):
+                with self.subTest(turn=turn):
+                    loaded = load_map.load_backend_state(directory, history_turn=turn, skip_initial_income=True)
+                    unit = loaded.world.id_to_province[8]["units"][0]
+                    self.assertEqual(unit["owner"], "Borland")
+                    self.assertEqual(queries.unit_command_country(unit, loaded.world.nation_data), commander)
+
     def test_faction_rejoin_block_survives_disk_save_and_selected_history(self):
         context = sample_map_screen()
         world = context.world

@@ -1,12 +1,13 @@
+import copy
 import pygame
 import data.constants as c
 from data import queries
 from ui.dialogs import pickers
 from ui.widgets import flag_icons
 from ui.navigation.screen import MapOverlayScreen, Screen
-from ui.widgets.ui_elements import Button, Slider, make_back_button, make_toggle_button, on_off_color
+from ui.widgets.ui_elements import Button, Slider, make_back_button, make_choice_button, make_toggle_button, on_off_color
 from ui.rendering.font_manager import fonts
-from ui.rendering import refresh_map
+from ui.rendering import map_renderer, overlay_renderer, refresh_map
 from ui.bars import ui_bars
 from ui.background_styles import PUPPET_PANEL_STYLES
 from ui.navigation.screen_runner import _run_pygame_sub_screen
@@ -14,7 +15,7 @@ from ui.widgets.text_utils import fit_text, wrap_text
 
 from data.io import country_io
 from map_logic.diplomacy.player_diplomacy_actions import can_edit_diplomacy
-from map_logic.diplomacy import puppet_actions
+from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, puppet_actions
 
 
 class Puppets_Screen(Screen):
@@ -94,10 +95,12 @@ class Puppets_Screen(Screen):
         return self.map_screen.world.nation_data.get(self.player, {}).get("puppets", [])
 
     def owns_subject(self, subject, integrated=False):
-        data = self.map_screen.world.nation_data.get(subject, {})
-        return (self.player == self.map_screen.session.player_country
-                and subject in self.subjects() and data.get("master") == self.player
-                and (not integrated or data.get("puppet_type") == c.PUPPET_TYPE_INTEGRATED))
+        if self.player != self.map_screen.session.player_country:
+            return False
+        nations = self.map_screen.world.nation_data
+        if integrated:
+            return queries.controls_integrated_puppet(self.player, subject, nations)
+        return subject in self.subjects() and nations.get(subject, {}).get("master") == self.player
 
     def can_edit_realtime(self):
         return (not (self.map_screen.session.is_editor or self.map_screen.session.tactical_mode)
@@ -213,8 +216,14 @@ class Puppets_Screen(Screen):
             status = "Pending: " + pending.replace("_", " ").title()
             if turns:
                 status += f" ({turns} turns)"
-            self.detail_surface.blit(font.render(fit_text(status, font, detail.width), True, c.UI_TEXT_MUTED),
+            self.detail_surface.blit(font.render(fit_text(status, font, detail.width - self.CREATE_BUTTON_WIDTH - self.CONTROL_GAP), True, c.UI_TEXT_MUTED),
                                      (0, self.NAME_HEIGHT + self.STATUS_HEIGHT))
+
+        divisions = Button(detail.right - self.CREATE_BUTTON_WIDTH, detail.top + self.NAME_HEIGHT,
+                           (self.CREATE_BUTTON_WIDTH, self.CONTROL_HEIGHT), "blue", "Divisions",
+                           lambda: self.open_divisions(subject))
+        divisions.apply_state(enabled=editable and self.owns_subject(subject, integrated=True))
+        self.elements.append(divisions)
 
         if integrated:
             siphon = queries.get_siphon_rates(data)
@@ -303,6 +312,11 @@ class Puppets_Screen(Screen):
         if not self.can_edit_subject(puppet):
             return
         self.queue_diplomacy_action(puppet, "RELEASE_PUPPET")
+
+    def open_divisions(self, puppet):
+        if self.can_edit_subject(puppet, integrated=True):
+            screen = Puppet_Divisions_Screen(self.map_screen, puppet)
+            _run_pygame_sub_screen(self.map_screen, screen, on_done=self.refresh_ui)
 
     def open_create_puppet(self):
         if (not self.can_edit_realtime()
@@ -608,6 +622,200 @@ class Create_Puppet_Screen(MapOverlayScreen):
                                          (self.panel_rect.left + 20, divider_y), (self.panel_rect.right - 20, divider_y))
         self.draw_list_scrollbar(surface, self.panel_rect.right - 15, self.scroll.content_rect.y,
                                  self.scroll.content_rect.height, width=10)
+
+
+class Puppet_Divisions_Screen(MapOverlayScreen):
+    """Choose divisions on the same map and camera used by the live game."""
+
+    overlay_alpha = 0
+    BAR_HEIGHT = 48
+    CARD_WIDTH = 272
+    CARD_HEIGHT = 38
+    CARD_ROWS = 6
+    SCROLLBAR_WIDTH = 12
+    TAKE = puppet_actions.TAKE_DIVISION_COMMAND
+    RETURN = puppet_actions.RETURN_DIVISION_COMMAND
+
+    def __init__(self, map_screen, subject):
+        super().__init__(map_screen)
+        self.subject = subject
+        self.original_camera = map_screen.camera
+        self.preview_camera = copy.deepcopy(map_screen.camera)
+        world = map_screen.world
+        self.color = map_screen.nation_colors.get(subject, c.UI_TEXT_LIGHT)
+        self.preview = refresh_map.build_ownership_preview_map(map_screen, {subject: self.color}, {})
+        self.title = queries.get_country_display_name(subject, world.nation_data)
+        pending = self.pending()
+        self.action = pending.get("action") if pending.get("action") in puppet_actions.DIVISION_COMMAND_ACTIONS else self.TAKE
+        self.selected = set()
+        self.hitboxes = []
+        self.stack = ()
+        self.stacks = []
+        for province in world.map_data.values():
+            units = [unit for unit in province.get("units", ()) if unit.get("owner") == subject
+                     and queries.is_unit_visible_on_map(unit, self.player, province, world.nation_data, map_screen.visible_provinces)]
+            if units:
+                best = queries.get_best_unit_by_defense_then_attack_then_speed(units)
+                if best:
+                    self.stacks.append((province["center"], units, overlay_renderer.unit_symbol_name(best)))
+        map_screen.camera = self.preview_camera
+        if not map_screen.focus_camera_on_country(subject) and self.stacks:
+            map_screen.focus_camera_on_position(self.stacks[0][0])
+        self.refresh_ui()
+
+    def pending(self):
+        return diplomacy_messages.get_pending(self.map_screen.world.nation_data, self.player, self.subject)
+
+    def close_stack(self):
+        self.stack = ()
+        self.panel_rect = None
+        self.scroll.content_rect = None
+        self.scroll.value = 0
+        self.scroll.track = self.scroll.handle = None
+
+    def choose_action(self, action):
+        self.action = action
+        self.selected.clear()
+        self.close_stack()
+        self.refresh_ui()
+
+    def can_select(self, unit):
+        return puppet_actions.division_command_eligible(
+            unit, self.player, self.subject, self.map_screen.world.nation_data, self.action)
+
+    def toggle_division(self, unit):
+        if not self.can_select(unit):
+            return
+        self.selected.symmetric_difference_update((unit["unit_id"],))
+        self.refresh_ui()
+
+    def open_stack(self, position, units):
+        self.close_stack()
+        if len(units) == 1:
+            self.toggle_division(units[0])
+            self.refresh_ui()
+            return
+        self.stack = units
+        height = self.CARD_HEIGHT * min(len(units), self.CARD_ROWS)
+        self.panel_rect = pygame.Rect(position, (self.CARD_WIDTH, height))
+        self.panel_rect.clamp_ip(pygame.Rect(0, self.BAR_HEIGHT, c.SCREEN_WIDTH, c.SCREEN_HEIGHT - 2 * self.BAR_HEIGHT))
+        self.scroll.content_rect = self.panel_rect
+        self.scroll.limit = height - len(units) * self.CARD_HEIGHT
+        self.refresh_ui()
+
+    def refresh_ui(self):
+        self.elements = [make_back_button(self.exit_screen, pos=(12, 8))]
+        for index, (action, label) in enumerate(((self.TAKE, "Available"), (self.RETURN, "Under Your Command"))):
+            self.elements.append(make_choice_button(c.SCREEN_WIDTH - 428 + index * 208, 8, (200, 32), label,
+                                                    self.action == action, lambda value=action: self.choose_action(value), font_preset="small"))
+        pending = self.pending()
+        undo = pending.get("action") == self.action and pending.get("turns", 0) == 0
+        label = "Take Command" if self.action == self.TAKE else "Return Command"
+        commit = Button(c.SCREEN_WIDTH - 256, c.SCREEN_HEIGHT - 40, (244, 32), "blue",
+                        f"Undo {label}" if undo else f"{label} ({len(self.selected)})", self.commit, font_preset="small")
+        commit.apply_state(enabled=undo or bool(self.selected))
+        self.elements.append(commit)
+        if self.stack:
+            guard = self.content_hover_guard()
+            for index, unit in enumerate(self.stack):
+                y = self.panel_rect.top + self.scroll.value + index * self.CARD_HEIGHT
+                if y >= self.panel_rect.bottom or y + self.CARD_HEIGHT <= self.panel_rect.top:
+                    continue
+                name = unit.get("custom_name") or queries.get_unit_display_name(unit["type"], context=self.map_screen)
+                card = make_choice_button(self.panel_rect.left, y, (self.CARD_WIDTH - self.SCROLLBAR_WIDTH, self.CARD_HEIGHT),
+                                          name, unit.get("unit_id") in self.selected, lambda value=unit: self.toggle_division(value),
+                                          enabled=self.can_select(unit), font_preset="small")
+                card.fit_text = True
+                card.is_scrollable = True
+                card.click_guard = guard
+                self.elements.append(card)
+
+    def commit(self):
+        world = self.map_screen.world
+        if (self.player != self.map_screen.session.player_country or not self.map_screen.can_select_map_units()
+                or self.map_screen.session.tactical_mode
+                or not queries.controls_integrated_puppet(self.player, self.subject, world.nation_data)):
+            self.map_screen.show_feedback("Division command is unavailable.")
+            return
+        taking = self.action == self.TAKE
+        message = "We are taking command of the selected divisions." if taking else "We are returning command of the selected divisions."
+        previous = self.pending()
+        result = diplomacy_processor.toggle_diplomacy_action(
+            self.map_screen, self.player, self.subject, self.action, message,
+            parameters={"unit_ids": sorted(self.selected)})
+        self.map_screen.show_feedback(result)
+        if self.pending() != previous:
+            self.map_screen.invalidate_map_presentation_cache()
+            self.selected.clear()
+            self.close_stack()
+        self.refresh_ui()
+
+    def finish_exit(self):
+        self.map_screen.camera = self.original_camera
+        super().finish_exit()
+
+    def exit_screen(self):
+        if self.stack:
+            self.close_stack()
+            self.refresh_ui()
+        else:
+            super().exit_screen()
+
+    def is_over_ui(self, pos=None):
+        pos = pygame.mouse.get_pos() if pos is None else pos
+        return (pos[1] < self.BAR_HEIGHT or pos[1] >= c.SCREEN_HEIGHT - self.BAR_HEIGHT
+                or bool(self.panel_rect and self.panel_rect.collidepoint(pos)))
+
+    def touch_map_at(self, position):
+        return None if self.is_over_ui(position) else self.map_screen
+
+    def additional_events(self, event):
+        pos = getattr(event, "pos", pygame.mouse.get_pos())
+        if self.panel_rect and (self.panel_rect.collidepoint(pos) or self.scroll.bar_drag or self.is_content_dragging()):
+            if self.handle_list_scroll(event, content=True):
+                return
+        on_ui = self.is_over_ui(pos)
+        if not on_ui or event.type == pygame.MOUSEBUTTONUP:
+            self.map_screen.camera.handle_input(event, self.map_screen, on_ui, allow_right_drag=True)
+        if not on_ui and event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            for rect, units in reversed(self.hitboxes):
+                if rect.collidepoint(pos):
+                    self.open_stack(pos, units)
+                    break
+            else:
+                self.close_stack()
+                self.refresh_ui()
+
+    def draw_overlay_map(self, surface):
+        map_renderer.draw_base_map(self.map_screen, surface, self.preview)
+
+    def draw_content(self, surface):
+        map_screen = self.map_screen
+        world = map_screen.world
+        self.hitboxes.clear()
+        pending = self.pending()
+        pending_ids = set(pending.get("parameters", {}).get("unit_ids", ())) if pending.get("action") in puppet_actions.DIVISION_COMMAND_ACTIONS else set()
+        offsets = (0, -world.map_w, world.map_w) if world.loop_map else (0,)
+        width, height, _scale = overlay_renderer.unit_box_size(map_screen)
+        for center, units, symbol in self.stacks:
+            keys = {unit.get("unit_id") for unit in units}
+            border = c.COLOR_GOLD_HIGHLIGHT if keys & self.selected else c.UI_ACCENT_BLUE if keys & pending_ids else self.color
+            icon = overlay_renderer.unit_box(symbol, border, len(units), False, (width, height), owner=self.subject)
+            for offset in offsets:
+                rect = icon.get_rect(center=queries.world_to_screen(center, map_screen, offset))
+                if rect.colliderect(surface.get_rect()):
+                    surface.blit(icon, rect)
+                    self.hitboxes.append((rect, units))
+        for y in (0, c.SCREEN_HEIGHT - self.BAR_HEIGHT):
+            ui_bars.draw_translucent_panel(surface, pygame.Rect(0, y, c.SCREEN_WIDTH, self.BAR_HEIGHT), (28, 32, 42, 235))
+        font = fonts.get("normal")
+        surface.blit(font.render(fit_text(self.title, font, c.SCREEN_WIDTH - 560), True, c.UI_TEXT_LIGHT), (124, 12))
+        if pending_ids:
+            surface.blit(font.render(f"Pending divisions: {len(pending_ids)}", True, c.UI_TEXT_LIGHT), (16, c.SCREEN_HEIGHT - 35))
+        if self.panel_rect:
+            ui_bars.draw_translucent_panel(surface, self.panel_rect, (28, 32, 42, 235))
+            self.draw_list_scrollbar(surface, self.panel_rect.right - self.SCROLLBAR_WIDTH,
+                                     self.panel_rect.top, self.panel_rect.height, self.SCROLLBAR_WIDTH)
 
 
 # Preserve the older screen name for callers and mods.

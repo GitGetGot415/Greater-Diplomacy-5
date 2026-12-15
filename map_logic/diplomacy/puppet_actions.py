@@ -23,8 +23,57 @@ from map_logic.territory.ownership import retire_landless_nation
 from map_logic.diplomacy import volunteers, faction_leadership, faction_records
 
 
+TAKE_DIVISION_COMMAND = "TAKE_DIVISION_COMMAND"
+RETURN_DIVISION_COMMAND = "RETURN_DIVISION_COMMAND"
+DIVISION_COMMAND_ACTIONS = (TAKE_DIVISION_COMMAND, RETURN_DIVISION_COMMAND)
+
+
+def division_command_eligible(unit, master, subject, nation_data, action):
+    if unit.get("owner") != subject or not unit.get("unit_id") or unit.get("health", 0) <= 0:
+        return False
+    commander = queries.unit_command_country(unit, nation_data)
+    if action == RETURN_DIVISION_COMMAND:
+        return commander == master
+    return commander == subject and not unit.get("volunteer_host")
+
+
+def division_command_targets(context, master, subject, action, terms, *, require_visible=True):
+    """Resolve the complete declaration by stable division ID before changing command."""
+    world = world_for(context)
+    if not queries.controls_integrated_puppet(master, subject, world.nation_data):
+        raise ValueError("You can only command divisions of your Integrated puppets.")
+    if not isinstance(terms, dict) or terms.keys() != {"unit_ids"}:
+        raise ValueError("Invalid division command declaration.")
+    unit_ids = terms["unit_ids"]
+    if not isinstance(unit_ids, list) or not unit_ids or any(not isinstance(key, str) or not key for key in unit_ids):
+        raise ValueError("Select at least one division.")
+    wanted = set(unit_ids)
+    if len(wanted) != len(unit_ids):
+        raise ValueError("A division can only be selected once.")
+    visible = queries.viewer_visible_provinces(world, master) if require_visible else None
+    result = {}
+    for province in world.map_data.values():
+        for unit in province.get("units", ()):
+            key = unit.get("unit_id")
+            if key in wanted and division_command_eligible(unit, master, subject, world.nation_data, action):
+                if not require_visible or queries.is_unit_visible_on_map(unit, master, province, world.nation_data, visible):
+                    result[key] = unit
+    if result.keys() != wanted:
+        raise ValueError("One or more divisions are no longer available.")
+    return list(result.values())
+
+
+def reconcile_division_command(map_data, nation_data):
+    """Remove command assignments after a division or its puppet changes hands."""
+    for province in map_data.values():
+        for unit in queries.units_with_air_cargo(province.get("units", ())):
+            commander = unit.get("puppet_commander")
+            if "puppet_commander" in unit and (not commander or queries.unit_command_country(unit, nation_data) != commander):
+                unit.pop("puppet_commander")
+
+
 # --- RECURSIVE PUPPET HELPERS ---
-def break_puppet_link(nation_data, master, puppet):
+def break_puppet_link(nation_data, master, puppet, *, map_data=None):
     if puppet in nation_data.get(master, {}).get("puppets", []):
         nation_data[master]["puppets"].remove(puppet)
     if puppet in nation_data:
@@ -32,6 +81,8 @@ def break_puppet_link(nation_data, master, puppet):
         nation_data[puppet]["puppet_type"] = ""
         if "is_created_integrated_puppet" in nation_data[puppet]:
             del nation_data[puppet]["is_created_integrated_puppet"]
+    if map_data is not None:
+        reconcile_division_command(map_data, nation_data)
 
 def apply_to_puppets_recursively(master, nation_data, action_func):
     """Apply a diplomatic state down a puppet tree, visiting each country once.
@@ -139,6 +190,7 @@ def assign_puppet(map_data, nation_data, master, puppet, puppet_type=c.PUPPET_TY
 
     if puppet not in m_data.get("puppets", []):
         m_data.setdefault("puppets", []).append(puppet)
+    reconcile_division_command(map_data, nation_data)
 
     # Transfer leadership if puppet was a leader
     if queries.is_faction_leader(puppet, nation_data):
@@ -359,7 +411,7 @@ def finalize_spectator_country_removal(context, country, annexer=None):
     return True
 
 def finalize_release(map_data, nation_data, master, puppet, context):
-    break_puppet_link(nation_data, master, puppet)
+    break_puppet_link(nation_data, master, puppet, map_data=map_data)
 
     log_global_event(nation_data, f"{master} has released {puppet} as an independent nation.")
 

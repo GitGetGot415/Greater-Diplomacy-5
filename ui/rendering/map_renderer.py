@@ -102,32 +102,8 @@ def draw_map_background(map_screen, surface, ocean_color):
         surface.set_clip(old_clip)
 
 
-def draw_map_screen(map_screen, surface):
-    # --- HOTSEAT MULTIPLAYER OVERRIDE ---
-    if map_screen.show_player_ready_screen:
-        surface.fill((10, 10, 15)) # Deep black/blue
-        
-        font = fonts.get("title")
-        display_name = map_screen.world.nation_data.get(map_screen.session.player_country, {}).get("name", map_screen.session.player_country)
-        txt = font.render(f"Player {map_screen.session.current_player_index + 1} ({display_name}) Ready?", True, (255, 255, 255))
-        surface.blit(txt, txt.get_rect(center=(surface.get_width()//2, surface.get_height()//2 - 50)))
-
-        btn_font = fonts.get("heading2")
-        btn_txt = btn_font.render("Click here to start turn", True, (150, 255, 150))
-        map_screen.ready_btn_rect = btn_txt.get_rect(center=(surface.get_width()//2, surface.get_height()//2 + 50))
-        surface.blit(btn_txt, map_screen.ready_btn_rect)
-        
-        return # Skip drawing the map and UI completely!
-
-    # --- MULTI-TURN RENDER SKIP OPTIMIZATION ---
-    if map_screen.session.progress["multi_turns"].total > 0 and map_screen.session.progress["multi_turns"].completed < map_screen.session.progress["multi_turns"].total:
-        surface.fill((10, 10, 15))
-        turn_progress.draw_turn_loading_screen(map_screen, surface)
-        return
-        
-    # --- LAYER 1: THE BASE MAP ---
-    current_base = map_screen.active_map
-
+def draw_base_map(map_screen, surface, current_base):
+    """Draw a map layer and its fog through the shared camera viewport."""
     vw = surface.get_width() / map_screen.camera.zoom
     vh = (surface.get_height() - map_screen.total_ui_h) / (map_screen.camera.zoom * map_screen.camera.tilt_factor)
     
@@ -216,6 +192,32 @@ def draw_map_screen(map_screen, surface):
                 surface.blit(_scaled_map_region(map_screen, map_screen.fog_map,
                                                  clipped, (scaled_w, scaled_h)), render_position)
 
+
+def draw_map_screen(map_screen, surface):
+    # --- HOTSEAT MULTIPLAYER OVERRIDE ---
+    if map_screen.show_player_ready_screen:
+        surface.fill((10, 10, 15)) # Deep black/blue
+
+        font = fonts.get("title")
+        display_name = map_screen.world.nation_data.get(map_screen.session.player_country, {}).get("name", map_screen.session.player_country)
+        txt = font.render(f"Player {map_screen.session.current_player_index + 1} ({display_name}) Ready?", True, (255, 255, 255))
+        surface.blit(txt, txt.get_rect(center=(surface.get_width()//2, surface.get_height()//2 - 50)))
+
+        btn_font = fonts.get("heading2")
+        btn_txt = btn_font.render("Click here to start turn", True, (150, 255, 150))
+        map_screen.ready_btn_rect = btn_txt.get_rect(center=(surface.get_width()//2, surface.get_height()//2 + 50))
+        surface.blit(btn_txt, map_screen.ready_btn_rect)
+
+        return # Skip drawing the map and UI completely!
+
+    # --- MULTI-TURN RENDER SKIP OPTIMIZATION ---
+    if map_screen.session.progress["multi_turns"].total > 0 and map_screen.session.progress["multi_turns"].completed < map_screen.session.progress["multi_turns"].total:
+        surface.fill((10, 10, 15))
+        turn_progress.draw_turn_loading_screen(map_screen, surface)
+        return
+
+    draw_base_map(map_screen, surface, map_screen.active_map)
+
     # --- CPU BOTTLENECK OPTIMIZATION ---
     # Pygame's transform functions (scale, rotate, tilt) are extremely heavy.
     # If we render thousands of units, arrows, and buildings at 60 FPS while the AI is thinking,
@@ -270,7 +272,8 @@ def draw_map_screen(map_screen, surface):
                 # Hide the arrows if it's not the current player's unit, the player isn't spectating,
                 # and the game isn't actively resolving AI/global turns.
                 if not queries.can_view_unit_orders(unit, map_screen.session.player_country,
-                                                    map_screen.session.viewing_ai_moves):
+                                                    map_screen.session.viewing_ai_moves,
+                                                    nation_data=map_screen.world.nation_data):
                     continue
 
                 # --- NEW: Tell the renderer to bypass Fog of War if the player owns this specific unit ---

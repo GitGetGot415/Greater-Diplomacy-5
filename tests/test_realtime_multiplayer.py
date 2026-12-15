@@ -1323,6 +1323,25 @@ class RealtimeStrategicCommandCoverageTests(unittest.TestCase):
         self.assertEqual({command["queue"] for command in queues}, {"building_queue", "unit_queue"})
         self.assertTrue(all(command["items"] == [] for command in queues))
 
+    def test_server_collects_orders_for_a_commanded_puppet_division(self):
+        map_ref = self.make_map()
+        world = map_ref.world
+        world.nation_data["P"]["master"] = "A"
+        unit = {"owner": "P", "unit_id": "delegated", "type": "Fixture", "puppet_commander": "A", "health": 10}
+        world.id_to_province[1]["units"].append(unit)
+        command = next(choice for choice in collect_map_commands(map_ref, "A") if choice.get("unit_id") == "delegated")
+        command["order"] = {"type": "MOVE", "path": []}
+        driver = MapRealtimeDriver(map_ref)
+        with self.assertRaises(ValueError):
+            driver.validate_draft("P", [command])
+        self.assertNotIn("order", unit)
+        driver.apply_drafts({"A": [command]})
+        self.assertEqual(unit["order"], command["order"])
+        self.assertEqual(unit["owner"], "P")
+        world.nation_data["P"]["puppet_type"] = c.PUPPET_TYPE_AUTONOMOUS
+        with self.assertRaises(ValueError):
+            driver.validate_draft("A", [command])
+
     def test_visible_enemy_hold_preferences_survive_projection_without_private_orders(self):
         from data import queries
         map_ref = self.make_map()

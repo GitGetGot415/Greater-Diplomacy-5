@@ -107,7 +107,7 @@ def _disband_peacetime_militia(ai_name, my_provs, at_war, protected=None, *, con
                 for q in prov.get("unit_queue", []) if q.get("unit_type")}
     for prov in my_provs:
         for u in prov.get("units", []):
-            if (u.get("owner") == ai_name
+            if (unit_actions.unit_permission(context, ai_name, u, authority="ai")
                     and u is not protected
                     and not queries.unit_is_air_drop_recovering(u)
                     and queries.get_base_unit_name(u.get("type", ""), context=context) == "Militia"
@@ -336,7 +336,7 @@ def _disband_worst_unit_if_deficit(context, data, my_provs, ai_name, deficits,
         if _is_frontline(context, ai_name, prov):
             continue
         for u in prov.get("units", []):
-            if u.get("owner") != ai_name or u.get("order", {}).get("type") == "DISBAND":
+            if not unit_actions.unit_permission(context, ai_name, u, authority="ai") or u.get("order", {}).get("type") == "DISBAND":
                 continue
             if u.get("air_cargo"):
                 continue

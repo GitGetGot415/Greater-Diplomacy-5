@@ -20,7 +20,7 @@ from data.multiplayer.tournament import files as tournament_files
 from map_logic import politics
 from map_logic.actions import production_actions
 from map_logic.ai import ai_personality
-from map_logic.diplomacy import diplomacy_messages, faction_actions, faction_records
+from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, faction_actions, faction_records, puppet_actions
 from data.session_state import REALTIME, TOURNAMENT
 
 
@@ -993,6 +993,32 @@ class TournamentMoveTests(unittest.TestCase):
         self.assertEqual(puppet["siphons"], {"Subject": rates})
         self.assertEqual(summary["loaded"], 1, summary["rejections"])
         self.assertEqual(authority.world.nation_data["Subject"]["siphon_rates"], puppet["siphons"]["Subject"])
+
+    def test_puppet_division_declaration_is_imported_without_transferring_until_send(self):
+        client, authority = Host(), Host()
+        for host in (client, authority):
+            host.session.player_country = "Leader"
+            host.session.active_players = ["Leader"]
+            host.session.mode = TOURNAMENT
+            host.world.scenario_settings["fog_of_war"] = False
+            province = {"id": 1, "json_key": "subject", "owner": "Subject", "units": [
+                {"owner": "Subject", "unit_id": "chosen", "type": "Fixture", "health": 10}]}
+            host.world.map_data["subject"] = province
+            host.world.id_to_province[1] = province
+        self.assertFalse(diplomacy_processor.draft_diplomacy_action(
+            client, "Leader", "Subject", puppet_actions.TAKE_DIVISION_COMMAND,
+            parameters={"unit_ids": ["chosen"]}))
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "out.gd5move")
+            tournament_files.export_move_file(client, path, self.keys["Leader"])
+            summary = self.import_moves(authority, [path])
+        self.assertEqual(summary["loaded"], 1, summary["rejections"])
+        unit = authority.world.id_to_province[1]["units"][0]
+        self.assertEqual(queries.unit_command_country(unit, authority.world.nation_data), "Subject")
+        draft = diplomacy_messages.get_pending(authority.world.nation_data, "Leader", "Subject")
+        with mock.patch.object(diplomacy_processor, "_announce"):
+            self.assertTrue(diplomacy_processor._send_diplomatic_request(authority, "Leader", "Subject", draft, {}))
+        self.assertEqual(queries.unit_command_country(unit, authority.world.nation_data), "Leader")
 
     def test_empty_intent_move_preserves_host_units(self):
         host = Host()

@@ -432,8 +432,10 @@ def player_snapshot_projection(context, snapshot, country_id, *, player_supply=N
         province["units"] = [unit for unit in province.get("units", [])
             if queries.is_unit_visible_on_map(unit, country_id, original, world_state.nation_data, visible)]
         for unit in queries.units_with_air_cargo(province["units"]):
-            if unit.get("owner") != country_id:
+            commander = queries.unit_command_country(unit, world_state.nation_data)
+            if unit.get("owner") != country_id and commander != country_id:
                 strip_private_unit_orders(unit)
+                unit.pop("puppet_commander", None)
         if original.get("owner") != country_id:
             for field in ("building_queue", "unit_queue", "orders"):
                 province[field] = []

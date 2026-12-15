@@ -41,14 +41,26 @@ def place_units(context, province, country, unit_type, quantity=1, *, before_cha
 
 
 def unit_permission(context, country_id, unit, *, authority="player"):
-    if unit.get("owner") != country_id:
+    owner = unit.get("owner")
+    if authority == "setup":
+        return owner == country_id
+    commander = queries.unit_command_country(unit, world_for(context).nation_data) if unit.get("puppet_commander") else owner
+    if commander != country_id:
         return False
-    if authority in ("ai", "server", "setup"):
+    if authority in ("ai", "server"):
         return True
     session = session_for(context)
     if session.tactical_mode:
-        return unit is session.player_unit
+        return owner == country_id and unit is session.player_unit
     return session.player_country == country_id
+
+
+def is_operational_order(order):
+    """Orders delegated to a puppet's commander carry no owner expenses."""
+    if order is None or order == {}:
+        return True
+    kind = order.get("type") if isinstance(order, dict) else None
+    return isinstance(kind, str) and (kind in ("MOVE", "BOMBARD") or kind in queries.AIR_ORDER_TYPES)
 
 
 def validate_battle_choices(context, unit, stance, target):
@@ -113,9 +125,12 @@ def reset_battle_orders(context, country_id, province, units):
 
 def prepare_action(context, country_id, province, unit, order):
     """Derive an order and payment delta without modifying the unit or resources."""
-    if unit.get("owner") != country_id:
-        raise ValueError("Players may only order their own units.")
+    owner = unit.get("owner")
+    if not unit_permission(context, country_id, unit, authority="server"):
+        raise ValueError("You cannot command that unit.")
     existing = unit.get("order")
+    if owner != country_id and (not is_operational_order(order) or not is_operational_order(existing) or order_refund(unit)):
+        raise ValueError("Puppet command allows only movement and combat orders.")
     if isinstance(existing, dict) and isinstance(order, dict) and order:
         kind = order.get("type")
         if not isinstance(kind, str):
@@ -125,7 +140,7 @@ def prepare_action(context, country_id, province, unit, order):
                 and all(existing.get(key) == order.get(key) for key in identity_keys)):
             # Progress and paid escrow belong to the existing order.
             return UnitActionResult(copy.deepcopy(existing), {}, {}, False)
-    canonical = canonical_order(context, country_id, province, unit, order)
+    canonical = canonical_order(context, owner, province, unit, order)
     cost = canonical.pop("realtime_cost", {}) if isinstance(canonical, dict) else {}
     return UnitActionResult(canonical, cost, order_refund(unit), canonical != existing)
 

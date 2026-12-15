@@ -55,6 +55,13 @@ def _check_subject_control(context, sender, target, action_type, nation_data, se
     return True, ""
 
 
+def _check_division_command(context, sender, target, action_type, nation_data, sender_data, target_data):
+    from data import queries
+    if not queries.controls_integrated_puppet(sender, target, nation_data):
+        return False, "You can only command divisions of your Integrated puppets."
+    return True, ""
+
+
 def _check_faction_control(context, sender, target, action_type, nation_data, sender_data, target_data):
     from data import queries
     if not queries.is_faction_leader(sender, nation_data):
@@ -227,6 +234,8 @@ ACTION_DEFINITIONS = {
     "ANNEX_PUPPET": ActionDefinition("unilateral", "send", _check_subject_control, send_handler="_send_annex_puppet"),
     "RELEASE_PUPPET": ActionDefinition("unilateral", "send", _check_subject_control, send_handler="_send_release_puppet"),
     "TAKE_PUPPETS": ActionDefinition("unilateral", "send", _check_subject_control, send_handler="_send_take_puppets"),
+    "TAKE_DIVISION_COMMAND": ActionDefinition("unilateral", "send", _check_division_command, send_handler="_send_division_command"),
+    "RETURN_DIVISION_COMMAND": ActionDefinition("unilateral", "send", _check_division_command, send_handler="_send_division_command"),
     "CANCEL_MILITARY_ACCESS": ActionDefinition(
         "unilateral", "send", _check_existing,
         send_handler="_send_cancel_military_access",

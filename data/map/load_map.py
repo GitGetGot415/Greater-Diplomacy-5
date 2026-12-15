@@ -20,7 +20,7 @@ from data.state_access import BackendState
 from map_logic.random_map import procedural_map_generator
 from map_logic.system32 import unit_events, movement_processor, economy_processor
 from map_logic.diplomacy import (diplomacy_events, diplomacy_lifecycle, faction_records,
-                                 faction_leadership, treaty_effects, war_actions)
+                                 faction_leadership, puppet_actions, treaty_effects, war_actions)
 from map_logic.territory import ownership
 from map_logic import focus_trees, tactical_rules
 
@@ -712,6 +712,7 @@ def _load_map_asset_steps(context, load_path, scenario_settings=None, *, load_pr
     # provinces.  Repair both ends together after every map load, including
     # legacy maps which need persistent unit IDs generated for the first time.
     queries.normalize_armies(world_state.nation_data, world_state.map_data)
+    puppet_actions.reconcile_division_command(world_state.map_data, world_state.nation_data)
     _restore_tactical_player(context, save_meta)
 
     # --- FORCE TIME-APPROPRIATE RESEARCH ---

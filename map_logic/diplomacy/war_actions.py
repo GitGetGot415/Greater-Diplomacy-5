@@ -162,7 +162,7 @@ def _break_for_independence(map_data, nation_data, rebel, master, headline):
     province the rebel holds, which is what gives the war a wargoal.
     """
     from map_logic.diplomacy.puppet_actions import break_puppet_link
-    break_puppet_link(nation_data, master, rebel)
+    break_puppet_link(nation_data, master, rebel, map_data=map_data)
 
     master_claims = nation_data.setdefault(master, {}).setdefault("claims", [])
     for prov in map_data.values():

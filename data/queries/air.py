@@ -95,7 +95,8 @@ def set_air_cargo(context, country_id, plane, base, cargo_ids):
     world_state = world_for(context)
     if (world_state.id_to_province.get(base["id"]) is not base
             or not any(unit is plane for unit in base.get("units", []))
-            or plane.get("owner") != country_id or plane.get("health", 0) <= 0
+            or plane.get("owner") != country_id or queries.unit_command_country(plane, world_state.nation_data) != country_id
+            or plane.get("health", 0) <= 0
             or not air_unit_can_transport(plane, context=context)):
         raise ValueError("Transport requires your aircraft at its current base.")
     if (not isinstance(cargo_ids, list) or any(not isinstance(uid, str) or not uid for uid in cargo_ids)
@@ -113,7 +114,8 @@ def set_air_cargo(context, country_id, plane, base, cargo_ids):
     selected = []
     for uid in cargo_ids:
         cargo = available.get(uid)
-        if cargo is None or not air_cargo_is_eligible(plane, cargo, context=context):
+        if (cargo is None or queries.unit_command_country(cargo, world_state.nation_data) != country_id
+                or not air_cargo_is_eligible(plane, cargo, context=context)):
             raise ValueError("Cargo must be your ground unit on the aircraft's tile.")
         if is_tactical_player_unit(context, cargo):
             raise ValueError("The tactical player's division cannot be loaded by another unit.")
@@ -145,7 +147,8 @@ def air_transport_commands(context, country_id):
              "province_id": base["id"],
              "cargo_ids": [unit["unit_id"] for unit in plane.get("air_cargo", [])]}
             for base in world_state.map_data.values() for plane in base.get("units", [])
-            if plane.get("owner") == country_id and air_unit_can_transport(plane, context=context)]
+            if plane.get("owner") == country_id and queries.unit_command_country(plane, world_state.nation_data) == country_id
+            and air_unit_can_transport(plane, context=context)]
 
 
 def apply_air_transport_commands(context, country_id, commands):

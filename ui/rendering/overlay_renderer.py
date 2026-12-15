@@ -64,7 +64,7 @@ class _UnitRenderIndex:
     """
 
     def __init__(self, map_data, view_filter=queries.DEFAULT_UNIT_VIEW_FILTER,
-                 player_country=None, viewing_ai_moves=False):
+                 player_country=None, viewing_ai_moves=False, nation_data=None):
         occupied = []
         records = []
         centers = []
@@ -92,7 +92,7 @@ class _UnitRenderIndex:
             for unit in units:
                 stack_key = queries.unit_map_stack_key(unit)
                 if (stack_key[0] == "AIR" and player_country is not None
-                        and not queries.can_view_unit_orders(unit, player_country, viewing_ai_moves)):
+                        and not queries.can_view_unit_orders(unit, player_country, viewing_ai_moves, nation_data=nation_data)):
                     stack_key = ("AIR", "NONE")
                 self.stack_keys[id(unit)] = stack_key
             view_units = tuple(unit for unit in units
@@ -185,14 +185,14 @@ def _unit_render_index(map_screen):
     # doubles do not, so rebuild for them and reflect direct list mutations
     # rather than retaining stale unit references.
     if revision is None:
-        return _UnitRenderIndex(map_screen.world.map_data, view_filter, player_country, viewing_ai_moves)
+        return _UnitRenderIndex(map_screen.world.map_data, view_filter, player_country, viewing_ai_moves, map_screen.world.nation_data)
 
     cached = map_screen._unit_render_index_cache
     cache_key = (revision, view_filter, player_country, viewing_ai_moves)
     if cached is not None and cached[0] == cache_key:
         return cached[1]
 
-    index = _UnitRenderIndex(map_screen.world.map_data, view_filter, player_country, viewing_ai_moves)
+    index = _UnitRenderIndex(map_screen.world.map_data, view_filter, player_country, viewing_ai_moves, map_screen.world.nation_data)
     map_screen._unit_render_index_cache = (cache_key, index)
     return index
 
@@ -1833,7 +1833,7 @@ def compact_area_unit_groups(map_screen, combat_unit_ids, organized_unit_object_
             units = [unit for unit, _province in cluster_records]
             # A selected local area stays expanded, so the selection remains
             # obvious and can be manipulated without a marker covering it.
-            if owner == player_country and any(is_selected(unit) for unit in units):
+            if any(is_selected(unit) for unit in units):
                 continue
             best_unit = queries.get_best_unit_by_defense_then_attack_then_speed(units)
             if not best_unit:
@@ -2055,11 +2055,13 @@ def _publish_unit_stack_hitbox(map_screen, surface, rect, province, units, owner
         pygame.draw.rect(surface, (130, 220, 255), rect.inflate(4, 4),
                          max(2, int(2 * display_scale)), border_radius=3)
 
-    if owner != map_screen.session.player_country:
+    player = map_screen.session.player_country
+    commandable = [unit for unit in units if queries.unit_command_country(unit, map_screen.world.nation_data) == player]
+    if not commandable:
         return
     map_screen.unit_stack_hitboxes.append({"rect": pygame.Rect(rect),
                                             "province": province,
-                                            "units": list(units)})
+                                            "units": commandable})
     is_selected = map_screen.is_unit_selected
     if any(is_selected(unit) for unit in units):
         pygame.draw.rect(surface, c.COLOR_GOLD_HIGHLIGHT, rect.inflate(4, 4),

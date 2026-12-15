@@ -15,6 +15,7 @@ from math import sqrt
 import data.constants as c
 from data.io import keybind_io
 from ui.navigation.screen import resolve_keybind
+from ui.widgets import flag_icons
 from ui.widgets.ui_elements import Button, process_text_input, draw_text_box
 from data import queries
 from map_logic.actions import unit_actions
@@ -337,6 +338,9 @@ class UnitCommandControls:
         self.open_air_transport(plane, province)
         return True
 
+    def _has_unit_command(self, unit):
+        return unit_actions.unit_permission(self.map_screen, self.map_screen.session.player_country, unit)
+
     def _command_blocked_silent(self, unit):
         """True if tactical mode forbids acting on this unit.
 
@@ -351,12 +355,15 @@ class UnitCommandControls:
             return True
         if self.read_only:
             return True
-        if unit.get("owner") != map_ref.session.player_country:
+        if not self._has_unit_command(unit):
+            return True
+        if (unit.get("owner") != map_ref.session.player_country
+                and (not unit_actions.is_operational_order(unit.get("order")) or unit_actions.order_refund(unit))):
             return True
         can_command = getattr(map_ref, "can_select_map_units", None)
         if can_command and not can_command():
             return True
-        return map_ref.session.tactical_mode and unit is not map_ref.session.player_unit
+        return False
 
     def _command_blocked(self, unit):
         """Like _command_blocked_silent, but also surfaces feedback to the player."""
@@ -428,6 +435,7 @@ class UnitCommandControls:
         is_truck = unit_name.startswith("Truck")
         is_naval = queries.is_naval_unit(unit_name, context=self.map_screen)
         is_tactical = self.map_screen.session.tactical_mode
+        owned = unit.get("owner") == self.map_screen.session.player_country
         buttons = []
         combat_cache = {}
 
@@ -440,6 +448,8 @@ class UnitCommandControls:
             return button
 
         def add_maintenance(kind, slot, icon, active_color, start_color, label, start):
+            if not owned:
+                return add(slot, "grey", "Owner control only", lambda: None, icon, enabled=False)
             if order_type == kind:
                 return add(slot, active_color, f"Cancel {label}", lambda: self.cancel_unit_order(index, province),
                            icon, sound_kind=None)
@@ -472,7 +482,9 @@ class UnitCommandControls:
 
         add_maintenance("CONVERT", ACTION_COL_CONVERT, convert_icon, "red", "blue", "conversion", conversion_button)
 
-        if order_type == "DISBAND":
+        if not owned:
+            add(ACTION_COL_DISBAND, "grey", "Owner control only", lambda: None, "Disbanding", enabled=False)
+        elif order_type == "DISBAND":
             btn_disband = add(ACTION_COL_DISBAND, "red", "Cancel disband order",
                               lambda idx=index, p=province: self.cancel_unit_order(idx, p), "Disbanding", sound_kind=None)
         elif is_tactical and unit is self.map_screen.session.player_unit:
@@ -491,9 +503,11 @@ class UnitCommandControls:
         if self.renaming_unit_index == row_key:
             btn_rename = add(ACTION_COL_CONVERT, "green", "Save unit name (Enter)",
                              lambda idx=index, p=province: self.save_unit_name(idx, p), "Text")
-        else:
+        elif owned:
             btn_rename = add(ACTION_COL_RENAME, "blue", "Rename unit",
                              lambda idx=index, p=province, key=row_key: self.start_renaming(idx, p, key), "Text")
+        else:
+            btn_rename = add(ACTION_COL_RENAME, "grey", "Owner control only", lambda: None, "Text", enabled=False)
 
         def upgrade_button(prepared):
             target = prepared["target_type"]
@@ -602,7 +616,7 @@ class UnitCommandControls:
         province = province or self.target_province
         units = province.get("units", [])
         if 0 <= index < len(units):
-            if self._command_blocked(units[index]):
+            if units[index].get("owner") != self.map_screen.session.player_country or self._command_blocked(units[index]):
                 return
             self.rename_text = units[index].get("custom_name", "")
         self.renaming_unit_index = index if row_key is None else row_key
@@ -614,7 +628,7 @@ class UnitCommandControls:
         province = province or self.renaming_unit_province or self.target_province
         units = province.get("units", [])
         if 0 <= index < len(units):
-            if self._command_blocked(units[index]):
+            if units[index].get("owner") != self.map_screen.session.player_country or self._command_blocked(units[index]):
                 return
             if self.rename_text.strip():
                 units[index]["custom_name"] = self.rename_text.strip()
@@ -644,7 +658,7 @@ class UnitCommandControls:
         if self._command_blocked(unit):
             return
         try:
-            result = unit_actions.apply_action(self.map_screen, unit["owner"], province, unit, order)
+            result = unit_actions.apply_action(self.map_screen, self.map_screen.session.player_country, province, unit, order)
         except ValueError as error:
             self.map_screen.show_feedback(str(error))
             return
@@ -720,7 +734,7 @@ class UnitCommandControls:
             return
 
         # A gun that is firing stays put, so any queued movement is dropped
-        unit_actions.apply_action(self.map_screen, unit["owner"], province, unit, {"type": "BOMBARD", "target_id": dest["id"]})
+        unit_actions.apply_action(self.map_screen, self.map_screen.session.player_country, province, unit, {"type": "BOMBARD", "target_id": dest["id"]})
         self._mark_draft_changed()
         self.cancel_bombard_targeting(refresh=False)
         self.map_screen.show_feedback(f"Bombarding Province {dest['id']} (cannot move this turn)")
@@ -736,7 +750,7 @@ class UnitCommandControls:
             if unit.get("air_cargo"):
                 self.map_screen.show_feedback("Release cargo before disbanding its carrier.")
                 return
-            unit_actions.apply_action(self.map_screen, unit["owner"], province, unit, {"type": "DISBAND", "turns_left": 1})
+            unit_actions.apply_action(self.map_screen, self.map_screen.session.player_country, province, unit, {"type": "DISBAND", "turns_left": 1})
             self._mark_draft_changed()
             self.map_screen.show_feedback(f"Disbanding {queries.get_unit_display_name(unit.get('type'), self.unit_library)} (1 turn)")
             self.refresh_ui()
@@ -754,7 +768,7 @@ class UnitCommandControls:
             return
         if self._open_loaded_transport_menu(unit, province):
             return
-        enabled_missions = queries.available_air_missions(self.map_screen, unit, province)
+        enabled_missions = self._available_air_missions(unit, province)
         popup = _AirMissionSelectScreen(self, AIR_MISSION_CHOICES,
             lambda mission: self.set_air_mission(unit, province, mission, row_key),
             enabled_missions=enabled_missions)
@@ -770,6 +784,12 @@ class UnitCommandControls:
         if index is None or not queries.is_air_unit(unit, context=self.map_screen) or self._command_blocked_silent(unit):
             return None
         return index
+
+    def _available_air_missions(self, unit, province):
+        available = queries.available_air_missions(self.map_screen, unit, province)
+        if unit.get("owner") != self.map_screen.session.player_country:
+            return [mission for mission in available if mission != "TRANSPORT"]
+        return available
 
     def _air_mission_order(self, unit, province, mission):
         if mission == "NONE":
@@ -795,7 +815,7 @@ class UnitCommandControls:
             self.map_screen.show_feedback(str(exc))
             return
         had_order = bool(unit.get("order"))
-        result = unit_actions.apply_action(self.map_screen, unit["owner"], province, unit, order)
+        result = unit_actions.apply_action(self.map_screen, self.map_screen.session.player_country, province, unit, order)
         if mission == "NONE" and had_order:
             self._play_order_sound("cancel_orders", [result])
         self.cancel_bombard_targeting(refresh=False)
@@ -804,7 +824,7 @@ class UnitCommandControls:
 
     def open_air_transport(self, plane, province):
         if (self._air_mission_unit_index(plane, province) is None
-                or "TRANSPORT" not in queries.available_air_missions(self.map_screen, plane, province)):
+                or "TRANSPORT" not in self._available_air_missions(plane, province)):
             return
         queries.ensure_unit_ids(self.map_screen.world.map_data)
         capacity = queries.air_transport_capacity(plane, context=self.map_screen)
@@ -896,7 +916,7 @@ class UnitCommandControls:
                 return
             planned.append((unit, base, order))
         for unit, base, order in planned:
-            unit_actions.apply_action(self.map_screen, unit["owner"], base, unit, order)
+            unit_actions.apply_action(self.map_screen, self.map_screen.session.player_country, base, unit, order)
         self.cancel_bombard_targeting(refresh=False)
         self._finish_batch_command("Air mission", len(planned))
 
@@ -910,7 +930,7 @@ class UnitCommandControls:
                 self.cancel_bombard_targeting(refresh=False)
             if "order" in units[index]:
                 had_order = bool(units[index]["order"])
-                result = unit_actions.cancel_action(self.map_screen, units[index]["owner"], province, units[index])
+                result = unit_actions.cancel_action(self.map_screen, self.map_screen.session.player_country, province, units[index])
                 if had_order:
                     self._play_order_sound("cancel_orders", [result])
                 self._mark_draft_changed()
@@ -1237,7 +1257,8 @@ class UnitCommandControls:
             self.PANEL_WIDTH - SCROLLBAR_WIDTH - UNIT_ROW_X_OFFSET - 2,
             self.row_height)
         is_own = unit.get("owner") == self.map_screen.session.player_country
-        selectable = is_own and not self._command_blocked_silent(unit)
+        under_command = not is_own and self._has_unit_command(unit)
+        selectable = not self._command_blocked_silent(unit)
         selected = selectable and self.map_screen.is_unit_selected(unit)
 
         if selected:
@@ -1280,20 +1301,20 @@ class UnitCommandControls:
                           font=tiny_font, pad_x=5)
         else:
             name_color = (245, 245, 245) if selectable else c.UI_TEXT_MUTED
+            name_start = name_x
+            if under_command:
+                name_start = flag_icons.draw_flag_centered(surface, unit["owner"], self.map_screen.world.nation_data,
+                                                        name_x, row_y + UNIT_NAME_OFFSET_Y, small_font.get_height())
             name = fit_text(
                 unit.get("custom_name") or queries.get_unit_display_name(unit.get("type", "Unit"), self.unit_library),
-                small_font, text_width)
+                small_font, action_x - name_start - 7)
             name_surf = small_font.render(name, True, name_color)
             surface.blit(name_surf,
-                         (name_x, row_y + UNIT_NAME_OFFSET_Y))
+                         (name_start, row_y + UNIT_NAME_OFFSET_Y))
 
             hp, max_hp = self._unit_row_health(unit)
             hp_ratio = max(0.0, min(1.0, hp / max_hp))
-            if is_own:
-                # A foreign unit's order (where it's headed, what it's doing)
-                # is never shown -- that would leak private intel the player
-                # has no business seeing. Its owner is fair game, same as the
-                # map/sidebar already reveal.
+            if row_key in self._row_order_summaries:
                 summary, summary_color = self._row_order_summaries[row_key]
             else:
                 owner_id = unit.get("owner", "Unknown")
@@ -1302,6 +1323,8 @@ class UnitCommandControls:
             volunteer_note = (" | Volunteer: " + queries.get_country_display_name(
                                   unit["volunteer_host"], self.map_screen.world.nation_data)
                               if unit.get("volunteer_host") else "")
+            if under_command:
+                summary = f"Under Your Command | {summary}"
             location = f"P{province['id']} | "
             status = fit_text(f"{location}HP {int(hp_ratio * 100)}% | {summary}{volunteer_note}",
                               tiny_font, text_width)
@@ -1324,8 +1347,7 @@ class UnitCommandControls:
 
         order = unit.get("order")
         has_order = self._has_active_order(order)
-        if (show_actions and is_own and has_order
-                and not self._command_blocked_silent(unit)):
+        if show_actions and selectable and has_order:
             cancel_x = (self.PANEL_X + ACTION_START_OFFSET_X
                         + (6 * ACTION_BUTTON_STEP_X) + CANCEL_BOX_GAP_X)
             cancel_rect = pygame.Rect(cancel_x, row_y + CANCEL_BOX_OFFSET_Y,

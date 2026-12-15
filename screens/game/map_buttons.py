@@ -15,6 +15,7 @@ from data.io import standalone_game
 from data.multiplayer.tournament import files as tournament_files
 from data.session_state import LOCAL_PLAY
 from map_logic import focus_trees
+from map_logic.actions import unit_actions
 from map_logic.ai.ai_evaluation import evaluate_verdict
 from map_logic.ai.scripted_events import scripted_event_response_forecast
 from map_logic.diplomacy import guarantees, military_attaches, peace_scope, player_diplomacy_actions, volunteers
@@ -1439,7 +1440,8 @@ def _update_foreign_country_buttons(map_screen, owner):
 
 
 def _update_player_province_buttons(map_screen, owner):
-    has_player_units = queries.has_units_in_province(map_screen.session.player_country, map_screen.selected_province)
+    has_player_units = any(unit_actions.unit_permission(map_screen, map_screen.session.player_country, unit)
+                           for unit in map_screen.selected_province.get("units", ()))
     is_land = not queries.is_water_province(map_screen.selected_province)
     is_tactical = map_screen.session.tactical_mode
 

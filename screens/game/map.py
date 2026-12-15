@@ -1211,9 +1211,7 @@ class Map(StateAccess, Screen):
         if not self.can_select_map_units():
             return
         previous_selection = self.selected_unit_ids.copy()
-        eligible = [unit for unit in units if unit.get("owner") == self.session.player_country]
-        if self.session.tactical_mode:
-            eligible = [unit for unit in eligible if unit is self.session.player_unit]
+        eligible = [unit for unit in units if unit_actions.unit_permission(self, self.session.player_country, unit)]
         if not additive:
             self.selected_unit_ids.clear()
         queries.ensure_unit_ids(self.world.map_data)
@@ -1232,9 +1230,7 @@ class Map(StateAccess, Screen):
         """
         if not self.can_select_map_units():
             return False
-        eligible = [unit for unit in units if unit.get("owner") == self.session.player_country]
-        if self.session.tactical_mode:
-            eligible = [unit for unit in eligible if unit is self.session.player_unit]
+        eligible = [unit for unit in units if unit_actions.unit_permission(self, self.session.player_country, unit)]
         if not eligible:
             return False
 
@@ -1261,8 +1257,8 @@ class Map(StateAccess, Screen):
                 unit_id = unit.get("unit_id")
                 legacy_id = id(unit)
                 if unit_id in self.selected_unit_ids or legacy_id in self.selected_unit_ids:
-                    live_ids.update((unit_id, legacy_id))
-                    if unit.get("owner") == self.session.player_country:
+                    if unit_actions.unit_permission(self, self.session.player_country, unit):
+                        live_ids.update((unit_id, legacy_id))
                         records.append((unit, province))
         self.selected_unit_ids.intersection_update(live_ids)
         return records
@@ -1276,10 +1272,10 @@ class Map(StateAccess, Screen):
             return False
         try:
             choices = queries.plan_unit_move_orders(self, records, destination, append)
+            unit_actions.apply_batch(self, self.session.player_country, choices)
         except ValueError as exc:
             self.show_feedback(str(exc))
             return False
-        unit_actions.apply_batch(self, self.session.player_country, choices)
         self.invalidate_map_presentation_cache()
         self.show_feedback(f"{len(choices)} unit{'s' if len(choices) != 1 else ''} routed to province {destination['id']}")
         return True
@@ -1302,7 +1298,8 @@ class Map(StateAccess, Screen):
     def selected_map_unit_ids(self):
         """Persistent IDs for the currently commandable selection."""
         return [unit["unit_id"] for unit, _province in self.selected_unit_records()
-                if isinstance(unit.get("unit_id"), str) and not queries.unit_is_air_drop_recovering(unit)]
+                if unit.get("owner") == self.session.player_country
+                and isinstance(unit.get("unit_id"), str) and not queries.unit_is_air_drop_recovering(unit)]
 
     def create_army_from_selection(self):
         if not self.can_select_map_units():

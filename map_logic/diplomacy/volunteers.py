@@ -157,7 +157,7 @@ def available_units(context, donor):
     result = []
     for province in world_state.map_data.values():
         for unit in province.get("units", []):
-            if (unit.get("owner") == donor and _is_land(unit, context)
+            if (unit.get("owner") == donor and queries.unit_command_country(unit, world_state.nation_data) == donor and _is_land(unit, context)
                     and not unit.get("volunteer_host") and not queries.unit_is_air_drop_recovering(unit)):
                 result.append((province, unit))
     return result
@@ -260,6 +260,7 @@ def create_offer(context, donor, host, chosen):
     capacity = remaining_capacity(context, donor)
     valid = [(province, unit) for province, unit in chosen
              if unit in province.get("units", []) and unit.get("owner") == donor
+             and queries.unit_command_country(unit, world_state.nation_data) == donor
              and _is_land(unit, context) and not unit.get("volunteer_host")
              and not queries.unit_is_air_drop_recovering(unit)]
     if not valid:

@@ -14,7 +14,7 @@ from map_logic import focus_trees, politics
 from data.game_state import WorldState
 from data.state_access import BackendState
 from data import queries
-from map_logic.diplomacy import volunteers, faction_actions, diplomacy_messages, peace_scope, restrictions, diplomacy_lifecycle as lifecycle
+from map_logic.diplomacy import volunteers, faction_actions, diplomacy_messages, peace_scope, puppet_actions, restrictions, diplomacy_lifecycle as lifecycle
 from map_logic.diplomacy.puppet_actions import canonical_puppet_release_queue
 from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, UNILATERAL_ACTIONS, availability
 from map_logic.actions import unit_actions, production_actions
@@ -645,6 +645,7 @@ class PlayerActions:
             unit = province["units"][index]
             key = (province["id"], index)
             if (key in seen or unit.get("owner") != country_id or unit.get("volunteer_host")
+                    or not unit_actions.unit_permission(view, country_id, unit, authority="server")
                     or not volunteers._is_land(unit, view) or queries.unit_is_air_drop_recovering(unit)):
                 raise PlayerActionError("That division cannot volunteer.")
             entry = {"province_id": province["id"], "unit_index": index}
@@ -738,6 +739,14 @@ class PlayerActions:
                 if len(encoded) > 50_000:
                     raise PlayerActionError("Diplomacy terms are too large.")
                 entry["parameters"] = copy.deepcopy(info["parameters"])
+            if action in puppet_actions.DIVISION_COMMAND_ACTIONS:
+                if self.session.tactical_mode or timer != 0:
+                    raise PlayerActionError("Invalid puppet division declaration.")
+                try:
+                    puppet_actions.division_command_targets(
+                        self.context, country_id, target, action, entry.get("parameters"))
+                except ValueError as error:
+                    raise PlayerActionError(str(error)) from error
             if action == diplomacy_messages.FORWARD_ACTION:
                 try:
                     entry.update(diplomacy_messages.canonical_forward_fields(self.world.nation_data, country_id, info))
@@ -844,8 +853,8 @@ class PlayerActions:
         if type(index) is not int or not 0 <= index < len(province.get("units", [])):
             raise PlayerActionError("Unknown unit in order.")
         unit = province["units"][index]
-        if unit.get("owner") != country_id:
-            raise PlayerActionError("Players may only order their own units.")
+        if not unit_actions.unit_permission(context, country_id, unit, authority="server"):
+            raise PlayerActionError("You cannot command that unit.")
         try:
             queries.validate_air_drop_recovery_draft(unit, {
                 key: command.get(key) for key in ("order", "custom_name", "combat_stance", "lane_target")})
@@ -862,6 +871,8 @@ class PlayerActions:
         if isinstance(canonical_order, dict) and canonical_order.get("type") == "REPAIR":
             canonical_order["realtime_cost"] = prepared.cost
         custom_name = command.get("custom_name")
+        if unit.get("owner") != country_id and custom_name != unit.get("custom_name"):
+            raise PlayerActionError("Only the owner can name a division.")
         if custom_name is not None and (not isinstance(custom_name, str) or len(custom_name.strip()) > 120
                                         or any(ord(character) < 32 for character in custom_name)):
             raise PlayerActionError("Invalid unit name.")
@@ -1062,7 +1073,8 @@ def collect_map_commands(context, country_id: str) -> list[dict[str, Any]]:
     commands: list[dict[str, Any]] = queries.air_transport_commands(context, country_id)
     for province in world_state.map_data.values():
         for index, unit in enumerate(province.get("units", [])):
-            if unit.get("owner") == country_id:
+            if (unit_actions.unit_permission(context, country_id, unit, authority="server")
+                    and (unit.get("owner") == country_id or unit_actions.is_operational_order(unit.get("order")))):
                 commands.append({"type": "unit_order", "province_id": province["id"],
                                  "unit_index": index, "unit_id": unit.get("unit_id"),
                                  "order": copy.deepcopy(unit.get("order")),

@@ -490,7 +490,8 @@ def _queue_army_balanced_area_orders(context, country_id, army, destination_ids,
     candidates = []
     for province in world_state.map_data.values():
         for unit in province.get("units", []):
-            if (unit.get("owner") != country_id
+            if (queries.unit_command_country(unit, world_state.nation_data) != country_id
+                    or unit.get("owner") != country_id
                     or unit.get("unit_id") not in members):
                 continue
             if unit_is_air_drop_recovering(unit):

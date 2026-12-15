@@ -112,7 +112,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         # A province you command nothing in is still worth reading -- what is
         # standing on the front you are about to walk into, and what orders it
         # already has. The panel shows every unit there and edits none of them.
-        self.read_only = (not any(u.get("owner") == self.map_screen.session.player_country
+        self.read_only = (not any(self._has_unit_command(u)
                                   for u in units)
                           or (self.map_screen.session.is_realtime
                               and (self.map_screen.realtime_session.phase != "TURN"
@@ -124,7 +124,7 @@ class Orders_Screen(UnitCommandControls, Screen):
             player_unit_indices = [i for i, u in enumerate(units) if u is self.map_screen.session.player_unit]
             self.selected_unit_index = player_unit_indices[0] if player_unit_indices else None
         else:
-            player_unit_indices = [i for i, u in enumerate(units) if u.get("owner") == self.map_screen.session.player_country]
+            player_unit_indices = [i for i, u in enumerate(units) if self._has_unit_command(u)]
 
             if len(player_unit_indices) > 1:
                 self.selected_unit_index = "ALL"
@@ -142,7 +142,7 @@ class Orders_Screen(UnitCommandControls, Screen):
             self.selected_unit_index = None
         elif self.selected_unit_index == "ALL":
             self.map_screen.select_map_units(
-                [unit for unit in units if unit.get("owner") == self.map_screen.session.player_country])
+                [unit for unit in units if self._has_unit_command(unit)])
         elif isinstance(self.selected_unit_index, int):
             self.map_screen.select_map_units([units[self.selected_unit_index]])
 
@@ -161,7 +161,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         self.cancel_bombard_targeting(refresh=False)
         units = province.get("units", [])
         own_indices = [i for i, unit in enumerate(units)
-                       if unit.get("owner") == self.map_screen.session.player_country]
+                       if self._has_unit_command(unit)]
         selected_indices = [i for i in own_indices
                             if self.map_screen.is_unit_selected(units[i])]
         if len(selected_indices) > 1:
@@ -270,7 +270,7 @@ class Orders_Screen(UnitCommandControls, Screen):
                 self.selected_unit_index = None
                 target = self.target_province
                 self.read_only = bool(target) and not any(
-                    unit.get("owner") == self.map_screen.session.player_country
+                    self._has_unit_command(unit)
                     for unit in target.get("units", []))
                 self.refresh_ui()
             return True
@@ -307,7 +307,7 @@ class Orders_Screen(UnitCommandControls, Screen):
             # merely the stack that opened this workspace.
             all_units = [unit for province in self.map_screen.world.map_data.values()
                          for unit in province.get("units", [])
-                         if unit.get("owner") == self.map_screen.session.player_country]
+                         if self._has_unit_command(unit)]
             if all_units and all(self.map_screen.is_unit_selected(unit) for unit in all_units):
                 self.map_screen.deselect_map_units(all_units)
                 self.selected_unit_index = None
@@ -364,8 +364,8 @@ class Orders_Screen(UnitCommandControls, Screen):
         if records is None:
             records = self.map_screen.selected_unit_records()
         for unit, province in records:
-            if (unit.get("owner") != self.map_screen.session.player_country
-                    or self._command_blocked_silent(unit)):
+            if (self._command_blocked_silent(unit)
+                    or (command != "MISSION" and unit.get("owner") != self.map_screen.session.player_country)):
                 continue
             province_key = id(province)
             if command == "DISBAND":
@@ -407,7 +407,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         return [
             (unit, province)
             for unit, province in records
-            if (unit.get("owner") == self.map_screen.session.player_country
+            if (self._has_unit_command(unit)
                 and not self._command_blocked_silent(unit)
                 and isinstance(unit.get("order"), dict)
                 and unit["order"].get("type") == order_type)
@@ -460,8 +460,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         # not redirect this popup's callback to different units.
         popup = _AirMissionSelectScreen(self, AIR_MISSION_CHOICES,
             lambda mission: self.set_selected_air_mission(mission, records),
-            enabled_missions=set().union(*(queries.available_air_missions(
-                self.map_screen, unit, base) for unit, base in records)))
+            enabled_missions=set().union(*(self._available_air_missions(unit, base) for unit, base in records)))
         screen_runner._run_pygame_sub_screen(self.map_screen, popup)
 
     def set_selected_air_mission(self, mission, records=None):
@@ -472,7 +471,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         if mission == "TRANSPORT":
             eligible = [(unit, base) for unit, base in records
                         if self._air_mission_unit_index(unit, base) is not None
-                        and mission in queries.available_air_missions(self.map_screen, unit, base)]
+                        and mission in self._available_air_missions(unit, base)]
             if len(eligible) == 1:
                 self.open_air_transport(*eligible[0])
             elif eligible:
@@ -500,7 +499,7 @@ class Orders_Screen(UnitCommandControls, Screen):
                 # Keep those units' orders and reserved payment.
                 continue
             had_order = bool(unit.get("order"))
-            result = unit_actions.apply_action(self.map_screen, unit["owner"], province, unit, order)
+            result = unit_actions.apply_action(self.map_screen, self.map_screen.session.player_country, province, unit, order)
             if mission == "NONE" and had_order:
                 cancelled_orders.append(result)
             count += 1
@@ -535,7 +534,7 @@ class Orders_Screen(UnitCommandControls, Screen):
                     unit.get("unit_id"): (unit, province)
                     for province in map_data.values()
                     for unit in province.get("units", [])
-                    if (unit.get("owner") == self.map_screen.session.player_country
+                    if (self._has_unit_command(unit)
                         and isinstance(unit.get("unit_id"), str))
                 }
                 ordered_records = []
@@ -620,9 +619,9 @@ class Orders_Screen(UnitCommandControls, Screen):
                         if self.map_screen.is_unit_selected(unit)]
         all_player_units = [unit for province in self.map_screen.world.map_data.values()
                             for unit in province.get("units", [])
-                            if unit.get("owner") == player_country]
+                            if self._has_unit_command(unit)]
         target_player_units = [unit for unit in self.target_province.get("units", [])
-                               if unit.get("owner") == player_country]
+                               if self._has_unit_command(unit)]
 
         # Keep a focused province for the battle pane and a single unit's
         # targeting preview, but action buttons below always receive their
@@ -643,7 +642,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         self._row_order_summaries = {
             key: self._order_summary(key, unit)
             for key, unit, _province, _index in rows
-            if unit.get("owner") == player_country}
+            if self._has_unit_command(unit)}
         self._row_portrait_tooltips = {}
         self._row_icon_overlays = {}
         self._presentation_state = self._current_presentation_state()
@@ -791,7 +790,7 @@ class Orders_Screen(UnitCommandControls, Screen):
             # units that isn't the one they're piloting -- still listed with
             # its icon/name/health, just nothing to click and no command
             # column to the right of it.
-            selectable = (unit.get("owner") == player_country
+            selectable = (self._has_unit_command(unit)
                          and not self._command_blocked_silent(unit))
             if not selectable:
                 continue
@@ -833,12 +832,12 @@ class Orders_Screen(UnitCommandControls, Screen):
         played_sound = False
 
         for unit in units:
-            if unit.get("owner") == self.map_screen.session.player_country and not self._command_blocked_silent(unit):
+            if self._has_unit_command(unit) and not self._command_blocked_silent(unit):
                 if "order" in unit:
                     province = next(province for province in self.map_screen.world.map_data.values()
                                     if any(current is unit for current in province.get("units", [])))
                     had_order = bool(unit["order"])
-                    result = unit_actions.cancel_action(self.map_screen, unit["owner"], province, unit)
+                    result = unit_actions.cancel_action(self.map_screen, self.map_screen.session.player_country, province, unit)
                     if had_order:
                         cancelled_orders.append(result)
                     cleared_any = True

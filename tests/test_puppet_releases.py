@@ -17,7 +17,8 @@ from data.map import load_map
 from data.migrations import conversions
 from data.queries import images
 from ui.dialogs import pickers
-from map_logic.actions.player_actions import collect_map_commands
+from map_logic.actions import unit_actions
+from map_logic.actions.player_actions import PlayerActionError, PlayerActions, collect_map_commands
 from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, puppet_actions, treaty_effects, war_actions
 from map_logic.territory import ownership
 from screens.game import puppets_screen
@@ -54,6 +55,70 @@ def release_map(player="Master"):
                            viewing_ai_moves=False, ai_is_thinking=True, centers_need_update=False,
                            nation_colors={}, map_mode="POLITICAL", show_feedback=mock.Mock(),
                            camera=mock.Mock())
+
+
+class PuppetDivisionCommandTests(unittest.TestCase):
+    def setUp(self):
+        self.map = release_map()
+        self.map.world.time_manager = StubTimeManager()
+        self.map.world.nation_data["Master"]["puppets"] = ["Core"]
+        self.subject = self.map.world.nation_data["Core"]
+        self.subject.update(master="Master", puppet_type=c.PUPPET_TYPE_INTEGRATED)
+        self.province = self.map.world.id_to_province[1]
+        self.unit = {"owner": "Core", "unit_id": "division", "health": 10}
+        self.province["units"] = [self.unit]
+
+    def draft(self, action):
+        return diplomacy_processor.toggle_diplomacy_action(
+            self.map, "Master", "Core", action, "Division command", parameters={"unit_ids": ["division"]})
+
+    def send(self):
+        draft = diplomacy_messages.get_pending(self.map.world.nation_data, "Master", "Core")
+        with mock.patch.object(diplomacy_processor, "_announce") as announce:
+            self.assertTrue(diplomacy_processor._send_diplomatic_request(self.map, "Master", "Core", draft, {}))
+            announce.assert_called_once()
+        self.map.world.nation_data["Master"]["pending_diplomacy"].pop("Core")
+
+    def test_draft_undo_send_and_return_preserve_unit_ownership(self):
+        self.assertFalse(unit_actions.unit_permission(self.map, "Master", self.unit))
+        self.draft(puppet_actions.TAKE_DIVISION_COMMAND)
+        self.assertNotIn("puppet_commander", self.unit)
+        self.draft(puppet_actions.TAKE_DIVISION_COMMAND)
+        self.assertFalse(diplomacy_messages.get_pending(self.map.world.nation_data, "Master", "Core"))
+        self.draft(puppet_actions.TAKE_DIVISION_COMMAND)
+        self.send()
+        self.assertEqual(self.unit["owner"], "Core")
+        self.assertTrue(unit_actions.unit_permission(self.map, "Master", self.unit))
+        self.assertFalse(unit_actions.unit_permission(self.map, "Core", self.unit, authority="ai"))
+        unit_actions.apply_action(self.map, "Master", self.province, self.unit, {"type": "MOVE", "path": []})
+        with self.assertRaises(ValueError):
+            unit_actions.apply_action(self.map, "Master", self.province, self.unit, {"type": "DISBAND"})
+        self.draft(puppet_actions.RETURN_DIVISION_COMMAND)
+        self.assertTrue(unit_actions.unit_permission(self.map, "Master", self.unit))
+        self.send()
+        self.assertTrue(unit_actions.unit_permission(self.map, "Core", self.unit, authority="ai"))
+
+    def test_network_drafts_check_subject_and_division_authority(self):
+        commands = [{"type": "country_diplomacy", "pending": {"Core": {
+            "action": puppet_actions.TAKE_DIVISION_COMMAND, "parameters": {"unit_ids": ["division"]}}}}]
+        service = PlayerActions(self.map)
+        service.apply_drafts({"Master": commands})
+        self.assertNotIn("puppet_commander", self.unit)
+        self.send()
+        move = {"type": "unit_order", "province_id": self.province["id"], "unit_id": "division", "order": None}
+        service.validate_draft("Master", [move])
+        for country in ("Core", "Other"):
+            with self.subTest(country=country), self.assertRaises(PlayerActionError):
+                service.validate_draft(country, [move])
+        self.subject["puppet_type"] = c.PUPPET_TYPE_AUTONOMOUS
+        with self.assertRaises(PlayerActionError):
+            service.validate_draft("Master", [move])
+        with self.assertRaises(PlayerActionError):
+            service.validate_draft("Master", commands)
+        self.subject["puppet_type"] = c.PUPPET_TYPE_INTEGRATED
+        commands[0]["pending"]["Core"]["parameters"]["unit_ids"] = ["missing"]
+        with self.assertRaises(PlayerActionError):
+            service.validate_draft("Master", commands)
 
 
 class PuppetReleaseRuleTests(unittest.TestCase):
@@ -604,11 +669,41 @@ class PuppetManagementControlTests(unittest.TestCase):
         self.assertTrue(self.button("Edit").disabled)
         self.assertTrue(self.button("Annex").disabled)
         self.assertTrue(self.button("Take Puppets").disabled)
+        self.assertTrue(self.button("Divisions").disabled)
         self.assertFalse(self.button("Release").disabled)
         self.click(self.button("Release"))
         self.assertEqual(queries.get_diplomatic_status("Master", "Second", self.map.world.nation_data)[0], "RELEASE_PUPPET")
         self.click(self.button("Undo Release"))
         self.assertFalse(queries.get_diplomatic_status("Master", "Second", self.map.world.nation_data)[0])
+
+    def test_divisions_map_selects_only_the_clicked_division_and_queues_command(self):
+        self.map.world.time_manager = StubTimeManager()
+        self.map.visible_provinces = None
+        self.map.can_select_map_units = mock.Mock(return_value=True)
+        self.map.focus_camera_on_country = mock.Mock(return_value=True)
+        self.map.invalidate_map_presentation_cache = mock.Mock()
+        province = self.map.world.id_to_province[1]
+        province.update(center=(20, 30), units=[
+            {"owner": "Core", "unit_id": "chosen", "health": 10, "type": "Fixture"},
+            {"owner": "Other", "unit_id": "other", "health": 10, "type": "Fixture"},
+        ])
+        with mock.patch.object(puppets_screen.refresh_map, "build_ownership_preview_map"), \
+             mock.patch.object(puppets_screen, "_run_pygame_sub_screen") as open_screen:
+            self.click(self.button("Divisions"))
+        screen = open_screen.call_args.args[1]
+        units = screen.stacks[0][1]
+        self.assertEqual([unit["unit_id"] for unit in units], ["chosen"])
+        rect = pygame.Rect(130, 140, 30, 20)
+        screen.hitboxes = [(rect, units)]
+        screen.handle_events([pygame.event.Event(pygame.MOUSEBUTTONUP, pos=rect.center, button=1)])
+        self.assertEqual(screen.selected, {"chosen"})
+        screen.commit()
+        pending = diplomacy_messages.get_pending(self.map.world.nation_data, "Master", "Core")
+        self.assertEqual(pending["parameters"], {"unit_ids": ["chosen"]})
+        self.assertNotIn("puppet_commander", units[0])
+        screen.exit_screen()
+        open_screen.call_args.kwargs["on_done"]()
+        self.assertEqual(self.screen.selected_subject, "Core")
 
     def test_reorder_keeps_selected_subject_and_reaches_move_export(self):
         self.click(self.button("Move Down"))
