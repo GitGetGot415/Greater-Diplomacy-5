@@ -219,11 +219,11 @@ class Puppets_Screen(Screen):
             self.detail_surface.blit(font.render(fit_text(status, font, detail.width - self.CREATE_BUTTON_WIDTH - self.CONTROL_GAP), True, c.UI_TEXT_MUTED),
                                      (0, self.NAME_HEIGHT + self.STATUS_HEIGHT))
 
-        divisions = Button(detail.right - self.CREATE_BUTTON_WIDTH, detail.top + self.NAME_HEIGHT,
-                           (self.CREATE_BUTTON_WIDTH, self.CONTROL_HEIGHT), "blue", "Divisions",
-                           lambda: self.open_divisions(subject))
-        divisions.apply_state(enabled=editable and self.owns_subject(subject, integrated=True))
-        self.elements.append(divisions)
+        units_button = Button(detail.right - self.CREATE_BUTTON_WIDTH, detail.top + self.NAME_HEIGHT,
+                              (self.CREATE_BUTTON_WIDTH, self.CONTROL_HEIGHT), "blue", "Units",
+                              lambda: self.open_divisions(subject))
+        units_button.apply_state(enabled=editable and self.owns_subject(subject, integrated=True))
+        self.elements.append(units_button)
 
         if integrated:
             siphon = queries.get_siphon_rates(data)

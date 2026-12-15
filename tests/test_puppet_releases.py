@@ -669,7 +669,7 @@ class PuppetManagementControlTests(unittest.TestCase):
         self.assertTrue(self.button("Edit").disabled)
         self.assertTrue(self.button("Annex").disabled)
         self.assertTrue(self.button("Take Puppets").disabled)
-        self.assertTrue(self.button("Divisions").disabled)
+        self.assertTrue(self.button("Units").disabled)
         self.assertFalse(self.button("Release").disabled)
         self.click(self.button("Release"))
         self.assertEqual(queries.get_diplomatic_status("Master", "Second", self.map.world.nation_data)[0], "RELEASE_PUPPET")
@@ -689,7 +689,7 @@ class PuppetManagementControlTests(unittest.TestCase):
         ])
         with mock.patch.object(puppets_screen.refresh_map, "build_ownership_preview_map"), \
              mock.patch.object(puppets_screen, "_run_pygame_sub_screen") as open_screen:
-            self.click(self.button("Divisions"))
+            self.click(self.button("Units"))
         screen = open_screen.call_args.args[1]
         units = screen.stacks[0][1]
         self.assertEqual([unit["unit_id"] for unit in units], ["chosen"])

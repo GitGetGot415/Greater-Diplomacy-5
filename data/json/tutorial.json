@@ -175,7 +175,7 @@
                                 {"heading": "Personalize", "text": "Click a card to select the units in said army. Pressing the E button edits its name and emblem."},
                                 {"heading": "Target areas", "text": "Press T on an army card, select its target tiles, and confirm. The army fills uncovered tiles first, then balances its units. Units that have no orders given will automatically be ordered to fill in the target area next turn."},
                                 {"heading": "Need to Assign more units?", "text": "With units selected, right-click an army card. With Mobile controls, hold and release on the army card."},
-                                {"heading": "Puppet divisions", "text": "Open Puppets, select an Integrated puppet, and click Divisions. Select divisions on the map and click Take Command. Next turn you can give them movement and battle orders and add them to your armies. To hand them back, select Under Your Command and click Return Command after selecting the divisions."}
+                                {"heading": "Puppet units", "text": "Open Puppets, select an Integrated puppet, and click Units. Select divisions on the map and click Take Command. Next turn you can give them movement and battle orders and add them to your armies. To hand them back, select Under Your Command and click Return Command after selecting the divisions."}
                             ]
                         }
                     ]
