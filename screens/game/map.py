@@ -1573,38 +1573,23 @@ class Map(StateAccess, Screen):
                 "reset_colors": True,
             }
 
-        new_data = country_io.load_all_country_data()
-        added_count = 0
-        updated_count = 0
-
-        for country, data in new_data.items():
-            if country not in self.world.nation_data:
-                self.world.nation_data[country] = data
-                added_count += 1
-            else:
-                # SYNC FIX: Merge any missing top-level keys from the base template
-                for base_key, base_val in data.items():
-                    if base_key not in self.world.nation_data[country]:
-                        self.world.nation_data[country][base_key] = base_val
-
-                if "color" in data and options.get("reset_colors", True) and self.world.nation_data[country].get("color") != data["color"]:
-                    self.world.nation_data[country]["color"] = data["color"]
-                    updated_count += 1
-                if "name" in data and options.get("reset_names", True):
-                    self.world.nation_data[country]["name"] = data["name"]
-                if "adjective" in data and options.get("reset_adjectives", True):
-                    self.world.nation_data[country]["adjective"] = data["adjective"]
-                if "leader" in data and options.get("reset_leaders", True):
-                    self.world.nation_data[country]["leader"] = data["leader"]
-                if "leader_title" in data and options.get("reset_leaders", True):
-                    self.world.nation_data[country]["leader_title"] = data["leader_title"]
-
-                if "research" in data:
-                    current_res = self.world.nation_data[country].setdefault("research", {})
-                    for tech_key, start_val in data["research"].items():
-                        if tech_key not in current_res:
-                            current_res[tech_key] = start_val
-                            updated_count += 1
+        nation_data = self.world.nation_data
+        known_research = {country: set(data.get("research", {})) for country, data in nation_data.items()
+                          if isinstance(data, dict)}
+        # The load path adds missing countries, fields and research keys the same way.
+        queries.merge_country_templates(nation_data)
+        added_count = len(set(nation_data) - set(known_research))
+        updated_count = sum(len(set(nation_data[country].get("research", {})) - keys)
+                            for country, keys in known_research.items() if country in nation_data)
+        resets = {"color": "reset_colors", "name": "reset_names", "adjective": "reset_adjectives",
+                  "leader_name": "reset_leaders", "leader_title": "reset_leaders"}
+        for country, template in country_io.load_all_country_data().items():
+            if country not in known_research or country not in nation_data:
+                continue
+            for key, option in resets.items():
+                if key in template and options.get(option, True) and nation_data[country].get(key) != template[key]:
+                    nation_data[country][key] = copy.deepcopy(template[key])
+                    updated_count += key == "color"
 
         # --- NEW: AUTO-RESET ASSETS TO DISK DEFAULTS ---
         if options.get("reset_flags", True):

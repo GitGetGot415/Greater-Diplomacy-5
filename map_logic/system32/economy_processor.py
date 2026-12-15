@@ -119,27 +119,9 @@ def process_queues(context):
                     def _spawn_rebellion(target_prov, cores_for_naming, militia_count):
                         reb_id, reb_name = queries.generate_rebellion_name(cores_for_naming, world_state.nation_data)
                         
-                        reb_data = {
-                            "name": reb_name,
-                            "color": list(reb_color),
-                            "flag_data": reb_flag_data,
-                            "is_playable": True,
-                            "is_rebellion": True,
-                            "research": {"militia": militia_lvl},
-                            "at_war_with": [current_owner],
-                            "pending_diplomacy": {},
-                            "diplo_responses": {},
-                            "claims": [],
-                            "claim_queue": [],
-                            "revoke_queue": [],
-                            "return_queue": [],
-                            "puppets": [],
-                            "master": "",
-                            "puppet_type": "",
-                            "manpower": 0,
-                            "materials": 0,
-                            "fuel": 0
-                        }
+                        reb_data = queries.new_country_record(reb_name, reb_color, {"militia": militia_lvl},
+                                                              flag_data=reb_flag_data, is_rebellion=True,
+                                                              at_war_with=[current_owner])
                         world_state.nation_data[reb_id] = reb_data
                         
                         if reb_id not in world_state.nation_data[current_owner].get("at_war_with", []):

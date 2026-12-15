@@ -1,5 +1,5 @@
 import pygame
-import copy
+import uuid
 from ui.navigation.screen import MapOverlayScreen
 import data.constants as c
 from ui.widgets import text_utils
@@ -101,35 +101,14 @@ class Declare_Independence_Screen(MapOverlayScreen):
             
         old_tag = self.map_screen.session.player_country
         
-        # 1. Create new tag safely avoiding duplicates
-        base_tag = self.name_field.text.strip()
-        new_tag = base_tag
-        suffix = 1
-        while new_tag in self.map_screen.world.nation_data:
-            new_tag = f"{base_tag} {suffix}"
-            suffix += 1
-            
-        old_data = self.map_screen.world.nation_data.get(old_tag, {})
-        new_data = {
-            "name": base_tag,
-            "color": self.new_country_color,
-            "is_playable": True,
-            "research": copy.deepcopy(old_data.get("research", {})),
-            "at_war_with": [old_tag] if old_tag not in c.UNPLAYABLE_NATIONS else [],
-            "pending_diplomacy": {},
-            "diplo_responses": {},
-            "claims": [],
-            "claim_queue": [],
-            "revoke_queue": [],
-            "return_queue": [],
-            "puppets": [],
-            "master": "",
-            "puppet_type": "",
-            "faction": "",
-            "is_faction_leader": False,
-            **c.TACTICAL_INDEPENDENCE_STOCKPILE,
-        }
-        self.map_screen.world.nation_data[new_tag] = new_data
+        # 1. Create the new country with a stable ID, as a separate puppet release does.
+        nation_data = self.map_screen.world.nation_data
+        name = queries.unique_country_name(self.name_field.text.strip(), nation_data)
+        new_tag = "country-" + uuid.uuid4().hex
+        nation_data[new_tag] = queries.new_country_record(
+            name, self.new_country_color, nation_data.get(old_tag, {}).get("research", {}),
+            at_war_with=[old_tag] if old_tag not in c.UNPLAYABLE_NATIONS else [],
+            **c.TACTICAL_INDEPENDENCE_STOCKPILE)
         
         # Force bidirectional war
         if old_tag not in c.UNPLAYABLE_NATIONS:
@@ -170,7 +149,8 @@ class Declare_Independence_Screen(MapOverlayScreen):
             idx = self.map_screen.session.active_players.index(old_tag)
             self.map_screen.session.active_players[idx] = new_tag
             
-        log_global_event(self.map_screen.world.nation_data, f"{base_tag} has declared its independence from {old_tag}!")
+        old_name = queries.get_country_display_name(old_tag, nation_data)
+        log_global_event(nation_data, f"{name} has declared its independence from {old_name}!")
         
         self.map_screen.nation_colors[new_tag] = tuple(self.new_country_color)
         

@@ -440,16 +440,7 @@ def generate_rebellion_name(cores_on_tile, nation_data):
     
     base_name = f"{combined_adj} {term}"
     
-    # Check for name collisions — only add number if needed, starting at 2
-    existing_names = {d.get("name", "") for d in nation_data.values() if isinstance(d, dict)}
-    
-    if base_name not in existing_names:
-        final_name = base_name
-    else:
-        suffix = 2
-        while f"{base_name} {suffix}" in existing_names:
-            suffix += 1
-        final_name = f"{base_name} {suffix}"
+    final_name = queries.unique_country_name(base_name, nation_data)
     
     # Generate a safe ID (lowercase)
     rebel_id = final_name.lower()

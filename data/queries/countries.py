@@ -1,6 +1,7 @@
 """Which countries exist, who plays them, and what a viewer can see of them."""
 
 import collections
+import copy
 import data.constants as c
 import random
 from collections import Counter
@@ -491,3 +492,32 @@ def get_peace_winner_loser(peace_type, proposer, target):
     """Returns (winner, loser) for a treaty type, so the preview and the
     execution can never disagree about which side is taking territory."""
     return (proposer, target) if peace_type.startswith(c.PEACE_DEMAND_CLAIMS) else (target, proposer)
+
+
+def unique_country_name(base_name, nation_data):
+    """Return base_name, or base_name with the lowest free number from 2, so no two countries show one name."""
+    taken = {data.get("name", country) for country, data in nation_data.items() if isinstance(data, dict)}
+    name, suffix = base_name, 2
+    while name in taken:
+        name = f"{base_name} {suffix}"
+        suffix += 1
+    return name
+
+
+def blank_country_state():
+    """Diplomacy, subject and order fields of a country with no wars, master, queues or messages."""
+    return {"at_war_with": [], "pending_diplomacy": {}, "diplo_responses": {}, "draft_lists": {},
+            "claim_queue": [], "revoke_queue": [], "return_queue": [], "release_puppet_queue": [],
+            "master": "", "puppet_type": "", "spawned_territories": []}
+
+
+def new_country_record(name, color, research, **fields):
+    """A new playable country. Rebellions, tactical independence and puppet releases share it.
+
+    `fields` add to or replace the defaults, for example a starting stockpile or wars.
+    """
+    record = {"name": name, "color": list(color), "flag_data": "DEFAULT", "is_playable": True,
+              "research": copy.deepcopy(research), "claims": [], "puppets": [], "inbox": [],
+              **{resource: 0 for resource in c.ECON_RESOURCE_KEYS}, **blank_country_state()}
+    record.update(fields)
+    return record

@@ -357,10 +357,11 @@ class DeclareIndependenceFieldTests(SharedUiTestCase):
                 mock.patch.object(declare_independence.queries, "set_unit_owner"), \
                 mock.patch.object(declare_independence, "log_global_event"):
             screen.confirm_independence()
-        country = game.world.nation_data["Breakaway"]
+        country = game.world.nation_data[game.session.player_country]
         for resource, amount in c.TACTICAL_INDEPENDENCE_STOCKPILE.items():
             self.assertEqual(country[resource], amount)
-        self.assertEqual(game.session.player_country, "Breakaway")
+        self.assertEqual(country["name"], "Breakaway")
+        self.assertEqual(game.session.active_players, [game.session.player_country])
 
     def test_choosing_a_core_renames_and_enter_confirms(self):
         screen = self.screen()

@@ -569,22 +569,24 @@ def _prepare_released_country(nation_data, master, core_nation, release_type, *,
             adjective = master_data.get("adjective")
             master_name = queries.get_country_display_name(master, nation_data)
             name = f"{adjective} {name}" if adjective else f"{master_name}'s Protectorate of {name}"
-        base_name, suffix = name, 1
-        names = {data.get("name", country) for country, data in nation_data.items()}
-        while name in names:
-            suffix += 1
-            name = f"{base_name} {suffix}"
+        name = queries.unique_country_name(name, nation_data)
         country = "country-" + uuid.uuid4().hex
     else:
         country = core_nation
 
+    color = (master_data.get("color", country_io.DEFAULT_NATION_COLOR) if integrated
+             else appearance.get("color", country_io.DEFAULT_NATION_COLOR))
+    research = master_data.get("research", {})
     if not separate and source is not None:
         break_puppet_link(nation_data, source.get("master", ""), country)
         data = source
+        data.update(name=name, color=list(color), research=copy.deepcopy(research), is_playable=True,
+                    **queries.blank_country_state())
     else:
-        data = {key: copy.deepcopy(appearance[key]) for key in c.COUNTRY_APPEARANCE_FIELDS if key in appearance}
-        data.update({key: template.get(key, 0) for key in c.ECON_RESOURCE_KEYS})
-        data.update(puppets=[], inbox=[])
+        looks = {key: copy.deepcopy(appearance[key]) for key in c.COUNTRY_APPEARANCE_FIELDS
+                 if key in appearance and key not in ("name", "color")}
+        data = queries.new_country_record(name, color, research, **looks,
+                                          **{key: template.get(key, 0) for key in c.ECON_RESOURCE_KEYS})
         if separate:
             data["release_source"] = core_nation
             if integrated:
@@ -598,12 +600,6 @@ def _prepare_released_country(nation_data, master, core_nation, release_type, *,
         portrait = queries.decode_b64_to_surf("DEFAULT", c.PORTRAIT_SIZE, is_portrait=True, country_name=core_nation)
         data["portrait_data"] = queries.encode_surf_to_b64(portrait)
     data.setdefault("flag_data", "DEFAULT")
-    color = (master_data.get("color", country_io.DEFAULT_NATION_COLOR) if integrated
-             else appearance.get("color", country_io.DEFAULT_NATION_COLOR))
-    data.update(name=name, color=list(color), research=copy.deepcopy(master_data.get("research", {})),
-                is_playable=True, at_war_with=[], pending_diplomacy={}, diplo_responses={}, draft_lists={},
-                claim_queue=[], revoke_queue=[], return_queue=[], release_puppet_queue=[],
-                master="", puppet_type="", spawned_territories=[])
     nation_data[country] = data
     return country
 
