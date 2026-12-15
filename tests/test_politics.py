@@ -109,7 +109,7 @@ class PoliticsScreenEditGuardTests(unittest.TestCase):
         nation_data = screen.map_screen.world.nation_data
 
         self.assertEqual((politics.economic_value(nation_data, "A"), screen.value), (0, 0))
-        self.assertEqual((politics.economic_drift(nation_data, "A"), screen.drift), (-1, 1))
+        self.assertEqual((politics.axis_drift(nation_data, "A", politics.ECONOMIC), screen.drift), (-1, 1))
         self.assertEqual(screen._previews, {politics.POLITICAL: c.POLITICS_STEP, politics.ECONOMIC: -c.POLITICS_STEP,
                                             politics.QUALITY: 0, politics.STRATEGY: 0})
         from screens.game.politics_screen import DRIFT_MARKER
@@ -181,7 +181,7 @@ class PoliticsScreenEditGuardTests(unittest.TestCase):
         screen.set_drift(1)
         screen.set_drift(-1, politics.ECONOMIC)
         self.assertEqual(politics.drift(map_screen.world.nation_data, "B"), -1)
-        self.assertEqual(politics.economic_drift(map_screen.world.nation_data, "B"), 1)
+        self.assertEqual(politics.axis_drift(map_screen.world.nation_data, "B", politics.ECONOMIC), 1)
         # Viewing the Military axes is not editing.
         self.tab(screen, politics.MILITARY).callback()
         self.assertEqual(screen.group, politics.MILITARY)
@@ -327,7 +327,7 @@ class EconomicDriftTests(unittest.TestCase):
         politics.tick(screen)
 
         self.assertEqual(politics.economic_value(screen.world.nation_data, "A"), c.POLITICS_MAX)
-        self.assertEqual(politics.economic_drift(screen.world.nation_data, "A"), 0)
+        self.assertEqual(politics.axis_drift(screen.world.nation_data, "A", politics.ECONOMIC), 0)
         self.assertEqual(politics.value(screen.world.nation_data, "A"), -c.POLITICS_STEP)
         self.assertEqual(politics.drift(screen.world.nation_data, "A"), -1)
 

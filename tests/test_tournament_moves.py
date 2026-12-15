@@ -1111,8 +1111,8 @@ class TournamentMoveTests(unittest.TestCase):
 
         self.assertEqual(summary["loaded"], 1, summary["rejections"])
         self.assertEqual(politics.economic_value(host.world.nation_data, "Leader"), 4)
-        self.assertEqual(politics.economic_drift(host.world.nation_data, "Leader"), -1)
-        self.assertEqual(politics.economic_drift(host.world.nation_data, "Member"), 0)
+        self.assertEqual(politics.axis_drift(host.world.nation_data, "Leader", politics.ECONOMIC), -1)
+        self.assertEqual(politics.axis_drift(host.world.nation_data, "Member", politics.ECONOMIC), 0)
         self.assertEqual(politics.axis_drift(host.world.nation_data, "Leader", politics.QUALITY), 1)
         self.assertEqual(politics.axis_drift(host.world.nation_data, "Leader", politics.STRATEGY), -1)
         self.assertEqual(politics.axis_drift(host.world.nation_data, "Member", politics.QUALITY), 0)
@@ -1134,7 +1134,7 @@ class TournamentMoveTests(unittest.TestCase):
 
         self.assertEqual(summary["loaded"], 1, summary["rejections"])
         self.assertEqual(politics.economic_value(host.world.nation_data, "Leader"), 4)
-        self.assertEqual(politics.economic_drift(host.world.nation_data, "Leader"), -1)
+        self.assertEqual(politics.axis_drift(host.world.nation_data, "Leader", politics.ECONOMIC), -1)
         self.assertEqual(politics.axis_drift(host.world.nation_data, "Leader", politics.QUALITY), 1)
         self.assertEqual(politics.axis_drift(host.world.nation_data, "Leader", politics.STRATEGY), -1)
         self.assertEqual(politics.drift(host.world.nation_data, "Leader"), 1)

@@ -170,7 +170,7 @@ class FactionOwnerTests(unittest.TestCase):
         self.assertEqual(record["members"], ["A", "B"])
         self.assertEqual(record["pre_war_borders"], {"1": "A", "2": "A"})
         self.assertNotIn("FACTION_WAR_MAPS", context.world.nation_data)
-        self.assertEqual(queries.get_historical_owner(context.world.map_data[1], "Renamed Pact", context.world.nation_data), "A")
+        self.assertEqual(faction_records.recorded_pre_war_owner(context.world.nation_data, 1), "A")
         snapshot = json.loads(json.dumps(queries.build_save_dict(context)))
         self.assertEqual(snapshot["nation_data"]["FACTION_WAR_MAPS"], {"Renamed Pact": {"1": "A", "2": "A"}})
         # Canonical records take precedence over stale country projections.

@@ -171,11 +171,6 @@ def binds_whole_bloc(role):
     return role in (BLOC_LEADER, MEMBER_SEPARATE_PEACE)
 
 
-def costs_membership(role):
-    """Whether signing this deal takes an individual member out of its faction."""
-    return role in (SEPARATE_PEACE, MEMBER_SEPARATE_PEACE)
-
-
 def departing_member(sender, target, nation_data):
     """Which signatory is settling on its own authority and owes its membership."""
     role = negotiation_role(sender, target, nation_data)

@@ -643,13 +643,3 @@ def apply_puppet_release(map_data, nation_data, master, core_nation, context, re
     }
     log_global_event(nation_data, event[plan.action])
     return country
-
-
-def finalize_create_puppet(map_data, nation_data, master, core_nation, context,
-                         keep_cores=False, release_type=c.PUPPET_TYPE_INTEGRATED, *, destination=None):
-    """Resolve a release immediately for callers outside the turn queue."""
-    plan = plan_puppet_release(map_data, nation_data, master, core_nation, release_type, keep_cores,
-                               destination=destination)
-    if plan.action:
-        return apply_puppet_release(map_data, nation_data, master, core_nation, context, release_type, plan)
-    return None

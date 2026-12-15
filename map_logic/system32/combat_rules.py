@@ -197,13 +197,6 @@ def _coalition_groups(columns, nation_data):
     return list(groups.values())
 
 
-def coalitions(owners, nation_data):
-    """The coalitions a list of nation names falls into, for tests and the UI."""
-    columns = _columns([[{"owner": owner} for owner in owners]])
-    return [[columns[i][1] for i in group]
-            for group in _coalition_groups(columns, nation_data)]
-
-
 def combat_width_for_terrain(terrain):
     """Return the shared tile width for a terrain name.
 

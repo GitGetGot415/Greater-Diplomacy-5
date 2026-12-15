@@ -204,11 +204,6 @@ def drift(nation_data, nation):
     return axis_drift(nation_data, nation, POLITICAL)
 
 
-def economic_drift(nation_data, nation):
-    """Read the economic direction: -1 planned, 0 hold, +1 market."""
-    return axis_drift(nation_data, nation, ECONOMIC)
-
-
 def set_axis_value(nation_data, nation, axis, new_value):
     """Pins a nation's position on one axis outright. The map editor's starting value."""
     nation_data.setdefault(nation, {})[AXES_BY_ID[axis]["value_key"]] = clamp(new_value)

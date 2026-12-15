@@ -174,13 +174,6 @@ def faction_request_leadership_error(sender, target, action, nation_data):
     return None
 
 
-def get_historical_owner(province, faction_name, nation_data):
-    """Read the shared baseline, retaining the faction argument for callers."""
-    """Returns the pre-war owner of a tile if a faction war is active, otherwise the primary core."""
-    recorded = faction_records.recorded_pre_war_owner(nation_data, province["id"])
-    return recorded or next(iter(province.get("cores") or ()), None)
-
-
 def resolve_integrated_puppet_owner(province, new_owner, nation_data):
     """Route an integrated subject's non-starting conquest to its overlord."""
     visited = set()

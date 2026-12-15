@@ -16,17 +16,6 @@ def dump_compact(value):
     return json.dumps(value, separators=(', ', ': '))
 
 
-def render_compact_mapping(mapping, newline="\n"):
-    """Renders a mapping with one compact JSON value per top-level line."""
-    items = list(mapping.items())
-    lines = ["{"]
-    for index, (key, value) in enumerate(items):
-        comma = "," if index < len(items) - 1 else ""
-        lines.append(f'    {json.dumps(str(key))}: {dump_compact(value)}{comma}')
-    lines.append("}")
-    return newline.join(lines)
-
-
 def load_json_or_empty(path):
     """A JSON file's contents, or {} if it is missing or unreadable.
 
