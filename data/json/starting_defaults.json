@@ -5,6 +5,7 @@
         "days_per_turn": "Default",
         "ai_disabled": false,
         "comically_naive_ai": false,
+        "predictive_ai": false,
         "force_time_appropriate_research": false,
         "unit_turn_overrides": {},
         "unit_disabled": [],

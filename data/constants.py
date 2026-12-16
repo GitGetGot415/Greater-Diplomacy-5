@@ -225,6 +225,7 @@ DEFAULT_USE_SCRIPTED_EVENTS = get_starting_value("game_setup", "use_scripted_eve
 DEFAULT_USE_FOCUS_TREES = get_starting_value("game_setup", "use_focus_trees")
 DEFAULT_AI_DISABLED = get_starting_value("scenario_settings.json", "ai_disabled")
 DEFAULT_COMICALLY_NAIVE_AI = get_starting_value("scenario_settings.json", "comically_naive_ai")
+DEFAULT_PREDICTIVE_AI = get_starting_value("scenario_settings.json", "predictive_ai")
 
 # --- RESEARCH ---
 DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH = get_starting_value("scenario_settings.json", "force_time_appropriate_research")
