@@ -12,7 +12,7 @@ from data import queries
 # The movement processor first: importing ai_world on its own starts an existing import cycle.
 from map_logic.system32 import movement_processor  # noqa: F401
 from tests.stub_map_screen import StubMapScreen
-from map_logic.ai import ai_world
+from map_logic.ai import ai_movement, ai_world
 
 
 def fixture_unit(owner, unit_id, path=None, speed=1):
@@ -104,6 +104,82 @@ class OrderForecastTests(PredictiveFixture):
         self.assertTrue(queries.order_forecast_is_known(forecast, {1}))
         self.assertTrue(queries.order_forecast_is_known(forecast, {3}))
         self.assertFalse(queries.order_forecast_is_known(forecast, {4}))
+
+
+class CaptureTests(PredictiveFixture):
+    """A takes the front tile as P's strong stack leaves it, but only when that is safe.
+
+    P's stack is far too strong for A's lone unit to attack, so an ordinary AI
+    leaves it alone and any move onto the front tile comes from the forecast.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.ai_unit = self.place(self.a_home, self.fighter("A", "ai unit", attack=10, health=100))
+
+    @staticmethod
+    def fighter(owner, unit_id, path=None, *, attack, health, speed=1):
+        unit = fixture_unit(owner, unit_id, path, speed=speed)
+        unit.update(attack=attack, defense=0, health=health, max_health=health)
+        return unit
+
+    def strong_player_unit(self, tile, unit_id, path=None, speed=1):
+        return self.place(tile, self.fighter("P", unit_id, path, attack=500, health=2000, speed=speed))
+
+    def plan(self):
+        ai_movement.process_ai_unit_orders(self.game, countries=["A"])
+        return self.ai_unit.get("order", {}).get("path", [])
+
+    def test_it_takes_a_tile_as_the_player_retreats_from_it(self):
+        self.strong_player_unit(self.front, "retreating", [self.rear])
+        self.assertEqual(self.plan(), [self.front])
+
+    def test_without_the_rule_it_leaves_the_strong_stack_alone(self):
+        self.strong_player_unit(self.front, "retreating", [self.rear])
+        self.game.world.scenario_settings["predictive_ai"] = False
+        self.assertEqual(self.plan(), [])
+
+    def test_both_moves_happen_together_without_a_fight(self):
+        player = self.strong_player_unit(self.front, "retreating", [self.rear])
+        self.plan()
+        movement_processor.process_movement(self.game)
+        self.assertIn(self.ai_unit, self.game.world.id_to_province[self.front]["units"])
+        self.assertIn(player, self.game.world.id_to_province[self.rear]["units"])
+        self.assertEqual(self.ai_unit["health"], 100)
+
+    def test_a_retreat_that_can_come_back_around_is_not_taken(self):
+        """At speed 2 the retreating stack can reach A's only exit next turn."""
+        self.strong_player_unit(self.front, "retreating", [self.rear], speed=2)
+        self.assertEqual(self.plan(), [])
+
+    def test_a_flank_waiting_beside_the_exit_is_not_taken(self):
+        flank = self.game.add_province("P")["id"]
+        self.game.border(flank, self.a_home)
+        self.strong_player_unit(self.front, "retreating", [self.rear])
+        self.strong_player_unit(flank, "waiting")
+        self.assertEqual(self.plan(), [])
+
+    def test_an_exit_next_to_unseen_ground_is_not_a_sure_escape(self):
+        hidden = self.game.add_province("P")["id"]
+        self.game.border(hidden, self.a_home)
+        self.strong_player_unit(self.front, "retreating", [self.rear])
+        self.game.ai_world = ai_world.build(self.game)
+        seen = {self.a_home, self.front, self.rear}
+        with mock.patch.object(self.game.ai_world, "visible_provinces", return_value=seen):
+            # The hidden tile is empty enemy land, which A may still walk into.
+            self.assertNotIn(self.front, self.plan())
+
+    def test_an_advance_out_of_the_tile_is_pinned_so_the_tile_is_not_free(self):
+        self.strong_player_unit(self.front, "advancing", [self.a_home])
+        self.assertNotEqual(self.plan(), [self.front])
+
+    def test_a_capture_that_would_leave_the_unit_out_of_supply_is_not_taken(self):
+        self.strong_player_unit(self.front, "retreating", [self.rear])
+        unsupplied = queries.SupplyStatus((0.0, 0.0, 0.0), 0.0)
+        with mock.patch.object(queries.SupplySnapshot, "land_supply_after_capture",
+                               return_value=(unsupplied,)) as forecast:
+            self.assertEqual(self.plan(), [])
+        self.assertEqual(forecast.call_args.args[1], {self.front: "A"})
 
 
 if __name__ == "__main__":
