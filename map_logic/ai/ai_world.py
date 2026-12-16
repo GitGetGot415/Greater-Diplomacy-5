@@ -128,6 +128,8 @@ class AIWorld:
         self._economies = None
         self._major_powers = None
         self._visible = {}
+        self._player_orders = None
+        self._predicted_orders = {}
         self._land_value = {}
         self._perceived_military = {}
         self._perceived_econ = {}
@@ -365,6 +367,29 @@ class AIWorld:
             # This builds the same view a player's map uses, so the AI sees no more and no less.
             self._visible[viewer] = queries.viewer_visible_provinces(self, viewer)
         return self._visible[viewer]
+
+    def predicted_orders(self, viewer):
+        """Player unit orders an AI `viewer` knows in advance under the Predictive AI rule.
+
+        Empty unless the rule is on, `viewer` is not a player (Automate This
+        Turn plans for a player and never reads another player's orders), and
+        the game is not tactical. Every player order is forecast in one sweep;
+        each viewer keeps the ones its own view reveals.
+        """
+        if viewer not in self._predicted_orders:
+            enabled = (self.context is not None and viewer not in self.human_players
+                       and not session_for(self.context).tactical_mode
+                       and queries.get_scenario_flag("predictive_ai", c.DEFAULT_PREDICTIVE_AI,
+                                                     self.scenario_settings))
+            known = ()
+            if enabled:
+                if self._player_orders is None:
+                    self._player_orders = tuple(queries.player_order_forecasts(self.context, self.human_players))
+                visible = self.visible_provinces(viewer)
+                known = tuple(forecast for forecast in self._player_orders
+                              if queries.order_forecast_is_known(forecast, visible))
+            self._predicted_orders[viewer] = known
+        return self._predicted_orders[viewer]
 
     def land_value(self, nation):
         """What a country's territory is worth, from the public map alone."""

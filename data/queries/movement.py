@@ -1,6 +1,7 @@
 """Unit move steps, path-finding, and air move orders."""
 
 import collections
+from dataclasses import dataclass
 import data.constants as c
 from data.state_access import world_for
 from data.queries.geometry import is_water_province
@@ -13,7 +14,7 @@ from data.queries.unit_info import (
     is_naval_unit,
     unit_is_air_drop_recovering,
 )
-from data.queries.combat_state import get_unit_combat_owner, is_hostile_territory
+from data.queries.combat_state import get_unit_combat_owner, is_hostile_territory, unit_command_country
 from data.queries.diplomacy import are_at_war, get_enemies
 from data.queries.factions import friendly_nations_view
 from data.queries.movement_access import can_convoy_enter, can_land_units_enter, can_ships_enter
@@ -178,6 +179,57 @@ def find_movement_pins(context, records=None, *, step=0):
     return {id(unit) for unit, province in records
             if (attackers := incoming.get(province["id"]))
             and move_is_pinned(context, unit, unit["order"]["path"], attackers, step=step)}
+
+
+@dataclass(frozen=True)
+class OrderForecast:
+    """One player-commanded unit's order as it will play out this turn.
+
+    `steps` are the tiles a MOVE enters this turn, in order; empty for a unit
+    that stays. `withdraws` is true when the route attacks nothing, so an
+    arriving enemy cannot pin it (move_is_pinned) and the unit really leaves.
+    """
+    unit: dict
+    origin: int
+    steps: tuple
+    withdraws: bool
+
+    @property
+    def end(self):
+        """The tile the unit stands on when this turn's movement ends."""
+        return self.steps[-1] if self.steps else self.origin
+
+
+def player_order_forecasts(context, players):
+    """This turn's unit orders of every unit that `players` command.
+
+    Movement uses the same rules as process_movement: this turn's speed, and
+    no exit from a fight except a first-step withdrawal. order_forecast_is_known
+    says which of them a viewer knows.
+    """
+    world = world_for(context)
+    players = set(players)
+    forecasts = []
+    for province in world.map_data.values():
+        for unit in province.get("units", ()):
+            order = unit.get("order")
+            if (not isinstance(order, dict) or unit.get("health", 0) <= 0
+                    or (order.get("type") == "MOVE" and not order.get("path"))
+                    or unit_command_country(unit, world.nation_data) not in players):
+                continue
+            moving = (bool(ground_move_records(context, [(unit, province)]))
+                      and can_unit_leave_current_combat(context, unit, province))
+            steps = tuple(order["path"][:queries.unit_movement_speed(unit)]) if moving else ()
+            forecasts.append(OrderForecast(unit, province["id"], steps,
+                                           not steps or not move_route_enters_combat(context, unit)))
+    return forecasts
+
+
+def order_forecast_is_known(forecast, visible_provinces):
+    """Whether a viewer knows this order: the unit starts on, or this turn's
+    movement enters, a province in `visible_provinces`. None means no fog."""
+    return (visible_provinces is None or forecast.origin in visible_provinces
+            or not visible_provinces.isdisjoint(forecast.steps))
 
 
 def find_unit_move_path(unit, start_province, destination_id, id_to_province, nation_data, *, context=None):
