@@ -32,6 +32,7 @@ from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
 from map_logic.diplomacy.action_definitions import handlers_for
 from map_logic.diplomacy.faction_actions import finalize_create_faction, finalize_faction_join, join_faction_wars
 from map_logic.diplomacy.diplomacy_events import log_global_event
+from map_logic.diplomacy.diplomacy_messages import SHARED_OUTCOME_ACTION, send_system_notice
 
 
 class TreatyOutcome(NamedTuple):
@@ -209,7 +210,13 @@ def _accept_trade(host, action, proposer, accepter, params, escrow):
             deal_effects.release_escrow(host.world.nation_data, escrow, proposer)
         return _blocked("TRADE_AT_WAR")
     agreement = deal_mod.coerce(params, proposer, accepter, kind=deal_mod.KIND_TRADE)
-    deal_effects.execute(host, agreement, escrowed=_escrow_pool(proposer, escrow))
+    dropped = deal_effects.execute(host, agreement, escrowed=_escrow_pool(proposer, escrow))
+    # Peace notes go to the global log (deal_effects.announce). A trade concerns
+    # only its two parties, so they are told directly what could not be delivered.
+    if dropped:
+        send_system_notice(host, proposer, accepter,
+                           "\n".join(f"Trade note: {note}" for note in dropped),
+                           SHARED_OUTCOME_ACTION, related_action=action)
     return _canned("ACCEPT_TRADE")
 
 

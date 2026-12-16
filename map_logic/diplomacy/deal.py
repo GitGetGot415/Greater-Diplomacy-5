@@ -340,6 +340,27 @@ def receiver_ids_by_recipient(deal):
     return receivers
 
 
+def promised_elsewhere(deal, target, pending, nation_data):
+    """Sentences for each other open offer that names a province this deal names.
+
+    A nation may put a province in only one of its open offers at a time, so
+    two accepted offers cannot both promise the same land. `pending` is the
+    sender's pending_diplomacy. Its offer to `target` is the one this deal
+    replaces, so it does not count.
+    """
+    ids = set(tile_transfers(deal)) if is_deal(deal) else set()
+    problems = []
+    for other, info in sorted(pending.items()):
+        if other == target or not isinstance(info, dict) or not is_deal(info.get("parameters")):
+            continue
+        shared = len(ids & set(tile_transfers(info["parameters"])))
+        if shared:
+            problems.append(f"{shared} {_tile_word(shared)} in this offer "
+                            f"{'is' if shared == 1 else 'are'} already in your offer to "
+                            f"{queries.get_country_display_name(other, nation_data)}.")
+    return problems
+
+
 def _out_of_reach(clause, map_data, reach_index=None, pending=()):
     """Complaints about provinces the receiver has no way of getting to.
 

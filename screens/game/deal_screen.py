@@ -844,6 +844,15 @@ class Deal_Screen(MapOverlayScreen):
         setattr(self, attr, not getattr(self, attr))
         self.refresh_ui()
 
+    def _offer_problems(self, agreement):
+        """Everything that stops this offer from being sent."""
+        nation_data = self.map_screen.world.nation_data
+        return (deal_mod.validate(agreement, self.map_screen.world.map_data, nation_data,
+                                  reach_index=self.reach)
+                + deal_mod.promised_elsewhere(agreement, self.target_nation,
+                                              nation_data[self.player].get("pending_diplomacy", {}),
+                                              nation_data))
+
     def _refresh_readouts(self):
         """Recomputes the leverage bar and the acceptance line.
 
@@ -857,9 +866,7 @@ class Deal_Screen(MapOverlayScreen):
         agreement = self.build_deal()
         self.leverage = (war_score.for_treaty(self.map_screen, self.player, agreement, self.world)
                          if self.is_peace else None)
-        self.problems = deal_mod.validate(agreement, self.map_screen.world.map_data,
-                                          self.map_screen.world.nation_data,
-                                          reach_index=self.reach)
+        self.problems = self._offer_problems(agreement)
         self.bound = peace_scope.bound_members(self.my_side, self.player)
         self.moot = self.moot_picks()
         self.reverting = len(self.occupied_of_theirs() - set(self.take_ids))
@@ -975,9 +982,7 @@ class Deal_Screen(MapOverlayScreen):
 
     def confirm(self):
         agreement = self.build_deal()
-        problems = deal_mod.validate(agreement, self.map_screen.world.map_data,
-                                     self.map_screen.world.nation_data,
-                                     reach_index=self.reach)
+        problems = self._offer_problems(agreement)
         if problems:
             self.map_screen.show_feedback(problems[0])
             return

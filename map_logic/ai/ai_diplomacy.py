@@ -310,7 +310,12 @@ def _execute_candidates(context, ai_name, pending, candidates, messages=None):
     happens with the model off or after a Force Skip.
     """
     messages = messages or {}
+    nation_data = world_for(context).nation_data
     for candidate in candidates:
+        # A province may be in only one open offer, as for a player.
+        if deal_mod.promised_elsewhere(candidate.payload.get("parameters"), candidate.target,
+                                       pending, nation_data):
+            continue
         _queue_proactive_proposal(
             context, pending, ai_name, candidate.target, candidate.action,
             context_target=candidate.payload.get("context_target"),

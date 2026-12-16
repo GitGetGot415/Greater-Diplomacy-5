@@ -17,7 +17,9 @@ offer and a player's offer go down the same path.
 import unittest
 
 
-from map_logic.diplomacy import diplomacy_messages, player_diplomacy_actions
+from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError
+from data.state_access import BackendState
+from map_logic.diplomacy import deal, diplomacy_messages, player_diplomacy_actions
 from tests.stub_map_screen import StubMapScreen
 
 
@@ -166,6 +168,69 @@ class PlayerTradeEscrowTests(unittest.TestCase):
 
         self.game.run_turn()
         self.assertEqual(self.game.world.nation_data["A"]["materials"], 800)
+
+
+class TradeTerritoryConflictTests(unittest.TestCase):
+    """A province can be in only one open offer from its sender, and a trade
+    that settles after its province has gone tells both sides what was dropped."""
+
+    def setUp(self):
+        self.game = StubMapScreen(["A", "B", "C"], human_players=("A", "B", "C"))
+        self.province = self.game.add_province("A")["id"]
+        self.game.border(self.province, *(self.game.home_of(n)["id"] for n in "ABC"))
+
+    def offer(self, giver, receiver, payer, recipient):
+        return deal.new(deal.KIND_TRADE, [payer], [recipient], [
+            deal.tiles_clause(giver, receiver, [self.province]),
+            deal.resources_clause(receiver, giver, "materials", 100)])
+
+    def test_a_sender_cannot_put_one_province_in_two_open_offers(self):
+        self.assertEqual(self.game.propose("A", "B", "TRADE", parameters=self.offer("A", "B", "A", "B")),
+                         "Message drafted. Will send at end of turn.")
+        reason = self.game.propose("A", "C", "TRADE", parameters=self.offer("A", "C", "A", "C"))
+        self.assertIn("already in your offer to", reason)
+        self.assertEqual(self.game.pending_action("A", "C"), "")
+        self.game.run_turn()
+        reason = self.game.propose("A", "C", "TRADE", parameters=self.offer("A", "C", "A", "C"))
+        self.assertIn("already in your offer to", reason, "an offer in flight is still open")
+
+    def test_a_trade_whose_province_has_gone_reports_the_drop_to_both_sides(self):
+        self.game.propose("B", "A", "TRADE", parameters=self.offer("A", "B", "B", "A"))
+        self.game.propose("C", "A", "TRADE", parameters=self.offer("A", "C", "C", "A"))
+        self.game.run_turn()
+        for sender in "BC":
+            self.game.answer("A", sender, diplomacy_messages.RESPONSE_ACCEPT, "TRADE")
+        self.game.run_turn()
+
+        winner = self.game.owner_of(self.province)
+        self.assertIn(winner, ("B", "C"))
+        loser = "C" if winner == "B" else "B"
+        for owner, other in ((loser, "A"), ("A", loser)):
+            self.assertTrue(any("Trade note:" in text and "could not be given" in text
+                                for text in self.game.inbound(owner, other)))
+        for owner, other in ((winner, "A"), ("A", winner)):
+            self.assertFalse(any("Trade note:" in text for text in self.game.inbound(owner, other)))
+        self.assertEqual(self.game.world.nation_data[loser]["materials"], 900,
+                         "the other terms still settle")
+
+    def test_server_rejects_a_draft_that_names_one_province_twice(self):
+        context = BackendState()
+        context.world.nation_data.update(self.game.world.nation_data)
+        context.world.map_data.update(self.game.world.map_data)
+        driver = MapRealtimeDriver(context)
+        command = {"type": "country_diplomacy", "pending": {
+            receiver: {"action": "TRADE", "message": "", "parameters": self.offer("A", receiver, "A", receiver)}
+            for receiver in "BC"}}
+        with self.assertRaises(RealtimeError):
+            driver.validate_draft("A", [command])
+        del command["pending"]["C"]
+        driver.validate_draft("A", [command])
+        diplomacy_messages.set_pending(context.world.nation_data, "A", "B", "TRADE", turns=1,
+                                       parameters=self.offer("A", "B", "A", "B"))
+        command["pending"] = {"C": {"action": "TRADE", "message": "",
+                                    "parameters": self.offer("A", "C", "A", "C")}}
+        with self.assertRaises(RealtimeError):
+            driver.validate_draft("A", [command])
 
 
 if __name__ == "__main__":

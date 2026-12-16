@@ -96,6 +96,9 @@ def _submit_diplomacy_action(context, player_name, target_name, action_type, cus
                              allow_member_disband=allow_member_disband)
     if not available.allowed:
         return available.reason
+    promised = deal_mod.promised_elsewhere(parameters, target_name, pending, nation_data)
+    if promised:
+        return promised[0]
     if action_type in puppet_actions.DIVISION_COMMAND_ACTIONS:
         try:
             puppet_actions.division_command_targets(context, player_name, target_name, action_type, parameters)

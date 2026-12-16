@@ -14,7 +14,7 @@ from map_logic import focus_trees, politics
 from data.game_state import WorldState
 from data.state_access import BackendState
 from data import queries
-from map_logic.diplomacy import volunteers, faction_actions, diplomacy_messages, peace_scope, puppet_actions, restrictions, diplomacy_lifecycle as lifecycle
+from map_logic.diplomacy import volunteers, faction_actions, diplomacy_messages, peace_scope, puppet_actions, restrictions, diplomacy_lifecycle as lifecycle, deal as deal_mod
 from map_logic.diplomacy.puppet_actions import canonical_puppet_release_queue
 from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, UNILATERAL_ACTIONS, availability
 from map_logic.actions import unit_actions, production_actions
@@ -799,6 +799,19 @@ class PlayerActions:
                 if entry["action"] == "CEASEFIRE":
                     entry["action"] = peace_scope.action_for(agreement)
                 entry["parameters"] = agreement
+
+        # apply_draft keeps travelling offers over a new draft to the same target.
+        in_flight = {target: info for target, info in
+                     self._country(country_id).get("pending_diplomacy", {}).items()
+                     if isinstance(info, dict) and info.get("turns", 0) > 0}
+        offers = {**canonical_pending, **in_flight}
+        for target, entry in canonical_pending.items():
+            if target in in_flight:
+                continue
+            problems = deal_mod.promised_elsewhere(entry.get("parameters"), target, offers,
+                                                   self.world.nation_data)
+            if problems:
+                raise PlayerActionError(problems[0])
 
         canonical_lists = {}
         for target, messages in draft_lists.items():
