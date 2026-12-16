@@ -777,6 +777,7 @@ def handle_event(map_screen, event, orders_screen=None):
             return True
         close_rect = _close_rect(rect)
         if close_rect.collidepoint(event.pos):
+            sound_effects.play_ui_sound("click")
             queries.disband_army(map_screen.session.player_country, army["id"],
                                   map_screen.world.nation_data, map_screen.world.map_data)
             _refresh_presentation(map_screen)
@@ -784,16 +785,20 @@ def handle_event(map_screen, event, orders_screen=None):
         elif _move_up_rect(rect).collidepoint(event.pos):
             if queries.move_army(map_screen.session.player_country, army["id"], -1,
                                   map_screen.world.nation_data, map_screen.world.map_data):
+                sound_effects.play_ui_sound("select_view")
                 _refresh_presentation(map_screen)
                 map_screen.show_feedback(f"Moved {army['name']} up.")
         elif _move_down_rect(rect).collidepoint(event.pos):
             if queries.move_army(map_screen.session.player_country, army["id"], 1,
                                   map_screen.world.nation_data, map_screen.world.map_data):
+                sound_effects.play_ui_sound("select_view")
                 _refresh_presentation(map_screen)
                 map_screen.show_feedback(f"Moved {army['name']} down.")
         elif _target_area_rect(rect).collidepoint(event.pos):
+            sound_effects.play_ui_sound("select_view")
             _open_target_area(map_screen, army)
         elif _edit_rect(rect).collidepoint(event.pos):
+            sound_effects.play_ui_sound("select_view")
             _open_editor(map_screen, army, orders_screen.refresh_ui if orders_screen is not None else None)
         else:
             map_screen.select_army(army["id"], open_orders=orders_screen is None)
