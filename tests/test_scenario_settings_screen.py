@@ -51,5 +51,37 @@ class FogOfWarSliderTests(unittest.TestCase):
                          (c.DEFAULT_FOG_OF_WAR, c.DEFAULT_FOG_OF_WAR_STRENGTH))
 
 
+class AiSectionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        app_harness.boot()
+
+    def setUp(self):
+        from screens.setup.scenario_settings import Scenario_Settings
+        self.enterContext(mock.patch.object(queries, "get_scenario_settings", return_value=None))
+        self.enterContext(mock.patch.object(queries, "save_scenario_settings"))
+        self.screen = Scenario_Settings()
+
+    def button(self, prefix):
+        return next(element for element in self.screen.elements
+                    if getattr(element, "text", "").startswith(prefix) and not hasattr(element, "dragging"))
+
+    def ai_controls(self):
+        return self.button("Comically Naive AI"), self.screen.turns_slider, self.screen.chance_slider
+
+    def test_turning_the_ai_off_disables_the_other_ai_rules_until_it_is_back_on(self):
+        self.screen.settings["ai_disabled"] = False
+        self.screen.refresh_ui()
+        self.assertFalse(any(control.disabled for control in self.ai_controls()))
+        self.button("AI:").callback()
+        self.assertTrue(self.screen.settings["ai_disabled"])
+        self.assertTrue(all(control.disabled for control in self.ai_controls()))
+        self.assertEqual(self.screen.turns_slider.get_display_string(),
+                         f"Turns Before War: {int(self.screen.settings['turns_to_wait_before_war'])}",
+                         "a disabled slider still shows its saved value")
+        self.button("AI:").callback()
+        self.assertFalse(any(control.disabled for control in self.ai_controls()))
+
+
 if __name__ == "__main__":
     unittest.main()

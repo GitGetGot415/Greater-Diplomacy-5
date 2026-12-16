@@ -269,24 +269,33 @@ class Scenario_Settings(Screen):
         ai_disabled = queries.get_scenario_flag("ai_disabled", c.DEFAULT_AI_DISABLED, self.settings)
         naive = queries.get_scenario_flag("comically_naive_ai", c.DEFAULT_COMICALLY_NAIVE_AI, self.settings)
 
-        elements = [
+        naive_button = make_toggle_button(AI_BTN_X, AI_TOP_Y + ROW_H, "scenario_setting_button", "Comically Naive AI",
+                                          naive, lambda: self.toggle("comically_naive_ai", c.DEFAULT_COMICALLY_NAIVE_AI),
+                                          font_preset="button_small")
+        turns_slider = self.build_ai_slider("turns_slider", AI_TOP_Y + 2 * ROW_H, "turns_to_wait_before_war",
+                                            c.TURNS_TO_WAIT_BEFORE_WAR, MAX_TURNS_BEFORE_WAR,
+                                            lambda v: f"Turns Before War: {int(v)}", int)
+        chance_slider = self.build_ai_slider("chance_slider", AI_TOP_Y + 3 * ROW_H, "ai_war_declaration_chance",
+                                             c.AI_WAR_DECLARATION_CHANCE, 1.0,
+                                             lambda v: f"War Chance: {v:.2f}", float)
+        # The other AI rules do nothing while the AI is off; their saved values are kept.
+        if ai_disabled:
+            naive_button.apply_state(enabled=False)
+            for slider in (turns_slider, chance_slider):
+                slider.disabled = True
+                slider.show_value_when_disabled = True
+
+        return [
             self.make_info_button(AI_INFO_X, AI_TOP_Y, "AI", AI_TOGGLE_TOOLTIP),
             make_toggle_button(AI_BTN_X, AI_TOP_Y, "scenario_setting_button", "AI", not ai_disabled,
                                self.toggle_ai_disabled, font_preset="button_small"),
             self.make_info_button(AI_INFO_X, AI_TOP_Y + ROW_H, "Comically Naive AI", AI_NAIVE_TOOLTIP),
-            make_toggle_button(AI_BTN_X, AI_TOP_Y + ROW_H, "scenario_setting_button", "Comically Naive AI", naive,
-                               lambda: self.toggle("comically_naive_ai", c.DEFAULT_COMICALLY_NAIVE_AI),
-                               font_preset="button_small"),
+            naive_button,
             self.make_info_button(AI_INFO_X, AI_TOP_Y + 2 * ROW_H, "Turns Before War", AI_TURNS_TOOLTIP),
-            self.build_ai_slider("turns_slider", AI_TOP_Y + 2 * ROW_H, "turns_to_wait_before_war",
-                                 c.TURNS_TO_WAIT_BEFORE_WAR, MAX_TURNS_BEFORE_WAR,
-                                 lambda v: f"Turns Before War: {int(v)}", int),
+            turns_slider,
             self.make_info_button(AI_INFO_X, AI_TOP_Y + 3 * ROW_H, "War Chance", AI_CHANCE_TOOLTIP),
-            self.build_ai_slider("chance_slider", AI_TOP_Y + 3 * ROW_H, "ai_war_declaration_chance",
-                                 c.AI_WAR_DECLARATION_CHANCE, 1.0,
-                                 lambda v: f"War Chance: {v:.2f}", float),
+            chance_slider,
         ]
-        return elements
 
     def build_value_slider(self, x, y, attr, key, default, max_value, label_for, cast):
         """A slider bound straight to a numeric scenario setting.
