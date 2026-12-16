@@ -23,14 +23,14 @@ INFO_GAP = 10  # gap between an info button's right edge and its setting button'
 INFO_Y_NUDGE = (c.SIZES["scenario_setting_button"][1] - c.SIZES["scenario_setting_info"][1]) // 2
 
 # --- Left column: general scenario rules ---
+# High enough that the Fog of War slider's label clears it.
+LEFT_HEADER_Y = 62
 LEFT_TOP_Y = 110
 LEFT_BTN_X = 330
 LEFT_INFO_X = LEFT_BTN_X - c.SIZES["scenario_setting_info"][0] - INFO_GAP
-
-# The fog intensity slider rides alongside the fog toggle on its row.
-FOG_SLIDER_X = 545
-FOG_SLIDER_WIDTH = 170
-FOG_SLIDER_Y_OFFSET = 8
+# Fog of War is the first row; the on/off rules follow it.
+FOG_ROW_Y = LEFT_TOP_Y
+TOGGLE_TOP_Y = LEFT_TOP_Y + ROW_H
 
 # --- Right column: AI settings, boxed off to keep it visually distinct ---
 AI_PANEL_TOP = 85
@@ -62,9 +62,6 @@ STATS_EDITOR_ROW_Y = 675
 # scenario rule: adding a row here gives it a button, a toggle, an info
 # button and a reset entry, in that order down the left column.
 TOGGLE_ROWS = [
-    ("fog_of_war", c.DEFAULT_FOG_OF_WAR, "Fog of War",
-     "Hides territory and units you can't currently see. Use the slider "
-     "beside it to set how strong the effect is: Lite, Normal, or Extreme."),
     ("casus_belli_required", c.DEFAULT_CASUS_BELLI, "Casus Belli Required",
      "Requires a valid justification (casus belli) before a country can declare war on another."),
     ("free_repairs", c.DEFAULT_FREE_REPAIRS, "Free Repairs",
@@ -105,8 +102,13 @@ DEFENSE_FLOOR_TOOLTIP = (
     "this floor and 100% as its health drops. 0% means a dying unit blocks "
     "no damage at all; 100% means health has no effect on defense.")
 
-# Slider stops for fog_of_war_strength, as (saved value, slider position).
-FOG_STRENGTH_STEPS = [("lite", 0.0), ("normal", 1.0), ("extreme", 2.0)]
+FOG_TOOLTIP = ("Hides territory and units you can't currently see. Off turns it off; "
+               "Lite, Normal, and Extreme set how strong the effect is.")
+
+# Fog of War slider stops, as (name, slider position). "off" clears fog_of_war;
+# the others turn it on and are saved as fog_of_war_strength.
+FOG_OFF = "off"
+FOG_STEPS = [(FOG_OFF, 0.0), ("lite", 1.0), ("normal", 2.0), ("extreme", 3.0)]
 
 # Highest number of turns the "wait before war" AI slider can reach.
 MAX_TURNS_BEFORE_WAR = 100.0
@@ -168,7 +170,7 @@ class Scenario_Settings(Screen):
     def default_settings(self):
         """Return starting values for this screen. Keep separate editor settings."""
         keys = [key for key, _default, _label, _tip in TOGGLE_ROWS] + [
-            "fog_of_war_strength", "days_per_turn",
+            "fog_of_war", "fog_of_war_strength", "days_per_turn",
             "truce_turns", "ai_disabled", "comically_naive_ai", "turns_to_wait_before_war",
             "ai_war_declaration_chance", "damage_at_zero_health",
             "defense_at_zero_health", "force_time_appropriate_research",
@@ -184,16 +186,17 @@ class Scenario_Settings(Screen):
     def refresh_ui(self):
         self.elements = [make_back_button(self.exit_screen)]
 
+        self.elements.append(self.make_info_button(LEFT_INFO_X, FOG_ROW_Y, "Fog of War", FOG_TOOLTIP))
+        self.elements.append(self.build_fog_slider())
+
         for i, (key, default, label, tooltip) in enumerate(TOGGLE_ROWS):
-            y = LEFT_TOP_Y + i * ROW_H
+            y = TOGGLE_TOP_Y + i * ROW_H
             is_on = queries.get_scenario_flag(key, default, self.settings)
             self.elements.append(self.make_info_button(LEFT_INFO_X, y, label, tooltip))
             self.elements.append(
                 make_toggle_button(LEFT_BTN_X, y, "scenario_setting_button", label, is_on,
                                    lambda k=key, d=default: self.toggle(k, d), font_preset="button_small")
             )
-
-        self.elements.append(self.build_fog_slider())
 
         dpt_val = self.settings.get("days_per_turn", starting_defaults.get_starting_value("scenario_settings.json", "days_per_turn"))
         self.elements.append(self.make_info_button(LEFT_INFO_X, DAYS_PER_TURN_ROW_Y, "Days Per Turn", DAYS_PER_TURN_TOOLTIP))
@@ -227,24 +230,30 @@ class Scenario_Settings(Screen):
         ])
 
     def build_fog_slider(self):
-        """The Lite/Normal/Extreme intensity slider that sits next to the fog toggle."""
-        strength = self.settings.get("fog_of_war_strength", c.DEFAULT_FOG_OF_WAR_STRENGTH)
-        value = dict(FOG_STRENGTH_STEPS).get(strength, 1.0)
-        max_value = FOG_STRENGTH_STEPS[-1][1]
+        """The Off/Lite/Normal/Extreme slider that sets fog_of_war and its strength."""
+        steps = dict(FOG_STEPS)
+        if queries.get_scenario_flag("fog_of_war", c.DEFAULT_FOG_OF_WAR, self.settings):
+            name = self.settings.get("fog_of_war_strength", c.DEFAULT_FOG_OF_WAR_STRENGTH)
+            if name not in steps or name == FOG_OFF:
+                name = c.DEFAULT_FOG_OF_WAR_STRENGTH
+        else:
+            name = FOG_OFF
+        max_value = FOG_STEPS[-1][1]
 
-        def label_for(name):
-            return f"Fog Intensity: {name.title()}"
+        def label_for(step):
+            return f"Fog of War: {step.title()}"
 
         def on_slide(val):
             # Snap to whichever stop the handle landed nearest
-            name = min(FOG_STRENGTH_STEPS, key=lambda step: abs(step[1] - val))[0]
-            self.settings["fog_of_war_strength"] = name
-            self.fog_slider.text = label_for(name)
+            step = min(FOG_STEPS, key=lambda item: abs(item[1] - val))[0]
+            self.settings["fog_of_war"] = step != FOG_OFF
+            if step != FOG_OFF:
+                self.settings["fog_of_war_strength"] = step
+            self.fog_slider.text = label_for(step)
             self._save_settings()
 
-        fog_y = LEFT_TOP_Y # fog is always the first toggle row
-        self.fog_slider = Slider(FOG_SLIDER_X, fog_y + FOG_SLIDER_Y_OFFSET, FOG_SLIDER_WIDTH,
-                                 label_for(strength), value, on_slide,
+        self.fog_slider = Slider(LEFT_BTN_X, FOG_ROW_Y + SLIDER_Y_OFFSET, SLIDER_WIDTH,
+                                 label_for(name), steps[name], on_slide,
                                  visual_max=max_value, allowed_max=max_value)
         return self.fog_slider
 
@@ -371,7 +380,7 @@ class Scenario_Settings(Screen):
         left_center_x = LEFT_INFO_X + (LEFT_BTN_X + c.SIZES["scenario_setting_button"][0] - LEFT_INFO_X) // 2
         header_font = fonts.get("heading2")
         left_header = header_font.render("Scenario Rules", True, (230, 230, 230))
-        surface.blit(left_header, left_header.get_rect(midtop=(left_center_x, 70)))
+        surface.blit(left_header, left_header.get_rect(midtop=(left_center_x, LEFT_HEADER_Y)))
 
         # Boxed panel keeps the AI settings reading as their own distinct section.
         panel = pygame.Surface(AI_PANEL_RECT.size, pygame.SRCALPHA)
