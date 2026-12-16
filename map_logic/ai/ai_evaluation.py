@@ -605,11 +605,16 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
         if queries.are_at_war(ai_nation, sender_nation, nation_data):
             return Verdict(False, 1.0, "we do not trade with an enemy")
 
+        # Full confidence keeps the model from refusing what the rule accepts.
+        naive = ai_opinion.naive_trade_verdict(scenario_settings)
+        if naive:
+            return Verdict(True, 1.0, naive.reason)
+
         # An integrated puppet used to be barred from trading with anyone but
         # its master; that restriction is gone and subjects trade like anyone
         # else. A clause that would hand a nation over is still not something
         # the receiving side can be talked into -- a structural impossibility,
-        # not a judgement call, so nothing may overrule it.
+        # not a judgement call, so only the Comically Naive AI rule above accepts it.
         if deal_mod.vassalizes(agreement, ai_nation):
             return Verdict(False, 1.0, "the terms are not ours to agree to")
 

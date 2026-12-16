@@ -19,8 +19,8 @@ import unittest
 
 
 import data.constants as c
-from map_logic.ai import ai_opinion, ai_world
-from map_logic.diplomacy import deal as deal_mod
+from map_logic.ai import ai_evaluation, ai_opinion, ai_world
+from map_logic.diplomacy import deal as deal_mod, diplomacy_messages
 from tests.stub_map_screen import StubMapScreen
 
 
@@ -114,6 +114,47 @@ class LandCountsTests(Fixture):
             self.trade(deal_mod.tiles_clause("B", "A", [self.holdings[0]["id"]])))
         self.assertGreaterEqual(gained, 0)
         self.assertGreater(lost, 0)
+
+
+class ComicallyNaiveAiTests(Fixture):
+    """The scenario rule accepts any terms, but an enemy's offer is still refused."""
+
+    def setUp(self):
+        super().setUp()
+        self.settings = self.game.world.scenario_settings
+        # B gives up core land and a payment and receives nothing.
+        self.terms = (deal_mod.tiles_clause("B", "A", [self.cores[0]["id"]]),
+                      deal_mod.resources_clause("B", "A", "materials", 10))
+
+    def naive_verdict(self):
+        return ai_opinion.trade_verdict(self.world, "B", "A", self.trade(*self.terms), self.settings)
+
+    def engine_verdict(self):
+        diplomacy_messages.set_pending(self.game.world.nation_data, "A", "B", "TRADE",
+                                       parameters=self.trade(*self.terms))
+        return ai_evaluation.evaluate_verdict(self.game.world.nation_data, self.game.world.map_data, "B", "A",
+                                              "TRADE", world=self.world, scenario_settings=self.settings)
+
+    def test_the_rule_is_off_by_default(self):
+        self.assertFalse(c.DEFAULT_COMICALLY_NAIVE_AI)
+        self.assertFalse(self.naive_verdict().accepted)
+        self.assertFalse(self.engine_verdict().accepted)
+
+    def test_any_terms_are_accepted_with_full_confidence(self):
+        self.settings["comically_naive_ai"] = True
+        verdict = self.naive_verdict()
+        self.assertEqual((verdict.accepted, verdict.slack), (True, 1.0))
+        self.assertTrue(ai_opinion.reason_about(verdict))
+        engine = self.engine_verdict()
+        self.assertEqual((engine.accepted, engine.confidence), (True, 1.0),
+                         "full confidence keeps the model from overriding the rule")
+
+    def test_an_enemy_offer_is_still_refused(self):
+        self.settings["comically_naive_ai"] = True
+        self.game.set_war("A", "B")
+        self.refresh()
+        self.assertFalse(self.naive_verdict().accepted)
+        self.assertFalse(self.engine_verdict().accepted)
 
 
 class CoreLandTests(Fixture):

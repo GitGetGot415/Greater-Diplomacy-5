@@ -34,7 +34,7 @@ FOG_SLIDER_Y_OFFSET = 8
 
 # --- Right column: AI settings, boxed off to keep it visually distinct ---
 AI_PANEL_TOP = 85
-AI_PANEL_BOTTOM = 310
+AI_PANEL_BOTTOM = 360
 AI_HEADER_Y = 95
 AI_TOP_Y = 140
 AI_BTN_X = 800
@@ -113,6 +113,8 @@ MAX_TURNS_BEFORE_WAR = 100.0
 
 AI_TOGGLE_TOOLTIP = ("Turns AI-controlled countries on or off. With AI off, "
                      "other countries take no actions on their turns.")
+AI_NAIVE_TOOLTIP = ("AI-controlled countries accept every trade offered to them, whatever "
+                    "its terms. They still refuse trades from countries they are at war with.")
 AI_TURNS_TOOLTIP = ("Minimum number of turns from the start of the game the AI "
                     "will wait before it's allowed to declare war.")
 AI_CHANCE_TOOLTIP = "Chance each turn that an AI meeting the conditions for war actually declares it."
@@ -167,7 +169,7 @@ class Scenario_Settings(Screen):
         """Return starting values for this screen. Keep separate editor settings."""
         keys = [key for key, _default, _label, _tip in TOGGLE_ROWS] + [
             "fog_of_war_strength", "days_per_turn",
-            "truce_turns", "ai_disabled", "turns_to_wait_before_war",
+            "truce_turns", "ai_disabled", "comically_naive_ai", "turns_to_wait_before_war",
             "ai_war_declaration_chance", "damage_at_zero_health",
             "defense_at_zero_health", "force_time_appropriate_research",
         ]
@@ -248,17 +250,22 @@ class Scenario_Settings(Screen):
 
     def build_ai_section(self):
         ai_disabled = queries.get_scenario_flag("ai_disabled", c.DEFAULT_AI_DISABLED, self.settings)
+        naive = queries.get_scenario_flag("comically_naive_ai", c.DEFAULT_COMICALLY_NAIVE_AI, self.settings)
 
         elements = [
             self.make_info_button(AI_INFO_X, AI_TOP_Y, "AI", AI_TOGGLE_TOOLTIP),
             make_toggle_button(AI_BTN_X, AI_TOP_Y, "scenario_setting_button", "AI", not ai_disabled,
                                self.toggle_ai_disabled, font_preset="button_small"),
-            self.make_info_button(AI_INFO_X, AI_TOP_Y + ROW_H, "Turns Before War", AI_TURNS_TOOLTIP),
-            self.build_ai_slider("turns_slider", AI_TOP_Y + ROW_H, "turns_to_wait_before_war",
+            self.make_info_button(AI_INFO_X, AI_TOP_Y + ROW_H, "Comically Naive AI", AI_NAIVE_TOOLTIP),
+            make_toggle_button(AI_BTN_X, AI_TOP_Y + ROW_H, "scenario_setting_button", "Comically Naive AI", naive,
+                               lambda: self.toggle("comically_naive_ai", c.DEFAULT_COMICALLY_NAIVE_AI),
+                               font_preset="button_small"),
+            self.make_info_button(AI_INFO_X, AI_TOP_Y + 2 * ROW_H, "Turns Before War", AI_TURNS_TOOLTIP),
+            self.build_ai_slider("turns_slider", AI_TOP_Y + 2 * ROW_H, "turns_to_wait_before_war",
                                  c.TURNS_TO_WAIT_BEFORE_WAR, MAX_TURNS_BEFORE_WAR,
                                  lambda v: f"Turns Before War: {int(v)}", int),
-            self.make_info_button(AI_INFO_X, AI_TOP_Y + 2 * ROW_H, "War Chance", AI_CHANCE_TOOLTIP),
-            self.build_ai_slider("chance_slider", AI_TOP_Y + 2 * ROW_H, "ai_war_declaration_chance",
+            self.make_info_button(AI_INFO_X, AI_TOP_Y + 3 * ROW_H, "War Chance", AI_CHANCE_TOOLTIP),
+            self.build_ai_slider("chance_slider", AI_TOP_Y + 3 * ROW_H, "ai_war_declaration_chance",
                                  c.AI_WAR_DECLARATION_CHANCE, 1.0,
                                  lambda v: f"War Chance: {v:.2f}", float),
         ]

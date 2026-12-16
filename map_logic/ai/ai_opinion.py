@@ -374,6 +374,8 @@ def _peace_continuation_value(world, nation, agreement, departing, worth):
 #: too young, or the demand is past what occupation entitles them to. Well below
 #: the worst verdict band so it always reads as flat refusal.
 _REFUSED_FLAT = -1.0
+#: Slack for an acceptance that no term can change, the mirror of _REFUSED_FLAT.
+_ACCEPTED_FLAT = 1.0
 
 
 def _pct(fraction):
@@ -599,6 +601,17 @@ def times_phrase(ratio):
     return "about " + f"{ratio:.1f}x".replace(".0x", "x")
 
 
+def naive_trade_verdict(scenario_settings):
+    """Acceptance of any terms under the Comically Naive AI rule, else None.
+
+    Checked after the refusal of enemy offers, so it replaces only the judgement
+    of the terms themselves.
+    """
+    if not queries.get_scenario_flag("comically_naive_ai", c.DEFAULT_COMICALLY_NAIVE_AI, scenario_settings):
+        return None
+    return _verdict(True, _ACCEPTED_FLAT, ai_prompts.AI_FALLBACK_RESPONSES["AI_NAIVE_TRADE_REASON"])
+
+
 def trade_verdict(world, nation, sender, agreement, scenario_settings=None):
     """What this nation makes of a proposed trade, in the same shape as peace.
 
@@ -612,11 +625,16 @@ def trade_verdict(world, nation, sender, agreement, scenario_settings=None):
     subject is not this nation's to agree to; and its own core ground is not for
     sale at any price, which is the one rule keeping a rich power from buying a
     poor one province by province in peacetime. Neither applies to a peace
-    treaty, where losing the country is what losing means.
+    treaty, where losing the country is what losing means. The Comically Naive
+    AI scenario rule sets both aside and accepts any terms from a non-enemy.
     """
 
     if queries.are_at_war(nation, sender, world.nation_data):
         return _verdict(False, _REFUSED_FLAT, "{we} do not trade with an enemy")
+
+    naive = naive_trade_verdict(scenario_settings)
+    if naive:
+        return naive
 
     if not deal_mod.is_deal(agreement):
         agreement = deal_mod.coerce(agreement, sender, nation, kind=deal_mod.KIND_TRADE)
