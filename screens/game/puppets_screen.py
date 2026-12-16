@@ -865,16 +865,21 @@ class Puppet_Territory_Screen(MapOverlayScreen):
         pending = self.pending()
         return set(pending.get("parameters", {}).get("province_ids", ())) if pending.get("action") == self.ACTION else set()
 
+    def drafted(self):
+        """Whether an unsent territory declaration to this puppet is waiting for the turn."""
+        pending = self.pending()
+        return pending.get("action") == self.ACTION and pending.get("turns", 0) == 0
+
     def toggle_province(self, province):
-        if not puppet_actions.puppet_territory_eligible(province, self.subject):
+        # A drafted declaration fixes the selection until it is undone.
+        if self.drafted() or not puppet_actions.puppet_territory_eligible(province, self.subject):
             return
         self.selected.symmetric_difference_update((province["id"],))
         self.refresh_ui()
 
     def refresh_ui(self):
         self.elements = [make_back_button(self.exit_screen, pos=(12, 8))]
-        pending = self.pending()
-        undo = pending.get("action") == self.ACTION and pending.get("turns", 0) == 0
+        undo = self.drafted()
         commit = Button(c.SCREEN_WIDTH - 256, c.SCREEN_HEIGHT - 40, (244, 32), "blue",
                         "Undo Take Territory" if undo else f"Take Territory ({len(self.selected)})",
                         self.commit, font_preset="small")
@@ -889,12 +894,14 @@ class Puppet_Territory_Screen(MapOverlayScreen):
             self.map_screen.show_feedback("Taking territory is unavailable.")
             return
         previous = self.pending()
+        # Undo returns the drafted provinces to the selection; a new draft holds them instead.
+        restored = self.pending_ids() if self.drafted() else set()
         result = diplomacy_processor.toggle_diplomacy_action(
             self.map_screen, self.player, self.subject, self.ACTION, "We are taking the selected territory.",
             parameters={"province_ids": sorted(self.selected)})
         self.map_screen.show_feedback(result)
         if self.pending() != previous:
-            self.selected.clear()
+            self.selected = restored
         self.refresh_ui()
 
     def finish_exit(self):

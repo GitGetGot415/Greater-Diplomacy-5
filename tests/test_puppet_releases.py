@@ -797,15 +797,19 @@ class PuppetManagementControlTests(unittest.TestCase):
         self.map.world.time_manager = StubTimeManager()
         self.map.can_select_map_units = mock.Mock(return_value=True)
         self.map.focus_camera_on_country = mock.Mock(return_value=True)
-        subject_land, master_land = self.map.world.id_to_province[1], self.map.world.id_to_province[2]
-        subject_land["owner"] = "Core"
+        subject_land, master_land, other_land = (self.map.world.id_to_province[key] for key in (1, 2, 3))
+        subject_land["owner"] = other_land["owner"] = "Core"
         with mock.patch.object(puppets_screen.refresh_map, "build_ownership_preview_map"), \
              mock.patch.object(puppets_screen, "_run_pygame_sub_screen") as open_screen:
             self.click(self.button("Territory"))
         screen = open_screen.call_args.args[1]
-        for province in (master_land, subject_land):
+
+        def click_province(province):
             with mock.patch.object(screen, "get_clicked_province", return_value=province):
                 screen.handle_events([pygame.event.Event(pygame.MOUSEBUTTONUP, pos=(300, 300), button=1)])
+
+        click_province(master_land)
+        click_province(subject_land)
         self.assertEqual(screen.selected, {1})
         screen.commit()
         pending = diplomacy_messages.get_pending(self.map.world.nation_data, "Master", "Core")
@@ -813,8 +817,13 @@ class PuppetManagementControlTests(unittest.TestCase):
                          (puppet_actions.TAKE_PUPPET_TERRITORY, {"province_ids": [1]}))
         self.assertEqual((screen.selected, screen.pending_ids()), (set(), {1}))
         self.assertEqual(subject_land["owner"], "Core")
+        click_province(other_land)
+        self.assertEqual(screen.selected, set(), "a drafted declaration fixes the selection")
         screen.commit()
         self.assertFalse(diplomacy_messages.get_pending(self.map.world.nation_data, "Master", "Core"))
+        self.assertEqual(screen.selected, {1}, "undo returns the drafted provinces to the selection")
+        click_province(other_land)
+        self.assertEqual(screen.selected, {1, 3})
         screen.exit_screen()
         open_screen.call_args.kwargs["on_done"]()
         self.assertEqual(self.screen.selected_subject, "Core")
