@@ -22,6 +22,16 @@ def fixture_unit(owner, unit_id, path=None, speed=1):
     return unit
 
 
+def fighter(owner, unit_id, path=None, *, attack, health, speed=1):
+    unit = fixture_unit(owner, unit_id, path, speed=speed)
+    unit.update(attack=attack, defense=0, health=health, max_health=health)
+    return unit
+
+
+def planned_path(unit):
+    return (unit.get("order") or {}).get("path", [])
+
+
 class PredictiveFixture(unittest.TestCase):
     """P (a player) holds a front tile and a rear tile; A (the AI) borders the front."""
 
@@ -115,20 +125,14 @@ class CaptureTests(PredictiveFixture):
 
     def setUp(self):
         super().setUp()
-        self.ai_unit = self.place(self.a_home, self.fighter("A", "ai unit", attack=10, health=100))
-
-    @staticmethod
-    def fighter(owner, unit_id, path=None, *, attack, health, speed=1):
-        unit = fixture_unit(owner, unit_id, path, speed=speed)
-        unit.update(attack=attack, defense=0, health=health, max_health=health)
-        return unit
+        self.ai_unit = self.place(self.a_home, fighter("A", "ai unit", attack=10, health=100))
 
     def strong_player_unit(self, tile, unit_id, path=None, speed=1):
-        return self.place(tile, self.fighter("P", unit_id, path, attack=500, health=2000, speed=speed))
+        return self.place(tile, fighter("P", unit_id, path, attack=500, health=2000, speed=speed))
 
     def plan(self):
         ai_movement.process_ai_unit_orders(self.game, countries=["A"])
-        return self.ai_unit.get("order", {}).get("path", [])
+        return planned_path(self.ai_unit)
 
     def test_it_takes_a_tile_as_the_player_retreats_from_it(self):
         self.strong_player_unit(self.front, "retreating", [self.rear])
@@ -180,6 +184,66 @@ class CaptureTests(PredictiveFixture):
                                return_value=(unsupplied,)) as forecast:
             self.assertEqual(self.plan(), [])
         self.assertEqual(forecast.call_args.args[1], {self.front: "A"})
+
+
+class DefenseTests(PredictiveFixture):
+    """P's known orders attack A's home tile; A answers before the hit lands."""
+
+    def setUp(self):
+        super().setUp()
+        self.a_rear = self.game.add_province("A")["id"]
+        self.game.border(self.a_home, self.a_rear)
+        self.defender = self.place(self.a_home, fighter("A", "defender", attack=10, health=100))
+
+    def attack_home(self, attack, health):
+        return self.place(self.front, fighter("P", "attacker", [self.a_home], attack=attack, health=health))
+
+    def plan(self):
+        ai_movement.process_ai_unit_orders(self.game, countries=["A"])
+
+    def test_it_withdraws_before_an_attack_it_would_lose(self):
+        self.attack_home(attack=500, health=2000)
+        self.plan()
+        self.assertEqual(planned_path(self.defender), [self.a_rear])
+
+    def test_without_the_rule_it_does_not_see_the_attack_coming(self):
+        self.attack_home(attack=500, health=2000)
+        self.game.world.scenario_settings["predictive_ai"] = False
+        self.plan()
+        self.assertEqual(planned_path(self.defender), [])
+
+    def test_it_holds_and_reinforces_when_a_reserve_turns_the_fight(self):
+        self.attack_home(attack=60, health=300)
+        reserve = self.place(self.a_rear, fighter("A", "reserve", attack=200, health=400))
+        self.plan()
+        self.assertEqual((planned_path(self.defender), planned_path(reserve)), ([], [self.a_home]))
+
+    def test_a_tile_it_will_hold_is_not_left_for_easy_ground(self):
+        """Its own tile is about to be a battle it wins, so it holds instead of moving off it."""
+        empty = self.game.add_province("P")["id"]
+        self.game.border(self.a_home, empty)
+        self.attack_home(attack=1, health=10)
+        self.plan()
+        self.assertEqual(planned_path(self.defender), [])
+        self.game.world.scenario_settings["predictive_ai"] = False
+        self.defender.pop("order")
+        self.plan()
+        self.assertTrue(planned_path(self.defender), "without the forecast it leaves its tile")
+
+    def test_a_retreat_avoids_tiles_on_player_routes(self):
+        """Both rear tiles are equally exposed, so a plain retreat takes the lower id: the one P is entering."""
+        other_rear = self.game.add_province("A")["id"]
+        flank_a, flank_b = self.game.add_province("P")["id"], self.game.add_province("P")["id"]
+        self.game.border(self.a_home, other_rear)
+        self.game.border(self.a_rear, flank_a)
+        self.game.border(other_rear, flank_b)
+        self.attack_home(attack=500, health=2000)
+        self.place(flank_a, fighter("P", "flanker", [self.a_rear], attack=500, health=2000))
+        prov = self.game.world.id_to_province[self.a_home]
+        self.assertEqual(ai_movement._retreat_tile(self.game, "A", self.defender, prov, {"A"}, set(), set()),
+                         self.a_rear)
+        self.plan()
+        self.assertEqual(planned_path(self.defender), [other_rear])
 
 
 if __name__ == "__main__":
