@@ -22,27 +22,36 @@ INFO_GAP = 10  # gap between an info button's right edge and its setting button'
 # smaller "scenario_setting_info" square (32px), so the two line up on center.
 INFO_Y_NUDGE = (c.SIZES["scenario_setting_button"][1] - c.SIZES["scenario_setting_info"][1]) // 2
 
-# --- Left side: general scenario rules, in two columns ---
-# High enough that the Fog of War slider's label clears it.
-LEFT_HEADER_Y = 62
-LEFT_TOP_Y = 110
-RULE_COLUMN_GAP = 40
-RULE_INFO_OFFSET = c.SIZES["scenario_setting_info"][0] + INFO_GAP  # info button sits this far left of its control
-# Setting x for each column; the rows fill the first column, then the second.
-RULE_BTN_XS = (218, 218 + c.SIZES["scenario_setting_button"][0] + RULE_COLUMN_GAP + RULE_INFO_OFFSET)
-RULES_LEFT = RULE_BTN_XS[0] - RULE_INFO_OFFSET
-RULES_RIGHT = RULE_BTN_XS[-1] + c.SIZES["scenario_setting_button"][0]
+# --- Section boxes: each group of settings sits in its own outlined box ---
+PANEL_TOP = 85
+PANEL_HEADER_Y = 95
+PANEL_PADDING = 20  # between a box's border and the controls inside it
+PANEL_BOTTOM_PADDING = 20  # below the last row's slot
+PANEL_GAP = 30  # between the Scenario Rules and AI Settings boxes
+PANEL_FILL = (255, 255, 255, 18)
+PANEL_BORDER = (150, 150, 220)
+PANEL_HEADER_COLOR = (230, 230, 255)
 
-# --- Right column: AI settings, boxed off to keep it visually distinct ---
-AI_PANEL_TOP = 85
+# --- Right column: AI settings ---
+AI_PANEL_TOP = PANEL_TOP
 AI_PANEL_BOTTOM = 360
-AI_HEADER_Y = 95
 AI_TOP_Y = 140
 AI_BTN_X = 800
 AI_INFO_X = AI_BTN_X - c.SIZES["scenario_setting_info"][0] - INFO_GAP
-AI_PANEL_RECT = pygame.Rect(AI_INFO_X - 20, AI_PANEL_TOP,
-                            (AI_BTN_X + c.SIZES["scenario_setting_button"][0] + 20) - (AI_INFO_X - 20),
+AI_PANEL_RECT = pygame.Rect(AI_INFO_X - PANEL_PADDING, AI_PANEL_TOP,
+                            (AI_BTN_X + c.SIZES["scenario_setting_button"][0] + PANEL_PADDING) - (AI_INFO_X - PANEL_PADDING),
                             AI_PANEL_BOTTOM - AI_PANEL_TOP)
+
+# --- Left side: general scenario rules, in two columns ---
+# The first row lines up with the AI Settings box's first row.
+LEFT_TOP_Y = AI_TOP_Y
+RULE_COLUMN_GAP = 40
+RULE_INFO_OFFSET = c.SIZES["scenario_setting_info"][0] + INFO_GAP  # info button sits this far left of its control
+RULES_RIGHT = AI_PANEL_RECT.left - PANEL_GAP - PANEL_PADDING
+# Setting x for each column; the rows fill the first column, then the second.
+RULE_BTN_XS = (RULES_RIGHT - 2 * c.SIZES["scenario_setting_button"][0] - RULE_COLUMN_GAP - RULE_INFO_OFFSET,
+               RULES_RIGHT - c.SIZES["scenario_setting_button"][0])
+RULES_LEFT = RULE_BTN_XS[0] - RULE_INFO_OFFSET
 
 SLIDER_WIDTH = 180
 SLIDER_Y_OFFSET = 8
@@ -186,6 +195,9 @@ class Scenario_Settings(Screen):
         # The rows fill the first column, then the second, split evenly.
         rows = self.rule_rows()
         per_column = (len(rows) + len(RULE_BTN_XS) - 1) // len(RULE_BTN_XS)
+        rules_bottom = LEFT_TOP_Y + per_column * ROW_H + PANEL_BOTTOM_PADDING
+        self.rules_panel_rect = pygame.Rect(RULES_LEFT - PANEL_PADDING, PANEL_TOP,
+                                            RULES_RIGHT - RULES_LEFT + 2 * PANEL_PADDING, rules_bottom - PANEL_TOP)
         for index, (title, tooltip, build_control) in enumerate(rows):
             column, row = divmod(index, per_column)
             x, y = RULE_BTN_XS[column], LEFT_TOP_Y + row * ROW_H
@@ -372,17 +384,15 @@ class Scenario_Settings(Screen):
         super().update()
 
     def additional_draw(self, surface):
+        self.draw_section_panel(surface, self.rules_panel_rect, "Scenario Rules")
+        self.draw_section_panel(surface, AI_PANEL_RECT, "AI Settings")
 
-        left_center_x = (RULES_LEFT + RULES_RIGHT) // 2
-        header_font = fonts.get("heading2")
-        left_header = header_font.render("Scenario Rules", True, (230, 230, 230))
-        surface.blit(left_header, left_header.get_rect(midtop=(left_center_x, LEFT_HEADER_Y)))
-
-        # Boxed panel keeps the AI settings reading as their own distinct section.
-        panel = pygame.Surface(AI_PANEL_RECT.size, pygame.SRCALPHA)
-        panel.fill((255, 255, 255, 18))
-        surface.blit(panel, AI_PANEL_RECT.topleft)
-        pygame.draw.rect(surface, (150, 150, 220), AI_PANEL_RECT, 2, border_radius=6)
-
-        ai_header = header_font.render("AI Settings", True, (230, 230, 255))
-        surface.blit(ai_header, ai_header.get_rect(midtop=(AI_PANEL_RECT.centerx, AI_HEADER_Y)))
+    @staticmethod
+    def draw_section_panel(surface, rect, title):
+        """An outlined box with its header, so each group of settings reads as its own section."""
+        panel = pygame.Surface(rect.size, pygame.SRCALPHA)
+        panel.fill(PANEL_FILL)
+        surface.blit(panel, rect.topleft)
+        pygame.draw.rect(surface, PANEL_BORDER, rect, 2, border_radius=6)
+        header = fonts.get("heading2").render(title, True, PANEL_HEADER_COLOR)
+        surface.blit(header, header.get_rect(midtop=(rect.centerx, PANEL_HEADER_Y)))
