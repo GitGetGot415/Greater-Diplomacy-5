@@ -10,7 +10,7 @@ from data import queries
 from map_logic.actions import unit_actions
 from map_logic.ai import ai_supply, ai_unit_eval, ai_world
 from map_logic.diplomacy import deal as deal_mod
-from map_logic.system32 import combat_forecast, combat_rules
+from map_logic.system32 import combat_forecast, combat_processor, combat_rules
 from map_logic.territory import ownership
 
 
@@ -1510,6 +1510,31 @@ def _predicted_attacks(context, ai_name, hostile):
     return dict(attacks)
 
 
+def _predicted_shelling(context, ai_name, hostile):
+    """{id(unit): health after}: this nation's units that known player bombardments hit this turn.
+
+    Bombardment fires before anything moves, so these units fight whatever
+    follows at that health. Forecast by the turn's own barrage rules
+    (combat_processor.forecast_barrages).
+    """
+    world_state = world_for(context)
+    barrages = defaultdict(lambda: defaultdict(list))
+    for forecast in hostile:
+        order = forecast.unit.get("order") or {}
+        if (order.get("type") == "BOMBARD" and not forecast.removed
+                and order.get("target_id") in world_state.id_to_province
+                and combat_processor.barrage_can_fire(context, world_state.id_to_province[forecast.origin],
+                                                      forecast.fighting_unit, order["target_id"])):
+            barrages[order["target_id"]][forecast.unit["owner"]].append(forecast.fighting_unit)
+    health = {}
+    for tile, guns_by_owner in barrages.items():
+        prov = world_state.id_to_province[tile]
+        ours = {id(unit) for unit in prov.get("units", ()) if queries.get_unit_combat_owner(unit) == ai_name}
+        after = combat_processor.forecast_barrages(prov, guns_by_owner, world_state.nation_data)
+        health.update((key, value) for key, value in after.items() if key in ours)
+    return health
+
+
 def _predicted_board(context, ai_name):
     """What the player orders this nation knows in advance say about this turn (Predictive AI).
 
@@ -1517,6 +1542,7 @@ def _predicted_board(context, ai_name):
     predicted_attacks   this nation's tiles they attack (_predicted_attacks)
     predicted_positions where each known hostile ends this turn (_hostile_positions)
     predicted_occupied  every tile those hostiles end on or pass through
+    predicted_health    this nation's units after known bombardments (_predicted_shelling)
 
     All empty when the rule is off or no order is known, which leaves every
     planner step exactly as it was.
@@ -1527,7 +1553,7 @@ def _predicted_board(context, ai_name):
                if queries.are_at_war(ai_name, queries.get_unit_combat_owner(forecast.unit), nation_data)]
     if not hostile:
         return {"predicted_hostile": [], "predicted_attacks": {}, "predicted_positions": [],
-                "predicted_occupied": frozenset()}
+                "predicted_occupied": frozenset(), "predicted_health": {}}
     positions = _hostile_positions(context, ai_name, hostile)
     return {
         "predicted_hostile": hostile,
@@ -1535,6 +1561,7 @@ def _predicted_board(context, ai_name):
         "predicted_positions": positions,
         "predicted_occupied": frozenset({end for _, end in positions}
                                         | {step for forecast in hostile for step in forecast.steps}),
+        "predicted_health": _predicted_shelling(context, ai_name, hostile),
     }
 
 
@@ -2232,7 +2259,7 @@ def _discover_borders_and_targets(context, ai_name, my_provs, enemies, friendly_
     }
 
 
-def tile_is_lost(context, ai_name, prov, friendly_nations, reinforcements=(), incoming=()):
+def tile_is_lost(context, ai_name, prov, friendly_nations, reinforcements=(), incoming=(), health=None):
     """Whether staying on this tile means losing the fight on it.
 
     Asked of the shared battle forecast (combat_forecast), the same simulation
@@ -2250,15 +2277,18 @@ def tile_is_lost(context, ai_name, prov, friendly_nations, reinforcements=(), in
     battle, and the normal reinforcement pull sends them in.
 
     `incoming` are hostiles that player orders known in advance will bring onto
-    the tile this turn (Predictive AI, _predicted_attacks).
+    the tile this turn (Predictive AI, _predicted_attacks). `health` gives our
+    units' health once known bombardments have landed (_predicted_shelling).
 
     Only friendly units, visible hostile units, and `incoming` are counted.
     """
     world_state = world_for(context)
     nation_data = world_state.nation_data
-    ours = [unit for unit in prov.get("units", ())
-            if unit.get("health", 0) > 0
-            and queries.get_unit_combat_owner(unit) in friendly_nations]
+    health = health or {}
+    ours = [dict(unit, health=health[id(unit)]) if id(unit) in health else unit
+            for unit in prov.get("units", ())
+            if queries.get_unit_combat_owner(unit) in friendly_nations]
+    ours = [unit for unit in ours if unit.get("health", 0) > 0]
     theirs = _visible_hostiles(context, ai_name, prov) + list(incoming)
     if not ours or not theirs:
         return False
@@ -2407,7 +2437,7 @@ def _attack_target_is_immediate_loss(context, ai_name, target_id, unit,
 
 def _track_battles_and_convoys(context, ai_name, units_info, friendly_nations, unsafe_waters,
                                all_enemy_coasts, enemy_coastal_waters, havens=frozenset(), supply=None,
-                               attacks=None, avoid=frozenset()):
+                               attacks=None, avoid=frozenset(), health=None):
     """Finds active battles (and whether this nation is about to lose them, in
     which case its units fall back -- see _retreat_tile), plus which convoys are
     in combat or near danger so the escort-priority weighting can protect them.
@@ -2415,7 +2445,8 @@ def _track_battles_and_convoys(context, ai_name, units_info, friendly_nations, u
     Under Predictive AI, `attacks` are this turn's predicted attacks
     (_predicted_attacks). Such a tile is judged as a battle already: its units
     withdraw before a fight they would lose, or hold and draw reinforcements.
-    `avoid` keeps retreats off the tiles known player orders reach.
+    `avoid` keeps retreats off the tiles known player orders reach. `health`
+    is our units' health after known bombardments (_predicted_shelling).
     """
     attacks = attacks or {}
     world_state = world_for(context)
@@ -2435,7 +2466,7 @@ def _track_battles_and_convoys(context, ai_name, units_info, friendly_nations, u
                 reinforcements = available_reinforcements(context, ai_name, prov, units_info)
                 # A lost tile is only abandoned when somebody on it can get out;
                 # with nowhere to run, the units fight it out as a battle.
-                if tile_is_lost(context, ai_name, prov, friendly_nations, reinforcements, incoming) and any(
+                if tile_is_lost(context, ai_name, prov, friendly_nations, reinforcements, incoming, health) and any(
                         _retreat_tile(context, ai_name, mine, prov, friendly_nations,
                                       unsafe_waters, havens, supply, avoid) is not None
                         for mine, here in units_info if here is prov):
@@ -3470,7 +3501,8 @@ def _generate_unit_orders(context, *, countries=None):
             battles = _track_battles_and_convoys(context, ai_name, units_info, friendly_nations,
                                                  unsafe_waters, borders["all_enemy_coasts"],
                                                  borders["enemy_coastal_waters"], havens, supply,
-                                                 predicted["predicted_attacks"], predicted["predicted_occupied"])
+                                                 predicted["predicted_attacks"], predicted["predicted_occupied"],
+                                                 predicted["predicted_health"])
 
             # What each destination's fight can actually seat for us, asked of the
             # combat rules rather than restated here. A tile splitting three ways

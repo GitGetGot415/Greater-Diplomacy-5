@@ -10,7 +10,8 @@ from unittest import mock
 
 from data import queries
 # The movement processor first: importing ai_world on its own starts an existing import cycle.
-from map_logic.system32 import movement_processor  # noqa: F401
+from map_logic.system32 import movement_processor
+from map_logic.system32 import combat_processor
 from tests.stub_map_screen import StubMapScreen
 from tests.test_supply import SupplyFixture, division, game, province
 from map_logic.ai import ai_movement, ai_world
@@ -300,6 +301,49 @@ class MaintenanceOrderTests(PredictiveFixture):
         forecast = movement_processor.unit_after_maintenance(self.game, live)
         movement_processor.process_unit_maintenance_orders(self.game)
         self.assertEqual(forecast, live)
+
+
+class BombardmentTests(PredictiveFixture):
+    """P shells A's home before attacking it; shells land before anything moves."""
+
+    def setUp(self):
+        super().setUp()
+        self.a_rear = self.game.add_province("A")["id"]
+        self.game.border(self.a_home, self.a_rear)
+        self.defender = self.place(self.a_home, fighter("A", "defender", attack=10, health=100))
+        # A fight the defender wins at full health (see DefenseTests).
+        self.place(self.front, fighter("P", "attacker", [self.a_home], attack=30, health=150))
+
+    def shell_home(self, damage=90):
+        self.enterContext(mock.patch.object(queries, "get_bombardment_range", side_effect=lambda unit_type, *_args, **_kwargs:
+                                            1 if unit_type == "Fixture Gun" else 0))
+        gun = self.place(self.front, fighter("P", "gun", attack=1, health=100))
+        gun.update(type="Fixture Gun", bombard_attack=damage, order={"type": "BOMBARD", "target_id": self.a_home})
+        return gun
+
+    def test_a_gun_that_cannot_make_the_shot_is_not_forecast(self):
+        gun = self.shell_home()
+        gun["type"] = "Fixture"
+        ai_movement.process_ai_unit_orders(self.game, countries=["A"])
+        self.assertEqual(planned_path(self.defender), [])
+
+    def test_a_defender_that_would_hold_still_holds_without_the_shelling(self):
+        ai_movement.process_ai_unit_orders(self.game, countries=["A"])
+        self.assertEqual(planned_path(self.defender), [])
+
+    def test_it_withdraws_when_the_shelling_first_leaves_it_too_weak(self):
+        self.shell_home()
+        ai_movement.process_ai_unit_orders(self.game, countries=["A"])
+        self.assertEqual(planned_path(self.defender), [self.a_rear])
+
+    def test_the_forecast_matches_the_turns_bombardment_and_changes_nothing(self):
+        gun = self.shell_home()
+        prov = self.game.world.id_to_province[self.a_home]
+        forecast = combat_processor.forecast_barrages(prov, {"P": [gun]}, self.game.world.nation_data)
+        self.assertEqual(self.defender["health"], 100)
+        combat_processor.process_bombardments(self.game)
+        self.assertEqual(forecast[id(self.defender)], self.defender["health"])
+        self.assertLess(self.defender["health"], 100)
 
 
 class EncirclementTests(SupplyFixture):
