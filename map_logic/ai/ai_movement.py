@@ -1748,6 +1748,92 @@ def _safe_capture_group(context, ai_name, tile, routes, reserved, ctx):
     return group
 
 
+def _predicted_advances(context, hostile):
+    """Known player land units that advance this turn, as forecasts."""
+    return [forecast for forecast in hostile
+            if forecast.steps and not forecast.withdraws
+            and not queries.is_naval_unit(forecast.unit.get("type", ""), context=context)
+            and not queries.is_air_unit(forecast.unit, context=context)]
+
+
+def _tiles_behind_advances(advances):
+    """{tile: first step a unit may arrive without pinning the advance} for tiles advances leave.
+
+    An advance leaves its start at step 0 and each tile it passes at the step
+    after it arrived. A unit arriving at or before that step meets the advance
+    there and pins it (queries.move_is_pinned); one step later it is behind it.
+    """
+    behind = {}
+    for forecast in advances:
+        for leave, tile in enumerate((forecast.origin, *forecast.steps[:-1])):
+            behind[tile] = max(behind.get(tile, 0), leave + 1)
+    return behind
+
+
+def _encirclement_losses(context, ai_name, ctx, advances, tiles):
+    """{tile: projected supply loss} that holding each tile inflicts on the advances.
+
+    Measured where the advances end this turn, with the land they take on the
+    way, through land_supply_after_capture: what each advancing unit's health
+    is worth in lost readiness when the tile is blocked, against when it is not.
+    """
+    world_state = world_for(context)
+    known = ctx["supply"].known
+    by_country = defaultdict(list)
+    for forecast in advances:
+        by_country[forecast.unit["owner"]].append(forecast)
+    losses = defaultdict(float)
+    for country, forecasts in sorted(by_country.items()):
+        arrivals = [(forecast.end, forecast.unit) for forecast in forecasts]
+        captures = {step: country for forecast in forecasts for step in forecast.steps
+                    if world_state.id_to_province[step].get("owner") != country
+                    and not queries.is_water_province(world_state.id_to_province[step])}
+        before = known.land_supply_after_capture(country, captures, arrivals)
+        for tile in tiles:
+            reopened = {step: owner for step, owner in captures.items() if step != tile}
+            after = known.land_supply_after_capture(country, reopened, arrivals, block=(tile,))
+            for (_, unit), was, now in zip(arrivals, before, after):
+                if was is not None and now is not None and now.readiness < was.readiness:
+                    losses[tile] += unit["health"] * (was.readiness - now.readiness)
+    return losses
+
+
+def _reserve_predicted_encirclements(context, ai_name, units_info, ctx, reserved, ground_ids):
+    """Cuts off player advances a predictive AI knows of, from behind or beside them.
+
+    Candidates are the tiles an advance leaves behind it (_tiles_behind_advances),
+    reached only after the advance has gone, and the empty player land next to
+    where an advance ends. A tile is taken when holding it costs the advances
+    supply where they end (_encirclement_losses), the biggest cut first, and the
+    group passes the Predictive AI safety checks (_safe_capture_group).
+    """
+    world_state = world_for(context)
+    advances = _predicted_advances(context, ctx["predicted_hostile"])
+    if not advances or not ctx["at_war"] or ctx.get("supply") is None:
+        return
+    ends = {end for _, end in ctx["predicted_positions"]}
+    nation_data = world_state.nation_data
+    earliest = {tile: step for tile, step in _tiles_behind_advances(advances).items() if tile not in ends}
+    for forecast in advances:
+        for tile in world_state.id_to_province[forecast.end].get("neighbors", ()):
+            prov = world_state.id_to_province.get(tile)
+            if (prov is not None and tile not in ctx["predicted_occupied"] and tile not in earliest
+                    and not queries.is_water_province(prov)
+                    and queries.are_at_war(ai_name, prov.get("owner"), nation_data)):
+                earliest[tile] = 0
+    for tile in ctx.get("predicted_vacated", ()):
+        earliest.pop(tile, None)
+    if not earliest:
+        return
+    allowed = (set(ground_ids) - ctx["predicted_occupied"]) | earliest.keys()
+    routes, available, protected = _predicted_routes(context, ai_name, units_info, ctx, reserved, earliest, allowed)
+    losses = _encirclement_losses(context, ai_name, ctx, advances, routes.keys())
+    for tile in sorted((tile for tile in routes if losses.get(tile, 0) > 0), key=lambda tile: (-losses[tile], str(tile))):
+        group = _safe_capture_group(context, ai_name, tile, routes[tile], reserved, ctx)
+        if group is not None:
+            _commit_reserved_orders(context, ai_name, group, reserved, available, protected, ctx["supply"], ctx)
+
+
 def _naval_exchange_favors(context, ship, opponents, tile, *, landing_value=0):
     if not opponents:
         return True
@@ -3441,6 +3527,7 @@ def _generate_unit_orders(context, *, countries=None):
                                        allowed_prov_ids, water_ids, neighbor_ids)
             _reserve_land_supply_orders(context, ai_name, units_info, supply, ctx, reserved)
             _reserve_predicted_captures(context, ai_name, units_info, ctx, reserved, allowed_prov_ids - water_ids)
+            _reserve_predicted_encirclements(context, ai_name, units_info, ctx, reserved, allowed_prov_ids - water_ids)
             _reserve_strike_orders(context, ai_name, units_info, ctx, reserved, allowed_prov_ids - water_ids)
 
             # Units can need to retreat or restore supply without an offensive target.

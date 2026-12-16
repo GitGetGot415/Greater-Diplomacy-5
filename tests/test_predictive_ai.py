@@ -12,6 +12,7 @@ from data import queries
 # The movement processor first: importing ai_world on its own starts an existing import cycle.
 from map_logic.system32 import movement_processor  # noqa: F401
 from tests.stub_map_screen import StubMapScreen
+from tests.test_supply import SupplyFixture, division, game, province
 from map_logic.ai import ai_movement, ai_world
 
 
@@ -260,6 +261,49 @@ class DefenseTests(PredictiveFixture):
         striker.pop("order")
         self.plan()
         self.assertEqual(planned_path(striker), [quiet], "without the forecast the lower id goes first")
+
+
+class EncirclementTests(SupplyFixture):
+    """B (a player) drives two tiles deep into A's land; A (the AI) cuts the road behind.
+
+    Supply comes only from B's home tile (1), so the tile B starts from (3) is
+    the advance's only road home. B's stack is far too strong to fight.
+    """
+
+    def board(self, predictive=True, *, exit_in_reach=False):
+        self.home_b = province(1, "B", [3], output=(100, 100, 100))
+        self.home_a = province(2, "A", [5, 6] if exit_in_reach else [6], output=(300, 300, 300))
+        self.start = province(3, "B", [1, 4, 6])
+        self.deep = province(4, "A", [3, 5])
+        self.deeper = province(5, "A", [4, 2] if exit_in_reach else [4])
+        self.flank = province(6, "A", [2, 3])
+        self.mover = division(self.start, "B", attack=500, speed=2)
+        self.mover["order"] = {"type": "MOVE", "path": [self.deep["id"], self.deeper["id"]]}
+        self.cutter = division(self.home_a, "A", attack=10, speed=2)
+        self.world = game(self.home_b, self.home_a, self.start, self.deep, self.deeper, self.flank)
+        self.world.world.scenario_settings["predictive_ai"] = predictive
+        self.world.session.active_players = ["B"]
+        ai_movement.process_ai_unit_orders(self.world, countries=["A"])
+        return planned_path(self.cutter)
+
+    def test_it_slips_in_behind_the_advance_and_cuts_its_supply(self):
+        self.assertEqual(self.board(), [self.flank["id"], self.start["id"]])
+        movement_processor.process_movement(self.world)
+        self.assertIn(self.cutter, self.start["units"])
+        self.assertIn(self.mover, self.deeper["units"])
+        self.assertEqual(queries.SupplySnapshot(self.world).status(self.mover).readiness, 0)
+
+    def test_without_the_rule_it_does_not(self):
+        self.assertEqual(self.board(predictive=False), [])
+
+    def test_it_never_reaches_the_start_tile_soon_enough_to_meet_the_advance_there(self):
+        """Arriving at step 0 would meet the stack before it left (and pin it); only later arrivals are behind it."""
+        earliest = ai_movement._tiles_behind_advances([queries.OrderForecast({}, 3, (4, 5), False)])
+        self.assertEqual(earliest, {3: 1, 4: 2})
+
+    def test_a_cut_the_advance_can_turn_back_on_is_refused(self):
+        """Here the stack ends beside A's home, and can reach the cutter's only exit next turn."""
+        self.assertEqual(self.board(exit_in_reach=True), [])
 
 
 if __name__ == "__main__":
