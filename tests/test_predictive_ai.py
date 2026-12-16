@@ -245,6 +245,22 @@ class DefenseTests(PredictiveFixture):
         self.plan()
         self.assertEqual(planned_path(self.defender), [other_rear])
 
+    def test_a_strike_that_pins_an_attack_goes_first(self):
+        """Two fights it can win, one unit to start them: the one that stops P's attack goes first."""
+        striker = self.place(self.a_rear, fighter("A", "striker", attack=500, health=2000))
+        quiet, launching = self.game.add_province("P")["id"], self.game.add_province("P")["id"]
+        self.game.border(self.a_rear, quiet)
+        self.game.border(self.a_rear, launching)
+        self.game.border(launching, self.a_home)
+        self.place(quiet, fighter("P", "idle", attack=1, health=10))
+        self.place(launching, fighter("P", "launching", [self.a_home], attack=1, health=10))
+        self.plan()
+        self.assertEqual(planned_path(striker), [launching])
+        self.game.world.scenario_settings["predictive_ai"] = False
+        striker.pop("order")
+        self.plan()
+        self.assertEqual(planned_path(striker), [quiet], "without the forecast the lower id goes first")
+
 
 if __name__ == "__main__":
     unittest.main()

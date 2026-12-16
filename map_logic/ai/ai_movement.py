@@ -1455,9 +1455,14 @@ def _reserve_strike_orders(context, ai_name, units_info, ctx, reserved, ground_i
     plans = {tile: _strike_group(context, ai_name, tile, fights[tile], routes[tile], reserved, friendly_nations)
              for tile in routes}
     factory_bonuses = ctx.get("factory_bonuses", {})
+    # Under Predictive AI, a strike on a tile whose stack is about to attack us
+    # pins that attack at home (queries.move_is_pinned), so those fights go first.
+    attackers = {id(unit) for units in ctx.get("predicted_attacks", {}).values() for unit in units}
+    pinning = {forecast.origin for forecast in ctx.get("predicted_hostile", ()) if id(forecast.unit) in attackers}
     started = {}
     while True:
-        viable = [(len(group), -factory_bonuses.get(tile, 0), -deal_mod.tile_value(world_state.id_to_province[tile]), str(tile), tile)
+        viable = [(tile not in pinning, len(group), -factory_bonuses.get(tile, 0),
+                   -deal_mod.tile_value(world_state.id_to_province[tile]), str(tile), tile)
                   for tile, group in plans.items() if group]
         if not viable:
             break
