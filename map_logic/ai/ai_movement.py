@@ -1666,15 +1666,8 @@ def _reserve_predicted_captures(context, ai_name, units_info, ctx, reserved, gro
     The player orders this nation knows (AIWorld.predicted_orders) say which
     occupied enemy tiles will be empty when the turn's movement ends
     (_predicted_vacated_tiles). Units step in as the player's units step out.
-    Each capture is judged on the board as it will stand after this turn, so a
-    retreat cannot bait a unit into a trap:
-
-      1. Supply: the unit is still in full supply on the tile with the
-         player's units standing where their orders take them.
-      2. Hold, or 3. sure escape: the group survives everything that could
-         reach the tile next turn (_next_turn_reach), or it has a friendly exit
-         no known hostile can reach next turn (_capture_has_sure_escape).
-      4. Fog: an exit near unseen ground is not a sure escape.
+    Each capture is judged on the board as it will stand after this turn
+    (_safe_capture_group), so a retreat cannot bait a unit into a trap.
 
     Runs ahead of _reserve_strike_orders, which then treats these tiles as no
     fight, and like it commits through _commit_reserved_orders.
@@ -1685,13 +1678,27 @@ def _reserve_predicted_captures(context, ai_name, units_info, ctx, reserved, gro
     ctx["predicted_vacated"] = vacated
     if not vacated:
         return
-    supply = ctx.get("supply")
-    positions = ctx["predicted_positions"]
-    occupied = ctx["predicted_occupied"]
-    stops = set(ctx["enemy_targets"]) | set(ctx["expedition_targets"])
-    allowed = set(ground_ids) | vacated
-    protected = (ctx["peace_borders"] - ctx["war_borders"]) | (supply.critical if supply else set())
+    routes, available, protected = _predicted_routes(context, ai_name, units_info, ctx, reserved,
+                                                     dict.fromkeys(vacated, 0), set(ground_ids) | vacated)
+    factory_bonuses = ctx.get("factory_bonuses", {})
+    for tile in sorted(routes, key=lambda tile: (-factory_bonuses.get(tile, 0),
+                                                 -deal_mod.tile_value(world_state.id_to_province[tile]), str(tile))):
+        group = _safe_capture_group(context, ai_name, tile, routes[tile], reserved, ctx)
+        if group is not None:
+            _commit_reserved_orders(context, ai_name, group, reserved, available, protected, ctx.get("supply"), ctx)
 
+
+def _predicted_routes(context, ai_name, units_info, ctx, reserved, earliest, allowed):
+    """(routes, available, protected) for moving free units onto the tiles in `earliest`.
+
+    `earliest` maps each destination to the first movement step a unit may
+    arrive there; a route arriving sooner is dropped. Units qualify as they do
+    for a strike (_may_strike), and a lone guard keeps its protected tile, as
+    in _reserve_strike_orders.
+    """
+    supply = ctx.get("supply")
+    stops = set(ctx["enemy_targets"]) | set(ctx["expedition_targets"])
+    protected = (ctx["peace_borders"] - ctx["war_borders"]) | (supply.critical if supply else set())
     available = defaultdict(int)
     for unit, origin in units_info:
         order = unit.get("order") or {}
@@ -1703,27 +1710,42 @@ def _reserve_predicted_captures(context, ai_name, units_info, ctx, reserved, gro
         if id(unit) in reserved:
             continue
         paths = _operational_paths(context, unit, origin, allowed, queries.unit_movement_speed(unit), stops)
-        reachable = sorted(vacated & paths.keys())
+        reachable = sorted(earliest.keys() & paths.keys())
         if not reachable or not _may_strike(context, ai_name, unit, origin, ctx, reserved):
             continue
         for tile in reachable:
-            if paths[tile] and not (origin["id"] in protected and available.get(origin["id"], 0) <= 1):
-                routes[tile].append((unit, origin, paths[tile]))
+            path = paths[tile]
+            if (path and len(path) - 1 >= earliest[tile]
+                    and not (origin["id"] in protected and available.get(origin["id"], 0) <= 1)):
+                routes[tile].append((unit, origin, path))
+    return routes, available, protected
 
-    factory_bonuses = ctx.get("factory_bonuses", {})
-    for tile in sorted(routes, key=lambda tile: (-factory_bonuses.get(tile, 0),
-                                                 -deal_mod.tile_value(world_state.id_to_province[tile]), str(tile))):
-        threats = _next_turn_reach(context, tile, positions)
-        sure_escape = _capture_has_sure_escape(context, ai_name, tile, positions, occupied, ctx["friendly_nations"])
-        group = _capture_group(context, ai_name, tile, routes[tile], reserved, threats, sure_escape)
-        if group is None:
-            continue
-        if supply is not None:
-            statuses = supply.known.land_supply_after_capture(
-                ai_name, {tile: ai_name}, [(tile, unit) for unit, _, _ in group], block=occupied - {tile})
-            if not all(status is not None and status.readiness >= 1 for status in statuses):
-                continue
-        _commit_reserved_orders(context, ai_name, group, reserved, available, protected, supply, ctx)
+
+def _safe_capture_group(context, ai_name, tile, routes, reserved, ctx):
+    """The group that may take empty `tile` this turn without being trapped, or None.
+
+    The Predictive AI checks, on the board as known player orders leave it:
+
+      1. Supply: full supply on the tile, with the player's units standing
+         where their orders take them.
+      2. Hold, or 3. sure escape: the group survives everything that could
+         reach the tile next turn (_next_turn_reach), or it has a friendly exit
+         no known hostile can reach next turn (_capture_has_sure_escape).
+      4. Fog: an exit near unseen ground is not a sure escape.
+    """
+    positions = ctx["predicted_positions"]
+    occupied = ctx["predicted_occupied"]
+    threats = _next_turn_reach(context, tile, positions)
+    sure_escape = _capture_has_sure_escape(context, ai_name, tile, positions, occupied, ctx["friendly_nations"])
+    group = _capture_group(context, ai_name, tile, routes, reserved, threats, sure_escape)
+    supply = ctx.get("supply")
+    if group is None or supply is None:
+        return group
+    statuses = supply.known.land_supply_after_capture(
+        ai_name, {tile: ai_name}, [(tile, unit) for unit, _, _ in group], block=occupied - {tile})
+    if not all(status is not None and status.readiness >= 1 for status in statuses):
+        return None
+    return group
 
 
 def _naval_exchange_favors(context, ship, opponents, tile, *, landing_value=0):
