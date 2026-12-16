@@ -9,7 +9,7 @@ import data.constants as c
 from data import queries
 from data.state_access import world_for, session_for
 from map_logic import scenario_options, scenario_rules
-from map_logic.ai import ai_evaluation, ai_handler, ai_llm_runner, ai_prompts
+from map_logic.ai import ai_evaluation, ai_handler, ai_llm_runner, ai_opinion, ai_prompts
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
 from map_logic.diplomacy import diplomacy_messages, global_rules, volunteers
 from map_logic.diplomacy.diplomacy_processor import action_is_legal
@@ -519,7 +519,8 @@ def scripted_event_response_forecast(context, nation, sender, action):
     """Return the scripted response and the rule that determined it."""
     responses = ai_prompts.AI_FALLBACK_RESPONSES
     if (action == "TRADE" and nation not in session_for(context).active_players
-            and queries.are_at_war(nation, sender, world_for(context).nation_data)):
+            and queries.are_at_war(nation, sender, world_for(context).nation_data)
+            and not ai_opinion.naive_verdict(world_for(context).scenario_settings)):
         return "NO", responses["TRADE_AT_WAR"]
     response = process_scripted_events(context, preview_request=(nation, sender, action))
     # An accepting event cannot break a global rule that binds scripted events.

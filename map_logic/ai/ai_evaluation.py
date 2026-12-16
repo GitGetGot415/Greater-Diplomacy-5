@@ -576,8 +576,8 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
         # confidence used to be derived from peace_appetite alone -- a quantity
         # that is only one of four the decision rests on -- so a treaty refused
         # on its terms could still be reported as a close call.
-        peace = ai_opinion.peace_verdict(world, ai_nation, sender_nation, terms,
-                                         scenario_settings)
+        peace = ai_opinion.peace_answer(world, ai_nation, sender_nation, terms,
+                                        scenario_settings)
         return Verdict(peace.accepted, _confidence(peace.slack), peace.reason)
 
     # --- NEW AI TRADE LOGIC ---
@@ -600,15 +600,16 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
         # We are the AI: we take what they give, and give what they take.
         receive, give = deal_mod.resource_flows(agreement, ai_nation)
 
-        # Wartime trades are legal for players, but AI recipients always refuse.
+        # Comically Naive AI accepts any trade, an enemy's included. Full
+        # confidence keeps the model from refusing what the rule accepts.
+        naive = ai_opinion.naive_verdict(scenario_settings, world)
+        if naive:
+            return Verdict(True, 1.0, naive.reason)
+
+        # Wartime trades are legal for players, but AI recipients otherwise refuse.
         # Full confidence keeps the model from overriding this preference.
         if queries.are_at_war(ai_nation, sender_nation, nation_data):
             return Verdict(False, 1.0, "we do not trade with an enemy")
-
-        # Full confidence keeps the model from refusing what the rule accepts.
-        naive = ai_opinion.naive_trade_verdict(scenario_settings)
-        if naive:
-            return Verdict(True, 1.0, naive.reason)
 
         # An integrated puppet used to be barred from trading with anyone but
         # its master; that restriction is gone and subjects trade like anyone

@@ -72,6 +72,19 @@ class WartimeTradeTests(unittest.TestCase):
         self.assertEqual(game.pending_action("A", "B"), "")
 
 
+    def test_a_comically_naive_ai_accepts_and_settles_an_enemy_trade(self):
+        game = StubMapScreen(["A", "B"], human_players=("A",))
+        game.world.scenario_settings["comically_naive_ai"] = True
+        game.set_war("A", "B")
+        game.propose("A", "B", "TRADE", parameters=dict(OFFER))
+        game.run_turn()
+        game.run_turn()
+        self.assertEqual((game.world.nation_data["A"]["materials"], game.world.nation_data["A"]["fuel"]),
+                         (700, 1200))
+        self.assertEqual((game.world.nation_data["B"]["materials"], game.world.nation_data["B"]["fuel"]),
+                         (1300, 800))
+
+
 class AiTradeEscrowTests(unittest.TestCase):
     """B is an AI (only A is a human player), so this is the path that minted."""
 

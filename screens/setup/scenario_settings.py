@@ -113,8 +113,8 @@ MAX_TURNS_BEFORE_WAR = 100.0
 
 AI_TOGGLE_TOOLTIP = ("Turns AI-controlled countries on or off. With AI off, "
                      "other countries take no actions on their turns.")
-AI_NAIVE_TOOLTIP = ("AI-controlled countries accept every trade offered to them, whatever "
-                    "its terms. They still refuse trades from countries they are at war with.")
+AI_NAIVE_TOOLTIP = ("AI-controlled countries accept every trade and peace deal offered to them, "
+                    "whatever its terms, even from countries they are at war with.")
 AI_TURNS_TOOLTIP = ("Minimum number of turns from the start of the game the AI "
                     "will wait before it's allowed to declare war.")
 AI_CHANCE_TOOLTIP = "Chance each turn that an AI meeting the conditions for war actually declares it."

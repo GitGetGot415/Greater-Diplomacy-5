@@ -1738,6 +1738,12 @@ def _ai_peace_choice(context, country, offers):
 
     world = context.ai_world or ai_world.for_screen(context)
     settings = world_for(context).scenario_settings
+    # A naive AI takes the terms a player offered rather than its own. Two AIs
+    # keep scoring both offers, or each would pick the other's and never agree.
+    players = session_for(context).active_players
+    theirs = [proposer for proposer in sorted(offers) if proposer != country and proposer in players]
+    if theirs and ai_opinion.naive_verdict(settings):
+        return theirs[0]
     return max(sorted(offers), key=score)
 
 

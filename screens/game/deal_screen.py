@@ -913,7 +913,7 @@ class Deal_Screen(MapOverlayScreen):
         # The same call the engine makes when the answer comes back, which is
         # the whole point -- two implementations is how the old screen ended up
         # predicting the opposite of what happened.
-        judge = ai_opinion.peace_verdict if self.is_peace else ai_opinion.trade_verdict
+        judge = ai_opinion.peace_answer if self.is_peace else ai_opinion.trade_verdict
         verdict = judge(self.world, self.target_nation, self.player, agreement,
                         self.map_screen.world.scenario_settings)
 

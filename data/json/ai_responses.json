@@ -193,7 +193,7 @@
   "PEACE_TERMS_CHANGED": "The parties or faction membership terms have changed. Send a new treaty.",
   "INVALID_MILITARY_ACCESS": "We cannot grant military access under the current conditions.",
   "TRADE_AT_WAR": "We are at war. There will be no trade between us.",
-  "AI_NAIVE_TRADE_REASON": "{we} will gladly take any deal on offer",
+  "AI_NAIVE_DEAL_REASON": "{we} will gladly take any deal on offer",
   "GLOBAL_RULE_FORBIDS": "We cannot agree to this: {reason}.",
 
   "GD4_DENIED_FRIENDSHIP": [

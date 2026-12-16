@@ -475,6 +475,8 @@ def ratifies(world, member, deal, map_data, scenario_settings=None):
     costs *it*, not what the bloc as a whole came out with.
     """
 
+    if naive_verdict(scenario_settings, world):
+        return True
     loss = deal_mod.demand_fraction(deal, member, map_data, world.nation_data,
                                     whole_side=False)
     if loss <= 0:
@@ -601,15 +603,24 @@ def times_phrase(ratio):
     return "about " + f"{ratio:.1f}x".replace(".0x", "x")
 
 
-def naive_trade_verdict(scenario_settings):
-    """Acceptance of any terms under the Comically Naive AI rule, else None.
+def naive_verdict(scenario_settings, world=None):
+    """Acceptance of any trade or peace offered, under the Comically Naive AI rule; else None.
 
-    Checked after the refusal of enemy offers, so it replaces only the judgement
-    of the terms themselves.
+    Only an answer to another nation's offer uses it. The AI still weighs the
+    peace terms it proposes itself with peace_verdict. Without settings it reads
+    the world's, never the global settings file, which describes no game.
     """
+    if scenario_settings is None:
+        scenario_settings = world.scenario_settings if world is not None else {}
     if not queries.get_scenario_flag("comically_naive_ai", c.DEFAULT_COMICALLY_NAIVE_AI, scenario_settings):
         return None
-    return _verdict(True, _ACCEPTED_FLAT, ai_prompts.AI_FALLBACK_RESPONSES["AI_NAIVE_TRADE_REASON"])
+    return _verdict(True, _ACCEPTED_FLAT, ai_prompts.AI_FALLBACK_RESPONSES["AI_NAIVE_DEAL_REASON"])
+
+
+def peace_answer(world, nation, proposer, agreement, scenario_settings=None):
+    """This nation's answer to peace terms that `proposer` offers it."""
+    return (naive_verdict(scenario_settings, world)
+            or peace_verdict(world, nation, proposer, agreement, scenario_settings))
 
 
 def trade_verdict(world, nation, sender, agreement, scenario_settings=None):
@@ -626,15 +637,15 @@ def trade_verdict(world, nation, sender, agreement, scenario_settings=None):
     sale at any price, which is the one rule keeping a rich power from buying a
     poor one province by province in peacetime. Neither applies to a peace
     treaty, where losing the country is what losing means. The Comically Naive
-    AI scenario rule sets both aside and accepts any terms from a non-enemy.
+    AI scenario rule sets all three aside and accepts any terms from anyone.
     """
+
+    naive = naive_verdict(scenario_settings, world)
+    if naive:
+        return naive
 
     if queries.are_at_war(nation, sender, world.nation_data):
         return _verdict(False, _REFUSED_FLAT, "{we} do not trade with an enemy")
-
-    naive = naive_trade_verdict(scenario_settings)
-    if naive:
-        return naive
 
     if not deal_mod.is_deal(agreement):
         agreement = deal_mod.coerce(agreement, sender, nation, kind=deal_mod.KIND_TRADE)

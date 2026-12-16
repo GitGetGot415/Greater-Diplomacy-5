@@ -20,7 +20,7 @@ import unittest
 
 import data.constants as c
 from map_logic.ai import ai_evaluation, ai_opinion, ai_world
-from map_logic.diplomacy import deal as deal_mod, diplomacy_messages
+from map_logic.diplomacy import deal as deal_mod, diplomacy_messages, diplomacy_processor
 from tests.stub_map_screen import StubMapScreen
 
 
@@ -117,7 +117,7 @@ class LandCountsTests(Fixture):
 
 
 class ComicallyNaiveAiTests(Fixture):
-    """The scenario rule accepts any terms, but an enemy's offer is still refused."""
+    """The scenario rule makes an AI accept any trade or peace offered, an enemy's included."""
 
     def setUp(self):
         super().setUp()
@@ -126,19 +126,29 @@ class ComicallyNaiveAiTests(Fixture):
         self.terms = (deal_mod.tiles_clause("B", "A", [self.cores[0]["id"]]),
                       deal_mod.resources_clause("B", "A", "materials", 10))
 
+    def peace(self):
+        return deal_mod.new(deal_mod.KIND_PEACE, ["A"], ["B"], list(self.terms))
+
     def naive_verdict(self):
         return ai_opinion.trade_verdict(self.world, "B", "A", self.trade(*self.terms), self.settings)
 
-    def engine_verdict(self):
-        diplomacy_messages.set_pending(self.game.world.nation_data, "A", "B", "TRADE",
-                                       parameters=self.trade(*self.terms))
+    def engine_verdict(self, action="TRADE", agreement=None):
+        diplomacy_messages.set_pending(self.game.world.nation_data, "A", "B", action,
+                                       parameters=agreement or self.trade(*self.terms))
         return ai_evaluation.evaluate_verdict(self.game.world.nation_data, self.game.world.map_data, "B", "A",
-                                              "TRADE", world=self.world, scenario_settings=self.settings)
+                                              action, world=self.world, scenario_settings=self.settings)
+
+    def at_war(self):
+        self.game.set_war("A", "B")
+        self.refresh()
 
     def test_the_rule_is_off_by_default(self):
         self.assertFalse(c.DEFAULT_COMICALLY_NAIVE_AI)
         self.assertFalse(self.naive_verdict().accepted)
         self.assertFalse(self.engine_verdict().accepted)
+        self.at_war()
+        self.assertFalse(ai_opinion.peace_answer(self.world, "B", "A", self.peace(), self.settings).accepted)
+        self.assertFalse(self.engine_verdict("PEACE_TREATY", self.peace()).accepted)
 
     def test_any_terms_are_accepted_with_full_confidence(self):
         self.settings["comically_naive_ai"] = True
@@ -149,12 +159,34 @@ class ComicallyNaiveAiTests(Fixture):
         self.assertEqual((engine.accepted, engine.confidence), (True, 1.0),
                          "full confidence keeps the model from overriding the rule")
 
-    def test_an_enemy_offer_is_still_refused(self):
+    def test_an_enemy_trade_is_accepted_too(self):
         self.settings["comically_naive_ai"] = True
-        self.game.set_war("A", "B")
-        self.refresh()
-        self.assertFalse(self.naive_verdict().accepted)
-        self.assertFalse(self.engine_verdict().accepted)
+        self.at_war()
+        self.assertTrue(self.naive_verdict().accepted)
+        self.assertTrue(self.engine_verdict().accepted)
+
+    def test_any_peace_is_accepted_and_ratified(self):
+        self.settings["comically_naive_ai"] = True
+        self.at_war()
+        verdict = ai_opinion.peace_answer(self.world, "B", "A", self.peace(), self.settings)
+        self.assertEqual((verdict.accepted, verdict.slack), (True, 1.0))
+        engine = self.engine_verdict("PEACE_TREATY", self.peace())
+        self.assertEqual((engine.accepted, engine.confidence), (True, 1.0))
+        self.assertTrue(ai_opinion.ratifies(self.world, "B", self.peace(), self.game.world.map_data, self.settings))
+        self.assertFalse(ai_opinion.peace_verdict(self.world, "B", "A", self.peace(), self.settings).accepted,
+                         "the AI still weighs the peace terms it proposes itself")
+
+    def test_a_naive_ai_picks_the_players_offer_in_a_peace_choice(self):
+        self.at_war()
+        offers = {"A": {"deal": self.peace()}, "B": {"deal": self.peace()}}
+        self.game.session.active_players = ["A"]
+        self.settings["comically_naive_ai"] = True
+        self.assertEqual(diplomacy_processor._ai_peace_choice(self.game, "B", offers), "A")
+        self.game.session.active_players = []
+        self.assertEqual(diplomacy_processor._ai_peace_choice(self.game, "B", offers),
+                         max(sorted(offers), key=lambda proposer: ai_opinion.peace_verdict(
+                             self.world, "B", proposer, offers[proposer]["deal"], self.settings)[:2]),
+                         "two AIs keep scoring both offers")
 
 
 class CoreLandTests(Fixture):
