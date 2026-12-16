@@ -3,6 +3,7 @@
 
 from data.state_access import world_for
 from collections import deque
+import copy
 
 import data.constants as c
 from data import queries
@@ -59,7 +60,7 @@ def process_unit_maintenance_orders(context, order_types=None):
     """
     world_state = world_for(context)
     unit_library = queries.get_unit_library(context)
-    allowed_types = {"DISBAND", "UPGRADE", "REPAIR", "CONVERT"} if order_types is None else set(order_types)
+    allowed_types = set(MAINTENANCE_ORDER_TYPES) if order_types is None else set(order_types)
 
     for province in world_state.map_data.values():
         units_to_keep = []
@@ -118,27 +119,53 @@ def process_unit_maintenance_orders(context, order_types=None):
                         queries.refund_resources(p_data, stats)
                     # Dropped from province units
                     continue
-                elif order_type == "UPGRADE":
-                    target_type = order.get("target_type")
-                    if target_type and target_type in unit_library:
-                        unit["type"] = target_type
-                        queries.apply_library_stats(unit, unit_library, world_state.nation_data)
-                    unit["order"] = {"type": "MOVE", "path": []}
-                elif order_type == "REPAIR":
-                    unit["health"] = unit.get("max_health", c.DEFAULT_UNIT_HP)
-                    unit.pop("repair_trip", None)
-                    unit["order"] = {"type": "MOVE", "path": []}
-                elif order_type == "CONVERT":
-                    target = order.get("to")
-                    if target in ["Convoy", "Truck"]:
-                        queries.load_transport(unit, target, context=context)
-                    else:
-                        queries.revert_transport(unit, context=context)
-                    unit["order"] = {"type": "MOVE", "path": []}
+                complete_maintenance_order(context, unit, order, unit_library)
 
             units_to_keep.append(unit)
 
         province["units"] = units_to_keep
+
+
+MAINTENANCE_ORDER_TYPES = ("DISBAND", "UPGRADE", "REPAIR", "CONVERT")
+
+
+def complete_maintenance_order(context, unit, order, unit_library):
+    """Apply a finished UPGRADE, REPAIR, or CONVERT order to `unit` and clear it.
+
+    A finished DISBAND removes the unit, which its caller does.
+    """
+    order_type = order.get("type")
+    if order_type == "UPGRADE":
+        target_type = order.get("target_type")
+        if target_type and target_type in unit_library:
+            unit["type"] = target_type
+            queries.apply_library_stats(unit, unit_library, world_for(context).nation_data)
+    elif order_type == "REPAIR":
+        unit["health"] = unit.get("max_health", c.DEFAULT_UNIT_HP)
+        unit.pop("repair_trip", None)
+    elif order_type == "CONVERT":
+        if order.get("to") in ["Convoy", "Truck"]:
+            queries.load_transport(unit, order["to"], context=context)
+        else:
+            queries.revert_transport(unit, context=context)
+    unit["order"] = {"type": "MOVE", "path": []}
+
+
+def unit_after_maintenance(context, unit):
+    """`unit` as it stands once this turn's maintenance step has run: a copy, or None when it disbands.
+
+    For forecasts. Only an order the step finishes this turn changes it; the
+    step's own checks, which can drop an order instead, are not repeated.
+    """
+    order = unit.get("order")
+    if (not isinstance(order, dict) or order.get("type") not in MAINTENANCE_ORDER_TYPES
+            or "turns_left" not in order or order["turns_left"] > 1):
+        return unit
+    if order["type"] == "DISBAND":
+        return None
+    ready = copy.deepcopy(unit)
+    complete_maintenance_order(context, ready, ready["order"], queries.get_unit_library(context))
+    return ready
 
 
 def _resolve_step_swaps(context, moving_units, step, pinned_units, *, eligible_ids=None):

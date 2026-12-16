@@ -263,6 +263,45 @@ class DefenseTests(PredictiveFixture):
         self.assertEqual(planned_path(striker), [quiet], "without the forecast the lower id goes first")
 
 
+class MaintenanceOrderTests(PredictiveFixture):
+    """Disband, repair, upgrade and convert orders finish before anything moves."""
+
+    def maintenance(self, unit, kind, turns_left=1, **fields):
+        unit["order"] = {"type": kind, "turns_left": turns_left, **fields}
+        return unit
+
+    def test_the_forecast_shows_the_unit_as_it_will_fight(self):
+        unit = self.place(self.front, fighter("P", "repairing", attack=10, health=100))
+        unit["health"] = 20
+        self.maintenance(unit, "REPAIR")
+        (forecast,) = self.forecasts()
+        self.assertEqual((forecast.fighting_unit["health"], unit["health"]), (100, 20))
+        self.assertFalse(forecast.removed)
+
+    def test_a_disband_is_forecast_as_gone(self):
+        self.maintenance(self.place(self.front, fighter("P", "leaving", attack=10, health=100)), "DISBAND")
+        (forecast,) = self.forecasts()
+        self.assertTrue(forecast.removed)
+
+    def test_an_order_with_turns_left_after_this_one_changes_nothing_yet(self):
+        unit = self.maintenance(self.place(self.front, fighter("P", "slow", attack=10, health=100)), "DISBAND", 2)
+        self.assertIs(movement_processor.unit_after_maintenance(self.game, unit), unit)
+
+    def test_a_tile_whose_stack_disbands_is_taken(self):
+        ai_unit = self.place(self.a_home, fighter("A", "ai unit", attack=10, health=100))
+        self.maintenance(self.place(self.front, fighter("P", "leaving", attack=500, health=2000)), "DISBAND")
+        ai_movement.process_ai_unit_orders(self.game, countries=["A"])
+        self.assertEqual(planned_path(ai_unit), [self.front])
+
+    def test_the_turn_and_the_forecast_finish_an_order_the_same_way(self):
+        live = self.place(self.front, fighter("P", "repairing", attack=10, health=100))
+        live["health"] = 20
+        self.maintenance(live, "REPAIR")
+        forecast = movement_processor.unit_after_maintenance(self.game, live)
+        movement_processor.process_unit_maintenance_orders(self.game)
+        self.assertEqual(forecast, live)
+
+
 class EncirclementTests(SupplyFixture):
     """B (a player) drives two tiles deep into A's land; A (the AI) cuts the road behind.
 

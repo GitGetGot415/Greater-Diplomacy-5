@@ -188,16 +188,26 @@ class OrderForecast:
     `steps` are the tiles a MOVE enters this turn, in order; empty for a unit
     that stays. `withdraws` is true when the route attacks nothing, so an
     arriving enemy cannot pin it (move_is_pinned) and the unit really leaves.
+    `removed` is true for a unit this turn's maintenance step disbands before
+    anything moves. `ready` is the unit as that step leaves it (repaired,
+    upgraded, converted) when the step changes it.
     """
     unit: dict
     origin: int
     steps: tuple
     withdraws: bool
+    removed: bool = False
+    ready: dict = None
 
     @property
     def end(self):
         """The tile the unit stands on when this turn's movement ends."""
         return self.steps[-1] if self.steps else self.origin
+
+    @property
+    def fighting_unit(self):
+        """The unit as it will fight this turn."""
+        return self.unit if self.ready is None else self.ready
 
 
 def player_order_forecasts(context, players):

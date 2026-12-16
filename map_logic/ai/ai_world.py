@@ -37,6 +37,7 @@ it can see, and guesses the rest from public land. See perceived_military.
 from data.state_access import world_for, session_for
 from data.world_nations import WorldNations
 import collections
+import dataclasses
 import random
 
 import data.constants as c
@@ -384,12 +385,21 @@ class AIWorld:
             known = ()
             if enabled:
                 if self._player_orders is None:
-                    self._player_orders = tuple(queries.player_order_forecasts(self.context, self.human_players))
+                    self._player_orders = tuple(
+                        self._after_maintenance(forecast)
+                        for forecast in queries.player_order_forecasts(self.context, self.human_players))
                 visible = self.visible_provinces(viewer)
                 known = tuple(forecast for forecast in self._player_orders
                               if queries.order_forecast_is_known(forecast, visible))
             self._predicted_orders[viewer] = known
         return self._predicted_orders[viewer]
+
+    def _after_maintenance(self, forecast):
+        """The forecast with this turn's maintenance step applied, which runs before anything moves."""
+        ready = movement_processor.unit_after_maintenance(self.context, forecast.unit)
+        if ready is None:
+            return dataclasses.replace(forecast, removed=True)
+        return forecast if ready is forecast.unit else dataclasses.replace(forecast, ready=ready)
 
     def land_value(self, nation):
         """What a country's territory is worth, from the public map alone."""

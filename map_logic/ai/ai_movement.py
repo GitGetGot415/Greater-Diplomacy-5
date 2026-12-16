@@ -1505,7 +1505,7 @@ def _predicted_attacks(context, ai_name, hostile):
             prov = world_state.id_to_province.get(tile)
             if prov and any(unit.get("health", 0) > 0 and queries.get_unit_combat_owner(unit) == ai_name
                             for unit in prov.get("units", ())):
-                attacks[tile].append(forecast.unit)
+                attacks[tile].append(forecast.fighting_unit)
                 break
     return dict(attacks)
 
@@ -1542,7 +1542,8 @@ def _predicted_vacated_tiles(context, ai_name, ctx, hostile):
     """Enemy tiles that player orders known to this nation leave empty this turn.
 
     Every visible hostile on the tile withdraws, which an arriving unit cannot
-    pin (queries.move_is_pinned), and no hostile route this turn enters it.
+    pin (queries.move_is_pinned), or is disbanded before anything moves, and
+    no hostile route this turn enters it.
     An advance out of the tile is pinned by our arrival, so it leaves nothing.
     """
     world_state = world_for(context)
@@ -1550,7 +1551,7 @@ def _predicted_vacated_tiles(context, ai_name, ctx, hostile):
     entering = set()
     for forecast in hostile:
         entering.update(forecast.steps)
-        if forecast.steps and forecast.withdraws:
+        if (forecast.steps and forecast.withdraws) or forecast.removed:
             leaving[forecast.origin].add(id(forecast.unit))
     vacated = set()
     for tile in set(ctx["enemy_targets"]) | set(ctx["expedition_targets"]):
@@ -1566,13 +1567,14 @@ def _predicted_vacated_tiles(context, ai_name, ctx, hostile):
 def _hostile_positions(context, ai_name, hostile):
     """[(unit, tile)]: where each hostile this nation knows of stands when this turn's movement ends.
 
-    A unit whose order is known ends where the order takes it. Any other
-    visible hostile is taken to stay where it is.
+    A unit whose order is known ends where the order takes it, as it will
+    fight (repaired, upgraded), and is gone if it disbands. Any other visible
+    hostile is taken to stay where it is.
     """
     world_state = world_for(context)
     world = ai_world.for_screen(context)
     known = {id(forecast.unit) for forecast in hostile}
-    positions = [(forecast.unit, forecast.end) for forecast in hostile]
+    positions = [(forecast.fighting_unit, forecast.end) for forecast in hostile if not forecast.removed]
     for units in world.units_by_owner.values():
         for unit, prov in units:
             if (id(unit) not in known and unit.get("health", 0) > 0
