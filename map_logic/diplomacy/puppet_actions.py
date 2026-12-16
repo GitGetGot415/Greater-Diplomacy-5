@@ -26,6 +26,9 @@ from map_logic.diplomacy import volunteers, faction_leadership, faction_records
 TAKE_DIVISION_COMMAND = "TAKE_DIVISION_COMMAND"
 RETURN_DIVISION_COMMAND = "RETURN_DIVISION_COMMAND"
 DIVISION_COMMAND_ACTIONS = (TAKE_DIVISION_COMMAND, RETURN_DIVISION_COMMAND)
+TAKE_PUPPET_TERRITORY = "TAKE_PUPPET_TERRITORY"
+# Declarations a master sends an Integrated puppet, checked by puppet_order_targets.
+PUPPET_ORDER_ACTIONS = DIVISION_COMMAND_ACTIONS + (TAKE_PUPPET_TERRITORY,)
 
 
 def division_command_eligible(unit, master, subject, nation_data, action):
@@ -61,6 +64,38 @@ def division_command_targets(context, master, subject, action, terms, *, require
     if result.keys() != wanted:
         raise ValueError("One or more divisions are no longer available.")
     return list(result.values())
+
+
+def puppet_territory_eligible(province, subject):
+    """Whether a master may take this province from its Integrated puppet."""
+    return province.get("owner") == subject and not queries.is_water_province(province)
+
+
+def puppet_territory_targets(context, master, subject, terms):
+    """Resolve the complete territory declaration by province ID before land moves."""
+    world = world_for(context)
+    if not queries.controls_integrated_puppet(master, subject, world.nation_data):
+        raise ValueError("You can only take territory from your Integrated puppets.")
+    if not isinstance(terms, dict) or terms.keys() != {"province_ids"}:
+        raise ValueError("Invalid territory declaration.")
+    province_ids = terms["province_ids"]
+    if (not isinstance(province_ids, list) or not province_ids
+            or any(not isinstance(key, int) or isinstance(key, bool) for key in province_ids)):
+        raise ValueError("Select at least one province.")
+    if len(set(province_ids)) != len(province_ids):
+        raise ValueError("A province can only be selected once.")
+    by_id = world.id_to_province or {province["id"]: province for province in world.map_data.values()}
+    provinces = [by_id.get(key) for key in province_ids]
+    if any(province is None or not puppet_territory_eligible(province, subject) for province in provinces):
+        raise ValueError("One or more provinces are no longer available.")
+    return provinces
+
+
+def puppet_order_targets(context, master, subject, action, terms, *, require_visible=True):
+    """Check a declaration in PUPPET_ORDER_ACTIONS and return what it applies to."""
+    if action == TAKE_PUPPET_TERRITORY:
+        return puppet_territory_targets(context, master, subject, terms)
+    return division_command_targets(context, master, subject, action, terms, require_visible=require_visible)
 
 
 def reconcile_division_command(map_data, nation_data):

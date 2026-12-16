@@ -99,9 +99,9 @@ def _submit_diplomacy_action(context, player_name, target_name, action_type, cus
     promised = deal_mod.promised_elsewhere(parameters, target_name, pending, nation_data)
     if promised:
         return promised[0]
-    if action_type in puppet_actions.DIVISION_COMMAND_ACTIONS:
+    if action_type in puppet_actions.PUPPET_ORDER_ACTIONS:
         try:
-            puppet_actions.division_command_targets(context, player_name, target_name, action_type, parameters)
+            puppet_actions.puppet_order_targets(context, player_name, target_name, action_type, parameters)
         except ValueError as error:
             return str(error)
     leadership_error = queries.faction_request_leadership_error(
@@ -1269,6 +1269,21 @@ def _send_division_command(send):
             unit["puppet_commander"] = send.country
         else:
             unit.pop("puppet_commander", None)
+    _announce(send)
+    return True
+
+
+def _send_take_puppet_territory(send):
+    try:
+        provinces = puppet_actions.puppet_territory_targets(
+            send.context, send.country, send.target, send.info.get("parameters"))
+    except ValueError as error:
+        if send.country == send.session.player_country:
+            send.context.show_feedback(str(error))
+        return True
+    # An exact transfer: capture rules would hand an Integrated subject's cores back to it.
+    for province in provinces:
+        ownership.transfer_scenario_province(send.context, province, send.country, expected_owner=send.target)
     _announce(send)
     return True
 

@@ -133,6 +133,67 @@ class PuppetDivisionCommandTests(unittest.TestCase):
             service.validate_draft("Master", commands)
 
 
+class PuppetTerritoryTests(unittest.TestCase):
+    def setUp(self):
+        self.map = release_map()
+        self.map.world.time_manager = StubTimeManager()
+        self.map.world.nation_data["Master"]["puppets"] = ["Core"]
+        self.subject = self.map.world.nation_data["Core"]
+        self.subject.update(master="Master", puppet_type=c.PUPPET_TYPE_INTEGRATED)
+        # Province 1 is one of Core's cores, which capture rules would hand back to it.
+        self.taken, self.kept = self.map.world.id_to_province[1], self.map.world.id_to_province[3]
+        for province in (self.taken, self.kept):
+            province["owner"] = "Core"
+
+    def draft(self, province_ids=(1,)):
+        return diplomacy_processor.toggle_diplomacy_action(
+            self.map, "Master", "Core", puppet_actions.TAKE_PUPPET_TERRITORY, "Territory",
+            parameters={"province_ids": list(province_ids)})
+
+    def send(self):
+        draft = diplomacy_messages.get_pending(self.map.world.nation_data, "Master", "Core")
+        with mock.patch.object(diplomacy_processor, "_announce") as announce:
+            self.assertTrue(diplomacy_processor._send_diplomatic_request(self.map, "Master", "Core", draft, {}))
+        self.map.world.nation_data["Master"]["pending_diplomacy"].pop("Core")
+        return announce
+
+    def test_draft_undo_and_send_move_only_the_chosen_land(self):
+        self.draft()
+        self.assertEqual(self.taken["owner"], "Core")
+        self.draft()
+        self.assertFalse(diplomacy_messages.get_pending(self.map.world.nation_data, "Master", "Core"))
+        self.draft()
+        self.send().assert_called_once()
+        self.assertEqual((self.taken["owner"], self.kept["owner"]), ("Master", "Core"))
+        self.assertEqual(self.subject["master"], "Master")
+
+    def test_autonomous_subjects_and_land_they_do_not_own_are_refused(self):
+        self.assertIn("no longer available", self.draft((2,)))
+        self.subject["puppet_type"] = c.PUPPET_TYPE_AUTONOMOUS
+        self.assertIn("Integrated", self.draft())
+        self.assertFalse(diplomacy_messages.get_pending(self.map.world.nation_data, "Master", "Core"))
+
+    def test_land_that_changed_hands_before_sending_is_not_taken(self):
+        self.draft((1, 3))
+        self.kept["owner"] = "Other"
+        self.send().assert_not_called()
+        self.assertEqual((self.taken["owner"], self.kept["owner"]), ("Core", "Other"))
+
+    def test_network_drafts_check_subject_and_province_authority(self):
+        commands = [{"type": "country_diplomacy", "pending": {"Core": {
+            "action": puppet_actions.TAKE_PUPPET_TERRITORY, "parameters": {"province_ids": [1]}}}}]
+        service = PlayerActions(self.map)
+        service.validate_draft("Master", commands)
+        for province_ids in ([2], ["1"], [], [1, 1]):
+            commands[0]["pending"]["Core"]["parameters"]["province_ids"] = province_ids
+            with self.subTest(province_ids=province_ids), self.assertRaises(PlayerActionError):
+                service.validate_draft("Master", commands)
+        commands[0]["pending"]["Core"]["parameters"]["province_ids"] = [1]
+        self.subject["puppet_type"] = c.PUPPET_TYPE_AUTONOMOUS
+        with self.assertRaises(PlayerActionError):
+            service.validate_draft("Master", commands)
+
+
 class PuppetReleaseRuleTests(unittest.TestCase):
     def setUp(self):
         self.map = release_map()
@@ -682,7 +743,8 @@ class PuppetManagementControlTests(unittest.TestCase):
         self.assertTrue(self.button("Annex").disabled)
         self.assertTrue(self.button("Take Puppets").disabled)
         self.assertTrue(self.button("Units").disabled)
-        sliders = [element for element in self.screen.elements if isinstance(element, puppets_screen.Slider)]
+        self.assertTrue(self.button("Territory").disabled)
+        sliders =[element for element in self.screen.elements if isinstance(element, puppets_screen.Slider)]
         self.assertEqual(len(sliders), len(c.ECON_RESOURCE_KEYS))
         self.assertTrue(all(slider.visible and slider.disabled for slider in sliders))
         self.click(sliders[0], pos=sliders[0].handle_rect.center)
@@ -727,6 +789,32 @@ class PuppetManagementControlTests(unittest.TestCase):
             with self.subTest(action=action):
                 screen.choose_action(action)
                 self.assertEqual([unit["unit_id"] for _, stack, _ in screen.stacks for unit in stack], [expected])
+        screen.exit_screen()
+        open_screen.call_args.kwargs["on_done"]()
+        self.assertEqual(self.screen.selected_subject, "Core")
+
+    def test_territory_map_selects_only_subject_land_and_queues_the_take(self):
+        self.map.world.time_manager = StubTimeManager()
+        self.map.can_select_map_units = mock.Mock(return_value=True)
+        self.map.focus_camera_on_country = mock.Mock(return_value=True)
+        subject_land, master_land = self.map.world.id_to_province[1], self.map.world.id_to_province[2]
+        subject_land["owner"] = "Core"
+        with mock.patch.object(puppets_screen.refresh_map, "build_ownership_preview_map"), \
+             mock.patch.object(puppets_screen, "_run_pygame_sub_screen") as open_screen:
+            self.click(self.button("Territory"))
+        screen = open_screen.call_args.args[1]
+        for province in (master_land, subject_land):
+            with mock.patch.object(screen, "get_clicked_province", return_value=province):
+                screen.handle_events([pygame.event.Event(pygame.MOUSEBUTTONUP, pos=(300, 300), button=1)])
+        self.assertEqual(screen.selected, {1})
+        screen.commit()
+        pending = diplomacy_messages.get_pending(self.map.world.nation_data, "Master", "Core")
+        self.assertEqual((pending["action"], pending["parameters"]),
+                         (puppet_actions.TAKE_PUPPET_TERRITORY, {"province_ids": [1]}))
+        self.assertEqual((screen.selected, screen.pending_ids()), (set(), {1}))
+        self.assertEqual(subject_land["owner"], "Core")
+        screen.commit()
+        self.assertFalse(diplomacy_messages.get_pending(self.map.world.nation_data, "Master", "Core"))
         screen.exit_screen()
         open_screen.call_args.kwargs["on_done"]()
         self.assertEqual(self.screen.selected_subject, "Core")

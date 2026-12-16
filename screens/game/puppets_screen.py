@@ -44,7 +44,8 @@ class Puppets_Screen(Screen):
     HEADER_FLAG_SIZE = (72, 48)
     HEADER_FLAG_GAP = 16
     STATUS_HEIGHT = 26
-    RESOURCE_TOP = 146
+    SIDE_BUTTON_GAP = 8
+    RESOURCE_TOP = 160
     RESOURCE_ROW_HEIGHT = 56
     SLIDER_WIDTH = 320
     RESOURCE_TOTAL_GAP = 24
@@ -225,6 +226,11 @@ class Puppets_Screen(Screen):
                               lambda: self.open_divisions(subject))
         units_button.apply_state(enabled=editable and self.owns_subject(subject, integrated=True))
         self.elements.append(units_button)
+        territory_button = Button(units_button.rect.x, units_button.rect.bottom + self.SIDE_BUTTON_GAP,
+                                  (self.CREATE_BUTTON_WIDTH, self.CONTROL_HEIGHT), "blue", "Territory",
+                                  lambda: self.open_territory(subject))
+        territory_button.apply_state(enabled=editable and self.owns_subject(subject, integrated=True))
+        self.elements.append(territory_button)
 
         siphon = queries.get_siphon_rates(data) if integrated else {}
         can_edit_siphon = editable and self.owns_subject(subject, integrated=True)
@@ -318,6 +324,11 @@ class Puppets_Screen(Screen):
     def open_divisions(self, puppet):
         if self.can_edit_subject(puppet, integrated=True):
             screen = Puppet_Divisions_Screen(self.map_screen, puppet)
+            _run_pygame_sub_screen(self.map_screen, screen, on_done=self.refresh_ui)
+
+    def open_territory(self, puppet):
+        if self.can_edit_subject(puppet, integrated=True):
+            screen = Puppet_Territory_Screen(self.map_screen, puppet)
             _run_pygame_sub_screen(self.map_screen, screen, on_done=self.refresh_ui)
 
     def open_create_puppet(self):
@@ -824,6 +835,104 @@ class Puppet_Divisions_Screen(MapOverlayScreen):
             ui_bars.draw_translucent_panel(surface, self.panel_rect, (28, 32, 42, 235))
             self.draw_list_scrollbar(surface, self.panel_rect.right - self.SCROLLBAR_WIDTH,
                                      self.panel_rect.top, self.panel_rect.height, self.SCROLLBAR_WIDTH)
+
+
+class Puppet_Territory_Screen(MapOverlayScreen):
+    """Choose a puppet's provinces on the same map and camera used by the live game."""
+
+    overlay_alpha = 0
+    BAR_HEIGHT = Puppet_Divisions_Screen.BAR_HEIGHT
+    SELECTION_MARKER_RADIUS = 7
+    ACTION = puppet_actions.TAKE_PUPPET_TERRITORY
+
+    def __init__(self, map_screen, subject):
+        super().__init__(map_screen)
+        self.subject = subject
+        self.original_camera = map_screen.camera
+        self.preview_camera = copy.deepcopy(map_screen.camera)
+        self.color = map_screen.nation_colors.get(subject, c.UI_TEXT_LIGHT)
+        self.preview = refresh_map.build_ownership_preview_map(map_screen, {subject: self.color}, {})
+        self.title = queries.get_country_display_name(subject, map_screen.world.nation_data)
+        self.selected = set()
+        map_screen.camera = self.preview_camera
+        map_screen.focus_camera_on_country(subject)
+        self.refresh_ui()
+
+    def pending(self):
+        return diplomacy_messages.get_pending(self.map_screen.world.nation_data, self.player, self.subject)
+
+    def pending_ids(self):
+        pending = self.pending()
+        return set(pending.get("parameters", {}).get("province_ids", ())) if pending.get("action") == self.ACTION else set()
+
+    def toggle_province(self, province):
+        if not puppet_actions.puppet_territory_eligible(province, self.subject):
+            return
+        self.selected.symmetric_difference_update((province["id"],))
+        self.refresh_ui()
+
+    def refresh_ui(self):
+        self.elements = [make_back_button(self.exit_screen, pos=(12, 8))]
+        pending = self.pending()
+        undo = pending.get("action") == self.ACTION and pending.get("turns", 0) == 0
+        commit = Button(c.SCREEN_WIDTH - 256, c.SCREEN_HEIGHT - 40, (244, 32), "blue",
+                        "Undo Take Territory" if undo else f"Take Territory ({len(self.selected)})",
+                        self.commit, font_preset="small")
+        commit.apply_state(enabled=undo or bool(self.selected))
+        self.elements.append(commit)
+
+    def commit(self):
+        world = self.map_screen.world
+        if (self.player != self.map_screen.session.player_country or not self.map_screen.can_select_map_units()
+                or self.map_screen.session.tactical_mode
+                or not queries.controls_integrated_puppet(self.player, self.subject, world.nation_data)):
+            self.map_screen.show_feedback("Taking territory is unavailable.")
+            return
+        previous = self.pending()
+        result = diplomacy_processor.toggle_diplomacy_action(
+            self.map_screen, self.player, self.subject, self.ACTION, "We are taking the selected territory.",
+            parameters={"province_ids": sorted(self.selected)})
+        self.map_screen.show_feedback(result)
+        if self.pending() != previous:
+            self.selected.clear()
+        self.refresh_ui()
+
+    def finish_exit(self):
+        self.map_screen.camera = self.original_camera
+        super().finish_exit()
+
+    def is_over_ui(self, pos=None):
+        pos = pygame.mouse.get_pos() if pos is None else pos
+        return pos[1] < self.BAR_HEIGHT or pos[1] >= c.SCREEN_HEIGHT - self.BAR_HEIGHT
+
+    def touch_map_at(self, position):
+        return None if self.is_over_ui(position) else self.map_screen
+
+    def additional_events(self, event):
+        pos = getattr(event, "pos", pygame.mouse.get_pos())
+        on_ui = self.is_over_ui(pos)
+        if not on_ui or event.type == pygame.MOUSEBUTTONUP:
+            self.map_screen.camera.handle_input(event, self.map_screen, on_ui, allow_right_drag=True)
+        if not on_ui and event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            province = self.get_clicked_province(pos)
+            if province:
+                self.toggle_province(province)
+
+    def draw_overlay_map(self, surface):
+        map_renderer.draw_base_map(self.map_screen, surface, self.preview)
+
+    def draw_content(self, surface):
+        pending_ids = self.pending_ids()
+        for province_id, color in ([(key, c.UI_ACCENT_BLUE) for key in pending_ids - self.selected]
+                                   + [(key, c.COLOR_GOLD_HIGHLIGHT) for key in self.selected]):
+            overlay_renderer.draw_map_highlight(surface, self.map_screen, province_id, color,
+                                                base_radius=self.SELECTION_MARKER_RADIUS)
+        for y in (0, c.SCREEN_HEIGHT - self.BAR_HEIGHT):
+            ui_bars.draw_translucent_panel(surface, pygame.Rect(0, y, c.SCREEN_WIDTH, self.BAR_HEIGHT), (28, 32, 42, 235))
+        font = fonts.get("normal")
+        surface.blit(font.render(fit_text(self.title, font, c.SCREEN_WIDTH - 560), True, c.UI_TEXT_LIGHT), (124, 12))
+        if pending_ids:
+            surface.blit(font.render(f"Pending provinces: {len(pending_ids)}", True, c.UI_TEXT_LIGHT), (16, c.SCREEN_HEIGHT - 35))
 
 
 # Preserve the older screen name for callers and mods.

@@ -63,6 +63,14 @@ def _check_division_command(context, sender, target, action_type, nation_data, s
     return True, ""
 
 
+def _check_puppet_territory(context, sender, target, action_type, nation_data, sender_data, target_data):
+    # Local import: avoids a circular import with data.queries.
+    from data import queries
+    if not queries.controls_integrated_puppet(sender, target, nation_data):
+        return False, "You can only take territory from your Integrated puppets."
+    return True, ""
+
+
 def _check_faction_control(context, sender, target, action_type, nation_data, sender_data, target_data):
     # Local import: avoids a circular import with data.queries.
     from data import queries
@@ -252,6 +260,7 @@ ACTION_DEFINITIONS = {
     "TAKE_PUPPETS": ActionDefinition("unilateral", "send", _check_subject_control, send_handler="_send_take_puppets"),
     "TAKE_DIVISION_COMMAND": ActionDefinition("unilateral", "send", _check_division_command, send_handler="_send_division_command"),
     "RETURN_DIVISION_COMMAND": ActionDefinition("unilateral", "send", _check_division_command, send_handler="_send_division_command"),
+    "TAKE_PUPPET_TERRITORY": ActionDefinition("unilateral", "send", _check_puppet_territory, send_handler="_send_take_puppet_territory"),
     "CANCEL_MILITARY_ACCESS": ActionDefinition(
         "unilateral", "send", _check_existing,
         send_handler="_send_cancel_military_access",

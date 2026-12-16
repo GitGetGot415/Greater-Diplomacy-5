@@ -737,11 +737,11 @@ class PlayerActions:
                 if len(encoded) > 50_000:
                     raise PlayerActionError("Diplomacy terms are too large.")
                 entry["parameters"] = copy.deepcopy(info["parameters"])
-            if action in puppet_actions.DIVISION_COMMAND_ACTIONS:
+            if action in puppet_actions.PUPPET_ORDER_ACTIONS:
                 if self.session.tactical_mode or timer != 0:
-                    raise PlayerActionError("Invalid puppet division declaration.")
+                    raise PlayerActionError("Invalid puppet declaration.")
                 try:
-                    puppet_actions.division_command_targets(
+                    puppet_actions.puppet_order_targets(
                         self.context, country_id, target, action, entry.get("parameters"))
                 except ValueError as error:
                     raise PlayerActionError(str(error)) from error
