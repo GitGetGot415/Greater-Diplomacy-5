@@ -22,15 +22,16 @@ INFO_GAP = 10  # gap between an info button's right edge and its setting button'
 # smaller "scenario_setting_info" square (32px), so the two line up on center.
 INFO_Y_NUDGE = (c.SIZES["scenario_setting_button"][1] - c.SIZES["scenario_setting_info"][1]) // 2
 
-# --- Left column: general scenario rules ---
+# --- Left side: general scenario rules, in two columns ---
 # High enough that the Fog of War slider's label clears it.
 LEFT_HEADER_Y = 62
 LEFT_TOP_Y = 110
-LEFT_BTN_X = 330
-LEFT_INFO_X = LEFT_BTN_X - c.SIZES["scenario_setting_info"][0] - INFO_GAP
-# Fog of War is the first row; the on/off rules follow it.
-FOG_ROW_Y = LEFT_TOP_Y
-TOGGLE_TOP_Y = LEFT_TOP_Y + ROW_H
+RULE_COLUMN_GAP = 40
+RULE_INFO_OFFSET = c.SIZES["scenario_setting_info"][0] + INFO_GAP  # info button sits this far left of its control
+# Setting x for each column; the rows fill the first column, then the second.
+RULE_BTN_XS = (218, 218 + c.SIZES["scenario_setting_button"][0] + RULE_COLUMN_GAP + RULE_INFO_OFFSET)
+RULES_LEFT = RULE_BTN_XS[0] - RULE_INFO_OFFSET
+RULES_RIGHT = RULE_BTN_XS[-1] + c.SIZES["scenario_setting_button"][0]
 
 # --- Right column: AI settings, boxed off to keep it visually distinct ---
 AI_PANEL_TOP = 85
@@ -47,10 +48,6 @@ SLIDER_WIDTH = 180
 SLIDER_Y_OFFSET = 8
 
 # --- Footer actions ---
-DAYS_PER_TURN_ROW_Y = LEFT_TOP_Y + 8 * ROW_H
-TRUCE_ROW_Y = LEFT_TOP_Y + 9 * ROW_H
-DAMAGE_FLOOR_ROW_Y = LEFT_TOP_Y + 10 * ROW_H
-DEFENSE_FLOOR_ROW_Y = LEFT_TOP_Y + 11 * ROW_H
 RESET_ROW_Y = 615
 STATS_EDITOR_ROW_Y = 675
 
@@ -59,8 +56,8 @@ STATS_EDITOR_ROW_Y = 675
 # ==========================================
 
 # (settings key, default constant, label, tooltip). One entry per on/off
-# scenario rule: adding a row here gives it a button, a toggle, an info
-# button and a reset entry, in that order down the left column.
+# scenario rule: adding a row here gives it a toggle, an info button and a
+# reset entry. rule_rows places every rule row in the two columns.
 TOGGLE_ROWS = [
     ("casus_belli_required", c.DEFAULT_CASUS_BELLI, "Casus Belli Required",
      "Requires a valid justification (casus belli) before a country can declare war on another."),
@@ -186,34 +183,14 @@ class Scenario_Settings(Screen):
     def refresh_ui(self):
         self.elements = [make_back_button(self.exit_screen)]
 
-        self.elements.append(self.make_info_button(LEFT_INFO_X, FOG_ROW_Y, "Fog of War", FOG_TOOLTIP))
-        self.elements.append(self.build_fog_slider())
-
-        for i, (key, default, label, tooltip) in enumerate(TOGGLE_ROWS):
-            y = TOGGLE_TOP_Y + i * ROW_H
-            is_on = queries.get_scenario_flag(key, default, self.settings)
-            self.elements.append(self.make_info_button(LEFT_INFO_X, y, label, tooltip))
-            self.elements.append(
-                make_toggle_button(LEFT_BTN_X, y, "scenario_setting_button", label, is_on,
-                                   lambda k=key, d=default: self.toggle(k, d), font_preset="button_small")
-            )
-
-        dpt_val = self.settings.get("days_per_turn", starting_defaults.get_starting_value("scenario_settings.json", "days_per_turn"))
-        self.elements.append(self.make_info_button(LEFT_INFO_X, DAYS_PER_TURN_ROW_Y, "Days Per Turn", DAYS_PER_TURN_TOOLTIP))
-        self.elements.append(
-            Button(LEFT_BTN_X, DAYS_PER_TURN_ROW_Y, "scenario_setting_button", "blue",
-                   f"Days Per Turn: {dpt_val}", self.cycle_days_per_turn, font_preset="button_small")
-        )
-
-        self.elements.append(self.make_info_button(LEFT_INFO_X, TRUCE_ROW_Y,
-                                                   "Truce After Peace", TRUCE_TOOLTIP))
-        self.elements.append(self.build_truce_slider())
-
-        self.elements.append(self.make_info_button(LEFT_INFO_X, DAMAGE_FLOOR_ROW_Y, "Wounded Damage Floor", DAMAGE_FLOOR_TOOLTIP))
-        self.elements.append(self.build_damage_floor_slider())
-
-        self.elements.append(self.make_info_button(LEFT_INFO_X, DEFENSE_FLOOR_ROW_Y, "Wounded Defense Floor", DEFENSE_FLOOR_TOOLTIP))
-        self.elements.append(self.build_defense_floor_slider())
+        # The rows fill the first column, then the second, split evenly.
+        rows = self.rule_rows()
+        per_column = (len(rows) + len(RULE_BTN_XS) - 1) // len(RULE_BTN_XS)
+        for index, (title, tooltip, build_control) in enumerate(rows):
+            column, row = divmod(index, per_column)
+            x, y = RULE_BTN_XS[column], LEFT_TOP_Y + row * ROW_H
+            self.elements.append(self.make_info_button(x - RULE_INFO_OFFSET, y, title, tooltip))
+            self.elements.append(build_control(x, y))
 
         self.elements.extend(self.build_ai_section())
 
@@ -229,7 +206,26 @@ class Scenario_Settings(Screen):
             stats_editor_btn,
         ])
 
-    def build_fog_slider(self):
+    def rule_rows(self):
+        """Every scenario rule row in order, as (info title, tooltip, control builder at x, y)."""
+        rows = [("Fog of War", FOG_TOOLTIP, self.build_fog_slider)]
+        for key, default, label, tooltip in TOGGLE_ROWS:
+            rows.append((label, tooltip, lambda x, y, k=key, d=default, text=label: make_toggle_button(
+                x, y, "scenario_setting_button", text, queries.get_scenario_flag(k, d, self.settings),
+                lambda: self.toggle(k, d), font_preset="button_small")))
+        return rows + [
+            ("Days Per Turn", DAYS_PER_TURN_TOOLTIP, self.build_days_per_turn_button),
+            ("Truce After Peace", TRUCE_TOOLTIP, self.build_truce_slider),
+            ("Wounded Damage Floor", DAMAGE_FLOOR_TOOLTIP, self.build_damage_floor_slider),
+            ("Wounded Defense Floor", DEFENSE_FLOOR_TOOLTIP, self.build_defense_floor_slider),
+        ]
+
+    def build_days_per_turn_button(self, x, y):
+        value = self.settings.get("days_per_turn", starting_defaults.get_starting_value("scenario_settings.json", "days_per_turn"))
+        return Button(x, y, "scenario_setting_button", "blue", f"Days Per Turn: {value}",
+                      self.cycle_days_per_turn, font_preset="button_small")
+
+    def build_fog_slider(self, x, y):
         """The Off/Lite/Normal/Extreme slider that sets fog_of_war and its strength."""
         steps = dict(FOG_STEPS)
         if queries.get_scenario_flag("fog_of_war", c.DEFAULT_FOG_OF_WAR, self.settings):
@@ -252,7 +248,7 @@ class Scenario_Settings(Screen):
             self.fog_slider.text = label_for(step)
             self._save_settings()
 
-        self.fog_slider = Slider(LEFT_BTN_X, FOG_ROW_Y + SLIDER_Y_OFFSET, SLIDER_WIDTH,
+        self.fog_slider = Slider(x, y + SLIDER_Y_OFFSET, SLIDER_WIDTH,
                                  label_for(name), steps[name], on_slide,
                                  visual_max=max_value, allowed_max=max_value)
         return self.fog_slider
@@ -302,19 +298,19 @@ class Scenario_Settings(Screen):
     def build_ai_slider(self, attr, y, key, default, max_value, label_for, cast):
         return self.build_value_slider(AI_BTN_X, y, attr, key, default, max_value, label_for, cast)
 
-    def build_damage_floor_slider(self):
+    def build_damage_floor_slider(self, x, y):
         return self.build_value_slider(
-            LEFT_BTN_X, DAMAGE_FLOOR_ROW_Y, "damage_floor_slider", "damage_at_zero_health",
+            x, y, "damage_floor_slider", "damage_at_zero_health",
             c.DAMAGE_AT_ZERO_HEALTH, 1.0,
             lambda v: f"Damage at 0% HP: {v * 100:.0f}%", float)
 
-    def build_defense_floor_slider(self):
+    def build_defense_floor_slider(self, x, y):
         return self.build_value_slider(
-            LEFT_BTN_X, DEFENSE_FLOOR_ROW_Y, "defense_floor_slider", "defense_at_zero_health",
+            x, y, "defense_floor_slider", "defense_at_zero_health",
             c.DEFENSE_AT_ZERO_HEALTH, 1.0,
             lambda v: f"Defense at 0% HP: {v * 100:.0f}%", float)
 
-    def build_truce_slider(self):
+    def build_truce_slider(self, x, y):
         value = queries.get_truce_turns(self.settings)
 
         def on_slide(val):
@@ -325,7 +321,7 @@ class Scenario_Settings(Screen):
             self._save_settings()
 
         self.truce_slider = Slider(
-            LEFT_BTN_X, TRUCE_ROW_Y + SLIDER_Y_OFFSET, SLIDER_WIDTH,
+            x, y + SLIDER_Y_OFFSET, SLIDER_WIDTH,
             f"Truce After Peace: {value} turns", value, on_slide,
             visual_max=c.MAX_TRUCE_TURNS, allowed_max=c.MAX_TRUCE_TURNS)
         return self.truce_slider
@@ -377,7 +373,7 @@ class Scenario_Settings(Screen):
 
     def additional_draw(self, surface):
 
-        left_center_x = LEFT_INFO_X + (LEFT_BTN_X + c.SIZES["scenario_setting_button"][0] - LEFT_INFO_X) // 2
+        left_center_x = (RULES_LEFT + RULES_RIGHT) // 2
         header_font = fonts.get("heading2")
         left_header = header_font.render("Scenario Rules", True, (230, 230, 230))
         surface.blit(left_header, left_header.get_rect(midtop=(left_center_x, LEFT_HEADER_Y)))
