@@ -5,6 +5,7 @@ from map_logic.system32 import combat_rules, unit_events
 from map_logic import tactical_campaign
 from map_logic.territory import ownership
 import random # Imported for the random tiebreaker
+import copy
 from collections import namedtuple
 
 #: What one head-on clash left behind. `survivors1`/`survivors2` are everyone
@@ -36,6 +37,55 @@ def apply_group_damage(total_atk, target_units, defense_bonus_fn=None, *, source
 
         queries.apply_unit_health_loss(u, actual_dmg, sources=sources, tile=tile)
 
+def fire_barrage(target_prov, guns, targets, nation_data):
+    """One owner's guns shelling `targets` on `target_prov`.
+
+    Every gun that aimed here contributes; unlike a stack fight this isn't
+    capped by combat width, since each shot was ordered by hand.
+    "bombard_attack" is a separate stat from melee "attack" (falls back to
+    attack for any family that doesn't define it).
+    """
+    for hit_targets, total_atk, sources in combat_rules.damage_shots(
+            guns, targets, nation_data=nation_data, attack_field="bombard_attack",
+            with_sources=True, province=target_prov):
+        apply_group_damage(
+            total_atk, hit_targets,
+            lambda unit, province=target_prov: queries.get_fort_defense_bonus(
+                province, unit, nation_data, combat_active=True),
+            sources=sources, tile=target_prov["id"], nation_data=nation_data)
+
+
+def barrage_can_fire(context, province, unit, target_id):
+    """Whether a gun on `province` can still shell `target_id` this turn."""
+    u_type = unit.get("type", "")
+    bomb_range = queries.get_bombardment_range(u_type, context=context)
+    # A field gun has nothing to stand on out at sea. Asked of the unit
+    # rather than the tile because shore bombardment is a real order --
+    # Battleships, Dreadnoughts and Carriers are all in
+    # c.BOMBARDMENT_UNITS and fire from the water by design.
+    afloat = (queries.is_water_province(province)
+              and not (unit.get("naval_unit") or queries.is_naval_unit(u_type, context=context)))
+    return (bomb_range > 0 and not afloat and target_id in queries.get_bombardment_targets(
+        province, world_for(context).id_to_province, bomb_range))
+
+
+def forecast_barrages(target_prov, guns_by_owner, nation_data):
+    """{id(unit): health after the shelling} for the units on `target_prov`.
+
+    fire_barrage run on copies, each owner's guns at every unit at war with
+    that owner, as process_bombardments fires them. Deep copies, because
+    damage reaches a carrier's cargo as well. The fort damage between volleys
+    is left out.
+    """
+    units = list(target_prov.get("units", ()))
+    copies = [copy.deepcopy(unit) for unit in units]
+    for owner, guns in guns_by_owner.items():
+        targets = [copied for copied in copies if queries.are_at_war(owner, copied.get("owner"), nation_data)]
+        if targets:
+            fire_barrage(target_prov, guns, targets, nation_data)
+    return {id(unit): copied.get("health", 0) for unit, copied in zip(units, copies)}
+
+
 def process_bombardments(context):
     """Resolves artillery fire on nearby tiles.
 
@@ -58,19 +108,8 @@ def process_bombardments(context):
                 continue
 
             target_id = order.get("target_id")
-            u_type = unit.get("type", "")
-            bomb_range = queries.get_bombardment_range(u_type, context=context)
-
-            # A field gun has nothing to stand on out at sea. Asked of the unit
-            # rather than the tile because shore bombardment is a real order --
-            # Battleships, Dreadnoughts and Carriers are all in
-            # c.BOMBARDMENT_UNITS and fire from the water by design.
-            afloat = (queries.is_water_province(province)
-                      and not (unit.get("naval_unit") or queries.is_naval_unit(u_type, context=context)))
-
             # Drop the order if the gun can no longer make the shot
-            if (bomb_range <= 0 or afloat
-                    or target_id not in queries.get_bombardment_targets(province, world_state.id_to_province, bomb_range)):
+            if not barrage_can_fire(context, province, unit, target_id):
                 unit["order"] = {"type": "MOVE", "path": []}
                 continue
 
@@ -110,18 +149,7 @@ def process_bombardments(context):
                         target_prov, world_state.nation_data, world_state.map_data, context=context)
                 continue
 
-            # Every gun that aimed here contributes; unlike a stack fight this
-            # isn't capped by combat width, since each shot was ordered by hand.
-            # "bombard_attack" is a separate stat from melee "attack" (falls
-            # back to attack for any family that doesn't define it).
-            for hit_targets, total_atk, sources in combat_rules.damage_shots(
-                    guns, targets, nation_data=world_state.nation_data, attack_field="bombard_attack",
-                    with_sources=True, province=target_prov):
-                apply_group_damage(
-                    total_atk, hit_targets,
-                    lambda unit, province=target_prov: queries.get_fort_defense_bonus(
-                        province, unit, world_state.nation_data, combat_active=True),
-                    sources=sources, tile=target_id, nation_data=world_state.nation_data)
+            fire_barrage(target_prov, guns, targets, world_state.nation_data)
 
             # Resolve the fort damage after this volley has been calculated so
             # the fort's current level protects against the shells that hit it.

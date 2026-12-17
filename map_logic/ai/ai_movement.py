@@ -10,7 +10,7 @@ from data import queries
 from map_logic.actions import unit_actions
 from map_logic.ai import ai_supply, ai_unit_eval, ai_world
 from map_logic.diplomacy import deal as deal_mod
-from map_logic.system32 import combat_forecast, combat_rules
+from map_logic.system32 import combat_forecast, combat_processor, combat_rules
 from map_logic.territory import ownership
 
 
@@ -108,13 +108,21 @@ def legal_air_candidates(context, unit, base, *, range_cache=None, missions=None
     return candidates
 
 
+def _known_orders(context, country):
+    """{id(unit): forecast} for the player orders `country` knows in advance (Predictive AI); empty otherwise."""
+    return {id(forecast.unit): forecast for forecast in ai_world.for_screen(context).predicted_orders(country)}
+
+
 def _air_base_threats(context, country, visible):
     """Visible ground units threaten every base they can reach this turn.
 
-    Do not read enemy orders. Aircraft die when hostile troops arrive, even
-    when friendly defenders survive. Reach is therefore sufficient warning.
+    Do not read enemy orders, except those Predictive AI reveals: such a unit
+    threatens only the tiles its known order enters this turn. Aircraft die
+    when hostile troops arrive, even when friendly defenders survive. Reach is
+    therefore sufficient warning.
     """
     world_state = world_for(context)
+    known = _known_orders(context, country)
     threatened = set()
     for province in world_state.map_data.values():
         if visible is not None and province["id"] not in visible:
@@ -123,6 +131,9 @@ def _air_base_threats(context, country, visible):
                                                  province, world_state.nation_data):
             if (unit.get("health", 0) <= 0 or queries.is_air_unit(unit, context=context)
                     or not queries.are_at_war(country, queries.get_unit_combat_owner(unit), world_state.nation_data)):
+                continue
+            if id(unit) in known:
+                threatened.update(known[id(unit)].steps)
                 continue
             reached = {province["id"]}
             frontier = [province]
@@ -180,8 +191,14 @@ def _air_exchange_value(context, wings, opponents, *, air_combat=False, target=N
 
 
 def _air_patrol_threats(context, country, visible, *, range_cache=None):
-    """Possible strikes on our land or troops, without reading enemy orders."""
+    """Possible strikes on our land or troops, without reading enemy orders.
+
+    Except the orders Predictive AI reveals: an aircraft whose order is known
+    threatens only the target of its strike or air drop, and nothing at all
+    under any other order.
+    """
     world_state = world_for(context)
+    known = _known_orders(context, country)
     protected = {province["id"] for province in world_state.map_data.values()
                  if province.get("owner") == country or any(
                      queries.get_unit_combat_owner(unit) == country and unit.get("health", 0) > 0
@@ -195,6 +212,11 @@ def _air_patrol_threats(context, country, visible, *, range_cache=None):
                     or queries.air_unit_stats(unit, context=context).get("air_interception_immune")
                     or not queries.are_at_war(country, queries.get_unit_combat_owner(unit), world_state.nation_data)
                     or not queries.air_unit_can_launch(context, unit, base)):
+                continue
+            if id(unit) in known:
+                order = known[id(unit)].unit.get("order") or {}
+                if order.get("type") in ("AIR_ATTACK", "AIR_DROP") and order.get("target_id") in protected:
+                    threats.setdefault(order["target_id"], []).append(unit)
                 continue
             for target_id in protected.intersection(queries.get_air_targets(context, unit, base, "AIR_ATTACK", cache=range_cache)):
                 threats.setdefault(target_id, []).append(unit)
@@ -1048,6 +1070,18 @@ def _compute_unsafe_waters(context, ai_name):
                         and queries.is_naval_unit(u.get("type", ""), context=context))
         if enemy_str > 0:
             unsafe_waters[p["id"]] = enemy_str
+    # Predictive AI: a fleet whose order is known also patrols every water
+    # tile its route enters this turn.
+    for forecast in _known_orders(context, ai_name).values():
+        ship = forecast.fighting_unit
+        if (forecast.removed or not queries.are_at_war(ai_name, ship.get("owner"), world_state.nation_data)
+                or not queries.is_naval_unit(ship.get("type", ""), context=context)):
+            continue
+        for tile in forecast.steps:
+            prov = world_state.id_to_province.get(tile)
+            if prov is not None and queries.is_water_province(prov):
+                unsafe_waters[tile] = (unsafe_waters.get(tile, 0)
+                                       + ship.get("attack", c.DEFAULT_UNIT_ATK) + ship.get("defense", 0))
     return unsafe_waters
 
 
@@ -1318,6 +1352,8 @@ def _may_strike(context, ai_name, unit, origin, ctx, reserved):
     if (id(unit) in reserved or not any(current is unit for current in origin.get("units", []))
             or u_type.startswith("Convoy") or _is_combat_ship(u_type, context=context)
             or _is_wounded(unit) or origin["id"] in ctx["lost_battles"]
+            # A battle tile, including one a known player order attacks this turn.
+            or origin["id"] in ctx["active_battles"]
             or queries.is_nation_in_combat_here(ai_name, origin, nation_data)):
         return False
     bomb_range = queries.get_bombardment_range(u_type, context=context)
@@ -1413,7 +1449,11 @@ def _reserve_strike_orders(context, ai_name, units_info, ctx, reserved, ground_i
     """
     world_state = world_for(context)
     fights = _new_fights(context, ai_name, ctx) if ctx["at_war"] else {}
-    ctx["new_fights"] = set(fights)
+    # A tile the player is leaving starts no fight. Only _reserve_predicted_captures
+    # enters it, so it also stays closed to the per-unit pass.
+    vacated = ctx.get("predicted_vacated", set())
+    fights = {tile: hostiles for tile, hostiles in fights.items() if tile not in vacated}
+    ctx["new_fights"] = set(fights) | vacated
     if not fights:
         return
     supply = ctx.get("supply")
@@ -1449,9 +1489,14 @@ def _reserve_strike_orders(context, ai_name, units_info, ctx, reserved, ground_i
     plans = {tile: _strike_group(context, ai_name, tile, fights[tile], routes[tile], reserved, friendly_nations)
              for tile in routes}
     factory_bonuses = ctx.get("factory_bonuses", {})
+    # Under Predictive AI, a strike on a tile whose stack is about to attack us
+    # pins that attack at home (queries.move_is_pinned), so those fights go first.
+    attackers = {id(unit) for units in ctx.get("predicted_attacks", {}).values() for unit in units}
+    pinning = {forecast.origin for forecast in ctx.get("predicted_hostile", ()) if id(forecast.unit) in attackers}
     started = {}
     while True:
-        viable = [(len(group), -factory_bonuses.get(tile, 0), -deal_mod.tile_value(world_state.id_to_province[tile]), str(tile), tile)
+        viable = [(tile not in pinning, len(group), -factory_bonuses.get(tile, 0),
+                   -deal_mod.tile_value(world_state.id_to_province[tile]), str(tile), tile)
                   for tile, group in plans.items() if group]
         if not viable:
             break
@@ -1477,6 +1522,379 @@ def _reserve_strike_orders(context, ai_name, units_info, ctx, reserved, ground_i
             if id(route[0]) not in reserved and _commit_reserved_orders(
                     context, ai_name, (route,), reserved, available, protected, supply, ctx):
                 room -= 1
+
+
+def _predicted_attacks(context, ai_name, hostile):
+    """{tile: attackers}: this nation's tiles that known player orders attack this turn.
+
+    An attacking route stops at the first tile holding this nation's units,
+    where its fight starts. A withdrawal attacks nothing.
+    """
+    world_state = world_for(context)
+    attacks = defaultdict(list)
+    for forecast in hostile:
+        if forecast.withdraws:
+            continue
+        for tile in forecast.steps:
+            prov = world_state.id_to_province.get(tile)
+            if prov and any(unit.get("health", 0) > 0 and queries.get_unit_combat_owner(unit) == ai_name
+                            for unit in prov.get("units", ())):
+                attacks[tile].append(forecast.fighting_unit)
+                break
+    return dict(attacks)
+
+
+def _predicted_shelling(context, ai_name, hostile):
+    """{id(unit): health after}: this nation's units that known player bombardments hit this turn.
+
+    Bombardment fires before anything moves, so these units fight whatever
+    follows at that health. Forecast by the turn's own barrage rules
+    (combat_processor.forecast_barrages).
+    """
+    world_state = world_for(context)
+    barrages = defaultdict(lambda: defaultdict(list))
+    for forecast in hostile:
+        order = forecast.unit.get("order") or {}
+        if (order.get("type") == "BOMBARD" and not forecast.removed
+                and order.get("target_id") in world_state.id_to_province
+                and combat_processor.barrage_can_fire(context, world_state.id_to_province[forecast.origin],
+                                                      forecast.fighting_unit, order["target_id"])):
+            barrages[order["target_id"]][forecast.unit["owner"]].append(forecast.fighting_unit)
+    health = {}
+    for tile, guns_by_owner in barrages.items():
+        prov = world_state.id_to_province[tile]
+        ours = {id(unit) for unit in prov.get("units", ()) if queries.get_unit_combat_owner(unit) == ai_name}
+        after = combat_processor.forecast_barrages(prov, guns_by_owner, world_state.nation_data)
+        health.update((key, value) for key, value in after.items() if key in ours)
+    return health
+
+
+def _predicted_board(context, ai_name):
+    """What the player orders this nation knows in advance say about this turn (Predictive AI).
+
+    predicted_hostile   the known orders of units at war with this nation
+    predicted_attacks   this nation's tiles they attack (_predicted_attacks)
+    predicted_positions where each known hostile ends this turn (_hostile_positions)
+    predicted_occupied  every tile those hostiles end on or pass through
+    predicted_health    this nation's units after known bombardments (_predicted_shelling)
+
+    All empty when the rule is off or no order is known, which leaves every
+    planner step exactly as it was.
+    """
+    world = ai_world.for_screen(context)
+    nation_data = world_for(context).nation_data
+    hostile = [forecast for forecast in world.predicted_orders(ai_name)
+               if queries.are_at_war(ai_name, queries.get_unit_combat_owner(forecast.unit), nation_data)]
+    if not hostile:
+        return {"predicted_hostile": [], "predicted_attacks": {}, "predicted_positions": [],
+                "predicted_occupied": frozenset(), "predicted_health": {}}
+    positions = _hostile_positions(context, ai_name, hostile)
+    return {
+        "predicted_hostile": hostile,
+        "predicted_attacks": _predicted_attacks(context, ai_name, hostile),
+        "predicted_positions": positions,
+        "predicted_occupied": frozenset({end for _, end in positions}
+                                        | {step for forecast in hostile for step in forecast.steps}),
+        "predicted_health": _predicted_shelling(context, ai_name, hostile),
+    }
+
+
+def _predicted_vacated_tiles(context, ai_name, ctx, hostile):
+    """Enemy tiles that player orders known to this nation leave empty this turn.
+
+    Every visible hostile on the tile withdraws, which an arriving unit cannot
+    pin (queries.move_is_pinned), or is disbanded before anything moves, and
+    no hostile route this turn enters it.
+    An advance out of the tile is pinned by our arrival, so it leaves nothing.
+    """
+    world_state = world_for(context)
+    leaving = defaultdict(set)
+    entering = set()
+    for forecast in hostile:
+        entering.update(forecast.steps)
+        if (forecast.steps and forecast.withdraws) or forecast.removed:
+            leaving[forecast.origin].add(id(forecast.unit))
+    vacated = set()
+    for tile in set(ctx["enemy_targets"]) | set(ctx["expedition_targets"]):
+        if tile in entering or tile in ctx["active_battles"] or tile in ctx["lost_battles"]:
+            continue
+        prov = world_state.id_to_province.get(tile)
+        hostiles = _visible_hostiles(context, ai_name, prov) if prov else []
+        if hostiles and all(id(unit) in leaving[tile] for unit in hostiles):
+            vacated.add(tile)
+    return vacated
+
+
+def _hostile_positions(context, ai_name, hostile):
+    """[(unit, tile)]: where each hostile this nation knows of stands when this turn's movement ends.
+
+    A unit whose order is known ends where the order takes it, as it will
+    fight (repaired, upgraded), and is gone if it disbands. Any other visible
+    hostile is taken to stay where it is.
+    """
+    world_state = world_for(context)
+    world = ai_world.for_screen(context)
+    known = {id(forecast.unit) for forecast in hostile}
+    positions = [(forecast.fighting_unit, forecast.end) for forecast in hostile if not forecast.removed]
+    for units in world.units_by_owner.values():
+        for unit, prov in units:
+            if (id(unit) not in known and unit.get("health", 0) > 0
+                    and queries.are_at_war(ai_name, queries.get_unit_combat_owner(unit), world_state.nation_data)
+                    and queries.is_unit_visible_to(unit, ai_name, prov, world_state.nation_data)):
+                positions.append((unit, prov["id"]))
+    return positions
+
+
+def _tiles_within(context, start, radius):
+    """{tile: steps} for tiles within `radius` map steps of `start`, by adjacency alone."""
+    world = ai_world.for_screen(context)
+    distance = {start: 0}
+    pending = deque([start])
+    while pending:
+        here = pending.popleft()
+        if distance[here] >= radius:
+            continue
+        for tile in world.neighbor_ids.get(here, ()):
+            if tile not in distance:
+                distance[tile] = distance[here] + 1
+                pending.append(tile)
+    return distance
+
+
+def _next_turn_reach(context, tile, positions):
+    """The hostiles in `positions` that could step onto `tile` next turn.
+
+    Adjacency alone, ignoring terrain and access, so this overstates the
+    danger rather than missing any of it.
+    """
+    radius = max((queries.unit_movement_speed(unit) for unit, _ in positions), default=0)
+    distance = _tiles_within(context, tile, radius)
+    return [unit for unit, end in positions
+            if end in distance and distance[end] <= queries.unit_movement_speed(unit)]
+
+
+def _capture_has_sure_escape(context, ai_name, tile, positions, occupied, friendly_nations):
+    """Whether a friendly tile next to `tile` stays out of every known hostile's reach next turn.
+
+    A predictive AI reads next turn's orders too, so a unit with such a tile
+    can always withdraw before a trap closes. A tile with unseen ground within
+    a hostile's reach of it does not count: hidden units could be waiting there.
+    """
+    world_state = world_for(context)
+    visible = ai_world.for_screen(context).visible_provinces(ai_name)
+    radius = max((queries.unit_movement_speed(unit) for unit, _ in positions), default=1)
+    for exit_tile in world_state.id_to_province[tile].get("neighbors", ()):
+        prov = world_state.id_to_province.get(exit_tile)
+        if (prov is None or queries.is_water_province(prov) or exit_tile in occupied
+                or prov.get("owner") not in friendly_nations):
+            continue
+        if visible is not None and not visible.issuperset(_tiles_within(context, exit_tile, radius)):
+            continue
+        if not _next_turn_reach(context, exit_tile, positions):
+            return True
+    return False
+
+
+def _capture_group(context, ai_name, tile, routes, reserved, threats, sure_escape):
+    """The fewest of `routes` that may take `tile`, or None.
+
+    One unit when nothing can reach the tile next turn or it has a sure
+    escape. Otherwise the fewest that the shared forecast does not have
+    wiped out by `threats` within the horizon a new fight must hold
+    (strike_forecast_turns), strongest first, as _strike_group picks.
+    """
+    world_state = world_for(context)
+    prov = world_state.id_to_province[tile]
+    candidates = sorted((route for route in routes if id(route[0]) not in reserved),
+                        key=lambda route: (-queries.calculate_unit_strength(route[0]), len(route[2]),
+                                           str(route[1]["id"])))
+    candidates = candidates[:_strike_depth(context, ai_name, tile)]
+    if not candidates:
+        return None
+    if not threats or sure_escape:
+        return tuple(candidates[:1])
+    for size in range(1, len(candidates) + 1):
+        group = candidates[:size]
+        outcome = combat_forecast.estimated_combat_outcome(
+            [[unit for unit, _, _ in group], threats], world_state.nation_data,
+            province=prov, max_turns=strike_forecast_turns())
+        if outcome["winner_side"] != 1:
+            return tuple(group)
+    return None
+
+
+def _reserve_predicted_captures(context, ai_name, units_info, ctx, reserved, ground_ids):
+    """Takes enemy tiles the player is leaving this turn, when that is safe (Predictive AI).
+
+    The player orders this nation knows (AIWorld.predicted_orders) say which
+    occupied enemy tiles will be empty when the turn's movement ends
+    (_predicted_vacated_tiles). Units step in as the player's units step out.
+    Each capture is judged on the board as it will stand after this turn
+    (_safe_capture_group), so a retreat cannot bait a unit into a trap.
+
+    Runs ahead of _reserve_strike_orders, which then treats these tiles as no
+    fight, and like it commits through _commit_reserved_orders.
+    """
+    world_state = world_for(context)
+    hostile = ctx["predicted_hostile"]
+    vacated = _predicted_vacated_tiles(context, ai_name, ctx, hostile) if hostile and ctx["at_war"] else set()
+    ctx["predicted_vacated"] = vacated
+    if not vacated:
+        return
+    routes, available, protected = _predicted_routes(context, ai_name, units_info, ctx, reserved,
+                                                     dict.fromkeys(vacated, 0), set(ground_ids) | vacated)
+    factory_bonuses = ctx.get("factory_bonuses", {})
+    for tile in sorted(routes, key=lambda tile: (-factory_bonuses.get(tile, 0),
+                                                 -deal_mod.tile_value(world_state.id_to_province[tile]), str(tile))):
+        group = _safe_capture_group(context, ai_name, tile, routes[tile], reserved, ctx)
+        if group is not None:
+            _commit_reserved_orders(context, ai_name, group, reserved, available, protected, ctx.get("supply"), ctx)
+
+
+def _predicted_routes(context, ai_name, units_info, ctx, reserved, earliest, allowed):
+    """(routes, available, protected) for moving free units onto the tiles in `earliest`.
+
+    `earliest` maps each destination to the first movement step a unit may
+    arrive there; a route arriving sooner is dropped. Units qualify as they do
+    for a strike (_may_strike), and a lone guard keeps its protected tile, as
+    in _reserve_strike_orders.
+    """
+    supply = ctx.get("supply")
+    stops = set(ctx["enemy_targets"]) | set(ctx["expedition_targets"])
+    protected = (ctx["peace_borders"] - ctx["war_borders"]) | (supply.critical if supply else set())
+    available = defaultdict(int)
+    for unit, origin in units_info:
+        order = unit.get("order") or {}
+        if not order.get("path") and order.get("type") not in ("CONVERT", "DISBAND"):
+            available[origin["id"]] += 1
+
+    routes = defaultdict(list)
+    for unit, origin in units_info:
+        if id(unit) in reserved:
+            continue
+        paths = _operational_paths(context, unit, origin, allowed, queries.unit_movement_speed(unit), stops)
+        reachable = sorted(earliest.keys() & paths.keys())
+        if not reachable or not _may_strike(context, ai_name, unit, origin, ctx, reserved):
+            continue
+        for tile in reachable:
+            path = paths[tile]
+            if (path and len(path) - 1 >= earliest[tile]
+                    and not (origin["id"] in protected and available.get(origin["id"], 0) <= 1)):
+                routes[tile].append((unit, origin, path))
+    return routes, available, protected
+
+
+def _safe_capture_group(context, ai_name, tile, routes, reserved, ctx):
+    """The group that may take empty `tile` this turn without being trapped, or None.
+
+    The Predictive AI checks, on the board as known player orders leave it:
+
+      1. Supply: full supply on the tile, with the player's units standing
+         where their orders take them.
+      2. Hold, or 3. sure escape: the group survives everything that could
+         reach the tile next turn (_next_turn_reach), or it has a friendly exit
+         no known hostile can reach next turn (_capture_has_sure_escape).
+      4. Fog: an exit near unseen ground is not a sure escape.
+    """
+    positions = ctx["predicted_positions"]
+    occupied = ctx["predicted_occupied"]
+    threats = _next_turn_reach(context, tile, positions)
+    sure_escape = _capture_has_sure_escape(context, ai_name, tile, positions, occupied, ctx["friendly_nations"])
+    group = _capture_group(context, ai_name, tile, routes, reserved, threats, sure_escape)
+    supply = ctx.get("supply")
+    if group is None or supply is None:
+        return group
+    statuses = supply.known.land_supply_after_capture(
+        ai_name, {tile: ai_name}, [(tile, unit) for unit, _, _ in group], block=occupied - {tile})
+    if not all(status is not None and status.readiness >= 1 for status in statuses):
+        return None
+    return group
+
+
+def _predicted_advances(context, hostile):
+    """Known player land units that advance this turn, as forecasts."""
+    return [forecast for forecast in hostile
+            if forecast.steps and not forecast.withdraws
+            and not queries.is_naval_unit(forecast.unit.get("type", ""), context=context)
+            and not queries.is_air_unit(forecast.unit, context=context)]
+
+
+def _tiles_behind_advances(advances):
+    """{tile: first step a unit may arrive without pinning the advance} for tiles advances leave.
+
+    An advance leaves its start at step 0 and each tile it passes at the step
+    after it arrived. A unit arriving at or before that step meets the advance
+    there and pins it (queries.move_is_pinned); one step later it is behind it.
+    """
+    behind = {}
+    for forecast in advances:
+        for leave, tile in enumerate((forecast.origin, *forecast.steps[:-1])):
+            behind[tile] = max(behind.get(tile, 0), leave + 1)
+    return behind
+
+
+def _encirclement_losses(context, ai_name, ctx, advances, tiles):
+    """{tile: projected supply loss} that holding each tile inflicts on the advances.
+
+    Measured where the advances end this turn, with the land they take on the
+    way, through land_supply_after_capture: what each advancing unit's health
+    is worth in lost readiness when the tile is blocked, against when it is not.
+    """
+    world_state = world_for(context)
+    known = ctx["supply"].known
+    by_country = defaultdict(list)
+    for forecast in advances:
+        by_country[forecast.unit["owner"]].append(forecast)
+    losses = defaultdict(float)
+    for country, forecasts in sorted(by_country.items()):
+        arrivals = [(forecast.end, forecast.unit) for forecast in forecasts]
+        captures = {step: country for forecast in forecasts for step in forecast.steps
+                    if world_state.id_to_province[step].get("owner") != country
+                    and not queries.is_water_province(world_state.id_to_province[step])}
+        before = known.land_supply_after_capture(country, captures, arrivals)
+        for tile in tiles:
+            reopened = {step: owner for step, owner in captures.items() if step != tile}
+            after = known.land_supply_after_capture(country, reopened, arrivals, block=(tile,))
+            for (_, unit), was, now in zip(arrivals, before, after):
+                if was is not None and now is not None and now.readiness < was.readiness:
+                    losses[tile] += unit["health"] * (was.readiness - now.readiness)
+    return losses
+
+
+def _reserve_predicted_encirclements(context, ai_name, units_info, ctx, reserved, ground_ids):
+    """Cuts off player advances a predictive AI knows of, from behind or beside them.
+
+    Candidates are the tiles an advance leaves behind it (_tiles_behind_advances),
+    reached only after the advance has gone, and the empty player land next to
+    where an advance ends. A tile is taken when holding it costs the advances
+    supply where they end (_encirclement_losses), the biggest cut first, and the
+    group passes the Predictive AI safety checks (_safe_capture_group).
+    """
+    world_state = world_for(context)
+    advances = _predicted_advances(context, ctx["predicted_hostile"])
+    if not advances or not ctx["at_war"] or ctx.get("supply") is None:
+        return
+    ends = {end for _, end in ctx["predicted_positions"]}
+    nation_data = world_state.nation_data
+    earliest = {tile: step for tile, step in _tiles_behind_advances(advances).items() if tile not in ends}
+    for forecast in advances:
+        for tile in world_state.id_to_province[forecast.end].get("neighbors", ()):
+            prov = world_state.id_to_province.get(tile)
+            if (prov is not None and tile not in ctx["predicted_occupied"] and tile not in earliest
+                    and not queries.is_water_province(prov)
+                    and queries.are_at_war(ai_name, prov.get("owner"), nation_data)):
+                earliest[tile] = 0
+    for tile in ctx.get("predicted_vacated", ()):
+        earliest.pop(tile, None)
+    if not earliest:
+        return
+    allowed = (set(ground_ids) - ctx["predicted_occupied"]) | earliest.keys()
+    routes, available, protected = _predicted_routes(context, ai_name, units_info, ctx, reserved, earliest, allowed)
+    losses = _encirclement_losses(context, ai_name, ctx, advances, routes.keys())
+    for tile in sorted((tile for tile in routes if losses.get(tile, 0) > 0), key=lambda tile: (-losses[tile], str(tile))):
+        group = _safe_capture_group(context, ai_name, tile, routes[tile], reserved, ctx)
+        if group is not None:
+            _commit_reserved_orders(context, ai_name, group, reserved, available, protected, ctx["supply"], ctx)
 
 
 def _naval_exchange_favors(context, ship, opponents, tile, *, landing_value=0):
@@ -1875,7 +2293,7 @@ def _discover_borders_and_targets(context, ai_name, my_provs, enemies, friendly_
     }
 
 
-def tile_is_lost(context, ai_name, prov, friendly_nations, reinforcements=()):
+def tile_is_lost(context, ai_name, prov, friendly_nations, reinforcements=(), incoming=(), health=None):
     """Whether staying on this tile means losing the fight on it.
 
     Asked of the shared battle forecast (combat_forecast), the same simulation
@@ -1892,14 +2310,20 @@ def tile_is_lost(context, ai_name, prov, friendly_nations, reinforcements=()):
     they would turn the result, the tile is worth holding: it stays an active
     battle, and the normal reinforcement pull sends them in.
 
-    Only friendly units and visible hostile units are counted.
+    `incoming` are hostiles that player orders known in advance will bring onto
+    the tile this turn (Predictive AI, _predicted_attacks). `health` gives our
+    units' health once known bombardments have landed (_predicted_shelling).
+
+    Only friendly units, visible hostile units, and `incoming` are counted.
     """
     world_state = world_for(context)
     nation_data = world_state.nation_data
-    ours = [unit for unit in prov.get("units", ())
-            if unit.get("health", 0) > 0
-            and queries.get_unit_combat_owner(unit) in friendly_nations]
-    theirs = _visible_hostiles(context, ai_name, prov)
+    health = health or {}
+    ours = [dict(unit, health=health[id(unit)]) if id(unit) in health else unit
+            for unit in prov.get("units", ())
+            if queries.get_unit_combat_owner(unit) in friendly_nations]
+    ours = [unit for unit in ours if unit.get("health", 0) > 0]
+    theirs = _visible_hostiles(context, ai_name, prov) + list(incoming)
     if not ours or not theirs:
         return False
 
@@ -1928,13 +2352,15 @@ def available_reinforcements(context, ai_name, prov, units_info):
             and queries.can_unit_move_step(unit, here, prov, nation_data, context=context)]
 
 
-def _retreat_tile(context, ai_name, unit, prov, friendly_nations, unsafe_waters, havens, supply=None):
+def _retreat_tile(context, ai_name, unit, prov, friendly_nations, unsafe_waters, havens, supply=None,
+                  avoid=frozenset()):
     """The best neighbouring tile for `unit` to fall back to, or None.
 
     Chosen per unit, because a ship, a convoy and a division standing on the
     same tile cannot all use the same neighbour. A tile qualifies when the unit
     may legally step there, it is not hostile land, nothing visible is fighting
-    there, and no visible enemy fleet patrols it. Prefer better combat supply
+    there, no visible enemy fleet patrols it, and it is not in `avoid` (tiles
+    known player orders reach this turn, under Predictive AI). Prefer better combat supply
     and movement speed, then repair havens, friendly land, and fewer visible
     threats. Ties go to the lowest id so the choice is reproducible.
     """
@@ -1944,7 +2370,7 @@ def _retreat_tile(context, ai_name, unit, prov, friendly_nations, unsafe_waters,
     choices = []
     for n_id in sorted(prov.get("neighbors", ())):
         n_prov = world_state.id_to_province.get(n_id)
-        if not n_prov or n_id in unsafe_waters:
+        if not n_prov or n_id in unsafe_waters or n_id in avoid:
             continue
         # Sea tiles are not anyone's territory to be hostile; their danger is
         # the visible fleet in them, checked below and through unsafe_waters.
@@ -2044,10 +2470,19 @@ def _attack_target_is_immediate_loss(context, ai_name, target_id, unit,
 
 
 def _track_battles_and_convoys(context, ai_name, units_info, friendly_nations, unsafe_waters,
-                               all_enemy_coasts, enemy_coastal_waters, havens=frozenset(), supply=None):
+                               all_enemy_coasts, enemy_coastal_waters, havens=frozenset(), supply=None,
+                               attacks=None, avoid=frozenset(), health=None):
     """Finds active battles (and whether this nation is about to lose them, in
     which case its units fall back -- see _retreat_tile), plus which convoys are
-    in combat or near danger so the escort-priority weighting can protect them."""
+    in combat or near danger so the escort-priority weighting can protect them.
+
+    Under Predictive AI, `attacks` are this turn's predicted attacks
+    (_predicted_attacks). Such a tile is judged as a battle already: its units
+    withdraw before a fight they would lose, or hold and draw reinforcements.
+    `avoid` keeps retreats off the tiles known player orders reach. `health`
+    is our units' health after known bombardments (_predicted_shelling).
+    """
+    attacks = attacks or {}
     world_state = world_for(context)
     friendly_convoys = set()
     convoy_in_combat = set()
@@ -2059,14 +2494,15 @@ def _track_battles_and_convoys(context, ai_name, units_info, friendly_nations, u
 
     for unit, prov in units_info:
         p_id = prov["id"]
-        if queries.is_nation_in_combat_here(ai_name, prov, world_state.nation_data):
+        incoming = attacks.get(p_id, ())
+        if incoming or queries.is_nation_in_combat_here(ai_name, prov, world_state.nation_data):
             if p_id not in active_battles and p_id not in lost_battles:
                 reinforcements = available_reinforcements(context, ai_name, prov, units_info)
                 # A lost tile is only abandoned when somebody on it can get out;
                 # with nowhere to run, the units fight it out as a battle.
-                if tile_is_lost(context, ai_name, prov, friendly_nations, reinforcements) and any(
+                if tile_is_lost(context, ai_name, prov, friendly_nations, reinforcements, incoming, health) and any(
                         _retreat_tile(context, ai_name, mine, prov, friendly_nations,
-                                      unsafe_waters, havens, supply) is not None
+                                      unsafe_waters, havens, supply, avoid) is not None
                         for mine, here in units_info if here is prov):
                     lost_battles.add(p_id)
                 else:
@@ -2365,7 +2801,7 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
     def retreat(unit, prov):
         """Falls back one step to the unit's own best tile. True if ordered."""
         tile = _retreat_tile(context, ai_name, unit, prov, friendly_nations,
-                             unsafe_waters, havens, supply)
+                             unsafe_waters, havens, supply, ctx.get("predicted_occupied", frozenset()))
         if tile is None or not assign(unit, prov, [tile]):
             return False
         if tile not in water_ids:
@@ -2411,7 +2847,10 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
         if curr_id in lost_battles and retreat(unit, prov):
             continue
 
-        in_combat = queries.is_nation_in_combat_here(ai_name, prov, world_state.nation_data)
+        # A battle tile holds its line. Under Predictive AI that includes a tile
+        # a known player order attacks this turn, before the fight has started.
+        in_combat = (queries.is_nation_in_combat_here(ai_name, prov, world_state.nation_data)
+                     or curr_id in active_battles)
 
         if supply and not in_combat and not (is_convoy or is_naval_combatant):
             if curr_id in supply.critical and target_stacks.get(curr_id, 0) <= 1:
@@ -2851,7 +3290,7 @@ def _assign_maintenance_orders(context, ai_name, units_info, ctx,
             # Out of the fight first, then home from the retreat tile.
             if id(unit) in leavers and trips < trip_cap:
                 tile = _retreat_tile(context, ai_name, unit, prov, ctx["friendly_nations"],
-                                     unsafe_waters, havens, supply)
+                                     unsafe_waters, havens, supply, ctx.get("predicted_occupied", frozenset()))
                 if tile is not None and _order_move(context, ai_name, prov, unit, [tile]):
                     if supply:
                         supply.book(unit, [tile])
@@ -3089,10 +3528,15 @@ def _generate_unit_orders(context, *, countries=None):
             # they are known before the battles are read.
             havens = _repair_havens(context, ai_name, my_provs)
 
+            # Player orders known in advance under Predictive AI; all empty otherwise.
+            predicted = _predicted_board(context, ai_name)
+
             # --- FIND ACTIVE BATTLES, RETREATS & CONVOY STATUS ---
             battles = _track_battles_and_convoys(context, ai_name, units_info, friendly_nations,
                                                  unsafe_waters, borders["all_enemy_coasts"],
-                                                 borders["enemy_coastal_waters"], havens, supply)
+                                                 borders["enemy_coastal_waters"], havens, supply,
+                                                 predicted["predicted_attacks"], predicted["predicted_occupied"],
+                                                 predicted["predicted_health"])
 
             # What each destination's fight can actually seat for us, asked of the
             # combat rules rather than restated here. A tile splitting three ways
@@ -3127,6 +3571,7 @@ def _generate_unit_orders(context, *, countries=None):
                 **borders,
                 **battles,
                 **assignments,
+                **predicted,
             }
             ctx["repair_havens"] = havens
             beaches = {province["id"] for province in my_provs if province.get("is_coastal")}
@@ -3149,6 +3594,8 @@ def _generate_unit_orders(context, *, countries=None):
             _assign_maintenance_orders(context, ai_name, units_info, ctx,
                                        allowed_prov_ids, water_ids, neighbor_ids)
             _reserve_land_supply_orders(context, ai_name, units_info, supply, ctx, reserved)
+            _reserve_predicted_captures(context, ai_name, units_info, ctx, reserved, allowed_prov_ids - water_ids)
+            _reserve_predicted_encirclements(context, ai_name, units_info, ctx, reserved, allowed_prov_ids - water_ids)
             _reserve_strike_orders(context, ai_name, units_info, ctx, reserved, allowed_prov_ids - water_ids)
 
             # Units can need to retreat or restore supply without an offensive target.

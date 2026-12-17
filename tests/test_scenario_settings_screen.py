@@ -67,7 +67,17 @@ class AiSectionTests(unittest.TestCase):
                     if getattr(element, "text", "").startswith(prefix) and not hasattr(element, "dragging"))
 
     def ai_controls(self):
-        return self.button("Comically Naive AI"), self.screen.turns_slider, self.screen.chance_slider
+        return (self.button("Comically Naive AI"), self.button("Predictive AI"),
+                self.screen.turns_slider, self.screen.chance_slider)
+
+    def test_predictive_ai_toggles_saves_and_resets(self):
+        self.assertFalse(c.DEFAULT_PREDICTIVE_AI)
+        self.assertEqual(self.button("Predictive AI").text, "Predictive AI: OFF")
+        self.button("Predictive AI").callback()
+        self.assertTrue(self.screen.settings["predictive_ai"])
+        self.assertEqual(self.button("Predictive AI").text, "Predictive AI: ON")
+        self.screen.reset_defaults()
+        self.assertEqual(self.screen.settings["predictive_ai"], c.DEFAULT_PREDICTIVE_AI)
 
     def test_turning_the_ai_off_disables_the_other_ai_rules_until_it_is_back_on(self):
         self.screen.settings["ai_disabled"] = False

@@ -539,8 +539,11 @@ class SupplySnapshot:
                 closed[member] = closed.get(member, set()) | (recaptured.keys() - opened[member])
         return self._route_projection(country, closed, opened, recaptured)
 
-    def land_supply_after_capture(self, country, captures, arrivals):
-        """Project supply for ground units at their proposed landing provinces."""
+    def land_supply_after_capture(self, country, captures, arrivals, *, block=()):
+        """Project supply for ground units at their proposed landing provinces.
+
+        `block` is land that hostile units will occupy meanwhile, as in land_projection.
+        """
         arrivals = tuple(arrivals)
         view = copy(self)
         view.unit_data = self.unit_data.copy()
@@ -571,7 +574,7 @@ class SupplySnapshot:
             locations[tile] = [*locations[tile], identity]
             view.unit_data[identity] = data
 
-        network = view.land_projection(country, reopen=captures)
+        network = view.land_projection(country, block=block, reopen=captures)
         return tuple(view.status(unit, network=network) for _, unit in arrivals)
 
     def sea_projection(self, country, *, block=(), reopen=(), blocker=None, departing=None):
