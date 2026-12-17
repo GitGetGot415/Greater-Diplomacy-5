@@ -1219,7 +1219,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory"],
     "resources": {},
     "json_key": "(70, 0, 0)",
     "map_color": [70, 0, 0],
@@ -1798,7 +1798,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory"],
     "resources": {},
     "json_key": "(103, 0, 0)",
     "map_color": [103, 0, 0],
@@ -8300,7 +8300,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory"],
     "resources": {},
     "json_key": "(209, 1, 0)",
     "map_color": [209, 1, 0],
@@ -11840,7 +11840,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Factory Lvl 4", "Recruitment Building Lvl 4"],
+    "buildings": ["Recruitment Building Lvl 4", "Factory Lvl 2"],
     "resources": {},
     "json_key": "(140, 2, 0)",
     "map_color": [140, 2, 0],
@@ -11874,7 +11874,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Factory Lvl 4", "Recruitment Building Lvl 2"],
+    "buildings": ["Recruitment Building Lvl 2", "Factory Lvl 2"],
     "resources": {},
     "json_key": "(142, 2, 0)",
     "map_color": [142, 2, 0],
@@ -12305,7 +12305,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Factory Lvl 2", "Recruitment Building Lvl 1"],
+    "buildings": [],
     "resources": {},
     "json_key": "(159, 2, 0)",
     "map_color": [159, 2, 0],
@@ -12391,7 +12391,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Factory Lvl 2", "Recruitment Building Lvl 2"],
     "resources": {},
     "json_key": "(163, 2, 0)",
     "map_color": [163, 2, 0],
@@ -12527,7 +12527,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory"],
+    "buildings": [],
     "resources": {},
     "json_key": "(171, 2, 0)",
     "map_color": [171, 2, 0],
@@ -12714,7 +12714,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory"],
     "resources": {},
     "json_key": "(182, 2, 0)",
     "map_color": [182, 2, 0],
@@ -14333,16 +14333,16 @@
     "is_coastal": false,
     "center": [648, 428],
     "neighbors": [837, 778, 787, 731, 829, 735],
-    "owner": "Luxembourg",
+    "owner": "German Reich",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory"],
+    "buildings": [],
     "resources": {},
     "json_key": "(16, 3, 0)",
     "map_color": [16, 3, 0],
-    "cores": ["Luxembourg"]
+    "cores": ["German Reich"]
   },
   "(17, 3, 0)": {
     "id": 785,
@@ -14402,16 +14402,16 @@
     "is_coastal": false,
     "center": [635, 430],
     "neighbors": [738, 837, 812, 782, 847, 784, 731],
-    "owner": "Belgium",
+    "owner": "Luxembourg",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory"],
     "resources": {},
     "json_key": "(19, 3, 0)",
     "map_color": [19, 3, 0],
-    "cores": ["Belgium"]
+    "cores": ["Luxembourg"]
   },
   "(20, 3, 0)": {
     "id": 788,
@@ -15196,7 +15196,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Recruitment Building Lvl 2", "Factory Lvl 4"],
+    "buildings": ["Recruitment Building Lvl 2", "Factory Lvl 2"],
     "resources": {},
     "json_key": "(51, 3, 0)",
     "map_color": [51, 3, 0],
@@ -20194,7 +20194,7 @@
     "resources": {},
     "json_key": "(61, 4, 0)",
     "map_color": [61, 4, 0],
-    "cores": ["Hungary", "Yugoslavia"]
+    "cores": ["Serbia", "Hungary", "Yugoslavia"]
   },
   "(62, 4, 0)": {
     "id": 1086,
@@ -20211,7 +20211,7 @@
     "resources": {},
     "json_key": "(62, 4, 0)",
     "map_color": [62, 4, 0],
-    "cores": ["Hungary", "Yugoslavia"]
+    "cores": ["Serbia", "Hungary", "Yugoslavia"]
   },
   "(63, 4, 0)": {
     "id": 1087,
@@ -20296,7 +20296,7 @@
     "resources": {},
     "json_key": "(67, 4, 0)",
     "map_color": [67, 4, 0],
-    "cores": ["Hungary", "Yugoslavia"]
+    "cores": ["Serbia", "Hungary", "Yugoslavia"]
   },
   "(68, 4, 0)": {
     "id": 1092,
@@ -20452,7 +20452,7 @@
     "resources": {},
     "json_key": "(75, 4, 0)",
     "map_color": [75, 4, 0],
-    "cores": ["Croatia", "Yugoslavia"]
+    "cores": ["Serbia", "Croatia", "Yugoslavia"]
   },
   "(76, 4, 0)": {
     "id": 1100,
@@ -21152,7 +21152,7 @@
     "resources": {},
     "json_key": "(111, 4, 0)",
     "map_color": [111, 4, 0],
-    "cores": ["Yugoslavia"]
+    "cores": ["Serbia", "Yugoslavia"]
   },
   "(112, 4, 0)": {
     "id": 1136,
@@ -21288,7 +21288,7 @@
     "resources": {},
     "json_key": "(119, 4, 0)",
     "map_color": [119, 4, 0],
-    "cores": ["Yugoslavia"]
+    "cores": ["Serbia", "Yugoslavia"]
   },
   "(120, 4, 0)": {
     "id": 1144,
@@ -21527,7 +21527,7 @@
     "resources": {},
     "json_key": "(132, 4, 0)",
     "map_color": [132, 4, 0],
-    "cores": ["Bosnia and Herzegovina", "Yugoslavia"]
+    "cores": ["Serbia", "Bosnia and Herzegovina", "Yugoslavia"]
   },
   "(133, 4, 0)": {
     "id": 1157,
@@ -21544,7 +21544,7 @@
     "resources": {},
     "json_key": "(133, 4, 0)",
     "map_color": [133, 4, 0],
-    "cores": ["Yugoslavia"]
+    "cores": ["Serbia", "Yugoslavia"]
   },
   "(134, 4, 0)": {
     "id": 1158,
@@ -21578,7 +21578,7 @@
     "resources": {},
     "json_key": "(135, 4, 0)",
     "map_color": [135, 4, 0],
-    "cores": ["Yugoslavia"]
+    "cores": ["Serbia", "Yugoslavia"]
   },
   "(136, 4, 0)": {
     "id": 1160,
@@ -22005,7 +22005,7 @@
     "resources": {},
     "json_key": "(157, 4, 0)",
     "map_color": [157, 4, 0],
-    "cores": ["Yugoslavia"]
+    "cores": ["Serbia", "Yugoslavia"]
   },
   "(158, 4, 0)": {
     "id": 1182,
@@ -22210,7 +22210,7 @@
     "resources": {},
     "json_key": "(166, 4, 0)",
     "map_color": [166, 4, 0],
-    "cores": ["Bosnia and Herzegovina", "Yugoslavia"]
+    "cores": ["Serbia", "Bosnia and Herzegovina", "Yugoslavia"]
   },
   "(167, 4, 0)": {
     "id": 1191,
@@ -22261,7 +22261,7 @@
     "resources": {},
     "json_key": "(169, 4, 0)",
     "map_color": [169, 4, 0],
-    "cores": ["Bosnia and Herzegovina", "Yugoslavia"]
+    "cores": ["Serbia", "Bosnia and Herzegovina", "Yugoslavia"]
   },
   "(170, 4, 0)": {
     "id": 1194,
@@ -22552,7 +22552,7 @@
     "resources": {},
     "json_key": "(184, 4, 0)",
     "map_color": [184, 4, 0],
-    "cores": ["Yugoslavia"]
+    "cores": ["Serbia", "Yugoslavia"]
   },
   "(185, 4, 0)": {
     "id": 1209,
@@ -22705,7 +22705,7 @@
     "resources": {},
     "json_key": "(193, 4, 0)",
     "map_color": [193, 4, 0],
-    "cores": ["Kosovo", "Yugoslavia"]
+    "cores": ["Serbia", "Kosovo", "Yugoslavia"]
   },
   "(194, 4, 0)": {
     "id": 1218,
@@ -22841,7 +22841,7 @@
     "resources": {},
     "json_key": "(201, 4, 0)",
     "map_color": [201, 4, 0],
-    "cores": ["Kosovo", "Yugoslavia"]
+    "cores": ["Serbia", "Kosovo", "Yugoslavia"]
   },
   "(202, 4, 0)": {
     "id": 1226,
@@ -22943,7 +22943,7 @@
     "resources": {},
     "json_key": "(207, 4, 0)",
     "map_color": [207, 4, 0],
-    "cores": ["Yugoslavia"]
+    "cores": ["Serbia", "Yugoslavia"]
   },
   "(208, 4, 0)": {
     "id": 1232,
@@ -23160,7 +23160,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory"],
     "resources": {},
     "json_key": "(220, 4, 0)",
     "map_color": [220, 4, 0],
@@ -23215,7 +23215,7 @@
     "resources": {},
     "json_key": "(223, 4, 0)",
     "map_color": [223, 4, 0],
-    "cores": ["Kosovo", "Yugoslavia"]
+    "cores": ["Serbia", "Kosovo", "Yugoslavia"]
   },
   "(224, 4, 0)": {
     "id": 1248,
@@ -23232,7 +23232,7 @@
     "resources": {},
     "json_key": "(224, 4, 0)",
     "map_color": [224, 4, 0],
-    "cores": ["Yugoslavia"]
+    "cores": ["Serbia", "Yugoslavia"]
   },
   "(225, 4, 0)": {
     "id": 1249,
@@ -23471,7 +23471,7 @@
     "resources": {},
     "json_key": "(237, 4, 0)",
     "map_color": [237, 4, 0],
-    "cores": ["Kosovo", "Yugoslavia"]
+    "cores": ["Serbia", "Kosovo", "Yugoslavia"]
   },
   "(238, 4, 0)": {
     "id": 1262,
@@ -23642,7 +23642,7 @@
     "resources": {},
     "json_key": "(245, 4, 0)",
     "map_color": [245, 4, 0],
-    "cores": ["Yugoslavia"]
+    "cores": ["Serbia", "Yugoslavia"]
   },
   "(246, 4, 0)": {
     "id": 1270,
@@ -23795,7 +23795,7 @@
     "resources": {},
     "json_key": "(254, 4, 0)",
     "map_color": [254, 4, 0],
-    "cores": ["Yugoslavia"]
+    "cores": ["Serbia", "Yugoslavia"]
   },
   "(255, 4, 0)": {
     "id": 1279,
@@ -24170,7 +24170,7 @@
     "resources": {},
     "json_key": "(19, 5, 0)",
     "map_color": [19, 5, 0],
-    "cores": ["North Macedonia", "Yugoslavia"]
+    "cores": ["North Macedonia", "Serbia", "Yugoslavia"]
   },
   "(20, 5, 0)": {
     "id": 1300,
@@ -24238,7 +24238,7 @@
     "resources": {},
     "json_key": "(23, 5, 0)",
     "map_color": [23, 5, 0],
-    "cores": ["North Macedonia", "Yugoslavia"]
+    "cores": ["North Macedonia", "Serbia", "Yugoslavia"]
   },
   "(24, 5, 0)": {
     "id": 1304,
@@ -24306,7 +24306,7 @@
     "resources": {},
     "json_key": "(27, 5, 0)",
     "map_color": [27, 5, 0],
-    "cores": ["North Macedonia", "Yugoslavia"]
+    "cores": ["North Macedonia", "Serbia", "Yugoslavia"]
   },
   "(28, 5, 0)": {
     "id": 1308,
@@ -24614,7 +24614,7 @@
     "resources": {},
     "json_key": "(43, 5, 0)",
     "map_color": [43, 5, 0],
-    "cores": ["North Macedonia", "Yugoslavia"]
+    "cores": ["North Macedonia", "Serbia", "Yugoslavia"]
   },
   "(44, 5, 0)": {
     "id": 1324,
@@ -24801,7 +24801,7 @@
     "resources": {},
     "json_key": "(54, 5, 0)",
     "map_color": [54, 5, 0],
-    "cores": ["North Macedonia", "Yugoslavia"]
+    "cores": ["North Macedonia", "Serbia", "Yugoslavia"]
   },
   "(55, 5, 0)": {
     "id": 1335,
@@ -25207,7 +25207,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory"],
+    "buildings": [],
     "resources": {},
     "json_key": "(78, 5, 0)",
     "map_color": [78, 5, 0],
@@ -25447,7 +25447,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory"],
     "resources": {},
     "json_key": "(90, 5, 0)",
     "map_color": [90, 5, 0],
@@ -25755,7 +25755,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory"],
     "resources": {},
     "json_key": "(106, 5, 0)",
     "map_color": [106, 5, 0],
@@ -29795,7 +29795,7 @@
     "is_coastal": true,
     "center": [1039, 675],
     "neighbors": [1588],
-    "owner": "Greece",
+    "owner": "Italy",
     "units": [
       {
         "type": "Destroyer VIII",
@@ -30396,7 +30396,7 @@
     "is_coastal": true,
     "center": [1139, 693],
     "neighbors": [1588, 1653],
-    "owner": "Turkey",
+    "owner": "United Kingdom",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -30549,7 +30549,7 @@
     "is_coastal": true,
     "center": [1128, 698],
     "neighbors": [1644, 1588],
-    "owner": "Turkey",
+    "owner": "United Kingdom",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
