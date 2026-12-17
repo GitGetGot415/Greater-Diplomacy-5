@@ -108,13 +108,21 @@ def legal_air_candidates(context, unit, base, *, range_cache=None, missions=None
     return candidates
 
 
+def _known_orders(context, country):
+    """{id(unit): forecast} for the player orders `country` knows in advance (Predictive AI); empty otherwise."""
+    return {id(forecast.unit): forecast for forecast in ai_world.for_screen(context).predicted_orders(country)}
+
+
 def _air_base_threats(context, country, visible):
     """Visible ground units threaten every base they can reach this turn.
 
-    Do not read enemy orders. Aircraft die when hostile troops arrive, even
-    when friendly defenders survive. Reach is therefore sufficient warning.
+    Do not read enemy orders, except those Predictive AI reveals: such a unit
+    threatens only the tiles its known order enters this turn. Aircraft die
+    when hostile troops arrive, even when friendly defenders survive. Reach is
+    therefore sufficient warning.
     """
     world_state = world_for(context)
+    known = _known_orders(context, country)
     threatened = set()
     for province in world_state.map_data.values():
         if visible is not None and province["id"] not in visible:
@@ -123,6 +131,9 @@ def _air_base_threats(context, country, visible):
                                                  province, world_state.nation_data):
             if (unit.get("health", 0) <= 0 or queries.is_air_unit(unit, context=context)
                     or not queries.are_at_war(country, queries.get_unit_combat_owner(unit), world_state.nation_data)):
+                continue
+            if id(unit) in known:
+                threatened.update(known[id(unit)].steps)
                 continue
             reached = {province["id"]}
             frontier = [province]
@@ -180,8 +191,14 @@ def _air_exchange_value(context, wings, opponents, *, air_combat=False, target=N
 
 
 def _air_patrol_threats(context, country, visible, *, range_cache=None):
-    """Possible strikes on our land or troops, without reading enemy orders."""
+    """Possible strikes on our land or troops, without reading enemy orders.
+
+    Except the orders Predictive AI reveals: an aircraft whose order is known
+    threatens only the target of its strike or air drop, and nothing at all
+    under any other order.
+    """
     world_state = world_for(context)
+    known = _known_orders(context, country)
     protected = {province["id"] for province in world_state.map_data.values()
                  if province.get("owner") == country or any(
                      queries.get_unit_combat_owner(unit) == country and unit.get("health", 0) > 0
@@ -195,6 +212,11 @@ def _air_patrol_threats(context, country, visible, *, range_cache=None):
                     or queries.air_unit_stats(unit, context=context).get("air_interception_immune")
                     or not queries.are_at_war(country, queries.get_unit_combat_owner(unit), world_state.nation_data)
                     or not queries.air_unit_can_launch(context, unit, base)):
+                continue
+            if id(unit) in known:
+                order = known[id(unit)].unit.get("order") or {}
+                if order.get("type") in ("AIR_ATTACK", "AIR_DROP") and order.get("target_id") in protected:
+                    threats.setdefault(order["target_id"], []).append(unit)
                 continue
             for target_id in protected.intersection(queries.get_air_targets(context, unit, base, "AIR_ATTACK", cache=range_cache)):
                 threats.setdefault(target_id, []).append(unit)

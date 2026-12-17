@@ -14,6 +14,7 @@ from map_logic.system32 import movement_processor
 from map_logic.system32 import combat_processor
 from tests.stub_map_screen import StubMapScreen
 from tests.test_supply import SupplyFixture, division, game, province
+from tests.air_fixtures import controlled_air_library, tile as air_tile, wing, world as air_world
 from map_logic.ai import ai_movement, ai_world
 
 
@@ -344,6 +345,54 @@ class BombardmentTests(PredictiveFixture):
         combat_processor.process_bombardments(self.game)
         self.assertEqual(forecast[id(self.defender)], self.defender["health"])
         self.assertLess(self.defender["health"], 100)
+
+
+class AirThreatTests(unittest.TestCase):
+    """B (a player) has a bomber that can reach A's air base, and infantry next to it."""
+
+    def setUp(self):
+        stats = {"attack": 800, "defense": 0, "health": 1000, "speed": 0, "cost_materials": 1000,
+                 "cost_manpower": 100, "cost_fuel": 0, "production_time": 2,
+                 "air_role": "aircraft", "air_range_px": 80}
+        library = controlled_air_library()
+        library["Incoming Wing"] = dict(stats, attack=600)
+        self.enterContext(mock.patch.object(queries, "get_unit_library", return_value=library))
+        self.game = air_world()
+        self.game.session.active_players = ["B"]
+        self.game.world.scenario_settings.update(predictive_ai=True, fog_of_war=False)
+        self.base = air_tile(self.game, 1, 8)
+        self.enemy = air_tile(self.game, 2, 30, owner="B")
+        self.elsewhere = air_tile(self.game, 3, 60, owner="B")
+        self.bomber = wing(self.enemy, "Incoming Wing", "B")
+
+    def patrol_threats(self):
+        return ai_movement._air_patrol_threats(self.game, "A", None)
+
+    def test_a_plane_with_an_unknown_order_threatens_everything_in_reach(self):
+        self.assertIn(self.base["id"], self.patrol_threats())
+
+    def test_a_known_strike_threatens_only_its_target(self):
+        self.bomber["order"] = {"type": "AIR_ATTACK", "target_id": self.base["id"], "base_id": self.enemy["id"]}
+        self.assertEqual(self.patrol_threats(), {self.base["id"]: [self.bomber]})
+        self.bomber["order"]["target_id"] = self.elsewhere["id"]
+        self.assertEqual(self.patrol_threats(), {})
+
+    def test_a_known_patrol_threatens_nothing(self):
+        self.bomber["order"] = {"type": "AIR_PATROL", "base_id": self.enemy["id"]}
+        self.assertEqual(self.patrol_threats(), {})
+        self.game.world.scenario_settings["predictive_ai"] = False
+        self.assertIn(self.base["id"], self.patrol_threats(), "without the rule every order is unknown")
+
+    def test_a_ground_unit_with_a_known_route_threatens_only_that_route(self):
+        infantry = wing(self.enemy, "Infantry Type 1910", "B")
+        infantry["speed"] = 1
+        self.enemy["neighbors"] = [self.base["id"], self.elsewhere["id"]]
+        self.base["neighbors"] = [self.enemy["id"]]
+        self.elsewhere["neighbors"] = [self.enemy["id"]]
+        infantry["order"] = {"type": "MOVE", "path": [self.elsewhere["id"]]}
+        self.assertNotIn(self.base["id"], ai_movement._air_base_threats(self.game, "A", None))
+        infantry["order"]["path"] = [self.base["id"]]
+        self.assertIn(self.base["id"], ai_movement._air_base_threats(self.game, "A", None))
 
 
 class EncirclementTests(SupplyFixture):
