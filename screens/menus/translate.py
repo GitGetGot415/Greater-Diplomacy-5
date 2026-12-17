@@ -1,7 +1,8 @@
 import os
 import pygame
 from ui.navigation.screen import Screen
-from ui.widgets.ui_elements import Button, make_back_button, make_choice_button
+from ui.widgets.text_utils import wrap_text
+from ui.widgets.ui_elements import Button, draw_pixel_panel, make_back_button, make_choice_button
 from ui.rendering.font_manager import fonts
 from map_logic.imports import odtl
 from ui.dialogs import pickers
@@ -29,11 +30,13 @@ class Translate(Screen):
     back_state = "TRANSLATION_MENU"
     title = "TRANSLATE MAPS"
 
-    # A "new_game" button is 50 tall, so anything under that overlaps the row
-    # below it -- which 44 did, by six pixels, all the way down the list.
     ROW_HEIGHT = 60
-    ROW_TOP = 160
+    DIRECTION_TOP = 90
     LIST_WIDTH = 460
+    LIST_MARGIN = 15
+    LIST_PADDING = 10
+    LIST_BOTTOM_MARGIN = 60
+    SCROLLBAR_WIDTH = 15
 
     # Where translated maps are written and where .odmap files are looked for.
     # One folder both ways: a map that goes out lands next to the ones coming
@@ -57,7 +60,11 @@ class Translate(Screen):
         # it. See translate() for why it is not run on the spot.
         self.pending = None
         self.pending_drawn = False
-        self.refresh_ui()
+        self._map_items = []
+        self._refresh_maps()
+
+    def on_enter(self, app, previous):
+        self._refresh_maps()
 
     # ------------------------------------------------------------------ data
 
@@ -103,6 +110,14 @@ class Translate(Screen):
         if self.direction == "FROM_ODMAP":
             return self._odmaps()
         return self._unciv_maps()         # FROM_UNCIV
+
+    def _refresh_maps(self):
+        items = self._items()
+        if len(items) < len(self._map_items):
+            self.scroll.cancel()
+            self.scroll.value = 0
+        self._map_items = items
+        self.refresh_ui()
 
     # ----------------------------------------------------------------- doing
 
@@ -254,11 +269,14 @@ class Translate(Screen):
         landed = odtl.take_upload(self._translated_dir())
         if not landed:
             return
+        if self.direction != "FROM_ODMAP":
+            self.scroll.cancel()
+            self.scroll.value = 0
         self.direction = "FROM_ODMAP"
         self.status = "Added " + os.path.basename(landed) + " -- pick it below to convert it."
         self.status_ok = True
         self.notes = []
-        self.refresh_ui()
+        self._refresh_maps()
 
     def update(self):
         if odtl.IS_WEB:
@@ -279,8 +297,9 @@ class Translate(Screen):
         self.direction = direction
         self.notes = []
         self.status = ""
+        self.scroll.cancel()
         self.scroll.value = 0
-        self.refresh_ui()
+        self._refresh_maps()
 
     # -------------------------------------------------------------------- ui
 
@@ -305,21 +324,23 @@ class Translate(Screen):
 
     def refresh_ui(self):
         self._verify_od()
+        direction_height = c.SIZES["medium"][1]
+        second_row_top = self.DIRECTION_TOP + direction_height
         self.elements = [
             make_back_button(self.exit_screen),
             # Below the title, not beside it: at "medium" these two are wide
             # enough that the second one runs through the centred heading.
             # "medium" is 200 wide, so 25 and 255 leaves 30 between them.
-            make_choice_button(25, 90, "medium", "GD5 to .odmap", self.direction == "TO_ODMAP",
+            make_choice_button(25, self.DIRECTION_TOP, "medium", "GD5 to .odmap", self.direction == "TO_ODMAP",
                                lambda: self.set_direction("TO_ODMAP"), idle_color="grey"),
-            make_choice_button(255, 90, "medium", ".odmap to GD5", self.direction == "FROM_ODMAP",
+            make_choice_button(255, self.DIRECTION_TOP, "medium", ".odmap to GD5", self.direction == "FROM_ODMAP",
                                lambda: self.set_direction("FROM_ODMAP"), idle_color="grey"),
             # A second row for Unciv. Below rather than beside: four "medium"
             # buttons do not fit across the screen, and the first row is where
             # a player looking for Open Doctrines expects to find it.
-            make_choice_button(25, 140, "medium", "GD5 to Unciv", self.direction == "TO_UNCIV",
+            make_choice_button(25, second_row_top, "medium", "GD5 to Unciv", self.direction == "TO_UNCIV",
                                lambda: self.set_direction("TO_UNCIV"), idle_color="grey"),
-            make_choice_button(255, 140, "medium", "Unciv to GD5", self.direction == "FROM_UNCIV",
+            make_choice_button(255, second_row_top, "medium", "Unciv to GD5", self.direction == "FROM_UNCIV",
                                lambda: self.set_direction("FROM_UNCIV"), idle_color="grey"),
         ]
 
@@ -359,28 +380,43 @@ class Translate(Screen):
                     Button(c.SCREEN_WIDTH - 450, 25, "medium", "grey",
                            "Choose Folder...", self.choose_od_folder, font_preset="small"))
 
-        items = self._items()
-        self.scroll.content_rect = pygame.Rect(0, 110, self.LIST_WIDTH,
-                                               (c.SCREEN_HEIGHT - 60) - 110)
-        for i, row_y in self.layout_list_rows(len(items), self.ROW_HEIGHT, self.ROW_TOP,
-                                              cull_bottom=c.SCREEN_HEIGHT - 60):
-            name, path = items[i]
-            self.elements.append(
-                Button(25, row_y, "new_game", "light_blue", name,
+        panel_top = second_row_top + direction_height + self.LIST_MARGIN
+        panel_bottom = c.SCREEN_HEIGHT - self.LIST_BOTTOM_MARGIN
+        self._list_panel = pygame.Rect(self.LIST_MARGIN, panel_top, self.LIST_WIDTH - self.LIST_MARGIN,
+                                       panel_bottom - panel_top)
+        rows = self._list_panel.inflate(-2 * self.LIST_PADDING, -2 * self.LIST_PADDING)
+        rows.width -= self.SCROLLBAR_WIDTH + self.LIST_PADDING
+        self.scroll.content_rect = rows
+
+        for i, row_y in self.layout_list_rows(len(self._map_items), self.ROW_HEIGHT, rows.top,
+                                              cull_top=rows.top, cull_bottom=rows.bottom):
+            name, path = self._map_items[i]
+            self.add_list_row(
+                Button(rows.left, row_y, "new_game", "light_blue", name,
                        lambda n=name, p=path: self.translate(n, p),
                        font_preset="small"))
 
+    def draw_scroll_backdrop(self, surface):
+        if self._map_items:
+            return
+        if self.direction in ("TO_ODMAP", "TO_UNCIV"):
+            empty = "No maps found."
+        elif self.direction == "FROM_ODMAP":
+            empty = f"Put .odmap files in {self.TRANSLATED_DIR}/ and they appear here."
+        else:
+            empty = f"Put Unciv .json maps in {self.TRANSLATED_DIR}/ and they appear here."
+        rows = self.scroll.content_rect
+        font = fonts.get("normal")
+        y = rows.top
+        for line in wrap_text(empty, font, rows.width):
+            fonts.draw_text_with_shadow(surface, line, rows.left, y, "normal", (180, 180, 180))
+            y += font.get_linesize()
+
     def additional_draw(self, surface):
-        items = self._items()
-        if not items:
-            if self.direction in ("TO_ODMAP", "TO_UNCIV"):
-                empty = "No maps found."
-            elif self.direction == "FROM_ODMAP":
-                empty = f"Put .odmap files in {self.TRANSLATED_DIR}/ and they appear here."
-            else:
-                empty = f"Put Unciv .json maps in {self.TRANSLATED_DIR}/ and they appear here."
-            fonts.draw_text_with_shadow(surface, empty, 25, self.ROW_TOP,
-                                        "normal", (180, 180, 180))
+        rows = self.scroll.content_rect
+        draw_pixel_panel(surface, self._list_panel, (27, 42, 52), recessed=True, gradient_strength=0.25)
+        self.draw_list_scrollbar(surface, rows.right + self.LIST_PADDING, rows.top, rows.height,
+                                 width=self.SCROLLBAR_WIDTH)
 
         below = self._draw_warning(surface)
         self._draw_result(surface, below + 18)
@@ -458,4 +494,11 @@ class Translate(Screen):
                                     c.SCREEN_HEIGHT - 22, "tiny", (110, 115, 130))
 
     def additional_events(self, event):
-        self.handle_list_scroll(event)
+        if event.type == pygame.WINDOWFOCUSGAINED:
+            self._refresh_maps()
+            return
+        if not self.scroll.limit:
+            return
+        if event.type == pygame.MOUSEWHEEL and not self._list_panel.collidepoint(pygame.mouse.get_pos()):
+            return
+        self.handle_list_scroll(event, content=True)
