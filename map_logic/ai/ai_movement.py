@@ -1070,6 +1070,18 @@ def _compute_unsafe_waters(context, ai_name):
                         and queries.is_naval_unit(u.get("type", ""), context=context))
         if enemy_str > 0:
             unsafe_waters[p["id"]] = enemy_str
+    # Predictive AI: a fleet whose order is known also patrols every water
+    # tile its route enters this turn.
+    for forecast in _known_orders(context, ai_name).values():
+        ship = forecast.fighting_unit
+        if (forecast.removed or not queries.are_at_war(ai_name, ship.get("owner"), world_state.nation_data)
+                or not queries.is_naval_unit(ship.get("type", ""), context=context)):
+            continue
+        for tile in forecast.steps:
+            prov = world_state.id_to_province.get(tile)
+            if prov is not None and queries.is_water_province(prov):
+                unsafe_waters[tile] = (unsafe_waters.get(tile, 0)
+                                       + ship.get("attack", c.DEFAULT_UNIT_ATK) + ship.get("defense", 0))
     return unsafe_waters
 
 

@@ -8,6 +8,7 @@ unit tuning.
 import unittest
 from unittest import mock
 
+import data.constants as c
 from data import queries
 # The movement processor first: importing ai_world on its own starts an existing import cycle.
 from map_logic.system32 import movement_processor
@@ -393,6 +394,29 @@ class AirThreatTests(unittest.TestCase):
         self.assertNotIn(self.base["id"], ai_movement._air_base_threats(self.game, "A", None))
         infantry["order"]["path"] = [self.base["id"]]
         self.assertIn(self.base["id"], ai_movement._air_base_threats(self.game, "A", None))
+
+
+class FleetRouteTests(PredictiveFixture):
+    """P's warship sails from one sea tile into the next."""
+
+    def setUp(self):
+        super().setUp()
+        water = c.WATER_TERRAINS[0]
+        self.harbor = self.game.add_province("Ocean", terrain=water)["id"]
+        self.lane = self.game.add_province("Ocean", terrain=water)["id"]
+        self.game.border(self.harbor, self.lane)
+        self.ship = self.place(self.harbor, fighter("P", "warship", [self.lane], attack=50, health=100))
+        self.ship["type"] = "Convoy (Fixture)"  # any naval type; a convoy is naval by name
+
+    def unsafe(self):
+        return ai_movement._compute_unsafe_waters(self.game, "A")
+
+    def test_the_water_a_known_fleet_enters_is_unsafe(self):
+        self.assertEqual(self.unsafe(), {self.harbor: 50, self.lane: 50})
+
+    def test_without_the_rule_only_where_it_stands_is_unsafe(self):
+        self.game.world.scenario_settings["predictive_ai"] = False
+        self.assertEqual(self.unsafe(), {self.harbor: 50})
 
 
 class EncirclementTests(SupplyFixture):
