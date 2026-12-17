@@ -360,7 +360,7 @@ class MovementCounterTests(unittest.TestCase):
             patches.enter_context(mock.patch.object(ai_movement.queries, "is_air_transport", return_value=False))
             patches.enter_context(mock.patch.object(ai_movement.ai_world, "for_screen",
                 return_value=SimpleNamespace(land_entry_ids=lambda country: set(), visible_provinces=lambda country: None,
-                                             provs_by_owner={})))
+                                             predicted_orders=lambda country: (), provs_by_owner={})))
             if fail:
                 with self.assertRaises(ValueError):
                     ai_movement._generate_unit_orders(context)
