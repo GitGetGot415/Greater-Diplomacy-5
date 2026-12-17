@@ -158,6 +158,7 @@ class Messages_Screen(Screen):
         self.bg_color = MSG_BG_DARK
         self.map_screen = None
         self.selected_recipient = None
+        self._active_contacts = set()
         self.compose_text = ""
         self.drafts = [] 
         self.draft_edit_rects = []
@@ -230,12 +231,15 @@ class Messages_Screen(Screen):
     @property
     def text_input_active(self):
         """The compose bar accepts keystrokes while a conversation is open and the bar has focus."""
-        return (self.selected_recipient is not None and not self.viewing_game_notices
-                and self._compose_has_focus()) or super().text_input_active
+        return (self.has_active_recipient and self._compose_has_focus()) or super().text_input_active
 
     @property
     def viewing_game_notices(self):
         return self.selected_recipient == diplomacy_messages.GAME_NOTICE_CONTACT
+
+    @property
+    def has_active_recipient(self):
+        return self.selected_recipient in self._active_contacts
 
     @staticmethod
     def _contact_name(country, nation_data):
@@ -282,7 +286,7 @@ class Messages_Screen(Screen):
 
     def save_current_draft(self):
         """Save typed and queued text before switching menus or contacts."""
-        if self.selected_recipient and self.map_screen and not self.viewing_game_notices:
+        if self.map_screen and self.has_active_recipient:
             if self.compose_text.strip():
                 self.drafts.append(self.compose_text.strip())
                 self.compose_text = ""
@@ -309,14 +313,12 @@ class Messages_Screen(Screen):
         self.thread_scroll.content_drag = None
         self.thread_scroll.value = 0
         
-        p_data = self.map_screen.world.nation_data.get(self.map_screen.session.player_country, {})
-        for msg in p_data.get("inbox", []):
-            if msg.get("sender") == target:
-                msg["read"] = True
-                
+        self._set_inbox_read(True, sender=target)
+
         # Load drafts and sync with the map screen
         self.drafts = []
-        if not self.viewing_game_notices:
+        if self.has_active_recipient:
+            p_data = self.map_screen.world.nation_data.get(self.map_screen.session.player_country, {})
             saved_list = p_data.get("draft_lists", {}).get(target, [])
             if saved_list:
                 self.drafts = saved_list.copy()
@@ -365,19 +367,18 @@ class Messages_Screen(Screen):
         self.select_recipient(target)
 
     def send_message(self):
-        if self.map_screen.session.tactical_mode or self.viewing_game_notices:
+        if self.map_screen.session.tactical_mode or not self.has_active_recipient:
             return
-        if self.selected_recipient:
-            message = self.compose_text.strip()
-            if message:
-                self.drafts.append(message)
-                self.compose_text = ""
-                self.map_screen.show_feedback("Message queued.")
-            
-            self.save_current_draft()
-            if message:
-                sound_effects.play_ui_sound("send_message")
-            self.refresh_ui()
+        message = self.compose_text.strip()
+        if message:
+            self.drafts.append(message)
+            self.compose_text = ""
+            self.map_screen.show_feedback("Message queued.")
+
+        self.save_current_draft()
+        if message:
+            sound_effects.play_ui_sound("send_message")
+        self.refresh_ui()
 
     def _forward_targets(self, message):
         """Returns living countries this player can send the message to."""
@@ -446,11 +447,8 @@ class Messages_Screen(Screen):
     def mark_thread_unread(self):
         """Marks all messages from the selected contact as unread and returns to contact list."""
         if not self.selected_recipient or not self.map_screen: return
-        p_data = self.map_screen.world.nation_data.get(self.map_screen.session.player_country, {})
-        for msg in p_data.get("inbox", []):
-            if msg.get("sender") == self.selected_recipient:
-                msg["read"] = False
-                
+        self._set_inbox_read(False, sender=self.selected_recipient)
+
         # Deselect recipient to return to contact list
         self.save_current_draft()
         self._start_thread_exit()
@@ -467,10 +465,15 @@ class Messages_Screen(Screen):
         flag), so they only clear once the player actually responds.
         """
         if not self.map_screen: return
+        self._set_inbox_read(True)
+        self.refresh_ui()
+
+    def _set_inbox_read(self, read, *, sender=None):
         p_data = self.map_screen.world.nation_data.get(self.map_screen.session.player_country, {})
         for msg in p_data.get("inbox", []):
-            msg["read"] = True
-        self.refresh_ui()
+            if sender is None or msg.get("sender") == sender:
+                msg["read"] = read
+        self.map_screen._badge_state_cache = None
 
     def additional_events(self, event):
         if event.type == mobile_keyboard.KEYBOARD_DISMISSED:
@@ -578,7 +581,7 @@ class Messages_Screen(Screen):
             self.offer_button_rects = []
 
         # --- Text Input Logic ---
-        if self.selected_recipient and not self.viewing_game_notices:
+        if self.has_active_recipient:
             locked = queries.is_diplomat_busy(self.map_screen.session.player_country, self.selected_recipient, self.map_screen.world.nation_data)
             if not locked and not is_tactical and self._compose_has_focus():
                 previous_text = self.compose_text
@@ -702,6 +705,7 @@ class Messages_Screen(Screen):
         active_nations = queries.get_living_nations(self.map_screen.world.map_data)
         playable = {country for country in active_nations
                     if country != player and nation_data.get(country, {}).get("is_playable")}
+        self._active_contacts = playable
         inbox = nation_data.get(player, {}).get("inbox", [])
         self.thread_rect = pygame.Rect(MSG_LEFT_PANE_W, MSG_HEADER_H,
                                        c.SCREEN_WIDTH - MSG_LEFT_PANE_W,
@@ -764,9 +768,7 @@ class Messages_Screen(Screen):
                                         self.contact_sort, self.cycle_contact_sort, font_preset="button_small"))
             self.elements.append(Button(MSG_ADD_BUTTON_X, MSG_CONTACT_TOOLBAR_Y, (MSG_ADD_BUTTON_W, MSG_HEADER_BUTTON_H), "green", "+",
                                         self.toggle_add_contact, font_preset="button_small", sound_kind="new_contact"))
-            contacts = playable & history_contacts
-            if diplomacy_messages.GAME_NOTICE_CONTACT in history_contacts:
-                contacts.add(diplomacy_messages.GAME_NOTICE_CONTACT)
+            contacts = history_contacts - {"", player}
         contact_names = {country: self._contact_name(country, nation_data) for country in contacts}
         display_list = sorted(contacts, key=lambda country: (contact_names[country], country))
         previews = {}
@@ -826,7 +828,7 @@ class Messages_Screen(Screen):
                               (MSG_QUEUE_W, MSG_INPUT_H - 2 * MSG_MARGIN), "blue", "Queue",
                               self.send_message, font_preset="button_small", sound_kind=None)
         queue_button.visible = not self.viewing_game_notices
-        queue_button.apply_state(enabled=queue_button.visible and bool(self.selected_recipient) and not is_tactical, color="blue")
+        queue_button.apply_state(enabled=self.has_active_recipient and not is_tactical, color="blue")
         self.elements.append(queue_button)
         unread_button = Button(unread_x, MSG_HEADER_BUTTON_Y, (MSG_HEADER_UNREAD_W, MSG_HEADER_BUTTON_H), "orange",
                                "Mark Unread", self.mark_thread_unread, font_preset="button_small")
@@ -837,7 +839,7 @@ class Messages_Screen(Screen):
         trade_button = Button(trade_x, MSG_HEADER_BUTTON_Y, (MSG_HEADER_TRADE_W, MSG_HEADER_BUTTON_H), "orange", "Trade", self.open_trade,
                               font_preset="button_small")
         trade_button.visible = not self.viewing_game_notices
-        trade_button.disabled = (not trade_button.visible or not self.selected_recipient or is_tactical
+        trade_button.disabled = (not self.has_active_recipient or is_tactical
                                  or not availability(self.map_screen, self.map_screen.session.player_country,
                                                      self.selected_recipient, "TRADE").allowed)
         self.elements.append(trade_button)
@@ -988,7 +990,7 @@ class Messages_Screen(Screen):
         self.refresh_ui()
 
     def open_trade(self):
-        if not self.selected_recipient or self.viewing_game_notices or self.map_screen.session.tactical_mode:
+        if not self.has_active_recipient or self.map_screen.session.tactical_mode:
             return
         self.save_current_draft()
         open_trade_menu(self.map_screen, self.selected_recipient)
@@ -1014,7 +1016,7 @@ class Messages_Screen(Screen):
         display_thread = []
         archived_terms = False
         # Each open offer's reply buttons go under the newest message that made it.
-        offers = [] if self.viewing_game_notices else self._open_offers()
+        offers = self._open_offers() if self.has_active_recipient else []
         for offer in offers:
             offer["at"], offer["rank"] = None, 0
 
@@ -1139,7 +1141,7 @@ class Messages_Screen(Screen):
         forward_queued = diplomacy_messages.has_queued_forward(pending)
 
         # --- INJECT PENDING FORMAL ACTIONS AS VISUAL DRAFTS SO THEY CAN BE CANCELED ---
-        if forward_queued or (is_diplo_action and pending.get("turns", 0) == 0):
+        if self.has_active_recipient and (forward_queued or (is_diplo_action and pending.get("turns", 0) == 0)):
             if forward_queued:
                 content_str = f"Pending Forward Message: {pending['forwarded_message']['content']}"
                 d_idx = f"FORMAL_{diplomacy_messages.FORWARD_ACTION}"
@@ -1167,7 +1169,7 @@ class Messages_Screen(Screen):
             })
 
         # --- INJECT TEXT DRAFTS AS VISUAL DRAFTS SO THEY CAN BE CANCELED ---
-        for idx, draft_text in enumerate(self.drafts):
+        for idx, draft_text in enumerate(self.drafts if self.has_active_recipient else ()):
             display_thread.append({
                 "content": draft_text,
                 "is_player": True,
@@ -1261,7 +1263,7 @@ class Messages_Screen(Screen):
                                       c.SCREEN_HEIGHT - MSG_INPUT_H + MSG_MARGIN,
                                       c.SCREEN_WIDTH - MSG_LEFT_PANE_W - 2 * MSG_MARGIN - MSG_QUEUE_W - MSG_CONTROL_GAP,
                                       MSG_INPUT_H - 2 * MSG_MARGIN)
-        self.compose_enabled = bool(self.selected_recipient) and not self.viewing_game_notices and not self.map_screen.session.tactical_mode
+        self.compose_enabled = self.has_active_recipient and not self.map_screen.session.tactical_mode
         if self.compose_enabled:
             self.compose_enabled = not queries.is_diplomat_busy(
                 self.map_screen.session.player_country, self.selected_recipient, self.map_screen.world.nation_data)

@@ -799,7 +799,7 @@ class OneSoundPerClickTests(SharedUiTestCase):
         screen.map_screen = map_double(
             player_country="A", tactical_mode=False, show_feedback=mock.Mock(),
             map_data={(0, 0, 0): {"id": 1, "owner": "A"}, (1, 0, 0): {"id": 2, "owner": "B"}},
-            nation_data={"A": {"name": "A", "inbox": []}, "B": {"name": "B"}})
+            nation_data={"A": {"name": "A", "inbox": []}, "B": {"name": "B", "is_playable": True}})
         screen.selected_recipient = "B"
         screen.compose_text = text
         screen.refresh_ui()

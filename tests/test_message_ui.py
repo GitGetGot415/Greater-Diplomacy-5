@@ -372,6 +372,47 @@ class ConversationInteractionTests(unittest.TestCase):
         self.assertFalse(messages[0]["read"])
         self.assertTrue(messages[1]["read"])
 
+    def test_a_country_without_provinces_keeps_a_read_only_thread_and_clears_its_badge(self):
+        from screens.game.messages import ConversationRow
+        from ui.rendering import map_renderer
+
+        screen = self.make_screen()
+        game = screen.map_screen
+        game.world.map_data[3]["owner"] = "A"
+        game.btn_gp_msgs = mock.Mock(visible=True)
+        game.btn_gp_rd = mock.Mock(visible=False)
+        screen.refresh_ui()
+
+        def open_conversation(name):
+            row = next(element for element in screen.elements
+                       if isinstance(element, ConversationRow) and element.text == name)
+            row.callback()
+
+        def draw_mail_badge():
+            with mock.patch.object(map_renderer.ui_elements, "draw_notification_badge") as draw:
+                map_renderer.draw_badges(game, None)
+            return [call.args[2] for call in draw.call_args_list if call.args[1] is game.btn_gp_msgs.rect]
+
+        self.assertEqual(draw_mail_badge(), ["2"])
+        open_conversation("First country")
+        self.assertTrue(screen.compose_enabled)
+        self.assertEqual(draw_mail_badge(), ["1"])
+
+        open_conversation("Second country")
+        self.assertEqual(screen.selected_recipient, "B")
+        self.assertEqual([row["msg_data"]["content"] for row in screen.processed_messages], ["Other conversation"])
+        self.assertFalse(screen.compose_enabled)
+        self.assertFalse(screen.text_input_active)
+        for action in (screen.send_message, screen.open_trade):
+            button = next(element for element in screen.elements if element.callback == action)
+            self.assertTrue(button.disabled)
+        self.assertEqual(draw_mail_badge(), [])
+
+        screen.mark_thread_unread()
+        self.assertEqual(draw_mail_badge(), ["1"])
+        screen.mark_all_read()
+        self.assertEqual(draw_mail_badge(), [])
+
     def test_fallback_reason_is_shown_with_its_own_reply(self):
         screen = self.make_screen()
         game = screen.map_screen
