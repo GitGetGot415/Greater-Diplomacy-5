@@ -429,7 +429,31 @@
       "adjective": "American",
       "diplo_responses": {},
       "military_attaches": [],
-      "scripted_events": [],
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Is At War",
+              "variable": "",
+              "operator": "==",
+              "value": "United Kingdom"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Join Faction",
+              "target": "United Kingdom",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "arsenal of democracy incoming",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ],
       "armies": []
     },
     "German Reich": {
@@ -528,7 +552,31 @@
       "adjective": "German",
       "diplo_responses": {},
       "military_attaches": [],
-      "scripted_events": [],
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Turn Number",
+              "variable": "",
+              "operator": "==",
+              "value": "11"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Poland",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "guten tag polen",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ],
       "puppets": ["Slovakia"],
       "armies": [],
       "faction": "Axis",
@@ -901,7 +949,39 @@
       "adjective": "Soviet",
       "diplo_responses": {},
       "military_attaches": [],
-      "scripted_events": [],
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Turn Number",
+              "variable": "",
+              "operator": "==",
+              "value": "11"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Poland",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "Let this happen. Please.",
+              "ai_generate": false,
+              "send_up_to": false
+            },
+            {
+              "type": "Declare War",
+              "target": "Lithuania",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "Let this happen. Please.",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ],
       "armies": [],
       "faction": "Comintern",
       "is_faction_leader": true
@@ -1101,7 +1181,31 @@
       "adjective": "Italian",
       "diplo_responses": {},
       "military_attaches": [],
-      "scripted_events": [],
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Turn Number",
+              "variable": "",
+              "operator": "==",
+              "value": "1"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Albania",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "not much you can really do about this, might as well accept it",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ],
       "armies": [],
       "faction": "Axis",
       "is_faction_leader": false
@@ -2607,7 +2711,31 @@
       "diplo_responses": {},
       "puppets": ["Egypt"],
       "military_attaches": [],
-      "scripted_events": [],
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Received Action",
+              "variable": "",
+              "operator": "JOIN_FACTION_REQ",
+              "value": "Poland"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Reject Proposal",
+              "target": "Poland",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "ok look i know historically we would accept however if we did that then we would get into a war with the soviet union and we both know that's not historical, honestly france and i not helping you out at all is more historically accurate if you think about it",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ],
       "armies": [],
       "faction": "Allies",
       "is_faction_leader": true
@@ -4529,7 +4657,31 @@
       "adjective": "Polish",
       "diplo_responses": {},
       "military_attaches": [],
-      "scripted_events": [],
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Is At War",
+              "variable": "",
+              "operator": "==",
+              "value": ""
+            }
+          ],
+          "actions": [
+            {
+              "type": "Join Faction",
+              "target": "United Kingdom",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "help!!!",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ],
       "armies": []
     },
     "Belarus": {
@@ -8471,7 +8623,7 @@
   "script_variables": [],
   "tactical_player_unit_id": null,
   "version": "v55",
-  "generated_at": "2026-12-17T13:18:21.403194",
+  "generated_at": "2026-12-17T15:39:31.314096",
   "date": {
     "day": 15,
     "month": 2,
