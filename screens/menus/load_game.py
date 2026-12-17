@@ -5,6 +5,7 @@ from ui.dialogs import file_exchange
 from data.map import history_io, load_map
 from ui.widgets.content_browser import ContentBrowserScreen
 from screens.game import map_launch
+from screens.setup.scenario_settings import saved_scenario_settings_text
 from ui.widgets.ui_elements import Button, make_back_button
 from ui.sound_effects import play_ui_sound
 from ui.navigation import screen_runner
@@ -20,6 +21,7 @@ class Load_Game(ContentBrowserScreen):
     back_state = "MENU"
     title = "LOAD GAME"
     content_label = "saves"
+    ACTION_COUNT = 5
 
     def __init__(self, *, standalone=None, preview=False, standalone_settings=None):
         super().__init__()
@@ -74,10 +76,17 @@ class Load_Game(ContentBrowserScreen):
             ironman_mode = self.summary_for(self.selected_entry)["ironman_mode"]
             self.add_browser_action("History", lambda: self.call_selected(self.open_history_menu), 0, "purple",
                                     enabled=self.selection_can_open and not ironman_mode, sound_kind=None)
-            self.add_browser_action("Rename", lambda: self.call_selected(self.start_rename), 1, "blue")
-            self.add_browser_action("Export", lambda: self.call_selected(self.export_save_zip), 2, "green")
-            self.add_browser_action("Delete…", lambda: self.call_selected(self.start_delete), 3, "red")
+            self.add_browser_action("Scenario Settings", self.show_scenario_settings, 1, "pink",
+                                    enabled=self.selection_can_open and not self.preview, sound_kind=None)
+            self.add_browser_action("Rename", lambda: self.call_selected(self.start_rename), 2, "blue")
+            self.add_browser_action("Export", lambda: self.call_selected(self.export_save_zip), 3, "green")
+            self.add_browser_action("Delete…", lambda: self.call_selected(self.start_delete), 4, "red")
         self.open_button = self.add_primary_action("Load Game") if self.selection_can_open else None
+
+    def show_scenario_settings(self):
+        if not self.preview and self.selection_can_open:
+            settings = self.summary_for(self.selected_entry)["scenario_settings"]
+            dialogs.show_info("Scenario Settings", saved_scenario_settings_text(settings), align="left")
 
     def activate_selected(self):
         if self.preview:

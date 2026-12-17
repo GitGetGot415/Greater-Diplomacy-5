@@ -89,8 +89,10 @@ TOGGLE_ROWS = [
      "for things like releasing puppets."),
 ]
 
+DAYS_PER_TURN_LABEL = "Days Per Turn"
 DAYS_PER_TURN_TOOLTIP = "Sets how many in-game days pass with each turn you take."
 
+TRUCE_LABEL = "Truce After Peace"
 TRUCE_TOOLTIP = (
     "Sets how many turns a non-aggression truce lasts after a peace deal is "
     "signed. Set it to 0 to allow war declarations immediately.")
@@ -129,6 +131,73 @@ AI_PREDICTIVE_TOOLTIP = ("AI-controlled countries see the unit orders players ga
 AI_TURNS_TOOLTIP = ("Minimum number of turns from the start of the game the AI "
                     "will wait before it's allowed to declare war.")
 AI_CHANCE_TOOLTIP = "Chance each turn that an AI meeting the conditions for war actually declares it."
+
+AI_TOGGLE_ROWS = (
+    ("comically_naive_ai", c.DEFAULT_COMICALLY_NAIVE_AI, "Comically Naive AI", AI_NAIVE_TOOLTIP),
+    ("predictive_ai", c.DEFAULT_PREDICTIVE_AI, "Predictive AI", AI_PREDICTIVE_TOOLTIP),
+)
+
+SLIDER_SETTINGS = {
+    "damage_at_zero_health": (c.DAMAGE_AT_ZERO_HEALTH, lambda v: f"Damage at 0% HP: {v * 100:.0f}%"),
+    "defense_at_zero_health": (c.DEFENSE_AT_ZERO_HEALTH, lambda v: f"Defense at 0% HP: {v * 100:.0f}%"),
+    "turns_to_wait_before_war": (c.TURNS_TO_WAIT_BEFORE_WAR, lambda v: f"Turns Before War: {int(v)}"),
+    "ai_war_declaration_chance": (c.AI_WAR_DECLARATION_CHANCE, lambda v: f"War Chance: {v:.2f}"),
+}
+
+
+def _fog_mode(settings):
+    if not queries.get_scenario_flag("fog_of_war", c.DEFAULT_FOG_OF_WAR, settings):
+        return FOG_OFF
+    name = settings.get("fog_of_war_strength", c.DEFAULT_FOG_OF_WAR_STRENGTH)
+    if isinstance(name, str) and name != FOG_OFF and name in dict(FOG_STEPS):
+        return name
+    return c.DEFAULT_FOG_OF_WAR_STRENGTH
+
+
+def saved_scenario_settings_text(settings):
+    """Format a save's rules for the read-only Load Game dialog."""
+    if settings is None:
+        return "Scenario settings are unavailable for this save."
+
+    def toggle_text(label, enabled):
+        return f"{label}: {'ON' if enabled else 'OFF'}"
+
+    def slider_text(key):
+        default, label_for = SLIDER_SETTINGS[key]
+        try:
+            return label_for(float(settings.get(key, default)))
+        except (TypeError, ValueError, OverflowError):
+            return label_for(float(default))
+
+    try:
+        days = queries.get_days_per_turn(settings)
+    except (TypeError, ValueError, OverflowError):
+        days = c.DEFAULT_DAYS_PER_TURN
+    lines = ["Scenario Rules", f"Fog of War: {_fog_mode(settings).title()}"]
+    lines.extend(toggle_text(label, queries.get_scenario_flag(key, default, settings))
+                 for key, default, label, _tooltip in TOGGLE_ROWS)
+    lines.extend([
+        f"{DAYS_PER_TURN_LABEL}: {days}",
+        f"{TRUCE_LABEL}: {queries.get_truce_turns(settings)} turns",
+        slider_text("damage_at_zero_health"),
+        slider_text("defense_at_zero_health"),
+        toggle_text("Force Time-Appropriate Research", queries.get_scenario_flag(
+            "force_time_appropriate_research", c.DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH, settings)),
+        "", "AI Settings", toggle_text("AI", not queries.get_scenario_flag("ai_disabled", c.DEFAULT_AI_DISABLED, settings)),
+    ])
+    lines.extend(toggle_text(label, queries.get_scenario_flag(key, default, settings))
+                 for key, default, label, _tooltip in AI_TOGGLE_ROWS)
+    lines.extend([slider_text("turns_to_wait_before_war"), slider_text("ai_war_declaration_chance"), "", "Unit / Building Stats"])
+    effective = queries.effective_scenario_settings(settings)
+    for category, label in unit_stats_editor.UnitStatsEditorScreen.CATEGORIES:
+        if queries.uses_map_defaults(settings, category):
+            source = "Map defaults"
+        elif any(effective.get(key) for key in queries.EDITOR_CATEGORY_SETTINGS[category]):
+            source = "Custom overrides"
+        else:
+            source = "Library defaults"
+        lines.append(f"{label}: {source}")
+    return "\n".join(lines)
 
 
 class Scenario_Settings(Screen):
@@ -229,26 +298,21 @@ class Scenario_Settings(Screen):
                 x, y, "scenario_setting_button", text, queries.get_scenario_flag(k, d, self.settings),
                 lambda: self.toggle(k, d), font_preset="button_small")))
         return rows + [
-            ("Days Per Turn", DAYS_PER_TURN_TOOLTIP, self.build_days_per_turn_button),
-            ("Truce After Peace", TRUCE_TOOLTIP, self.build_truce_slider),
+            (DAYS_PER_TURN_LABEL, DAYS_PER_TURN_TOOLTIP, self.build_days_per_turn_button),
+            (TRUCE_LABEL, TRUCE_TOOLTIP, self.build_truce_slider),
             ("Wounded Damage Floor", DAMAGE_FLOOR_TOOLTIP, self.build_damage_floor_slider),
             ("Wounded Defense Floor", DEFENSE_FLOOR_TOOLTIP, self.build_defense_floor_slider),
         ]
 
     def build_days_per_turn_button(self, x, y):
         value = self.settings.get("days_per_turn", starting_defaults.get_starting_value("scenario_settings.json", "days_per_turn"))
-        return Button(x, y, "scenario_setting_button", "blue", f"Days Per Turn: {value}",
+        return Button(x, y, "scenario_setting_button", "blue", f"{DAYS_PER_TURN_LABEL}: {value}",
                       self.cycle_days_per_turn, font_preset="button_small")
 
     def build_fog_slider(self, x, y):
         """The Off/Lite/Normal/Extreme slider that sets fog_of_war and its strength."""
         steps = dict(FOG_STEPS)
-        if queries.get_scenario_flag("fog_of_war", c.DEFAULT_FOG_OF_WAR, self.settings):
-            name = self.settings.get("fog_of_war_strength", c.DEFAULT_FOG_OF_WAR_STRENGTH)
-            if name not in steps or name == FOG_OFF:
-                name = c.DEFAULT_FOG_OF_WAR_STRENGTH
-        else:
-            name = FOG_OFF
+        name = _fog_mode(self.settings)
         max_value = FOG_STEPS[-1][1]
 
         def label_for(step):
@@ -270,50 +334,41 @@ class Scenario_Settings(Screen):
 
     def build_ai_section(self):
         ai_disabled = queries.get_scenario_flag("ai_disabled", c.DEFAULT_AI_DISABLED, self.settings)
-        naive = queries.get_scenario_flag("comically_naive_ai", c.DEFAULT_COMICALLY_NAIVE_AI, self.settings)
+        elements = [
+            self.make_info_button(AI_INFO_X, AI_TOP_Y, "AI", AI_TOGGLE_TOOLTIP),
+            make_toggle_button(AI_BTN_X, AI_TOP_Y, "scenario_setting_button", "AI", not ai_disabled,
+                               self.toggle_ai_disabled, font_preset="button_small"),
+        ]
+        for row, (key, default, label, tooltip) in enumerate(AI_TOGGLE_ROWS, start=1):
+            y = AI_TOP_Y + row * ROW_H
+            button = make_toggle_button(AI_BTN_X, y, "scenario_setting_button", label,
+                                        queries.get_scenario_flag(key, default, self.settings),
+                                        lambda k=key, d=default: self.toggle(k, d), font_preset="button_small")
+            button.apply_state(enabled=not ai_disabled)
+            elements.extend((self.make_info_button(AI_INFO_X, y, label, tooltip), button))
 
-        predictive = queries.get_scenario_flag("predictive_ai", c.DEFAULT_PREDICTIVE_AI, self.settings)
-
-        naive_button = make_toggle_button(AI_BTN_X, AI_TOP_Y + ROW_H, "scenario_setting_button", "Comically Naive AI",
-                                          naive, lambda: self.toggle("comically_naive_ai", c.DEFAULT_COMICALLY_NAIVE_AI),
-                                          font_preset="button_small")
-        predictive_button = make_toggle_button(AI_BTN_X, AI_TOP_Y + 2 * ROW_H, "scenario_setting_button", "Predictive AI",
-                                               predictive, lambda: self.toggle("predictive_ai", c.DEFAULT_PREDICTIVE_AI),
-                                               font_preset="button_small")
-        turns_slider = self.build_ai_slider("turns_slider", AI_TOP_Y + 3 * ROW_H, "turns_to_wait_before_war",
-                                            c.TURNS_TO_WAIT_BEFORE_WAR, MAX_TURNS_BEFORE_WAR,
-                                            lambda v: f"Turns Before War: {int(v)}", int)
-        chance_slider = self.build_ai_slider("chance_slider", AI_TOP_Y + 4 * ROW_H, "ai_war_declaration_chance",
-                                             c.AI_WAR_DECLARATION_CHANCE, 1.0,
-                                             lambda v: f"War Chance: {v:.2f}", float)
+        turns_slider = self.build_ai_slider("turns_slider", AI_TOP_Y + 3 * ROW_H, "turns_to_wait_before_war", MAX_TURNS_BEFORE_WAR, int)
+        chance_slider = self.build_ai_slider("chance_slider", AI_TOP_Y + 4 * ROW_H, "ai_war_declaration_chance", 1.0, float)
         # The other AI rules do nothing while the AI is off; their saved values are kept.
         if ai_disabled:
-            for button in (naive_button, predictive_button):
-                button.apply_state(enabled=False)
             for slider in (turns_slider, chance_slider):
                 slider.disabled = True
                 slider.show_value_when_disabled = True
 
-        return [
-            self.make_info_button(AI_INFO_X, AI_TOP_Y, "AI", AI_TOGGLE_TOOLTIP),
-            make_toggle_button(AI_BTN_X, AI_TOP_Y, "scenario_setting_button", "AI", not ai_disabled,
-                               self.toggle_ai_disabled, font_preset="button_small"),
-            self.make_info_button(AI_INFO_X, AI_TOP_Y + ROW_H, "Comically Naive AI", AI_NAIVE_TOOLTIP),
-            naive_button,
-            self.make_info_button(AI_INFO_X, AI_TOP_Y + 2 * ROW_H, "Predictive AI", AI_PREDICTIVE_TOOLTIP),
-            predictive_button,
+        return elements + [
             self.make_info_button(AI_INFO_X, AI_TOP_Y + 3 * ROW_H, "Turns Before War", AI_TURNS_TOOLTIP),
             turns_slider,
             self.make_info_button(AI_INFO_X, AI_TOP_Y + 4 * ROW_H, "War Chance", AI_CHANCE_TOOLTIP),
             chance_slider,
         ]
 
-    def build_value_slider(self, x, y, attr, key, default, max_value, label_for, cast):
+    def build_value_slider(self, x, y, attr, key, max_value, cast):
         """A slider bound straight to a numeric scenario setting.
 
         Shared by the AI sliders and any other numeric rule (e.g. the wounded
         damage floor) so they save and relabel themselves the same way.
         """
+        default, label_for = SLIDER_SETTINGS[key]
         value = float(self.settings.get(key, default))
 
         def on_slide(val):
@@ -327,20 +382,18 @@ class Scenario_Settings(Screen):
         setattr(self, attr, slider)
         return slider
 
-    def build_ai_slider(self, attr, y, key, default, max_value, label_for, cast):
-        return self.build_value_slider(AI_BTN_X, y, attr, key, default, max_value, label_for, cast)
+    def build_ai_slider(self, attr, y, key, max_value, cast):
+        return self.build_value_slider(AI_BTN_X, y, attr, key, max_value, cast)
 
     def build_damage_floor_slider(self, x, y):
         return self.build_value_slider(
             x, y, "damage_floor_slider", "damage_at_zero_health",
-            c.DAMAGE_AT_ZERO_HEALTH, 1.0,
-            lambda v: f"Damage at 0% HP: {v * 100:.0f}%", float)
+            1.0, float)
 
     def build_defense_floor_slider(self, x, y):
         return self.build_value_slider(
             x, y, "defense_floor_slider", "defense_at_zero_health",
-            c.DEFENSE_AT_ZERO_HEALTH, 1.0,
-            lambda v: f"Defense at 0% HP: {v * 100:.0f}%", float)
+            1.0, float)
 
     def build_truce_slider(self, x, y):
         value = queries.get_truce_turns(self.settings)
@@ -349,12 +402,12 @@ class Scenario_Settings(Screen):
             self.settings["truce_turns"] = max(
                 c.MIN_TRUCE_TURNS,
                 min(c.MAX_TRUCE_TURNS, int(round(val))))
-            self.truce_slider.text = f"Truce After Peace: {self.settings['truce_turns']} turns"
+            self.truce_slider.text = f"{TRUCE_LABEL}: {self.settings['truce_turns']} turns"
             self._save_settings()
 
         self.truce_slider = Slider(
             x, y + SLIDER_Y_OFFSET, SLIDER_WIDTH,
-            f"Truce After Peace: {value} turns", value, on_slide,
+            f"{TRUCE_LABEL}: {value} turns", value, on_slide,
             visual_max=c.MAX_TRUCE_TURNS, allowed_max=c.MAX_TRUCE_TURNS)
         return self.truce_slider
 

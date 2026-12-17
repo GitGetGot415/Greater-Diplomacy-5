@@ -199,6 +199,48 @@ class ContentBrowserTests(unittest.TestCase):
             self.click(screen, button_named(screen, "Load Game"))
         load.assert_called_once_with("Beta")
 
+    def test_scenario_settings_views_the_selected_saves_rules_without_loading_or_writing(self):
+        from data import queries
+        from ui import dialogs
+
+        recorded = {"free_repairs": True, "fog_of_war": True, "fog_of_war_strength": "extreme",
+                    "days_per_turn": "Default", "base_days_per_turn": 13, "unit_disabled": ["Fixture Family"]}
+        self.bundle("Recorded", meta={"scenario_settings": recorded, "ironman_mode": True})
+        self.bundle("Other", meta={"scenario_settings": {"free_repairs": False, "fog_of_war": False}})
+        screen = self.save_screen()
+        with mock.patch.object(dialogs, "show_info") as info, \
+                mock.patch.object(queries, "get_scenario_settings", side_effect=AssertionError("read setup preferences")), \
+                mock.patch.object(queries, "save_scenario_settings") as save, \
+                mock.patch.object(screen, "load_specific_save") as load:
+            self.click(screen, button_named(screen, "Recorded"))
+            self.assertTrue(button_named(screen, "History").disabled)
+            self.click(screen, button_named(screen, "Scenario Settings"))
+            text = info.call_args.args[1]
+            self.assertIn("Free Repairs: ON", text)
+            self.assertIn("Fog of War: Extreme", text)
+            self.assertIn("Days Per Turn: 13", text)
+            self.assertIn("Units: Custom overrides", text)
+
+            self.click(screen, button_named(screen, "Other"))
+            self.click(screen, button_named(screen, "Scenario Settings"))
+            text = info.call_args.args[1]
+            self.assertIn("Free Repairs: OFF", text)
+            self.assertIn("Fog of War: Off", text)
+            self.assertEqual(screen.selected_entry.name, "Other")
+            load.assert_not_called()
+            save.assert_not_called()
+
+    def test_scenario_settings_handles_an_older_save_without_recorded_rules(self):
+        from ui import dialogs
+
+        self.bundle("Older", meta={"date": {"total_turns": 7}})
+        screen = self.save_screen()
+        self.click(screen, button_named(screen, "Older"))
+        with mock.patch.object(dialogs, "show_info") as info:
+            self.click(screen, button_named(screen, "Scenario Settings"))
+        self.assertIn("unavailable", info.call_args.args[1])
+        self.assertTrue(screen.selection_can_open)
+
     def test_search_is_case_insensitive_and_empty_results_cannot_open(self):
         self.bundle("Alpha")
         self.bundle("BETA")
