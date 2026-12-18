@@ -388,6 +388,9 @@ class UnitViewFilterTests(unittest.TestCase):
             self.game.partial_visible_provinces = {self.province["id"]}
             self.assertFalse(any(unit["type"] in line
                                  for unit in self.province["units"] for line in partial_lines))
+        self.game.session.player_country = "Spectator"
+        self.game.world.nation_data["Spectator"] = {}
+        self.assertTrue(any(submarine["type"] in line for line in self.preview_lines()))
 
     def test_selected_province_roster_retains_other_categories(self):
         from ui.panels import sidebar_info

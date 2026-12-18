@@ -60,18 +60,14 @@ def is_submarine_unit(unit_type):
 def is_unit_visible_to(unit, viewer_nation, province, nation_data):
     """Whether `viewer_nation` is allowed to see this unit, on top of ordinary fog of war.
 
-    Submarines stay hidden from everyone outside the owner's imperial family
-    and faction -- unless mutually hostile nations are already trading
-    fire in the province, at which point there is no more hiding among them.
-    Every other unit type is unaffected.
+    Spectator Mode can see submarines. For country views, submarines are
+    visible to the owner and its allies, or during active combat in the province.
     """
     if not is_submarine_unit(unit.get("type", "")):
         return True
     if viewer_nation == c.TOURNAMENT_SPECTATOR:
         return False
-    if viewer_nation not in nation_data:
-        # Spectator/Editor/no-country views ignore fog of war entirely, same as
-        # get_visible_provinces -- there's no nation here to keep a secret from.
+    if viewer_nation == "Spectator" or viewer_nation not in nation_data:
         return True
     owner = unit.get("owner")
     if owner == viewer_nation or owner in queries.get_all_friendly_nations(viewer_nation, nation_data):
