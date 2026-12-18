@@ -463,6 +463,40 @@ class ArmyControlTests(unittest.TestCase):
         portrait = game.army_editor_state["general_portrait"]
         self.assertEqual(portrait.get_at((0, 0)).a, 0)
         self.assertEqual(portrait.get_at((1, 1)), (90, 60, 30, 128))
+        self.assertEqual(game.army_modal.general_name.text, "fixture")
+
+    def test_general_name_follows_the_portrait_until_renamed(self):
+        game = self._name_editor_map()
+        army = game.world.nation_data["A"]["armies"][0]
+        unit = {"unit_id": "member", "owner": "A", "type": "Fixture"}
+        game.world.map_data["home"] = {"id": 1, "owner": "A", "units": [unit]}
+        army["unit_ids"] = [unit["unit_id"]]
+        game.show_feedback = Mock()
+        source = pygame.Surface((2, 2), pygame.SRCALPHA)
+        editor = game.army_modal
+        with (patch.object(c, "PORTRAIT_SIZE", source.get_size()),
+              patch.object(army_panel.pixel_art, "load_canvas_image", return_value=source)):
+            editor._load_portrait("Mira Hale.png")
+            self.assertEqual(editor.general_name.text, "Mira Hale")
+            editor._load_portrait("Ren Ward.png")
+            self.assertEqual(editor.general_name.text, "Ren Ward")
+            editor._undo_portrait()
+            self.assertEqual(editor.general_name.text, "Mira Hale")
+            editor._redo_portrait()
+            self.assertEqual(editor.general_name.text, "Ren Ward")
+            self.assertTrue(army_panel._save_editor(game))
+            saved = game.world.nation_data["A"]["armies"][0]
+            self.assertEqual(saved["general"]["portrait_name"], "Ren Ward")
+
+            self._open_name_editor(game, saved)
+            editor = game.army_modal
+            editor._load_portrait("Alex Gibson.png")
+            self.assertEqual(editor.general_name.text, "Alex Gibson")
+            editor.general_name.set_text("My General")
+            editor._load_portrait("Sam Noble.png")
+            self.assertEqual(editor.general_name.text, "My General")
+            editor._undo_portrait()
+            self.assertEqual(editor.general_name.text, "My General")
 
     def test_canceling_the_general_tab_discards_removal(self):
         game = self._name_editor_map()

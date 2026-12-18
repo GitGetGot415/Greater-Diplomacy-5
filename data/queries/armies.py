@@ -197,6 +197,9 @@ def normalize_army_general(general):
     portrait = general.get("portrait_data")
     if queries.is_sized_png_b64(portrait, c.PORTRAIT_SIZE):
         record["portrait_data"] = portrait
+        portrait_name = general.get("portrait_name")
+        if isinstance(portrait_name, str) and portrait_name.strip() and portrait_name.isprintable():
+            record["portrait_name"] = portrait_name.strip()[:GENERAL_NAME_MAX_LENGTH].rstrip()
     return record
 
 

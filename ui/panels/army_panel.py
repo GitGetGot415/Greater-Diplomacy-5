@@ -1,5 +1,7 @@
 """Top-right persistent army cards for the playable strategic map."""
 
+from pathlib import Path
+
 import pygame
 
 import data.constants as c
@@ -117,6 +119,25 @@ def _editor_state(map_screen):
     return state
 
 
+def _portrait_name(general):
+    if "portrait_name" in general:
+        return general["portrait_name"]
+    portrait_data = general.get("portrait_data")
+    if portrait_data:
+        # Older records can identify a library portrait when both the name and pixels match.
+        name = general["name"]
+        for path in Path(c.PORTRAITS_DIR).rglob("*.png"):
+            if path.stem != name:
+                continue
+            try:
+                image = pixel_art.load_canvas_image(path, c.PORTRAIT_SIZE, keep_alpha=True)
+            except (pygame.error, OSError):
+                continue
+            if queries.encode_surf_to_b64(image) == portrait_data:
+                return name
+    return ""
+
+
 def _open_editor(map_screen, army, on_done=None):
     if army["id"] == c.UNASSIGNED_ARMY_ID:
         return
@@ -127,6 +148,7 @@ def _open_editor(map_screen, army, on_done=None):
         "country_id": map_screen.session.player_country,
         "name": army["name"],
         "general_name": general.get("name", ""),
+        "general_portrait_name": _portrait_name(general),
         "general_portrait": (queries.decode_b64_to_surf(portrait, c.PORTRAIT_SIZE, is_portrait=True).copy()
                              if portrait else None),
         "symbol": army.get("symbol", ""),
@@ -296,6 +318,8 @@ def _save_editor(map_screen):
         general = {"name": general_name}
         if portrait is not None:
             general["portrait_data"] = queries.encode_surf_to_b64(portrait)
+            if state["general_portrait_name"]:
+                general["portrait_name"] = state["general_portrait_name"]
     army = queries.update_army_presentation(
         map_screen.session.player_country, state["army_id"], state["name"],
         state["symbol"], state["symbol_color"], state["symbol_rotation"],
@@ -617,7 +641,7 @@ class _ArmyEditorModal(ModalScreen):
             self.general_name = ui_elements.TextField(
                 rect.x + 70, rect.y + 91, rect.width - 92, 28, initial_text=state["general_name"],
                 max_length=queries.GENERAL_NAME_MAX_LENGTH, on_change=self._set_general_name, font_preset="tiny")
-            self.portrait_history = pixel_art.CanvasHistory(state["general_portrait"])
+            self.portrait_history = pixel_art.CanvasHistory(state["general_portrait"], state["general_portrait_name"])
             self.active_color = pygame.Color(c.COLOR_BLACK)
             self.draw_mode = "BRUSH"
             self.is_drawing = False
@@ -693,21 +717,38 @@ class _ArmyEditorModal(ModalScreen):
         except (pygame.error, OSError):
             self.map_screen.show_feedback("Portrait load failed.")
             return
-        self.map_screen.army_editor_state["general_portrait"] = portrait
-        self.portrait_history.record(portrait)
+        portrait_name = "".join(char for char in Path(path).stem if char.isprintable()).strip()
+        portrait_name = portrait_name[:queries.GENERAL_NAME_MAX_LENGTH].rstrip()
+        self._set_portrait(portrait, portrait_name)
+        self.portrait_history.record(portrait, portrait_name)
+
+    def _set_portrait(self, portrait, portrait_name):
+        state = self.map_screen.army_editor_state
+        if self.general_name.text.strip() in ("", state["general_portrait_name"]):
+            self.general_name.set_text(portrait_name)
+        state["general_portrait"] = portrait
+        state["general_portrait_name"] = portrait_name
+
+    def _restore_portrait(self, snapshot):
+        portrait, portrait_name = snapshot
+        state = self.map_screen.army_editor_state
+        if portrait_name != state["general_portrait_name"]:
+            self._set_portrait(portrait, portrait_name)
+        else:
+            state["general_portrait"] = portrait
 
     def _undo_portrait(self):
         if self.portrait_history.can_undo:
-            self.map_screen.army_editor_state["general_portrait"], = self.portrait_history.undo()
+            self._restore_portrait(self.portrait_history.undo())
 
     def _redo_portrait(self):
         if self.portrait_history.can_redo:
-            self.map_screen.army_editor_state["general_portrait"], = self.portrait_history.redo()
+            self._restore_portrait(self.portrait_history.redo())
 
     def _remove_general(self):
         self.general_name.set_text("")
-        self.map_screen.army_editor_state["general_portrait"] = None
-        self.portrait_history = pixel_art.CanvasHistory(None)
+        self._set_portrait(None, "")
+        self.portrait_history = pixel_art.CanvasHistory(None, "")
 
     def _paint_portrait(self, position, is_click):
         state = self.map_screen.army_editor_state
@@ -728,7 +769,8 @@ class _ArmyEditorModal(ModalScreen):
     def _finish_stroke(self):
         if self.is_drawing:
             self.is_drawing = False
-            self.portrait_history.record(self.map_screen.army_editor_state["general_portrait"])
+            state = self.map_screen.army_editor_state
+            self.portrait_history.record(state["general_portrait"], state["general_portrait_name"])
 
     def _handle_general_event(self, event):
         if event.type == pygame.KEYDOWN and event.mod & (pygame.KMOD_CTRL | pygame.KMOD_GUI):

@@ -132,15 +132,15 @@ def apply_tool(canvas, rect, position, tool, color, is_click):
 
 
 class CanvasHistory:
-    """Undo and redo one action across one or more canvases."""
+    """Undo and redo actions on canvases and their immutable metadata."""
 
-    def __init__(self, *canvases):
-        self._states = [self._copy(canvases)]
+    def __init__(self, *values):
+        self._states = [self._copy(values)]
         self._index = 0
 
     @staticmethod
-    def _copy(canvases):
-        return tuple(canvas.copy() if canvas is not None else None for canvas in canvases)
+    def _copy(values):
+        return tuple(value.copy() if isinstance(value, pygame.Surface) else value for value in values)
 
     @property
     def can_undo(self):
@@ -150,9 +150,9 @@ class CanvasHistory:
     def can_redo(self):
         return self._index < len(self._states) - 1
 
-    def record(self, *canvases):
+    def record(self, *values):
         del self._states[self._index + 1:]
-        self._states.append(self._copy(canvases))
+        self._states.append(self._copy(values))
         self._states = self._states[-30:]
         self._index = len(self._states) - 1
 

@@ -1499,7 +1499,8 @@ class RealtimeStrategicCommandCoverageTests(unittest.TestCase):
     def test_army_general_is_validated_with_its_roster(self):
         map_ref = self.make_map()
         size = (2, 2)
-        general = {"name": "Mira Hale", "portrait_data": queries.encode_rgba_to_b64(bytes((2, 4, 6, 255)) * 4, size)}
+        general = {"name": "Mira Hale", "portrait_name": "Ren Ward",
+                   "portrait_data": queries.encode_rgba_to_b64(bytes((2, 4, 6, 255)) * 4, size)}
         driver = MapRealtimeDriver(map_ref)
         collect_map_commands(map_ref, "A")
         unit_id = map_ref.world.map_data["home"]["units"][0]["unit_id"]
@@ -1510,6 +1511,7 @@ class RealtimeStrategicCommandCoverageTests(unittest.TestCase):
             with self.assertRaises(RealtimeError):
                 driver.validate_draft("B", draft)
             for invalid in ({"name": ""}, {"name": "Mira\nHale"}, general | {"portrait_data": "invalid"},
+                            general | {"portrait_name": "Ren\nWard"}, {"name": "Mira Hale", "portrait_name": "Ren Ward"},
                             general | {"portrait_data": queries.encode_rgba_to_b64(bytes(4), (1, 1))}):
                 with self.subTest(invalid=invalid), self.assertRaises(RealtimeError):
                     army["general"] = invalid

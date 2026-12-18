@@ -1031,7 +1031,8 @@ class TournamentMoveTests(unittest.TestCase):
             host.world.id_to_province[1] = province
         army = queries.create_army("Leader", ["chosen"], client.world.nation_data, client.world.map_data)
         size = (2, 2)
-        general = {"name": "Mira Hale", "portrait_data": queries.encode_rgba_to_b64(bytes((2, 4, 6, 255)) * 4, size)}
+        general = {"name": "Mira Hale", "portrait_name": "Ren Ward",
+                   "portrait_data": queries.encode_rgba_to_b64(bytes((2, 4, 6, 255)) * 4, size)}
         army["general"] = general
         with mock.patch.object(c, "PORTRAIT_SIZE", size), tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "out.gd5move")
