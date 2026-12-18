@@ -21,6 +21,12 @@ second, now go into your downloaded gd5 folder and run `pip install -r requireme
 third, whenever you want to check if there's an update, run `git pull`. if it says "Already up to date.", you are at the latest version. If not it will
 automatically upd everything to latest version on github.
 
+## Updating Shared Assets
+
+GD5 includes its copy of the shared assets in `assets/Global-Assets/`. The file `assets/Global-Assets.commit` records the source commit.
+
+Keep a local `Global-Assets` checkout next to GD5 and commit asset edits there. To import its current commit, run `python scripts/data/sync_global_assets.py` from GD5. Pass a commit or tag to select a different revision. Use `--repo` if the shared checkout is in a different folder. Review the resulting asset changes and commit them with the updated revision file.
+
 ## For MacOS Users
 When installing Greater Diplomacy 5, and double clicking "main" artifact that is extracted from packaged on itch.io zip it might display this popup
 
