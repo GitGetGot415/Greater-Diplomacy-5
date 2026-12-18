@@ -106,13 +106,15 @@ input_box_x = EDIT_COUNTRY_UI_X1
 second_right_ui_x = EDIT_COUNTRY_UI_X2
 right_ui_x = EDIT_COUNTRY_UI_X3
 
-# (key, label, y) of each identity text field.
+# Identity text fields in display order.
 EDIT_COUNTRY_FIELDS = (
-    ("COUNTRY_NAME", "Country Name:", 480),
-    ("ADJECTIVE", "Adjective:", 540),
-    ("NAME", "Leader Name:", 600),
-    ("TITLE", "Leader Title:", 660),
+    ("COUNTRY_NAME", "Country Name:"),
+    ("ADJECTIVE", "Adjective:"),
+    ("NAME", "Leader Name:"),
+    ("TITLE", "Leader Title:"),
 )
+EDIT_COUNTRY_FIELDS_TOP_Y = 490
+EDIT_COUNTRY_FIELD_STEP_Y = 60
 EDIT_COUNTRY_FIELD_SIZE = (300, 40)
 EDIT_COUNTRY_FIELD_LABEL_GAP = 20
 
@@ -235,9 +237,9 @@ class Edit_Country_Screen(Screen):
         # Editor State
         self.active_color = c.COLOR_BLACK
         self.draw_mode = "BRUSH" # Can be "BRUSH" or "FILL"
-        self.fields = {key: TextField(input_box_x, y, *EDIT_COUNTRY_FIELD_SIZE,
+        self.fields = {key: TextField(input_box_x, EDIT_COUNTRY_FIELDS_TOP_Y + row * EDIT_COUNTRY_FIELD_STEP_Y, *EDIT_COUNTRY_FIELD_SIZE,
                                       max_length=c.COUNTRY_NAME_MAX_LENGTH, pad_x=10)
-                       for key, _label, y in EDIT_COUNTRY_FIELDS}
+                       for row, (key, _label) in enumerate(EDIT_COUNTRY_FIELDS)}
 
         self.is_drawing = False
         self.history = []
@@ -609,9 +611,10 @@ class Edit_Country_Screen(Screen):
         pygame.draw.rect(surface, c.COLOR_WHITE, (map_color_x, map_color_y, 60, 40), 2)
 
         # Text field labels sit above their boxes, which draw with the other elements.
-        for _key, label, y in EDIT_COUNTRY_FIELDS:
+        for key, label in EDIT_COUNTRY_FIELDS:
+            field_rect = self.fields[key].rect
             surface.blit(normal_font.render(label, True, c.UI_TEXT_LIGHT),
-                         (input_box_x, y - EDIT_COUNTRY_FIELD_LABEL_GAP))
+                         (field_rect.x, field_rect.y - EDIT_COUNTRY_FIELD_LABEL_GAP))
 
         # --- Draw Original Key Country ID block ---
         id_display_x = EDIT_COUNTRY_ID_DISPLAY_X
