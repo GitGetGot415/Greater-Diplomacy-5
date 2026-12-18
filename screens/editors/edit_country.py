@@ -99,9 +99,12 @@ EDIT_COUNTRY_COLOR_BUTTON_FONT_SIZE = 19
 EDIT_COUNTRY_SWATCH_START_Y = 150
 EDIT_COUNTRY_SWATCH_STEP = 45
 EDIT_COUNTRY_SWATCH_COLUMNS = 8
+EDIT_COUNTRY_PALETTE_PANEL_RECT = pygame.Rect(EDIT_COUNTRY_UI_X3 - 10, 100, 375, 375)
+EDIT_COUNTRY_PALETTE_PANEL_COLORS = ((133, 91, 55), (72, 44, 29))
+EDIT_COUNTRY_PALETTE_PANEL_OUTLINE = (46, 29, 19)
 EDIT_COUNTRY_SIDE_TOOL_OFFSET_X = 225
-EDIT_COUNTRY_BRUSH_COLOR_Y = 60
-EDIT_COUNTRY_NULL_COLOR_Y = 105
+EDIT_COUNTRY_NULL_COLOR_Y = EDIT_COUNTRY_TOOLS_ROW_Y + 45
+EDIT_COUNTRY_SELECTED_COLOR_Y = EDIT_COUNTRY_TOOLS_ROW_Y + 20
 
 input_box_x = EDIT_COUNTRY_UI_X1
 second_right_ui_x = EDIT_COUNTRY_UI_X2
@@ -201,7 +204,7 @@ def render_edit_country_buttons(edit_screen):
     side_tool_x = EDIT_COUNTRY_UI_X3 + EDIT_COUNTRY_SIDE_TOOL_OFFSET_X
     edit_screen.elements.extend([
         Button(*EDIT_COUNTRY_MAP_COLOR_POS, "small", "orange", "Map Color", edit_screen.pick_map_color, font_size=EDIT_COUNTRY_COLOR_BUTTON_FONT_SIZE),
-        Button(side_tool_x, EDIT_COUNTRY_BRUSH_COLOR_Y, "small_square", "light_grey", "Brush Color", edit_screen.pick_custom_brush_color, image=icons.get("colors"), show_text=False),
+        Button(side_tool_x, EDIT_COUNTRY_TOOLS_ROW_Y, "small_square", "light_grey", "Brush Color", edit_screen.pick_custom_brush_color, image=icons.get("colors"), show_text=False),
         Button(side_tool_x, EDIT_COUNTRY_NULL_COLOR_Y, "small_square", "light_grey", "Null Color", lambda: edit_screen.set_color((0, 0, 0, 0)), image=icons.get("red_line"), show_text=False)
     ])
     edit_screen.elements.extend(edit_screen.fields.values())
@@ -258,6 +261,10 @@ class Edit_Country_Screen(Screen):
         self.orig_map_color = list(DEFAULT_NATION_COLOR)
         
         self.palette = EDITOR_COLOR_PALETTE
+        self.palette_background = pygame.Surface(EDIT_COUNTRY_PALETTE_PANEL_RECT.size)
+        palette_rect = self.palette_background.get_rect()
+        ui_elements.draw_color_gradient(self.palette_background, palette_rect, EDIT_COUNTRY_PALETTE_PANEL_COLORS, bands=10)
+        pygame.draw.rect(self.palette_background, EDIT_COUNTRY_PALETTE_PANEL_OUTLINE, palette_rect, 2)
 
     def on_enter(self, app, previous):
         self.back_state = "PUPPETS" if previous is not None and previous is app.states.get("PUPPETS") else "MAP"
@@ -590,12 +597,12 @@ class Edit_Country_Screen(Screen):
             for button in buttons:
                 button.draw_label(surface, label, midtop=(button.rect.centerx, button.rect.bottom + EDIT_COUNTRY_ICON_LABEL_GAP))
         
-        # Render Palette & Tool Header
+        surface.blit(self.palette_background, EDIT_COUNTRY_PALETTE_PANEL_RECT)
         surface.blit(heading_font.render("Color Palette", True, c.UI_TEXT_LIGHT), (right_ui_x, 110))
         
         # Render Active Color Indicator ("selected")
         color_x = c.SCREEN_WIDTH - 150
-        color_y = 70
+        color_y = EDIT_COUNTRY_SELECTED_COLOR_Y
         
         if self.active_color == (0, 0, 0, 0):
             # Draw a dark background and blit the red line icon over it
