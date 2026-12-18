@@ -101,8 +101,8 @@ EDIT_COUNTRY_SWATCH_START_Y = 150
 EDIT_COUNTRY_SWATCH_STEP = 45
 EDIT_COUNTRY_SWATCH_COLUMNS = 8
 EDIT_COUNTRY_PALETTE_PANEL_RECT = pygame.Rect(EDIT_COUNTRY_UI_X3 - 25, 85, 405, 405)
-EDIT_COUNTRY_PALETTE_PANEL_COLORS = ((133, 91, 55), (72, 44, 29))
-EDIT_COUNTRY_PALETTE_FRAME_COLOR = (192, 192, 192)
+EDIT_COUNTRY_PALETTE_PANEL_COLORS = ((72, 44, 29), (133, 91, 55))
+EDIT_COUNTRY_PALETTE_FRAME_COLORS = ((232, 232, 232), (152, 152, 152))
 EDIT_COUNTRY_PALETTE_FRAME_WIDTH = 8
 EDIT_COUNTRY_PALETTE_BORDER_WIDTH = 2
 EDIT_COUNTRY_SIDE_TOOL_OFFSET_X = 225
@@ -265,13 +265,14 @@ class Edit_Country_Screen(Screen):
         
         self.palette = EDITOR_COLOR_PALETTE
         self.palette_background = pygame.Surface(EDIT_COUNTRY_PALETTE_PANEL_RECT.size)
-        palette_rect = self.palette_background.get_rect()
-        ui_elements.draw_color_gradient(self.palette_background, palette_rect, EDIT_COUNTRY_PALETTE_PANEL_COLORS, stepped=False)
-        frame_rect = palette_rect.inflate(-2 * EDIT_COUNTRY_PALETTE_BORDER_WIDTH, -2 * EDIT_COUNTRY_PALETTE_BORDER_WIDTH)
+        border_inset = -2 * EDIT_COUNTRY_PALETTE_BORDER_WIDTH
+        frame_rect = self.palette_background.get_rect().inflate(border_inset, border_inset)
         inner_border_rect = frame_rect.inflate(-2 * EDIT_COUNTRY_PALETTE_FRAME_WIDTH, -2 * EDIT_COUNTRY_PALETTE_FRAME_WIDTH)
-        pygame.draw.rect(self.palette_background, c.COLOR_BLACK, palette_rect, EDIT_COUNTRY_PALETTE_BORDER_WIDTH)
-        pygame.draw.rect(self.palette_background, EDIT_COUNTRY_PALETTE_FRAME_COLOR, frame_rect, EDIT_COUNTRY_PALETTE_FRAME_WIDTH)
-        pygame.draw.rect(self.palette_background, c.COLOR_BLACK, inner_border_rect, EDIT_COUNTRY_PALETTE_BORDER_WIDTH)
+        panel_rect = inner_border_rect.inflate(border_inset, border_inset)
+        self.palette_background.fill(c.COLOR_BLACK)
+        ui_elements.draw_color_gradient(self.palette_background, frame_rect, EDIT_COUNTRY_PALETTE_FRAME_COLORS, stepped=False)
+        self.palette_background.fill(c.COLOR_BLACK, inner_border_rect)
+        ui_elements.draw_color_gradient(self.palette_background, panel_rect, EDIT_COUNTRY_PALETTE_PANEL_COLORS, stepped=False)
 
     def on_enter(self, app, previous):
         self.back_state = "PUPPETS" if previous is not None and previous is app.states.get("PUPPETS") else "MAP"
