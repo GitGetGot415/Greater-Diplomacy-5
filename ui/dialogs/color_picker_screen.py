@@ -11,7 +11,7 @@ from ui.navigation.modal_screen import ModalScreen
 from ui.widgets.ui_elements import Button, TextField, Slider
 from ui.rendering.font_manager import fonts
 
-_HEX_RE = re.compile(r"^[0-9A-Fa-f]{6}$")
+_HEX_RE = re.compile(r"[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?")
 
 
 class ColorPickerScreen(ModalScreen):
@@ -40,7 +40,7 @@ class ColorPickerScreen(ModalScreen):
         ]
 
         self.hex_field = TextField(slider_x, self.panel_rect.y + self.HEX_TOP + extra_height, 140, 36,
-                                   self._to_hex(), max_length=6, on_submit=self._sync_from_hex)
+                                   self._to_hex(), max_length=2 * len(self.current_color), on_submit=self._sync_from_hex)
 
         self.refresh_ui()
 
@@ -49,7 +49,7 @@ class ColorPickerScreen(ModalScreen):
     # ------------------------------------------------------------------ #
 
     def _to_hex(self):
-        return "{:02X}{:02X}{:02X}".format(*self.current_color[:3])
+        return "".join(f"{value:02X}" for value in self.current_color)
 
     def _channel_text(self, index):
         value = self.current_color[index]
@@ -61,17 +61,17 @@ class ColorPickerScreen(ModalScreen):
         def _on_change(value):
             self.current_color[index] = int(value)
             self.sliders[index].text = self._channel_text(index)
-            if index < 3:
-                self.hex_field.text = self._to_hex()
+            self.hex_field.text = self._to_hex()
         return _on_change
 
     def _sync_from_hex(self):
         text = self.hex_field.text.strip().lstrip("#")
-        if not _HEX_RE.match(text):
+        if len(text) > self.hex_field.max_length or not _HEX_RE.fullmatch(text):
             self.hex_field.text = self._to_hex()
             return
-        self.current_color[:3] = [int(text[0:2], 16), int(text[2:4], 16), int(text[4:6], 16)]
-        for i, slider in enumerate(self.sliders[:3]):
+        channels = bytes.fromhex(text)
+        self.current_color[:len(channels)] = channels
+        for i, slider in enumerate(self.sliders[:len(channels)]):
             slider.value = self.current_color[i]
             ratio = slider.value / slider.visual_max
             slider.handle_rect.centerx = slider.rect.left + int(slider.rect.width * ratio)

@@ -356,7 +356,7 @@ class EditCountryFieldTests(SharedUiTestCase):
         self.assertEqual(queries.decode_b64_to_surf(country["flag_data"], editor.flag_size, country_name="Alpha").get_at((0, 0)), flag)
         self.assertEqual(queries.decode_b64_to_surf(country["portrait_data"], editor.portrait_size, is_portrait=True, country_name="Alpha").get_at((0, 0)), portrait)
 
-    def test_brush_opacity_survives_hex_edits_and_saves_in_the_image(self):
+    def test_brush_hex_and_opacity_slider_sync_and_save_in_the_image(self):
         from data import queries
         from data.queries import images
         from screens.editors.edit_country import Edit_Country_Screen
@@ -376,22 +376,30 @@ class EditCountryFieldTests(SharedUiTestCase):
         picker = modal.screen
         opacity = picker.sliders[3]
         self.assertEqual(opacity.value, 255)
+        self.assertEqual(picker.hex_field.text, "000000FF")
         picker.handle_events([click(opacity.handle_rect.center),
                               pygame.event.Event(pygame.MOUSEMOTION, pos=opacity.rect.center, mobile_touch=True),
                               pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=opacity.rect.center)])
+        self.assertEqual(picker.hex_field.text, "0000007F")
         picker.handle_events([click(picker.hex_field.rect.center)])
         picker.hex_field.set_text("123456")
         picker.handle_events([key(pygame.K_RETURN)])
+        self.assertEqual(picker.hex_field.text, "1234567F")
+
+        picker.handle_events([click(picker.hex_field.rect.center)])
+        picker.hex_field.set_text("")
+        picker.handle_events([key(ord(digit), digit) for digit in "12345640"] + [key(pygame.K_RETURN)])
+        self.assertEqual(opacity.value, 0x40)
         confirm_pos = button_named(picker, "OK").rect.center
         picker.handle_events([click(confirm_pos), pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=confirm_pos)])
         modal.update()
-        self.assertEqual(editor.active_color, (0x12, 0x34, 0x56, 127))
+        self.assertEqual(editor.active_color, (0x12, 0x34, 0x56, 0x40))
 
         editor.handle_events([click(editor.flag_rect.topleft)])
         with mock.patch.object(queries, "scrub_default_images"):
             editor.btn_save.callback()
         flag = images.load_png_b64(game.world.nation_data["Alpha"]["flag_data"])
-        self.assertEqual(flag.get_at((0, 0)), (0x12, 0x34, 0x56, 127))
+        self.assertEqual(flag.get_at((0, 0)), (0x12, 0x34, 0x56, 0x40))
 
     def test_typing_reaches_the_clicked_field_and_captures_the_keyboard(self):
         from screens.editors.edit_country import Edit_Country_Screen
@@ -918,6 +926,7 @@ class OneSoundPerClickTests(SharedUiTestCase):
                 pickers.open_color_picker(self.controller, "Conversation Theme", (12, 34, 56), confirm, on_reset=reset)
                 screen = modal_stack.active().screen
                 self.assertEqual(len(screen.sliders), 3)
+                self.assertEqual(screen.hex_field.text, "0C2238")
                 self.click_sounds(button_named(screen, label))
                 self.assertTrue(screen.done)
                 self.assertEqual(confirm.call_count, int(label == "OK"))
