@@ -293,7 +293,7 @@ class Edit_Country_Screen(Screen):
             return
         label = kind.title()
         try:
-            image = pixel_art.load_canvas_image(path, getattr(self, f"{kind}_size"), from_library=from_library)
+            image = pixel_art.load_canvas_image(path, getattr(self, f"{kind}_size"), keep_alpha=from_library)
         except (pygame.error, OSError):
             self.map_screen.show_feedback(f"{label} {'selection' if from_library else 'import'} failed.")
             return

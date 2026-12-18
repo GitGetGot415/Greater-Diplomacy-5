@@ -426,6 +426,8 @@ class ArmyControlTests(unittest.TestCase):
             for event_type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
                 self._editor_event(game, pygame.event.Event(event_type, pos=editor.canvas_rect.center, button=1))
             portrait = game.army_editor_state["general_portrait"]
+            self.assertEqual(portrait.get_at((0, 0)).a, 0)
+            self.assertEqual(portrait.get_at((2, 2)).a, 255)
             editor._undo_portrait()
             self.assertIsNone(game.army_editor_state["general_portrait"])
             editor._redo_portrait()
@@ -442,6 +444,19 @@ class ArmyControlTests(unittest.TestCase):
         self.assertEqual(saved["name"], "Army 1x")
         self.assertEqual(saved["general"], {"name": "Mira Hale", "portrait_data": queries.encode_surf_to_b64(portrait)})
         self.assertEqual(saved["unit_ids"], ["member"])
+
+    def test_imported_general_portrait_keeps_transparent_pixels(self):
+        from tests import app_harness
+
+        app_harness.boot()
+        game = self._name_editor_map()
+        source = pygame.Surface((2, 2), pygame.SRCALPHA)
+        source.set_at((1, 1), (90, 60, 30, 128))
+        with patch.object(c, "PORTRAIT_SIZE", source.get_size()), patch.object(pygame.image, "load", return_value=source):
+            game.army_modal._load_portrait("fixture.png")
+        portrait = game.army_editor_state["general_portrait"]
+        self.assertEqual(portrait.get_at((0, 0)).a, 0)
+        self.assertEqual(portrait.get_at((1, 1)), (90, 60, 30, 128))
 
     def test_canceling_the_general_tab_discards_removal(self):
         game = self._name_editor_map()

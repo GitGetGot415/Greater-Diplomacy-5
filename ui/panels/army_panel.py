@@ -36,6 +36,8 @@ EDITOR_TAB_HEIGHT = 32
 GENERAL_PORTRAIT_DRAW_SIZE = 240
 GENERAL_PORTRAIT_CARD_SIZE = 28
 GENERAL_PORTRAIT_CARD_GAP = 6
+GENERAL_CANVAS_CHECKER_SIZE = 12
+GENERAL_CARD_CHECKER_SIZE = 4
 ARMY_CARD_ACTION_TOP = 5
 ARMY_CARD_COUNT_GAP = 3
 GENERAL_PALETTE_STEP = 42
@@ -673,19 +675,18 @@ class _ArmyEditorModal(ModalScreen):
         pickers.open_color_picker(self, "Choose Brush Color", self.active_color, self._set_color, allow_alpha=True)
 
     def _choose_portrait(self):
-        pickers.open_asset_image_picker(self, "Set Portrait", c.PORTRAITS_DIR,
-                                       lambda path: self._load_portrait(path, from_library=True))
+        pickers.open_asset_image_picker(self, "Set Portrait", c.PORTRAITS_DIR, self._load_portrait)
 
     def _import_portrait(self):
         pickers.open_file_browser(self, "Select Portrait Image", c.PORTRAITS_DIR,
                                   extensions=[".png", ".jpg", ".jpeg", ".bmp"],
-                                  on_confirm_callback=lambda path: self._load_portrait(path, from_library=False))
+                                  on_confirm_callback=self._load_portrait)
 
-    def _load_portrait(self, path, *, from_library):
+    def _load_portrait(self, path):
         if self.done or _editor_state(self.map_screen) is None:
             return
         try:
-            portrait = pixel_art.load_canvas_image(path, c.PORTRAIT_SIZE, from_library=from_library)
+            portrait = pixel_art.load_canvas_image(path, c.PORTRAIT_SIZE, keep_alpha=True)
         except (pygame.error, OSError):
             self.map_screen.show_feedback("Portrait load failed.")
             return
@@ -710,11 +711,10 @@ class _ArmyEditorModal(ModalScreen):
         portrait = state["general_portrait"]
         if portrait is None:
             if self.draw_mode == "PICKER":
-                self._set_color(c.COLOR_WHITE)
+                self._set_color((0, 0, 0, 0))
                 self._set_tool("BRUSH")
                 return
             portrait = pygame.Surface(c.PORTRAIT_SIZE, pygame.SRCALPHA)
-            portrait.fill(c.COLOR_WHITE)
             state["general_portrait"] = portrait
         self.is_drawing = self.draw_mode != "PICKER"
         color = pixel_art.apply_tool(portrait, self.canvas_rect, position, self.draw_mode, self.active_color, is_click)
@@ -753,7 +753,7 @@ class _ArmyEditorModal(ModalScreen):
         self.label(surface, "Name", (rect.x + 20, rect.y + 98), preset="tiny")
         self.label(surface, "Portrait", (self.canvas_rect.x, self.canvas_rect.y - 19), preset="tiny")
         self.label(surface, "Color Palette", (self.palette_x, self.canvas_rect.y - 19), preset="tiny")
-        pygame.draw.rect(surface, c.COLOR_WHITE, self.canvas_rect)
+        surface.blit(pixel_art.transparency_checkerboard(self.canvas_rect.size, GENERAL_CANVAS_CHECKER_SIZE), self.canvas_rect)
         portrait = self.map_screen.army_editor_state["general_portrait"]
         if portrait is not None:
             surface.blit(pygame.transform.scale(portrait, self.canvas_rect.size), self.canvas_rect)
@@ -1078,6 +1078,7 @@ def draw(map_screen, surface, orders_screen=None, selected_ids=None):
                 thumbnail = queries.decode_b64_to_surf(portrait, size, is_portrait=True)
                 image_rect = thumbnail.get_rect(midright=(rect.left - GENERAL_PORTRAIT_CARD_GAP, rect.centery))
                 surface.set_clip(portrait_clip)
+                surface.blit(pixel_art.transparency_checkerboard(size, GENERAL_CARD_CHECKER_SIZE), image_rect)
                 surface.blit(thumbnail, image_rect)
                 pygame.draw.rect(surface, border_color, image_rect, 1)
                 surface.set_clip(tray)

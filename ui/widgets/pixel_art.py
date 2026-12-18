@@ -1,5 +1,7 @@
 """Pixel-art controls and canvas editing shared by the country and general editors."""
 
+from functools import lru_cache
+
 import pygame
 
 import data.constants as c
@@ -88,10 +90,21 @@ def history_buttons(x, y, step, undo, redo):
     return buttons
 
 
-def load_canvas_image(path, size, *, from_library):
+@lru_cache(maxsize=4)
+def transparency_checkerboard(size, square):
+    """Make a display background for pixels with alpha."""
+    background = pygame.Surface(size)
+    background.fill(c.COLOR_WHITE)
+    for row, y in enumerate(range(0, size[1], square)):
+        start_x = 0 if row % 2 else square
+        for x in range(start_x, size[0], 2 * square):
+            background.fill((192, 192, 192), (x, y, square, square))
+    return background
+
+
+def load_canvas_image(path, size, *, keep_alpha):
     image = pygame.image.load(path)
-    # Library images keep their transparency. Imported images use the existing opaque import behavior.
-    if not from_library:
+    if not keep_alpha:
         image = image.convert()
     return pygame.transform.scale(image.convert_alpha(), size)
 
