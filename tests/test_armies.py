@@ -421,7 +421,6 @@ class ArmyControlTests(unittest.TestCase):
         self._focus_name(game)
         self._editor_event(game, pygame.event.Event(pygame.KEYDOWN, key=pygame.K_x, mod=0, unicode="x"))
         select_tab("General")
-        editor.general_name.set_text("Mira Hale")
         with patch.object(c, "PORTRAIT_SIZE", (4, 4)):
             for event_type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
                 self._editor_event(game, pygame.event.Event(event_type, pos=editor.canvas_rect.center, button=1))
@@ -431,6 +430,13 @@ class ArmyControlTests(unittest.TestCase):
             editor._undo_portrait()
             self.assertIsNone(game.army_editor_state["general_portrait"])
             editor._redo_portrait()
+            with patch.object(army_panel.dialogs, "show_warning") as show_warning:
+                self._editor_event(game, pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN, mod=0))
+            show_warning.assert_called_once()
+            self.assertEqual(show_warning.call_args.kwargs["opening_sound"], "info")
+            game.show_feedback.assert_not_called()
+            self.assertFalse(editor.done)
+            editor.general_name.set_text("Mira Hale")
             select_tab("Army")
             select_tab("General")
             self.assertEqual(editor.general_name.text, "Mira Hale")

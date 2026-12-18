@@ -12,7 +12,7 @@ from ui.rendering.font_manager import fonts
 from ui.panels import map_top_right_layout
 from ui.widgets.ui_elements import process_text_input
 from ui.widgets import pixel_art, text_utils, ui_elements
-from ui import mobile_keyboard, sound_effects
+from ui import dialogs, mobile_keyboard, sound_effects
 
 from screens.game.defense_area_screen import DefenseAreaScreen
 from ui.navigation import screen_runner
@@ -303,7 +303,10 @@ def _save_editor(map_screen):
         map_screen.world.nation_data,
         map_screen.world.map_data, general=general)
     if army is None:
-        map_screen.show_feedback("Enter an army name." if not state["name"].strip() else "Name and Portrait required!")
+        if not state["name"].strip():
+            map_screen.show_feedback("Enter an army name.")
+        else:
+            dialogs.show_warning("I think you forgot something", "You need to give your general both a name and a portrait!", opening_sound="info")
         return False
     map_screen.army_editor_state = None
     map_screen.army_custom_symbol_state = None

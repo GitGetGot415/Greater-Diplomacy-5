@@ -48,13 +48,14 @@ class _MessageModal(DialogScreen):
     SCROLLBAR_WIDTH = 15
     SCROLLBAR_GAP = 12
 
-    def __init__(self, surface, title, message, kind, inline_parts=None, extra_h=0, *, align=None):
+    def __init__(self, surface, title, message, kind, inline_parts=None, extra_h=0, *, align=None, opening_sound=None):
         if align is not None:
             self.BODY_ALIGN = align
         self.accent = _KIND_ACCENTS.get(kind, _KIND_ACCENTS["info"])
         self.is_info = self.accent == _KIND_ACCENTS["info"]
-        if self.is_info:
-            sound_effects.play_ui_sound("info")
+        opening_sound = opening_sound or ("info" if self.is_info else None)
+        if opening_sound:
+            sound_effects.play_ui_sound(opening_sound)
         self.inline_lines = (render_inline_text(inline_parts, fonts.get("normal"),
                              max(1, min(self.BOX_MAX_W, surface.get_width() - 40) - 2 * self.TEXT_MARGIN),
                              (210, 210, 210), wrap=True) if inline_parts is not None else None)
@@ -893,14 +894,15 @@ class _NavigationIntroPopup:
             surface.blit(button, button.get_rect(center=rect.center))
 
 
-def show_message(title, message, kind="info", on_result=None, *, inline_parts=None, align=None):
+def show_message(title, message, kind="info", on_result=None, *, inline_parts=None, align=None, opening_sound=None):
     """Drop-in replacement for messagebox.showinfo / showwarning / showerror.
 
     `kind` picks the accent color: "info", "success", "warning", or "error".
     `align` sets plain message lines to "left", "center", or "right". The default is centered.
+    `opening_sound` selects a UI sound for the dialog to play when it opens.
     on_result, if given, is called (with no arguments) once the user dismisses it.
     """
-    open_dialog(lambda surface: _MessageModal(surface, title, message, kind, inline_parts, align=align),
+    open_dialog(lambda surface: _MessageModal(surface, title, message, kind, inline_parts, align=align, opening_sound=opening_sound),
                 on_result)
 
 
@@ -913,8 +915,8 @@ def show_success(title, message, on_result=None):
     show_message(title, message, kind="success", on_result=on_result)
 
 
-def show_warning(title, message, on_result=None):
-    show_message(title, message, kind="warning", on_result=on_result)
+def show_warning(title, message, on_result=None, *, opening_sound=None):
+    show_message(title, message, kind="warning", on_result=on_result, opening_sound=opening_sound)
 
 
 def show_error(title, message, on_result=None):
