@@ -3,6 +3,7 @@
 Dialog screens call these helpers back, so each function imports its screen locally.
 """
 
+from pathlib import Path
 import pygame
 import subprocess
 import sys
@@ -75,6 +76,18 @@ def open_character_picker(game_state, current_path, on_confirm_callback):
     # Local import: avoids a circular import with ui.dialogs.character_select_screen.
     from ui.dialogs.character_select_screen import CharacterSelectScreen
     screen = CharacterSelectScreen(game_state, current_path, on_confirm_callback)
+    _run_pygame_sub_screen(game_state, screen)
+
+
+def open_asset_image_picker(game_state, title, directory, on_confirm):
+    """Show the PNGs in a built-in image library as selectable thumbnails."""
+    # The image grid also hosts the character picker, which calls this module's file browser.
+    from ui.dialogs.character_select_screen import ImageSelectScreen
+
+    directory = Path(directory)
+    images = sorted((path.relative_to(directory).as_posix() for path in directory.rglob("*.png") if path.is_file()),
+                    key=str.casefold)
+    screen = ImageSelectScreen(game_state, title, directory, images, lambda path: on_confirm(str(directory / path)))
     _run_pygame_sub_screen(game_state, screen)
 
 

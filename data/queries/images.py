@@ -85,24 +85,21 @@ def _local_image_b64(country):
 
 
 def scrub_default_images(nation_data_block):
-    """Replaces large Base64 strings with 'DEFAULT' if they match the default images or local files."""
+    """Replace Base64 images with 'DEFAULT' when that value loads the same image."""
     def_flag = get_default_b64(is_portrait=False)
     def_port = get_default_b64(is_portrait=True)
 
     for country, data in nation_data_block.items():
         flag_b64, port_b64 = _local_image_b64(country)
 
-        # 'DEFAULT' means "rebuild it from the country's own file, or failing
-        # that the global default" -- so both comparisons collapse to the same
-        # replacement, and neither is worth storing. Guarded on truthiness so a
-        # nation with no flag_data at all does not gain the key here, which is
-        # what a bare `in` test would have done when the local file is absent.
+        # The loader tries the country's file first and uses the global image
+        # only when that file is unavailable.
         stored_flag = data.get("flag_data")
-        if stored_flag and stored_flag in (def_flag, flag_b64):
+        if stored_flag and stored_flag == (flag_b64 or def_flag):
             data["flag_data"] = "DEFAULT"
 
         stored_port = data.get("portrait_data")
-        if stored_port and stored_port in (def_port, port_b64):
+        if stored_port and stored_port == (port_b64 or def_port):
             data["portrait_data"] = "DEFAULT"
 
 

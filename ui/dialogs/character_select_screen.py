@@ -1,4 +1,4 @@
-"""Modal grid picker for choosing any portrait under assets/characters/.
+"""Modal image grid and the character portrait picker.
 
 Originally the main menu's Hildehrand button just toggled between two
 hardcoded images (assets/images/Hildehrand F.png / M.png). This replaces that
@@ -47,10 +47,8 @@ def _load_thumbnail(path, max_w, max_h):
     return pygame.transform.smoothscale(raw, size)
 
 
-class CharacterSelectScreen(ModalScreen):
-    """Click-to-pick grid of every portrait under assets/characters/, styled
-    after ColorPickerScreen/ListSelectScreen: a dimmed freeze-frame behind a
-    bordered panel, Cancel top-left, closes itself on a pick."""
+class ImageSelectScreen(ModalScreen):
+    """Scrollable thumbnails for choosing an image from a supplied directory."""
 
     PANEL_SIZE = (900, 640)
     COLUMNS = 4
@@ -58,12 +56,15 @@ class CharacterSelectScreen(ModalScreen):
     THUMB_MAX = (120, 110)
     GRID_TOP = 90
     LABEL_MAX_WIDTH = 170
+    EMPTY_TEXT = "No images found."
 
-    def __init__(self, game_state, current_path, on_confirm):
-        super().__init__(game_state, "Choose a Portrait")
+    def __init__(self, game_state, title, directory, images, on_confirm, *, current_path=None, leading_tile=None):
+        super().__init__(game_state, title)
         self.on_confirm = on_confirm
         self.current_path = current_path
-        self.images = discover_character_images()
+        self.directory = directory
+        self.images = images
+        self.leading_tile = leading_tile
         self._thumbnails = {}
         self._center_current_on_open = True
         self.refresh_ui()
@@ -71,6 +72,85 @@ class CharacterSelectScreen(ModalScreen):
     def select(self, rel_path):
         self.on_confirm(rel_path)
         self.exit_screen()
+
+    def _thumbnail(self, rel_path):
+        thumb = self._thumbnails.get(rel_path)
+        if rel_path not in self._thumbnails:
+            try:
+                thumb = _load_thumbnail(os.path.join(self.directory, rel_path), *self.THUMB_MAX)
+            except (pygame.error, OSError):
+                thumb = None
+            self._thumbnails[rel_path] = thumb
+        return thumb
+
+    def refresh_ui(self):
+        self.elements = [Button(self.panel_rect.x + 20, self.panel_rect.y + 20, "small", "red",
+                                "Cancel", self.exit_screen, sound_kind="back")]
+
+        tile_w, tile_h = c.SIZES["character_portrait_tile"]
+        cols = self.COLUMNS
+        grid_w = cols * tile_w + (cols - 1) * self.TILE_GAP
+        grid_x = self.panel_rect.centerx - grid_w // 2
+        grid_top = self.panel_rect.y + self.GRID_TOP
+
+        first_image_slot = int(self.leading_tile is not None)
+        total_slots = first_image_slot + len(self.images)
+        rows = max(1, (total_slots + cols - 1) // cols)
+        row_h = tile_h + self.TILE_GAP
+        cull_top, cull_bottom = grid_top, self.panel_rect.bottom - 20
+        view_h = cull_bottom - grid_top
+        self.scroll.content_rect = pygame.Rect(self.panel_rect.x, cull_top, self.panel_rect.width,
+                                               cull_bottom - cull_top)
+
+        if self._center_current_on_open:
+            self._center_current_on_open = False
+            if self.current_path in self.images:
+                row = (self.images.index(self.current_path) + first_image_slot) // cols
+                desired = view_h // 2 - (row * row_h + tile_h // 2)
+                self.scroll.value = max(min(0, view_h - rows * row_h), min(0, desired))
+
+        font = fonts.get("small")
+        for row, y in self.layout_list_rows(rows, row_h, grid_top, view_h=view_h,
+                                            cull_top=cull_top, cull_bottom=cull_bottom):
+            for col in range(cols):
+                idx = row * cols + col
+                if idx >= total_slots:
+                    break
+                x = grid_x + col * (tile_w + self.TILE_GAP)
+                if idx < first_image_slot:
+                    self.leading_tile(x, y)
+                    continue
+                self._image_tile(self.images[idx - first_image_slot], x, y, font)
+
+    def _image_tile(self, rel_path, x, y, font, *, label=None, color="blue"):
+        label = text_utils.fit_text(label or os.path.splitext(rel_path)[0], font, self.LABEL_MAX_WIDTH)
+        btn = Button(x, y, "character_portrait_tile", color, label,
+                     lambda p=rel_path: self.select(p), image=self._thumbnail(rel_path),
+                     show_text=True, layout="vertical", font_preset="small", sound_kind="select_sub_category")
+        btn.is_selected = (rel_path == self.current_path)
+        return self.add_list_row(btn)
+
+    def additional_events(self, event):
+        self.handle_list_scroll(event, content=True)
+
+    def draw_body(self, surface):
+        if not self.images:
+            msg = fonts.get("normal").render(self.EMPTY_TEXT, True, c.UI_TEXT_LIGHT)
+            surface.blit(msg, msg.get_rect(center=self.panel_rect.center))
+
+    def draw_foreground(self, surface):
+        self.draw_list_scrollbar(surface, self.panel_rect.right - 30, self.panel_rect.y + self.GRID_TOP,
+                                 self.panel_rect.height - self.GRID_TOP - 20)
+
+
+class CharacterSelectScreen(ImageSelectScreen):
+    """Pick, import, or delete a character portrait for the menu."""
+
+    EMPTY_TEXT = "No character portraits found."
+
+    def __init__(self, game_state, current_path, on_confirm):
+        super().__init__(game_state, "Choose a Portrait", CHARACTERS_DIR, discover_character_images(), on_confirm,
+                         current_path=current_path, leading_tile=self._add_tile)
 
     def add_custom_portrait(self):
         """Opens a file picker (starting in Downloads) and copies whatever
@@ -101,76 +181,19 @@ class CharacterSelectScreen(ModalScreen):
         self.images = discover_character_images()
         self.refresh_ui()
 
-    def _thumbnail(self, rel_path):
-        thumb = self._thumbnails.get(rel_path)
-        if rel_path not in self._thumbnails:
-            try:
-                thumb = _load_thumbnail(f"{CHARACTERS_DIR}/{rel_path}", *self.THUMB_MAX)
-            except (pygame.error, OSError):
-                thumb = None
-            self._thumbnails[rel_path] = thumb
-        return thumb
-
-    def refresh_ui(self):
-        self.elements = [Button(self.panel_rect.x + 20, self.panel_rect.y + 20, "small", "red",
-                                "Cancel", self.exit_screen, sound_kind="back")]
-
-        tile_w, tile_h = c.SIZES["character_portrait_tile"]
-        cols = self.COLUMNS
-        grid_w = cols * tile_w + (cols - 1) * self.TILE_GAP
-        grid_x = self.panel_rect.centerx - grid_w // 2
-        grid_top = self.panel_rect.y + self.GRID_TOP
-
-        # Slot 0 is the "+ Add New" tile; every image follows it, so the grid
-        # has one more slot than there are images.
-        total_slots = 1 + len(self.images)
-        rows = max(1, (total_slots + cols - 1) // cols)
-        row_h = tile_h + self.TILE_GAP
-        cull_top, cull_bottom = grid_top, self.panel_rect.bottom - 20
-        view_h = cull_bottom - grid_top
-        self.scroll.content_rect = pygame.Rect(self.panel_rect.x, cull_top, self.panel_rect.width,
-                                               cull_bottom - cull_top)
-
-        if self._center_current_on_open:
-            self._center_current_on_open = False
-            if self.current_path in self.images:
-                row = (self.images.index(self.current_path) + 1) // cols
-                desired = view_h // 2 - (row * row_h + tile_h // 2)
-                self.scroll.value = max(min(0, view_h - rows * row_h), min(0, desired))
-
-        font = fonts.get("small")
-        for row, y in self.layout_list_rows(rows, row_h, grid_top, view_h=view_h,
-                                            cull_top=cull_top, cull_bottom=cull_bottom):
-            for col in range(cols):
-                idx = row * cols + col
-                if idx >= total_slots:
-                    break
-                x = grid_x + col * (tile_w + self.TILE_GAP)
-                if idx == 0:
-                    self._add_tile(x, y)
-                    continue
-                self._portrait_tile(self.images[idx - 1], x, y, font)
-
     def _add_tile(self, x, y):
         btn = Button(x, y, "character_portrait_tile", "green", "+ Add New",
                     self.add_custom_portrait, show_text=True, font_preset="small")
         self.add_list_row(btn)
 
-    def _portrait_tile(self, rel_path, x, y, font):
-        tile_w, _tile_h = c.SIZES["character_portrait_tile"]
-        label = text_utils.fit_text(_label_for(rel_path), font, self.LABEL_MAX_WIDTH)
-        tile_color = "purple" if is_custom_portrait(rel_path) else "blue"
-        btn = Button(x, y, "character_portrait_tile", tile_color, label,
-                    lambda p=rel_path: self.select(p), image=self._thumbnail(rel_path),
-                    show_text=True, layout="vertical", font_preset="small", sound_kind="select_sub_category")
-        btn.is_selected = (rel_path == self.current_path)
-        self.add_list_row(btn)
-
-        if is_custom_portrait(rel_path):
+    def _image_tile(self, rel_path, x, y, font):
+        custom = is_custom_portrait(rel_path)
+        btn = super()._image_tile(rel_path, x, y, font, label=_label_for(rel_path), color="purple" if custom else "blue")
+        if custom:
             # Sits flush in the tile's top-right corner, on top of it in both
             # z-order (appended after) and click priority (the tile's own
             # guard below refuses clicks landing inside the X's rect).
-            del_btn = Button(x + tile_w - 30, y, "tiny_square", "red", "X",
+            del_btn = Button(btn.rect.right - 30, y, "tiny_square", "red", "X",
                              lambda p=rel_path: self.start_delete_custom(p))
 
             scroll_guard = self.scroll.guard
@@ -179,15 +202,3 @@ class CharacterSelectScreen(ModalScreen):
             btn.click_guard = tile_guard
 
             self.add_list_row(del_btn)
-
-    def additional_events(self, event):
-        self.handle_list_scroll(event, content=True)
-
-    def draw_body(self, surface):
-        if not self.images:
-            msg = fonts.get("normal").render("No character portraits found.", True, c.UI_TEXT_LIGHT)
-            surface.blit(msg, msg.get_rect(center=self.panel_rect.center))
-
-    def draw_foreground(self, surface):
-        self.draw_list_scrollbar(surface, self.panel_rect.right - 30, self.panel_rect.y + self.GRID_TOP,
-                                 self.panel_rect.height - self.GRID_TOP - 20)

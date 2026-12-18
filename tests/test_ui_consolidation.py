@@ -297,6 +297,65 @@ class EditCountryFieldTests(SharedUiTestCase):
             self.assertTrue(modal_stack.active() is None)
             self.assertFalse(game.done)
 
+    def test_set_buttons_use_separate_libraries_and_save_the_selected_images(self):
+        from data import constants as c, queries
+        from data.queries import images
+        from screens.editors.edit_country import Edit_Country_Screen
+        from ui.navigation import modal_stack, screen_runner
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        flag_dir, portrait_dir = root / "flags", root / "portraits"
+        original = (190, 70, 10, 255)
+        flag, portrait = (15, 90, 130, 128), (70, 30, 180, 192)
+        fixture = pygame.Surface((4, 4), pygame.SRCALPHA)
+        for directory, title, color in ((flag_dir, "Default Flag", flag), (portrait_dir, "Default Portrait", portrait)):
+            directory.mkdir()
+            fixture.fill(original)
+            pygame.image.save(fixture, directory / "Alpha.png")
+            fixture.fill(color)
+            pygame.image.save(fixture, directory / f"{title}.png")
+
+        self.enterContext(mock.patch.multiple(c, FLAGS_DIR=str(flag_dir), PORTRAITS_DIR=str(portrait_dir),
+                                              DEFAULT_FLAG_PATH=str(flag_dir / "Default Flag.png"),
+                                              DEFAULT_PORTRAIT_PATH=str(portrait_dir / "Default Portrait.png")))
+        self.enterContext(mock.patch.multiple(images, _default_flag_b64=None, _default_port_b64=None,
+                                              _local_image_b64_cache={}, _dynamic_image_cache={}))
+        self.enterContext(mock.patch.object(modal_stack, "_stack", []))
+        game = map_double(player_country="Alpha", nation_data={"Alpha": {"name": "Alpha", "color": [1, 2, 3]}},
+                          show_feedback=mock.Mock())
+        editor = Edit_Country_Screen()
+        editor.start_editor(game)
+        screen_runner._run_pygame_sub_screen(game, editor)
+        editor_modal = modal_stack.active()
+
+        editor.btn_set_flag.callback()
+        picker = modal_stack.active()
+        button_named(picker.screen, "Cancel").callback()
+        picker.update()
+        self.assertIs(modal_stack.active(), editor_modal)
+        self.assertFalse(editor.has_unsaved_changes())
+
+        for button, title, attr, color in ((editor.btn_set_flag, "Default Flag", "flag_surf", flag),
+                                            (editor.btn_set_port, "Default Portrait", "portrait_surf", portrait)):
+            button.callback()
+            picker = modal_stack.active()
+            self.assertEqual(set(picker.screen.images), {"Alpha.png", f"{title}.png"})
+            button_named(picker.screen, title).callback()
+            picker.update()
+            self.assertIs(modal_stack.active(), editor_modal)
+            self.assertEqual(getattr(editor, attr).get_at((0, 0)), color)
+            editor.undo()
+            self.assertEqual(getattr(editor, attr).get_at((0, 0)), original)
+            editor.redo()
+            self.assertEqual(getattr(editor, attr).get_at((0, 0)), color)
+
+        country = game.world.nation_data["Alpha"]
+        self.assertNotIn("flag_data", country)
+        self.assertNotIn("portrait_data", country)
+        editor.btn_save.callback()
+        self.assertEqual(queries.decode_b64_to_surf(country["flag_data"], editor.flag_size, country_name="Alpha").get_at((0, 0)), flag)
+        self.assertEqual(queries.decode_b64_to_surf(country["portrait_data"], editor.portrait_size, is_portrait=True, country_name="Alpha").get_at((0, 0)), portrait)
+
     def test_typing_reaches_the_clicked_field_and_captures_the_keyboard(self):
         from screens.editors.edit_country import Edit_Country_Screen
         from ui.navigation.screen import keyboard_input_is_captured

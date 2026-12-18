@@ -85,14 +85,14 @@ EDIT_COUNTRY_SWITCH_BTN_X = 350
 EDIT_COUNTRY_SWITCH_BTN_Y = 20
 EDIT_COUNTRY_CANCEL_POS = (20, 20)
 EDIT_COUNTRY_SAVE_POS = (140, 20)
-EDIT_COUNTRY_ICON_STEP_X = 50   # Export/Import/Reset triplets
+EDIT_COUNTRY_ICON_STEP_X = 50
 EDIT_COUNTRY_ICON_LABEL_GAP = 3
-EDIT_COUNTRY_RESET_OFFSET_X = 100
+EDIT_COUNTRY_IMAGE_ACTION_GAP = 10
 EDIT_COUNTRY_FLAG_ROW_Y = 400
 EDIT_COUNTRY_PORTRAIT_ROW_Y = 520
 EDIT_COUNTRY_TOOLS_ROW_Y = 375
 EDIT_COUNTRY_UNDO_ROW_Y = 425
-EDIT_COUNTRY_MAP_COLOR_Y = 600
+EDIT_COUNTRY_MAP_COLOR_POS = (EDIT_COUNTRY_UI_X3 + 100, 600)
 EDIT_COUNTRY_RESET_COLOR_POS = (c.SCREEN_WIDTH - 330, 550)
 EDIT_COUNTRY_COLOR_BUTTON_FONT_SIZE = 19
 EDIT_COUNTRY_SWATCH_START_Y = 150
@@ -148,8 +148,7 @@ def render_edit_country_buttons(edit_screen):
         edit_screen.open_switch_appearance_menu
     )
 
-    # Flag and portrait rows are the same Export / Import / Reset triplet, so
-    # they come off one spec rather than six near-identical lines.
+    # Both image rows use the same Export, Import, Set, and Reset controls.
     for column_x, row_y, kind, attr in ((EDIT_COUNTRY_UI_X1, EDIT_COUNTRY_FLAG_ROW_Y, "flag", "flag"),
                                         (EDIT_COUNTRY_UI_X2, EDIT_COUNTRY_PORTRAIT_ROW_Y, "portrait", "port")):
         label = kind.capitalize()
@@ -159,16 +158,19 @@ def render_edit_country_buttons(edit_screen):
         setattr(edit_screen, "btn_imp_" + attr, Button(
             column_x + EDIT_COUNTRY_ICON_STEP_X, row_y, "small_square", "green", "Import " + label,
             getattr(edit_screen, "import_" + kind), image=icons.get("import"), show_text=False, font_preset="tiny"))
+        set_button = Button(column_x + 2 * EDIT_COUNTRY_ICON_STEP_X, row_y, "small", "orange", "Set",
+                            lambda k=kind: edit_screen.choose_library_image(k))
+        setattr(edit_screen, "btn_set_" + attr, set_button)
         setattr(edit_screen, "btn_reset_" + attr, Button(
-            column_x + EDIT_COUNTRY_RESET_OFFSET_X, row_y, "small", "red", "Reset",
+            set_button.rect.right + EDIT_COUNTRY_IMAGE_ACTION_GAP, row_y, "small", "red", "Reset",
             lambda k=kind: edit_screen.trigger_reset(k.upper())))
 
     edit_screen.btn_reset_map_color = Button(*EDIT_COUNTRY_RESET_COLOR_POS, "small", "red", "Reset Color", edit_screen.reset_map_color, font_size=EDIT_COUNTRY_COLOR_BUTTON_FONT_SIZE)
 
     edit_screen.elements.extend([
         edit_screen.btn_cancel, edit_screen.btn_save, edit_screen.btn_switch_appearance,
-        edit_screen.btn_exp_flag, edit_screen.btn_imp_flag, edit_screen.btn_reset_flag,
-        edit_screen.btn_exp_port, edit_screen.btn_imp_port, edit_screen.btn_reset_port,
+        edit_screen.btn_exp_flag, edit_screen.btn_imp_flag, edit_screen.btn_set_flag, edit_screen.btn_reset_flag,
+        edit_screen.btn_exp_port, edit_screen.btn_imp_port, edit_screen.btn_set_port, edit_screen.btn_reset_port,
         edit_screen.btn_reset_map_color
     ])
 
@@ -197,7 +199,7 @@ def render_edit_country_buttons(edit_screen):
 
     side_tool_x = EDIT_COUNTRY_UI_X3 + EDIT_COUNTRY_SIDE_TOOL_OFFSET_X
     edit_screen.elements.extend([
-        Button(EDIT_COUNTRY_UI_X3 + EDIT_COUNTRY_RESET_OFFSET_X, EDIT_COUNTRY_MAP_COLOR_Y, "small", "orange", "Map Color", edit_screen.pick_map_color, font_size=EDIT_COUNTRY_COLOR_BUTTON_FONT_SIZE),
+        Button(*EDIT_COUNTRY_MAP_COLOR_POS, "small", "orange", "Map Color", edit_screen.pick_map_color, font_size=EDIT_COUNTRY_COLOR_BUTTON_FONT_SIZE),
         Button(side_tool_x, EDIT_COUNTRY_BRUSH_COLOR_Y, "small_square", "light_grey", "Brush Color", edit_screen.pick_custom_brush_color, image=icons.get("colors"), show_text=False),
         Button(side_tool_x, EDIT_COUNTRY_NULL_COLOR_Y, "small_square", "light_grey", "Null Color", lambda: edit_screen.set_color((0, 0, 0, 0)), image=icons.get("red_line"), show_text=False)
     ])
@@ -327,32 +329,36 @@ class Edit_Country_Screen(Screen):
         self._export_image(self.portrait_surf, "portrait", "Portrait")
 
     def import_flag(self):
-        def on_picked(file_path):
-            if file_path:
-                try:
-                    new_img = pygame.image.load(file_path).convert()
-                    self.flag_surf = pygame.transform.scale(new_img, self.flag_size)
-                    self.save_state()
-                    self.map_screen.show_feedback("Flag imported.")
-                except (pygame.error, OSError):
-                    self.map_screen.show_feedback("Flag import failed.")
-
-        pickers.open_file_browser(self, "Select Flag Image", c.FLAGS_DIR,
-                                  extensions=[".png", ".jpg", ".jpeg", ".bmp"], on_result=on_picked)
+        self._import_image("flag", c.FLAGS_DIR)
 
     def import_portrait(self):
-        def on_picked(file_path):
-            if file_path:
-                try:
-                    new_img = pygame.image.load(file_path).convert()
-                    self.portrait_surf = pygame.transform.scale(new_img, self.portrait_size)
-                    self.save_state()
-                    self.map_screen.show_feedback("Portrait imported.")
-                except (pygame.error, OSError):
-                    self.map_screen.show_feedback("Portrait import failed.")
+        self._import_image("portrait", c.PORTRAITS_DIR)
 
-        pickers.open_file_browser(self, "Select Portrait Image", c.PORTRAITS_DIR,
-                                  extensions=[".png", ".jpg", ".jpeg", ".bmp"], on_result=on_picked)
+    def _import_image(self, kind, directory):
+        pickers.open_file_browser(self, f"Select {kind.title()} Image", directory,
+                                  extensions=[".png", ".jpg", ".jpeg", ".bmp"],
+                                  on_result=lambda path: self._apply_image(path, kind, from_library=False))
+
+    def choose_library_image(self, kind):
+        directory = c.FLAGS_DIR if kind == "flag" else c.PORTRAITS_DIR
+        pickers.open_asset_image_picker(self, f"Set {kind.title()}", directory,
+                                       lambda path: self._apply_image(path, kind, from_library=True))
+
+    def _apply_image(self, path, kind, *, from_library):
+        if not path:
+            return
+        label = kind.title()
+        try:
+            image = pygame.image.load(path)
+            # Library PNGs keep the transparency shown in their thumbnails.
+            image = image.convert_alpha() if from_library else image.convert()
+            image = pygame.transform.scale(image, getattr(self, f"{kind}_size"))
+        except (pygame.error, OSError):
+            self.map_screen.show_feedback(f"{label} {'selection' if from_library else 'import'} failed.")
+            return
+        setattr(self, f"{kind}_surf", image)
+        self.save_state()
+        self.map_screen.show_feedback(f"{label} {'set' if from_library else 'imported'}.")
 
     def refresh_ui(self):
         render_edit_country_buttons(self)
