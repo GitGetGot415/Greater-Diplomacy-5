@@ -303,7 +303,7 @@ def _save_editor(map_screen):
         map_screen.world.nation_data,
         map_screen.world.map_data, general=general)
     if army is None:
-        map_screen.show_feedback("Enter an army name." if not state["name"].strip() else "Enter a valid general name and portrait.")
+        map_screen.show_feedback("Enter an army name." if not state["name"].strip() else "Name and Portrait required!")
         return False
     map_screen.army_editor_state = None
     map_screen.army_custom_symbol_state = None
