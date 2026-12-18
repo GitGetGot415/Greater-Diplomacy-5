@@ -50,12 +50,17 @@ def _load_thumbnail(path, max_w, max_h):
 class ImageSelectScreen(ModalScreen):
     """Scrollable thumbnails for choosing an image from a supplied directory."""
 
-    PANEL_SIZE = (900, 640)
-    COLUMNS = 4
-    TILE_GAP = 18
-    THUMB_MAX = (120, 110)
+    COLUMNS = 6
+    TILE_GAP = 16
+    TILE_SIZE = c.SIZES["character_portrait_tile"]
+    GRID_WIDTH = COLUMNS * TILE_SIZE[0] + (COLUMNS - 1) * TILE_GAP
+    PANEL_SIZE = (GRID_WIDTH + 76, 640)
+    THUMB_PAD = 8
+    LABEL_HEIGHT = 24
+    THUMB_MAX = (TILE_SIZE[0] - 2 * THUMB_PAD, TILE_SIZE[1] - 2 * THUMB_PAD - LABEL_HEIGHT)
     GRID_TOP = 90
-    LABEL_MAX_WIDTH = 170
+    LABEL_MAX_WIDTH = THUMB_MAX[0]
+    LABEL_FONT = "tiny"
     EMPTY_TEXT = "No images found."
 
     def __init__(self, game_state, title, directory, images, on_confirm, *, current_path=None, leading_tile=None):
@@ -87,10 +92,9 @@ class ImageSelectScreen(ModalScreen):
         self.elements = [Button(self.panel_rect.x + 20, self.panel_rect.y + 20, "small", "red",
                                 "Cancel", self.exit_screen, sound_kind="back")]
 
-        tile_w, tile_h = c.SIZES["character_portrait_tile"]
+        tile_w, tile_h = self.TILE_SIZE
         cols = self.COLUMNS
-        grid_w = cols * tile_w + (cols - 1) * self.TILE_GAP
-        grid_x = self.panel_rect.centerx - grid_w // 2
+        grid_x = self.panel_rect.centerx - self.GRID_WIDTH // 2
         grid_top = self.panel_rect.y + self.GRID_TOP
 
         first_image_slot = int(self.leading_tile is not None)
@@ -109,7 +113,7 @@ class ImageSelectScreen(ModalScreen):
                 desired = view_h // 2 - (row * row_h + tile_h // 2)
                 self.scroll.value = max(min(0, view_h - rows * row_h), min(0, desired))
 
-        font = fonts.get("small")
+        font = fonts.get(self.LABEL_FONT)
         for row, y in self.layout_list_rows(rows, row_h, grid_top, view_h=view_h,
                                             cull_top=cull_top, cull_bottom=cull_bottom):
             for col in range(cols):
@@ -122,11 +126,11 @@ class ImageSelectScreen(ModalScreen):
                     continue
                 self._image_tile(self.images[idx - first_image_slot], x, y, font)
 
-    def _image_tile(self, rel_path, x, y, font, *, label=None, color="blue"):
-        label = text_utils.fit_text(label or os.path.splitext(rel_path)[0], font, self.LABEL_MAX_WIDTH)
+    def _image_tile(self, rel_path, x, y, font, *, label=None, color="blue", label_width=None):
+        label = text_utils.fit_text(label or os.path.splitext(rel_path)[0], font, label_width or self.LABEL_MAX_WIDTH)
         btn = Button(x, y, "character_portrait_tile", color, label,
                      lambda p=rel_path: self.select(p), image=self._thumbnail(rel_path),
-                     show_text=True, layout="vertical", font_preset="small", sound_kind="select_sub_category")
+                     show_text=True, layout="vertical", font_preset=self.LABEL_FONT, sound_kind="select_sub_category")
         btn.is_selected = (rel_path == self.current_path)
         return self.add_list_row(btn)
 
@@ -188,12 +192,14 @@ class CharacterSelectScreen(ImageSelectScreen):
 
     def _image_tile(self, rel_path, x, y, font):
         custom = is_custom_portrait(rel_path)
-        btn = super()._image_tile(rel_path, x, y, font, label=_label_for(rel_path), color="purple" if custom else "blue")
+        delete_width = c.SIZES["tiny_square"][0]
+        label_width = self.TILE_SIZE[0] - 2 * delete_width - self.THUMB_PAD if custom else None
+        btn = super()._image_tile(rel_path, x, y, font, label=_label_for(rel_path), color="purple" if custom else "blue", label_width=label_width)
         if custom:
             # Sits flush in the tile's top-right corner, on top of it in both
             # z-order (appended after) and click priority (the tile's own
             # guard below refuses clicks landing inside the X's rect).
-            del_btn = Button(btn.rect.right - 30, y, "tiny_square", "red", "X",
+            del_btn = Button(btn.rect.right - delete_width, y, "tiny_square", "red", "X",
                              lambda p=rel_path: self.start_delete_custom(p))
 
             scroll_guard = self.scroll.guard
