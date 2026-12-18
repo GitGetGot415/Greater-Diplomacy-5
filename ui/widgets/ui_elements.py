@@ -959,6 +959,7 @@ class TextField:
         self.on_change = on_change
         self.pad_x = pad_x
         self.font_preset = font_preset
+        self.text_color = c.COLOR_WHITE
         self.wrap = wrap
         self.active = False
         self.visible = True
@@ -1200,7 +1201,7 @@ class TextField:
             label_surf = label_font.render(self.label, True, c.UI_TEXT_BRIGHT)
             surface.blit(label_surf, label_surf.get_rect(midright=(self.rect.x - 10, self.rect.centery)))
 
-        text_color = c.UI_TEXT_MUTED if self.disabled else c.COLOR_WHITE
+        text_color = c.UI_TEXT_MUTED if self.disabled else self.text_color
         if self.wrap:
             self._draw_wrapped_text(surface, text_color)
         else:

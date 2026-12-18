@@ -691,6 +691,9 @@ class _ArmyEditorModal(ModalScreen):
     def _set_general_name(self, name):
         self.map_screen.army_editor_state["general_name"] = name
 
+    def _general_name_follows_portrait(self):
+        return self.general_name.text.strip() in ("", self.map_screen.army_editor_state["general_portrait_name"])
+
     def _set_color(self, color):
         self.active_color = pygame.Color(color)
 
@@ -724,7 +727,7 @@ class _ArmyEditorModal(ModalScreen):
 
     def _set_portrait(self, portrait, portrait_name):
         state = self.map_screen.army_editor_state
-        if self.general_name.text.strip() in ("", state["general_portrait_name"]):
+        if self._general_name_follows_portrait():
             self.general_name.set_text(portrait_name)
         state["general_portrait"] = portrait
         state["general_portrait_name"] = portrait_name
@@ -795,6 +798,7 @@ class _ArmyEditorModal(ModalScreen):
 
     def _draw_general(self, surface):
         rect = self.panel_rect
+        self.general_name.text_color = c.UI_TEXT_LIGHT if self._general_name_follows_portrait() else c.COLOR_WHITE
         self.label(surface, "Name", (rect.x + 20, rect.y + 98), preset="tiny")
         self.label(surface, "Portrait", (self.canvas_rect.x, self.canvas_rect.y - 19), preset="tiny")
         self.label(surface, "Color Palette", (self.palette_x, self.canvas_rect.y - 19), preset="tiny")
