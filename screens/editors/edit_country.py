@@ -4,6 +4,7 @@ import unicodedata
 from ui.navigation.screen import Screen
 from ui.widgets.ui_elements import TextField, Button
 from ui.widgets import ui_elements
+from ui.bars import ui_bars
 from ui.rendering.font_manager import fonts
 import data.constants as c
 from data import queries
@@ -243,7 +244,7 @@ class Edit_Country_Screen(Screen):
         self.portrait_surf.fill((255, 255, 255, 255))
         
         # Editor State
-        self.active_color = c.COLOR_BLACK
+        self.active_color = pygame.Color(c.COLOR_BLACK)
         self.draw_mode = "BRUSH" # Can be "BRUSH" or "FILL"
         self.fields = {key: TextField(input_box_x, EDIT_COUNTRY_FIELDS_TOP_Y + row * EDIT_COUNTRY_FIELD_STEP_Y, *EDIT_COUNTRY_FIELD_SIZE,
                                       max_length=c.COUNTRY_NAME_MAX_LENGTH, pad_x=10)
@@ -297,9 +298,9 @@ class Edit_Country_Screen(Screen):
         self.orig_leader_title = self.leader_title
         self.orig_map_color = list(self.new_map_color)
 
-        # Added .copy() here to protect the global image cache from being mutated by the brush tools!
-        self.flag_surf = queries.decode_b64_to_surf(p_data.get("flag_data", "DEFAULT"), self.flag_size, is_portrait=False, country_name=self.editing_country).copy()
-        self.portrait_surf = queries.decode_b64_to_surf(p_data.get("portrait_data", "DEFAULT"), self.portrait_size, is_portrait=True, country_name=self.editing_country).copy()
+        # Edit private copies with per-pixel alpha, including for older opaque images.
+        self.flag_surf = queries.decode_b64_to_surf(p_data.get("flag_data", "DEFAULT"), self.flag_size, is_portrait=False, country_name=self.editing_country).convert_alpha()
+        self.portrait_surf = queries.decode_b64_to_surf(p_data.get("portrait_data", "DEFAULT"), self.portrait_size, is_portrait=True, country_name=self.editing_country).convert_alpha()
             
         # Initialize History
         self.history = [(self.flag_surf.copy(), self.portrait_surf.copy())]
@@ -323,12 +324,7 @@ class Edit_Country_Screen(Screen):
         pickers.open_color_picker(self, "Choose Map Color", tuple(self.new_map_color), on_confirm)
 
     def pick_custom_brush_color(self):
-        """Opens a native color picker to select a custom drawing color."""
-        def on_confirm(color):
-            # Re-append the full opacity alpha channel (255) to the returned RGB tuple
-            self.active_color = tuple(color) + (255,)
-        # Slice to [:3] so we only pass RGB to the picker, dropping the Alpha
-        pickers.open_color_picker(self, "Choose Brush Color", tuple(self.active_color)[:3], on_confirm)
+        pickers.open_color_picker(self, "Choose Brush Color", self.active_color, self.set_color, allow_alpha=True)
 
     def _export_image(self, surf, suffix, fallback_name):
         """Export a flag or portrait to the player's chosen PNG destination."""
@@ -366,8 +362,9 @@ class Edit_Country_Screen(Screen):
         try:
             image = pygame.image.load(path)
             # Library PNGs keep the transparency shown in their thumbnails.
-            image = image.convert_alpha() if from_library else image.convert()
-            image = pygame.transform.scale(image, getattr(self, f"{kind}_size"))
+            if not from_library:
+                image = image.convert()
+            image = pygame.transform.scale(image.convert_alpha(), getattr(self, f"{kind}_size"))
         except (pygame.error, OSError):
             self.map_screen.show_feedback(f"{label} {'selection' if from_library else 'import'} failed.")
             return
@@ -379,7 +376,7 @@ class Edit_Country_Screen(Screen):
         render_edit_country_buttons(self)
 
     def set_color(self, color):
-        self.active_color = color
+        self.active_color = pygame.Color(color)
 
     def set_tool(self, tool):
         self.draw_mode = tool            
@@ -421,9 +418,9 @@ class Edit_Country_Screen(Screen):
 
     def confirm_reset(self, target_type):
         if target_type == "FLAG":
-            self.flag_surf = queries.decode_b64_to_surf("DEFAULT", self.flag_size, is_portrait=False, country_name=self.editing_country)
+            self.flag_surf = queries.decode_b64_to_surf("DEFAULT", self.flag_size, is_portrait=False, country_name=self.editing_country).convert_alpha()
         elif target_type == "PORTRAIT":
-            self.portrait_surf = queries.decode_b64_to_surf("DEFAULT", self.portrait_size, is_portrait=True, country_name=self.editing_country)
+            self.portrait_surf = queries.decode_b64_to_surf("DEFAULT", self.portrait_size, is_portrait=True, country_name=self.editing_country).convert_alpha()
 
         self.map_screen.show_feedback(f"{target_type.capitalize()} reset to default.")
         self.save_state()
@@ -439,8 +436,8 @@ class Edit_Country_Screen(Screen):
             self.leader_title = src_data.get("leader_title", "")
             self.new_map_color = list(src_data.get("color", DEFAULT_NATION_COLOR))
             
-            self.flag_surf = queries.decode_b64_to_surf(src_data.get("flag_data", "DEFAULT"), self.flag_size, is_portrait=False, country_name=chosen_country)
-            self.portrait_surf = queries.decode_b64_to_surf(src_data.get("portrait_data", "DEFAULT"), self.portrait_size, is_portrait=True, country_name=chosen_country)
+            self.flag_surf = queries.decode_b64_to_surf(src_data.get("flag_data", "DEFAULT"), self.flag_size, is_portrait=False, country_name=chosen_country).convert_alpha()
+            self.portrait_surf = queries.decode_b64_to_surf(src_data.get("portrait_data", "DEFAULT"), self.portrait_size, is_portrait=True, country_name=chosen_country).convert_alpha()
             
             self.save_state()
             self.map_screen.show_feedback("Appearance copied from " + queries.get_country_display_name(
@@ -609,19 +606,20 @@ class Edit_Country_Screen(Screen):
         # Render Active Color Indicator ("selected")
         color_x = c.SCREEN_WIDTH - 150
         color_y = EDIT_COUNTRY_SELECTED_COLOR_Y
-        
-        if self.active_color == (0, 0, 0, 0):
+        color_rect = pygame.Rect(color_x, color_y, 60, 60)
+
+        if self.active_color.a == 0:
             # Draw a dark background and blit the red line icon over it
-            pygame.draw.rect(surface, (40, 40, 40), (color_x, color_y, 60, 60))
+            pygame.draw.rect(surface, (40, 40, 40), color_rect)
             red_line_icon = ui_elements.UI_ICONS.get("red_line")
             if red_line_icon:
                 # Scale it slightly smaller than the box so the border still looks clean
                 scaled_icon = pygame.transform.scale(red_line_icon, (50, 50))
                 surface.blit(scaled_icon, (color_x + 5, color_y + 5))
         else:
-            pygame.draw.rect(surface, self.active_color, (color_x, color_y, 60, 60))
+            ui_bars.draw_translucent_panel(surface, color_rect, self.active_color)
             
-        pygame.draw.rect(surface, c.COLOR_WHITE, (color_x, color_y, 60, 60), 2)
+        pygame.draw.rect(surface, c.COLOR_WHITE, color_rect, 2)
         surface.blit(normal_font.render("Selected", True, c.UI_TEXT_LIGHT), (color_x, color_y - 20))
 
         # --- Map Color Preview ---

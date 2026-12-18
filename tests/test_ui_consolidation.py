@@ -356,6 +356,43 @@ class EditCountryFieldTests(SharedUiTestCase):
         self.assertEqual(queries.decode_b64_to_surf(country["flag_data"], editor.flag_size, country_name="Alpha").get_at((0, 0)), flag)
         self.assertEqual(queries.decode_b64_to_surf(country["portrait_data"], editor.portrait_size, is_portrait=True, country_name="Alpha").get_at((0, 0)), portrait)
 
+    def test_brush_opacity_survives_hex_edits_and_saves_in_the_image(self):
+        from data import queries
+        from data.queries import images
+        from screens.editors.edit_country import Edit_Country_Screen
+        from ui.navigation import modal_stack
+
+        game = map_double(player_country="Alpha", nation_data={"Alpha": {"name": "Alpha", "color": [1, 2, 3]}},
+                          show_feedback=mock.Mock())
+        editor = Edit_Country_Screen()
+        self.enterContext(mock.patch.object(modal_stack, "_stack", []))
+        with mock.patch.object(queries, "decode_b64_to_surf", side_effect=lambda _data, size, **kwargs: pygame.Surface(size)):
+            editor.start_editor(game)
+
+        brush_color = button_named(editor, "Brush Color")
+        editor.handle_events([click(brush_color.rect.center),
+                              pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=brush_color.rect.center)])
+        modal = modal_stack.active()
+        picker = modal.screen
+        opacity = picker.sliders[3]
+        self.assertEqual(opacity.value, 255)
+        picker.handle_events([click(opacity.handle_rect.center),
+                              pygame.event.Event(pygame.MOUSEMOTION, pos=opacity.rect.center, mobile_touch=True),
+                              pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=opacity.rect.center)])
+        picker.handle_events([click(picker.hex_field.rect.center)])
+        picker.hex_field.set_text("123456")
+        picker.handle_events([key(pygame.K_RETURN)])
+        confirm_pos = button_named(picker, "OK").rect.center
+        picker.handle_events([click(confirm_pos), pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=confirm_pos)])
+        modal.update()
+        self.assertEqual(editor.active_color, (0x12, 0x34, 0x56, 127))
+
+        editor.handle_events([click(editor.flag_rect.topleft)])
+        with mock.patch.object(queries, "scrub_default_images"):
+            editor.btn_save.callback()
+        flag = images.load_png_b64(game.world.nation_data["Alpha"]["flag_data"])
+        self.assertEqual(flag.get_at((0, 0)), (0x12, 0x34, 0x56, 127))
+
     def test_typing_reaches_the_clicked_field_and_captures_the_keyboard(self):
         from screens.editors.edit_country import Edit_Country_Screen
         from ui.navigation.screen import keyboard_input_is_captured
@@ -880,9 +917,12 @@ class OneSoundPerClickTests(SharedUiTestCase):
                 confirm, reset = mock.Mock(), mock.Mock()
                 pickers.open_color_picker(self.controller, "Conversation Theme", (12, 34, 56), confirm, on_reset=reset)
                 screen = modal_stack.active().screen
+                self.assertEqual(len(screen.sliders), 3)
                 self.click_sounds(button_named(screen, label))
                 self.assertTrue(screen.done)
                 self.assertEqual(confirm.call_count, int(label == "OK"))
+                if label == "OK":
+                    confirm.assert_called_once_with((12, 34, 56))
                 self.assertEqual(reset.call_count, int(label == "Reset"))
                 modal_stack.pop()
 
