@@ -36,6 +36,8 @@ EDITOR_TAB_HEIGHT = 32
 GENERAL_PORTRAIT_DRAW_SIZE = 240
 GENERAL_PORTRAIT_CARD_SIZE = 28
 GENERAL_PORTRAIT_CARD_GAP = 6
+ARMY_CARD_ACTION_TOP = 5
+ARMY_CARD_COUNT_GAP = 3
 GENERAL_PALETTE_STEP = 42
 GENERAL_TOOL_STEP = 46
 SYMBOL_TILE_SIZE = 40
@@ -216,11 +218,11 @@ def _set_color_from_position(state, rect, channel, position):
 
 
 def _edit_rect(card):
-    return pygame.Rect(card.right - 47, card.y + 10, 17, 17)
+    return pygame.Rect(card.right - 47, card.y + ARMY_CARD_ACTION_TOP, 17, 17)
 
 
 def _close_rect(card):
-    return pygame.Rect(card.right - 25, card.y + 10, 17, 17)
+    return pygame.Rect(card.right - 25, card.y + ARMY_CARD_ACTION_TOP, 17, 17)
 
 
 def _move_up_rect(card):
@@ -233,7 +235,7 @@ def _move_down_rect(card):
 
 def _target_area_rect(card):
     """The target-area control sits between vertical reorder arrows and Edit."""
-    return pygame.Rect(card.right - 69, card.y + 10, 17, 17)
+    return pygame.Rect(card.right - 69, card.y + ARMY_CARD_ACTION_TOP, 17, 17)
 
 
 def _open_target_area(map_screen, army):
@@ -1065,7 +1067,10 @@ def draw(map_screen, surface, orders_screen=None, selected_ids=None):
         text_x = rect.x + (39 if has_emblem else 9)
         name_text = army["name"]
         count_text = f"{len(army.get('unit_ids', []))} units"
-        general = army.get("general")
+        if not unassigned:
+            text_width = _move_up_rect(rect).left - text_x - 4
+            name_text = text_utils.fit_text(name_text, text_font, text_width)
+        general = None if unassigned else army.get("general")
         if general:
             portrait = general.get("portrait_data")
             if portrait:
@@ -1076,14 +1081,13 @@ def draw(map_screen, surface, orders_screen=None, selected_ids=None):
                 surface.blit(thumbnail, image_rect)
                 pygame.draw.rect(surface, border_color, image_rect, 1)
                 surface.set_clip(tray)
-            text_width = _move_up_rect(rect).left - text_x - 4
-            name_text = text_utils.fit_text(name_text, text_font, text_width)
-            count_text = text_utils.fit_text(f"{count_text} · {general['name']}", text_font, text_width)
+            general_name = text_font.render(text_utils.fit_text(general["name"], text_font, text_width), True, (205, 220, 235))
+            surface.blit(general_name, (text_x, rect.y + 23))
         name = text_font.render(name_text, True, (245, 245, 250))
         count = text_font.render(count_text, True, (205, 220, 235))
         surface.blit(name, (text_x, rect.y + 6))
-        surface.blit(count, (text_x, rect.y + 23))
         if unassigned:
+            surface.blit(count, (text_x, rect.y + 23))
             continue
         first_army_index = int(armies[0]["id"] == c.UNASSIGNED_ARMY_ID)
         for arrow_rect, label, enabled in (
@@ -1110,6 +1114,8 @@ def draw(map_screen, surface, orders_screen=None, selected_ids=None):
         ui_elements.draw_pixel_button(surface, close_rect, (130, 45, 45))
         x = text_font.render("X", True, (255, 235, 235))
         surface.blit(x, x.get_rect(center=close_rect.center))
+        count_position = ((target_area_rect.left + close_rect.right) // 2, target_area_rect.bottom + ARMY_CARD_COUNT_GAP)
+        surface.blit(count, count.get_rect(midtop=count_position))
     if show_create:
         create_rect = _create_rect(tray, armies, map_screen.scroll_state("army_panel").value)
         if create_rect.colliderect(tray):
