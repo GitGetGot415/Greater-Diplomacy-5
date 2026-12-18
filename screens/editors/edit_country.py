@@ -86,6 +86,7 @@ EDIT_COUNTRY_SWITCH_BTN_Y = 20
 EDIT_COUNTRY_CANCEL_POS = (20, 20)
 EDIT_COUNTRY_SAVE_POS = (140, 20)
 EDIT_COUNTRY_ICON_STEP_X = 50   # Export/Import/Reset triplets
+EDIT_COUNTRY_ICON_LABEL_GAP = 3
 EDIT_COUNTRY_RESET_OFFSET_X = 100
 EDIT_COUNTRY_FLAG_ROW_Y = 400
 EDIT_COUNTRY_PORTRAIT_ROW_Y = 520
@@ -93,6 +94,7 @@ EDIT_COUNTRY_TOOLS_ROW_Y = 375
 EDIT_COUNTRY_UNDO_ROW_Y = 425
 EDIT_COUNTRY_MAP_COLOR_Y = 600
 EDIT_COUNTRY_RESET_COLOR_POS = (c.SCREEN_WIDTH - 330, 550)
+EDIT_COUNTRY_COLOR_BUTTON_FONT_SIZE = 19
 EDIT_COUNTRY_SWATCH_START_Y = 150
 EDIT_COUNTRY_SWATCH_STEP = 45
 EDIT_COUNTRY_SWATCH_COLUMNS = 8
@@ -151,15 +153,15 @@ def render_edit_country_buttons(edit_screen):
         label = kind.capitalize()
         setattr(edit_screen, "btn_exp_" + attr, Button(
             column_x, row_y, "small_square", "blue", "Export " + label,
-            getattr(edit_screen, "export_" + kind), image=icons.get("export"), show_text=False))
+            getattr(edit_screen, "export_" + kind), image=icons.get("export"), show_text=False, font_preset="tiny"))
         setattr(edit_screen, "btn_imp_" + attr, Button(
             column_x + EDIT_COUNTRY_ICON_STEP_X, row_y, "small_square", "green", "Import " + label,
-            getattr(edit_screen, "import_" + kind), image=icons.get("import"), show_text=False))
+            getattr(edit_screen, "import_" + kind), image=icons.get("import"), show_text=False, font_preset="tiny"))
         setattr(edit_screen, "btn_reset_" + attr, Button(
             column_x + EDIT_COUNTRY_RESET_OFFSET_X, row_y, "small", "red", "Reset",
             lambda k=kind: edit_screen.trigger_reset(k.upper())))
 
-    edit_screen.btn_reset_map_color = Button(*EDIT_COUNTRY_RESET_COLOR_POS, "small", "red", "Reset Color", edit_screen.reset_map_color)
+    edit_screen.btn_reset_map_color = Button(*EDIT_COUNTRY_RESET_COLOR_POS, "small", "red", "Reset Color", edit_screen.reset_map_color, font_size=EDIT_COUNTRY_COLOR_BUTTON_FONT_SIZE)
 
     edit_screen.elements.extend([
         edit_screen.btn_cancel, edit_screen.btn_save, edit_screen.btn_switch_appearance,
@@ -186,11 +188,14 @@ def render_edit_country_buttons(edit_screen):
                    lambda t=tool: edit_screen.set_tool(t), image=icons.get(icon_name), show_text=False)
         )
 
+    for slot, (label, callback) in enumerate((("Undo", edit_screen.undo), ("Redo", edit_screen.redo))):
+        button = Button(EDIT_COUNTRY_UI_X3 + slot * EDIT_COUNTRY_ICON_STEP_X, EDIT_COUNTRY_UNDO_ROW_Y, "small_square", "grey", label, callback)
+        button.fit_text = button.fit_single_line = True
+        edit_screen.elements.append(button)
+
     side_tool_x = EDIT_COUNTRY_UI_X3 + EDIT_COUNTRY_SIDE_TOOL_OFFSET_X
     edit_screen.elements.extend([
-        Button(EDIT_COUNTRY_UI_X3, EDIT_COUNTRY_UNDO_ROW_Y, "small_square", "grey", "Undo", edit_screen.undo),
-        Button(EDIT_COUNTRY_UI_X3 + EDIT_COUNTRY_ICON_STEP_X, EDIT_COUNTRY_UNDO_ROW_Y, "small_square", "grey", "Redo", edit_screen.redo),
-        Button(EDIT_COUNTRY_UI_X3 + EDIT_COUNTRY_RESET_OFFSET_X, EDIT_COUNTRY_MAP_COLOR_Y, "small", "orange", "Map Color", edit_screen.pick_map_color),
+        Button(EDIT_COUNTRY_UI_X3 + EDIT_COUNTRY_RESET_OFFSET_X, EDIT_COUNTRY_MAP_COLOR_Y, "small", "orange", "Map Color", edit_screen.pick_map_color, font_size=EDIT_COUNTRY_COLOR_BUTTON_FONT_SIZE),
         Button(side_tool_x, EDIT_COUNTRY_BRUSH_COLOR_Y, "small_square", "light_grey", "Brush Color", edit_screen.pick_custom_brush_color, image=icons.get("colors"), show_text=False),
         Button(side_tool_x, EDIT_COUNTRY_NULL_COLOR_Y, "small_square", "light_grey", "Null Color", lambda: edit_screen.set_color((0, 0, 0, 0)), image=icons.get("red_line"), show_text=False)
     ])
@@ -569,6 +574,11 @@ class Edit_Country_Screen(Screen):
         # Labels
         surface.blit(heading_font.render("Flag (60x40)", True, c.UI_TEXT_LIGHT), (input_box_x, 110))
         surface.blit(heading_font.render("Leader Portrait (60x60)", True, c.UI_TEXT_LIGHT), (second_right_ui_x, 110))
+
+        for label, buttons in (("Export", (self.btn_exp_flag, self.btn_exp_port)),
+                               ("Import", (self.btn_imp_flag, self.btn_imp_port))):
+            for button in buttons:
+                button.draw_label(surface, label, midtop=(button.rect.centerx, button.rect.bottom + EDIT_COUNTRY_ICON_LABEL_GAP))
         
         # Render Palette & Tool Header
         surface.blit(heading_font.render("Color Palette", True, c.UI_TEXT_LIGHT), (right_ui_x, 110))
