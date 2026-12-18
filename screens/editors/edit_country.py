@@ -101,8 +101,9 @@ EDIT_COUNTRY_SWATCH_START_Y = 150
 EDIT_COUNTRY_SWATCH_STEP = 45
 EDIT_COUNTRY_SWATCH_COLUMNS = 8
 EDIT_COUNTRY_PALETTE_PANEL_RECT = pygame.Rect(EDIT_COUNTRY_UI_X3 - 25, 85, 405, 405)
-EDIT_COUNTRY_PALETTE_PANEL_COLORS = ((72, 44, 29), (133, 91, 55))
-EDIT_COUNTRY_PALETTE_FRAME_COLORS = ((232, 232, 232), (152, 152, 152))
+EDIT_COUNTRY_PALETTE_PANEL_COLORS = ((72, 44, 29), (143, 101, 65))
+EDIT_COUNTRY_PALETTE_FRAME_COLORS = ((232, 232, 232), (64, 64, 64))
+EDIT_COUNTRY_PALETTE_GRADIENT_BANDS = 20
 EDIT_COUNTRY_PALETTE_FRAME_WIDTH = 8
 EDIT_COUNTRY_PALETTE_BORDER_WIDTH = 2
 EDIT_COUNTRY_SIDE_TOOL_OFFSET_X = 225
@@ -270,9 +271,9 @@ class Edit_Country_Screen(Screen):
         inner_border_rect = frame_rect.inflate(-2 * EDIT_COUNTRY_PALETTE_FRAME_WIDTH, -2 * EDIT_COUNTRY_PALETTE_FRAME_WIDTH)
         panel_rect = inner_border_rect.inflate(border_inset, border_inset)
         self.palette_background.fill(c.COLOR_BLACK)
-        ui_elements.draw_color_gradient(self.palette_background, frame_rect, EDIT_COUNTRY_PALETTE_FRAME_COLORS, stepped=False)
+        ui_elements.draw_color_gradient(self.palette_background, frame_rect, EDIT_COUNTRY_PALETTE_FRAME_COLORS, bands=EDIT_COUNTRY_PALETTE_GRADIENT_BANDS)
         self.palette_background.fill(c.COLOR_BLACK, inner_border_rect)
-        ui_elements.draw_color_gradient(self.palette_background, panel_rect, EDIT_COUNTRY_PALETTE_PANEL_COLORS, stepped=False)
+        ui_elements.draw_color_gradient(self.palette_background, panel_rect, EDIT_COUNTRY_PALETTE_PANEL_COLORS, bands=EDIT_COUNTRY_PALETTE_GRADIENT_BANDS)
 
     def on_enter(self, app, previous):
         self.back_state = "PUPPETS" if previous is not None and previous is app.states.get("PUPPETS") else "MAP"
