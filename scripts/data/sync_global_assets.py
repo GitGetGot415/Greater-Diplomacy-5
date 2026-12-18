@@ -1,4 +1,4 @@
-"""Update GD5's tracked asset copy from a local Global-Assets repository."""
+"""Pull updates for Global-Assets and import them into GD5."""
 
 import argparse
 from pathlib import Path
@@ -16,9 +16,9 @@ from data.io.game_files import GLOBAL_ASSET_FOLDERS, GLOBAL_ASSETS_DIR
 REVISION_FILE = ROOT / f"{GLOBAL_ASSETS_DIR}.commit"
 
 
-def git(repository, *arguments, input_data=None):
+def git(repository, *arguments, input_data=None, show_output=False):
     return subprocess.run(["git", "-C", str(repository), *arguments], input=input_data,
-                          stdout=subprocess.PIPE, check=True).stdout
+                          stdout=None if show_output else subprocess.PIPE, check=True).stdout
 
 
 def resolve_commit(repository, revision):
@@ -42,11 +42,19 @@ def sync(repository, revision):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("revision", nargs="?", default="HEAD", help="Commit, tag, or branch in the local asset repository.")
+    parser.add_argument("revision", nargs="?", help="Import this local commit, tag, or branch without pulling updates.")
     parser.add_argument("--repo", type=Path, default=ROOT.parent / "Global-Assets", help="Path to the local Global-Assets repository.")
     args = parser.parse_args()
     try:
-        sync(args.repo.resolve(), args.revision)
+        repository = args.repo.resolve()
+        revision = args.revision
+        if revision is None:
+            checkout_root = Path(git(repository, "rev-parse", "--show-toplevel").decode("utf-8").strip()).resolve()
+            if checkout_root != repository or repository == ROOT:
+                parser.exit(1, "Use --repo to select the root folder of the separate Global-Assets checkout.\n")
+            git(repository, "pull", "--ff-only", show_output=True)
+            revision = "HEAD"
+        sync(repository, revision)
     except OSError as error:
         parser.exit(1, f"{error}\n")
     except subprocess.CalledProcessError as error:

@@ -25,7 +25,7 @@ automatically upd everything to latest version on github.
 
 GD5 includes its copy of the shared assets in `assets/Global-Assets/`. The file `assets/Global-Assets.commit` records the source commit.
 
-Keep a local `Global-Assets` checkout next to GD5 and commit asset edits there. To import its current commit, run `python scripts/data/sync_global_assets.py` from GD5. Pass a commit or tag to select a different revision. Use `--repo` if the shared checkout is in a different folder. Review the resulting asset changes and commit them with the updated revision file.
+Keep a local [Global-Assets](https://github.com/GitGetGot415/Global-Assets) checkout next to GD5. From the GD5 folder, run `python scripts/data/sync_global_assets.py` to pull updates into that checkout and import its current commit. Pass a commit or tag to import a local revision without pulling. Use `--repo` if the shared checkout is in a different folder. Review the asset changes and commit them with the updated revision file.
 
 ## For MacOS Users
 When installing Greater Diplomacy 5, and double clicking "main" artifact that is extracted from packaged on itch.io zip it might display this popup
