@@ -37,7 +37,6 @@ from ui.rendering.font_manager import fonts
 
 from ui.navigation import screen_runner
 
-FILE_SYSTEM_ICONS_DIR = "assets/file_system"
 
 
 IS_WINDOWS = os.name == "nt"
@@ -74,7 +73,7 @@ GAME_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__
 # .svg	        # SVG.png
 # .txt	        # Text.png
 
-# Files in FILE_SYSTEM_ICONS_DIR.
+# Files in the file browser icon folder.
 FOLDER_ICON = "Folder.png"
 HOME_ICON = "Home.png"
 DOWNLOADS_ICON = "Downloads.png"
@@ -979,7 +978,7 @@ class FileBrowserScreen(ModalScreen):
         """Centers the pixel art at its native size in a fixed square. The icons
         differ in size, and the square keeps the names beside them aligned."""
         if name not in self._icons:
-            art = ui_bars.get_ui_image(name, directory=FILE_SYSTEM_ICONS_DIR)
+            art = ui_bars.get_ui_image(name, directory=c.FILE_SYSTEM_ICONS_DIR)
             icon = pygame.Surface((self.ICON_SIZE, self.ICON_SIZE), pygame.SRCALPHA)
             icon.blit(art, art.get_rect(center=icon.get_rect().center))
             self._icons[name] = icon

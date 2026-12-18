@@ -3,7 +3,7 @@
 This module must remain safe to import without game or packaging engines.
 """
 
-from data.io.game_files import DESKTOP_SOURCE_FILES, EXPORTS_DIR, NATIVE_BINARIES, SOURCE_FILES, SOURCE_PACKAGES
+from data.io.game_files import ASSETS_ROOT_DIR, DESKTOP_SOURCE_FILES, EXPORTS_DIR, NATIVE_BINARIES, SOURCE_FILES, SOURCE_PACKAGES
 from data.io.starting_defaults import PREFERENCE_FILES, STARTING_DEFAULTS_PATH, read_starting_defaults
 
 WINDOWS_DIST_DIR = "dist/windows"
@@ -35,7 +35,7 @@ def android_apk():
     return f"dist/android/GD5 ANDROID {GAME_VERSION}.apk"
 
 
-ANDROID_ICON = "assets/icon/icon.png"
+ANDROID_ICON = "icon/icon.png"
 # Android loads the gzip game bundle. Pygbag's ZIP-format .apk is only for web hosting.
 ANDROID_WEB_EXCLUDED_PATTERNS = ("*.apk",)
 # Mirror the tested Pygbag runtime inside the APK. Verify cached downloads too:
@@ -58,7 +58,7 @@ ANDROID_RUNTIME_FILES = {
     "vt/xterm.css": "832f3f2c603b43ad4351ff04970150cc7a873014276db126a6065c6dd81e4872",
     "vt/xterm-addon-image.js": "a4795cf0998c595de120f79a69c6e522db5fff28dba7c50c1e872ea81a89fd81",
 }
-DATA_DIRS = ("assets", "base_maps", "scenarios")
+DATA_DIRS = (ASSETS_ROOT_DIR, "base_maps", "scenarios")
 EMPTY_DIRS = ("saves", "tournament_saves", "mods", EXPORTS_DIR)
 WEB_EXCLUDED_SUBPACKAGES = ()
 DEV_ONLY_PACKAGES = ("data.generators",)

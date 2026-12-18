@@ -12,7 +12,6 @@ from ui.widgets.text_utils import fit_text
 from map_logic.system32 import combat_rules
 from data.io import country_io
 
-TERRAINS_DIR = "assets/terrains"
 
 # Small inline flag icon used in the garrison list, matching the FLAG_SIZE aspect ratio
 GARRISON_FLAG_SIZE = flag_icons.ROW_FLAG_SIZE
@@ -360,7 +359,7 @@ def draw_unit_roster(map_screen, surface, province, units, is_visible, x, y, wid
 
 @lru_cache(maxsize=32)
 def _terrain_picture(terrain):
-    original = ui_bars.get_ui_image(f"{terrain.title()}.png", directory=TERRAINS_DIR)
+    original = ui_bars.get_ui_image(f"{terrain.title()}.png", directory=c.TERRAINS_DIR)
     width = SIDEBAR_INFO_WIDTH - 20
     picture = pygame.transform.scale(original, (width, width // 3))
     pygame.draw.rect(picture, (100, 100, 100), picture.get_rect(), 2)

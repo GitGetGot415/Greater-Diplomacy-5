@@ -9,7 +9,7 @@ import unittest
 from unittest import mock
 
 from data import constants as c, queries
-from data.io import standalone_game, standalone_music
+from data.io import game_files, standalone_game, standalone_music
 from data.map import load_map
 from tests.test_scenario_metadata import editor
 from tests.stub_map_screen import state_owner
@@ -50,8 +50,8 @@ class StandaloneMusicTests(unittest.TestCase):
         self.icon.unlink()
         _copies, files = standalone_music.export_files(music, "Scenario")
         exported = {Path(path): data for path, data in files}
-        self.assertEqual(exported[Path(c.MUSIC_DIR) / "Custom Album/Opening.mp3"], b"custom audio")
-        self.assertEqual(exported[Path(c.MUSIC_DIR) / "Custom Album/icon.png"], self.png)
+        self.assertEqual(exported[Path(game_files.MUSIC_ASSET_DIR) / "Custom Album/Opening.mp3"], b"custom audio")
+        self.assertEqual(exported[Path(game_files.MUSIC_ASSET_DIR) / "Custom Album/icon.png"], self.png)
         self.assertEqual(music["starting_song"], "Opening.mp3")
 
     def test_shared_import_validation_rejects_non_music_and_false_pngs(self):
@@ -98,14 +98,15 @@ class StandaloneMusicTests(unittest.TestCase):
             steps = standalone_game.export_steps(str(scenario), "Scenario", settings)
             completed = list(steps)
         self.assertEqual(len(completed), steps.total)
-        self.assertEqual((destination / c.MUSIC_DIR / "Custom Album/Opening.mp3").read_bytes(), b"custom audio")
-        self.assertEqual((destination / c.MUSIC_DIR / "Custom Album/icon.png").read_bytes(), self.png)
-        self.assertTrue((destination / c.MUSIC_DIR / "Fixture Base/base.mp3").is_file())
-        self.assertFalse((destination / c.MUSIC_DIR / "Other Base").exists())
+        music_target = destination / game_files.MUSIC_ASSET_DIR
+        self.assertEqual((music_target / "Custom Album/Opening.mp3").read_bytes(), b"custom audio")
+        self.assertEqual((music_target / "Custom Album/icon.png").read_bytes(), self.png)
+        self.assertTrue((music_target / "Fixture Base/base.mp3").is_file())
+        self.assertFalse((music_target / "Other Base").exists())
         active = json.loads((destination / "data/json/active_albums.json").read_text(encoding="utf-8"))
         starting = json.loads((destination / "data/json/starting_song.json").read_text(encoding="utf-8"))
         self.assertEqual(active, ["Custom Album", "Fixture Base"])
-        self.assertEqual(starting, {"track": f"{c.MUSIC_DIR}/Custom Album/Opening.mp3"})
+        self.assertEqual(starting, {"track": f"{game_files.MUSIC_ASSET_DIR}/Custom Album/Opening.mp3"})
         defaults = json.loads((destination / "data/json/starting_defaults.json").read_text(encoding="utf-8"))
         self.assertEqual(defaults["active_albums.json"], active)
         self.assertEqual(defaults["starting_song.json"], starting)
@@ -118,7 +119,7 @@ class StandaloneMusicTests(unittest.TestCase):
         song = self.root / "Song.json"
         song.write_text(json.dumps({"format": "BeepBox", "channels": []}), encoding="utf-8")
         for name in ("beepbox", "ultrabox"):
-            engine = Path("assets") / name
+            engine = Path(c.ASSETS_ROOT_DIR) / name
             engine.mkdir()
             (engine / "synth.js").write_text("fixture", encoding="utf-8")
         music = standalone_music.import_song({"album_name": "Custom"}, str(song), starting=True)

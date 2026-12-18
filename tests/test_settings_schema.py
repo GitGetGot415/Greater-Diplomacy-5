@@ -11,6 +11,7 @@ written out by hand on purpose: they have to fail loudly if the table moves.
 """
 
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 
@@ -157,6 +158,11 @@ class RoundTripTests(unittest.TestCase):
                 values[name] = ["assets/music/Fixture/one.ogg", "assets/music/Fixture/two.json"]
                 saved = settings_schema.to_json_dict(values)
                 self.assertEqual(settings_schema.from_json_dict(saved)[name], values[name])
+                controller = SimpleNamespace()
+                with mock.patch.object(c, "MUSIC_DIR", "assets/local/music"):
+                    settings_schema.apply_to_controller(controller, settings_schema.from_json_dict(saved))
+                self.assertEqual(getattr(controller, name), ["assets/local/music/Fixture/one.ogg", "assets/local/music/Fixture/two.json"])
+                self.assertEqual(settings_schema.to_json_dict(settings_schema.from_controller(controller))[name], values[name])
                 saved.pop(name)
                 self.assertEqual(settings_schema.from_json_dict(saved)[name],
                                  settings_schema.defaults()[name])

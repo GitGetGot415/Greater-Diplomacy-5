@@ -352,7 +352,7 @@ class Menu(Screen):
         # A standalone game's menu shows no title. Its Credits screen names Greater Diplomacy 5.
         try:
             if not self.is_standalone:
-                raw_title = pygame.image.load("assets/backgrounds/Title.png").convert_alpha()
+                raw_title = pygame.image.load(f"{c.BACKGROUNDS_DIR}/Title.png").convert_alpha()
                 title_width = min(raw_title.get_width(), c.SCREEN_WIDTH - 80)
                 title_scale = title_width / raw_title.get_width()
                 title_size = (title_width, int(raw_title.get_height() * title_scale))
@@ -580,7 +580,7 @@ class Menu(Screen):
     def _load_scenery(self):
         """Load the sign, both grounds, and the Hildehrand portrait for the GD5 menu."""
         try:
-            raw_image = pygame.image.load("assets/images/The Sign.png").convert_alpha()
+            raw_image = pygame.image.load(f"{c.ASSETS_DIR}/The Sign.png").convert_alpha()
             
             # --- EDIT THIS NUMBER TO CHANGE THE SIZE ---
             # 1.0 is normal size. 0.5 is half size. 2.0 is double size.
@@ -605,7 +605,7 @@ class Menu(Screen):
         # same as the sign so the pixel art matches, and rides along with the
         # sign's slide-in as a single unit rather than animating on its own.
         try:
-            raw_ground = pygame.image.load("assets/images/Right Ground.png").convert_alpha()
+            raw_ground = pygame.image.load(f"{c.ASSETS_DIR}/Right Ground.png").convert_alpha()
             ground_size = (int(raw_ground.get_width() * scale_factor), int(raw_ground.get_height() * scale_factor))
             self.right_ground_image = pygame.transform.scale(raw_ground, ground_size)
             self.right_ground_rect = self.right_ground_image.get_rect()
@@ -621,7 +621,7 @@ class Menu(Screen):
         # off the right ground's own left-edge distance so the two sit
         # symmetrically either side of the screen's centre.
         try:
-            raw_left_ground = pygame.image.load("assets/images/Left Ground.png").convert_alpha()
+            raw_left_ground = pygame.image.load(f"{c.ASSETS_DIR}/Left Ground.png").convert_alpha()
             left_ground_size = (int(raw_left_ground.get_width() * scale_factor),
                                 int(raw_left_ground.get_height() * scale_factor))
             self.left_ground_image = pygame.transform.scale(raw_left_ground, left_ground_size)

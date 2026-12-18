@@ -197,7 +197,7 @@ def render_settings_buttons(settings_screen):
         shortcuts_y = y + GENERAL_PLAYER_SLIDER_GAP + GENERAL_SHORTCUT_GAP
         screen.elements.extend([
             Button(screen.content_x, shortcuts_y, SETTINGS_LINK_SIZE, "purple", "Keybinds", screen.open_keybinds, image=ui_bars.get_ui_image("Keybind.png", scale=0.6), font_preset="small"),
-            Button(screen.content_x + SETTINGS_LINK_SIZE[0] + SETTINGS_LINK_GAP, shortcuts_y, SETTINGS_LINK_SIZE, "purple", "Mouse Settings", screen.open_mouse_settings, image=ui_bars.get_ui_image("Blank.png", scale=0.4, directory=f"{c.ASSETS_ROOT_DIR}/mouse"), font_preset="small"),
+            Button(screen.content_x + SETTINGS_LINK_SIZE[0] + SETTINGS_LINK_GAP, shortcuts_y, SETTINGS_LINK_SIZE, "purple", "Mouse Settings", screen.open_mouse_settings, image=ui_bars.get_ui_image("Blank.png", scale=0.4, directory=c.MOUSE_DIR), font_preset="small"),
         ])
 
         display_info_x = screen.second_x + GENERAL_OPTION_SIZE[0] + SETTINGS_INFO_GAP_X

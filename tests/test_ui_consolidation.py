@@ -1017,22 +1017,24 @@ class OneSoundPerClickTests(SharedUiTestCase):
         edit.assert_called_once_with("A")
 
     def test_asset_folder_and_file_clicks_play_selection_sounds_once(self):
+        from data.io.game_files import GLOBAL_ASSETS_DIR, LOCAL_ASSETS_DIR, asset_folders
         from screens.menus import view_assets
         from ui import sound_effects
 
         with tempfile.TemporaryDirectory() as temporary:
-            for folder in ("First", "Second"):
+            for folder in (f"{LOCAL_ASSETS_DIR}/First", f"{GLOBAL_ASSETS_DIR}/flags"):
                 directory = Path(temporary, folder)
-                directory.mkdir()
+                directory.mkdir(parents=True)
                 (directory / "fixture.txt").write_text("Fixture text", encoding="utf-8")
-            with mock.patch.object(view_assets.c, "ASSETS_ROOT_DIR", temporary), \
+            with mock.patch.object(view_assets, "asset_folders", wraps=lambda _: asset_folders(temporary)), \
                     mock.patch.object(sound_effects, "play_ui_sound") as sound:
                 screen = view_assets.View_Assets()
                 sound.assert_not_called()
-                self.assertEqual(self.click_sounds(button_named(screen, "Second")), ["select_category"])
-                self.assertEqual(screen.current_folder, "Second")
+                self.assertEqual(self.click_sounds(button_named(screen, "flags")), ["select_category"])
+                self.assertEqual(screen.current_folder, "flags")
                 self.assertEqual(self.click_sounds(button_named(screen, "fixture.txt")), ["select_sub_category"])
                 self.assertEqual(screen.current_file, "fixture.txt")
+                self.assertEqual(screen.preview_kind, "text")
 
     def test_guest_lobby_popup_buttons_play_only_info(self):
         lobby = LobbyTests().guest_lobby()

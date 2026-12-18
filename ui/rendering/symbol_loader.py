@@ -12,17 +12,17 @@ from data.queries import get_base_item_name
 # Classic unit art is kept in its own flat style folder, just like the
 # alternate art styles below. Combat bubbles have their own flat folder too;
 # both are loaded into the shared symbol registry by symbol_loader.
-CLASSIC_UNIT_ART_DIR = "assets/classic"
-COMBAT_BUBBLES_DIR = "assets/combat_bubbles"
+CLASSIC_UNIT_ART_DIR = f"{c.ASSETS_ROOT_DIR}/classic"
+COMBAT_BUBBLES_DIR = f"{c.ASSETS_ROOT_DIR}/combat_bubbles"
 # Factory and recruitment center building art, kept out of the flat
 # assets/images set since building names/levels multiply fast. Loaded into
 # the same SYMBOLS name->Surface map as ASSETS_DIR -- see symbol_loader.load_symbols.
-BUILDINGS_DIR = "assets/buildings"
+BUILDINGS_DIR = f"{c.ASSETS_ROOT_DIR}/buildings"
 # Alternate unit-art sets live in their own folder under here, named after the
 # style (e.g. assets/hanskolmer). Each has a unit_art.json file for culture
 # metadata and can contain baseline/tiered art filenames such as
 # artillery.png and infantry_<year>.png.
-UNIT_ART_STYLES_DIR = "assets"
+UNIT_ART_STYLES_DIR = c.ASSETS_ROOT_DIR
 
 
 SYMBOLS = {}

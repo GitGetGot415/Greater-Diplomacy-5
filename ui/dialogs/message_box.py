@@ -1,6 +1,5 @@
 import functools
 import json
-import os
 import re
 
 import pygame
@@ -313,7 +312,7 @@ class _NavigationIntroPopup:
     # This is what edits how offset the tutorial popup is when it spawns!
     INITIAL_CENTER_Y_OFFSET = -32
     BORDER_COLOR = _KIND_ACCENTS["info"]
-    MOUSE_DIR = os.path.join(c.ASSETS_ROOT_DIR, "mouse")
+    MOUSE_DIR = c.MOUSE_DIR
     TITLE_COLOR = c.COLOR_WHITE
     HEADING_COLOR = (130, 205, 255)
     TEXT_COLOR = (225, 225, 225)

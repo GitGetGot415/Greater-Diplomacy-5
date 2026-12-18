@@ -876,6 +876,6 @@ class TransportSaveSmokeTests(unittest.TestCase):
         for name in names:
             unit_level = queries.get_unit_research_requirement(name)[1]
             self.assertTrue(queries.is_unit_unlocked(name, dict(research, **{key: unit_level})))
-        for path in ("assets/classic/Monoplane Transport.png", "assets/images/Air Transport.png",
-                     "assets/images/Air Drop.png"):
+        for path in (f"{c.ASSETS_ROOT_DIR}/classic/Monoplane Transport.png", f"{c.ASSETS_DIR}/Air Transport.png",
+                     f"{c.ASSETS_DIR}/Air Drop.png"):
             self.assertEqual(Path(path).read_bytes()[:8], b"\x89PNG\r\n\x1a\n")

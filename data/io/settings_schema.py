@@ -13,7 +13,7 @@ from dataclasses import dataclass
 import math
 
 import data.constants as c
-from data.io import starting_defaults
+from data.io import game_files, starting_defaults
 from data import migrations
 # Preserve older imports. The rules have one owner in data.migrations.
 from data.migrations import migrate_setting_names, normalize_ai_mode
@@ -65,7 +65,10 @@ def _coerce_song_list(value):
     """Keep the song paths of a saved tactical song list, with forward slashes."""
     if not isinstance(value, list):
         return []
-    return [song.replace("\\", "/") for song in value if isinstance(song, str) and song]
+    return [game_files.distribution_asset_path(song) for song in value if isinstance(song, str) and song]
+
+
+_TACTICAL_SONG_SETTINGS = ("tactical_infantry_songs", "tactical_tank_songs")
 
 
 def _coerce_control_mode(value):
@@ -166,6 +169,8 @@ def _filled_values(values):
 def to_json_dict(values):
     """The on-disk shape, minus keybinds (keybind_io adds those)."""
     filled = _filled_values(values)
+    for name in _TACTICAL_SONG_SETTINGS:
+        filled[name] = _coerce_song_list(filled[name])
     return {field.json_key: filled[field.name] for field in SETTINGS_FIELDS}
 
 
@@ -183,6 +188,8 @@ def from_controller(controller):
 def apply_to_controller(controller, values):
     """Writes settings onto the Controller under their canonical names."""
     filled = _filled_values(values)
+    for name in _TACTICAL_SONG_SETTINGS:
+        filled[name] = [game_files.music_track_path(track, c.MUSIC_DIR) for track in _coerce_song_list(filled[name])]
     for field in SETTINGS_FIELDS:
         setattr(controller, field.name, filled[field.name])
     return filled

@@ -17,6 +17,7 @@ from beepbox_audio import (
     is_beepbox_song, has_beepbox_replacement,
 )
 from compilation_scripts import build_support
+from data import constants as c
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -92,7 +93,7 @@ class UltraBoxFileTests(unittest.TestCase):
             _native_sample_data(song)
 
     def test_all_platforms_include_ultrabox_runtime_assets(self):
-        files = [ROOT / "assets/ultrabox" / name for name in (
+        files = [ROOT / c.ASSETS_ROOT_DIR / "ultrabox" / name for name in (
             "ultrabox_synth.min.js", "gd5_adapter.js", "LICENSE.md",
         )]
         for platform in ("windows", "macos", "web"):
@@ -294,7 +295,7 @@ finally:
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary, "ultrabox.json")
             path.write_text(json.dumps(song), encoding="utf-8")
-            paths = [str(path), str(ROOT / "assets/music/Greater Diplomacy 5/Dschungel.json")]
+            paths = [str(path), str(ROOT / c.MUSIC_DIR / "Greater Diplomacy 5/Dschungel.json")]
             environment = dict(os.environ, SDL_AUDIODRIVER="dummy")
             result = subprocess.run([sys.executable, "-X", "faulthandler", "-c", script, *paths],
                                     cwd=ROOT, env=environment, capture_output=True, text=True, timeout=65)

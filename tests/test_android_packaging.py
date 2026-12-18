@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from compilation_scripts import build_manifest as manifest, build_support
 from compilation_scripts import android_runtime, android_tools, test_android_build as launcher
+from data.io.game_files import LOCAL_ASSETS_DIR, asset_source_root
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,9 +30,9 @@ class AndroidPackagingTests(unittest.TestCase):
                 target = root / manifest.ANDROID_PROJECT_DIR / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes((ROOT / manifest.ANDROID_PROJECT_DIR / name).read_bytes())
-            icon = root / manifest.ANDROID_ICON
+            icon = root / LOCAL_ASSETS_DIR / manifest.ANDROID_ICON
             icon.parent.mkdir(parents=True)
-            icon.write_bytes((ROOT / manifest.ANDROID_ICON).read_bytes())
+            icon.write_bytes((ROOT / asset_source_root(ROOT, LOCAL_ASSETS_DIR) / manifest.ANDROID_ICON).read_bytes())
             web = root / "browser-output"
             web.mkdir()
             (web / "index.html").write_text(WEB_BOOTSTRAP + "current game: game.tar.gz")

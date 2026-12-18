@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 from compilation_scripts import android_runtime, build_manifest as manifest
+from data.io.game_files import LOCAL_ASSETS_DIR, asset_files, asset_source_root
 from data.io.starting_defaults import write_preference_defaults
 
 
@@ -63,7 +64,7 @@ def include_file(path, relative, platform, *, ignore_check=None):
         return False
     if root == "scenarios" and "map_editor" in parts:
         return False
-    if root == "assets":
+    if root == manifest.ASSETS_ROOT_DIR:
         return include_asset(path, platform, ignore_check=ignore_check)
     if platform == "web":
         return not any(relative.as_posix().startswith(pkg.replace(".", "/") + "/")
@@ -89,18 +90,19 @@ def distributed_files(root, platform):
     for name in sources:
         yield root / name, Path(name)
     for directory in manifest.SOURCE_PACKAGES + manifest.DATA_DIRS:
-        base = root / directory
-        candidates = []
-        for parent, directories, filenames in os.walk(base):
-            directories[:] = [name for name in directories if name != "__pycache__"]
-            candidates.extend(Path(parent) / name for name in filenames)
         ignore_check = None
-        if directory == "assets":
+        if directory == manifest.ASSETS_ROOT_DIR:
+            candidates = list(asset_files(root))
             # Include companion JSON paths so web audio keeps its existing filter rule.
-            ignored = git_ignored_paths(root, candidates + [path.with_suffix(".json") for path in candidates])
+            ignored = git_ignored_paths(root, [entry for path, _ in candidates for entry in (path, path.with_suffix(".json"))])
             ignore_check = lambda path: Path(path).resolve() in ignored
-        for path in candidates:
-            relative = path.relative_to(root)
+        else:
+            candidates = []
+            for parent, directories, filenames in os.walk(root / directory):
+                directories[:] = [name for name in directories if name != "__pycache__"]
+                relative = Path(parent).relative_to(root)
+                candidates.extend((root / relative / name, relative / name) for name in filenames)
+        for path, relative in candidates:
             if include_file(path, relative, platform, ignore_check=ignore_check):
                 yield path, relative
 
@@ -188,7 +190,7 @@ def stage_android_project(root, web_output, destination):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(runtime_cache / relative, target)
     mismatches = png_signature_mismatches(assets)
-    icon = root / manifest.ANDROID_ICON
+    icon = root / asset_source_root(root, LOCAL_ASSETS_DIR) / manifest.ANDROID_ICON
     with icon.open("rb") as stream:
         if stream.read(8) != b"\x89PNG\r\n\x1a\n":
             mismatches.append(str(icon))

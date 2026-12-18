@@ -17,13 +17,14 @@ from beepbox_audio import (
 )
 from compilation_scripts.build_support import include_asset
 from screens.menus.credits import CREDITS_DATA
+from data import constants as c
 from data.platform import browser_js_source
 from tests.web_fixtures import GarblingWindow
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SONG_PATH = os.path.join(ROOT, "assets", "music", "Greater Diplomacy 5", "Dschungel.json")
-SYNTH_PATH = os.path.join(ROOT, "assets", "beepbox", "beepbox_synth.min.js")
+SONG_PATH = os.path.join(ROOT, c.MUSIC_DIR, "Greater Diplomacy 5", "Dschungel.json")
+SYNTH_PATH = os.path.join(ROOT, c.ASSETS_ROOT_DIR, "beepbox", "beepbox_synth.min.js")
 RUN_NATIVE_AUDIO_TESTS = os.environ.get("GD5_RUN_NATIVE_AUDIO_TESTS") == "1"
 
 # Browser globals that the vendor synth's Web Audio playback needs.
@@ -101,7 +102,7 @@ pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=1024)
     def test_added_song_is_recognized_and_upstream_license_is_shipped(self):
         self.assertTrue(is_beepbox_song(SONG_PATH))
         self.assertTrue(has_beepbox_replacement(os.path.splitext(SONG_PATH)[0] + ".mp3"))
-        with open(os.path.join(ROOT, "assets", "beepbox", "LICENSE.md"), encoding="utf-8") as license_file:
+        with open(os.path.join(ROOT, c.ASSETS_ROOT_DIR, "beepbox", "LICENSE.md"), encoding="utf-8") as license_file:
             license_text = license_file.read()
         self.assertIn("MIT License", license_text)
         self.assertTrue(os.path.isfile(SYNTH_PATH))
@@ -110,7 +111,7 @@ pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=1024)
                             for section in CREDITS_DATA for person in section["people"]))
 
     def test_embedded_v8_licenses_are_shipped(self):
-        with open(os.path.join(ROOT, "assets", "mini_racer", "LICENSES.txt"),
+        with open(os.path.join(ROOT, c.ASSETS_ROOT_DIR, "mini_racer", "LICENSES.txt"),
                   encoding="utf-8") as license_file:
             licenses = license_file.read()
         self.assertIn("PyMiniRacer", licenses)
@@ -249,7 +250,7 @@ pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=1024)
         context = quickjs.Context()
         context.eval(FAKE_WEB_AUDIO)
         with mock.patch.object(platform, "window", GarblingWindow(context), create=True), \
-                mock.patch("data.constants.ASSETS_ROOT_DIR", os.path.join(ROOT, "assets")):
+                mock.patch.object(c, "ASSETS_ROOT_DIR", os.path.join(ROOT, c.ASSETS_ROOT_DIR)):
             WebBeepBoxStream(SONG_PATH)
 
         parsed_key = context.eval("window.__gd5_beepbox_synth.song.toJsonObject().key")
@@ -356,9 +357,9 @@ finally:
         self.run_native_audio(
             script,
             SONG_PATH,
-            os.path.join(ROOT, "assets", "music", "Greater Diplomacy 5", "Under the Rainbow Redux.json"),
+            os.path.join(ROOT, c.MUSIC_DIR, "Greater Diplomacy 5", "Under the Rainbow Redux.json"),
             SONG_PATH,
-            os.path.join(ROOT, "assets", "music", "Experimental", "Sensory Overload Rainbow.json"),
+            os.path.join(ROOT, c.MUSIC_DIR, "Experimental", "Sensory Overload Rainbow.json"),
             SONG_PATH,
         )
 
@@ -436,7 +437,7 @@ pygame.mixer.quit()
 """
         self.run_native_audio(
             script,
-            os.path.join(ROOT, "assets", "music", "Greater Diplomacy 5", "Under the Rainbow Redux.json"),
+            os.path.join(ROOT, c.MUSIC_DIR, "Greater Diplomacy 5", "Under the Rainbow Redux.json"),
             SONG_PATH,
             timeout=30,
         )

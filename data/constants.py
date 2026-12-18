@@ -1,6 +1,8 @@
 from data.platform import IS_WEB
 from data import research_display
+from data.io import game_files
 from data.io.starting_defaults import get_starting_value
+from mod_loader import BASE_DIR
 
 # Used for logical ownership assignment
 WATER_MAPPING = {
@@ -1214,12 +1216,13 @@ REBELLION_TERMS = [
 # ==========================================
 
 # Directories
-ASSETS_ROOT_DIR = "assets"
-ASSETS_DIR = "assets/images"
+ASSETS_ROOT_DIR = game_files.asset_source_root(BASE_DIR, game_files.LOCAL_ASSETS_DIR)
+ASSETS_DIR = f"{ASSETS_ROOT_DIR}/images"
+_SHARED_ASSETS_ROOT = game_files.asset_source_root(BASE_DIR, game_files.GLOBAL_ASSETS_DIR)
 # Small player-facing emblems used by persistent armies.  They are loaded
 # under an army-specific key, so a generic filename such as ``Star.png``
 # cannot replace normal unit or UI art.
-ARMY_SYMBOLS_DIR = "assets/symbols"
+ARMY_SYMBOLS_DIR = f"{_SHARED_ASSETS_ROOT}/symbols"
 ARMY_SYMBOL_KEY_PREFIX = "Army Symbol "
 DEFAULT_ARMY_SYMBOL_COLOR = (210, 70, 70)
 UNASSIGNED_ARMY_ID = "__unassigned__"
@@ -1239,10 +1242,14 @@ ARMY_CUSTOM_SYMBOL_SIZE = 20
 ARMY_CUSTOM_SYMBOL_RED = "R"
 ARMY_CUSTOM_SYMBOL_BLACK = "B"
 ARMY_CUSTOM_SYMBOL_EMPTY = "."
-BACKGROUNDS_DIR = "assets/backgrounds"
-FLAGS_DIR = "assets/flags"
-PORTRAITS_DIR = "assets/portraits"
-MUSIC_DIR = "assets/music"
+BACKGROUNDS_DIR = f"{ASSETS_ROOT_DIR}/backgrounds"
+FLAGS_DIR = f"{_SHARED_ASSETS_ROOT}/flags"
+PORTRAITS_DIR = f"{_SHARED_ASSETS_ROOT}/portraits"
+TERRAINS_DIR = f"{_SHARED_ASSETS_ROOT}/terrains"
+MOUSE_DIR = f"{_SHARED_ASSETS_ROOT}/mouse"
+SOUNDS_DIR = f"{_SHARED_ASSETS_ROOT}/sounds"
+FILE_SYSTEM_ICONS_DIR = f"{_SHARED_ASSETS_ROOT}/file_system"
+MUSIC_DIR = f"{ASSETS_ROOT_DIR}/music"
 # Audio files the game plays from an album folder. BeepBox and UltraBox .json songs are also played.
 MUSIC_AUDIO_EXTENSIONS = (".mp3", ".wav", ".ogg")
 # Album folder names the music screen never deletes. Every other album folder
@@ -1268,8 +1275,8 @@ BASE_MAPS_DIR = "base_maps"
 MODS_DIR = "mods"
 
 # Default Map Assets
-DEFAULT_FLAG_PATH = "assets/flags/default_flag.png"
-DEFAULT_PORTRAIT_PATH = "assets/portraits/default_portrait.png"
+DEFAULT_FLAG_PATH = f"{FLAGS_DIR}/default_flag.png"
+DEFAULT_PORTRAIT_PATH = f"{PORTRAITS_DIR}/default_portrait.png"
 
 DEFAULT_CHECKERBOARD_SCROLL_SPEED = get_starting_value("settings_config.json", "checkerboard_scroll_speed")  # pixels/sec
 CHECKERBOARD_SCROLL_SPEED = DEFAULT_CHECKERBOARD_SCROLL_SPEED
@@ -1282,18 +1289,18 @@ FLAG_SIZE = (60, 40)
 PORTRAIT_SIZE = (60, 60)
 
 # Fonts & Sounds
-FONT_PATH_DEFAULT = "assets/fonts/W95F.otf"
-FONT_PATH_MAP = "assets/fonts/PixelOperatorMonoHB.ttf"
+FONT_PATH_DEFAULT = f"{ASSETS_ROOT_DIR}/fonts/W95F.otf"
+FONT_PATH_MAP = f"{ASSETS_ROOT_DIR}/fonts/PixelOperatorMonoHB.ttf"
 
 # UI Specific Font Paths
-FONT_PATH_DATE = "assets/fonts/PixelOperatorMonoHB.ttf"
-FONT_PATH_TOP_COUNTRY = "assets/fonts/PixelOperatorMonoHB.ttf"
-FONT_PATH_RESOURCES = "assets/fonts/W95F.otf"
+FONT_PATH_DATE = FONT_PATH_MAP
+FONT_PATH_TOP_COUNTRY = FONT_PATH_MAP
+FONT_PATH_RESOURCES = FONT_PATH_DEFAULT
 # Draws words that the fonts above have no glyphs for.
-FONT_PATH_FALLBACK = "assets/fonts/unifont.otf"
+FONT_PATH_FALLBACK = f"{ASSETS_ROOT_DIR}/fonts/unifont.otf"
 
-SOUND_CLICK_PATH = "assets/sounds/Slider.wav"
-SOUND_SLIDER_PATH = "assets/sounds/Info.mp3"
+SOUND_CLICK_PATH = f"{SOUNDS_DIR}/Slider.wav"
+SOUND_SLIDER_PATH = f"{SOUNDS_DIR}/Info.mp3"
 
 # JSON Data
 UNIT_DATA_PATH = "data/json/unit_data.json"

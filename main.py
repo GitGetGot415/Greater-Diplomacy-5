@@ -92,7 +92,7 @@ def _import_project_modules():
     global music_playback, sound_effects, mobile_keyboard, TouchInput
     global Load_Game, Map, Menu, New_Game, Settings, Credits, Music_Player, View_Assets, Mods, Unit_Art, Keybinds, Mouse_Settings, Edit_Portrait, default_keybinds
     global Translate, Translation_Menu, Greater_Diplomacy_4_Translation, Greater_Diplomacy_Hex_Translation
-    global Orders_Screen, Tactical_Orders_Screen, keybind_io, settings_schema, symbol_loader, modal_stack, screen_runner
+    global Orders_Screen, Tactical_Orders_Screen, game_files, keybind_io, settings_schema, symbol_loader, modal_stack, screen_runner
     global BattleEditorScreen
     global CustomBattleScreen, Tactical_Retreat_Screen, standalone_game
     global Research_Screen, FocusTreeScreen, FocusTreeEditorScreen, Economy_Screen, Edit_Country_Screen, Production_Screen, Standalone_Export_Screen
@@ -171,7 +171,7 @@ def _import_project_modules():
         from screens.game.tactical_orders import Tactical_Orders_Screen
         from screens.game.custom_battle import CustomBattleScreen
         from screens.game.tactical_retreat import Tactical_Retreat_Screen
-    from data.io import keybind_io, settings_schema
+    from data.io import game_files, keybind_io, settings_schema
     from ui.rendering import symbol_loader
     from ui.navigation import modal_stack, screen_runner
     from ui.navigation.touch_input import TouchInput
@@ -288,7 +288,7 @@ class Controller:
 
         # 0. Load symbols
         try:
-            icon = pygame.image.load('assets/icon/icon.png')
+            icon = pygame.image.load(f"{c.ASSETS_ROOT_DIR}/icon/icon.png")
             pygame.display.set_icon(icon)
         except FileNotFoundError:
             print("[WARN] Icon not found")
@@ -320,7 +320,7 @@ class Controller:
             "names": symbol_loader.get_symbol("Text", 0.5),
             "paint": symbol_loader.get_symbol("Paint", 1.5),
             "brush": symbol_loader.get_symbol("Brush", 1.5),
-            "stack": pygame.image.load("assets/images/Stack.png").convert_alpha(),
+            "stack": pygame.image.load(f"{c.ASSETS_DIR}/Stack.png").convert_alpha(),
             "eraser": symbol_loader.get_symbol("Eraser", 1.5),
             "colors": symbol_loader.get_symbol("Colors", 2),
             "red_line": symbol_loader.get_symbol("Red Line", 1.5),
@@ -365,7 +365,7 @@ class Controller:
         self.starting_song = None
         # The settings name of the tactical song list that is playing, or None.
         self._tactical_song_setting = None
-        # Each album's volumes.json sets these per track, in the same format as assets/sounds/volumes.json.
+        # Each album's volumes.json sets these per track in the same format as the sound effects file.
         self.track_start_times = {}
         self.track_volumes = {}
         # Screens can lower music for a moment, such as actual tactical combat. Never saved.
@@ -574,7 +574,7 @@ class Controller:
         # puts that album back later. They only affect automatic random play;
         # manual selection remains available for every playlist track.
         self.shuffle_disabled_tracks = {
-            track.replace("\\", "/")
+            game_files.music_track_path(track, c.MUSIC_DIR)
             for track in queries.get_shuffle_disabled_tracks()
             if isinstance(track, str) and track
         }
@@ -583,6 +583,8 @@ class Controller:
         # since been deleted or renamed. Independent of active_albums, since
         # it's meant to play at boot regardless of which albums are toggled on.
         self.starting_song = queries.get_starting_song()
+        if self.starting_song:
+            self.starting_song = game_files.music_track_path(self.starting_song, c.MUSIC_DIR)
         all_tracks = {track for tracks in self.all_albums.values() for track in tracks}
         if self.starting_song not in all_tracks:
             previous_track = (self.starting_song or "").replace("\\", "/")
@@ -598,7 +600,7 @@ class Controller:
 
     def save_shuffle_disabled_tracks(self):
         queries.save_cached_json(
-            "shuffle_disabled_tracks", sorted(self.shuffle_disabled_tracks)
+            "shuffle_disabled_tracks", sorted(game_files.distribution_asset_path(track) for track in self.shuffle_disabled_tracks)
         )
 
     def is_shuffle_disabled(self, track_path):
@@ -614,7 +616,8 @@ class Controller:
         self.save_shuffle_disabled_tracks()
 
     def save_starting_song(self):
-        queries.save_cached_json("starting_song", {"track": self.starting_song})
+        track = game_files.distribution_asset_path(self.starting_song) if self.starting_song else None
+        queries.save_cached_json("starting_song", {"track": track})
 
     def set_tactical_battle_music(self, active, tanks=False):
         """Switch between tactical battle songs and normal playlist selection.

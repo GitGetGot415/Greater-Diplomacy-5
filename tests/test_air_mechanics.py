@@ -1521,7 +1521,7 @@ class AirMissionSelectionTests(unittest.TestCase):
     def test_move_icon_tracks_relocation_and_ground_movement(self):
         from pathlib import Path
         from ui.panels.unit_commands import ACTION_COL_BOMBARD
-        asset = Path(__file__).resolve().parents[1] / "assets" / "images" / "Air Move.png"
+        asset = Path(__file__).resolve().parents[1] / c.ASSETS_DIR / "Air Move.png"
         self.assertEqual(asset.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
         for name, order in (("Monoplane Fighter I", {"type": "AIR_REPOSITION", "target_id": 2}),
                             ("V1 Flying Bomb I", {"type": "MOVE", "path": [2]}),

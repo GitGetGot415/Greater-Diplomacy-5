@@ -527,7 +527,7 @@ class UnitViewControlTests(unittest.TestCase):
             before.pop("generated_at")
             after.pop("generated_at")
             self.assertEqual(after, before)
-            path = Path("assets/images") / f"{view_filter.title()}.png"
+            path = Path(c.ASSETS_DIR) / f"{view_filter.title()}.png"
             self.assertEqual(path.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
         game.selected_province = next(iter(game.world.map_data.values()))
         update_button_states(game)

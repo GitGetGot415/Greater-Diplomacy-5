@@ -15,16 +15,16 @@ venv/
 .DS_Store
 .eggs
 
-assets/music/*
-!assets/music/Experimental/
-!assets/music/Greater Diplomacy 1/
-!assets/music/Greater Diplomacy 2/
-!assets/music/Greater Diplomacy 3/
-!assets/music/Greater Diplomacy 4/
-!assets/music/Greater Diplomacy 5/
+assets/local/music/*
+!assets/local/music/Experimental/
+!assets/local/music/Greater Diplomacy 1/
+!assets/local/music/Greater Diplomacy 2/
+!assets/local/music/Greater Diplomacy 3/
+!assets/local/music/Greater Diplomacy 4/
+!assets/local/music/Greater Diplomacy 5/
 
 context/combined_scripts.txt
-assets/characters/custom
+assets/local/characters/custom
 
 build
 dist

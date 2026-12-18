@@ -6,6 +6,7 @@ import main as game_main
 import pygame
 import data.constants as c
 from data import queries
+from data.io import game_files
 from ui.widgets.ui_elements import Button, Slider
 from screens.menus.music_player import Music_Player, NEW_ALBUM_LABEL
 
@@ -78,6 +79,7 @@ class ShuffleExclusionTests(unittest.TestCase):
     def test_exclusion_persists_and_can_be_reversed(self):
         controller = make_controller()
         with patch.object(game_main, "queries", queries, create=True), \
+                patch.object(game_main, "game_files", game_files, create=True), \
                 patch.object(queries, "save_cached_json") as save:
             controller.toggle_shuffle_disabled_track("album\\track.mp3")
             self.assertTrue(controller.is_shuffle_disabled("album/track.mp3"))

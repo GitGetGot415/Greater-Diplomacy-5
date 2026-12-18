@@ -12,7 +12,7 @@ import zipfile
 from unittest.mock import patch
 
 from compilation_scripts import build_manifest as manifest, build_support as support
-from data.io import starting_defaults
+from data.io import game_files, starting_defaults
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "compilation_scripts")
@@ -196,10 +196,17 @@ class BuildManifestTests(unittest.TestCase):
                 target = source / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(content)
-            image = source / "assets/image.png"
+            image = source / game_files.LOCAL_ASSETS_DIR / "image.png"
             image.parent.mkdir(parents=True)
             image.write_bytes(b"\x89PNG\r\n\x1a\nfixture")
-            for platform in ("web", "windows", "windows7", "macos"):
+            shared_files = {}
+            for folder in game_files.GLOBAL_ASSET_FOLDERS:
+                relative = Path(folder, "shared.png")
+                shared_image = source / game_files.GLOBAL_ASSETS_DIR / relative
+                shared_image.parent.mkdir(parents=True)
+                shared_files[relative] = b"\x89PNG\r\n\x1a\n" + folder.encode()
+                shared_image.write_bytes(shared_files[relative])
+            for platform in ("web", "windows", "windows7", "macos", "linux"):
                 destination = Path(temporary, platform)
                 with patch.object(support, "git_ignored_paths", return_value=set()):
                     support.stage_release(source, destination, platform)
@@ -209,6 +216,11 @@ class BuildManifestTests(unittest.TestCase):
                 self.assertTrue((destination / "scenarios/historical/map.json").exists())
                 self.assertFalse((destination / "data/__pycache__/runtime.pyc").exists())
                 self.assertFalse((destination / "scripts/editors/tool.py").exists())
+                self.assertFalse((destination / game_files.GLOBAL_ASSETS_DIR).exists())
+                self.assertFalse((destination / game_files.LOCAL_ASSETS_DIR).exists())
+                self.assertEqual((destination / "assets/image.png").read_bytes(), image.read_bytes())
+                for relative, contents in shared_files.items():
+                    self.assertEqual((destination / "assets" / relative).read_bytes(), contents)
                 for name in starting_defaults.PREFERENCE_FILES:
                     self.assertEqual(json.loads((destination / "data/json" / name).read_text()), defaults[name])
                 for name in ("random_setup", "ai_defaults"):

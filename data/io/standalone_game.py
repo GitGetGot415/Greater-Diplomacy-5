@@ -15,7 +15,8 @@ import sys
 import data.constants as c
 from data import queries
 from data.map import load_map
-from data.io.game_files import DESKTOP_SOURCE_FILES, EXPORTS_DIR, LICENSE_FILE, NATIVE_BINARIES, SOURCE_PACKAGES
+from data.io.game_files import (ASSETS_ROOT_DIR, DESKTOP_SOURCE_FILES, EXPORTS_DIR, LICENSE_FILE, MUSIC_ASSET_DIR,
+                                NATIVE_BINARIES, SOURCE_PACKAGES, asset_files, distribution_asset_path)
 from data.io.starting_defaults import write_preference_defaults
 from data.io import standalone_music
 from data.platform import CHARACTERS_DIR, LoadingSteps
@@ -35,11 +36,11 @@ EXCLUDED_SOURCE_FILES = ("screens/game/custom_battle.py", "screens/game/custom_b
 # the GD5 menu's title, scenery, and portraits, every unit art style except classic, tactical battle art,
 # and the Assets screen's art and copyright notes.
 EXCLUDED_ASSETS = (
-    c.MUSIC_DIR, "assets/beepbox", "assets/ultrabox",
+    MUSIC_ASSET_DIR, "assets/beepbox", "assets/ultrabox",
     "assets/backgrounds/Title.png", "assets/images/The Sign.png", "assets/images/Left Ground.png",
-    "assets/images/Right Ground.png", CHARACTERS_DIR,
+    "assets/images/Right Ground.png", distribution_asset_path(CHARACTERS_DIR),
     "assets/battles", "assets/art", "assets/copyright", "assets/unused",
-) + tuple(os.path.join(c.ASSETS_ROOT_DIR, style).replace(os.sep, "/") for style in c.UNIT_ART_STYLES if style != "classic")
+) + tuple(f"{ASSETS_ROOT_DIR}/{style}" for style in c.UNIT_ART_STYLES if style != "classic")
 
 
 def _read_game():
@@ -119,7 +120,7 @@ def _wanted_package_file(path, package):
 def _scenario_flags(scenario_dir):
     """Return the flag files that this scenario can show.
 
-    A country uses assets/flags/<country id>.png unless its scenario record stores its own image.
+    A country uses <country id>.png from the flag folder unless its scenario record stores its own image.
     The flags kept are for countries that exist (including governments in exile), countries that cores
     can release (puppet releases and rebellions copy a core country's flag), the non-country
     flags such as Spectator, and the default flag.
@@ -129,14 +130,15 @@ def _scenario_flags(scenario_dir):
     countries = queries.get_politically_active_nations(map_data, nation_data)
     countries.update(core for province in map_data.values() for core in province.get("cores", []))
     countries.update(c.UNPLAYABLE_NATIONS)
-    flags = {f"{c.FLAGS_DIR}/{country}.png" for country in countries}
-    flags.add(c.DEFAULT_FLAG_PATH)
+    flag_directory = distribution_asset_path(c.FLAGS_DIR)
+    flags = {f"{flag_directory}/{country}.png" for country in countries}
+    flags.add(distribution_asset_path(c.DEFAULT_FLAG_PATH))
     return flags
 
 
 def _wanted_asset(path, flags):
     path = path.replace(os.sep, "/")
-    if path.startswith(c.FLAGS_DIR + "/"):
+    if path.startswith(distribution_asset_path(c.FLAGS_DIR) + "/"):
         return path in flags
     return not any(path == excluded or path.startswith(excluded + "/") for excluded in EXCLUDED_ASSETS)
 
@@ -149,7 +151,8 @@ def _export_copies(scenario_dir, destination, scenario_target):
         copies.extend((path, os.path.join(destination, path)) for path in _walk_files(package)
                       if _wanted_package_file(path, package))
     flags = _scenario_flags(scenario_dir)
-    copies.extend((path, os.path.join(destination, path)) for path in _walk_files("assets") if _wanted_asset(path, flags))
+    copies.extend((source, os.path.join(destination, target)) for source, target in asset_files(".")
+                  if _wanted_asset(target.as_posix(), flags))
     copies.extend((path, os.path.join(scenario_target, os.path.relpath(path, scenario_dir)))
                   for path in _walk_files(scenario_dir))
     return copies

@@ -1,14 +1,22 @@
 import os
 import json
+from pathlib import Path
+import sys
+
+
+ROOT = Path(__file__).resolve().parents[3]
+if __name__ == "__main__" and str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import data.constants as c
 
 def check_flags():
     """
-    Utility script to ensure every .png image in the assets/flags directory
+    Utility script to ensure every .png image in the flag directory
     has an associated country entry inside data/json/countries_data.json.
     """
-    # Use relative paths assuming this is inside the scripts/maps/validation/ folder
-    flags_dir = os.path.join(os.path.dirname(__file__), '..', '..', '..', 'assets', 'flags')
-    countries_json = os.path.join(os.path.dirname(__file__), '..', '..', '..', 'data', 'json', 'countries_data.json')
+    flags_dir = ROOT / c.FLAGS_DIR
+    countries_json = ROOT / c.COUNTRIES_DATA_PATH
 
     if not os.path.exists(flags_dir):
         print(f"Error: Directory {flags_dir} not found.")

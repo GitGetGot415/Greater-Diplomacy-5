@@ -6,6 +6,7 @@ import os
 
 import data.constants as c
 from data import queries
+from data.io.game_files import MUSIC_ASSET_DIR, distribution_asset_path
 from data.io.starting_defaults import STARTING_DEFAULTS_PATH, read_starting_defaults
 
 SONG_EXTENSIONS = c.MUSIC_AUDIO_EXTENSIONS + (".json",)
@@ -129,21 +130,23 @@ def export_files(music, scenario_name, inventory=None):
     for album in music["base_albums"]:
         if album not in inventory:
             raise ValueError(f"The base album {album} is missing. Deselect the album or restore its files.")
-        copies.extend((source, os.path.join(c.MUSIC_DIR, album, relative)) for source, relative, _size in inventory[album])
+        copies.extend((source, os.path.join(MUSIC_ASSET_DIR, album, relative)) for source, relative, _size in inventory[album])
     name = album_name(music, scenario_name) if music["songs"] or music["icon"] else ""
     for song in music["songs"]:
-        embedded.append((os.path.join(c.MUSIC_DIR, name, song["name"]), _decode(song["data"], song["name"])))
+        embedded.append((os.path.join(MUSIC_ASSET_DIR, name, song["name"]), _decode(song["data"], song["name"])))
     if music["icon"]:
         png = _decode(music["icon"], "icon.png")
         if not png.startswith(queries.PNG_SIGNATURE):
             raise ValueError("Import the album icon again; icon.png must be a real PNG image.")
-        embedded.append((os.path.join(c.MUSIC_DIR, name, "icon.png"), png))
+        embedded.append((os.path.join(MUSIC_ASSET_DIR, name, "icon.png"), png))
     # JSON songs need the existing synthesizers in source and frozen exports.
     needs_synth = any(path.lower().endswith(".json") and os.path.basename(path) != "volumes.json" for _source, path in copies) or any(song["name"].lower().endswith(".json") for song in music["songs"])
     if needs_synth:
-        for root in ("assets/beepbox", "assets/ultrabox"):
-            for parent, _directories, names in os.walk(root):
-                copies.extend((os.path.join(parent, filename), os.path.join(parent, filename)) for filename in sorted(names))
+        for engine in ("beepbox", "ultrabox"):
+            for parent, _directories, names in os.walk(os.path.join(c.ASSETS_ROOT_DIR, engine)):
+                for filename in sorted(names):
+                    path = os.path.join(parent, filename)
+                    copies.append((path, distribution_asset_path(path)))
     return copies, embedded
 
 
@@ -152,7 +155,7 @@ def write_music_defaults(destination, music, scenario_name):
     music = normalized_music(music)
     custom_name = album_name(music, scenario_name) if music["songs"] else None
     albums = ([custom_name] if custom_name else []) + music["base_albums"]
-    starting = os.path.join(c.MUSIC_DIR, custom_name, music["starting_song"]).replace("\\", "/") if music["starting_song"] else None
+    starting = f"{MUSIC_ASSET_DIR}/{custom_name}/{music['starting_song']}" if music["starting_song"] else None
     path = os.path.join(destination, STARTING_DEFAULTS_PATH)
     defaults = read_starting_defaults(path)
     defaults["active_albums.json"] = albums

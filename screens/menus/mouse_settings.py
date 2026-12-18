@@ -1,7 +1,5 @@
 """Editable map-mouse gestures, backed by one persisted action matrix."""
 
-import os
-
 import pygame
 
 import data.constants as c
@@ -23,7 +21,7 @@ CARD_ACTION_START_Y = CARD_TOP_Y + 145
 CARD_ACTION_GAP_Y = 60
 WARNING_TOP_Y = CARD_TOP_Y + CARD_HEIGHT + 22
 MOUSE_SETTINGS_RESET_Y = c.SCREEN_HEIGHT - 70
-MOUSE_IMAGE_DIR = os.path.join(c.ASSETS_ROOT_DIR, "mouse")
+MOUSE_IMAGE_DIR = c.MOUSE_DIR
 MOUSE_ACTION_BUTTON_SIZE = (250, 32)
 MOUSE_PAN_BUTTON_SIZE = (160, 32)
 MOUSE_EXCLUDE_BUTTON_SIZE = (32, 32)

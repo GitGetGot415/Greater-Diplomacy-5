@@ -9,6 +9,7 @@ from ui.background_styles import ASSET_VIEWER_STYLES
 from ui.widgets.scroll_panes import ScrollPanes
 from ui.widgets.ui_elements import Button, make_back_button, make_choice_button
 from ui.rendering.font_manager import fonts
+from data.io.game_files import asset_folders
 from data.platform import IS_WEB, download_file, downloads_dir
 from ui.dialogs import file_exchange
 import data.constants as c
@@ -74,6 +75,7 @@ class View_Assets(ScrollPanes, Screen):
         self.pane("preview").track = None
         self.pane("preview").handle = None
 
+        self.folder_paths = asset_folders(".")
         self.folders = self._list_folders()
         self.files = []
 
@@ -87,24 +89,13 @@ class View_Assets(ScrollPanes, Screen):
     # ------------------------------------------------------------------ #
 
     def _list_folders(self):
-        if not os.path.exists(c.ASSETS_ROOT_DIR):
-            return []
-        names = []
-        for name in sorted(os.listdir(c.ASSETS_ROOT_DIR), key=str.lower):
-            full = os.path.join(c.ASSETS_ROOT_DIR, name)
-            if not os.path.isdir(full) or name.lower() in EXCLUDED_ASSET_FOLDERS:
-                continue
-            # Folders with nothing viewable in them aren't worth listing.
-            if self._list_viewable_files(name):
-                names.append(name)
-        return names
+        return [name for name in sorted(self.folder_paths, key=str.lower)
+                if name.lower() not in EXCLUDED_ASSET_FOLDERS and self._list_viewable_files(name)]
 
     def _list_viewable_files(self, folder):
         """Walks subfolders too, so a file like "music/Greater Diplomacy 5/icon.png"
         is returned (and later displayed/looked-up) as "Greater Diplomacy 5/icon.png"."""
-        folder_path = os.path.join(c.ASSETS_ROOT_DIR, folder)
-        if not os.path.isdir(folder_path):
-            return []
+        folder_path = self.folder_paths[folder]
         names = []
         for root, _dirs, files in os.walk(folder_path):
             for name in files:
@@ -173,7 +164,7 @@ class View_Assets(ScrollPanes, Screen):
         self.pane("preview").limit = 0
         self.download_status = None
 
-        path = os.path.join(c.ASSETS_ROOT_DIR, self.current_folder, name)
+        path = os.path.join(self.folder_paths[self.current_folder], name)
         ext = os.path.splitext(name)[1].lower()
         try:
             if ext in TEXT_EXTENSIONS:
@@ -195,7 +186,7 @@ class View_Assets(ScrollPanes, Screen):
         if not self.current_folder or not self.current_file:
             return
 
-        src = os.path.join(c.ASSETS_ROOT_DIR, self.current_folder, self.current_file)
+        src = os.path.join(self.folder_paths[self.current_folder], self.current_file)
         def export(path, _overwrite):
             try:
                 if IS_WEB:

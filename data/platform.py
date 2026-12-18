@@ -20,6 +20,9 @@ import re
 import sys
 import threading
 
+from data.io.game_files import LOCAL_ASSETS_DIR, asset_source_root
+from mod_loader import BASE_DIR
+
 IS_WEB = sys.platform == "emscripten"
 
 _NON_ASCII = re.compile(r"[^\x00-\x7f]")
@@ -525,7 +528,7 @@ def _ensure_persist_js():
     _persist_js_defined = True
 
 
-CHARACTERS_DIR = "assets/characters"
+CHARACTERS_DIR = f"{asset_source_root(BASE_DIR, LOCAL_ASSETS_DIR)}/characters"
 
 #: Portraits imported via the "+ Add New" tile live here, one level under
 #: CHARACTERS_DIR, so discover_character_images() picks them up for free.

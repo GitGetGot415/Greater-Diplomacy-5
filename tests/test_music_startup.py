@@ -1,8 +1,10 @@
 """Check startup music timing against frame presentation and browser input."""
 
 import asyncio
+from contextlib import chdir
 import json
 import os
+from pathlib import Path
 import tempfile
 import unittest
 from types import SimpleNamespace
@@ -306,6 +308,32 @@ class AlbumVolumesTests(unittest.TestCase):
             controller.load_music_data()
         self.assertEqual(controller.all_albums["Fixture"], [os.path.join(album, "one.mp3").replace("\\", "/")])
         self.assertEqual((controller.track_volumes, controller.track_start_times), ({}, {}))
+
+    def test_saved_music_paths_resolve_in_the_source_tree_and_keep_the_release_format(self):
+        import main
+        from data.io.game_files import LOCAL_ASSETS_DIR
+
+        temporary = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(chdir(temporary))
+        music_dir = f"{LOCAL_ASSETS_DIR}/music"
+        relative = "Fixture/one.ogg"
+        track = Path(music_dir, relative)
+        track.parent.mkdir(parents=True)
+        track.touch()
+        saved_track = f"assets/music/{relative}"
+        controller = object.__new__(main.Controller)
+        with (patch.object(main.c, "MUSIC_DIR", music_dir),
+              patch.object(main.queries, "get_active_albums", return_value=[]),
+              patch.object(main.queries, "get_shuffle_disabled_tracks", return_value=[saved_track]),
+              patch.object(main.queries, "get_starting_song", return_value=saved_track),
+              patch.object(main.queries, "save_cached_json") as save):
+            controller.load_music_data()
+            self.assertEqual(controller.starting_song, track.as_posix())
+            self.assertTrue(controller.is_shuffle_disabled(track.as_posix()))
+            controller.save_starting_song()
+            controller.save_shuffle_disabled_tracks()
+        self.assertEqual(save.call_args_list[0].args, ("starting_song", {"track": saved_track}))
+        self.assertEqual(save.call_args_list[1].args, ("shuffle_disabled_tracks", [saved_track]))
 
 if __name__ == "__main__":
     unittest.main()
