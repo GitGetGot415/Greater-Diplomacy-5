@@ -10868,7 +10868,23 @@
     "center": [671, 368],
     "neighbors": [581, 554, 492, 503, 540],
     "owner": "German Reich",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "d4baad3dcf2f4c1eaa04e7cdc6df34f7",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "German Reich",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -11676,7 +11692,23 @@
     "center": [669, 378],
     "neighbors": [554, 622, 595, 629, 540, 541],
     "owner": "German Reich",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "72686f529a114dc3a0427f1eb4f97836",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "German Reich",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -12584,7 +12616,23 @@
     "center": [666, 387],
     "neighbors": [622, 595, 581, 661],
     "owner": "German Reich",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "5486ea4ae201469db7d7c0318660dc98",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "German Reich",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -13238,7 +13286,23 @@
     "center": [664, 396],
     "neighbors": [707, 622, 595, 629, 664, 698],
     "owner": "German Reich",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "e225d7e572594db9a2a44d02dd0ca6c1",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "German Reich",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -14050,7 +14114,23 @@
     "center": [661, 408],
     "neighbors": [707, 661, 664, 697, 763, 735],
     "owner": "German Reich",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "81ff08a92df44010b11bcdd2454b97c5",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "German Reich",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -15391,7 +15471,23 @@
     "center": [668, 422],
     "neighbors": [707, 778, 747, 788, 698],
     "owner": "German Reich",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "9919c174972a4ea6b2a04633ed8f2334",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "German Reich",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -15962,7 +16058,23 @@
     "center": [677, 429],
     "neighbors": [778, 747, 748, 763, 830],
     "owner": "German Reich",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "1bc8f79bef24435f80c13c6b1c2047fe",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "German Reich",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -33304,7 +33416,23 @@
     "center": [1357, 687],
     "neighbors": [1667, 1574, 1575, 1616, 1658, 1657, 1626],
     "owner": "Iraq",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "96c2be939c5a4486b512ad9a6ad04a98",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "Iraq",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -34915,7 +35043,23 @@
     "center": [1254, 737],
     "neighbors": [1666, 1683, 1708, 1755],
     "owner": "Iraq",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "6ecafcad9d3a4d139ebaa6604b7035fd",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "Iraq",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -37042,7 +37186,23 @@
     "center": [1395, 788],
     "neighbors": [1786, 1755, 1773, 1814],
     "owner": "United Kingdom",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "edb42c554db44388abce821946cc65c9",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "United Kingdom",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
