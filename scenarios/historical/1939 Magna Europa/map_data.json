@@ -1462,7 +1462,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -2533,7 +2535,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -2874,7 +2878,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -3400,7 +3406,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -3638,7 +3646,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -3928,7 +3938,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": true,
+        "custom_name": "1st Destroyer (VIII)"
       }
     ],
     "building_queue": [],
@@ -4441,7 +4453,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -6578,7 +6592,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -7142,7 +7158,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -7654,7 +7672,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -8738,7 +8758,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -8771,7 +8793,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -9010,7 +9034,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": true,
+        "custom_name": "1st Submarine (VIII)"
       }
     ],
     "building_queue": [],
@@ -9130,7 +9156,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -9214,7 +9242,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -9282,7 +9312,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -9367,7 +9399,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Light Tank Division (III)"
       }
     ],
     "building_queue": [],
@@ -9451,7 +9485,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -9535,7 +9571,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": true,
+        "custom_name": "2nd Submarine (VIII)"
       }
     ],
     "building_queue": [],
@@ -9724,7 +9762,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "4th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -10013,7 +10053,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "5th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -10149,7 +10191,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -10182,7 +10226,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "4th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -10746,7 +10792,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -10885,7 +10933,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "5th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -11520,7 +11570,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -11825,7 +11877,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -11961,7 +12015,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "6th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -12335,7 +12391,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "6th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -12625,7 +12683,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -12966,7 +13026,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "7th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -13051,7 +13113,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "8th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -13222,7 +13286,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "7th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -13551,7 +13617,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -14476,7 +14544,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "9th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -14939,7 +15009,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Light Tank Division (III)"
       }
     ],
     "building_queue": [],
@@ -15229,7 +15301,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -15658,7 +15732,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Light Tank Division (III)"
       }
     ],
     "building_queue": [],
@@ -16105,7 +16181,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "4th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -18432,7 +18510,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Heavy Tank Division (I)"
       }
     ],
     "building_queue": [],
@@ -20292,7 +20372,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "5th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -20444,7 +20526,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "6th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -20804,7 +20888,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "7th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -21441,7 +21527,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "8th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -22543,7 +22631,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "9th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -22799,7 +22889,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Heavy Tank Division (I)"
       }
     ],
     "building_queue": [],
@@ -22953,7 +23045,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "10th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -23692,7 +23786,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": true,
+        "custom_name": "1st Submarine (VIII)"
       }
     ],
     "building_queue": [],
@@ -24121,7 +24217,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -24842,7 +24940,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -25168,7 +25268,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "11th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -25355,7 +25457,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -25474,7 +25578,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -25680,7 +25786,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -25713,7 +25821,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "4th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -25933,7 +26043,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "5th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -26497,7 +26609,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "6th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -26856,7 +26970,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "7th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -26975,7 +27091,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "8th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -27008,7 +27126,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -27316,7 +27436,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -28258,7 +28380,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -29320,7 +29444,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -30894,7 +31020,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "9th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -31064,7 +31192,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "10th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -31952,7 +32082,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -32053,7 +32185,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "11th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -32429,7 +32563,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": true,
+        "custom_name": "1st Destroyer (VIII)"
       }
     ],
     "building_queue": [],
@@ -32564,7 +32700,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "12th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -33525,7 +33663,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "13th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -35421,7 +35561,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],

@@ -968,14 +968,6 @@
               "message": "Let this happen. Please.",
               "ai_generate": false,
               "send_up_to": false
-            },
-            {
-              "type": "Declare War",
-              "target": "Lithuania",
-              "unit_type": "Supported Rifle Infantry III",
-              "message": "Let this happen. Please.",
-              "ai_generate": false,
-              "send_up_to": false
             }
           ],
           "fire_once": true,
@@ -8623,7 +8615,7 @@
   "script_variables": [],
   "tactical_player_unit_id": null,
   "version": "v55",
-  "generated_at": "2026-12-17T16:05:41.172666",
+  "generated_at": "2026-12-17T16:15:28.807749",
   "date": {
     "day": 15,
     "month": 2,
