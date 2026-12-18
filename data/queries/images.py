@@ -7,6 +7,7 @@ import os
 import struct
 import tempfile
 import zlib
+from functools import lru_cache
 
 import pygame
 
@@ -129,7 +130,7 @@ def encode_surf_to_b64(surf):
     return encode_rgba_to_b64(pygame.image.tobytes(surf, "RGBA"), surf.get_size())
 
 
-def load_png_b64(text):
+def load_png_b64(text, *, expected_size=None):
     """Return the surface of Base64 PNG text at its own size.
 
     Raises ValueError for text that is not Base64 PNG, and pygame.error for a PNG pygame cannot read.
@@ -137,6 +138,9 @@ def load_png_b64(text):
     png = base64.b64decode(text, validate=True)
     if not png.startswith(PNG_SIGNATURE):
         raise ValueError("Saved image text is not a PNG image.")
+    if expected_size is not None and (len(png) < 33 or png[8:16] != b"\x00\x00\x00\x0dIHDR"
+                                      or struct.unpack_from(">II", png, 16) != expected_size):
+        raise ValueError("Saved image has the wrong dimensions.")
     if IS_WEB:
         # The Emscripten/WASM wheel rejects BytesIO streams with RuntimeError, while file paths in MEMFS load cleanly.
         with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as target:
@@ -148,6 +152,20 @@ def load_png_b64(text):
             if os.path.exists(temp_path):
                 os.unlink(temp_path)
     return pygame.image.load(io.BytesIO(png), "image.png")
+
+
+def is_sized_png_b64(text, size):
+    # Allow overhead above the shared encoder's RGBA output, with a bound before decoding or caching.
+    return (isinstance(text, str) and 0 < len(text) <= 128 + 8 * size[0] * size[1]
+            and _is_sized_png_b64(text, size))
+
+
+@lru_cache(maxsize=256)
+def _is_sized_png_b64(text, size):
+    try:
+        return load_png_b64(text, expected_size=size).get_size() == size
+    except (ValueError, pygame.error):
+        return False
 
 
 def decode_b64_to_surf(b64_str, size, is_portrait=False, country_name=None):

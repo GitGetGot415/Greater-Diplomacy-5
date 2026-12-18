@@ -5,12 +5,13 @@ import pygame
 import data.constants as c
 from data import queries
 from ui.background_styles import ARMY_EDITOR_STYLES, ARMY_BUTTON_STYLES
+from ui.bars import ui_bars
 from ui.dialogs import pickers
 from ui.rendering import symbol_loader
 from ui.rendering.font_manager import fonts
 from ui.panels import map_top_right_layout
 from ui.widgets.ui_elements import process_text_input
-from ui.widgets import ui_elements
+from ui.widgets import pixel_art, text_utils, ui_elements
 from ui import mobile_keyboard, sound_effects
 
 from screens.game.defense_area_screen import DefenseAreaScreen
@@ -26,7 +27,16 @@ TRAY_CARD_DARKEN = 0.42
 TRAY_SELECTED_LIGHTEN = 0.18
 TRAY_BORDER_LIGHTEN = 0.35
 EDITOR_BORDER = (125, 175, 240)
-EDITOR_MIN_HEIGHT = 390
+EDITOR_MIN_HEIGHT = 480
+EDITOR_TABS = ("Army", "General")
+EDITOR_TAB_TOP = 8
+EDITOR_TAB_LEFT = 185
+EDITOR_TAB_GAP = 6
+EDITOR_TAB_HEIGHT = 32
+GENERAL_PORTRAIT_DRAW_SIZE = 240
+GENERAL_PORTRAIT_CARD_SIZE = 28
+GENERAL_PALETTE_STEP = 42
+GENERAL_TOOL_STEP = 46
 SYMBOL_TILE_SIZE = 40
 SYMBOL_TILE_GAP = 8
 SYMBOLS_PER_ROW = 12
@@ -90,6 +100,9 @@ def _editor_state(map_screen):
     state = map_screen.army_editor_state
     if not isinstance(state, dict):
         return None
+    if state["country_id"] != map_screen.session.player_country:
+        map_screen.army_editor_state = None
+        return None
     army = next((item for item in queries.get_armies(
         map_screen.session.player_country, map_screen.world.nation_data, map_screen.world.map_data)
                  if item.get("id") == state.get("army_id")), None)
@@ -102,9 +115,15 @@ def _editor_state(map_screen):
 def _open_editor(map_screen, army, on_done=None):
     if army["id"] == c.UNASSIGNED_ARMY_ID:
         return
+    general = army.get("general", {})
+    portrait = general.get("portrait_data")
     map_screen.army_editor_state = {
         "army_id": army["id"],
+        "country_id": map_screen.session.player_country,
         "name": army["name"],
+        "general_name": general.get("name", ""),
+        "general_portrait": (queries.decode_b64_to_surf(portrait, c.PORTRAIT_SIZE, is_portrait=True).copy()
+                             if portrait else None),
         "symbol": army.get("symbol", ""),
         "symbol_color": queries.normalize_army_symbol_color(
             army.get("symbol_color")),
@@ -265,14 +284,21 @@ def _save_editor(map_screen):
     state = _editor_state(map_screen)
     if state is None or not queries.realtime_turn_open(map_screen):
         return False
+    general = None
+    general_name = state["general_name"].strip()
+    portrait = state["general_portrait"]
+    if general_name or portrait is not None:
+        general = {"name": general_name}
+        if portrait is not None:
+            general["portrait_data"] = queries.encode_surf_to_b64(portrait)
     army = queries.update_army_presentation(
         map_screen.session.player_country, state["army_id"], state["name"],
         state["symbol"], state["symbol_color"], state["symbol_rotation"],
         state["symbol_flipped"], state["custom_symbol"],
         map_screen.world.nation_data,
-        map_screen.world.map_data)
+        map_screen.world.map_data, general=general)
     if army is None:
-        map_screen.show_feedback("Enter a name.")
+        map_screen.show_feedback("Enter an army name." if not state["name"].strip() else "Enter a valid general name and portrait.")
         return False
     map_screen.army_editor_state = None
     map_screen.army_custom_symbol_state = None
@@ -374,7 +400,7 @@ def _handle_custom_symbol_event(map_screen, event, cancel_editor):
     return True
 
 
-def _handle_editor_event(map_screen, event, cancel_editor):
+def _handle_editor_event(map_screen, event):
     state = _editor_state(map_screen)
     if state is None:
         return False
@@ -383,9 +409,7 @@ def _handle_editor_event(map_screen, event, cancel_editor):
         state["name_active"] = False
         return True
     if event.type == pygame.KEYDOWN:
-        if event.key == pygame.K_RETURN:
-            _save_editor(map_screen)
-        elif not state["name_active"]:
+        if not state["name_active"]:
             return True
         elif event.key == pygame.K_a and event.mod & (pygame.KMOD_CTRL | pygame.KMOD_GUI):
             state["name"] = ""
@@ -413,10 +437,6 @@ def _handle_editor_event(map_screen, event, cancel_editor):
         return True
     if not rect.collidepoint(event.pos):
         return True
-    close = pygame.Rect(rect.right - 30, rect.y + 10, 18, 18)
-    if close.collidepoint(event.pos):
-        cancel_editor()
-        return True
     for symbol, symbol_rect in _symbol_rects(rect):
         if symbol_rect.collidepoint(event.pos):
             if symbol is CUSTOM_SYMBOL_CHOICE:
@@ -440,11 +460,6 @@ def _handle_editor_event(map_screen, event, cancel_editor):
     if flip.collidepoint(event.pos):
         state["symbol_flipped"] = not state["symbol_flipped"]
         return True
-    save, cancel = _save_cancel_rects(rect)
-    if save.collidepoint(event.pos):
-        _save_editor(map_screen)
-    elif cancel.collidepoint(event.pos):
-        cancel_editor()
     return True
 
 
@@ -453,13 +468,7 @@ def _draw_editor(map_screen, surface):
     if state is None:
         return
     rect = _editor_rect()
-    title_font, text_font = fonts.get("button"), fonts.get("tiny")
-    title = title_font.render("EDIT ARMY", True, (235, 245, 255))
-    surface.blit(title, (rect.x + 18, rect.y + 11))
-    close = pygame.Rect(rect.right - 30, rect.y + 10, 18, 18)
-    ui_elements.draw_pixel_button(surface, close, (130, 45, 45))
-    x = text_font.render("X", True, (255, 235, 235))
-    surface.blit(x, x.get_rect(center=close.center))
+    text_font = fonts.get("tiny")
     label = text_font.render("Name", True, (205, 220, 240))
     surface.blit(label, (rect.x + 20, rect.y + 66))
     name_box = _name_field_rect(rect)
@@ -511,6 +520,20 @@ def _draw_editor(map_screen, surface):
     ui_elements.draw_pixel_button(surface, flip, (39, 60, 95), selected=state["symbol_flipped"])
     label = text_font.render("Flip", True, (235, 245, 255))
     surface.blit(label, label.get_rect(center=flip.center))
+
+
+def _editor_close_rect(rect):
+    return pygame.Rect(rect.right - 30, rect.y + 10, 18, 18)
+
+
+def _draw_editor_chrome(surface, rect):
+    title_font, text_font = fonts.get("button"), fonts.get("tiny")
+    title = title_font.render("EDIT ARMY", True, (235, 245, 255))
+    surface.blit(title, (rect.x + 18, rect.y + 11))
+    close = _editor_close_rect(rect)
+    ui_elements.draw_pixel_button(surface, close, (130, 45, 45))
+    x = text_font.render("X", True, (255, 235, 235))
+    surface.blit(x, x.get_rect(center=close.center))
     save, cancel = _save_cancel_rects(rect)
     for button, text, color in ((cancel, "Cancel", (84, 100, 130)),
                                 (save, "Save", (55, 120, 78))):
@@ -578,11 +601,169 @@ class _ArmyEditorModal(ModalScreen):
         super().__init__(map_screen, None, panel_size=rect.size)
         self.OVERLAY_ALPHA = 130 if custom else 105
         self.custom = custom
+        if not custom:
+            state = map_screen.army_editor_state
+            self.active_tab = "Army"
+            self.canvas_rect = pygame.Rect(rect.x + 20, rect.y + 142, GENERAL_PORTRAIT_DRAW_SIZE, GENERAL_PORTRAIT_DRAW_SIZE)
+            self.palette_x = self.canvas_rect.right + 26
+            self.general_name = ui_elements.TextField(
+                rect.x + 70, rect.y + 91, rect.width - 92, 28, initial_text=state["general_name"],
+                max_length=queries.GENERAL_NAME_MAX_LENGTH, on_change=self._set_general_name, font_preset="tiny")
+            self.portrait_history = pixel_art.CanvasHistory(state["general_portrait"])
+            self.active_color = pygame.Color(c.COLOR_BLACK)
+            self.draw_mode = "BRUSH"
+            self.is_drawing = False
+            self.refresh_ui()
+
+    def refresh_ui(self):
+        rect = self.panel_rect
+        self.elements = []
+        for index, tab in enumerate(EDITOR_TABS):
+            button = ui_elements.make_choice_button(
+                rect.x + EDITOR_TAB_LEFT + index * (c.SIZES["browser_tool"][0] + EDITOR_TAB_GAP), rect.y + EDITOR_TAB_TOP,
+                "browser_tool", tab, tab == self.active_tab, lambda selected=tab: self._select_tab(selected),
+                idle_color="light_blue", sound_kind="select_category")
+            button.rect.height = EDITOR_TAB_HEIGHT
+            self.elements.append(button)
+        if self.active_tab != "General":
+            return
+        canvas = self.canvas_rect
+        x, y = self.palette_x, canvas.top
+        self.elements.extend(pixel_art.swatch_buttons(x, y, 8, GENERAL_PALETTE_STEP, self._set_color))
+        tools_y = y + 5 * GENERAL_PALETTE_STEP
+        self.elements.extend(pixel_art.tool_buttons(x, tools_y, GENERAL_TOOL_STEP, self.draw_mode, self._set_tool))
+        icons = ui_elements.UI_ICONS
+        self.elements.extend([
+            ui_elements.Button(x + 3 * GENERAL_TOOL_STEP, tools_y, "small_square", "light_grey", "Brush Color",
+                               self._pick_color, image=icons.get("colors"), show_text=False),
+            ui_elements.Button(x + 4 * GENERAL_TOOL_STEP, tools_y, "small_square", "light_grey", "Null Color",
+                               lambda: self._set_color((0, 0, 0, 0)), image=icons.get("red_line"), show_text=False),
+        ])
+        action_y = canvas.bottom + 14
+        self.elements.extend(pixel_art.history_buttons(x, action_y, GENERAL_TOOL_STEP, self._undo_portrait, self._redo_portrait))
+        self.elements.extend([
+            self.button(canvas.x, action_y, 116, "orange", "Set Portrait", self._choose_portrait),
+            self.button(canvas.x + 124, action_y, 116, "green", "Import Portrait", self._import_portrait),
+            self.button(x + 2 * GENERAL_TOOL_STEP, action_y, 146, "red", "Remove General", self._remove_general),
+            self.general_name,
+        ])
+
+    def _select_tab(self, tab):
+        state = self.map_screen.army_editor_state
+        state["name_active"] = False
+        state["color_channel"] = None
+        self.general_name.active = False
+        self.active_tab = tab
+        self.refresh_ui()
+
+    def _set_general_name(self, name):
+        self.map_screen.army_editor_state["general_name"] = name
+
+    def _set_color(self, color):
+        self.active_color = pygame.Color(color)
+
+    def _set_tool(self, tool):
+        self.draw_mode = tool
+        self.refresh_ui()
+
+    def _pick_color(self):
+        pickers.open_color_picker(self, "Choose Brush Color", self.active_color, self._set_color, allow_alpha=True)
+
+    def _choose_portrait(self):
+        pickers.open_asset_image_picker(self, "Set Portrait", c.PORTRAITS_DIR,
+                                       lambda path: self._load_portrait(path, from_library=True))
+
+    def _import_portrait(self):
+        pickers.open_file_browser(self, "Select Portrait Image", c.PORTRAITS_DIR,
+                                  extensions=[".png", ".jpg", ".jpeg", ".bmp"],
+                                  on_confirm_callback=lambda path: self._load_portrait(path, from_library=False))
+
+    def _load_portrait(self, path, *, from_library):
+        if self.done or _editor_state(self.map_screen) is None:
+            return
+        try:
+            portrait = pixel_art.load_canvas_image(path, c.PORTRAIT_SIZE, from_library=from_library)
+        except (pygame.error, OSError):
+            self.map_screen.show_feedback("Portrait load failed.")
+            return
+        self.map_screen.army_editor_state["general_portrait"] = portrait
+        self.portrait_history.record(portrait)
+
+    def _undo_portrait(self):
+        if self.portrait_history.can_undo:
+            self.map_screen.army_editor_state["general_portrait"], = self.portrait_history.undo()
+
+    def _redo_portrait(self):
+        if self.portrait_history.can_redo:
+            self.map_screen.army_editor_state["general_portrait"], = self.portrait_history.redo()
+
+    def _remove_general(self):
+        self.general_name.set_text("")
+        self.map_screen.army_editor_state["general_portrait"] = None
+        self.portrait_history = pixel_art.CanvasHistory(None)
+
+    def _paint_portrait(self, position, is_click):
+        state = self.map_screen.army_editor_state
+        portrait = state["general_portrait"]
+        if portrait is None:
+            if self.draw_mode == "PICKER":
+                self._set_color(c.COLOR_WHITE)
+                self._set_tool("BRUSH")
+                return
+            portrait = pygame.Surface(c.PORTRAIT_SIZE, pygame.SRCALPHA)
+            portrait.fill(c.COLOR_WHITE)
+            state["general_portrait"] = portrait
+        self.is_drawing = self.draw_mode != "PICKER"
+        color = pixel_art.apply_tool(portrait, self.canvas_rect, position, self.draw_mode, self.active_color, is_click)
+        if color is not None:
+            self._set_color(color)
+            self._set_tool("BRUSH")
+
+    def _finish_stroke(self):
+        if self.is_drawing:
+            self.is_drawing = False
+            self.portrait_history.record(self.map_screen.army_editor_state["general_portrait"])
+
+    def _handle_general_event(self, event):
+        if event.type == pygame.KEYDOWN and event.mod & (pygame.KMOD_CTRL | pygame.KMOD_GUI):
+            if event.key == pygame.K_z:
+                self._undo_portrait()
+                return
+            if event.key == pygame.K_y:
+                self._redo_portrait()
+                return
+        super().handle_events([event])
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and self.canvas_rect.collidepoint(event.pos):
+            self._paint_portrait(event.pos, True)
+        elif event.type == pygame.MOUSEMOTION and self.is_drawing and event.buttons[0] and self.canvas_rect.collidepoint(event.pos):
+            self._paint_portrait(event.pos, False)
+        elif event.type == pygame.WINDOWFOCUSLOST or (event.type == pygame.MOUSEBUTTONUP and event.button == 1):
+            self._finish_stroke()
+
+    def cancel_pointer_input(self):
+        if not self.custom and self.map_screen.army_editor_state is not None:
+            self._finish_stroke()
+        super().cancel_pointer_input()
+
+    def _draw_general(self, surface):
+        rect = self.panel_rect
+        self.label(surface, "Name", (rect.x + 20, rect.y + 98), preset="tiny")
+        self.label(surface, "Portrait", (self.canvas_rect.x, self.canvas_rect.y - 19), preset="tiny")
+        self.label(surface, "Color Palette", (self.palette_x, self.canvas_rect.y - 19), preset="tiny")
+        pygame.draw.rect(surface, c.COLOR_WHITE, self.canvas_rect)
+        portrait = self.map_screen.army_editor_state["general_portrait"]
+        if portrait is not None:
+            surface.blit(pygame.transform.scale(portrait, self.canvas_rect.size), self.canvas_rect)
+        pygame.draw.rect(surface, EDITOR_BORDER, self.canvas_rect, 2)
+        swatch = pygame.Rect(self.palette_x + 5 * GENERAL_TOOL_STEP, self.canvas_rect.y + 5 * GENERAL_PALETTE_STEP, 40, 40)
+        pygame.draw.rect(surface, c.COLOR_WHITE, swatch)
+        ui_bars.draw_translucent_panel(surface, swatch, self.active_color)
+        pygame.draw.rect(surface, EDITOR_BORDER, swatch, 2)
 
     @property
     def listening_for(self):
         state = self.map_screen.army_editor_state
-        return bool(not self.custom and state and state["name_active"])
+        return bool(not self.custom and state and (state["name_active"] or self.general_name.active))
 
     def handle_back_key(self):
         if self.custom:
@@ -592,15 +773,37 @@ class _ArmyEditorModal(ModalScreen):
         self.go_back()
 
     def handle_events(self, events):
-        handle = _handle_custom_symbol_event if self.custom else _handle_editor_event
         for event in events:
             if self.done or (not self.custom and self.map_screen.army_custom_symbol_state is not None):
                 return
             if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                 self.handle_back_key()
+            elif self.custom:
+                _handle_custom_symbol_event(self.map_screen, event, self.handle_back_key)
+            elif _editor_state(self.map_screen) is None:
+                self.finish_exit()
             else:
-                handle(self.map_screen, event, self.handle_back_key)
-                self.update()
+                self._handle_main_event(event)
+            self.update()
+
+    def _handle_main_event(self, event):
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
+            _save_editor(self.map_screen)
+            return
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            save, cancel = _save_cancel_rects(self.panel_rect)
+            if save.collidepoint(event.pos):
+                _save_editor(self.map_screen)
+                return
+            if cancel.collidepoint(event.pos) or _editor_close_rect(self.panel_rect).collidepoint(event.pos):
+                self.handle_back_key()
+                return
+        if self.active_tab == "General":
+            self._handle_general_event(event)
+        else:
+            super().handle_events([event])
+            if self.active_tab == "Army":
+                _handle_editor_event(self.map_screen, event)
 
     def update(self):
         state = _custom_symbol_editor_state if self.custom else _editor_state
@@ -608,8 +811,19 @@ class _ArmyEditorModal(ModalScreen):
             self.finish_exit()
 
     def draw_body(self, surface):
-        draw_editor = _draw_custom_symbol_editor if self.custom else _draw_editor
-        draw_editor(self.map_screen, surface)
+        if self.custom:
+            _draw_custom_symbol_editor(self.map_screen, surface)
+        elif _editor_state(self.map_screen) is not None:
+            _draw_editor_chrome(surface, self.panel_rect)
+            left_tab, right_tab = self.elements[:2]
+            active_tab = left_tab if self.active_tab == "Army" else right_tab
+            y = active_tab.rect.bottom
+            pygame.draw.line(surface, EDITOR_BORDER, (self.panel_rect.left + 20, y), (active_tab.rect.left, y))
+            pygame.draw.line(surface, EDITOR_BORDER, (active_tab.rect.right, y), (self.panel_rect.right - 20, y))
+            if self.active_tab == "General":
+                self._draw_general(surface)
+            else:
+                _draw_editor(self.map_screen, surface)
         self.draw_feedback(surface)
 
 
@@ -843,9 +1057,25 @@ def draw(map_screen, surface, orders_screen=None, selected_ids=None):
                          army.get("symbol_rotation", c.DEFAULT_ARMY_SYMBOL_ROTATION),
                          (rect.x + 21, rect.centery), 25,
                          flipped=army.get("symbol_flipped"))
-        name = text_font.render(army["name"], True, (245, 245, 250))
-        count = text_font.render(f"{len(army.get('unit_ids', []))} units", True, (205, 220, 235))
-        text_x = rect.x + (39 if army.get("symbol") or army.get("custom_symbol") else 9)
+        has_emblem = bool(army.get("symbol") or army.get("custom_symbol"))
+        text_x = rect.x + (39 if has_emblem else 9)
+        name_text = army["name"]
+        count_text = f"{len(army.get('unit_ids', []))} units"
+        general = army.get("general")
+        if general:
+            portrait = general.get("portrait_data")
+            if portrait:
+                size = (GENERAL_PORTRAIT_CARD_SIZE, GENERAL_PORTRAIT_CARD_SIZE)
+                thumbnail = queries.decode_b64_to_surf(portrait, size, is_portrait=True)
+                image_rect = thumbnail.get_rect(midleft=(rect.x + (48 if has_emblem else 9), rect.centery))
+                surface.blit(thumbnail, image_rect)
+                pygame.draw.rect(surface, border_color, image_rect, 1)
+                text_x = image_rect.right + 6
+            text_width = _move_up_rect(rect).left - text_x - 4
+            name_text = text_utils.fit_text(name_text, text_font, text_width)
+            count_text = text_utils.fit_text(f"{count_text} · {general['name']}", text_font, text_width)
+        name = text_font.render(name_text, True, (245, 245, 250))
+        count = text_font.render(count_text, True, (205, 220, 235))
         surface.blit(name, (text_x, rect.y + 6))
         surface.blit(count, (text_x, rect.y + 23))
         if unassigned:

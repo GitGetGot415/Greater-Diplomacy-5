@@ -377,6 +377,10 @@ class ArmyQueryTests(unittest.TestCase):
                                  - destinations.count(fourth["id"])), 1)
 
 class ArmyControlTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        pygame.font.init()
+
     def _open_name_editor(self, map_stub, army):
         with patch.object(army_panel.screen_runner, "_run_pygame_sub_screen") as launch:
             army_panel._open_editor(map_stub, army)
@@ -398,6 +402,58 @@ class ArmyControlTests(unittest.TestCase):
         self._editor_event(map_stub, pygame.event.Event(
             pygame.MOUSEBUTTONDOWN, button=1, pos=field.center))
         self.assertTrue(map_stub.army_editor_state["name_active"])
+
+    def test_general_tab_keeps_army_draft_and_saves_both_tabs(self):
+        game = self._name_editor_map()
+        army = game.world.nation_data["A"]["armies"][0]
+        unit = {"unit_id": "member", "owner": "A", "type": "Fixture"}
+        game.world.map_data["home"] = {"id": 1, "owner": "A", "units": [unit]}
+        army["unit_ids"] = [unit["unit_id"]]
+        game.show_feedback = Mock()
+        game.invalidate_map_presentation_cache = Mock()
+        editor = game.army_modal
+
+        def select_tab(label):
+            button = next(element for element in editor.elements if element.text == label)
+            for event_type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+                self._editor_event(game, pygame.event.Event(event_type, pos=button.rect.center, button=1))
+
+        self._focus_name(game)
+        self._editor_event(game, pygame.event.Event(pygame.KEYDOWN, key=pygame.K_x, mod=0, unicode="x"))
+        select_tab("General")
+        editor.general_name.set_text("Mira Hale")
+        with patch.object(c, "PORTRAIT_SIZE", (4, 4)):
+            for event_type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+                self._editor_event(game, pygame.event.Event(event_type, pos=editor.canvas_rect.center, button=1))
+            portrait = game.army_editor_state["general_portrait"]
+            editor._undo_portrait()
+            self.assertIsNone(game.army_editor_state["general_portrait"])
+            editor._redo_portrait()
+            select_tab("Army")
+            select_tab("General")
+            self.assertEqual(editor.general_name.text, "Mira Hale")
+            self.assertEqual(army["name"], "Army 1")
+            self.assertNotIn("general", army)
+            self._editor_event(game, pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN, mod=0))
+            self.assertTrue(editor.done)
+            queries.normalize_armies(game.world.nation_data, game.world.map_data)
+
+        saved = game.world.nation_data["A"]["armies"][0]
+        self.assertEqual(saved["name"], "Army 1x")
+        self.assertEqual(saved["general"], {"name": "Mira Hale", "portrait_data": queries.encode_surf_to_b64(portrait)})
+        self.assertEqual(saved["unit_ids"], ["member"])
+
+    def test_canceling_the_general_tab_discards_removal(self):
+        game = self._name_editor_map()
+        army = game.world.nation_data["A"]["armies"][0]
+        army["general"] = {"name": "Mira Hale"}
+        self._open_name_editor(game, army)
+        editor = game.army_modal
+        next(el for el in editor.elements if el.text == "General").callback()
+        next(el for el in editor.elements if el.text == "Remove General").callback()
+        self.assertEqual(editor.general_name.text, "")
+        editor.handle_back_key()
+        self.assertEqual(army["general"], {"name": "Mira Hale"})
 
     def test_army_name_requires_focus_for_typing_and_clipboard_shortcuts(self):
         map_stub = self._name_editor_map()

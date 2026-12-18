@@ -17,6 +17,10 @@ from data.queries import movement
 from data import queries
 
 
+GENERAL_NAME_MAX_LENGTH = 80
+_UNCHANGED_GENERAL = object()
+
+
 def create_unit_dict(unit_type, owner, unit_library, nation_data=None):
     """Generates a standard base unit dictionary to avoid redundant stat parsing.
 
@@ -182,6 +186,20 @@ def normalize_army_defense_area(province_ids, map_data):
     return normalized
 
 
+def normalize_army_general(general):
+    """Return the optional cosmetic record for a named general."""
+    if not isinstance(general, dict):
+        return None
+    name = general.get("name")
+    if not isinstance(name, str) or not name.strip() or not name.isprintable():
+        return None
+    record = {"name": name.strip()[:GENERAL_NAME_MAX_LENGTH]}
+    portrait = general.get("portrait_data")
+    if queries.is_sized_png_b64(portrait, c.PORTRAIT_SIZE):
+        record["portrait_data"] = portrait
+    return record
+
+
 def normalize_armies(nation_data, map_data):
     """Repair persistent army rosters against current command authority.
 
@@ -239,6 +257,9 @@ def normalize_armies(nation_data, map_data):
                           "custom_symbol": normalize_army_custom_symbol(
                               raw.get("custom_symbol")),
                           "defense_area": defense_area})
+            general = normalize_army_general(raw.get("general"))
+            if general is not None:
+                valid[-1]["general"] = general
         country["armies"] = valid
 
 
@@ -384,8 +405,8 @@ def move_army(country_id, army_id, direction, nation_data, map_data):
 
 def update_army_presentation(country_id, army_id, name, symbol, symbol_color, symbol_rotation,
                              symbol_flipped, custom_symbol,
-                             nation_data, map_data):
-    """Update an army's player-facing label and optional emblem.
+                             nation_data, map_data, *, general=_UNCHANGED_GENERAL):
+    """Update an army's player-facing label, emblem, and optional general.
 
     Membership remains untouched.  This is the one mutation path used by the
     map UI, while multiplayer validates the same schema before it reaches a
@@ -398,6 +419,14 @@ def update_army_presentation(country_id, army_id, name, symbol, symbol_color, sy
                  if item.get("id") == army_id), None)
     if army is None or not isinstance(name, str) or not name.strip():
         return None
+    if general is not _UNCHANGED_GENERAL:
+        canonical_general = normalize_army_general(general)
+        if general is not None and canonical_general != general:
+            return None
+        if canonical_general is None:
+            army.pop("general", None)
+        else:
+            army["general"] = canonical_general
     army["name"] = name.strip()[:80]
     army["symbol"] = normalize_army_symbol(symbol)
     army["symbol_color"] = normalize_army_symbol_color(symbol_color)

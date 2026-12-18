@@ -3,7 +3,7 @@ import pygame
 import unicodedata
 from ui.navigation.screen import Screen
 from ui.widgets.ui_elements import TextField, Button
-from ui.widgets import ui_elements
+from ui.widgets import pixel_art, ui_elements
 from ui.bars import ui_bars
 from ui.rendering.font_manager import fonts
 import data.constants as c
@@ -23,59 +23,6 @@ from ui.rendering import country_names
 EDIT_COUNTRY_UI_X1 = 50
 EDIT_COUNTRY_UI_X2 = 450
 EDIT_COUNTRY_UI_X3 = 850
-
-# https://smilebasic.com/en/e-manual/manual28/
-EDITOR_COLOR_PALETTE = [
-    c.COLOR_BLACK,            # Black
-    (32,32,32),         # Very Dark Grey
-    (64,64,64),         # Dark Grey
-    (96,96,96),         # Darkish Grey
-    (128,128,128),      # Grey
-    (196,196,196),      # Light Grey
-    (220,220,220),      # Very Light Grey
-    c.COLOR_WHITE,      # White
-    
-    (255,96,96),        # Light Red
-    (255,200,20),       # Light Orange
-    (255,255,128),      # Light Yellow
-    (96,255,128),       # Lime
-    (128,255,255),      # Light Indigo
-    (64,64,255),        # Light Blue
-    (200,64,255),       # Light Purple
-    (255,128,255),      # Light Pink
-
-    (255,0,0),          # Red
-    (255,160,16),       # Orange
-    (255,255,32),       # Yellow
-    (0,192,0),          # Green
-    (80,200,255),       # Indigo
-    (0,0,255),          # Blue
-    (160,32,255),       # Purple
-    (255,96,208),       # Pink
-    
-    (196,0,0),          # Dark Red
-    (200,120,12),       # Dark Orange
-    (200,200,0),        # Dark Yellow
-    (0,128,0),          # Dark Green
-    (60,160,200),       # Dark Indigo
-    (0,0,196),          # Dark Blue
-    (120,16,200),       # Dark Purple
-    (200,80,160),       # Dark Pink
-
-    # (160,128,96),       # Oak Tree
-    # (255,208,160),      # White Skin
-
-    (128,0,0),          # Very Dark Red
-    (160,80,10),        # Brown
-    (128,128,0),        # Very Dark Yellow
-    (0,64,0),           # Very Dark Green
-    (32,128,160),       # Very Dark Indigo
-    (0,0,128),          # Very Dark Blue
-    (80,12,160),        # Very Dark Purple
-    (160,60,120),       # Very Dark Pink
-
-    # (128,0,128),        # Austria-Hungary
-]
 
 EDIT_COUNTRY_TITLE_X = 600
 EDIT_COUNTRY_TITLE_Y = 20
@@ -182,28 +129,15 @@ def render_edit_country_buttons(edit_screen):
         edit_screen.btn_reset_map_color
     ])
 
-    for i, color in enumerate(edit_screen.palette):
-        x = EDIT_COUNTRY_UI_X3 + (i % EDIT_COUNTRY_SWATCH_COLUMNS) * EDIT_COUNTRY_SWATCH_STEP
-        y = EDIT_COUNTRY_SWATCH_START_Y + (i // EDIT_COUNTRY_SWATCH_COLUMNS) * EDIT_COUNTRY_SWATCH_STEP
-        btn = Button(x, y, "small_square", "grey", "", lambda c_val=color: edit_screen.set_color(c_val), show_text=False)
-        btn.set_colors(color)
-        btn.shading = False
-        edit_screen.elements.append(btn)
-
-    # Drawing tools are a one-of-three picker; the active tool shows blue
-    for slot, (tool, label, icon_name) in enumerate((("PICKER", "Color Picker", "color_picker"),
-                                                    ("BRUSH", "Brush", "brush"),
-                                                    ("FILL", "Fill", "paint"))):
-        edit_screen.elements.append(
-            Button(EDIT_COUNTRY_UI_X3 + slot * EDIT_COUNTRY_ICON_STEP_X, EDIT_COUNTRY_TOOLS_ROW_Y, "small_square",
-                   "blue" if edit_screen.draw_mode == tool else "grey", label,
-                   lambda t=tool: edit_screen.set_tool(t), image=icons.get(icon_name), show_text=False)
-        )
-
-    for slot, (label, callback) in enumerate((("Undo", edit_screen.undo), ("Redo", edit_screen.redo))):
-        button = Button(EDIT_COUNTRY_UI_X3 + slot * EDIT_COUNTRY_ICON_STEP_X, EDIT_COUNTRY_UNDO_ROW_Y, "small_square", "grey", label, callback)
-        button.fit_text = button.fit_single_line = True
-        edit_screen.elements.append(button)
+    edit_screen.elements.extend(pixel_art.swatch_buttons(
+        EDIT_COUNTRY_UI_X3, EDIT_COUNTRY_SWATCH_START_Y, EDIT_COUNTRY_SWATCH_COLUMNS,
+        EDIT_COUNTRY_SWATCH_STEP, edit_screen.set_color))
+    edit_screen.elements.extend(pixel_art.tool_buttons(
+        EDIT_COUNTRY_UI_X3, EDIT_COUNTRY_TOOLS_ROW_Y, EDIT_COUNTRY_ICON_STEP_X,
+        edit_screen.draw_mode, edit_screen.set_tool))
+    edit_screen.elements.extend(pixel_art.history_buttons(
+        EDIT_COUNTRY_UI_X3, EDIT_COUNTRY_UNDO_ROW_Y, EDIT_COUNTRY_ICON_STEP_X,
+        edit_screen.undo, edit_screen.redo))
 
     side_tool_x = EDIT_COUNTRY_UI_X3 + EDIT_COUNTRY_SIDE_TOOL_OFFSET_X
     edit_screen.elements.extend([
@@ -252,8 +186,7 @@ class Edit_Country_Screen(Screen):
                        for row, (key, _label) in enumerate(EDIT_COUNTRY_FIELDS)}
 
         self.is_drawing = False
-        self.history = []
-        self.history_index = -1
+        self.history = pixel_art.CanvasHistory(self.flag_surf, self.portrait_surf)
 
         self.new_map_color = list(DEFAULT_NATION_COLOR)
 
@@ -264,7 +197,6 @@ class Edit_Country_Screen(Screen):
         self.orig_leader_title = ""
         self.orig_map_color = list(DEFAULT_NATION_COLOR)
         
-        self.palette = EDITOR_COLOR_PALETTE
         self.palette_background = pygame.Surface(EDIT_COUNTRY_PALETTE_PANEL_RECT.size)
         border_inset = -2 * EDIT_COUNTRY_PALETTE_BORDER_WIDTH
         frame_rect = self.palette_background.get_rect().inflate(border_inset, border_inset)
@@ -305,13 +237,12 @@ class Edit_Country_Screen(Screen):
         self.portrait_surf = queries.decode_b64_to_surf(p_data.get("portrait_data", "DEFAULT"), self.portrait_size, is_portrait=True, country_name=self.editing_country).convert_alpha()
             
         # Initialize History
-        self.history = [(self.flag_surf.copy(), self.portrait_surf.copy())]
-        self.history_index = 0
+        self.history = pixel_art.CanvasHistory(self.flag_surf, self.portrait_surf)
             
         self.refresh_ui()
 
     def has_unsaved_changes(self):
-        if self.history_index > 0: return True
+        if self.history.can_undo: return True
         if self.country_name != self.orig_country_name: return True
         if self.adjective != self.orig_adjective: return True
         if self.leader_name != self.orig_leader_name: return True
@@ -362,11 +293,7 @@ class Edit_Country_Screen(Screen):
             return
         label = kind.title()
         try:
-            image = pygame.image.load(path)
-            # Library PNGs keep the transparency shown in their thumbnails.
-            if not from_library:
-                image = image.convert()
-            image = pygame.transform.scale(image.convert_alpha(), getattr(self, f"{kind}_size"))
+            image = pixel_art.load_canvas_image(path, getattr(self, f"{kind}_size"), from_library=from_library)
         except (pygame.error, OSError):
             self.map_screen.show_feedback(f"{label} {'selection' if from_library else 'import'} failed.")
             return
@@ -385,26 +312,15 @@ class Edit_Country_Screen(Screen):
         self.refresh_ui()
 
     def save_state(self):
-        """Saves the current drawing for undo/redo."""
-        # Cut off any redo history if we make a new action
-        self.history = self.history[:self.history_index + 1]
-        self.history.append((self.flag_surf.copy(), self.portrait_surf.copy()))
-        if len(self.history) > 30: # Limit history to 30 steps
-            self.history.pop(0)
-        else:
-            self.history_index += 1
-            
+        self.history.record(self.flag_surf, self.portrait_surf)
+
     def undo(self):
-        if self.history_index > 0:
-            self.history_index -= 1
-            self.flag_surf = self.history[self.history_index][0].copy()
-            self.portrait_surf = self.history[self.history_index][1].copy()
+        if self.history.can_undo:
+            self.flag_surf, self.portrait_surf = self.history.undo()
 
     def redo(self):
-        if self.history_index < len(self.history) - 1:
-            self.history_index += 1
-            self.flag_surf = self.history[self.history_index][0].copy()
-            self.portrait_surf = self.history[self.history_index][1].copy()
+        if self.history.can_redo:
+            self.flag_surf, self.portrait_surf = self.history.redo()
 
     def trigger_reset(self, target_type):
         """Asks before resetting "FLAG" or "PORTRAIT" to its default."""
@@ -505,41 +421,13 @@ class Edit_Country_Screen(Screen):
         self.finish_exit()
 
     def execute_draw(self, mx, my, is_click):
-        """Handles applying the brush or fill onto the proper surface"""
-        def apply(surf, rect, scale):
-            rel_x = (mx - rect.x) // scale
-            rel_y = (my - rect.y) // scale
-            
-            if 0 <= rel_x < surf.get_width() and 0 <= rel_y < surf.get_height():
-                if self.draw_mode == "BRUSH":
-                    surf.set_at((rel_x, rel_y), self.active_color)
-                elif self.draw_mode == "FILL" and is_click:
-                    # Fast DFS Flood Fill
-                    target_color = surf.get_at((rel_x, rel_y))
-                    if target_color == self.active_color: 
-                        return
-                    
-                    w, h = surf.get_size()
-                    stack = [(rel_x, rel_y)]
-                    
-                    while stack:
-                        x, y = stack.pop()
-                        if surf.get_at((x, y)) == target_color:
-                            surf.set_at((x, y), self.active_color)
-                            if x > 0: stack.append((x - 1, y))
-                            if x < w - 1: stack.append((x + 1, y))
-                            if y > 0: stack.append((x, y - 1))
-                            if y < h - 1: stack.append((x, y + 1))
-                            
-                elif self.draw_mode == "PICKER" and is_click:
-                    self.active_color = surf.get_at((rel_x, rel_y))
-                    self.draw_mode = "BRUSH" # Auto-revert back to the brush after picking
-                    self.refresh_ui()
-
-        if self.flag_rect.collidepoint(mx, my):
-            apply(self.flag_surf, self.flag_rect, self.flag_scale)
-        elif self.portrait_rect.collidepoint(mx, my):
-            apply(self.portrait_surf, self.portrait_rect, self.portrait_scale)
+        for canvas, rect in ((self.flag_surf, self.flag_rect), (self.portrait_surf, self.portrait_rect)):
+            if rect.collidepoint(mx, my):
+                color = pixel_art.apply_tool(canvas, rect, (mx, my), self.draw_mode, self.active_color, is_click)
+                if color is not None:
+                    self.set_color(color)
+                    self.set_tool("BRUSH")
+                break
 
     @property
     def listening_for(self):

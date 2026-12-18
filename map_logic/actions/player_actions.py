@@ -123,6 +123,9 @@ class PlayerActions:
             symbol_flipped = raw.get("symbol_flipped", c.DEFAULT_ARMY_SYMBOL_FLIPPED)
             custom_symbol = raw.get("custom_symbol")
             defense_area = raw.get("defense_area", [])
+            general = queries.normalize_army_general(raw.get("general"))
+            if "general" in raw and (general is None or general != raw["general"]):
+                raise PlayerActionError("Invalid army general.")
             valid_symbol = (isinstance(symbol, str)
                             and (not symbol or queries.normalize_army_symbol(symbol) == symbol))
             valid_color = (isinstance(symbol_color, list)
@@ -163,6 +166,8 @@ class PlayerActions:
                                "symbol_flipped": symbol_flipped,
                                "custom_symbol": copy.deepcopy(custom_symbol),
                                "defense_area": list(defense_area)})
+                if general is not None:
+                    armies[-1]["general"] = general
         try:
             queries.validate_air_drop_recovery_armies(country_id, armies, self.world.nation_data,
                                                       self.world.map_data)
