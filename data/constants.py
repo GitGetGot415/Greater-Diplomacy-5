@@ -574,7 +574,7 @@ SIZES = {
     "ai_opinion": (100, 30),
     "puppet_option": (100, 30),
     "edit_portrait": (120, 30),
-    "character_portrait_tile": (164, 164),
+    "character_portrait_tile": (140, 140),
     "automation_option": (200, 30),
     # Compact Orders roster: three header controls and six icon commands per row.
     "orders_header_button": (112, 30),

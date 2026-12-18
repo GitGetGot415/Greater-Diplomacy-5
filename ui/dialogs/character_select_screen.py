@@ -50,8 +50,8 @@ def _load_thumbnail(path, max_w, max_h):
 class ImageSelectScreen(ModalScreen):
     """Scrollable thumbnails for choosing an image from a supplied directory."""
 
-    COLUMNS = 6
-    TILE_GAP = 16
+    COLUMNS = 8
+    TILE_GAP = 8
     TILE_SIZE = c.SIZES["character_portrait_tile"]
     GRID_WIDTH = COLUMNS * TILE_SIZE[0] + (COLUMNS - 1) * TILE_GAP
     PANEL_SIDE_PAD = 38
