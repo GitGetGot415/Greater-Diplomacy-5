@@ -35,6 +35,7 @@ EDITOR_TAB_GAP = 6
 EDITOR_TAB_HEIGHT = 32
 GENERAL_PORTRAIT_DRAW_SIZE = 240
 GENERAL_PORTRAIT_CARD_SIZE = 28
+GENERAL_PORTRAIT_CARD_GAP = 6
 GENERAL_PALETTE_STEP = 42
 GENERAL_TOOL_STEP = 46
 SYMBOL_TILE_SIZE = 40
@@ -1034,6 +1035,9 @@ def draw(map_screen, surface, orders_screen=None, selected_ids=None):
     title = title_font.render("ARMIES", True, (185, 215, 255))
     surface.blit(title, (tray.x + 8, tray.y + 5))
     clip = surface.get_clip()
+    portrait_clip = clip.clip(pygame.Rect(
+        tray.left - GENERAL_PORTRAIT_CARD_GAP - GENERAL_PORTRAIT_CARD_SIZE, tray.top,
+        GENERAL_PORTRAIT_CARD_SIZE, tray.height))
     surface.set_clip(tray)
     if selected_ids is None:
         selected_ids = set(map_screen.selected_map_unit_ids())
@@ -1067,10 +1071,11 @@ def draw(map_screen, surface, orders_screen=None, selected_ids=None):
             if portrait:
                 size = (GENERAL_PORTRAIT_CARD_SIZE, GENERAL_PORTRAIT_CARD_SIZE)
                 thumbnail = queries.decode_b64_to_surf(portrait, size, is_portrait=True)
-                image_rect = thumbnail.get_rect(midleft=(rect.x + (48 if has_emblem else 9), rect.centery))
+                image_rect = thumbnail.get_rect(midright=(rect.left - GENERAL_PORTRAIT_CARD_GAP, rect.centery))
+                surface.set_clip(portrait_clip)
                 surface.blit(thumbnail, image_rect)
                 pygame.draw.rect(surface, border_color, image_rect, 1)
-                text_x = image_rect.right + 6
+                surface.set_clip(tray)
             text_width = _move_up_rect(rect).left - text_x - 4
             name_text = text_utils.fit_text(name_text, text_font, text_width)
             count_text = text_utils.fit_text(f"{count_text} · {general['name']}", text_font, text_width)
