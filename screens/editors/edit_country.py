@@ -88,6 +88,7 @@ EDIT_COUNTRY_SAVE_POS = (140, 20)
 EDIT_COUNTRY_ICON_STEP_X = 50
 EDIT_COUNTRY_ICON_LABEL_GAP = 3
 EDIT_COUNTRY_IMAGE_ACTION_GAP = 10
+EDIT_COUNTRY_FLAG_PICKER_TILE_HEIGHT = 140
 EDIT_COUNTRY_FLAG_ROW_Y = 400
 EDIT_COUNTRY_PORTRAIT_ROW_Y = 520
 EDIT_COUNTRY_TOOLS_ROW_Y = 375
@@ -341,8 +342,9 @@ class Edit_Country_Screen(Screen):
 
     def choose_library_image(self, kind):
         directory = c.FLAGS_DIR if kind == "flag" else c.PORTRAITS_DIR
+        tile_height = EDIT_COUNTRY_FLAG_PICKER_TILE_HEIGHT if kind == "flag" else None
         pickers.open_asset_image_picker(self, f"Set {kind.title()}", directory,
-                                       lambda path: self._apply_image(path, kind, from_library=True))
+                                       lambda path: self._apply_image(path, kind, from_library=True), tile_height=tile_height)
 
     def _apply_image(self, path, kind, *, from_library):
         if not path:

@@ -79,7 +79,7 @@ def open_character_picker(game_state, current_path, on_confirm_callback):
     _run_pygame_sub_screen(game_state, screen)
 
 
-def open_asset_image_picker(game_state, title, directory, on_confirm):
+def open_asset_image_picker(game_state, title, directory, on_confirm, *, tile_height=None):
     """Show the PNGs in a built-in image library as selectable thumbnails."""
     # The image grid also hosts the character picker, which calls this module's file browser.
     from ui.dialogs.character_select_screen import ImageSelectScreen
@@ -87,7 +87,7 @@ def open_asset_image_picker(game_state, title, directory, on_confirm):
     directory = Path(directory)
     images = sorted((path.relative_to(directory).as_posix() for path in directory.rglob("*.png") if path.is_file()),
                     key=str.casefold)
-    screen = ImageSelectScreen(game_state, title, directory, images, lambda path: on_confirm(str(directory / path)))
+    screen = ImageSelectScreen(game_state, title, directory, images, lambda path: on_confirm(str(directory / path)), tile_height=tile_height)
     _run_pygame_sub_screen(game_state, screen)
 
 

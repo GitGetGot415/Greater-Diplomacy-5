@@ -54,22 +54,24 @@ class ImageSelectScreen(ModalScreen):
     TILE_GAP = 16
     TILE_SIZE = c.SIZES["character_portrait_tile"]
     GRID_WIDTH = COLUMNS * TILE_SIZE[0] + (COLUMNS - 1) * TILE_GAP
-    PANEL_SIZE = (GRID_WIDTH + 76, 640)
+    PANEL_SIDE_PAD = 38
+    PANEL_SIZE = (GRID_WIDTH + 2 * PANEL_SIDE_PAD, 640)
     THUMB_PAD = 8
     LABEL_HEIGHT = 24
-    THUMB_MAX = (TILE_SIZE[0] - 2 * THUMB_PAD, TILE_SIZE[1] - 2 * THUMB_PAD - LABEL_HEIGHT)
     GRID_TOP = 90
-    LABEL_MAX_WIDTH = THUMB_MAX[0]
+    LABEL_MAX_WIDTH = TILE_SIZE[0] - 2 * THUMB_PAD
     LABEL_FONT = "tiny"
     EMPTY_TEXT = "No images found."
 
-    def __init__(self, game_state, title, directory, images, on_confirm, *, current_path=None, leading_tile=None):
+    def __init__(self, game_state, title, directory, images, on_confirm, *, current_path=None, leading_tile=None, tile_height=None):
         super().__init__(game_state, title)
         self.on_confirm = on_confirm
         self.current_path = current_path
         self.directory = directory
         self.images = images
         self.leading_tile = leading_tile
+        self.tile_size = self.TILE_SIZE if tile_height is None else (self.TILE_SIZE[0], tile_height)
+        self.thumbnail_size = (self.LABEL_MAX_WIDTH, self.tile_size[1] - 2 * self.THUMB_PAD - self.LABEL_HEIGHT)
         self._thumbnails = {}
         self._center_current_on_open = True
         self.refresh_ui()
@@ -82,7 +84,7 @@ class ImageSelectScreen(ModalScreen):
         thumb = self._thumbnails.get(rel_path)
         if rel_path not in self._thumbnails:
             try:
-                thumb = _load_thumbnail(os.path.join(self.directory, rel_path), *self.THUMB_MAX)
+                thumb = _load_thumbnail(os.path.join(self.directory, rel_path), *self.thumbnail_size)
             except (pygame.error, OSError):
                 thumb = None
             self._thumbnails[rel_path] = thumb
@@ -92,7 +94,7 @@ class ImageSelectScreen(ModalScreen):
         self.elements = [Button(self.panel_rect.x + 20, self.panel_rect.y + 20, "small", "red",
                                 "Cancel", self.exit_screen, sound_kind="back")]
 
-        tile_w, tile_h = self.TILE_SIZE
+        tile_w, tile_h = self.tile_size
         cols = self.COLUMNS
         grid_x = self.panel_rect.centerx - self.GRID_WIDTH // 2
         grid_top = self.panel_rect.y + self.GRID_TOP
@@ -128,7 +130,7 @@ class ImageSelectScreen(ModalScreen):
 
     def _image_tile(self, rel_path, x, y, font, *, label=None, color="blue", label_width=None):
         label = text_utils.fit_text(label or os.path.splitext(rel_path)[0], font, label_width or self.LABEL_MAX_WIDTH)
-        btn = Button(x, y, "character_portrait_tile", color, label,
+        btn = Button(x, y, self.tile_size, color, label,
                      lambda p=rel_path: self.select(p), image=self._thumbnail(rel_path),
                      show_text=True, layout="vertical", font_preset=self.LABEL_FONT, sound_kind="select_sub_category")
         btn.is_selected = (rel_path == self.current_path)
