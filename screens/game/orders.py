@@ -39,6 +39,7 @@ from data.io import country_io
 PANEL_BOTTOM_INSET = 8
 HEADER_TITLE_OFFSET_Y = 7
 HEADER_META_OFFSET_Y = 36
+HEADER_CLOSE_INSET = PANEL_INSET + c.SIZES["tiny_square"][0]
 HEADER_PORTRAIT_SIZE = (60, 60)
 HEADER_PORTRAIT_GAP = 8
 HEADER_PORTRAIT_CHECKER_SIZE = 4
@@ -606,7 +607,7 @@ class Orders_Screen(UnitCommandControls, Screen):
             lambda mode: map_input.navigate_view_mode(self.map_screen, mode, origin=self))
         view_mode_buttons.sync_highlight(self.view_mode_buttons, self.map_screen.secondary_mode)
 
-        close_button = Button(self.panel_rect.right - 38, self.panel_rect.y + 7,
+        close_button = Button(self.panel_rect.right - HEADER_CLOSE_INSET, self.panel_rect.y + HEADER_TITLE_OFFSET_Y,
                               "tiny_square", "red", "X", self.exit_screen,
                               font_preset="tiny", sound_kind="back")
         self.elements = [*self.view_mode_buttons, close_button]
@@ -935,12 +936,15 @@ class Orders_Screen(UnitCommandControls, Screen):
         title_font = fonts.get("heading2")
         tiny_font = fonts.get("tiny")
         portrait = self._panel_portrait
+        title_x = self.PANEL_X + PANEL_INSET
+        title_y = self.panel_rect.y + HEADER_TITLE_OFFSET_Y
         title_width = self.PANEL_WIDTH - 62
         if portrait is not None:
-            title_width -= portrait.get_width() + HEADER_PORTRAIT_GAP
+            portrait_x = self.panel_rect.right - HEADER_CLOSE_INSET - HEADER_PORTRAIT_GAP - portrait.get_width()
+            title_width = portrait_x - title_x - HEADER_PORTRAIT_GAP
+            surface.blit(portrait, (portrait_x, title_y))
         title = fit_text(self._panel_title_text, title_font, title_width)
-        title_rect = surface.blit(title_font.render(title, True, c.COLOR_WHITE),
-                                  (self.PANEL_X + PANEL_INSET, PANEL_Y + HEADER_TITLE_OFFSET_Y))
+        surface.blit(title_font.render(title, True, c.COLOR_WHITE), (title_x, title_y))
 
         if read_only:
             meta = "READ ONLY | NO COMMANDABLE UNITS SELECTED"
@@ -949,11 +953,8 @@ class Orders_Screen(UnitCommandControls, Screen):
             meta = f"{selected_count} SELECTED"
         if portrait is not None:
             meta = fit_text(meta, tiny_font, title_width)
-        meta_rect = surface.blit(tiny_font.render(meta, True, c.UI_TEXT_LIGHT),
-                                 (self.PANEL_X + PANEL_INSET, PANEL_Y + HEADER_META_OFFSET_Y))
-        if portrait is not None:
-            portrait_x = max(title_rect.right, meta_rect.right) + HEADER_PORTRAIT_GAP
-            surface.blit(portrait, (portrait_x, title_rect.y))
+        surface.blit(tiny_font.render(meta, True, c.UI_TEXT_LIGHT),
+                     (title_x, self.panel_rect.y + HEADER_META_OFFSET_Y))
 
         mouse_pos = pygame.mouse.get_pos()
         help_text = None
