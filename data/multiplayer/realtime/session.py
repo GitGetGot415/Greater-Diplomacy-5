@@ -16,6 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 import base64
 import copy
+import errno
 import asyncio
 import hashlib
 import json
@@ -998,8 +999,10 @@ class RealtimeServer:
                 listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             listener.bind((self.bind_address, port))
             listener.listen()
-        except OSError:
+        except OSError as exc:
             listener.close()
+            if exc.errno == errno.EADDRINUSE:
+                raise RealtimeError(f"Port {port} is in use. Close the other game or choose another port.") from exc
             raise
         # Keep the listening socket plain TCP and perform TLS handshakes in
         # per-client workers.  A port scanner or diagnostic ``nc`` probe must

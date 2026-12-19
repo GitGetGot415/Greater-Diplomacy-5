@@ -1237,8 +1237,9 @@ class RealtimeSessionTests(unittest.TestCase):
             server = RealtimeServer(self.session, certificate, key)
             port = server.start(0)
             try:
-                with self.assertRaises(OSError):
+                with self.assertRaises(RealtimeError) as refused:
                     RealtimeServer(self.session, certificate, key).start(port)
+                self.assertIn(str(port), str(refused.exception))
                 # A guest that was connected when the lobby ended must not hold the port.
                 client = RealtimeClient(decode_invite(encode_invite("127.0.0.1", port,
                                                                     self.session.session_id, fingerprint)))
