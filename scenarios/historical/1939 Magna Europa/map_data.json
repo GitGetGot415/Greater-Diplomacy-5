@@ -32669,7 +32669,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -33027,7 +33029,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -34710,7 +34714,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
