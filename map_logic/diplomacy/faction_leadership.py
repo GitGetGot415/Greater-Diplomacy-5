@@ -123,6 +123,24 @@ def standing(context, nation, world=None):
             outweighs(context, nation, world))
 
 
+def strength_comparison(context, nation):
+    """Both power breakdowns and the bar for the faction screen's help popup.
+
+    None when `nation` has no leader to measure against. The totals are the
+    public nation_power reading that tick() compares.
+    """
+    world_state = world_for(context)
+    leader = _leader_of(nation, world_state.nation_data)
+    if not leader:
+        return None
+    mine = war_score.nation_power_breakdown(context, nation)
+    theirs = war_score.nation_power_breakdown(context, leader)
+    return {"leader": leader, "mine": mine, "theirs": theirs,
+            "margin": c.FACTION_CHALLENGE_MARGIN, "bar": theirs["total"] * c.FACTION_CHALLENGE_MARGIN,
+            "turns_held": turns_held(nation, world_state.nation_data),
+            "turns_needed": c.FACTION_CHALLENGE_TURNS}
+
+
 def contenders(nation_data, faction):
     """Who is closing on this faction's leadership, strongest claim first.
 

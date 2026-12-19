@@ -72,11 +72,18 @@ def get_combined_enemy_strength(target_nation, map_data, nation_data):
 
 def get_economic_power(nation, nation_data):
     """Estimates a nation's economic power based on its resource stockpiles."""
+    return get_economic_power_breakdown(nation, nation_data)["total"]
+
+
+def get_economic_power_breakdown(nation, nation_data):
+    """The stockpiles, their weights, and the total get_economic_power returns."""
     data = nation_data.get(nation, {})
-    manpower_val = data.get("manpower", 0) * ECONOMY_WEIGHT_MANPOWER
-    materials_val = data.get("materials", 0) * ECONOMY_WEIGHT_MATERIALS
-    fuel_val = data.get("fuel", 0) * ECONOMY_WEIGHT_FUEL
-    return manpower_val + materials_val + fuel_val
+    manpower, materials, fuel = data.get("manpower", 0), data.get("materials", 0), data.get("fuel", 0)
+    return {"manpower": manpower, "materials": materials, "fuel": fuel,
+            "manpower_weight": ECONOMY_WEIGHT_MANPOWER, "materials_weight": ECONOMY_WEIGHT_MATERIALS,
+            "fuel_weight": ECONOMY_WEIGHT_FUEL,
+            "total": (manpower * ECONOMY_WEIGHT_MANPOWER + materials * ECONOMY_WEIGHT_MATERIALS
+                      + fuel * ECONOMY_WEIGHT_FUEL)}
 
 
 def get_alliance_military_strength(nation, map_data, nation_data):
@@ -86,12 +93,22 @@ def get_alliance_military_strength(nation, map_data, nation_data):
 
 def get_military_strength(nation, map_data):
     """Calculates rough military strength of a nation based on unit stats."""
-    strength = 0
+    return get_military_strength_breakdown(nation, map_data)["total"]
+
+
+def get_military_strength_breakdown(nation, map_data):
+    """Unit count, summed attack, defense and health, and the total get_military_strength returns."""
+    parts = {"units": 0, "attack": 0, "defense": 0, "health": 0,
+             "health_divisor": MILITARY_STRENGTH_HEALTH_DIVISOR, "total": 0}
     for prov in map_data.values():
         for u in units_with_air_cargo(prov.get("units", [])):
             if u.get("owner") == nation:
-                strength += calculate_unit_strength(u)
-    return strength
+                parts["units"] += 1
+                parts["attack"] += u.get("attack", 0)
+                parts["defense"] += u.get("defense", 0)
+                parts["health"] += u.get("health", 0)
+                parts["total"] += calculate_unit_strength(u)
+    return parts
 
 
 def get_border_strength(nation_a, nation_b, map_data, id_to_province, nation_data):

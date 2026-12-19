@@ -351,10 +351,10 @@ class AIWorld:
         target_border = max(1, target_border)
 
         my_total = (self.alliance_strength(ai_nation)
-                    + self.econ_power(ai_nation) / 100.0
+                    + self.econ_power(ai_nation) / c.ECONOMY_POWER_DIVISOR
                     + self.enemy_distraction(target_nation) * c.AI_ENEMY_DISTRACTION_WEIGHT)
         target_total = max(1.0, self.alliance_strength(target_nation)
-                           + self.econ_power(target_nation) / 100.0)
+                           + self.econ_power(target_nation) / c.ECONOMY_POWER_DIVISOR)
 
         return my_border / target_border, my_total / target_total
 
@@ -501,10 +501,10 @@ class AIWorld:
                                 for other in queries.get_enemies(enemy, self.nation_data)
                                 if other in self.nation_data and other not in c.UNPLAYABLE_NATIONS)
         my_total = (self.alliance_strength(viewer)
-                    + self.econ_power(viewer) / 100.0
+                    + self.econ_power(viewer) / c.ECONOMY_POWER_DIVISOR
                     + enemy_distraction * c.AI_ENEMY_DISTRACTION_WEIGHT)
         target_total = max(1.0, sum(self.perceived_military(viewer, member) for member in enemy_side)
-                           + self.perceived_econ(viewer, enemy) / 100.0)
+                           + self.perceived_econ(viewer, enemy) / c.ECONOMY_POWER_DIVISOR)
 
         cached = (my_border / target_border, my_total / target_total)
         self._perceived_ratio[key] = cached
@@ -524,9 +524,9 @@ class AIWorld:
 
     def is_weaker_neighbor(self, ai_nation, target_nation):
         """queries.is_weaker_neighbor -- note this one ignores the border and distraction."""
-        my_total = self.alliance_strength(ai_nation) + self.econ_power(ai_nation) / 100.0
+        my_total = self.alliance_strength(ai_nation) + self.econ_power(ai_nation) / c.ECONOMY_POWER_DIVISOR
         target_total = max(1.0, self.alliance_strength(target_nation)
-                           + self.econ_power(target_nation) / 100.0)
+                           + self.econ_power(target_nation) / c.ECONOMY_POWER_DIVISOR)
         return target_total < (my_total * c.AI_WEAK_NEIGHBOR_STRENGTH_RATIO)
 
     # ------------------------------------------------------------------
@@ -775,7 +775,7 @@ class AIWorld:
             count = max(ai_tuning.AI_MAJOR_POWER_MIN, min(ai_tuning.AI_MAJOR_POWER_MAX, count))
 
             ranked = sorted(living, key=lambda n: (
-                -(self.military(n) + self.econ_power(n) / 100.0
+                -(self.military(n) + self.econ_power(n) / c.ECONOMY_POWER_DIVISOR
                   + len(self.provs_by_owner.get(n, ())) * ai_tuning.AI_MAJOR_POWER_PROVINCE_WEIGHT), n))
 
             notable = set(ranked[:count])

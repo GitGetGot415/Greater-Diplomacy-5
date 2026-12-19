@@ -4,7 +4,7 @@ import data.constants as c
 from map_logic.actions.player_actions import rename_player_faction
 from ui.bars import ui_bars
 from ui.widgets.flag_icons import draw_flag_centered
-from ui.widgets.ui_elements import Button, make_back_button
+from ui.widgets.ui_elements import Button, make_back_button, make_info_button
 from ui.rendering.font_manager import fonts
 from map_logic.diplomacy import faction_leadership
 from data import queries
@@ -23,6 +23,9 @@ ROSTER_TOP_Y = 160
 ROSTER_BOTTOM_BUTTON_GAP = 245
 ROSTER_ROW_HEIGHT = 30
 ROSTER_SECTION_GAP = 16
+CLAIM_BUTTON_X_OFFSET = -100   # from the screen center
+CLAIM_BUTTON_BOTTOM_GAP = 220
+CLAIM_HELP_GAP = 20            # between Claim Leadership and its help button
 
 class Faction_Screen(Screen):
     back_state = "MAP"
@@ -88,7 +91,7 @@ class Faction_Screen(Screen):
         
         # 4. Rename Faction Button
         if is_leader:
-            btn_rename = Button(c.SCREEN_WIDTH // 2 - 100, c.SCREEN_HEIGHT - 220, "medium", "blue", "Rename Faction", self.start_rename)
+            btn_rename = Button(c.SCREEN_WIDTH // 2 + CLAIM_BUTTON_X_OFFSET, c.SCREEN_HEIGHT - CLAIM_BUTTON_BOTTOM_GAP, "medium", "blue", "Rename Faction", self.start_rename)
             self.elements.append(btn_rename)
 
         # 5. Claim Leadership Button
@@ -99,6 +102,48 @@ class Faction_Screen(Screen):
         # idiom the two above already use.
         if not is_leader:
             self.elements.append(self._claim_button(pending_action))
+            claim_w, claim_h = c.SIZES["medium"]
+            btn_help = make_info_button(
+                c.SCREEN_WIDTH // 2 + CLAIM_BUTTON_X_OFFSET + claim_w + CLAIM_HELP_GAP,
+                c.SCREEN_HEIGHT - CLAIM_BUTTON_BOTTOM_GAP, self.show_strength_help,
+                y_offset=(claim_h - c.SIZES["scenario_setting_info"][1]) // 2)
+            btn_help.disabled = not queries.get_faction_leader(my_faction, nation_data)
+            self.elements.append(btn_help)
+
+    def show_strength_help(self):
+        """Both strength sums and the bar that the leadership claim compares."""
+        player = self.map_screen.session.player_country
+        comparison = faction_leadership.strength_comparison(self.map_screen, player)
+        if comparison is None:
+            return
+        nation_data = self.map_screen.world.nation_data
+        mine = comparison["mine"]
+        ratio = mine["total"] / comparison["theirs"]["total"] if comparison["theirs"]["total"] > 0 else 0
+        lines = (self._strength_lines("Your strength", player, mine, nation_data)
+                 + self._strength_lines("Leader's strength", comparison["leader"],
+                                        comparison["theirs"], nation_data)
+                 + [f"Needed to claim: {comparison['theirs']['total']:,.1f} x {comparison['margin']:g}"
+                    f" = {comparison['bar']:,.1f}",
+                    f"You have: {mine['total']:,.1f} ({ratio:.2f}x the leader)",
+                    f"Turns at or above the bar: {comparison['turns_held']} of {comparison['turns_needed']}"])
+        dialogs.show_info("Leadership Strength", "\n".join(lines), align="left")
+
+    @staticmethod
+    def _strength_lines(heading, country, parts, nation_data):
+        army, economy = parts["military"], parts["economy"]
+        return [
+            f"{heading}: {queries.get_country_display_name(country, nation_data)}",
+            f"Army ({count_label(army['units'], 'unit')}): Attack {army['attack']:,.1f}"
+            f" + Defense {army['defense']:,.1f} + Health {army['health']:,.1f}"
+            f" / {army['health_divisor']:g} = {army['total']:,.1f}",
+            f"Economy: Manpower {economy['manpower']:,.1f} x {economy['manpower_weight']:g}"
+            f" + Materials {economy['materials']:,.1f} x {economy['materials_weight']:g}"
+            f" + Fuel {economy['fuel']:,.1f} x {economy['fuel_weight']:g} = {economy['total']:,.1f}",
+            f"Economy strength: {economy['total']:,.1f} / {parts['economy_divisor']:g}"
+            f" = {parts['economy_power']:,.1f}",
+            f"Total: {army['total']:,.1f} + {parts['economy_power']:,.1f} = {parts['total']:,.1f}",
+            "",
+        ]
 
     def _claim_button(self, pending_action):
         """Take the chair, or the reason you cannot yet.
@@ -111,8 +156,8 @@ class Faction_Screen(Screen):
         player = self.map_screen.session.player_country
         queued = pending_action == "CLAIM_FACTION_LEADERSHIP"
         text = "Undo Claim" if queued else "Claim Leadership"
-        btn = Button(c.SCREEN_WIDTH // 2 - 100, c.SCREEN_HEIGHT - 220, "medium",
-                     "red" if queued else "orange", text, self.claim_leadership)
+        btn = Button(c.SCREEN_WIDTH // 2 + CLAIM_BUTTON_X_OFFSET, c.SCREEN_HEIGHT - CLAIM_BUTTON_BOTTOM_GAP,
+                     "medium", "red" if queued else "orange", text, self.claim_leadership)
 
         if queued:
             return btn

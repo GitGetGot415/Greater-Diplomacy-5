@@ -1066,6 +1066,14 @@ TURNS_TO_WAIT_BEFORE_WAR = get_starting_value("scenario_settings.json", "turns_t
 AI_WAR_DECLARATION_CHANCE = get_starting_value("scenario_settings.json", "ai_war_declaration_chance") # Chance to declare war when conditions are met
 
 # ==========================================
+# NATION STRENGTH
+# ==========================================
+# A nation's strength is its army strength plus its economic stockpile value
+# divided by this number. Faction leadership, the war score, the peace table,
+# and the AI's war checks all use it. A smaller number makes economy count more.
+ECONOMY_POWER_DIVISOR = 20
+
+# ==========================================
 # FACTION LEADERSHIP
 # ==========================================
 # Who runs a faction was decided once, by whoever founded it, and could never

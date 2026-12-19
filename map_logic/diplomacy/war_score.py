@@ -30,6 +30,7 @@ See the note at the top of map_logic/ai/ai_world.py.
 
 from data.state_access import world_for
 from data.number_utils import clamp01
+import data.constants as c
 from data import queries
 from map_logic.diplomacy import deal as deal_mod
 
@@ -95,7 +96,7 @@ def occupation(context, side_a, side_b):
 # ==========================================
 
 def nation_power(context, nation, world=None, viewer=None):
-    """One nation's weight: its army plus a hundredth of its economy.
+    """One nation's weight: its army plus its economy / ECONOMY_POWER_DIVISOR.
 
     The game's answer to "how strong is this country", and the unit _bloc_power
     sums. Public because a faction leadership challenge weighs one member
@@ -109,11 +110,21 @@ def nation_power(context, nation, world=None, viewer=None):
     world_state = _map_and_countries(context)
     if world is not None and viewer is not None:
         return (world.perceived_military(viewer, nation)
-                + world.perceived_econ(viewer, nation) / 100.0)
+                + world.perceived_econ(viewer, nation) / c.ECONOMY_POWER_DIVISOR)
     if world is not None:
-        return world.military(nation) + world.econ_power(nation) / 100.0
+        return world.military(nation) + world.econ_power(nation) / c.ECONOMY_POWER_DIVISOR
     return (queries.get_military_strength(nation, world_state.map_data)
-            + queries.get_economic_power(nation, world_state.nation_data) / 100.0)
+            + queries.get_economic_power(nation, world_state.nation_data) / c.ECONOMY_POWER_DIVISOR)
+
+
+def nation_power_breakdown(context, nation):
+    """The parts of the public nation_power reading, for a screen that shows the sum."""
+    world_state = _map_and_countries(context)
+    military = queries.get_military_strength_breakdown(nation, world_state.map_data)
+    economy = queries.get_economic_power_breakdown(nation, world_state.nation_data)
+    economy_power = economy["total"] / c.ECONOMY_POWER_DIVISOR
+    return {"military": military, "economy": economy, "economy_divisor": c.ECONOMY_POWER_DIVISOR,
+            "economy_power": economy_power, "total": military["total"] + economy_power}
 
 
 def _bloc_power(context, members, world=None, viewer=None):

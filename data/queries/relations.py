@@ -368,8 +368,8 @@ def power_ratio(ai_nation, target_nation, map_data, nation_data, id_to_province=
     my_alliance_str = get_alliance_military_strength(ai_nation, map_data, nation_data)
     target_alliance_str = get_alliance_military_strength(target_nation, map_data, nation_data)
 
-    my_econ_power = get_economic_power(ai_nation, nation_data) / 100.0
-    target_econ_power = get_economic_power(target_nation, nation_data) / 100.0
+    my_econ_power = get_economic_power(ai_nation, nation_data) / c.ECONOMY_POWER_DIVISOR
+    target_econ_power = get_economic_power(target_nation, nation_data) / c.ECONOMY_POWER_DIVISOR
 
     # Factor in how distracted the target is by their existing wars
     target_distraction_str = get_combined_enemy_strength(target_nation, map_data, nation_data) * (c.AI_ENEMY_DISTRACTION_WEIGHT)
@@ -384,11 +384,11 @@ def power_ratio(ai_nation, target_nation, map_data, nation_data, id_to_province=
 def is_weaker_neighbor(ai_nation, target_nation, map_data, nation_data):
     """Returns True if the target nation's total power is significantly lower than the AI's."""
     my_alliance_str = get_alliance_military_strength(ai_nation, map_data, nation_data)
-    my_econ_power = get_economic_power(ai_nation, nation_data) / 100.0
+    my_econ_power = get_economic_power(ai_nation, nation_data) / c.ECONOMY_POWER_DIVISOR
     my_total_power = my_alliance_str + my_econ_power
     
     target_alliance_str = get_alliance_military_strength(target_nation, map_data, nation_data)
-    target_econ_power = get_economic_power(target_nation, nation_data) / 100.0
+    target_econ_power = get_economic_power(target_nation, nation_data) / c.ECONOMY_POWER_DIVISOR
     target_total_power = max(1.0, target_alliance_str + target_econ_power)
     
     return target_total_power < (my_total_power * c.AI_WEAK_NEIGHBOR_STRENGTH_RATIO)
