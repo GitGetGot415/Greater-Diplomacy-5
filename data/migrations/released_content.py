@@ -46,6 +46,7 @@ RELEASES = {
     "v52": "4c9b8dc1264b",
     "v53": "0b9e88d5cb4a",
     "v54": "060562d30f53",
+    "v55": "1fee898b4747",
 }
 
 #: Unit identifiers from every release library.
