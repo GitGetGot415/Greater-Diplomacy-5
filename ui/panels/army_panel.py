@@ -8,7 +8,7 @@ import data.constants as c
 from data import queries
 from ui.background_styles import ARMY_EDITOR_STYLES, ARMY_BUTTON_STYLES
 from ui.bars import ui_bars
-from ui.dialogs import pickers
+from ui.dialogs import file_exchange, pickers
 from ui.rendering import symbol_loader
 from ui.rendering.font_manager import fonts
 from ui.panels import map_top_right_layout
@@ -41,6 +41,8 @@ ARMY_CARD_ACTION_TOP = 5
 ARMY_CARD_COUNT_GAP = 3
 GENERAL_PALETTE_STEP = 42
 GENERAL_TOOL_STEP = 46
+GENERAL_IMAGE_BUTTON_WIDTH = 76
+GENERAL_IMAGE_BUTTON_STEP = GENERAL_IMAGE_BUTTON_WIDTH + 6
 SYMBOL_TILE_SIZE = 40
 SYMBOL_TILE_GAP = 8
 SYMBOLS_PER_ROW = 12
@@ -670,9 +672,13 @@ class _ArmyEditorModal(ModalScreen):
         ])
         action_y = canvas.bottom + 14
         self.elements.extend(pixel_art.history_buttons(x, action_y, GENERAL_TOOL_STEP, self._undo_portrait, self._redo_portrait))
+        self._export_portrait_button = self.button(canvas.x + 2 * GENERAL_IMAGE_BUTTON_STEP, action_y,
+                                                   GENERAL_IMAGE_BUTTON_WIDTH, "blue", "Export", self._export_portrait)
+        self._export_portrait_button.disabled = self.map_screen.army_editor_state["general_portrait"] is None
         self.elements.extend([
-            self.button(canvas.x, action_y, 116, "orange", "Set Portrait", self._choose_portrait),
-            self.button(canvas.x + 124, action_y, 116, "green", "Import Portrait", self._import_portrait),
+            self.button(canvas.x, action_y, GENERAL_IMAGE_BUTTON_WIDTH, "orange", "Set", self._choose_portrait),
+            self.button(canvas.x + GENERAL_IMAGE_BUTTON_STEP, action_y, GENERAL_IMAGE_BUTTON_WIDTH, "green", "Import", self._import_portrait),
+            self._export_portrait_button,
             self.button(x + 2 * GENERAL_TOOL_STEP, action_y, 146, "red", "Remove General", self._remove_general),
             self.general_name,
         ])
@@ -708,6 +714,12 @@ class _ArmyEditorModal(ModalScreen):
         pickers.open_file_browser(self, "Select Portrait Image", c.PORTRAITS_DIR,
                                   extensions=[".png", ".jpg", ".jpeg", ".bmp"],
                                   on_confirm_callback=self._load_portrait)
+
+    def _export_portrait(self):
+        state = _editor_state(self.map_screen)
+        if state is not None and state["general_portrait"] is not None:
+            name = self.general_name.text.strip() or state["general_portrait_name"]
+            file_exchange.export_png(state["general_portrait"], name, "General", game_state=self)
 
     def _load_portrait(self, path):
         if self.done or _editor_state(self.map_screen) is None:
@@ -855,9 +867,12 @@ class _ArmyEditorModal(ModalScreen):
                 _handle_editor_event(self.map_screen, event)
 
     def update(self):
-        state = _custom_symbol_editor_state if self.custom else _editor_state
-        if state(self.map_screen) is None:
+        get_state = _custom_symbol_editor_state if self.custom else _editor_state
+        state = get_state(self.map_screen)
+        if state is None:
             self.finish_exit()
+        elif not self.custom and self.active_tab == "General":
+            self._export_portrait_button.disabled = state["general_portrait"] is None
 
     def draw_body(self, surface):
         if self.custom:

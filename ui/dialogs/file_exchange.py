@@ -10,7 +10,7 @@ from pathlib import Path
 from data.map import history_io
 from data.platform import CHARACTERS_DIR, CUSTOM_SUBDIR, IS_WEB, download_file, downloads_dir, sync_persisted_dir
 from data.queries.content import IMAGE_EXTENSIONS
-from data.queries.files import extract_and_flatten_zip, read_saved_content_summary
+from data.queries.files import extract_and_flatten_zip, portable_save_name, read_saved_content_summary
 from ui import dialogs
 from ui.dialogs import pickers
 
@@ -103,6 +103,13 @@ def export_file(file_name, produce, *, game_state=None):
             return None
 
     return choose_save_destination(default_path, export, game_state=game_state, title="Export File")
+
+
+def export_png(surface, name, fallback_name, *, suffix="", game_state=None):
+    """Export an image surface with a file name derived from its display name."""
+    safe_name = "".join(char for char in name if char.isalnum() or char in " _-").strip() or fallback_name
+    file_name = portable_save_name(f"{safe_name}{suffix}.png")
+    return export_file(file_name, lambda path: pygame.image.save(surface, path), game_state=game_state)
 
 
 def _readable_json_payload(file_path):

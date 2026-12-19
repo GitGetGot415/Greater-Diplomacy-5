@@ -259,17 +259,11 @@ class Edit_Country_Screen(Screen):
     def pick_custom_brush_color(self):
         pickers.open_color_picker(self, "Choose Brush Color", self.active_color, self.set_color, allow_alpha=True)
 
-    def _export_image(self, surf, suffix, fallback_name):
-        """Export a flag or portrait to the player's chosen PNG destination."""
-        safe_name = "".join(ch for ch in self.country_name if ch.isalnum() or ch in " _-") or fallback_name
-        file_exchange.export_file(f"{safe_name}_{suffix}.png", lambda path: pygame.image.save(surf, path),
-                                   game_state=self)
-
     def export_flag(self):
-        self._export_image(self.flag_surf, "flag", "Flag")
+        file_exchange.export_png(self.flag_surf, self.country_name, "Flag", suffix="_flag", game_state=self)
 
     def export_portrait(self):
-        self._export_image(self.portrait_surf, "portrait", "Portrait")
+        file_exchange.export_png(self.portrait_surf, self.country_name, "Portrait", suffix="_portrait", game_state=self)
 
     def import_flag(self):
         self._import_image("flag", c.FLAGS_DIR)

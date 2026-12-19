@@ -2,6 +2,8 @@
 
 import unittest
 import copy
+import tempfile
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -467,6 +469,38 @@ class ArmyControlTests(unittest.TestCase):
         self.assertEqual(portrait.get_at((0, 0)).a, 0)
         self.assertEqual(portrait.get_at((1, 1)), (90, 60, 30, 128))
         self.assertEqual(game.army_modal.general_name.text, "fixture")
+
+    def test_general_portrait_exports_the_current_draft_as_png(self):
+        from tests import app_harness
+
+        app_harness.boot()
+        game = self._name_editor_map()
+        editor = game.army_modal
+        editor._select_tab("General")
+        self.assertTrue(editor._export_portrait_button.disabled)
+        source = pygame.Surface((2, 2), pygame.SRCALPHA)
+        source.set_at((1, 1), (90, 60, 30, 128))
+        with patch.object(c, "PORTRAIT_SIZE", source.get_size()), patch.object(pygame.image, "load", return_value=source):
+            editor._load_portrait("Mira Hale.png")
+        editor.update()
+        self.assertFalse(editor._export_portrait_button.disabled)
+
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "Mira Hale.png"
+
+            def choose_destination(default_path, on_ready, **_kwargs):
+                self.assertEqual(Path(default_path).name, target.name)
+                on_ready(str(target), False)
+
+            with (patch.object(army_panel.file_exchange, "choose_save_destination", side_effect=choose_destination),
+                  patch.object(army_panel.file_exchange.dialogs, "show_success")):
+                editor._export_portrait_button.callback()
+
+            self.assertTrue(target.read_bytes().startswith(queries.PNG_SIGNATURE))
+            exported = pygame.image.load(target)
+            self.assertEqual(exported.get_at((0, 0)).a, 0)
+            self.assertEqual(exported.get_at((1, 1)), (90, 60, 30, 128))
+        self.assertNotIn("general", game.world.nation_data["A"]["armies"][0])
 
     def test_general_name_follows_the_portrait_until_renamed(self):
         game = self._name_editor_map()
