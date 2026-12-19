@@ -227,6 +227,19 @@ def publish_archive(archive, output_dir, label):
     print(f"{label} archive ready: {destination}", flush=True)
 
 
+def publish_directory(source, destination, label):
+    """Replace destination with a copy of source only after the copy completes."""
+    destination = Path(destination)
+    pending = destination.with_name(f".gd5-pending-{destination.name}")
+    if pending.exists():
+        shutil.rmtree(pending)
+    shutil.copytree(source, pending)
+    if destination.exists():
+        shutil.rmtree(destination)
+    pending.rename(destination)
+    print(f"{label} build ready: {destination}", flush=True)
+
+
 def verified_build_path(root, relative):
     """Check the final target before build cleanup or moves."""
     root = Path(root).resolve()

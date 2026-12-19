@@ -5,16 +5,29 @@ name: GD5 Build
 # running compilation_scripts/windows_compilation.py and
 # compilation_scripts/macos_compilation.py on their native runners.
 #
-# `platforms` selects one job or all of them. compilation_scripts/build_macos_ci.py
-# starts this workflow with platforms=macos from a Windows computer.
+# Each input turns one job on or off. compilation_scripts/build_github.py starts
+# this workflow, downloads each build into dist/, and then deletes the run.
+# Each upload keeps its build for one day, the shortest GitHub allows, in case
+# that script stops before the delete.
 on:
   workflow_dispatch:
     inputs:
-      platforms:
-        description: Platforms to build
-        type: choice
-        options: [all, windows, web, macos, linux]
-        default: all
+      windows:
+        description: Build Windows
+        type: boolean
+        default: true
+      web:
+        description: Build Web
+        type: boolean
+        default: true
+      macos:
+        description: Build macOS
+        type: boolean
+        default: true
+      linux:
+        description: Build Linux
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -22,7 +35,7 @@ permissions:
 jobs:
   build-windows:
     name: Build Windows
-    if: inputs.platforms == 'all' || inputs.platforms == 'windows'
+    if: inputs.windows
     runs-on: windows-latest
 
     steps:
@@ -72,6 +85,7 @@ jobs:
           name: gd5-windows
           path: dist/windows/*.zip
           if-no-files-found: error
+          retention-days: 1
 
   # The browser target, which nothing here built before.
   #
@@ -83,7 +97,7 @@ jobs:
   # look fine until somebody opened the Translate screen.
   build-web:
     name: Build Web
-    if: inputs.platforms == 'all' || inputs.platforms == 'web'
+    if: inputs.web
     runs-on: ubuntu-latest
 
     steps:
@@ -147,10 +161,11 @@ jobs:
           name: gd5-web
           path: dist/web
           if-no-files-found: error
+          retention-days: 1
 
   build-macos:
     name: Build macOS
-    if: inputs.platforms == 'all' || inputs.platforms == 'macos'
+    if: inputs.macos
     runs-on: macos-latest
 
     steps:
@@ -235,9 +250,6 @@ jobs:
           name: gd5-macos
           path: dist/macos/*.zip
           if-no-files-found: error
-          # build_macos_ci.py deletes the run after it downloads this zip. One
-          # day, the shortest GitHub allows, removes the zip when that script
-          # stops before the delete.
           retention-days: 1
 
   # Linux, built the way the Windows job is built: PyInstaller one-file plus
@@ -245,7 +257,7 @@ jobs:
   # on a Linux runner for the same reason the Windows build runs on Windows.
   build-linux:
     name: Build Linux
-    if: inputs.platforms == 'all' || inputs.platforms == 'linux'
+    if: inputs.linux
     runs-on: ubuntu-latest
 
     steps:
@@ -335,3 +347,4 @@ jobs:
           name: gd5-linux
           path: dist/linux/*.tar.gz
           if-no-files-found: error
+          retention-days: 1

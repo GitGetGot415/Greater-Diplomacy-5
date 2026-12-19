@@ -113,7 +113,7 @@ class BuildManifestTests(unittest.TestCase):
         original = os.getcwd()
         for module in ("html_compilation", "windows_compilation", "windows7_compilation", "macos_compilation",
                        "setup", "android_tools", "android_compilation", "test_android_build", "multi_compilation",
-                       "build_macos_ci"):
+                       "build_github"):
             with patch("subprocess.run", side_effect=AssertionError("process during import")):
                 importlib.import_module("compilation_scripts." + module)
             self.assertEqual(os.getcwd(), original)
@@ -355,10 +355,11 @@ class BuildManifestTests(unittest.TestCase):
             finally:
                 os.chdir(original_directory)
 
-    def test_macos_ci_build_deletes_the_run_only_after_the_zip_is_downloaded(self):
-        from compilation_scripts import build_macos_ci, multi_compilation
+    def test_github_build_deletes_the_run_only_after_every_build_is_downloaded(self):
+        from compilation_scripts import build_github, multi_compilation
 
-        self.assertEqual(multi_compilation.PLATFORM_SCRIPTS["macos_ci"], "build_macos_ci.py")
+        self.assertEqual(multi_compilation.PLATFORM_SCRIPTS["github"], "build_github.py")
+        self.assertIn("--skip-web-build", multi_compilation.build_command("android", ["github"]))
         zip_name = "GD5 MACOS fixture.zip"
 
         def build(fail_step=None):
@@ -371,33 +372,46 @@ class BuildManifestTests(unittest.TestCase):
                           "gh workflow run": "https://github.com/owner/repo/actions/runs/42"}.get(step, "")
                 if command[:2] == ["gh", "api"]:
                     stdout = "abc123"
-                if step == "gh run download" and fail_step != "download":
+                # A failed download fails on gd5-web, after gd5-macos has downloaded.
+                failed = step == fail_step and (step != "gh run download" or "gd5-web" in command)
+                if step == "gh run download" and not failed:
                     target = Path(command[command.index("--dir") + 1])
-                    with zipfile.ZipFile(target / zip_name, "w") as archive:
-                        archive.writestr("README.txt", "fixture")
-                return subprocess.CompletedProcess(command, 1 if fail_step and step == f"gh run {fail_step}" else 0, stdout, "")
+                    target.mkdir(parents=True)
+                    if "gd5-web" in command:
+                        (target / "package").mkdir()
+                        (target / "package" / "index.html").write_text("fixture", encoding="utf-8")
+                    else:
+                        with zipfile.ZipFile(target / zip_name, "w") as archive:
+                            archive.writestr("README.txt", "fixture")
+                return subprocess.CompletedProcess(command, 1 if failed else 0, stdout, "")
 
             with tempfile.TemporaryDirectory() as temporary:
-                output = Path(temporary) / "dist" / "macos"
-                with patch.object(build_macos_ci.subprocess, "run", side_effect=run_fixture), \
-                        patch.object(build_macos_ci, "verified_build_path", return_value=str(output)):
-                    code = build_macos_ci.main()
-                downloaded = (output / zip_name).is_file()
-            return code, downloaded, commands
+                root = Path(temporary)
+                (root / "dist/web").mkdir(parents=True)
+                (root / "dist/web/obsolete.txt").write_text("old", encoding="utf-8")
+                with patch.object(build_github.subprocess, "run", side_effect=run_fixture), \
+                        patch.object(build_github, "verified_build_path", side_effect=lambda _root, relative: str(root / relative)):
+                    code = build_github.main(["macos", "web"])
+                published = {"macos": (root / "dist/macos" / zip_name).is_file(),
+                             "web": (root / "dist/web/package/index.html").is_file(),
+                             "old web kept": (root / "dist/web/obsolete.txt").is_file()}
+            return code, published, commands
 
-        code, downloaded, commands = build()
+        code, published, commands = build()
         steps = [" ".join(command[:3]) for command in commands]
         self.assertEqual(code, 0)
-        self.assertTrue(downloaded)
-        self.assertIn("platforms=macos", commands[steps.index("gh workflow run")])
-        self.assertEqual(steps[-3:], ["gh run watch", "gh run download", "gh run delete"])
-        self.assertTrue(all("42" in command for command in commands[-3:]))
-        for fail_step in ("watch", "download"):
-            code, downloaded, commands = build(fail_step)
-            steps = [" ".join(command[:3]) for command in commands]
+        self.assertEqual(published, {"macos": True, "web": True, "old web kept": False})
+        workflow = commands[steps.index("gh workflow run")]
+        for selected in ("macos=true", "web=true", "windows=false", "linux=false"):
+            self.assertIn(selected, workflow)
+        self.assertEqual(steps[-4:], ["gh run watch", "gh run download", "gh run download", "gh run delete"])
+        self.assertTrue(all("42" in command for command in commands[-4:]))
+        for fail_step in ("gh run watch", "gh run download"):
+            code, published, commands = build(fail_step)
             self.assertEqual(code, 1)
-            self.assertFalse(downloaded)
-            self.assertNotIn("gh run delete", steps)
+            # A failure leaves every dist/ folder as it was, and the run stays for its logs.
+            self.assertEqual(published, {"macos": False, "web": False, "old web kept": True})
+            self.assertNotIn(["gh", "run", "delete", "42"], commands)
 
     def test_windows7_build_validates_python_and_preserves_other_platform_outputs(self):
         from compilation_scripts import multi_compilation, windows7_compilation
