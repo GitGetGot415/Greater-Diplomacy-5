@@ -1,6 +1,8 @@
 """Check release inventory against sources and inspect actual staging behavior."""
 import ast
+import contextlib
 import importlib
+import io
 import json
 import os
 from pathlib import Path
@@ -359,7 +361,6 @@ class BuildManifestTests(unittest.TestCase):
         from compilation_scripts import build_github, multi_compilation
 
         self.assertEqual(multi_compilation.PLATFORM_SCRIPTS["github"], "build_github.py")
-        self.assertIn("--skip-web-build", multi_compilation.build_command("android", ["github"]))
         zip_name = "GD5 MACOS fixture.zip"
 
         def build(fail_step=None):
@@ -412,6 +413,51 @@ class BuildManifestTests(unittest.TestCase):
             # A failure leaves every dist/ folder as it was, and the run stays for its logs.
             self.assertEqual(published, {"macos": False, "web": False, "old web kept": True})
             self.assertNotIn(["gh", "run", "delete", "42"], commands)
+
+    def test_multi_build_runs_local_builds_while_github_builds(self):
+        from compilation_scripts import multi_compilation
+
+        events, commands = [], {}
+
+        class GitHubProcess:
+            def __init__(self, command, **_kwargs):
+                events.append("github started")
+                self.stderr = io.StringIO("Downloading the Web build (1/1)...\n")
+
+            def poll(self):
+                return None
+
+            def wait(self, timeout=None):
+                events.append("github finished")
+                return 0
+
+        def run_fixture(command, **_kwargs):
+            platform = Path(command[1]).stem
+            events.append(platform)
+            commands[platform] = command
+            return subprocess.CompletedProcess(command, 0)
+
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch.object(multi_compilation, "MULTI_BUILD_PLATFORMS", ["github", "android", "windows7"]), \
+                patch.object(multi_compilation, "GITHUB_PLATFORMS", ["web", "macos"]), \
+                patch.object(multi_compilation, "GITHUB_LOG", Path(temporary) / "github.log"), \
+                patch.object(multi_compilation.subprocess, "Popen", GitHubProcess), \
+                patch.object(multi_compilation.subprocess, "run", side_effect=run_fixture), \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(multi_compilation.main(), 0)
+            logged = (Path(temporary) / "github.log").read_text(encoding="utf-8")
+        # Windows 7 uses the wait. Android packages GitHub's web build, so it waits for GitHub.
+        self.assertEqual(events, ["github started", "windows7_compilation", "github finished", "android_compilation"])
+        self.assertIn("--skip-web-build", commands["android_compilation"])
+        self.assertIn("[github] Downloading the Web build (1/1)...", output.getvalue())
+        self.assertIn("Downloading the Web build", logged)
+
+        with patch.object(multi_compilation, "MULTI_BUILD_PLATFORMS", ["github", "wsl"]), \
+                patch.object(multi_compilation, "GITHUB_PLATFORMS", ["linux"]), \
+                patch.object(multi_compilation.subprocess, "Popen", side_effect=AssertionError("github started")), \
+                patch.object(multi_compilation.subprocess, "run", side_effect=AssertionError("build started")), \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(multi_compilation.main(), 1)
 
     def test_windows7_build_validates_python_and_preserves_other_platform_outputs(self):
         from compilation_scripts import multi_compilation, windows7_compilation

@@ -6,6 +6,9 @@ With no platform names, all four build. The script starts one run of
 .github/workflows/build.yml with the GitHub CLI (gh), waits for it, copies each
 build into its dist/ folder, and then deletes the run with its logs and builds.
 GitHub builds the commit that is on GitHub, so push the current branch first.
+
+This script's own status lines and errors go to stderr, and gh's live progress
+goes to stdout. multi_compilation.py shows stderr and writes stdout to a log.
 """
 
 import argparse
@@ -42,10 +45,18 @@ class BuildError(RuntimeError):
     pass
 
 
+def status(message):
+    """Show a step of this script. See the module docstring for why this is stderr."""
+    print(message, file=sys.stderr, flush=True)
+
+
 def run(command, *, capture=True):
-    """Run git or gh in the repository and stop with its message when it fails."""
-    result = subprocess.run(command, cwd=REPO_ROOT, capture_output=capture, text=True,
-                            encoding="utf-8", errors="replace")
+    """Run git or gh in the repository and stop with its message when it fails.
+
+    Uncaptured output, which is gh's live progress, all goes to stdout.
+    """
+    streams = {"capture_output": True} if capture else {"stderr": subprocess.STDOUT}
+    result = subprocess.run(command, cwd=REPO_ROOT, text=True, encoding="utf-8", errors="replace", **streams)
     if result.returncode != 0:
         detail = (result.stderr or result.stdout or "").strip() if capture else ""
         raise BuildError(f"{' '.join(command[:3])} failed (exit {result.returncode}). {detail}".strip())
@@ -66,7 +77,7 @@ def pushed_branch():
         raise BuildError(f"The branch {branch} on GitHub is at {remote[:9]}, but this folder is at {local[:9]}. "
                          "Push or pull so that they match.")
     if run(["git", "status", "--porcelain"]):
-        print(f"Warning: GitHub builds commit {local[:9]}. Your uncommitted changes are not in these builds.", flush=True)
+        status(f"Warning: GitHub builds commit {local[:9]}. Your uncommitted changes are not in these builds.")
     return branch
 
 
@@ -79,8 +90,8 @@ def start_run(branch, platforms):
     if not match:
         raise BuildError(f"gh started the workflow but did not return its run, so this script cannot wait for it or delete it. "
                          f"Update gh, then delete that run on the Actions tab. Output: {output}")
-    print(f"Started the {', '.join(PLATFORMS[name][2] for name in platforms)} builds on GitHub (run {match.group(1)}).",
-          flush=True)
+    status(f"Started the {', '.join(PLATFORMS[name][2] for name in platforms)} builds on GitHub (run {match.group(1)}). "
+           "Waiting for them to finish...")
     return match.group(1)
 
 
@@ -88,16 +99,20 @@ def download_builds(run_id, platforms):
     """Download every build before any dist/ folder changes, then publish each one."""
     with tempfile.TemporaryDirectory(prefix="gd5-github-") as scratch:
         downloads = {}
-        for name in platforms:
-            artifact = PLATFORMS[name][0]
+        for number, name in enumerate(platforms, 1):
+            artifact, _, label = PLATFORMS[name]
             target = Path(scratch) / name
+            status(f"Downloading the {label} build ({number}/{len(platforms)})...")
             run(["gh", "run", "download", run_id, "--name", artifact, "--dir", str(target)])
+            size = sum(path.stat().st_size for path in target.rglob("*") if path.is_file())
+            status(f"Downloaded the {label} build ({size / 1_000_000:.1f} MB).")
             if name not in FOLDER_PLATFORMS:
                 archives = [path for path in target.iterdir() if path.is_file()]
                 if len(archives) != 1:
                     raise BuildError(f"The {artifact} download did not contain exactly one archive.")
                 target = archives[0]
             downloads[name] = target
+        status(f"Copying the builds into {', '.join(PLATFORMS[name][1] for name in downloads)}...")
         for name, source in downloads.items():
             _, dist_dir, label = PLATFORMS[name]
             destination = verified_build_path(REPO_ROOT, dist_dir)
@@ -122,6 +137,7 @@ def main(argv=None):
         except BuildError as error:
             raise BuildError(f"A build failed on GitHub. Nothing was downloaded, and the run and its logs are kept: "
                              f"gh run view {run_id} --log-failed") from error
+        status("The GitHub builds finished.")
         try:
             download_builds(run_id, platforms)
         except BuildError as error:
@@ -132,7 +148,7 @@ def main(argv=None):
         except BuildError as error:
             raise BuildError(f"The builds are in dist/, but the run was not deleted. "
                              f"Delete it with: gh run delete {run_id}. ({error})") from error
-        print(f"Deleted GitHub run {run_id} with its logs and builds.", flush=True)
+        status(f"Deleted GitHub run {run_id} with its logs and builds.")
         return 0
     except FileNotFoundError:
         print("GitHub build failed: install the GitHub CLI (gh) and run gh auth login.", file=sys.stderr)
