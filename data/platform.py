@@ -17,6 +17,7 @@ import asyncio
 from itertools import count
 import os
 import re
+import ssl
 import sys
 import threading
 
@@ -107,6 +108,14 @@ def downloads_dir():
     write into the virtual FS and hand the result to download_file().
     """
     return str(Path.home() / "Downloads")
+
+
+def verified_https_context():
+    """SSL context for desktop HTTPS requests that verifies servers with certifi's
+    root certificates, which work even where Python has none installed, as on macOS."""
+    # Desktop only: the web build has no certifi, and the browser checks certificates there.
+    import certifi
+    return ssl.create_default_context(cafile=certifi.where())
 
 
 def run_background(fn, *args, **kwargs):

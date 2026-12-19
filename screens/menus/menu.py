@@ -7,7 +7,6 @@ import webbrowser
 import threading
 import urllib.request
 import urllib.error
-import ssl
 from ui.widgets import ui_elements
 from ui import sound_effects
 from ui.bars import ui_bars
@@ -19,7 +18,7 @@ from data.migrations import version_number
 from data.io import standalone_game
 from screens.game import map_launch
 from ui.dialogs import pickers
-from data.platform import IS_WEB, browser_fetch_text, run_background
+from data.platform import IS_WEB, browser_fetch_text, run_background, verified_https_context
 from ui.rendering.font_manager import fonts
 from ui.rendering.standalone_background import StandaloneBackground
 
@@ -839,10 +838,7 @@ class Menu(Screen):
                 }
             )
             
-            # certifi's root certificates verify GitHub even where Python has none installed, as on macOS.
-            # Desktop only: the web build has no certifi, and the browser checks certificates there.
-            import certifi
-            ctx = ssl.create_default_context(cafile=certifi.where())
+            ctx = verified_https_context()
 
             try:
                 response = urllib.request.urlopen(req, timeout=3, context=ctx)

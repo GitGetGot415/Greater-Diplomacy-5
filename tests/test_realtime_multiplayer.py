@@ -44,6 +44,7 @@ from data.multiplayer.realtime.relay import (
     RelayHostTransport,
     relay_cloud_init,
     validate_relay_invite,
+    _api_request,
     _relay_firewall_payload,
     DigitalOceanRelayTask,
 )
@@ -360,6 +361,14 @@ class RelayTransportTests(unittest.TestCase):
                          [{"protocol": "tcp", "ports": "443", "sources": {"addresses": ["0.0.0.0/0"]}}])
         with self.assertRaises(RealtimeError):
             validate_relay_invite({"v": 1, "transport": "relay"})
+
+    def test_digitalocean_requests_use_the_verified_https_context(self):
+        context = ssl.create_default_context()
+        with mock.patch("data.multiplayer.realtime.relay.verified_https_context", return_value=context), \
+             mock.patch("data.multiplayer.realtime.relay.urllib.request.urlopen") as open_url:
+            open_url.return_value.__enter__.return_value.read.return_value = b'{"account": {}}'
+            self.assertEqual(_api_request("token", "GET", "/account"), {"account": {}})
+        self.assertIs(open_url.call_args.kwargs["context"], context)
 
     def test_relay_task_exposes_a_nonempty_progress_status(self):
         task = DigitalOceanRelayTask("x" * 24, "a" * 32)

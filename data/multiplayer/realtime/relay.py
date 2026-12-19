@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from data.multiplayer.realtime.session import PROTOCOL_VERSION, RealtimeError
-from data.platform import IS_WEB
+from data.platform import IS_WEB, verified_https_context
 
 
 DIGITALOCEAN_API = "https://api.digitalocean.com/v2"
@@ -240,7 +240,7 @@ def _api_request(token: str, method: str, path: str, payload: dict[str, Any] | N
                                      headers={"Authorization": f"Bearer {token}",
                                               "Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
+        with urllib.request.urlopen(request, timeout=20, context=verified_https_context()) as response:
             body = response.read(2 * 1024 * 1024)
     except urllib.error.HTTPError as exc:
         try:

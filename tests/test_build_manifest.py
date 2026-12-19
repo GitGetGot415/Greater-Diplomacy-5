@@ -93,7 +93,7 @@ class BuildManifestTests(unittest.TestCase):
         self.assertEqual(set(manifest.DESKTOP_SOURCE_FILES) - set(manifest.WEB_SOURCE_FILES), {"soloud.py"})
         self.assertIn("libdragoman.so", manifest.WEB_SOURCE_FILES)
         self.assertIn("soloud", manifest.MAC_INCLUDES)
-        # The desktop version check verifies GitHub with certifi's cacert.pem.
+        # Desktop HTTPS requests verify servers with certifi's cacert.pem.
         self.assertIn("certifi", mac_setup.OPTIONS["packages"])
 
     def test_dev_only_packages_really_are_unimported(self):
