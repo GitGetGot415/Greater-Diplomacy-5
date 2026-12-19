@@ -988,9 +988,19 @@ class RealtimeServer:
         context = _tls_context(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(self.certificate_path, self.key_path)
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        listener.bind((self.bind_address, port))
-        listener.listen()
+        try:
+            # Windows-only option: there SO_REUSEADDR lets a second lobby listen on a port in use,
+            # and each guest then reaches either lobby. Exclusive use makes the second lobby fail.
+            # Elsewhere SO_REUSEADDR only reuses a port that a closed lobby just left.
+            if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            else:
+                listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            listener.bind((self.bind_address, port))
+            listener.listen()
+        except OSError:
+            listener.close()
+            raise
         # Keep the listening socket plain TCP and perform TLS handshakes in
         # per-client workers.  A port scanner or diagnostic ``nc`` probe must
         # never make the one accept loop exit with an SSL handshake error.

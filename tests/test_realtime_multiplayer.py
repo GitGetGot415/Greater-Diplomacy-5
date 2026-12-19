@@ -1231,6 +1231,29 @@ class RealtimeSessionTests(unittest.TestCase):
         self.assertEqual(game.world.nation_data["A"]["draft_lists"], {})
         self.assertEqual(dm.get_pending(game.world.nation_data, "A", "C"), combined)
 
+    def test_second_lobby_cannot_share_a_port_but_a_new_lobby_can_reuse_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            certificate, key, fingerprint = create_match_certificate(directory)
+            server = RealtimeServer(self.session, certificate, key)
+            port = server.start(0)
+            try:
+                with self.assertRaises(OSError):
+                    RealtimeServer(self.session, certificate, key).start(port)
+                # A guest that was connected when the lobby ended must not hold the port.
+                client = RealtimeClient(decode_invite(encode_invite("127.0.0.1", port,
+                                                                    self.session.session_id, fingerprint)))
+                client.connect()
+                client.send("join", {"name": "Guest", "password": ""})
+                time.sleep(0.2)
+            finally:
+                server.stop("Lobby ended.")
+            client.close()
+            replacement = RealtimeServer(self.session, certificate, key)
+            try:
+                self.assertEqual(replacement.start(port), port)
+            finally:
+                replacement.stop()
+
     def test_tls_server_client_join_and_malformed_frame_rejection(self):
         with tempfile.TemporaryDirectory() as directory:
             certificate, key, fingerprint = create_match_certificate(directory)
