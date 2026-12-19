@@ -76,14 +76,17 @@ def get_economic_power(nation, nation_data):
 
 
 def get_economic_power_breakdown(nation, nation_data):
-    """The stockpiles, their weights, and the total get_economic_power returns."""
+    """The stockpiles, their weights, each weighted value, and the total get_economic_power returns."""
     data = nation_data.get(nation, {})
     manpower, materials, fuel = data.get("manpower", 0), data.get("materials", 0), data.get("fuel", 0)
-    return {"manpower": manpower, "materials": materials, "fuel": fuel,
-            "manpower_weight": ECONOMY_WEIGHT_MANPOWER, "materials_weight": ECONOMY_WEIGHT_MATERIALS,
-            "fuel_weight": ECONOMY_WEIGHT_FUEL,
-            "total": (manpower * ECONOMY_WEIGHT_MANPOWER + materials * ECONOMY_WEIGHT_MATERIALS
-                      + fuel * ECONOMY_WEIGHT_FUEL)}
+    parts = {"manpower": manpower, "materials": materials, "fuel": fuel,
+             "manpower_weight": ECONOMY_WEIGHT_MANPOWER, "materials_weight": ECONOMY_WEIGHT_MATERIALS,
+             "fuel_weight": ECONOMY_WEIGHT_FUEL,
+             "manpower_value": manpower * ECONOMY_WEIGHT_MANPOWER,
+             "materials_value": materials * ECONOMY_WEIGHT_MATERIALS,
+             "fuel_value": fuel * ECONOMY_WEIGHT_FUEL}
+    parts["total"] = parts["manpower_value"] + parts["materials_value"] + parts["fuel_value"]
+    return parts
 
 
 def get_alliance_military_strength(nation, map_data, nation_data):
@@ -97,7 +100,8 @@ def get_military_strength(nation, map_data):
 
 
 def get_military_strength_breakdown(nation, map_data):
-    """Unit count, summed attack, defense and health, and the total get_military_strength returns."""
+    """Unit count, summed attack, defense and health, the health that counts, and the
+    total get_military_strength returns."""
     parts = {"units": 0, "attack": 0, "defense": 0, "health": 0,
              "health_divisor": MILITARY_STRENGTH_HEALTH_DIVISOR, "total": 0}
     for prov in map_data.values():
@@ -108,6 +112,7 @@ def get_military_strength_breakdown(nation, map_data):
                 parts["defense"] += u.get("defense", 0)
                 parts["health"] += u.get("health", 0)
                 parts["total"] += calculate_unit_strength(u)
+    parts["health_value"] = parts["health"] / MILITARY_STRENGTH_HEALTH_DIVISOR
     return parts
 
 
