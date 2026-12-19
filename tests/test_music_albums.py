@@ -77,6 +77,13 @@ class AddSongTests(unittest.TestCase):
         self.assertEqual(queries.add_song_to_album(self.source("song.mp3"), "Mine"), "song (2).mp3")
         self.assertEqual(queries.add_song_to_album(self.source("song.mp3"), "Mine"), "song (3).mp3")
 
+    def test_song_names_use_portable_save_names(self):
+        # Windows cannot hold these source names, so only the copy destination is checked.
+        for name, expected in (('Song: "Remix"?.mp3', "Song Remix.mp3"), ("CON.mp3", "_CON.mp3"), ("song. .mp3", "song.mp3")):
+            with self.subTest(name=name), mock.patch("data.queries.files.shutil.copy2") as copy:
+                self.assertEqual(queries.add_song_to_album(os.path.join(self.source_dir, name), "Mine"), expected)
+                copy.assert_called_once_with(os.path.join(self.source_dir, name), os.path.join(c.MUSIC_DIR, "Mine", expected))
+
     def test_unplayable_files_are_refused(self):
         for name in ("notes.txt", "data.json"):
             with self.subTest(name=name), self.assertRaises(ValueError):

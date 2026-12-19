@@ -153,7 +153,7 @@ def add_song_to_album(source_path, album):
     if not is_deletable_album(album) or not os.path.isdir(album_dir):
         raise ValueError(f"Songs cannot be added to {album}.")
     extension = validated_music_file(source_path)
-    stem = os.path.splitext(os.path.basename(source_path))[0]
+    stem = portable_save_name(os.path.splitext(os.path.basename(source_path))[0])
     file_name = stem + extension
     copy_number = 1
     while os.path.exists(os.path.join(album_dir, file_name)):
