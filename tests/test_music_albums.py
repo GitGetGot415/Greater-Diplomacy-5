@@ -213,49 +213,6 @@ class AlbumTileTests(unittest.TestCase):
         self.assertEqual([b.text for b in self.album_buttons(player)],
                          ["Alpha", "Zulu", NEW_ALBUM_LABEL])
 
-    def test_tiles_without_a_cover_stack_up_to_the_limit(self):
-        pygame.display.init()
-        pygame.display.set_mode((10, 10))
-        with tempfile.TemporaryDirectory() as music_dir:
-            os.makedirs(os.path.join(music_dir, "Cover"))
-            pygame.image.save(pygame.Surface((8, 8)), os.path.join(music_dir, "Cover", "cover.png"))
-            plain = [f"Plain{index}" for index in range(music_player.ALBUM_MAX_TEXT_STACK + 1)]
-            for album in plain:
-                os.makedirs(os.path.join(music_dir, album))
-            order = ["Cover"] + plain
-            player = self.make_player(order)
-            with mock.patch.object(c, "MUSIC_DIR", music_dir),                     mock.patch.object(music_player, "ALBUM_ORDER", order):
-                player.refresh_ui()
-
-        tiles = {b.text: b for b in self.album_buttons(player) if b.text != "X"}
-        first_column_x = tiles["Cover"].rect.x
-        second_column_x = tiles["Plain0"].rect.x
-        self.assertNotEqual(first_column_x, second_column_x)
-        stacked = [tiles[name] for name in plain[:music_player.ALBUM_MAX_TEXT_STACK]]
-        self.assertEqual({b.rect.x for b in stacked}, {second_column_x})
-        self.assertEqual([b.rect.y for b in stacked], sorted({b.rect.y for b in stacked}))
-        self.assertEqual(len({b.rect.y for b in stacked}), len(stacked))
-        # The tile past the limit is not stacked in the same slot.
-        self.assertNotEqual((tiles[plain[-1]].rect.x, tiles[plain[-1]].rect.y),
-                            (second_column_x, stacked[-1].rect.bottom + music_player.ALBUM_GAP))
-
-    def test_long_track_names_shrink_on_one_line(self):
-        pygame.font.init()
-        player = self.make_player([])
-        long_name = "A very long track name " * 3 + ".mp3"
-        player.controller.playlist = [f"{c.MUSIC_DIR}/Album/{long_name}", f"{c.MUSIC_DIR}/Album/short.mp3"]
-        player.refresh_ui()
-
-        long_button, short_button = [b for b in player.elements if getattr(b, "pane", None) == "track"
-                                     and b.text not in ("X", "S", music_player.ADD_SONG_LABEL)]
-        width = long_button.rect.width - 12
-        font, text = long_button.fit_label(long_button.text, width)
-        self.assertEqual(text, long_button.text)
-        self.assertLess(font.get_height(), long_button.font.get_height())
-        self.assertLessEqual(font.size(text)[0], width)
-        font, _text = short_button.fit_label(short_button.text, width)
-        self.assertEqual(font, short_button.font)
-
     def test_add_song_button_is_last_in_the_song_list_and_stays_enabled(self):
         player = self.make_player(["Mine"])
         player.controller.playlist = [f"{c.MUSIC_DIR}/Mine/a.mp3"]

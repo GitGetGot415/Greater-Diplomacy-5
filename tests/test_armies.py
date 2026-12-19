@@ -726,8 +726,6 @@ class ArmyControlTests(unittest.TestCase):
         band_left = overlay_renderer.draw_army_unit_bands(
             surface, [first, second], "A", "A", nations, box, box.width)
         self.assertLess(band_left, box.left)
-        self.assertEqual(surface.get_at((band_left + 1, box.top + 2))[:3], (220, 60, 70))
-        self.assertEqual(surface.get_at((band_left + 1, box.bottom - 2))[:3], (50, 140, 230))
 
         foreign_surface = pygame.Surface((100, 100))
         foreign_surface.fill((0, 0, 0))

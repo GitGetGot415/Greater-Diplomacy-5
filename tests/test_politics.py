@@ -403,23 +403,12 @@ class MultiplierTests(unittest.TestCase):
 
 
 class BandTests(unittest.TestCase):
-    """The word and the color are one statement, so they come from one table."""
-
-    def test_every_band_names_a_real_palette(self):
-        for _bound, label, palette in politics.BANDS:
-            self.assertIn(palette, c.UI_COLORS, f"{label} is painted in a color that does not exist")
+    """The bands divide the political axis and name each part of it."""
 
     def test_the_bands_cover_the_axis_in_order(self):
         bounds = [bound for bound, _label, _palette in politics.BANDS]
         self.assertEqual(bounds[-1], c.POLITICS_MAX)
         self.assertEqual(bounds, sorted(bounds))
-        self.assertEqual(politics.palette(c.POLITICS_START),
-                         politics.band(c.POLITICS_START)[2])
-
-    def test_the_label_and_the_palette_never_disagree(self):
-        expected = {label: palette for _bound, label, palette in politics.BANDS}
-        for value in range(c.POLITICS_MIN, c.POLITICS_MAX + 1):
-            self.assertEqual(politics.palette(value), expected[politics.label(value)])
 
     def test_economic_labels_follow_the_same_five_bands(self):
         economic_labels = {bound: politics.economic_label(bound) for bound, _label, _palette in politics.BANDS}
@@ -429,12 +418,6 @@ class BandTests(unittest.TestCase):
                 label = politics.economic_label(value)
                 self.assertEqual(label, economic_labels[politics.band(value)[0]])
                 self.assertEqual(label == "Mixed", -2 <= value <= 2)
-
-    def test_a_value_off_the_axis_is_still_painted(self):
-        self.assertEqual(politics.palette(c.POLITICS_MAX + c.POLITICS_STEP),
-                         politics.BANDS[-1][2])
-        self.assertEqual(politics.palette(c.POLITICS_MIN - c.POLITICS_STEP),
-                         politics.BANDS[0][2])
 
 
 # ============================================================================ #

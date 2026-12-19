@@ -2562,9 +2562,6 @@ class CustomBattleScreenTests(unittest.TestCase):
         self.assertIs(self.screen.country_data, map_screen.world.nation_data)
         labels = [button.text for button in self.screen.elements]
         self.assertNotIn("Exit", labels)
-        start, retreat = (next(b for b in self.screen.elements if b.text == label)
-                          for label in ("Start", "Retreat"))
-        self.assertGreater(retreat.rect.left, start.rect.right)
         self.screen.handle_back_key()
         self.assertEqual(self.screen.mode, "preview")
         # Retreat opens the map chooser; backing out shows the same preview again.

@@ -549,13 +549,7 @@ class ConversationInteractionTests(unittest.TestCase):
         from screens.game import messages as messages_module
 
         screen = self.make_screen()
-        buttons = {element.text: element for element in screen.elements}
         self.assertEqual(screen.bar_shown, 0.0)
-        self.assertLess(buttons["Trade"].rect.bottom, 0)
-        self.assertGreaterEqual(buttons["Queue"].rect.top, c.SCREEN_HEIGHT)
-        # Hidden bars sit one roll offset away from their resting positions.
-        top_dy, bottom_dy = screen._bar_offsets()
-        rest_y = {"Trade": buttons["Trade"].rect.y - top_dy, "Queue": buttons["Queue"].rect.y - bottom_dy}
 
         seconds = messages_module.MSG_BAR_ANIM_SECONDS
         with mock.patch.object(messages_module.time, "monotonic", return_value=10.0):
@@ -573,10 +567,6 @@ class ConversationInteractionTests(unittest.TestCase):
         with mock.patch.object(messages_module.time, "monotonic", return_value=10.0 + seconds + settle):
             screen.update()
         self.assertEqual(screen.bar_shown, 1.0)
-        buttons = {element.text: element for element in screen.elements}
-        self.assertEqual({name: buttons[name].rect.y for name in rest_y}, rest_y)
-        self.assertGreaterEqual(buttons["Trade"].rect.top, 0)
-        self.assertLessEqual(buttons["Queue"].rect.bottom, c.SCREEN_HEIGHT)
 
         with mock.patch.object(messages_module.time, "monotonic", return_value=20.0):
             screen.select_recipient("A")

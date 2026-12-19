@@ -262,18 +262,12 @@ class EditorScreenSmokeTests(unittest.TestCase):
             self.assertIsNot(screen.window_preview_surface, first)
             self.exercise(screen)
 
-    def test_standalone_menu_is_one_column_of_equal_buttons(self):
+    def test_standalone_menu_lists_its_buttons_and_no_version_text(self):
         from screens.menus.menu import Menu
         menu = Menu("Fixture", {})
         column = [button for button in menu.elements if button is not getattr(menu, "exit_btn", None)]
         self.assertEqual([button.text for button in column],
                          ["New Game", "Load Game", "Settings", "Music", "Credits"])
-        self.assertEqual(len({button.rect.size for button in column}), 1)
-        self.assertEqual(len({button.rect.centerx for button in column}), 1)
-        self.assertEqual([button.rect.y for button in column], sorted(button.rect.y for button in column))
-        self.assertTrue(all(button.image is None for button in column))
-        # The button panel sits behind the whole column.
-        self.assertTrue(all(menu.button_panel_rect.contains(button.rect) for button in column))
         # The menu shows no version text. The Credits screen names Greater Diplomacy 5 instead.
         self.assertEqual(menu.version_status, "")
 

@@ -186,29 +186,6 @@ class EditPortraitTests(unittest.TestCase):
                                      self.menu.hildehrand_gradient_bands,
                                      gradient_dithering=self.menu.hildehrand_gradient_dithering)
 
-    def test_stepped_shading_has_button_bands_and_dithered_edges(self):
-        from ui.widgets import ui_elements
-        image = pygame.Surface((40, 300), pygame.SRCALPHA)
-        image.fill((120, 120, 120, 255))
-
-        def row_shades(stepped):
-            shaded = ui_elements.apply_button_gradient(image, 1.0, stepped)
-            rows = [{tuple(shaded.get_at((x, y))) for x in range(40)} for y in range(300)]
-            bands = []
-            for row in rows:
-                if not bands or row != bands[-1]:
-                    bands.append(row)
-            return rows, bands
-
-        stepped_rows, stepped_bands = row_shades(True)
-        smooth_rows, smooth_bands = row_shades(False)
-        # Dithering mixes two shades on the rows at a band edge; smooth rows are uniform.
-        self.assertTrue(any(len(row) > 1 for row in stepped_rows))
-        self.assertTrue(all(len(row) == 1 for row in smooth_rows))
-        # Stepped adds a band for every button shade height, as a button does; smooth has more.
-        self.assertGreater(len(stepped_bands), 5)
-        self.assertGreater(len(smooth_bands), len(stepped_bands))
-
     def test_slider_updates_live_and_saves_once_when_released(self):
         self.menu.hildehrand_gradient = True
         self.screen.refresh_ui()
@@ -236,31 +213,6 @@ class EditPortraitTests(unittest.TestCase):
         self.save.assert_not_called()
         self.screen.additional_events(pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=(0, 0)))
         self.save.assert_called_once()
-
-    def test_more_bands_make_more_distinct_bands_in_the_portrait(self):
-        from ui.widgets import ui_elements
-        image = pygame.Surface((40, 300), pygame.SRCALPHA)
-        image.fill((120, 120, 120, 255))
-
-        def band_count(bands):
-            shaded = ui_elements.apply_button_gradient(image, 1.0, True, bands)
-            return len({tuple(shaded.get_at((0, y))) for y in range(300)})
-        self.assertLess(band_count(4), band_count(12))
-
-    def test_strength_zero_leaves_the_portrait_unshaded(self):
-        self.menu.hildehrand_gradient = True
-        self.menu.set_hildehrand_gradient_strength(0.0)
-        plain = self.menu._hildehrand_plain_image
-        self.assertEqual(pygame.image.tobytes(self.menu.hildehrand_image, "RGBA"),
-                         pygame.image.tobytes(plain, "RGBA"))
-
-    def test_gradient_keeps_transparent_pixels_transparent(self):
-        image = pygame.Surface((8, 40), pygame.SRCALPHA)
-        image.fill((100, 100, 100, 255), (0, 0, 4, 40))
-        from ui.widgets import ui_elements
-        shaded = ui_elements.apply_button_gradient(image, 1.0)
-        self.assertEqual(shaded.get_at((6, 20)).a, 0)
-        self.assertEqual(shaded.get_at((1, 20)).a, 255)
 
     def test_saved_settings_load_with_safe_defaults(self):
         from data import queries

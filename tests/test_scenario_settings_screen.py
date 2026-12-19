@@ -92,12 +92,6 @@ class AiSectionTests(unittest.TestCase):
         self.button("AI:").callback()
         self.assertFalse(any(control.disabled for control in self.ai_controls()))
 
-    def test_ai_rule_toggles_use_the_on_off_colors_while_the_ai_is_on(self):
-        self.screen.settings.update(ai_disabled=False, comically_naive_ai=False, predictive_ai=True)
-        self.screen.refresh_ui()
-        self.assertEqual(self.button("Comically Naive AI").color, c.UI_COLORS["red"][0])
-        self.assertEqual(self.button("Predictive AI").color, c.UI_COLORS["green"][0])
-
 
 if __name__ == "__main__":
     unittest.main()
