@@ -18,7 +18,7 @@ from ui.panels.unit_commands import (
 )
 from screens.game import map_input
 from ui.background_styles import ORDERS_PANEL_STYLES
-from ui.widgets import ui_elements
+from ui.widgets import pixel_art, ui_elements
 from ui import sound_effects
 
 from ui.dialogs.list_select_screen import ListSelectScreen
@@ -39,6 +39,9 @@ from data.io import country_io
 PANEL_BOTTOM_INSET = 8
 HEADER_TITLE_OFFSET_Y = 7
 HEADER_META_OFFSET_Y = 36
+HEADER_PORTRAIT_SIZE = (44, 44)
+HEADER_PORTRAIT_GAP = 8
+HEADER_PORTRAIT_CHECKER_SIZE = 4
 TOP_BTN_ROW_OFFSET_Y = 57
 HEADER_HELP_OFFSET_Y = 151
 HEADER_HELP_LINE_GAP = 2
@@ -92,17 +95,25 @@ class Orders_Screen(UnitCommandControls, Screen):
         self._selected_display_records = []
         self._selected_display_ids = frozenset()
         self._panel_title_text = "ORDERS | MAP COMMAND"
+        self._panel_portrait = None
         self.panel_rect = pygame.Rect(self.PANEL_X, PANEL_Y, self.PANEL_WIDTH, PANEL_HEIGHT)
         self.panel_top = PANEL_Y + LIST_TOP_OFFSET_Y
         self.panel_max_h = self.panel_rect.bottom - self.panel_top
 
-    def _panel_title(self, player_units):
-        """Name the selected army when its membership is unambiguous."""
+    def _panel_heading(self, player_units):
+        """Use the same selected army for the title and its general portrait."""
         army = queries.common_army_for_units(
             player_units, self.map_screen.world.nation_data)
-        if army is not None and army.get("name"):
-            return f"ORDERS | {army['name']}"
-        return "ORDERS | MAP COMMAND"
+        if army is None or not army.get("name"):
+            return "ORDERS | MAP COMMAND", None
+        title = f"ORDERS | {army['name']}"
+        portrait_data = army.get("general", {}).get("portrait_data")
+        if not portrait_data:
+            return title, None
+        portrait = pixel_art.transparency_checkerboard(HEADER_PORTRAIT_SIZE, HEADER_PORTRAIT_CHECKER_SIZE).copy()
+        portrait.blit(queries.decode_b64_to_surf(portrait_data, HEADER_PORTRAIT_SIZE, is_portrait=True), (0, 0))
+        pygame.draw.rect(portrait, PANEL_BORDER_COLOR, portrait.get_rect(), 1)
+        return title, portrait
 
     def start_with_province(self, province, map_ref):
         map_ref.army_panel_visible_in_orders = True
@@ -637,7 +648,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         self._selected_display_ids = frozenset(
             unit["unit_id"] for unit, _province in selected_records
             if isinstance(unit.get("unit_id"), str))
-        self._panel_title_text = self._panel_title(player_units)
+        self._panel_title_text, self._panel_portrait = self._panel_heading(player_units)
         self._row_order_summaries = {
             key: self._order_summary(key, unit)
             for key, unit, _province, _index in rows
@@ -925,20 +936,24 @@ class Orders_Screen(UnitCommandControls, Screen):
     def _draw_panel_header(self, surface, rows, player_units, read_only):
         title_font = fonts.get("heading2")
         tiny_font = fonts.get("tiny")
-        title = fit_text(self._panel_title_text,
-                         title_font, self.PANEL_WIDTH - 62)
-        surface.blit(title_font.render(title, True, c.COLOR_WHITE),
-                     (self.PANEL_X + PANEL_INSET,
-                      PANEL_Y + HEADER_TITLE_OFFSET_Y))
+        portrait = self._panel_portrait
+        title_width = self.PANEL_WIDTH - 62
+        if portrait is not None:
+            title_width -= portrait.get_width() + HEADER_PORTRAIT_GAP
+        title = fit_text(self._panel_title_text, title_font, title_width)
+        title_rect = surface.blit(title_font.render(title, True, c.COLOR_WHITE),
+                                  (self.PANEL_X + PANEL_INSET, PANEL_Y + HEADER_TITLE_OFFSET_Y))
 
         if read_only:
             meta = "READ ONLY | NO COMMANDABLE UNITS SELECTED"
         else:
             selected_count = len(self._selected_display_records)
             meta = f"{selected_count} SELECTED"
-        surface.blit(tiny_font.render(meta, True, c.UI_TEXT_LIGHT),
-                     (self.PANEL_X + PANEL_INSET,
-                      PANEL_Y + HEADER_META_OFFSET_Y))
+        meta_rect = surface.blit(tiny_font.render(meta, True, c.UI_TEXT_LIGHT),
+                                 (self.PANEL_X + PANEL_INSET, PANEL_Y + HEADER_META_OFFSET_Y))
+        if portrait is not None:
+            portrait_x = max(title_rect.right, meta_rect.right) + HEADER_PORTRAIT_GAP
+            surface.blit(portrait, (portrait_x, title_rect.y))
 
         mouse_pos = pygame.mouse.get_pos()
         help_text = None

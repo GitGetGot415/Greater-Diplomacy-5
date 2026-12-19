@@ -36,10 +36,7 @@ EDITOR_TAB_LEFT = 185
 EDITOR_TAB_GAP = 6
 EDITOR_TAB_HEIGHT = 32
 GENERAL_PORTRAIT_DRAW_SIZE = 240
-GENERAL_PORTRAIT_CARD_SIZE = 28
-GENERAL_PORTRAIT_CARD_GAP = 6
 GENERAL_CANVAS_CHECKER_SIZE = 12
-GENERAL_CARD_CHECKER_SIZE = 4
 ARMY_CARD_ACTION_TOP = 5
 ARMY_CARD_COUNT_GAP = 3
 GENERAL_PALETTE_STEP = 42
@@ -1086,9 +1083,6 @@ def draw(map_screen, surface, orders_screen=None, selected_ids=None):
     title = title_font.render("ARMIES", True, (185, 215, 255))
     surface.blit(title, (tray.x + 8, tray.y + 5))
     clip = surface.get_clip()
-    portrait_clip = clip.clip(pygame.Rect(
-        tray.left - GENERAL_PORTRAIT_CARD_GAP - GENERAL_PORTRAIT_CARD_SIZE, tray.top,
-        GENERAL_PORTRAIT_CARD_SIZE, tray.height))
     surface.set_clip(tray)
     if selected_ids is None:
         selected_ids = set(map_screen.selected_map_unit_ids())
@@ -1121,16 +1115,6 @@ def draw(map_screen, surface, orders_screen=None, selected_ids=None):
             name_text = text_utils.fit_text(name_text, text_font, text_width)
         general = None if unassigned else army.get("general")
         if general:
-            portrait = general.get("portrait_data")
-            if portrait:
-                size = (GENERAL_PORTRAIT_CARD_SIZE, GENERAL_PORTRAIT_CARD_SIZE)
-                thumbnail = queries.decode_b64_to_surf(portrait, size, is_portrait=True)
-                image_rect = thumbnail.get_rect(midright=(rect.left - GENERAL_PORTRAIT_CARD_GAP, rect.centery))
-                surface.set_clip(portrait_clip)
-                surface.blit(pixel_art.transparency_checkerboard(size, GENERAL_CARD_CHECKER_SIZE), image_rect)
-                surface.blit(thumbnail, image_rect)
-                pygame.draw.rect(surface, border_color, image_rect, 1)
-                surface.set_clip(tray)
             general_name = text_font.render(text_utils.fit_text(general["name"], text_font, text_width), True, (205, 220, 235))
             surface.blit(general_name, (text_x, rect.y + 23))
         name = text_font.render(name_text, True, (245, 245, 250))

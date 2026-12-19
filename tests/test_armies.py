@@ -297,7 +297,7 @@ class ArmyQueryTests(unittest.TestCase):
                          [second_unit["unit_id"], first_unit["unit_id"]])
         self.assertEqual(selected_ids, {first_unit["unit_id"]})
 
-    def test_orders_title_uses_the_selected_army_name(self):
+    def test_orders_heading_uses_the_selected_army_name_and_portrait(self):
         queries.normalize_armies(self.nations, self.world)
         first_unit, second_unit = self.first["units"]
         army = queries.create_army(
@@ -307,12 +307,15 @@ class ArmyQueryTests(unittest.TestCase):
         orders = bare_orders_screen()
         orders.map_screen = map_double(nation_data=self.nations)
 
-        self.assertEqual(orders._panel_title([first_unit]),
-                         "ORDERS | Northern Command")
-        self.assertEqual(orders._panel_title([first_unit, second_unit]),
-                         "ORDERS | Northern Command")
-        self.assertEqual(orders._panel_title([first_unit, self.second["units"][0]]),
-                         "ORDERS | MAP COMMAND")
+        title, portrait = orders._panel_heading([first_unit])
+        self.assertIn(army["name"], title)
+        self.assertIsNone(portrait)
+        army["general"] = {"name": "Mira Hale", "portrait_data": queries.encode_rgba_to_b64(bytes(16), (2, 2))}
+        for selected in ([first_unit], [first_unit, second_unit]):
+            title, portrait = orders._panel_heading(selected)
+            self.assertIn(army["name"], title)
+            self.assertIsInstance(portrait, pygame.Surface)
+        self.assertEqual(orders._panel_heading([first_unit, self.second["units"][0]]), orders._panel_heading([]))
 
     def test_army_order_is_player_managed_and_persistent(self):
         queries.normalize_armies(self.nations, self.world)
