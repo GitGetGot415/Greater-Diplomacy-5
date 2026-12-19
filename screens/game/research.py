@@ -263,37 +263,42 @@ class ResearchDetailsScreen(ModalScreen):
                 self.funding_surface = fonts.get("normal").render(
                     f"Next turn research funding +{bonus:,.2f} pts", True, c.COLOR_GOLD_HIGHLIGHT)
 
+        # --- AHEAD OF TIME SIMULATION ---
+        target_year = self.node.get("target_year", 1900)
+        actual_turns = on_time_turns = 0
+        sim_year = queries.get_research_year(map_screen.world.nation_data, subject,
+                                             queries.get_exact_year(map_screen.world.time_manager))
+        pts_accumulated = on_time_pts = 0
+        year_inc = days_per_turn / 360.0
+
+        # Simulate the research progress turn-by-turn using the central math query.
+        # A project finishes in the first turn its points reach the cost, so both
+        # counts are whole turns. The on-time count uses the same sums without the
+        # penalty, which keeps an on-time project's two counts identical.
+        while pts_per_turn > 0 and pts_accumulated < cost and actual_turns < MAX_RESEARCH_TURN_SIMULATION:
+            mult = queries.get_research_multiplier(sim_year, target_year)
+            pts_accumulated += (pts_per_turn * mult)
+            sim_year += year_inc
+            actual_turns += 1
+            if on_time_pts < cost:
+                on_time_pts += pts_per_turn
+                on_time_turns += 1
+
         # This estimate covers normal research. The next turn's funding is
         # shown separately because income and the queue can change each turn.
-        base_time = (cost / pts_per_turn) if pts_per_turn > 0 else 0
-        time_txt = count_label(max(1, int(base_time)), "turn") if pts_per_turn > 0 else "normal research halted"
+        time_txt = count_label(max(1, on_time_turns), "turn") if pts_per_turn > 0 else "normal research halted"
         sharing_text = (f"; faction sharing +{int(faction_bonus * 100)}%"
                         if faction_bonus else "")
         self.cost_surface = fonts.get("heading2").render(
             f"Research Cost: {queries.format_number(cost)} pts ({time_txt}{sharing_text})",
             True, c.COLOR_GOLD_HIGHLIGHT)
 
-        # --- AHEAD OF TIME SIMULATION ---
-        target_year = self.node.get("target_year", 1900)
-        actual_turns = 0
-        sim_year = queries.get_research_year(map_screen.world.nation_data, subject,
-                                             queries.get_exact_year(map_screen.world.time_manager))
-        pts_accumulated = 0
-        year_inc = days_per_turn / 360.0
-
-        # Simulate the research progress turn-by-turn using the central math query
-        while pts_per_turn > 0 and pts_accumulated < cost and actual_turns < MAX_RESEARCH_TURN_SIMULATION:
-            mult = queries.get_research_multiplier(sim_year, target_year)
-            pts_accumulated += (pts_per_turn * mult)
-            sim_year += year_inc
-            actual_turns += 1
-
         warning = None
         if pts_per_turn <= 0:
             warning = "Normal research is halted at full Authoritarian."
         elif pts_accumulated < cost:
             warning = f"Estimated Actual Time: >{MAX_RESEARCH_TURN_SIMULATION} turns"
-        elif actual_turns > base_time:
+        elif actual_turns > on_time_turns:
             warning = f"Ahead of Time Penalty! Estimated Actual Time: ~{actual_turns} turns"
         self.warning_surface = fonts.get("normal").render(warning, True, (255, 100, 100)) if warning else None
         self.warning_icon_size = max(16, fonts.get("normal").get_height())

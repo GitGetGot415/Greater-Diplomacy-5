@@ -651,7 +651,7 @@ class ButtonMenuPageTests(SharedUiTestCase):
 
 
 class ResearchDetailsTests(SharedUiTestCase):
-    def open_details(self):
+    def open_details(self, **node_fields):
         from screens.game.research import Research_Screen
 
         game = app_harness.boot_map()
@@ -659,7 +659,7 @@ class ResearchDetailsTests(SharedUiTestCase):
         research.start_research(game)
         tech = next(iter(research.tech_tree))
         node = {"status": "AVAILABLE", "tech_key": tech, "level": 1, "icon": None, "cost": 100,
-                "display_name": research.get_display_name(tech, 1)}
+                "display_name": research.get_display_name(tech, 1), **node_fields}
         with mock.patch("screens.game.research._run_pygame_sub_screen") as run:
             research.open_modal(node)
         return research, research.details_screen, run
@@ -691,6 +691,18 @@ class ResearchDetailsTests(SharedUiTestCase):
         _research, details, _run = self.open_details()
         with mock.patch.object(queries, "get_research_multiplier", side_effect=AssertionError("frame rules")):
             details.draw(self.surface)
+
+    def test_ahead_of_time_warning_needs_the_penalty_to_add_turns(self):
+        """A rate that does not divide the cost, such as one with faction
+        sharing, still finishes on time when the target year has passed."""
+        from data import queries
+
+        # The cost is not a whole number of turns at this rate.
+        with mock.patch.object(queries, "get_project_research_rate", return_value=30.0):
+            _research, on_time, _run = self.open_details(cost=100, target_year=0)
+            _research, early, _run = self.open_details(cost=100, target_year=99999)
+        self.assertIsNone(on_time.warning_surface)
+        self.assertIsNotNone(early.warning_surface)
 
 
 class MatchDetailsTests(SharedUiTestCase):
