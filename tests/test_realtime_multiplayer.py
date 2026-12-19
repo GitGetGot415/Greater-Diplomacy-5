@@ -51,7 +51,9 @@ from data.multiplayer.realtime.relay import (
 from data.multiplayer.realtime.relay_service import Relay
 from data.map.load_map import _saved_player_view
 from data.multiplayer.realtime.networking import (
+    MAX_LAN_MATCHES,
     LanMatchAdvertiser,
+    LanMatchBrowser,
     PortMappingResult,
     automatic_tcp_port_mapping,
     host_network_diagnostics,
@@ -61,6 +63,7 @@ from data.multiplayer.realtime.networking import (
 )
 from screens.multiplayer.realtime_multiplayer import (
     Realtime_Join,
+    Realtime_Lan_Browser,
     Realtime_Relay_Provision,
     Realtime_Remote_Lobby,
 )
@@ -297,6 +300,39 @@ class ConvenienceNetworkingTests(unittest.TestCase):
                   "session": "session", "fingerprint": "ab" * 32}
         self.assertIsNone(parse_lan_announcement(make_lan_announcement(invite, "Host", "Map"),
                                                   "127.0.0.1"))
+
+    @staticmethod
+    def lan_match(sender, session="session", seen_at=10.0):
+        invite = {"v": 1, "host": "host", "port": 38475, "session": session, "fingerprint": "ab" * 32}
+        return parse_lan_announcement(make_lan_announcement(invite, "Host", "Map"), sender, now=seen_at)
+
+    def test_lan_browser_keeps_one_lobby_per_sender_address(self):
+        browser = LanMatchBrowser()
+        for session in ("first", "second", "third"):
+            browser._remember(self.lan_match("192.168.1.41", session))
+        self.assertEqual([match.invite["session"] for match in browser._matches.values()], ["third"])
+
+    def test_lan_browser_list_is_limited_until_entries_expire(self):
+        browser = LanMatchBrowser(ttl=6.0)
+        for number in range(MAX_LAN_MATCHES + 1):
+            browser._remember(self.lan_match(f"192.168.1.{number + 1}"))
+        self.assertEqual(len(browser._matches), MAX_LAN_MATCHES)
+        self.assertNotIn(f"192.168.1.{MAX_LAN_MATCHES + 1}", browser._matches)
+        # A listed host still refreshes its own lobby while the list is full.
+        browser._remember(self.lan_match("192.168.1.1", "renamed", seen_at=12.0))
+        self.assertEqual(browser._matches["192.168.1.1"].invite["session"], "renamed")
+        # Hosts that stop announcing expire and free space for a new host.
+        browser._remember(self.lan_match("192.168.1.200", seen_at=17.0))
+        self.assertEqual(set(browser._matches), {"192.168.1.1", "192.168.1.200"})
+
+    def test_lan_list_shows_each_lobby_address(self):
+        pygame.font.init()
+        browser = LanMatchBrowser()
+        browser._remember(self.lan_match("192.168.1.41", seen_at=time.monotonic()))
+        screen = object.__new__(Realtime_Lan_Browser)
+        screen.join_screen = SimpleNamespace(lan_browser=browser)
+        screen.refresh_ui()
+        self.assertTrue(any("192.168.1.41" in str(getattr(element, "text", "")) for element in screen.elements))
 
     def test_lan_advertisement_reflects_a_renamed_host(self):
         invite = {"v": 1, "host": "192.168.1.41", "port": 38475,

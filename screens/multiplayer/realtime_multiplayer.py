@@ -1180,12 +1180,16 @@ class Realtime_Lan_Browser(_RealtimeScreen):
             self.elements.append(Button("centered", 180, "medium", "grey",
                                         "Searching for open local lobbies...", lambda: None))
             return
-        for index, match in enumerate(self.matches[:8]):
+        # LanMatchBrowser keeps no more than MAX_LAN_MATCHES, which fills these two columns.
+        for index, match in enumerate(self.matches):
             column, row = index % 2, index // 2
             x = "centered-200" if column == 0 else "centered+200"
-            label = f"{match.host_name}: {match.scenario_name}"
-            self.elements.append(Button(x, 150 + row * 80, "medium", "green", label,
-                                        lambda selected=match: self.join_match(selected)))
+            # The address tells a real host from a lookalike: announcements are unauthenticated.
+            label = f"{match.host_name}: {match.scenario_name} ({match.invite['host']})"
+            button = Button(x, 150 + row * 80, "medium", "green", label,
+                            lambda selected=match: self.join_match(selected))
+            button.fit_text = True
+            self.elements.append(button)
 
     def join_match(self, match):
         self.join_screen.invite_text = encode_invite(match.invite["host"], match.invite["port"],

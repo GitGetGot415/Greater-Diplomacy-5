@@ -37,6 +37,8 @@ from data.platform import IS_WEB
 LAN_DISCOVERY_PORT = 38476
 LAN_DISCOVERY_INTERVAL_SECONDS = 1.5
 LAN_MATCH_TTL_SECONDS = 6.0
+# The local lobby list has room for this many lobbies.
+MAX_LAN_MATCHES = 8
 MAX_DISCOVERY_BYTES = 4096
 _DISCOVERY_TYPE = "gd5rt-lan-lobby"
 
@@ -195,10 +197,15 @@ class LanMatchAdvertiser:
 
 
 class LanMatchBrowser:
-    """Receives local lobby broadcasts for the Join screen."""
+    """Receives local lobby broadcasts for the Join screen.
+
+    Announcements are unauthenticated, so the list keeps one lobby per sender
+    address and at most MAX_LAN_MATCHES lobbies: one device cannot fill it.
+    """
 
     def __init__(self, port: int = LAN_DISCOVERY_PORT, ttl: float = LAN_MATCH_TTL_SECONDS):
         self.port, self.ttl = port, ttl
+        # Keyed by sender address. A newer announcement from a host replaces its older one.
         self._matches: dict[str, LanMatch] = {}
         self._lock = threading.Lock()
         self._stopped = threading.Event()
@@ -234,11 +241,20 @@ class LanMatchBrowser:
                 pass
 
     def matches(self) -> list[LanMatch]:
-        now = time.monotonic()
         with self._lock:
-            self._matches = {session: match for session, match in self._matches.items()
-                             if now - match.seen_at <= self.ttl}
+            self._drop_expired(time.monotonic())
             return sorted(self._matches.values(), key=lambda match: (match.host_name.casefold(), match.scenario_name.casefold()))
+
+    def _drop_expired(self, now: float) -> None:
+        self._matches = {address: match for address, match in self._matches.items()
+                         if now - match.seen_at <= self.ttl}
+
+    def _remember(self, match: LanMatch) -> None:
+        address = match.invite["host"]
+        with self._lock:
+            self._drop_expired(match.seen_at)
+            if address in self._matches or len(self._matches) < MAX_LAN_MATCHES:
+                self._matches[address] = match
 
     def _run(self) -> None:
         assert self._socket is not None
@@ -251,8 +267,7 @@ class LanMatchBrowser:
                 break
             match = parse_lan_announcement(raw, sender[0])
             if match:
-                with self._lock:
-                    self._matches[match.invite["session"]] = match
+                self._remember(match)
 
 
 def _first_ipv4(text: str) -> str | None:
