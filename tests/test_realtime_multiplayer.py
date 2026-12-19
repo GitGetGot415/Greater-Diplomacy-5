@@ -831,7 +831,9 @@ class RealtimeSessionTests(unittest.TestCase):
         send.assert_called_once_with(guest_connection, "kicked", {
             "message": "The host removed you from the real-time lobby.",
         })
-        guest_connection.close.assert_called_once_with()
+        # A half-close delivers the notice. The stream's reader closes the socket once the guest has gone.
+        guest_connection.shutdown.assert_called_once_with(socket.SHUT_WR)
+        guest_connection.close.assert_not_called()
 
     def test_server_stop_sends_an_explicit_shutdown_to_each_guest(self):
         server = RealtimeServer(self.session, "unused-cert", "unused-key")
@@ -1230,6 +1232,39 @@ class RealtimeSessionTests(unittest.TestCase):
         driver.apply_validated_drafts({"A": driver.validate_draft("A", [command])})
         self.assertEqual(game.world.nation_data["A"]["draft_lists"], {})
         self.assertEqual(dm.get_pending(game.world.nation_data, "A", "C"), combined)
+
+    def test_host_ending_a_match_reaches_a_guest_that_is_still_sending(self):
+        """The host's close must not reset a busy guest's stream: a reset drops the shutdown message."""
+        with tempfile.TemporaryDirectory() as directory:
+            certificate, key, fingerprint = create_match_certificate(directory)
+            server = RealtimeServer(self.session, certificate, key)
+            port = server.start(0)
+            client = RealtimeClient(decode_invite(encode_invite("127.0.0.1", port,
+                                                                self.session.session_id, fingerprint)))
+            try:
+                client.connect()
+                client.send("join", {"name": "Network Guest", "password": ""})
+                deadline = time.monotonic() + 5.0
+                while time.monotonic() < deadline and not client.player_id:
+                    client.poll()
+                    time.sleep(.01)
+                self.session.select_country(client.player_id, "C")
+                self.session.set_ready(client.player_id, True)
+                self.start()
+                # Unread guest data at close is what made the host reset the stream.
+                for _ in range(200):
+                    client.send("sync_draft", {"turn": self.session.turn_number, "commands": []})
+                self.session.end_match(self.host)
+                server.stop("The host ended the real-time match.")
+                events = []
+                deadline = time.monotonic() + 10.0
+                while time.monotonic() < deadline and not any(
+                        event.get("type") in ("shutdown", "disconnected") for event in events):
+                    events.extend(client.poll())
+                    time.sleep(.01)
+                self.assertIn("shutdown", [event.get("type") for event in events], client.disconnect_message)
+            finally:
+                client.close()
 
     def test_second_lobby_cannot_share_a_port_but_a_new_lobby_can_reuse_it(self):
         with tempfile.TemporaryDirectory() as directory:

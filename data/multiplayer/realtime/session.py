@@ -66,6 +66,11 @@ MAX_SERVER_PORT = 65535
 # Initial map bundles include four PNGs. Keep a firm bound while allowing the
 # large historical maps to join without fragile ad-hoc chunking.
 MAX_FRAME_BYTES = 64 * 1024 * 1024
+# How long the host keeps a guest stream open after its final message. A guest closes as soon as
+# it reads that message, which can come seconds later behind states already queued on a slow link.
+# The limit only ends streams whose guest never closes: ending one earlier resets it on Windows,
+# which drops the final message.
+FINAL_MESSAGE_SECONDS = 60.0
 MAX_NAME_LENGTH = 24
 
 
@@ -918,6 +923,15 @@ def materialize_map_bundle(bundle: dict[str, Any]) -> str:
     return destination
 
 
+def _discard_until_closed(connection: socket.socket) -> None:
+    """Read and drop incoming bytes until the peer closes or the read side is shut."""
+    try:
+        while connection.recv(65536):
+            pass
+    except OSError:
+        pass
+
+
 def _tls_context(protocol: int) -> ssl.SSLContext:
     """Create a match TLS context that refuses TLS 1.0 and 1.1.
 
@@ -976,6 +990,8 @@ class RealtimeServer:
         # to the same connection or their length prefixes can interleave.
         self._send_lock = threading.Lock()
         self._open_connections: set[socket.socket] = set()
+        # Guest streams that received their final message and are waiting for the guest to close.
+        self._ending_connections: set[socket.socket] = set()
         self._connection_lock = threading.Lock()
         self._relay_transport = None
         self._timer_started = False
@@ -1060,18 +1076,22 @@ class RealtimeServer:
             try: self._listener.close()
             except OSError: pass
         with self._clients_lock:
-            for sock in self._clients.values():
-                try: sock.close()
-                except OSError: pass
-            self._clients.clear()
+            guests, self._clients = list(self._clients.values()), {}
+        for connection in guests:
+            self._end_connection(connection)
+        # Streams that never joined received no final message, so they close at once.
+        # shutdown() wakes their reader: on macOS and Linux close() alone does not.
         with self._connection_lock:
             connections, self._open_connections = list(self._open_connections), set()
         for connection in connections:
-            try: connection.close()
-            except OSError: pass
+            if connection not in guests:
+                try: connection.shutdown(socket.SHUT_RDWR)
+                except OSError: pass
+                try: connection.close()
+                except OSError: pass
 
     def kick_player(self, host_id: str, player_id: str) -> None:
-        """Remove one pre-game guest and immediately close their connection."""
+        """Remove one pre-game guest and end their connection after the kick notice."""
         with self._clients_lock:
             connection = self._clients.pop(player_id, None)
         # Removing the connection first prevents the kicked client receiving a
@@ -1086,8 +1106,33 @@ class RealtimeServer:
         except OSError:
             pass
         finally:
-            try: connection.close()
+            self._end_connection(connection)
+
+    def _end_connection(self, connection: socket.socket) -> None:
+        """End a guest stream after its final message without discarding that message.
+
+        Closing a socket that holds unread guest data makes Windows reset the
+        connection and drop every queued message, and Wi-Fi can lose the one
+        reset packet. A half-close instead sends the queued messages and then a
+        normal end, which TCP retransmits until the guest receives them. The
+        stream's reader discards guest data until the guest closes, then closes
+        the socket. After FINAL_MESSAGE_SECONDS the read side is shut too, which
+        wakes the reader of a guest that never closes.
+        """
+        with self._connection_lock:
+            self._ending_connections.add(connection)
+        try:
+            connection.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+
+        def stop_reading() -> None:
+            try: connection.shutdown(socket.SHUT_RD)
             except OSError: pass
+
+        timer = threading.Timer(FINAL_MESSAGE_SECONDS, stop_reading)
+        timer.daemon = True
+        timer.start()
 
     def _broadcast_shutdown(self, reason: str) -> None:
         """Best-effort final notice before ``stop`` closes the TLS streams."""
@@ -1159,7 +1204,7 @@ class RealtimeServer:
             connection = self._tls_context.wrap_socket(connection, server_side=True)
             with self._connection_lock:
                 self._open_connections.add(connection)
-            while not self._stopped.is_set():
+            while not self._stopped.is_set() and connection not in self._ending_connections:
                 try:
                     message = read_message(connection)
                 except GameVersionError:
@@ -1187,10 +1232,11 @@ class RealtimeServer:
                         self._clients[player_id] = connection
                 self._send_message(connection, "ok", self._project_payload(result, player_id), message.get("request_id"))
         except (ConnectionError, OSError, ssl.SSLError, RealtimeError) as exc:
-            try:
-                self._send_message(connection, "error", {"message": str(exc)})
-            except OSError:
-                pass
+            if connection not in self._ending_connections:
+                try:
+                    self._send_message(connection, "error", {"message": str(exc)})
+                except OSError:
+                    pass
         finally:
             if player_id:
                 # ``kick_player`` already removed a lobby guest.  The stream
@@ -1199,6 +1245,13 @@ class RealtimeServer:
                 with self._clients_lock:
                     self._clients.pop(player_id, None)
                 self.session.disconnect(player_id)
+            with self._connection_lock:
+                # A joined guest of a stopped server is ending even before stop() reaches its stream.
+                ending = connection in self._ending_connections or bool(player_id and self._stopped.is_set())
+                self._ending_connections.discard(connection)
+            if ending:
+                # Closing with unread guest data would reset the stream and drop the final message.
+                _discard_until_closed(connection)
             try: connection.close()
             except OSError: pass
             with self._connection_lock:
