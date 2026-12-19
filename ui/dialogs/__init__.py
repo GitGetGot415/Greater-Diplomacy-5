@@ -21,7 +21,8 @@ either way: `ask_yes_no(title, msg, on_result=...)`.
 
 Split by dialog kind: base.py (DialogScreen, the shared dialog shape, and
 open_dialog), yes_no.py, text_input.py (ask_integer/ask_string),
-message_box.py (show_info/success/warning/error), person_info.py. Call sites
+message_box.py (show_info/success/warning/error), person_info.py,
+comparison_table.py (show_comparison_table). Call sites
 do `from ui import dialogs; dialogs.ask_yes_no(...)` or import a
 name directly (`from ui.dialogs import show_person_info`), so every
 public name is re-exported here at package level.
@@ -38,3 +39,4 @@ from ui.dialogs.message_box import (
     show_navigation_intro,
 )
 from ui.dialogs.person_info import show_person_info
+from ui.dialogs.comparison_table import show_comparison_table

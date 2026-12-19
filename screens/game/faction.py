@@ -117,32 +117,35 @@ class Faction_Screen(Screen):
         if comparison is None:
             return
         nation_data = self.map_screen.world.nation_data
-        mine = comparison["mine"]
-        ratio = mine["total"] / comparison["theirs"]["total"] if comparison["theirs"]["total"] > 0 else 0
-        lines = (self._strength_lines("Your strength", player, mine, nation_data)
-                 + self._strength_lines("Leader's strength", comparison["leader"],
-                                        comparison["theirs"], nation_data)
-                 + [f"Needed to claim: {comparison['theirs']['total']:,.1f} x {comparison['margin']:g}"
-                    f" = {comparison['bar']:,.1f}",
-                    f"You have: {mine['total']:,.1f} ({ratio:.2f}x the leader)",
-                    f"Turns at or above the bar: {comparison['turns_held']} of {comparison['turns_needed']}"])
-        dialogs.show_info("Leadership Strength", "\n".join(lines), align="left")
+        mine, theirs = comparison["mine"], comparison["theirs"]
+        ratio = mine["total"] / theirs["total"] if theirs["total"] > 0 else 0
+        headings = (f"{queries.get_country_display_name(player, nation_data)} (You)",
+                    f"{queries.get_country_display_name(comparison['leader'], nation_data)} (Leader)")
+        footer = [f"Needed to claim: {theirs['total']:,.1f} x {comparison['margin']:g} = {comparison['bar']:,.1f}",
+                  f"You have {ratio:.2f}x the leader's strength",
+                  f"Turns at or above the bar: {comparison['turns_held']} of {comparison['turns_needed']}"]
+        dialogs.show_comparison_table("Leadership Strength", headings,
+                                      self._strength_rows(mine, theirs), footer)
 
     @staticmethod
-    def _strength_lines(heading, country, parts, nation_data):
-        army, economy = parts["military"], parts["economy"]
+    def _strength_rows(mine, theirs):
+        """(your value, label, leader's value, is_total) for each step of nation_power."""
+        def row(label, read, is_total=False, fmt="{:,.1f}"):
+            return fmt.format(read(mine)), label, fmt.format(read(theirs)), is_total
+
+        army, economy = mine["military"], mine["economy"]
         return [
-            f"{heading}: {queries.get_country_display_name(country, nation_data)}",
-            f"Army ({count_label(army['units'], 'unit')}): Attack {army['attack']:,.1f}"
-            f" + Defense {army['defense']:,.1f} + Health {army['health']:,.1f}"
-            f" / {army['health_divisor']:g} = {army['total']:,.1f}",
-            f"Economy: Manpower {economy['manpower']:,.1f} x {economy['manpower_weight']:g}"
-            f" + Materials {economy['materials']:,.1f} x {economy['materials_weight']:g}"
-            f" + Fuel {economy['fuel']:,.1f} x {economy['fuel_weight']:g} = {economy['total']:,.1f}",
-            f"Economy strength: {economy['total']:,.1f} / {parts['economy_divisor']:g}"
-            f" = {parts['economy_power']:,.1f}",
-            f"Total: {army['total']:,.1f} + {parts['economy_power']:,.1f} = {parts['total']:,.1f}",
-            "",
+            row("Units", lambda p: p["military"]["units"], fmt="{:,}"),
+            row("Attack", lambda p: p["military"]["attack"]),
+            row("Defense", lambda p: p["military"]["defense"]),
+            row(f"Health / {army['health_divisor']:g}", lambda p: p["military"]["health"]),
+            row("Army strength", lambda p: p["military"]["total"], True),
+            row(f"Manpower x {economy['manpower_weight']:g}", lambda p: p["economy"]["manpower"]),
+            row(f"Materials x {economy['materials_weight']:g}", lambda p: p["economy"]["materials"]),
+            row(f"Fuel x {economy['fuel_weight']:g}", lambda p: p["economy"]["fuel"]),
+            row("Economy value", lambda p: p["economy"]["total"]),
+            row(f"Economy value / {mine['economy_divisor']:g}", lambda p: p["economy_power"], True),
+            row("Total strength", lambda p: p["total"], True),
         ]
 
     def _claim_button(self, pending_action):
