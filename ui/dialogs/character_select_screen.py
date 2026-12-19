@@ -161,11 +161,14 @@ class CharacterSelectScreen(ImageSelectScreen):
     def add_custom_portrait(self):
         """Opens a file picker (starting in Downloads) and copies whatever
         image is chosen into assets/characters/custom/, then refreshes the
-        grid so it shows up right away -- no confirm dialog, since unlike a
-        mod import this can't run any code, it's just a picture."""
+        grid so it shows up right away -- no trust warning, since unlike a
+        mod import this can't run any code, it's just a picture. Only a
+        portrait with the same file name asks before it is replaced."""
         file_exchange.import_character_portrait(self, on_success=self._on_custom_imported)
 
     def _on_custom_imported(self, rel_path):
+        # A replaced portrait keeps its path, so drop the old thumbnail.
+        self._thumbnails.pop(rel_path, None)
         self.images = discover_character_images()
         self.refresh_ui()
 

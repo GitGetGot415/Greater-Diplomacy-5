@@ -1,4 +1,4 @@
-"""Export cancellation preserves destination files and tournament state."""
+"""Export and import overwrite prompts preserve existing files and tournament state."""
 
 import os
 from pathlib import Path
@@ -13,7 +13,7 @@ from data import constants as c
 from data.multiplayer.tournament import files as tournament_files
 from ui import dialogs
 from ui.panels import multiplayer_host_panel
-from ui.dialogs import file_exchange
+from ui.dialogs import character_select_screen, file_exchange
 from tests.stub_map_screen import map_double
 from data.session_state import TOURNAMENT
 
@@ -272,30 +272,42 @@ class ExportOverwriteTests(unittest.TestCase):
             feedback.assert_called_once()
 
 
-class ModImportOverwriteTests(unittest.TestCase):
+class ImportOverwriteTestCase(unittest.TestCase):
+    """Picks self.source in the file browser and answers each yes/no prompt from self.answers."""
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.mods = Path(directory.name) / "mods"
-        self.source = Path(directory.name) / "Downloads" / "tweak.py"
-        self.source.parent.mkdir()
-        self.source.write_text("# new mod\n")
-        self.dest = self.mods / "tweak.py"
+        self.root = Path(directory.name)
+        (self.root / "Downloads").mkdir()
         self.answers = []
         for name, patcher in (
                 ("ask", mock.patch.object(dialogs, "ask_yes_no", side_effect=self.answer)),
                 ("success", mock.patch.object(dialogs, "show_success")),
                 ("error", mock.patch.object(dialogs, "show_error")),
                 ("picker", mock.patch.object(file_exchange.pickers, "open_file_browser",
-                                            side_effect=lambda *_args, **kwargs: kwargs["on_result"](str(self.source)))),
-                ("mods_dir", mock.patch.object(c, "MODS_DIR", str(self.mods))),
-                ("loader_dir", mock.patch.object(file_exchange.mod_loader, "MODS_DIR", str(self.mods))),
-                ("state", mock.patch.object(file_exchange.mod_loader, "STATE_PATH", str(self.mods / "enabled_mods.json")))):
+                                            side_effect=lambda *_args, **kwargs: kwargs["on_result"](str(self.source))))):
             setattr(self, name, patcher.start())
             self.addCleanup(patcher.stop)
 
     def answer(self, title, _message, on_result=None, *_args, **kwargs):
         (on_result or kwargs["on_result"])(self.answers.pop(0))
+
+    def patch(self, target, attribute, value):
+        patcher = mock.patch.object(target, attribute, value)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+
+class ModImportOverwriteTests(ImportOverwriteTestCase):
+    def setUp(self):
+        super().setUp()
+        self.mods = self.root / "mods"
+        self.source = self.root / "Downloads" / "tweak.py"
+        self.source.write_text("# new mod\n")
+        self.dest = self.mods / "tweak.py"
+        self.patch(c, "MODS_DIR", str(self.mods))
+        self.patch(file_exchange.mod_loader, "MODS_DIR", str(self.mods))
+        self.patch(file_exchange.mod_loader, "STATE_PATH", str(self.mods / "enabled_mods.json"))
 
     def add_old_mod(self):
         self.mods.mkdir()
@@ -329,6 +341,91 @@ class ModImportOverwriteTests(unittest.TestCase):
         self.assertFalse(file_exchange.mod_loader.is_mod_enabled("tweak.py"))
         self.assertTrue(file_exchange.mod_loader.is_mod_sandboxed("tweak.py"))
         self.success.assert_called_once()
+
+
+class ZipImportOverwriteTests(ImportOverwriteTestCase):
+    def setUp(self):
+        super().setUp()
+        self.saves = self.root / "saves"
+        self.old = self.saves / "Campaign"
+        self.old.mkdir(parents=True)
+        (self.old / "map_data.json").write_text("old")
+        (self.old / "history.json.gz").write_text("old history")
+        self.source = self.root / "Downloads" / "Campaign.zip"
+        with zipfile.ZipFile(self.source, "w") as archive:
+            archive.writestr("Campaign/map_data.json", "new")
+        self.reload = mock.Mock()
+
+    def import_zip(self, *answers):
+        self.answers = list(answers)
+        file_exchange.import_zip_to_dir(None, str(self.saves), self.reload)
+
+    def folder(self, path):
+        return {item.name: item.read_text() for item in path.iterdir()}
+
+    def test_new_name_imports_without_a_prompt(self):
+        self.source = self.source.rename(self.source.with_name("Fresh.zip"))
+        self.import_zip()
+        self.ask.assert_not_called()
+        self.assertEqual(self.folder(self.saves / "Fresh"), {"map_data.json": "new"})
+        self.reload.assert_called_once()
+
+    def test_overwrite_replaces_the_folder_without_mixing_old_files(self):
+        self.import_zip(True)
+        self.assertEqual(self.folder(self.old), {"map_data.json": "new"})
+        self.assertEqual([item.name for item in self.saves.iterdir()], ["Campaign"])
+        self.reload.assert_called_once()
+
+    def test_save_copy_imports_a_numbered_folder_and_keeps_the_old_one(self):
+        (self.saves / "Campaign-1").mkdir()
+        self.import_zip(False)
+        self.assertEqual(self.folder(self.old), {"map_data.json": "old", "history.json.gz": "old history"})
+        self.assertEqual(self.folder(self.saves / "Campaign-2"), {"map_data.json": "new"})
+
+    def test_cancel_changes_nothing(self):
+        self.import_zip(None)
+        self.assertEqual(sorted(item.name for item in self.saves.iterdir()), ["Campaign"])
+        self.assertEqual(self.folder(self.old), {"map_data.json": "old", "history.json.gz": "old history"})
+        self.reload.assert_not_called()
+        self.success.assert_not_called()
+
+    def test_bad_archive_overwrite_keeps_the_old_folder(self):
+        self.source.write_bytes(b"not a zip")
+        self.import_zip(True)
+        self.error.assert_called_once()
+        self.assertEqual([item.name for item in self.saves.iterdir()], ["Campaign"])
+        self.assertEqual(self.folder(self.old), {"map_data.json": "old", "history.json.gz": "old history"})
+        self.reload.assert_not_called()
+
+
+class PortraitImportOverwriteTests(ImportOverwriteTestCase):
+    def setUp(self):
+        super().setUp()
+        self.patch(file_exchange, "CHARACTERS_DIR", str(self.root / "characters"))
+        self.dest = self.root / "characters" / file_exchange.CUSTOM_SUBDIR / "face.png"
+        self.dest.parent.mkdir(parents=True)
+        self.dest.write_bytes(b"old face")
+        self.source = self.root / "Downloads" / "face.png"
+        self.source.write_bytes(b"new face")
+        self.imported = mock.Mock()
+
+    def test_cancel_keeps_the_old_portrait(self):
+        self.answers = [False]
+        file_exchange.import_character_portrait(None, self.imported)
+        self.assertEqual(self.dest.read_bytes(), b"old face")
+        self.assertEqual([item.name for item in self.dest.parent.iterdir()], ["face.png"])
+        self.imported.assert_not_called()
+
+    def test_overwrite_replaces_the_portrait_and_its_thumbnail(self):
+        self.answers = [True]
+        file_exchange.import_character_portrait(None, self.imported)
+        self.assertEqual(self.dest.read_bytes(), b"new face")
+        rel_path = f"{file_exchange.CUSTOM_SUBDIR}/face.png"
+        self.imported.assert_called_once_with(rel_path)
+        picker = SimpleNamespace(_thumbnails={rel_path: "old thumbnail", "Other.png": "kept"}, refresh_ui=mock.Mock())
+        with mock.patch.object(character_select_screen, "discover_character_images", return_value=[rel_path]):
+            character_select_screen.CharacterSelectScreen._on_custom_imported(picker, rel_path)
+        self.assertEqual(picker._thumbnails, {"Other.png": "kept"})
 
 
 if __name__ == "__main__":

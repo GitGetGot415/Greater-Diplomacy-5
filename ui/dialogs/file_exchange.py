@@ -5,6 +5,7 @@ import json
 import mod_loader
 import os
 import shutil
+import tempfile
 import zipfile
 import pygame
 from pathlib import Path
@@ -34,6 +35,23 @@ def export_with_overwrite_confirmation(file_path, export):
     return None
 
 
+def ask_overwrite_or_copy(path, on_ready, title):
+    """Ask what to do with an existing folder. on_ready receives (path, overwrite);
+    Save Copy picks the next unused numbered path and Cancel calls nothing."""
+    def chosen(answer):
+        if answer is True:
+            on_ready(path, True)
+        elif answer is False:
+            number = 1
+            while os.path.lexists(f"{path}-{number}"):
+                number += 1
+            on_ready(f"{path}-{number}", False)
+    dialogs.ask_yes_no(
+        title, f'"{os.path.basename(path)}" already exists in:\n'
+        f"{os.path.dirname(path)}\n\nOverwrite it, save a numbered copy, or cancel?",
+        chosen, yes_label="Overwrite", no_label="Save Copy", back_label="Cancel")
+
+
 def choose_save_destination(default_path, on_ready, *, game_state=None,
                             title="Save As", directory=False, allow_copy=False):
     """Choose a destination before writing. on_ready receives (path, overwrite).
@@ -48,19 +66,7 @@ def choose_save_destination(default_path, on_ready, *, game_state=None,
             dialogs.show_error(title, "A file already uses this folder name.")
             return
         if directory and allow_copy and os.path.isdir(path):
-            def chosen(answer):
-                if answer is True:
-                    on_ready(path, True)
-                elif answer is False:
-                    number = 1
-                    while os.path.lexists(f"{path}-{number}"):
-                        number += 1
-                    on_ready(f"{path}-{number}", False)
-            dialogs.ask_yes_no(
-                "Scenario Already Exists", f'"{os.path.basename(path)}" already exists in:\n'
-                f"{os.path.dirname(path)}\n\nOverwrite it, save a numbered copy, or cancel?",
-                chosen, yes_label="Overwrite", no_label="Save Copy", back_label="Cancel")
-            return
+            return ask_overwrite_or_copy(path, on_ready, "Scenario Already Exists")
         exists = os.path.lexists(path)
         return export_with_overwrite_confirmation(path, lambda: on_ready(path, exists))
 
@@ -203,17 +209,21 @@ def import_json_file(game_state, title, on_loaded):
 def import_zip_to_dir(game_state, target_parent_dir, on_success=None):
     """Prompts for a .zip and unpacks it into a folder named after the archive.
 
-    Shared by the save and scenario import buttons; both used to open their own
-    transient Tk root and duplicate the "_imported" collision suffix logic.
+    Shared by the save and scenario import buttons. A folder with that name
+    gets the Save Scenario prompt: overwrite it, import a numbered copy, or cancel.
     """
-    def _after_pick(file_path):
-        if not file_path:
-            return
-        target_dir = os.path.join(target_parent_dir, Path(file_path).stem)
-        if os.path.exists(target_dir):
-            target_dir += "_imported"
+    def extract(file_path, target_dir, overwrite):
+        staging = None
         try:
-            extract_and_flatten_zip(file_path, target_dir)
+            if overwrite:
+                # Unpack beside the old folder first, so a bad archive leaves it untouched
+                # and none of its files stay mixed into the new one. The browser skips dot folders.
+                staging = tempfile.mkdtemp(prefix=".import-", dir=target_parent_dir)
+                extract_and_flatten_zip(file_path, staging)
+                shutil.rmtree(target_dir)
+                os.replace(staging, target_dir)
+            else:
+                extract_and_flatten_zip(file_path, target_dir)
             # Web only: mirror the imported save into IndexedDB (no-op unless
             # target_parent_dir is one of the persisted directories).
             sync_persisted_dir(target_parent_dir)
@@ -221,7 +231,19 @@ def import_zip_to_dir(game_state, target_parent_dir, on_success=None):
             if on_success:
                 on_success()
         except (OSError, ValueError, zipfile.BadZipFile, zipfile.LargeZipFile) as e:
+            if staging:
+                shutil.rmtree(staging, ignore_errors=True)
             dialogs.show_error("Import Failed", str(e))
+
+    def _after_pick(file_path):
+        if not file_path:
+            return
+        target_dir = os.path.join(target_parent_dir, Path(file_path).stem)
+        if os.path.isdir(target_dir):
+            ask_overwrite_or_copy(target_dir, lambda path, overwrite: extract(file_path, path, overwrite),
+                                  "Folder Already Exists")
+        else:
+            extract(file_path, target_dir, False)
 
     pickers.open_file_browser(game_state, "Select Zip File", downloads_dir(),
                       extensions=[".zip"], on_result=_after_pick)
@@ -294,6 +316,7 @@ def import_character_portrait(game_state, on_success=None):
     assets/characters/custom/, where the portrait picker's discover_character_images()
     picks it up like any curated portrait. Unlike import_mod_file, this needs no
     trust warning first -- an image can't run code, it can only be displayed.
+    A portrait with the same file name is replaced only after an overwrite prompt.
 
     on_success, if given, is called with the new portrait's path relative to
     CHARACTERS_DIR (e.g. "Custom/photo.png").
@@ -306,16 +329,17 @@ def import_character_portrait(game_state, on_success=None):
         target_name = os.path.basename(file_path)
         os.makedirs(custom_dir, exist_ok=True)
         dest = os.path.join(custom_dir, target_name)
-        if os.path.exists(dest):
-            stem, ext = os.path.splitext(target_name)
-            dest = os.path.join(custom_dir, f"{stem}_imported{ext}")
-        try:
-            shutil.copy2(file_path, dest)
-            sync_persisted_dir(custom_dir)
-            if on_success:
-                on_success(f"{CUSTOM_SUBDIR}/{os.path.basename(dest)}")
-        except OSError as e:
-            dialogs.show_error("Import Failed", str(e))
+
+        def copy():
+            try:
+                shutil.copy2(file_path, dest)
+                sync_persisted_dir(custom_dir)
+                if on_success:
+                    on_success(f"{CUSTOM_SUBDIR}/{target_name}")
+            except OSError as e:
+                dialogs.show_error("Import Failed", str(e))
+
+        export_with_overwrite_confirmation(dest, copy)
 
     pickers.open_file_browser(game_state, "Select a Portrait Image", downloads_dir(),
                       extensions=list(IMAGE_EXTENSIONS), on_result=_after_pick)
