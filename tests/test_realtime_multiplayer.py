@@ -55,6 +55,7 @@ from data.multiplayer.realtime.networking import (
     LanMatchAdvertiser,
     LanMatchBrowser,
     PortMappingResult,
+    _local_ipv4_addresses,
     automatic_tcp_port_mapping,
     host_network_diagnostics,
     is_public_ipv4,
@@ -331,8 +332,57 @@ class ConvenienceNetworkingTests(unittest.TestCase):
         browser._remember(self.lan_match("192.168.1.41", seen_at=time.monotonic()))
         screen = object.__new__(Realtime_Lan_Browser)
         screen.join_screen = SimpleNamespace(lan_browser=browser)
-        screen.refresh_ui()
+        with mock.patch.object(browser, "start"):
+            screen.refresh_ui()
         self.assertTrue(any("192.168.1.41" in str(getattr(element, "text", "")) for element in screen.elements))
+
+    def test_lan_advertiser_broadcasts_from_every_local_address(self):
+        invite = {"v": 1, "host": "192.168.1.41", "port": 38475, "session": "session", "fingerprint": "ab" * 32}
+        for addresses, expected_sources in ((["192.168.1.41", "172.20.0.1"], ["192.168.1.41", "172.20.0.1"]),
+                                            ([], [None])):
+            with self.subTest(addresses=addresses):
+                advertiser = LanMatchAdvertiser(invite, "Host", "Map")
+                advertiser._stopped = mock.Mock(is_set=mock.Mock(side_effect=[False, True]))
+                senders = {source: mock.Mock() for source in expected_sources}
+                with mock.patch("data.multiplayer.realtime.networking._local_ipv4_addresses",
+                                return_value=addresses) as local, \
+                     mock.patch("data.multiplayer.realtime.networking._broadcast_socket",
+                                side_effect=lambda source: senders[source]):
+                    advertiser._run()
+                local.assert_called_once_with("192.168.1.41")
+                for sender in senders.values():
+                    sender.sendto.assert_called_once_with(advertiser._announcement,
+                                                          ("255.255.255.255", advertiser.port))
+                    sender.close.assert_called_once_with()
+
+    def test_local_addresses_skip_loopback_link_local_and_repeats(self):
+        found = [(socket.AF_INET, socket.SOCK_DGRAM, 0, "", (address, 0))
+                 for address in ("127.0.0.1", "169.254.10.2", "172.20.0.1", "192.168.1.41")]
+        with mock.patch("data.multiplayer.realtime.networking.socket.getaddrinfo", return_value=found):
+            self.assertEqual(_local_ipv4_addresses("192.168.1.41"), ["192.168.1.41", "172.20.0.1"])
+        with mock.patch("data.multiplayer.realtime.networking.socket.getaddrinfo", side_effect=socket.gaierror):
+            self.assertEqual(_local_ipv4_addresses("192.168.1.41"), ["192.168.1.41"])
+            self.assertEqual(_local_ipv4_addresses("127.0.0.1"), [])
+
+    def test_lan_list_reports_a_busy_port_and_tries_again(self):
+        pygame.font.init()
+        browser = LanMatchBrowser()
+        screen = object.__new__(Realtime_Lan_Browser)
+        screen.join_screen = SimpleNamespace(lan_browser=browser)
+        receiver = mock.Mock()
+        receiver.bind.side_effect = OSError("address in use")
+        with mock.patch("data.multiplayer.realtime.networking.socket.socket", return_value=receiver):
+            screen.refresh_ui()
+            self.assertTrue(browser.error)
+            self.assertTrue(any(getattr(element, "text", "") == browser.error for element in screen.elements))
+            screen.refresh_ui()
+        self.assertEqual(receiver.bind.call_count, 2)
+        receiver.bind.side_effect = None
+        with mock.patch("data.multiplayer.realtime.networking.socket.socket", return_value=receiver), \
+             mock.patch("data.multiplayer.realtime.networking.threading.Thread") as thread:
+            screen.refresh_ui()
+        self.assertIsNone(browser.error)
+        thread.return_value.start.assert_called_once_with()
 
     def test_lan_advertisement_reflects_a_renamed_host(self):
         invite = {"v": 1, "host": "192.168.1.41", "port": 38475,

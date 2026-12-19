@@ -143,6 +143,8 @@ class LanMatchAdvertiser:
     def __init__(self, invite: dict[str, Any], host_name: str, scenario_name: str,
                  port: int = LAN_DISCOVERY_PORT):
         self._announcement = make_lan_announcement(invite, host_name, scenario_name)
+        # The host's detected LAN address: the first adapter to broadcast from.
+        self._source_address = invite["host"]
         self.port = port
         self._stopped = threading.Event()
         self._thread: threading.Thread | None = None
@@ -181,19 +183,61 @@ class LanMatchAdvertiser:
             pass
 
     def _run(self) -> None:
+        # Windows sends 255.255.255.255 through one adapter only, chosen by route
+        # priority, which can be a WSL, Hyper-V, or VPN adapter. A socket bound to
+        # each local address sends the broadcast through every adapter.
+        senders = [sender for sender in map(_broadcast_socket, _local_ipv4_addresses(self._source_address))
+                   if sender]
+        if not senders:
+            senders = [sender for sender in (_broadcast_socket(None),) if sender]
         try:
-            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as broadcast:
-                broadcast.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-                while not self._stopped.is_set():
+            while not self._stopped.is_set():
+                for sender in senders:
                     try:
-                        broadcast.sendto(self._announcement, ("255.255.255.255", self.port))
+                        sender.sendto(self._announcement, ("255.255.255.255", self.port))
                     except OSError:
                         # A machine can temporarily have no usable network;
                         # retrying later is friendlier than killing its lobby.
                         pass
-                    self._stopped.wait(LAN_DISCOVERY_INTERVAL_SECONDS)
-        except OSError:
-            pass
+                self._stopped.wait(LAN_DISCOVERY_INTERVAL_SECONDS)
+        finally:
+            for sender in senders:
+                sender.close()
+
+
+def _broadcast_socket(source_address: str | None) -> socket.socket | None:
+    """A UDP broadcast socket, bound to source_address when one is given."""
+    sender = None
+    try:
+        sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sender.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        if source_address:
+            sender.bind((source_address, 0))
+        return sender
+    except OSError:
+        if sender:
+            sender.close()
+        return None
+
+
+def _local_ipv4_addresses(preferred: str) -> list[str]:
+    """This machine's IPv4 addresses that can reach a local network, preferred first."""
+    candidates = [preferred]
+    try:
+        candidates += [info[4][0] for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)]
+    except (OSError, UnicodeError):
+        # No resolvable host name: the preferred address alone still covers the normal route.
+        pass
+    addresses = []
+    for candidate in candidates:
+        try:
+            address = ipaddress.ip_address(candidate)
+        except ValueError:
+            continue
+        if (address.version == 4 and not (address.is_loopback or address.is_link_local or address.is_unspecified)
+                and candidate not in addresses):
+            addresses.append(candidate)
+    return addresses
 
 
 class LanMatchBrowser:
@@ -211,8 +255,11 @@ class LanMatchBrowser:
         self._stopped = threading.Event()
         self._socket: socket.socket | None = None
         self._thread: threading.Thread | None = None
+        # Player-facing reason the last start() could not listen, or None.
+        self.error: str | None = None
 
     def start(self) -> None:
+        """Listen for announcements. Safe to call again: a failed start tries again."""
         if IS_WEB or self._thread is not None:
             return
         receiver = None
@@ -227,7 +274,10 @@ class LanMatchBrowser:
                     receiver.close()
                 except OSError:
                     pass
+            # Usually another program, or another copy of the game, holds the port.
+            self.error = f"Could not listen for LAN lobbies on port {self.port}."
             return
+        self.error = None
         self._socket = receiver
         self._thread = threading.Thread(target=self._run, name="gd5-lan-discover", daemon=True)
         self._thread.start()

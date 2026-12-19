@@ -1174,11 +1174,15 @@ class Realtime_Lan_Browser(_RealtimeScreen):
         self.elements = [make_back_button(self.exit_screen)]
         if not self.join_screen:
             return
+        # Opening the screen or Refresh tries the port again: it may have been busy before.
+        self.join_screen.lan_browser.start()
         self.matches = self.join_screen.lan_browser.matches()
         self.elements.append(Button("centered", 85, "small", "light_blue", "Refresh Local List", self.refresh_ui))
         if not self.matches:
-            self.elements.append(Button("centered", 180, "medium", "grey",
-                                        "Searching for open local lobbies...", lambda: None))
+            status = Button("centered", 180, "medium", "grey",
+                            self.join_screen.lan_browser.error or "Searching for open local lobbies...", lambda: None)
+            status.fit_text = True
+            self.elements.append(status)
             return
         # LanMatchBrowser keeps no more than MAX_LAN_MATCHES, which fills these two columns.
         for index, match in enumerate(self.matches):
