@@ -28,7 +28,6 @@ CLAIM_BUTTON_BOTTOM_GAP = 220
 CLAIM_HELP_GAP = 20            # between Claim Leadership and its help button
 STRENGTH_SUBTOTAL_COLOR = c.COLOR_GOLD_HIGHLIGHT
 STRENGTH_TOTAL_COLOR = c.UI_COLORS["orange"][1]
-STRENGTH_RAW_COLOR = (105, 105, 105)   # a raw value before its weight or divisor
 
 class Faction_Screen(Screen):
     back_state = "MAP"
@@ -134,30 +133,22 @@ class Faction_Screen(Screen):
     def _strength_rows(mine, theirs):
         """(your value, label, leader's value, color, rule_below) for each step of nation_power.
 
-        A value that a weight or divisor changes is shown twice: the raw value
-        in a gray row, then the value that counts, with the operation in its label.
+        A value that a weight or divisor changes shows the value that counts,
+        with the operation in its label.
         """
         def row(label, read, color=None, rule_below=False, fmt="{:,.1f}"):
             return fmt.format(read(mine)), label, fmt.format(read(theirs)), color, rule_below
-
-        def raw(label, read):
-            return row(label, read, STRENGTH_RAW_COLOR)
 
         army, economy = mine["military"], mine["economy"]
         return [
             row("Units", lambda p: p["military"]["units"], fmt="{:,}"),
             row("Attack", lambda p: p["military"]["attack"]),
             row("Defense", lambda p: p["military"]["defense"]),
-            raw("Health", lambda p: p["military"]["health"]),
             row(f"Health / {army['health_divisor']:g}", lambda p: p["military"]["health_value"]),
             row("Army strength", lambda p: p["military"]["total"], STRENGTH_SUBTOTAL_COLOR, True),
-            raw("Manpower", lambda p: p["economy"]["manpower"]),
             row(f"Manpower x {economy['manpower_weight']:g}", lambda p: p["economy"]["manpower_value"]),
-            raw("Materials", lambda p: p["economy"]["materials"]),
             row(f"Materials x {economy['materials_weight']:g}", lambda p: p["economy"]["materials_value"]),
-            raw("Fuel", lambda p: p["economy"]["fuel"]),
             row(f"Fuel x {economy['fuel_weight']:g}", lambda p: p["economy"]["fuel_value"]),
-            raw("Economy value", lambda p: p["economy"]["total"]),
             row(f"Economy value / {mine['economy_divisor']:g}", lambda p: p["economy_power"],
                 STRENGTH_SUBTOTAL_COLOR, True),
             row("Total strength", lambda p: p["total"], STRENGTH_TOTAL_COLOR, True),
