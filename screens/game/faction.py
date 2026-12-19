@@ -23,7 +23,7 @@ ROSTER_TOP_Y = 160
 ROSTER_BOTTOM_BUTTON_GAP = 245
 ROSTER_ROW_HEIGHT = 30
 ROSTER_SECTION_GAP = 16
-CLAIM_BUTTON_X_OFFSET = -100   # from the screen center
+CLAIM_BUTTON_SIZE = "faction_claim"   # centered on the screen, in the Rename Faction slot
 CLAIM_BUTTON_BOTTOM_GAP = 220
 CLAIM_HELP_GAP = 20            # between Claim Leadership and its help button
 STRENGTH_SUBTOTAL_COLOR = c.COLOR_GOLD_HIGHLIGHT
@@ -93,7 +93,7 @@ class Faction_Screen(Screen):
         
         # 4. Rename Faction Button
         if is_leader:
-            btn_rename = Button(c.SCREEN_WIDTH // 2 + CLAIM_BUTTON_X_OFFSET, c.SCREEN_HEIGHT - CLAIM_BUTTON_BOTTOM_GAP, "medium", "blue", "Rename Faction", self.start_rename)
+            btn_rename = Button(c.SCREEN_WIDTH // 2 - c.SIZES["medium"][0] // 2, c.SCREEN_HEIGHT - CLAIM_BUTTON_BOTTOM_GAP, "medium", "blue", "Rename Faction", self.start_rename)
             self.elements.append(btn_rename)
 
         # 5. Claim Leadership Button
@@ -104,9 +104,9 @@ class Faction_Screen(Screen):
         # idiom the two above already use.
         if not is_leader:
             self.elements.append(self._claim_button(pending_action))
-            claim_w, claim_h = c.SIZES["medium"]
+            claim_w, claim_h = c.SIZES[CLAIM_BUTTON_SIZE]
             btn_help = make_info_button(
-                c.SCREEN_WIDTH // 2 + CLAIM_BUTTON_X_OFFSET + claim_w + CLAIM_HELP_GAP,
+                c.SCREEN_WIDTH // 2 - claim_w // 2 + claim_w + CLAIM_HELP_GAP,
                 c.SCREEN_HEIGHT - CLAIM_BUTTON_BOTTOM_GAP, self.show_strength_help,
                 y_offset=(claim_h - c.SIZES["scenario_setting_info"][1]) // 2)
             btn_help.disabled = not queries.get_faction_leader(my_faction, nation_data)
@@ -165,8 +165,9 @@ class Faction_Screen(Screen):
         player = self.map_screen.session.player_country
         queued = pending_action == "CLAIM_FACTION_LEADERSHIP"
         text = "Undo Claim" if queued else "Claim Leadership"
-        btn = Button(c.SCREEN_WIDTH // 2 + CLAIM_BUTTON_X_OFFSET, c.SCREEN_HEIGHT - CLAIM_BUTTON_BOTTOM_GAP,
-                     "medium", "red" if queued else "orange", text, self.claim_leadership)
+        btn = Button(c.SCREEN_WIDTH // 2 - c.SIZES[CLAIM_BUTTON_SIZE][0] // 2,
+                     c.SCREEN_HEIGHT - CLAIM_BUTTON_BOTTOM_GAP, CLAIM_BUTTON_SIZE,
+                     "red" if queued else "orange", text, self.claim_leadership)
 
         if queued:
             return btn
