@@ -19,11 +19,24 @@ _IMAGE_COLUMN_GAP = 20
 _CONTENT_GAP = 20
 
 
+def _credit_patterns(image, key):
+    """Read an "include" or "exclude" entry: one glob or a list of globs."""
+    patterns = image.get(key, [])
+    if isinstance(patterns, str):
+        patterns = [patterns]
+    return [pattern.replace("\\", "/") for pattern in patterns]
+
+
+def _matches_credit_pattern(path, relative, patterns):
+    return any(fnmatchcase(path.name, pattern) or fnmatchcase(relative, pattern) for pattern in patterns)
+
+
 def expand_credit_images(images):
     """Expand PNG directories at popup creation, preserving descriptor order.
 
-    Directory entries optionally recurse and exclude filename or relative-path
-    glob patterns. Relative labels distinguish identically named art in culture
+    Directory entries optionally recurse, keep only files that match "include"
+    globs, and leave out files that match "exclude" globs. Both match the filename
+    or the relative path. Relative labels distinguish identically named art in culture
     subfolders. Explicit image paths and their custom labels remain supported.
     Reopening the popup discovers newly added files; drawing never scans disk.
     """
@@ -37,17 +50,16 @@ def expand_credit_images(images):
         directory = Path(image["directory"])
         if not directory.is_dir():
             raise NotADirectoryError(f"Credits image directory does not exist: {directory}")
-        patterns = image.get("exclude", [])
-        if isinstance(patterns, str):
-            patterns = [patterns]
-        patterns = [pattern.replace("\\", "/") for pattern in patterns]
+        include = _credit_patterns(image, "include")
+        exclude = _credit_patterns(image, "exclude")
         files = directory.rglob("*") if image.get("recursive", False) else directory.iterdir()
         files = sorted((path for path in files if path.is_file() and path.suffix.lower() == ".png"),
                        key=lambda path: (path.relative_to(directory).as_posix().casefold(),
                                          path.relative_to(directory).as_posix()))
         for path in files:
             relative = path.relative_to(directory).as_posix()
-            if any(fnmatchcase(path.name, pattern) or fnmatchcase(relative, pattern) for pattern in patterns):
+            if ((include and not _matches_credit_pattern(path, relative, include))
+                    or _matches_credit_pattern(path, relative, exclude)):
                 continue
             expanded.append({"path": path.as_posix(), "text": relative})
     return expanded
@@ -166,7 +178,7 @@ def show_person_info(name, info_text="", links=None, align="center", on_result=N
     the info text's horizontal alignment: "left", "center" (default), or "right".
     images is a list of {"path": str, "text": str} entries displayed in two
     columns between the info and links. Entries may instead use "directory",
-    optional "recursive": True and "exclude": [filename/relative-path globs].
+    optional "recursive": True, "include" and "exclude": [filename/relative-path globs].
     Only PNG files are discovered. Labels default to filenames/relative paths. Overflow
     content scrolls like every message popup (see _MessageModal) while OK stays visible.
     """

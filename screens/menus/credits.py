@@ -17,7 +17,8 @@ STANDALONE_CREDIT_PANEL_BORDER = (90, 110, 140)
 # Optional "images" entries {"path", "text"} display an image beside a label;
 # omitting "text" uses the image filename as its label.
 # {"directory": "assets/..."} includes its PNGs; "recursive": True includes
-# subfolders, and "exclude": ["file.png", "prefix_*.png"] filters them out.
+# subfolders, "include": ["prefix_*.png"] keeps only matching files, and
+# "exclude": ["file.png", "prefix_*.png"] filters them out.
 # A person without info, links, or images is plain, non-clickable text.
 CREDITS_DATA = [
     {
@@ -128,25 +129,13 @@ CREDITS_DATA = [
                 {
                     "link_text": "Randomly",
                     "info": "Icons Added:",
-                    "images": [
-                        {"path": f"{c.ARMY_SYMBOLS_DIR}/Randomly_King.png"},
-                        {"path": f"{c.ARMY_SYMBOLS_DIR}/Randomly_Queen.png"},
-                        {"path": f"{c.ARMY_SYMBOLS_DIR}/Randomly_Rook.png"},
-                        {"path": f"{c.ARMY_SYMBOLS_DIR}/Randomly_Bishop.png"},
-                        {"path": f"{c.ARMY_SYMBOLS_DIR}/Randomly_Knight.png"},
-                        {"path": f"{c.ARMY_SYMBOLS_DIR}/Randomly_Pawn.png"},
-                    ],
+                    "images": [{"directory": c.ARMY_SYMBOLS_DIR, "include": ["Randomly_*.png"]}],
                     "align": "left",
                 },
                 {
                     "link_text": "commanderg",
                     "info": "Icons Added:",
-                    "images": [
-                        {"path": f"{c.ARMY_SYMBOLS_DIR}/commanderg_Eagle.png"},
-                        {"path": f"{c.ARMY_SYMBOLS_DIR}/commanderg_HammerAndSickle.png"},
-                        {"path": f"{c.ARMY_SYMBOLS_DIR}/commanderg_WizardHat.png"},
-                        {"path": f"{c.ARMY_SYMBOLS_DIR}/commanderg_Skull.png"},
-                    ],
+                    "images": [{"directory": c.ARMY_SYMBOLS_DIR, "include": ["commanderg_*.png"]}],
                     "align": "left",
                 },
                 {

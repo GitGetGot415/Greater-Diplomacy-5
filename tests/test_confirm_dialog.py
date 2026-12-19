@@ -474,6 +474,18 @@ class DialogTests(unittest.TestCase):
                              [(Path(directory) / name).as_posix() for name in ("keep.png", "other/same.png")])
             self.assertEqual(descriptor["exclude"], ["skip.png", "Randomly_*.png", "culture/same.png"])
 
+    def test_credit_directory_include_keeps_only_matching_files_before_exclusions(self):
+        from ui.dialogs.person_info import expand_credit_images
+        with tempfile.TemporaryDirectory() as directory:
+            for name in ("Randomly_B.png", "Randomly_A.png", "Randomly_Skip.png", "randomly_lower.png",
+                         "commanderg_A.png", "Other.png", "culture/Randomly_C.png"):
+                self.save_credit_test_image(directory, name)
+            images = expand_credit_images([{"directory": directory, "recursive": True,
+                                            "include": "Randomly_*.png", "exclude": ["Randomly_Skip.png"]}])
+            # Patterns match the filename case-sensitively, so randomly_lower.png is not included.
+            self.assertEqual([image["text"] for image in images],
+                             ["culture/Randomly_C.png", "Randomly_A.png", "Randomly_B.png"])
+
     def test_credit_directories_mix_with_explicit_images_and_keep_custom_labels(self):
         from ui.dialogs.person_info import expand_credit_images
         with tempfile.TemporaryDirectory() as directory:
@@ -614,7 +626,11 @@ class DialogTests(unittest.TestCase):
         self.assertGreater(modal.scroll.value, previous)
 
     def test_credit_scrollbar_is_hidden_when_all_images_fit(self):
-        dialogs.show_person_info("Artist", "Art", images=self.credited_images())
+        # Two made-up images, so the result does not depend on how much art the real credits list.
+        with tempfile.TemporaryDirectory() as directory:
+            for name in ("a.png", "b.png"):
+                self.save_credit_test_image(directory, name)
+            dialogs.show_person_info("Artist", "Art", images=[{"directory": directory}])
         modal = self.dialog()
         self.assertEqual(modal.scroll.limit, 0)
         self.assertIsNone(modal.scroll.track)
