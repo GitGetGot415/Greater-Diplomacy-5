@@ -96,6 +96,11 @@ def main():
         # MP3s are converted above. Keep WAV effects, which this runtime decodes
         # directly; pygbag's format check would otherwise reject those files too.
         "--disable-sound-format-error",
+        # On Linux (GitHub Actions, WSL), pygbag's optimizer rewrites every '.wav"'
+        # and '.mp3"' in the staged code to '.ogg"'. The WAV effects stay WAV, so
+        # those paths name missing files and the effects are silent. Windows
+        # builds skip the optimizer, and this keeps Linux builds the same.
+        "--no_opt",
         # Default (1) blocks the whole app behind an audio-unlock probe that pygbag's
         # own code marks buggy for non-interactive scripts (our case) -- it never
         # resolves and the game never starts. Confirmed via real browser testing.
