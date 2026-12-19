@@ -4,8 +4,17 @@ name: GD5 Build
 # cross-compiles), so a real Windows build and a real macOS build require
 # running compilation_scripts/windows_compilation.py and
 # compilation_scripts/macos_compilation.py on their native runners.
+#
+# `platforms` selects one job or all of them. compilation_scripts/build_macos_ci.py
+# starts this workflow with platforms=macos from a Windows computer.
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: Platforms to build
+        type: choice
+        options: [all, windows, web, macos, linux]
+        default: all
 
 permissions:
   contents: read
@@ -13,6 +22,7 @@ permissions:
 jobs:
   build-windows:
     name: Build Windows
+    if: inputs.platforms == 'all' || inputs.platforms == 'windows'
     runs-on: windows-latest
 
     steps:
@@ -73,6 +83,7 @@ jobs:
   # look fine until somebody opened the Translate screen.
   build-web:
     name: Build Web
+    if: inputs.platforms == 'all' || inputs.platforms == 'web'
     runs-on: ubuntu-latest
 
     steps:
@@ -139,6 +150,7 @@ jobs:
 
   build-macos:
     name: Build macOS
+    if: inputs.platforms == 'all' || inputs.platforms == 'macos'
     runs-on: macos-latest
 
     steps:
@@ -223,12 +235,17 @@ jobs:
           name: gd5-macos
           path: dist/macos/*.zip
           if-no-files-found: error
+          # build_macos_ci.py deletes the run after it downloads this zip. One
+          # day, the shortest GitHub allows, removes the zip when that script
+          # stops before the delete.
+          retention-days: 1
 
   # Linux, built the way the Windows job is built: PyInstaller one-file plus
   # loose sources. PyInstaller does not cross-compile, so the Linux build runs
   # on a Linux runner for the same reason the Windows build runs on Windows.
   build-linux:
     name: Build Linux
+    if: inputs.platforms == 'all' || inputs.platforms == 'linux'
     runs-on: ubuntu-latest
 
     steps:

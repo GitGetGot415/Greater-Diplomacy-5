@@ -23,7 +23,7 @@ if __name__ == "__main__" and str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from compilation_scripts import build_manifest as manifest
-from compilation_scripts.build_support import verified_build_path
+from compilation_scripts.build_support import publish_archive, verified_build_path
 
 
 def install_system_dependencies():
@@ -51,20 +51,6 @@ def stage_working_tree(destination):
             target = destination / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, target)
-
-
-def publish_archive(archive, output_dir):
-    """Keep any previous archive available until the new copy completes."""
-    output_dir.mkdir(parents=True, exist_ok=True)
-    destination = output_dir / archive.name
-    with tempfile.NamedTemporaryFile(dir=output_dir, prefix=".gd5-linux-", delete=False) as pending:
-        temporary = Path(pending.name)
-    try:
-        shutil.copyfile(archive, temporary)
-        temporary.replace(destination)
-    finally:
-        temporary.unlink(missing_ok=True)
-    print(f"Linux archive ready: {destination}", flush=True)
 
 
 def build_in_wsl():
@@ -99,7 +85,7 @@ def build_in_wsl():
             archives = list((stage / manifest.LINUX_DIST_DIR).glob("*.tar.gz"))
             if len(archives) != 1:
                 raise RuntimeError("The Linux build did not produce exactly one .tar.gz archive.")
-            publish_archive(archives[0], output_dir)
+            publish_archive(archives[0], output_dir, "Linux")
 
 
 def main():

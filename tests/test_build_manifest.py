@@ -112,7 +112,8 @@ class BuildManifestTests(unittest.TestCase):
     def test_build_entry_points_are_import_safe(self):
         original = os.getcwd()
         for module in ("html_compilation", "windows_compilation", "windows7_compilation", "macos_compilation",
-                       "setup", "android_tools", "android_compilation", "test_android_build", "multi_compilation"):
+                       "setup", "android_tools", "android_compilation", "test_android_build", "multi_compilation",
+                       "build_macos_ci"):
             with patch("subprocess.run", side_effect=AssertionError("process during import")):
                 importlib.import_module("compilation_scripts." + module)
             self.assertEqual(os.getcwd(), original)
@@ -353,6 +354,50 @@ class BuildManifestTests(unittest.TestCase):
                 self.assertTrue((output / "package/README.txt").is_file())
             finally:
                 os.chdir(original_directory)
+
+    def test_macos_ci_build_deletes_the_run_only_after_the_zip_is_downloaded(self):
+        from compilation_scripts import build_macos_ci, multi_compilation
+
+        self.assertEqual(multi_compilation.PLATFORM_SCRIPTS["macos_ci"], "build_macos_ci.py")
+        zip_name = "GD5 MACOS fixture.zip"
+
+        def build(fail_step=None):
+            commands = []
+
+            def run_fixture(command, **_kwargs):
+                commands.append(command)
+                step = " ".join(command[:3])
+                stdout = {"git rev-parse --abbrev-ref": "main", "git rev-parse HEAD": "abc123",
+                          "gh workflow run": "https://github.com/owner/repo/actions/runs/42"}.get(step, "")
+                if command[:2] == ["gh", "api"]:
+                    stdout = "abc123"
+                if step == "gh run download" and fail_step != "download":
+                    target = Path(command[command.index("--dir") + 1])
+                    with zipfile.ZipFile(target / zip_name, "w") as archive:
+                        archive.writestr("README.txt", "fixture")
+                return subprocess.CompletedProcess(command, 1 if fail_step and step == f"gh run {fail_step}" else 0, stdout, "")
+
+            with tempfile.TemporaryDirectory() as temporary:
+                output = Path(temporary) / "dist" / "macos"
+                with patch.object(build_macos_ci.subprocess, "run", side_effect=run_fixture), \
+                        patch.object(build_macos_ci, "verified_build_path", return_value=str(output)):
+                    code = build_macos_ci.main()
+                downloaded = (output / zip_name).is_file()
+            return code, downloaded, commands
+
+        code, downloaded, commands = build()
+        steps = [" ".join(command[:3]) for command in commands]
+        self.assertEqual(code, 0)
+        self.assertTrue(downloaded)
+        self.assertIn("platforms=macos", commands[steps.index("gh workflow run")])
+        self.assertEqual(steps[-3:], ["gh run watch", "gh run download", "gh run delete"])
+        self.assertTrue(all("42" in command for command in commands[-3:]))
+        for fail_step in ("watch", "download"):
+            code, downloaded, commands = build(fail_step)
+            steps = [" ".join(command[:3]) for command in commands]
+            self.assertEqual(code, 1)
+            self.assertFalse(downloaded)
+            self.assertNotIn("gh run delete", steps)
 
     def test_windows7_build_validates_python_and_preserves_other_platform_outputs(self):
         from compilation_scripts import multi_compilation, windows7_compilation

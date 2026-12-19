@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 
 from compilation_scripts import android_runtime, build_manifest as manifest
 from data.io.game_files import LOCAL_ASSETS_DIR, asset_files, asset_source_root
@@ -209,6 +210,21 @@ def png_signature_mismatches(root):
             if stream.read(8) != b"\x89PNG\r\n\x1a\n":
                 mismatches.append(str(path))
     return mismatches
+
+
+def publish_archive(archive, output_dir, label):
+    """Keep any previous archive available until the new copy completes."""
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    destination = output_dir / Path(archive).name
+    with tempfile.NamedTemporaryFile(dir=output_dir, prefix=".gd5-pending-", delete=False) as pending:
+        temporary = Path(pending.name)
+    try:
+        shutil.copyfile(archive, temporary)
+        temporary.replace(destination)
+    finally:
+        temporary.unlink(missing_ok=True)
+    print(f"{label} archive ready: {destination}", flush=True)
 
 
 def verified_build_path(root, relative):
