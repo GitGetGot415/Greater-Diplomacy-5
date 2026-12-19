@@ -1,6 +1,6 @@
 import pygame
 from ui.navigation.screen import Screen
-from ui.widgets.ui_elements import Button, Slider, make_back_button, make_info_button, make_toggle_button
+from ui.widgets.ui_elements import Button, Slider, make_back_button, make_info_button, make_toggle_button, on_off_color
 import data.constants as c
 from data import queries
 from data.io import starting_defaults
@@ -341,10 +341,10 @@ class Scenario_Settings(Screen):
         ]
         for row, (key, default, label, tooltip) in enumerate(AI_TOGGLE_ROWS, start=1):
             y = AI_TOP_Y + row * ROW_H
-            button = make_toggle_button(AI_BTN_X, y, "scenario_setting_button", label,
-                                        queries.get_scenario_flag(key, default, self.settings),
+            is_on = queries.get_scenario_flag(key, default, self.settings)
+            button = make_toggle_button(AI_BTN_X, y, "scenario_setting_button", label, is_on,
                                         lambda k=key, d=default: self.toggle(k, d), font_preset="button_small")
-            button.apply_state(enabled=not ai_disabled)
+            button.apply_state(enabled=not ai_disabled, color=on_off_color(is_on))
             elements.extend((self.make_info_button(AI_INFO_X, y, label, tooltip), button))
 
         turns_slider = self.build_ai_slider("turns_slider", AI_TOP_Y + 3 * ROW_H, "turns_to_wait_before_war", MAX_TURNS_BEFORE_WAR, int)
