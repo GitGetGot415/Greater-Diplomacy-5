@@ -39,7 +39,7 @@ from data.io import country_io
 PANEL_BOTTOM_INSET = 8
 HEADER_TITLE_OFFSET_Y = 7
 HEADER_META_OFFSET_Y = 36
-HEADER_PORTRAIT_SIZE = (44, 44)
+HEADER_PORTRAIT_SIZE = (60, 60)
 HEADER_PORTRAIT_GAP = 8
 HEADER_PORTRAIT_CHECKER_SIZE = 4
 TOP_BTN_ROW_OFFSET_Y = 57
@@ -606,16 +606,6 @@ class Orders_Screen(UnitCommandControls, Screen):
             lambda mode: map_input.navigate_view_mode(self.map_screen, mode, origin=self))
         view_mode_buttons.sync_highlight(self.view_mode_buttons, self.map_screen.secondary_mode)
 
-        # Keep the command box no taller than its current roster requires.
-        # Once the roster reaches the normal map-panel limit it uses the
-        # existing scroll region exactly as before.
-        initial_rows = self._visible_rows(selected_records)
-        desired_height = (LIST_TOP_OFFSET_Y
-                          + max(1, len(initial_rows)) * self.row_height
-                          + PANEL_BOTTOM_INSET)
-        self.panel_rect.height = min(PANEL_HEIGHT, desired_height)
-        self.panel_max_h = self.panel_rect.bottom - self.panel_top
-
         close_button = Button(self.panel_rect.right - 38, self.panel_rect.y + 7,
                               "tiny_square", "red", "X", self.exit_screen,
                               font_preset="tiny", sound_kind="back")
@@ -624,7 +614,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         self.unit_row_icons = {}
 
         is_tactical = self.map_screen.session.tactical_mode
-        rows = initial_rows
+        rows = self._visible_rows(selected_records)
         player_units = [unit for _key, unit, _province, _index in rows
                         if self.map_screen.is_unit_selected(unit)]
         all_player_units = [unit for province in self.map_screen.world.map_data.values()
@@ -649,6 +639,14 @@ class Orders_Screen(UnitCommandControls, Screen):
             unit["unit_id"] for unit, _province in selected_records
             if isinstance(unit.get("unit_id"), str))
         self._panel_title_text, self._panel_portrait = self._panel_heading(player_units)
+        controls_y = PANEL_Y
+        if self._panel_portrait is not None:
+            controls_y += max(0, HEADER_TITLE_OFFSET_Y + self._panel_portrait.get_height()
+                              + HEADER_PORTRAIT_GAP - TOP_BTN_ROW_OFFSET_Y)
+        self.panel_top = controls_y + LIST_TOP_OFFSET_Y
+        desired_height = self.panel_top - PANEL_Y + max(1, len(rows)) * self.row_height + PANEL_BOTTOM_INSET
+        self.panel_rect.height = min(PANEL_HEIGHT, desired_height)
+        self.panel_max_h = self.panel_rect.bottom - self.panel_top
         self._row_order_summaries = {
             key: self._order_summary(key, unit)
             for key, unit, _province, _index in rows
@@ -669,7 +667,7 @@ class Orders_Screen(UnitCommandControls, Screen):
                                else self.go_to_battle)
             battle_button = Button(
                 self.panel_rect.right - PANEL_INSET - 112,
-                PANEL_Y + TOP_BTN_ROW_OFFSET_Y,
+                controls_y + TOP_BTN_ROW_OFFSET_Y,
                 "orders_header_button", "red", battle_label,
                 battle_callback, font_preset="tiny")
             self.elements.append(battle_button)
@@ -688,7 +686,7 @@ class Orders_Screen(UnitCommandControls, Screen):
                 self.map_screen.is_unit_selected(unit) for unit in all_player_units)
             all_color = "grey" if is_tactical else (
                 "blue" if all_selected else "grey")
-            btn_all = Button(button_x, PANEL_Y + TOP_BTN_ROW_OFFSET_Y,
+            btn_all = Button(button_x, controls_y + TOP_BTN_ROW_OFFSET_Y,
                              "orders_header_button", all_color, "Select All",
                              lambda: self.select_unit("ALL"), font_preset="tiny", sound_kind=None)
             btn_all.disabled = is_tactical
@@ -696,7 +694,7 @@ class Orders_Screen(UnitCommandControls, Screen):
             self.elements.append(btn_all)
             button_x = btn_all.rect.right + TOP_BTN_GAP_X
 
-            btn_clear = Button(button_x, PANEL_Y + TOP_BTN_ROW_OFFSET_Y,
+            btn_clear = Button(button_x, controls_y + TOP_BTN_ROW_OFFSET_Y,
                                "orders_clear_button", "red",
                                "Clear ALL Orders", self.clear_all_orders,
                                font_preset="tiny", sound_kind=None)
@@ -708,7 +706,7 @@ class Orders_Screen(UnitCommandControls, Screen):
                 # A battle command occupies the top-right slot only during
                 # combat. Keep the normal three controls on one line, while
                 # using a third header row in that exceptional view.
-                ungroup_y = PANEL_Y + (BATTLE_UNGROUP_ROW_OFFSET_Y if in_battle
+                ungroup_y = controls_y + (BATTLE_UNGROUP_ROW_OFFSET_Y if in_battle
                                         else TOP_BTN_ROW_OFFSET_Y)
                 btn_ungroup = Button(button_x, ungroup_y,
                                      "orders_header_button", "grey", "Ungroup",
@@ -745,7 +743,7 @@ class Orders_Screen(UnitCommandControls, Screen):
                         if is_active_for_every_selection else start_order)
                     color = ("red" if is_active_for_every_selection else
                              "green" if count else "grey")
-                    button = Button(batch_x, PANEL_Y + BATCH_BTN_ROW_OFFSET_Y,
+                    button = Button(batch_x, controls_y + BATCH_BTN_ROW_OFFSET_Y,
                                     "orders_header_button", color,
                                     button_label, callback,
                                     font_preset="tiny",
@@ -761,7 +759,7 @@ class Orders_Screen(UnitCommandControls, Screen):
                 mission_records = self._batch_command_candidates("MISSION", selected_records)
                 mission_count = len(mission_records)
                 mission_label = f"Set Mission ({mission_count})"
-                mission_button = Button(batch_x, PANEL_Y + BATCH_BTN_ROW_OFFSET_Y,
+                mission_button = Button(batch_x, controls_y + BATCH_BTN_ROW_OFFSET_Y,
                     "orders_header_button", "blue", mission_label,
                     self.open_selected_air_mission_select, font_preset="tiny")
                 self._fit_batch_button(mission_button, batch_width)
@@ -949,6 +947,8 @@ class Orders_Screen(UnitCommandControls, Screen):
         else:
             selected_count = len(self._selected_display_records)
             meta = f"{selected_count} SELECTED"
+        if portrait is not None:
+            meta = fit_text(meta, tiny_font, title_width)
         meta_rect = surface.blit(tiny_font.render(meta, True, c.UI_TEXT_LIGHT),
                                  (self.PANEL_X + PANEL_INSET, PANEL_Y + HEADER_META_OFFSET_Y))
         if portrait is not None:
@@ -973,7 +973,7 @@ class Orders_Screen(UnitCommandControls, Screen):
                 help_text = "Right-click the map to move | click the row to deselect | hover a command icon for details"
 
         help_lines = self._header_help_lines(help_text, tiny_font)
-        help_y = PANEL_Y + HEADER_HELP_OFFSET_Y
+        help_y = self.panel_top - (LIST_TOP_OFFSET_Y - HEADER_HELP_OFFSET_Y)
         for line in help_lines:
             surface.blit(tiny_font.render(line, True, c.UI_TEXT_MUTED),
                          (self.PANEL_X + PANEL_INSET, help_y))
