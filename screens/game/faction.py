@@ -26,6 +26,8 @@ ROSTER_SECTION_GAP = 16
 CLAIM_BUTTON_X_OFFSET = -100   # from the screen center
 CLAIM_BUTTON_BOTTOM_GAP = 220
 CLAIM_HELP_GAP = 20            # between Claim Leadership and its help button
+STRENGTH_SUBTOTAL_COLOR = c.COLOR_GOLD_HIGHLIGHT
+STRENGTH_TOTAL_COLOR = c.UI_COLORS["orange"][1]
 
 class Faction_Screen(Screen):
     back_state = "MAP"
@@ -129,9 +131,9 @@ class Faction_Screen(Screen):
 
     @staticmethod
     def _strength_rows(mine, theirs):
-        """(your value, label, leader's value, is_total) for each step of nation_power."""
-        def row(label, read, is_total=False, fmt="{:,.1f}"):
-            return fmt.format(read(mine)), label, fmt.format(read(theirs)), is_total
+        """(your value, label, leader's value, highlight) for each step of nation_power."""
+        def row(label, read, highlight=None, fmt="{:,.1f}"):
+            return fmt.format(read(mine)), label, fmt.format(read(theirs)), highlight
 
         army, economy = mine["military"], mine["economy"]
         return [
@@ -139,13 +141,13 @@ class Faction_Screen(Screen):
             row("Attack", lambda p: p["military"]["attack"]),
             row("Defense", lambda p: p["military"]["defense"]),
             row(f"Health / {army['health_divisor']:g}", lambda p: p["military"]["health"]),
-            row("Army strength", lambda p: p["military"]["total"], True),
+            row("Army strength", lambda p: p["military"]["total"], STRENGTH_SUBTOTAL_COLOR),
             row(f"Manpower x {economy['manpower_weight']:g}", lambda p: p["economy"]["manpower"]),
             row(f"Materials x {economy['materials_weight']:g}", lambda p: p["economy"]["materials"]),
             row(f"Fuel x {economy['fuel_weight']:g}", lambda p: p["economy"]["fuel"]),
             row("Economy value", lambda p: p["economy"]["total"]),
-            row(f"Economy value / {mine['economy_divisor']:g}", lambda p: p["economy_power"], True),
-            row("Total strength", lambda p: p["total"], True),
+            row(f"Economy value / {mine['economy_divisor']:g}", lambda p: p["economy_power"], STRENGTH_SUBTOTAL_COLOR),
+            row("Total strength", lambda p: p["total"], STRENGTH_TOTAL_COLOR),
         ]
 
     def _claim_button(self, pending_action):

@@ -14,7 +14,6 @@ _RULE_WIDTH = 2
 _LABEL_COLOR = c.UI_TEXT_MUTED
 _VALUE_COLOR = c.UI_TEXT_LIGHT
 _HEADING_COLOR = c.UI_TEXT_BRIGHT
-_TOTAL_COLOR = c.COLOR_GOLD_HIGHLIGHT
 
 
 class _ComparisonTableModal(_MessageModal):
@@ -51,14 +50,14 @@ class _ComparisonTableModal(_MessageModal):
             self.texts.append((render(text, value_w, _HEADING_COLOR), center, y))
         y += row_h
         self.rules.append(y - _ROW_GAP // 2)
-        for left_text, label, right_text, is_total in rows:
-            value_color = _TOTAL_COLOR if is_total else _VALUE_COLOR
+        for left_text, label, right_text, highlight in rows:
+            value_color = highlight or _VALUE_COLOR
             self.texts += [(render(left_text, value_w, value_color), centers[0], y),
-                           (render(label, _LABEL_COLUMN_W, value_color if is_total else _LABEL_COLOR),
+                           (render(label, _LABEL_COLUMN_W, highlight or _LABEL_COLOR),
                             centers[1], y),
                            (render(right_text, value_w, value_color), centers[2], y)]
             y += row_h
-            if is_total:
+            if highlight:
                 self.rules.append(y - _ROW_GAP // 2)
         if footer_lines:
             y += _FOOTER_GAP
@@ -80,8 +79,9 @@ def show_comparison_table(title, headings, rows, footer_lines=(), on_result=None
     """Popup that compares two sides row by row.
 
     headings is (left heading, right heading). rows is a list of
-    (left value, label, right value, is_total); a total row is highlighted and
-    has a rule below it. footer_lines are centered below the table.
+    (left value, label, right value, highlight). highlight is None for a plain
+    row, or the color of a total row, which also has a rule below it.
+    footer_lines are centered below the table.
     """
     open_dialog(lambda surface: _ComparisonTableModal(surface, title, headings, rows, list(footer_lines)),
                 on_result)
