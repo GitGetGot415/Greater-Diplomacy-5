@@ -8418,17 +8418,14 @@
     "units": [
       {
         "type": "Motorized Squad-Automatic Infantry V",
-        "owner": "German Reich",
+        "owner": "Poland",
         "health": 1540.0,
         "max_health": 1540,
         "speed": 2,
         "attack": 320,
         "defense": 0,
         "level": 0,
-        "order": {
-          "type": "MOVE",
-          "path": []
-        },
+        "order": {},
         "custom_name": "1st Motorized Infantry Division (1939)",
         "naval_unit": false,
         "unit_id": "34b934cbeba0403894d258b1c8cb0ea7"
@@ -10882,7 +10879,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -11706,7 +11705,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -12630,7 +12631,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -13300,7 +13303,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "4th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -14128,7 +14133,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "5th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -14807,7 +14814,7 @@
     "resources": {},
     "json_key": "(219, 2, 0)",
     "map_color": [219, 2, 0],
-    "cores": ["Belgium"]
+    "cores": ["German Reich", "Belgium"]
   },
   "(220, 2, 0)": {
     "id": 732,
@@ -15485,7 +15492,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "6th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -16049,7 +16058,7 @@
     "resources": {},
     "json_key": "(19, 3, 0)",
     "map_color": [19, 3, 0],
-    "cores": ["Luxembourg"]
+    "cores": ["German Reich", "Luxembourg"]
   },
   "(20, 3, 0)": {
     "id": 788,
@@ -16072,7 +16081,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "7th Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -32644,7 +32655,23 @@
     "center": [703, 662],
     "neighbors": [1185, 1605, 1606, 1581, 1584],
     "owner": "France",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "f7940bd4627249d384b3956dc091b0ca",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "France",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -32986,7 +33013,23 @@
     "center": [607, 668],
     "neighbors": [1590, 1593, 1612, 1230],
     "owner": "France",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "38c7ad1a0bff42088d88883174e5179d",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "France",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -33430,7 +33473,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -34134,26 +34179,8 @@
     "is_coastal": true,
     "center": [425, 699],
     "neighbors": [1669, 1675, 1676, 1649, 1627, 1214],
-    "owner": "France",
-    "units": [
-      {
-        "unit_id": "1bf8e880e0c04e4d94292d17367c09ef",
-        "type": "Squad-Automatic Infantry V",
-        "owner": "France",
-        "health": 1540,
-        "max_health": 1540,
-        "speed": 1,
-        "attack": 320,
-        "defense": 0,
-        "level": 0,
-        "order": {
-          "type": "MOVE",
-          "path": []
-        },
-        "naval_unit": false,
-        "custom_name": "46th Infantry Division (1937)"
-      }
-    ],
+    "owner": "Spain",
+    "units": [],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -34669,7 +34696,23 @@
     "center": [416, 714],
     "neighbors": [1696, 1699, 1676, 1647, 1214],
     "owner": "France",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "1ecdd65fd67d44d68403b3e5fe361c42",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "France",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -35057,7 +35100,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Infantry Division (1937)"
       }
     ],
     "building_queue": [],
@@ -35200,7 +35245,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory"],
     "resources": {},
     "json_key": "(168, 6, 0)",
     "map_color": [168, 6, 0],
@@ -37200,7 +37245,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1937)"
       }
     ],
     "building_queue": [],
