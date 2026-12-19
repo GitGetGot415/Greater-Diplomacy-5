@@ -70,15 +70,20 @@ def get_combined_enemy_strength(target_nation, map_data, nation_data):
     return total_str
 
 
-def get_economic_power(nation, nation_data):
-    """Estimates a nation's economic power based on its resource stockpiles."""
-    return get_economic_power_breakdown(nation, nation_data)["total"]
+def get_economic_power(nation, economies):
+    """Estimates a nation's economic power from its income per turn.
+
+    `economies` is a calculate_all_economies result. Income is its
+    `total_inc`, the Income column of the economy screen: before upkeep, and
+    never the stockpile, so spending a stockpile does not change strength.
+    """
+    return get_economic_power_breakdown(nation, economies)["total"]
 
 
-def get_economic_power_breakdown(nation, nation_data):
-    """The stockpiles, their weights, each weighted value, and the total get_economic_power returns."""
-    data = nation_data.get(nation, {})
-    manpower, materials, fuel = data.get("manpower", 0), data.get("materials", 0), data.get("fuel", 0)
+def get_economic_power_breakdown(nation, economies):
+    """The income per turn, the weights, each weighted value, and the total get_economic_power returns."""
+    income = economies.get(nation, {}).get("total_inc", {})
+    manpower, materials, fuel = income.get("manpower", 0), income.get("materials", 0), income.get("fuel", 0)
     parts = {"manpower": manpower, "materials": materials, "fuel": fuel,
              "manpower_weight": ECONOMY_WEIGHT_MANPOWER, "materials_weight": ECONOMY_WEIGHT_MATERIALS,
              "fuel_weight": ECONOMY_WEIGHT_FUEL,

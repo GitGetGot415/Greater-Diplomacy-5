@@ -44,6 +44,26 @@ class FactionScreenTests(unittest.TestCase):
             queries.set_faction_leadership(game.world.nation_data, nation, False)
         self.assertEqual(screen._claim_button("").text, "Faction Needs A Leader")
 
+    def test_claim_needs_the_full_count_and_the_margin_now(self):
+        """The count comes from the last turn processing. A member that has
+        since fallen under the margin loses the claim at the next count, so the
+        button must not offer it."""
+        game, nations = self.make_game()
+        leader, member = nations[0], nations[1]
+        game.session.player_country = member
+        game.set_income(leader, materials=1000, fuel=0, manpower=0)
+        game.set_income(member, materials=1000, fuel=0, manpower=0)
+        game.world.nation_data[member]["faction_pressure"] = c.FACTION_CHALLENGE_TURNS
+        screen = Faction_Screen()
+        screen.start_faction(game)
+
+        button = screen._claim_button("")
+        self.assertTrue(button.disabled)
+        self.assertEqual(button.text, f"Need {c.FACTION_CHALLENGE_MARGIN}x The Leader")
+
+        game.set_income(member, materials=1000 * c.FACTION_CHALLENGE_MARGIN * 2, fuel=0, manpower=0)
+        self.assertFalse(screen._claim_button("").disabled)
+
     def open_rename(self, screen):
         with patch("ui.dialogs.ask_string") as ask:
             screen.start_rename()

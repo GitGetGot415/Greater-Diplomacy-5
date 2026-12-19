@@ -146,10 +146,10 @@ class Faction_Screen(Screen):
             row("Defense", lambda p: p["military"]["defense"]),
             row(f"Health / {army['health_divisor']:g}", lambda p: p["military"]["health_value"]),
             row("Army strength", lambda p: p["military"]["total"], STRENGTH_SUBTOTAL_COLOR, True),
-            row(f"Manpower x {economy['manpower_weight']:g}", lambda p: p["economy"]["manpower_value"]),
-            row(f"Materials x {economy['materials_weight']:g}", lambda p: p["economy"]["materials_value"]),
-            row(f"Fuel x {economy['fuel_weight']:g}", lambda p: p["economy"]["fuel_value"]),
-            row(f"Economy value / {mine['economy_divisor']:g}", lambda p: p["economy_power"],
+            row(f"Manpower income x {economy['manpower_weight']:g}", lambda p: p["economy"]["manpower_value"]),
+            row(f"Materials income x {economy['materials_weight']:g}", lambda p: p["economy"]["materials_value"]),
+            row(f"Fuel income x {economy['fuel_weight']:g}", lambda p: p["economy"]["fuel_value"]),
+            row(f"Income value / {mine['economy_divisor']:g}", lambda p: p["economy_power"],
                 STRENGTH_SUBTOTAL_COLOR, True),
             row("Total strength", lambda p: p["total"], STRENGTH_TOTAL_COLOR, True),
         ]
@@ -184,8 +184,10 @@ class Faction_Screen(Screen):
                 btn.apply_state(enabled=False, text="Cannot Claim Leadership")
             return btn
 
+        # The count is from the last turn processing; `ahead` is now. The claim
+        # resolves after the next count, so it needs both.
         held, needed, ahead = state
-        if held >= needed:
+        if held >= needed and ahead:
             return btn
         if not ahead:
             btn.apply_state(enabled=False, text=f"Need {c.FACTION_CHALLENGE_MARGIN}x The Leader")

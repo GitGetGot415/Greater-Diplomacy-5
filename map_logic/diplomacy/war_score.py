@@ -59,6 +59,16 @@ def _map_and_countries(context):
     return context if isinstance(context, AIWorld) else world_for(context)
 
 
+def _economies(context):
+    """This turn's calculate_all_economies result, from the cheapest source that has it."""
+    if isinstance(context, AIWorld):
+        return context.economies
+    # Local import: deal_effects imports ownership, which imports this module
+    # through faction_leadership while it is still loading.
+    from map_logic.diplomacy import deal_effects
+    return deal_effects.economies_for(context) or {}
+
+
 def occupation(context, side_a, side_b):
     """How much of each side's homeland the other is sitting on, 0..1 each.
 
@@ -96,7 +106,7 @@ def occupation(context, side_a, side_b):
 # ==========================================
 
 def nation_power(context, nation, world=None, viewer=None):
-    """One nation's weight: its army plus its economy / ECONOMY_POWER_DIVISOR.
+    """One nation's weight: its army plus its weighted income / ECONOMY_POWER_DIVISOR.
 
     The game's answer to "how strong is this country", and the unit _bloc_power
     sums. Public because a faction leadership challenge weighs one member
@@ -114,14 +124,14 @@ def nation_power(context, nation, world=None, viewer=None):
     if world is not None:
         return world.military(nation) + world.econ_power(nation) / c.ECONOMY_POWER_DIVISOR
     return (queries.get_military_strength(nation, world_state.map_data)
-            + queries.get_economic_power(nation, world_state.nation_data) / c.ECONOMY_POWER_DIVISOR)
+            + queries.get_economic_power(nation, _economies(context)) / c.ECONOMY_POWER_DIVISOR)
 
 
 def nation_power_breakdown(context, nation):
     """The parts of the public nation_power reading, for a screen that shows the sum."""
     world_state = _map_and_countries(context)
     military = queries.get_military_strength_breakdown(nation, world_state.map_data)
-    economy = queries.get_economic_power_breakdown(nation, world_state.nation_data)
+    economy = queries.get_economic_power_breakdown(nation, _economies(context))
     economy_power = economy["total"] / c.ECONOMY_POWER_DIVISOR
     return {"military": military, "economy": economy, "economy_divisor": c.ECONOMY_POWER_DIVISOR,
             "economy_power": economy_power, "total": military["total"] + economy_power}

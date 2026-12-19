@@ -1070,8 +1070,8 @@ AI_WAR_DECLARATION_CHANCE = get_starting_value("scenario_settings.json", "ai_war
 # ==========================================
 # NATION STRENGTH
 # ==========================================
-# A nation's strength is its army strength plus its economic stockpile value
-# divided by this number. Faction leadership, the war score, the peace table,
+# A nation's strength is its army strength plus its weighted income per turn
+# (never its stockpile) divided by this number. Faction leadership, the war score, the peace table,
 # and the AI's war checks all use it. A smaller number makes economy count more.
 ECONOMY_POWER_DIVISOR = 20
 

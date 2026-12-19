@@ -124,8 +124,8 @@ class AIWorldParityTests(unittest.TestCase):
 
     def test_economic_power_matches(self):
         for n in NATIONS:
-            self.assertEqual(self.world.econ_power(n),
-                             queries.get_economic_power(n, self.nation_data), n)
+            self.assertEqual(self.world.econ_power(n), queries.get_economic_power(
+                n, queries.calculate_all_economies(self.map_data, self.nation_data)), n)
 
     def test_enemy_distraction_matches(self):
         for n in NATIONS:

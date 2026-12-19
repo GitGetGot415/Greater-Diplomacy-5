@@ -249,10 +249,10 @@ class AIWorld:
         return cached
 
     def econ_power(self, nation):
-        """queries.get_economic_power (stockpile-weighted, not income)."""
+        """queries.get_economic_power (weighted income, never the stockpile)."""
         cached = self._econ_power.get(nation)
         if cached is None:
-            cached = queries.get_economic_power(nation, self.nation_data)
+            cached = queries.get_economic_power(nation, self.economies)
             self._econ_power[nation] = cached
         return cached
 
@@ -464,7 +464,7 @@ class AIWorld:
         return cached
 
     def perceived_econ(self, viewer, nation):
-        """`viewer`'s estimate of `nation`'s economic power. Stockpiles are private.
+        """`viewer`'s estimate of `nation`'s economic power. Income is private.
 
         Exact where perceived_military is exact. Otherwise the viewer assumes
         the other country's economy matches its own per unit of land value.

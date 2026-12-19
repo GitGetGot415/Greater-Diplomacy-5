@@ -26,7 +26,7 @@ from tests.stub_map_screen import StubMapScreen
 class Bloc(unittest.TestCase):
     """Leader runs The Pact; Rival and Loyal are members.
 
-    Weight is read off stockpiles (get_economic_power) rather than armies, so a
+    Weight is read off income (get_economic_power) rather than armies, so a
     test can say "twice as strong" in one line instead of placing units.
     """
 
@@ -38,9 +38,7 @@ class Bloc(unittest.TestCase):
         self.weigh("Loyal", 1000)
 
     def weigh(self, nation, materials):
-        self.game.world.nation_data[nation]["materials"] = materials
-        self.game.world.nation_data[nation]["fuel"] = 0
-        self.game.world.nation_data[nation]["manpower"] = 0
+        self.game.set_income(nation, materials=materials, fuel=0, manpower=0)
 
     def tick(self, times=1):
         for _ in range(times):
@@ -419,6 +417,15 @@ class StrengthTests(unittest.TestCase):
         game = StubMapScreen(["A"])
         self.assertEqual(faction_leadership.power_of(game, "A"),
                          war_score.nation_power(game, "A"))
+
+    def test_spending_a_stockpile_does_not_change_strength(self):
+        """Economic strength is income only. Queuing production spends the
+        stockpile at once, and that must not weaken a challenger mid-turn."""
+        game = StubMapScreen(["A"])
+        before = war_score.nation_power(game, "A")
+        for resource in ("manpower", "materials", "fuel"):
+            game.world.nation_data["A"][resource] = 0
+        self.assertEqual(war_score.nation_power(game, "A"), before)
 
     def test_a_bloc_is_the_sum_of_its_members(self):
         game = StubMapScreen(["A", "B"])

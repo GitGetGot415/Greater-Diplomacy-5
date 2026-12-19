@@ -275,6 +275,12 @@ class NearbySeaTargetTests(unittest.TestCase):
         game.border(lake["id"], game.home_of("D")["id"])
         game.world.nation_data["A"]["materials"] = 1000000
         game.world.nation_data["A"]["fuel"] = 1000000
+        # Economic strength is income, not stockpile. Unconnected core land
+        # raises A's income without changing who borders whom.
+        for _ in range(50):
+            if ai_world.build(game).is_weaker_neighbor("A", "B"):
+                break
+            game.add_province("A", cores=["A"])
         return game
 
     def test_only_nations_within_the_navigable_water_limit_are_nearby(self):
