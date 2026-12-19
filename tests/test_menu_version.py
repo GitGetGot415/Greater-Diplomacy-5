@@ -1,8 +1,11 @@
 import asyncio
 import importlib.util
 import platform as browser_platform
+import ssl
 import unittest
 from unittest import mock
+
+import certifi
 
 from data import platform as game_platform
 from screens.menus import menu
@@ -18,6 +21,16 @@ class MenuVersionTests(unittest.TestCase):
             instance.check_version()
         self.assertIn(current, instance.version_status)
         return instance.version_status.replace(current, "{current}").replace(released, "{released}")
+
+    def test_desktop_check_verifies_the_certificate_with_certifi(self):
+        with mock.patch.object(menu.urllib.request, "urlopen") as open_url, \
+                mock.patch.object(menu.ssl, "create_default_context", wraps=ssl.create_default_context) as create:
+            open_url.return_value.read.return_value = menu.c.GAME_VERSION.encode("utf-8")
+            menu.Menu.__new__(menu.Menu).check_version()
+        create.assert_called_once_with(cafile=certifi.where())
+        context = open_url.call_args.kwargs["context"]
+        self.assertTrue(context.check_hostname)
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
 
     def test_version_status_compares_version_numbers(self):
         # Equal comparisons must report the same state after display text changes.

@@ -13,7 +13,7 @@ import unittest
 import zipfile
 from unittest.mock import patch
 
-from compilation_scripts import build_manifest as manifest, build_support as support
+from compilation_scripts import build_manifest as manifest, build_support as support, setup as mac_setup
 from data.io import game_files, starting_defaults
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -93,6 +93,8 @@ class BuildManifestTests(unittest.TestCase):
         self.assertEqual(set(manifest.DESKTOP_SOURCE_FILES) - set(manifest.WEB_SOURCE_FILES), {"soloud.py"})
         self.assertIn("libdragoman.so", manifest.WEB_SOURCE_FILES)
         self.assertIn("soloud", manifest.MAC_INCLUDES)
+        # The desktop version check verifies GitHub with certifi's cacert.pem.
+        self.assertIn("certifi", mac_setup.OPTIONS["packages"])
 
     def test_dev_only_packages_really_are_unimported(self):
         importers = []

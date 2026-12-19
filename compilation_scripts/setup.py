@@ -33,7 +33,7 @@ APP = ['main.py']
 OPTIONS = {
     'dist_dir': manifest.MACOS_DIST_DIR,
     'bdist_base': manifest.MACOS_BUILD_DIR,
-    'packages': list(manifest.RUNTIME_PACKAGES + manifest.NATIVE_PACKAGES),
+    'packages': list(manifest.RUNTIME_PACKAGES + manifest.NATIVE_PACKAGES + manifest.MAC_DATA_PACKAGES),
     'includes': list(manifest.MAC_INCLUDES),
     'excludes': ['PyInstaller', 'PySide6', 'PyQt6', 'PyQt5'],
     'resources': ['mac64-libsoloud.dylib'],

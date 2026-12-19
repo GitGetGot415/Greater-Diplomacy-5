@@ -839,10 +839,10 @@ class Menu(Screen):
                 }
             )
             
-            # Disable SSL verification for macOS (where root certificates may not be installed in Python)
-            ctx = ssl.create_default_context()
-            ctx.check_hostname = False
-            ctx.verify_mode = ssl.CERT_NONE
+            # certifi's root certificates verify GitHub even where Python has none installed, as on macOS.
+            # Desktop only: the web build has no certifi, and the browser checks certificates there.
+            import certifi
+            ctx = ssl.create_default_context(cafile=certifi.where())
 
             try:
                 response = urllib.request.urlopen(req, timeout=3, context=ctx)

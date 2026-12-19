@@ -128,6 +128,9 @@ RUNTIME_PACKAGES = (
     "data.multiplayer.tournament", "data.multiplayer.realtime",
 )
 NATIVE_PACKAGES = ("dragoman", "cryptography", "quickjs", "py_mini_racer")
+# py2app copies a third-party package's data files only when the package is listed.
+# PyInstaller's own certifi hook already collects cacert.pem for the version check.
+MAC_DATA_PACKAGES = ("certifi",)
 WINDOWS7_NATIVE_PACKAGES = ("quickjs",)
 WINDOWS7_EXCLUDED_MODULES = ("dragoman", "cryptography", "py_mini_racer")
 WINDOWS7_EXCLUDED_DISTRIBUTIONS = frozenset({"cryptography", "open-dragoman", "mini-racer"})
