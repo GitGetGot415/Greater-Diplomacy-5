@@ -272,5 +272,64 @@ class ExportOverwriteTests(unittest.TestCase):
             feedback.assert_called_once()
 
 
+class ModImportOverwriteTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.mods = Path(directory.name) / "mods"
+        self.source = Path(directory.name) / "Downloads" / "tweak.py"
+        self.source.parent.mkdir()
+        self.source.write_text("# new mod\n")
+        self.dest = self.mods / "tweak.py"
+        self.answers = []
+        for name, patcher in (
+                ("ask", mock.patch.object(dialogs, "ask_yes_no", side_effect=self.answer)),
+                ("success", mock.patch.object(dialogs, "show_success")),
+                ("error", mock.patch.object(dialogs, "show_error")),
+                ("picker", mock.patch.object(file_exchange.pickers, "open_file_browser",
+                                            side_effect=lambda *_args, **kwargs: kwargs["on_result"](str(self.source)))),
+                ("mods_dir", mock.patch.object(c, "MODS_DIR", str(self.mods))),
+                ("loader_dir", mock.patch.object(file_exchange.mod_loader, "MODS_DIR", str(self.mods))),
+                ("state", mock.patch.object(file_exchange.mod_loader, "STATE_PATH", str(self.mods / "enabled_mods.json")))):
+            setattr(self, name, patcher.start())
+            self.addCleanup(patcher.stop)
+
+    def answer(self, title, _message, on_result=None, *_args, **kwargs):
+        (on_result or kwargs["on_result"])(self.answers.pop(0))
+
+    def add_old_mod(self):
+        self.mods.mkdir()
+        self.dest.write_text("# old mod\n")
+        file_exchange.mod_loader.set_mod_enabled("tweak.py", True)
+        file_exchange.mod_loader.set_mod_sandboxed("tweak.py", False)
+
+    def test_new_mod_name_installs_without_an_overwrite_prompt(self):
+        self.answers = [True]
+        file_exchange.import_mod_file(None)
+        self.assertEqual(self.ask.call_count, 1)
+        self.assertEqual(self.dest.read_text(), "# new mod\n")
+        self.success.assert_called_once()
+
+    def test_canceling_overwrite_keeps_the_old_mod_and_its_settings(self):
+        self.add_old_mod()
+        self.answers = [True, False]
+        file_exchange.import_mod_file(None)
+        self.assertEqual(self.ask.call_count, 2)
+        self.assertEqual(self.dest.read_text(), "# old mod\n")
+        self.assertEqual(sorted(path.name for path in self.mods.iterdir()), ["enabled_mods.json", "tweak.py"])
+        self.assertTrue(file_exchange.mod_loader.is_mod_enabled("tweak.py"))
+        self.assertFalse(file_exchange.mod_loader.is_mod_sandboxed("tweak.py"))
+        self.success.assert_not_called()
+
+    def test_confirmed_overwrite_replaces_the_mod_off_and_sandboxed(self):
+        self.add_old_mod()
+        self.answers = [True, True]
+        file_exchange.import_mod_file(None)
+        self.assertEqual(self.dest.read_text(), "# new mod\n")
+        self.assertFalse(file_exchange.mod_loader.is_mod_enabled("tweak.py"))
+        self.assertTrue(file_exchange.mod_loader.is_mod_sandboxed("tweak.py"))
+        self.success.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()

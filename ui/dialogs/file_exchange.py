@@ -2,6 +2,7 @@
 
 import data.constants as c
 import json
+import mod_loader
 import os
 import shutil
 import zipfile
@@ -237,7 +238,9 @@ def import_mod_file(game_state, on_success=None):
     blocks filesystem/process access but is a best-effort guard, not a
     hardened security boundary -- see mod_loader.py's "Sandboxing" section.
 
-    The mod is disabled by default (mod_loader.is_mod_enabled falls back to
+    A mod with the same file name is replaced only after an overwrite prompt.
+    The import clears that file name's saved settings, so the mod is disabled by
+    default (mod_loader.is_mod_enabled falls back to
     False for anything with no entry yet) and has to be enabled on the Mods
     screen. Even then it doesn't take effect until the game is restarted -- Python only imports a module once per process, so
     anything already running has already loaded the unmodded version.
@@ -246,18 +249,22 @@ def import_mod_file(game_state, on_success=None):
         target_name = os.path.basename(file_path)
         os.makedirs(c.MODS_DIR, exist_ok=True)
         dest = os.path.join(c.MODS_DIR, target_name)
-        if os.path.exists(dest):
-            stem, ext = os.path.splitext(target_name)
-            dest = os.path.join(c.MODS_DIR, f"{stem}_imported{ext}")
-        try:
-            shutil.copy2(file_path, dest)
-            sync_persisted_dir(c.MODS_DIR)
-            dialogs.show_success("Import Success",
-                "Mod imported. It is off for now. Turn it on in the Mods screen, then restart the game.")
-            if on_success:
-                on_success()
-        except OSError as e:
-            dialogs.show_error("Import Failed", str(e))
+
+        def copy():
+            try:
+                # A replaced mod is new code, so clear the old file's settings first:
+                # the import starts off and sandboxed even if the copy then fails.
+                mod_loader.set_mod_enabled(target_name, None)
+                shutil.copy2(file_path, dest)
+                sync_persisted_dir(c.MODS_DIR)
+                dialogs.show_success("Import Success",
+                    "Mod imported. It is off for now. Turn it on in the Mods screen, then restart the game.")
+                if on_success:
+                    on_success()
+            except OSError as e:
+                dialogs.show_error("Import Failed", str(e))
+
+        export_with_overwrite_confirmation(dest, copy)
 
     def _after_pick(file_path):
         if not file_path:
