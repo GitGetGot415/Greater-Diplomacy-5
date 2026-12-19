@@ -155,6 +155,12 @@ jobs:
           # indented, and Python will not take that.
           python -c "import sys,zipfile; n=zipfile.ZipFile(sys.argv[1]).namelist(); h=[x for x in n if x.endswith('libdragoman.so')]; print('ok, packed as', h[0]) if h else (print('libdragoman.so is not in the web archive:'), print(chr(10).join(sorted(n)[:40])), sys.exit(1))" "$archive"
 
+      # pygbag packs the code the browser runs, and on Linux its optimizer can
+      # change sound paths in that code. Every effect the packed code names must
+      # be in the archive, or the browser plays nothing for it.
+      - name: The archive carries every sound effect the code names
+        run: python scripts/checks/web_archive_sounds.py "$(ls dist/web/package/*.apk | head -1)"
+
       - name: Upload web build
         uses: actions/upload-artifact@v4
         with:
