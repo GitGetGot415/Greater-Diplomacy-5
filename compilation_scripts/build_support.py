@@ -243,6 +243,11 @@ def run_pyinstaller_build(*, repo_root, dist_relative, platform_name, label,
         print(f"Cleaning {label} output folder: {dist_dir}...")
         shutil.rmtree(dist_dir)
     result = run_cmd([python_executable or sys.executable, "-m", "PyInstaller"] + pyinstaller_args)
+    # PyInstaller writes main.spec from these arguments. build_manifest owns
+    # the arguments, so the generated copy is removed instead of kept.
+    spec_file = os.path.join(repo_root, "main.spec")
+    if os.path.exists(spec_file):
+        os.remove(spec_file)
     if result.returncode != 0:
         print("PyInstaller failed.")
         sys.exit(result.returncode)

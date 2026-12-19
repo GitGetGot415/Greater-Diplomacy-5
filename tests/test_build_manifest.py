@@ -260,7 +260,7 @@ class BuildManifestTests(unittest.TestCase):
             support.verified_build_path(ROOT, ".")
         self.assertEqual(support.verified_build_path(ROOT, "dist"), str(Path(ROOT, "dist").resolve()))
 
-    def test_windows_build_preserves_other_platform_outputs(self):
+    def test_windows_build_preserves_other_platform_outputs_and_removes_the_spec_file(self):
         # Import the entry point only for this integration of cleanup, compiler, and ZIP staging.
         from compilation_scripts import windows_compilation
 
@@ -283,6 +283,7 @@ class BuildManifestTests(unittest.TestCase):
                 destination = root / command[command.index("--distpath") + 1]
                 destination.mkdir(parents=True, exist_ok=True)
                 (destination / "main.exe").write_bytes(b"compiled Windows executable")
+                (root / "main.spec").write_text("# generated\n", encoding="utf-8")
                 return subprocess.CompletedProcess(command, 0)
 
             try:
@@ -295,6 +296,7 @@ class BuildManifestTests(unittest.TestCase):
                     windows_compilation.main()
                 self.assertEqual(android.read_bytes(), b"keep Android output")
                 self.assertEqual(unrelated.read_bytes(), b"keep other output")
+                self.assertFalse((root / "main.spec").exists())
                 self.assertFalse((output / "obsolete.dat").exists())
                 self.assertEqual((output / "main.exe").read_bytes(), b"compiled Windows executable")
                 archives = list(output.glob("*.zip"))
