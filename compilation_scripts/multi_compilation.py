@@ -10,10 +10,10 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 # Platforms built by this script, in order. Add or remove names from PLATFORM_SCRIPTS.
 # Keep "web", or "github" with "web" in GITHUB_PLATFORMS, before "android":
 # Android then packages that web build instead of rebuilding it.
-MULTI_BUILD_PLATFORMS = ["github", "android", "windows7"]
+MULTI_BUILD_PLATFORMS = ["github", "web", "android", "windows", "windows7", "wsl"]
 
 # Platforms that "github" builds on GitHub Actions and downloads into dist/.
-GITHUB_PLATFORMS = ["windows", "web", "macos", "linux"]
+GITHUB_PLATFORMS = ["macos"]
 
 # Every platform this script can build, and the build script that makes it.
 # macOS builds only on a Mac because its script zips with ditto, and Linux
