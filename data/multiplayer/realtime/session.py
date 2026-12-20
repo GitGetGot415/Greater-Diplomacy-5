@@ -206,7 +206,19 @@ def persist_reconnect_token(invite: dict[str, Any], token: str, display_name: st
         else:
             record.update({"host": invite["host"], "port": invite["port"]})
         records[invite["session"]] = record
-        path.write_text(json.dumps(records, indent=2), encoding="utf-8")
+        # mkstemp creates the file readable only by this user (0600 on macOS
+        # and Linux), and os.replace keeps that mode, so other accounts on the
+        # computer cannot read the tokens.
+        descriptor, temporary = tempfile.mkstemp(prefix=".gd5_realtime_reconnect-", suffix=".json", dir=directory)
+        try:
+            with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+                stream.write(json.dumps(records, indent=2))
+            os.replace(temporary, path)
+        finally:
+            try:
+                os.remove(temporary)
+            except FileNotFoundError:
+                pass
     except OSError:
         return ""
     return str(path)
