@@ -24,6 +24,7 @@ from typing import NamedTuple, Optional
 
 import pygame
 import data.constants as c
+from data.number_utils import format_size
 from data.platform import downloads_dir
 from data.queries.content import IMAGE_EXTENSIONS
 from data.queries.files import portable_save_name
@@ -101,7 +102,6 @@ STATUS_INFO_COLOR = (170, 200, 170)
 HINT_COLOR = (130, 130, 155)
 
 PATH_HINT = "Type any path here and press Enter"
-SIZE_UNITS = ("B", "KB", "MB", "GB", "TB")
 MODIFIED_FORMAT = "%Y-%m-%d %H:%M"
 TYPE_AHEAD_RESET_MS = 800
 
@@ -201,16 +201,6 @@ def sort_entries(entries, key, descending=False):
     files = [e for e in entries if e.kind != "dir"]
     return (sorted(folders, key=SORT_KEYS[key], reverse=descending)
             + sorted(files, key=SORT_KEYS[key], reverse=descending))
-
-
-def format_size(size):
-    if size is None:
-        return ""
-    value = float(size)
-    for unit in SIZE_UNITS:
-        if value < 1024 or unit == SIZE_UNITS[-1]:
-            return f"{int(value)} {unit}" if unit == SIZE_UNITS[0] else f"{value:.1f} {unit}"
-        value /= 1024
 
 
 def format_modified(timestamp):

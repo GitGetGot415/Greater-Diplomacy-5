@@ -351,14 +351,20 @@ def _export_tournament_move(map_screen):
 
 
 def _import_tournament_move(map_screen):
-    def on_picked(file_path):
+    def on_picked(file_path, accept_large=False):
         if file_path:
             cid = map_screen.session.player_country
             player_key = map_screen.multiplayer_player_key
             keys_dict = {cid: player_key}
 
-            summary = tournament_files.load_move_files(map_screen, [file_path], keys_dict)
+            summary = tournament_files.load_move_files(map_screen, [file_path], keys_dict, accept_large=accept_large)
             if not summary["loaded"]:
+                large = next((item for item in summary["rejections"] if item["override"] == "size"), None)
+                if large:
+                    file_exchange.ask_load_large_file(
+                        "Large Move File", large["reason"],
+                        lambda confirmed: on_picked(file_path, accept_large=True) if confirmed else None)
+                    return
                 for rejection in summary["rejections"]:
                     show_move_rejection(map_screen, rejection)
                 map_screen.show_feedback("Move import rejected. See the notification for details.")

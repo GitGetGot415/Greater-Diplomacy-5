@@ -265,15 +265,28 @@ class TournamentArchiveTests(unittest.TestCase):
         path.write_text(json.dumps(current))
         self.load_snapshot(path, "host-key")
 
-    def test_oversized_or_deeply_nested_archive_is_rejected(self):
+    def test_nested_archive_is_rejected_and_oversized_archive_needs_approval(self):
         path = self.root / "bad.gd5tour"
         path.write_text("[" * 100_000 + "]" * 100_000)
         self.assertEqual(io.load_tournament(str(path), "host-key")[-1], "Invalid file format")
         path.write_text(json.dumps({"verification_table": {}}))
+        within_limit = io.load_tournament(str(path), "host-key")
         with mock.patch.object(io, "MAX_TOURNAMENT_FILE_BYTES", path.stat().st_size - 1):
-            self.assertEqual(io.load_tournament(str(path), "host-key")[-1], "The tournament file is too large")
+            with self.assertRaises(migrations.PayloadTooLargeError):
+                io.load_tournament(str(path), "host-key")
+            # After the player confirms, the file gets the same checks as a file within the limit.
+            self.assertEqual(io.load_tournament(str(path), "host-key", allow_large=True), within_limit)
         # A failed load leaves no folder behind.
         self.assertEqual([item.name for item in self.root.iterdir()], ["bad.gd5tour"])
+
+    @fast_tournament_crypto()
+    def test_oversized_record_loads_only_after_approval(self):
+        path, _payload = self.export()
+        with mock.patch.object(io, "MAX_TOURNAMENT_RECORD_BYTES", 1024):
+            with self.assertRaises(migrations.PayloadTooLargeError):
+                io.load_tournament(str(path), "host-key")
+            loaded = io.load_tournament(str(path), "host-key", allow_large=True)
+        self.assertTrue(loaded[0], loaded[-1])
 
     def test_compression_is_lossless_and_legacy_ciphertext_remains_supported(self):
         data = {"fixture": [{"text": "repeated message " * 100, "values": [None, True, 1, 1.5]}] * 50}

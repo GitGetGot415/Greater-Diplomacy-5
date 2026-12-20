@@ -113,6 +113,23 @@ class TournamentPickerTests(DisplayTestCase):
                 self.assertEqual(screen.selected_tournament_key, "secret")
                 go_to.assert_called_once_with("MAP")
 
+    def test_a_large_tournament_file_asks_before_it_loads_without_limits(self):
+        for answer in (False, True):
+            with self.subTest(answer=answer):
+                screen = Multiplayer_Join()
+                self.open_tournament(screen, screen.load_tour_file, "folder/big.gd5tour", "secret")
+                self.assertFalse(screen.selected_tournament_allow_large)
+                screen.large_tournament_warning = "The tournament file is 2.0 KB, more than 1.0 KB."
+                with mock.patch.object(dialogs, "ask_yes_no") as ask, mock.patch.object(screen, "go_to") as go_to:
+                    screen.update()
+                    screen.update()
+                    ask.assert_called_once()
+                    self.assertEqual(ask.call_args.args[0], "Large Tournament File")
+                    self.assertIn("2.0 KB", ask.call_args.args[1])
+                    ask.call_args.kwargs["on_result"](answer)
+                self.assertEqual(screen.selected_tournament_allow_large, answer)
+                self.assertEqual(go_to.call_count, int(answer))
+
     def test_cancelled_key_or_file_stays_on_the_screen(self):
         for path, key in (("folder/game.gd5tour", ""), (None, "secret")):
             with self.subTest(path=path, key=key):

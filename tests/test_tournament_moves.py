@@ -485,6 +485,13 @@ class TournamentMoveTests(unittest.TestCase):
                 if case != "valid":
                     self.assertEqual(host.world.nation_data, before)
                     self.assertEqual(host.session.submitted_moves, set())
+                    # Only a size limit can be accepted. The confirmed move then passes all normal checks.
+                    rejection = summary["rejections"][0]
+                    self.assertEqual(rejection["override"], "size" if case.startswith("oversized") else None)
+                if case.startswith("oversized"):
+                    with mock.patch.multiple(tournament_files, **limits):
+                        accepted = self.import_moves(host, [path], accept_large=True)
+                    self.assertEqual(accepted["loaded"], 1, accepted["rejections"])
 
     def test_each_unreadable_or_unauthenticated_file_has_a_rejection_reason(self):
         host = Host()
@@ -845,6 +852,61 @@ class TournamentMoveTests(unittest.TestCase):
                     ask.call_args.kwargs["on_result"](choice)
                 completed.assert_called_once_with(choice)
                 self.assertEqual(bool(host.session.submitted_moves), choice)
+
+    def test_host_ui_asks_about_size_then_version_before_loading_a_large_older_move(self):
+        from ui import dialogs
+        from ui.panels import multiplayer_host_panel
+
+        with tempfile.TemporaryDirectory() as directory:
+            host = Host()
+            host.multiplayer_host_mode = True
+            host.session.multiplayer_keys_dict = self.keys
+            host.show_feedback = mock.Mock()
+            host.refresh_all_maps = mock.Mock()
+            path = self.write_move(directory, "large.gd5move", "Leader", self.previous_release_move(host))
+            completed = mock.Mock()
+            with mock.patch.object(pickers, "open_file_browser") as browser, \
+                    mock.patch.object(dialogs, "show_message") as message, \
+                    mock.patch.object(dialogs, "ask_yes_no") as ask, \
+                    mock.patch.object(tournament_files, "MAX_MOVE_FILE_BYTES", os.path.getsize(path) - 1), \
+                    mock.patch.object(tournament_files, "run_with_progress", synchronous_progress):
+                multiplayer_host_panel.load_multiplayer_moves(host, completed)
+                browser.call_args.kwargs["on_result"]([path])
+                message.call_args.kwargs["on_result"]()
+                self.assertEqual(ask.call_args.args[0], "Large Move File")
+                self.assertIn("large.gd5move", ask.call_args.args[1])
+                ask.call_args.kwargs["on_result"](True)
+                self.assertIn("host can convert", message.call_args.args[1])
+                message.call_args.kwargs["on_result"]()
+                self.assertEqual(ask.call_args.args[0], "Convert Older Move")
+                completed.assert_not_called()
+                ask.call_args.kwargs["on_result"](True)
+            completed.assert_called_once_with(True)
+            self.assertEqual(host.session.submitted_moves, {"Leader"})
+
+    def test_player_move_import_asks_before_loading_a_large_move(self):
+        from screens.game import map_buttons
+        from ui import dialogs
+
+        for choice in (False, True):
+            with self.subTest(choice=choice), tempfile.TemporaryDirectory() as directory:
+                host = Host()
+                host.session.player_country = "Leader"
+                host.multiplayer_player_key = self.keys["Leader"]
+                host.show_feedback = mock.Mock()
+                host.refresh_map_layers = mock.Mock()
+                path = self.write_move(directory, "large.gd5move", "Leader", self.player_data(host))
+                with mock.patch.object(pickers, "open_file_browser") as browser, \
+                        mock.patch.object(dialogs, "ask_yes_no") as ask, \
+                        mock.patch.object(tournament_files, "MAX_MOVE_FILE_BYTES", os.path.getsize(path) - 1), \
+                        mock.patch.object(tournament_files, "run_with_progress", synchronous_progress):
+                    map_buttons._import_tournament_move(host)
+                    browser.call_args.kwargs["on_result"](path)
+                    self.assertEqual(ask.call_args.args[0], "Large Move File")
+                    host.show_feedback.assert_not_called()
+                    ask.call_args.kwargs["on_result"](choice)
+                self.assertEqual(host.show_feedback.called, choice)
+                self.assertEqual(host.refresh_map_layers.called, choice)
 
     def test_a_faction_exile_still_receives_a_tournament_move(self):
         host = Host()

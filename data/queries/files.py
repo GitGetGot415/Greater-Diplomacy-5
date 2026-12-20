@@ -17,6 +17,8 @@ from data import migrations
 
 _ILLEGAL_FILE_NAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _RESERVED_FILE_NAMES = re.compile(r"CON|PRN|AUX|NUL|(?:COM|LPT)[1-9]", re.IGNORECASE)
+# A zip that unpacks to more than this asks the player first. It protects the disk and web memory.
+MAX_IMPORT_ZIP_BYTES = 1024 ** 3
 
 
 def _is_reserved_file_name(name):
@@ -202,6 +204,15 @@ def delete_album(album):
     except OSError as error:
         raise ValueError(f"Could not delete the album: {error}") from error
     queries.sync_persisted_dir(c.MUSIC_DIR)
+
+
+def zip_unpacked_size(zip_path):
+    """Return the total unpacked size that a zip's entries declare.
+
+    zipfile never writes more than an entry declares, so the sum is a reliable maximum.
+    """
+    with zipfile.ZipFile(zip_path) as archive:
+        return sum(info.file_size for info in archive.infolist())
 
 
 def extract_and_flatten_zip(zip_path, extract_target_dir):

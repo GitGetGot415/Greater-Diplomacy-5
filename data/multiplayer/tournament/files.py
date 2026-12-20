@@ -20,6 +20,7 @@ import pygame
 import data.constants as c
 from data import migrations, queries
 from data.map import history_io, load_map
+from data.number_utils import format_size
 from data.platform import sync_persisted_dir
 
 from map_logic.actions.player_actions import collect_map_commands, PlayerActions
@@ -34,6 +35,7 @@ PLAYER_KEY_BYTES = 16
 # Limits for untrusted files. A move carries player input, like a real-time
 # guest frame (MAX_GUEST_FRAME_BYTES). A tournament file carries the whole map
 # twice, compressed, and the record limit applies to one decrypted record.
+# A file over a limit asks the player or host, who can then load it anyway.
 MAX_TOURNAMENT_FILE_BYTES = 64 * 1024 * 1024
 MAX_TOURNAMENT_RECORD_BYTES = 128 * 1024 * 1024
 MAX_MOVE_FILE_BYTES = 8 * 1024 * 1024
@@ -166,6 +168,11 @@ def encrypt_dict(data_dict, password, *, compress=False):
     return f"{salt_b64}:{encrypted_token}"
 
 def decrypt_dict(encrypted_str, password, max_bytes=MAX_TOURNAMENT_RECORD_BYTES):
+    """Return the decrypted record, or None for a wrong key or malformed data.
+
+    A record over max_bytes raises migrations.PayloadTooLargeError, so the caller can ask
+    the player. max_bytes=None removes the limit.
+    """
     # Keep the optional encryption dependency out of shared map/UI imports.
     from cryptography.fernet import Fernet, InvalidToken
 
@@ -183,9 +190,8 @@ def decrypt_dict(encrypted_str, password, max_bytes=MAX_TOURNAMENT_RECORD_BYTES)
         json_bytes = f.decrypt(encrypted_token.encode('utf-8'))
         return migrations.decode_saved_json(json_bytes, max_bytes)
     except (InvalidToken, UnicodeDecodeError, json.JSONDecodeError, OSError, EOFError, zlib.error,
-            migrations.PayloadTooLargeError, RecursionError):
-        # Bad ciphertext, non-JSON plaintext, oversized data, and too deeply
-        # nested JSON are malformed player data.
+            RecursionError):
+        # Bad ciphertext, non-JSON plaintext, and too deeply nested JSON are malformed player data.
         return None
 
 def strip_sensitive_data_for_viewer(context, viewer):
@@ -437,17 +443,26 @@ def export_tournament(context, file_path, master_key, keys_dict):
     print(f"Tournament file exported to {file_path}")
     return keys_path, all_keys_path
 
-def load_tournament(file_path, key):
+def load_tournament(file_path, key, *, allow_large=False):
     """
     Loads a tournament file, authenticates with input_key, and applies it to context.
     Returns (Success: bool, Role: str, Country_ID: int/None, ErrorMsg: str)
+
+    A file or record over its size limit raises migrations.PayloadTooLargeError unless
+    allow_large is True. The caller asks the player, then loads again with allow_large=True.
     """
     if not os.path.exists(file_path):
         return False, None, None, None, None, "File not found"
-        
+    record_limit = None if allow_large else MAX_TOURNAMENT_RECORD_BYTES
+
     try:
-        if os.path.getsize(file_path) > MAX_TOURNAMENT_FILE_BYTES:
-            return False, None, None, None, None, "The tournament file is too large"
+        size = os.path.getsize(file_path)
+    except OSError:
+        return False, None, None, None, None, "Could not read tournament file"
+    if size > MAX_TOURNAMENT_FILE_BYTES and not allow_large:
+        raise migrations.PayloadTooLargeError(
+            f"The tournament file is {format_size(size)}, more than {format_size(MAX_TOURNAMENT_FILE_BYTES)}.")
+    try:
         with open(file_path, 'r') as f:
             payload = json.load(f)
     except OSError:
@@ -484,7 +499,7 @@ def load_tournament(file_path, key):
         # it never receives the session key for the host's canonical snapshot.
         decrypted_session = {}
         session_key = None
-        game_data = decrypt_dict(payload.get("spectator_game_data"), key)
+        game_data = decrypt_dict(payload.get("spectator_game_data"), key, record_limit)
         if not isinstance(game_data, dict):
             return False, None, None, None, None, "Tournament does not include spectator data"
     else:
@@ -492,7 +507,7 @@ def load_tournament(file_path, key):
         if not isinstance(encrypted_session, str):
             return False, None, None, None, None, "Invalid key payload"
 
-        decrypted_session = decrypt_dict(encrypted_session, key)
+        decrypted_session = decrypt_dict(encrypted_session, key, record_limit)
         if not isinstance(decrypted_session, dict) or "sk" not in decrypted_session:
             return False, None, None, None, None, "Decryption failed (corrupt key payload)"
 
@@ -507,7 +522,7 @@ def load_tournament(file_path, key):
                     stored_mac.encode('utf-8'), host_mac(payload, key, session_key).encode('utf-8')):
                 return False, None, None, None, None, "The tournament file was changed after the host saved it"
 
-        game_data = decrypt_dict(payload.get("game_data"), session_key)
+        game_data = decrypt_dict(payload.get("game_data"), session_key, record_limit)
         if not isinstance(game_data, dict):
             return False, None, None, None, None, "Failed to decrypt game data"
 
@@ -535,12 +550,12 @@ def load_tournament(file_path, key):
                 if isinstance(country_data.get(country_id), dict):
                     country_data[country_id][field] = record
         elif role == "PLAYER" and (encrypted_field := f"enc_{field}") in entry:
-            record = decrypt_dict(entry[encrypted_field], key)
+            record = decrypt_dict(entry[encrypted_field], key, record_limit)
             if not isinstance(record, dict) or not isinstance(country_data.get(cid), dict):
                 return False, None, None, None, None, f"Invalid tournament {label}"
             country_data[cid][field] = record
     if role == "PLAYER" and "enc_player_supply" in entry:
-        summary = decrypt_dict(entry["enc_player_supply"], key)
+        summary = decrypt_dict(entry["enc_player_supply"], key, record_limit)
         if not isinstance(summary, dict):
             return False, None, None, None, None, "Invalid tournament supply data"
         game_data["player_supply"] = queries.normalize_supply_projection(summary)
@@ -649,13 +664,15 @@ def _move_context_error(context, player_data, country_id):
     return None
 
 
-def load_move_files(context, move_file_paths, keys_dict, *, accept_older_versions=False, loaded_countries=()):
+def load_move_files(context, move_file_paths, keys_dict, *, accept_older_versions=False, accept_large=False,
+                    loaded_countries=()):
     """
     Loads a list of .gd5move files and applies their orders to the host's map.
 
     Return counts and per-file rejection details. keys_dict maps country IDs to keys.
     accept_older_versions converts moves from older releases. They are then validated normally.
     A move whose stamp differs from the host's version, or has no stamp, needs this approval.
+    accept_large reads a move file or record over its size limit after the host or player confirms it.
     loaded_countries preserves batch duplicate checks during a host's review callbacks.
     """
     world_state = world_for(context)
@@ -669,44 +686,50 @@ def load_move_files(context, move_file_paths, keys_dict, *, accept_older_version
                                       "override": override})
 
     def _decrypt_move(file_path):
+        """Return (file_path, country_id, player_data, error, override)."""
         try:
-            if os.path.getsize(file_path) > MAX_MOVE_FILE_BYTES:
-                return file_path, None, None, f"The move file is larger than {MAX_MOVE_FILE_BYTES} bytes."
+            size = os.path.getsize(file_path)
+            if size > MAX_MOVE_FILE_BYTES and not accept_large:
+                return (file_path, None, None,
+                        f"The move file is {format_size(size)}, more than {format_size(MAX_MOVE_FILE_BYTES)}.", "size")
             with open(file_path, 'r', encoding='utf-8') as f:
                 payload = json.load(f)
         except (OSError, UnicodeError, json.JSONDecodeError, RecursionError) as error:
-            return file_path, None, None, f"Cannot read the move file: {error}"
+            return file_path, None, None, f"Cannot read the move file: {error}", None
 
         if not isinstance(payload, dict):
-            return file_path, None, None, "Invalid move file: expected a JSON object."
+            return file_path, None, None, "Invalid move file: expected a JSON object.", None
 
         cid = payload.get("country_id")
 
         if not isinstance(cid, str) or cid not in keys_dict:
-            return file_path, None, None, "The country ID has no tournament player key."
+            return file_path, None, None, "The country ID has no tournament player key.", None
 
         player_key = keys_dict[cid]
         # Only moves from older releases carry this unsalted key hash.
         if "hash" in payload and migrations.legacy_key_index(player_key) != payload["hash"]:
-            return file_path, cid, None, "The player key does not match the host's key."
+            return file_path, cid, None, "The player key does not match the host's key.", None
 
-        player_data = decrypt_dict(payload.get("data"), player_key, MAX_MOVE_RECORD_BYTES)
+        try:
+            player_data = decrypt_dict(payload.get("data"), player_key, None if accept_large else MAX_MOVE_RECORD_BYTES)
+        except migrations.PayloadTooLargeError as error:
+            return file_path, cid, None, f"The move record is too large. {error}", "size"
         error = None if isinstance(player_data, dict) else "Cannot decrypt a valid move record with this player's key."
-        return file_path, cid, player_data, error
+        return file_path, cid, player_data, error, None
         
     valid_moves = {}
 
     def _record(result):
-        file_path, cid, player_data, error = result
-        valid_moves[file_path] = (cid, player_data, error)
+        file_path, cid, player_data, error, override = result
+        valid_moves[file_path] = (cid, player_data, error, override)
 
     run_with_progress(move_file_paths, _decrypt_move,
                       "Decrypting Move Files...", _record)
                 
     for file_path in move_file_paths:
-        cid, player_data, error = valid_moves[file_path]
+        cid, player_data, error, override = valid_moves[file_path]
         if error:
-            reject(file_path, cid, error)
+            reject(file_path, cid, error, override=override)
             continue
 
         try:

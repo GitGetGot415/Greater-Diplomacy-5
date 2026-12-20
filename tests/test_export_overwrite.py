@@ -363,6 +363,13 @@ class ZipImportOverwriteTests(ImportOverwriteTestCase):
     def folder(self, path):
         return {item.name: item.read_text() for item in path.iterdir()}
 
+    def write_archive_that_fails_midway(self):
+        """map_data.json unpacks, then the next entry fails its CRC check."""
+        with zipfile.ZipFile(self.source, "w") as archive:
+            archive.writestr("Campaign/map_data.json", "new")
+            archive.writestr("Campaign/history.json.gz", "intact")
+        self.source.write_bytes(self.source.read_bytes().replace(b"intact", b"broken"))
+
     def test_new_name_imports_without_a_prompt(self):
         self.source = self.source.rename(self.source.with_name("Fresh.zip"))
         self.import_zip()
@@ -402,12 +409,43 @@ class ZipImportOverwriteTests(ImportOverwriteTestCase):
         self.success.assert_not_called()
 
     def test_bad_archive_overwrite_keeps_the_old_folder(self):
-        self.source.write_bytes(b"not a zip")
+        self.write_archive_that_fails_midway()
         self.import_zip(True)
         self.error.assert_called_once()
         self.assertEqual([item.name for item in self.saves.iterdir()], ["Campaign"])
         self.assertEqual(self.folder(self.old), {"map_data.json": "old", "history.json.gz": "old history"})
         self.reload.assert_not_called()
+
+    def test_bad_archive_with_a_new_name_leaves_no_partial_folder(self):
+        self.source = self.source.rename(self.source.with_name("Fresh.zip"))
+        self.write_archive_that_fails_midway()
+        self.import_zip()
+        self.error.assert_called_once()
+        self.assertEqual([item.name for item in self.saves.iterdir()], ["Campaign"])
+        self.reload.assert_not_called()
+
+    def test_unreadable_archive_reports_an_error_before_any_prompt(self):
+        self.source.write_bytes(b"not a zip")
+        self.import_zip()
+        self.error.assert_called_once()
+        self.ask.assert_not_called()
+
+    def test_large_archive_imports_only_after_the_player_confirms(self):
+        self.source = self.source.rename(self.source.with_name("Fresh.zip"))
+        self.patch(file_exchange, "MAX_IMPORT_ZIP_BYTES", 2)
+        for choice in (False, True):
+            with self.subTest(choice=choice):
+                self.import_zip(choice)
+                self.assertEqual(self.ask.call_args.args[0], "Large Archive")
+                self.assertIn("3 B", self.ask.call_args.args[1])
+                self.assertEqual((self.saves / "Fresh").exists(), choice)
+        self.reload.assert_called_once()
+
+    def test_large_archive_warning_comes_before_the_overwrite_prompt(self):
+        self.patch(file_exchange, "MAX_IMPORT_ZIP_BYTES", 2)
+        self.import_zip(True, True)
+        self.assertEqual([call.args[0] for call in self.ask.call_args_list], ["Large Archive", "Folder Already Exists"])
+        self.assertEqual(self.folder(self.old), {"map_data.json": "new"})
 
 
 class PortraitImportOverwriteTests(ImportOverwriteTestCase):

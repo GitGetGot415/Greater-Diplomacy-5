@@ -7,6 +7,7 @@ from contextlib import ExitStack
 from types import SimpleNamespace
 from unittest import mock
 
+from data import migrations
 from screens.game import map_launch
 from tests import app_harness
 from ui.navigation import screen_runner, modal_stack
@@ -35,6 +36,7 @@ class PrepareMapTests(unittest.TestCase):
     def test_a_failed_tournament_load_stays_on_the_screen_and_returns_to_the_hub(self):
         app_harness.boot()
         screen = SimpleNamespace(selected_tournament_path="missing", selected_tournament_key="key",
+                                 selected_tournament_allow_large=False,
                                  done=True, next_state="MAP")
         failure = (False, None, None, None, None, "File not found")
         with mock.patch("data.multiplayer.tournament.files.load_tournament", return_value=failure), \
@@ -47,7 +49,8 @@ class PrepareMapTests(unittest.TestCase):
 
     def test_a_tournament_player_receives_only_their_own_view(self):
         app_harness.boot()
-        screen = SimpleNamespace(selected_tournament_path="dir/game.gd5tour", selected_tournament_key="key")
+        screen = SimpleNamespace(selected_tournament_path="dir/game.gd5tour", selected_tournament_key="key",
+                                 selected_tournament_allow_large=False)
         versions = {"h1": {"role": "PLAYER", "country_id": "A", "enc_session": "e1"},
                     "h2": {"role": "HOST"}, "h3": {"role": "PLAYER", "country_id": "Gone", "enc_session": "e3"}}
         result = (True, "PLAYER", "A", "temp", {"A": "player-key"}, "ok", "session", versions)
@@ -102,6 +105,7 @@ class PrepareMapTests(unittest.TestCase):
         old_map = object()
         self.app.states["MAP"] = old_map
         screen = SimpleNamespace(selected_tournament_path="missing", selected_tournament_key="key",
+                                 selected_tournament_allow_large=False,
                                  done=False, next_state="MAP")
         failure = (False, None, None, None, None, "File not found")
         with mock.patch("data.multiplayer.tournament.files.load_tournament", return_value=failure), \
@@ -114,9 +118,28 @@ class PrepareMapTests(unittest.TestCase):
         self.assertIs(self.app.states["MAP"], old_map)
         self.assertEqual(screen.next_state, "MULTIPLAYER_HUB")
 
+    def test_a_large_tournament_file_returns_a_warning_to_the_picker(self):
+        app_harness.boot()
+        screen = SimpleNamespace(selected_tournament_path="big.gd5tour", selected_tournament_key="key",
+                                 selected_tournament_allow_large=False, done=False, next_state="MAP")
+        too_large = migrations.PayloadTooLargeError("The tournament file is 2.0 KB, more than 1.0 KB.")
+        with mock.patch("data.multiplayer.tournament.files.load_tournament", side_effect=too_large) as load, \
+                mock.patch("ui.dialogs.show_error") as show_error:
+            steps = map_launch.open_tournament_map_steps(self.app, screen)
+            next(steps)
+            with self.assertRaises(StopIteration) as finished:
+                next(steps)
+        self.assertFalse(finished.exception.value)
+        load.assert_called_once_with("big.gd5tour", "key", allow_large=False)
+        show_error.assert_not_called()
+        self.assertEqual(screen.large_tournament_warning, str(too_large))
+        self.assertEqual(screen.next_state, "MAP")
+        self.new_map.assert_not_called()
+
     def test_staged_tournament_filters_the_player_view_before_publishing(self):
         app_harness.boot()
-        screen = SimpleNamespace(selected_tournament_path="dir/game.gd5tour", selected_tournament_key="key")
+        screen = SimpleNamespace(selected_tournament_path="dir/game.gd5tour", selected_tournament_key="key",
+                                 selected_tournament_allow_large=False)
         game_map = mock.Mock()
         old_map = object()
         self.app.states["MAP"] = old_map
