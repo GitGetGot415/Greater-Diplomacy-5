@@ -36,6 +36,7 @@ from data.multiplayer.realtime.session import (
     encode_message,
     GameVersionError,
     MAX_JOIN_FRAME_BYTES,
+    _tls_context,
 )
 import data.constants as c
 from tests.politics_fixtures import policy_fixtures
@@ -1445,7 +1446,7 @@ class RealtimeSessionTests(unittest.TestCase):
             server = RealtimeServer(self.session, certificate, key)
             port = server.start(0)
             try:
-                context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+                context = _tls_context(ssl.PROTOCOL_TLS_CLIENT)
                 context.check_hostname, context.verify_mode = False, ssl.CERT_NONE
                 with context.wrap_socket(socket.create_connection(("127.0.0.1", port), 3)) as stream:
                     stream.sendall(struct.pack("!I", MAX_JOIN_FRAME_BYTES + 1))
