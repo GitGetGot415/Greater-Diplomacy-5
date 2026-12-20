@@ -112,7 +112,10 @@ def _import_project_modules():
 
     from data.platform import ANDROID_MIXER_BUFFER_FRAMES, IS_WEB, is_android_browser, restore_persisted_dir
 
-    # py2app / PyInstaller bundle fix: set working directory.
+    # Set the working directory to the game folder. Game files use paths
+    # relative to it (data/json/..., assets/...), so a source run started from
+    # another folder (a terminal elsewhere, VS Code with a parent workspace, a
+    # shortcut) would otherwise fail on the first relative open.
     #
     # mod_loader.BASE_DIR is already the answer -- it is the game folder for
     # every build shape, worked out once with the packaging caveats spelled out
@@ -120,8 +123,7 @@ def _import_project_modules():
     # branch with a py2app arm written a different way (dirname(__file__)),
     # which happens to land in the same place only because py2app leaves this
     # script loose in Contents/Resources rather than zipping it.
-    if getattr(sys, 'frozen', False):
-        os.chdir(mod_loader.BASE_DIR)
+    os.chdir(mod_loader.BASE_DIR)
 
     import platform
     import pygame
