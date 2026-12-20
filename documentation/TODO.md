@@ -3,7 +3,6 @@
 ## Uncategorized
 
 - check how pypeople lets you choose an llm to run and see if it might be useful `https://github.com/GitGetGot415/pypeople`
-- rework how mods work so it's less... weird `consider -> https://github.com/GitGetGot415/Greater-Diplomacy-5/issues/51`
 - make it so that in tactical mode you can get other units to make simmilar movement orders to you to coordinate attacks n such
 - you can bring allies when declaring independence
 - bring back in artillery to land battles `(using artillery shells obviously, same stuff naval ships use)`
@@ -23,6 +22,8 @@
 - make puppets less weird to work with `(essentially, try to cut down on unessecary tag creations and messages that are sent by one tag only to never have that tag send you messages ever again)`
 
 - add a space update
+
+- rework how mods work so it's less... weird `consider -> https://github.com/GitGetGot415/Greater-Diplomacy-5/issues/51`
 
 ## Curry's Suggestions
 

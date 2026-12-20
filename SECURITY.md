@@ -33,3 +33,34 @@ The Python mod sandbox is not a secure boundary for untrusted code.
 
 See [Mod Sandbox Security Model](documentation/other/SANDBOX_SECURITY.md)
 for details.
+
+### Known limits of Restricted mods
+
+A Restricted mod can still do harmful things. This is known and documented.
+Do not report these as new vulnerabilities:
+
+- A mod schedules a built-in or game function with `threading.Timer`,
+  `atexit`, a signal handler, or asyncio. That function runs without the
+  restriction.
+- A mod uses CPython internals, such as `ctypes.pythonapi` or code objects
+  that it builds, to turn off the restriction.
+- On the web build, a mod uses `platform.window` to reach the browser:
+  `fetch`, cookies, `localStorage`, and `eval`. Every mod on web is
+  Unrestricted.
+- A mod reads game data in memory, such as settings, saves, and LLM API keys.
+- A mod gets information through game functions that return it, such as
+  lists of saves.
+- A mod changes game rules, damages saves, uses all of the CPU, or stops the
+  game. A mod replaces game code, so it can do anything that code does.
+
+A real fix needs process-level or WebAssembly isolation. Issue #51 proposed
+this, and it is not planned.
+
+These reports are still relevant:
+
+- A way for a Restricted mod to reach files, processes, or the network that
+  the list above and the Mod Sandbox Security Model do not describe.
+- A way to install or turn on a mod, or to make a mod Unrestricted, without
+  the player's action. Examples are a mod that arrives in a save, a map, a
+  tournament file, or a multiplayer match.
+- A mod-loading problem that affects players who have no mods installed.
