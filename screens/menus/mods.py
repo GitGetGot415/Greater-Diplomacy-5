@@ -9,6 +9,11 @@ import data.constants as c
 from data.platform import IS_WEB
 import mod_loader
 
+SUBTEXT_COLOR = (180, 180, 180)
+# The bright shades of this screen's orange and red buttons.
+REQUEST_TEXT_COLOR = c.UI_COLORS["orange"][1]
+ERROR_TEXT_COLOR = c.UI_COLORS["red"][1]
+
 class Mods(FolderListState):
     """Import/list/toggle/delete screen for .py source-patch mods.
 
@@ -38,6 +43,11 @@ class Mods(FolderListState):
     def __init__(self):
         super().__init__()
         self.bg_color = (30, 40, 30)
+        self.refresh_ui()
+
+    def on_enter(self, app, previous):
+        # Other screens can change enabled_mods.json: the game turns off a
+        # Restricted mod wherever it tries a blocked operation.
         self.refresh_ui()
 
     @property
@@ -118,7 +128,8 @@ class Mods(FolderListState):
             name_color, state_label = "yellow",   "[FALSE ON RESTART]   "
 
         # Same four-color scheme as the enabled/disabled state above, applied
-        # to Restricted/Unrestricted: green/red when the declared setting
+        # to Restricted/Unrestricted: green/red when the setting the next
+        # launch uses (the user's toggle, or Restricted for a sandbox=on mod)
         # already matches what's actually running, orange/yellow -- with the
         # label itself switched to the "-ing..." form -- when it's queued but
         # won't take effect until a restart.
@@ -145,7 +156,8 @@ class Mods(FolderListState):
         sandbox_btn = Button(845, btn_y, "tiny_square", sandbox_color, sandbox_label,
                              lambda f=filename: self.toggle_sandbox(f), font_preset="tiny")
         sandbox_btn.rect.width = 150
-        sandbox_btn.disabled = not info["valid"] or IS_WEB
+        # A sandbox=on mod is always Restricted, so its toggle could change nothing.
+        sandbox_btn.disabled = not info["valid"] or IS_WEB or info["sandbox_request"] == "on"
         self.add_list_row(sandbox_btn)
 
         del_btn = Button(1005, btn_y, "tiny_square", "red", "X",
@@ -153,10 +165,17 @@ class Mods(FolderListState):
         del_btn.text_align = "left"
         self.add_list_row(del_btn)
 
-        subtext = f"-> {info['target']}" if info["target"] else ""
+        # (text, color) parts drawn one after another: errors in red, a request to be Unrestricted in orange.
+        parts = [(f"-> {info['target']}  ", SUBTEXT_COLOR)] if info["target"] else []
         if info["error"]:
-            subtext = f"{subtext}  ({info['error']})" if subtext else info["error"]
-        self._row_subtext.append((subtext, 25, btn_y + 32))
+            parts.append((f"({info['error']})" if parts else info["error"], ERROR_TEXT_COLOR))
+        elif not IS_WEB:
+            # The mod's own request, which the sandbox button alone does not show. Web has no sandbox.
+            if info["requests_unrestricted"]:
+                parts.append(("(this mod asks to be Unrestricted)", REQUEST_TEXT_COLOR))
+            elif info["sandbox_request"] == "on":
+                parts.append(("(this mod is always Restricted)", SUBTEXT_COLOR))
+        self._row_subtext.append((parts, 25, btn_y + 32))
 
     def additional_events(self, event):
         self.handle_list_scroll(event, content=True)
@@ -164,16 +183,16 @@ class Mods(FolderListState):
     def additional_draw(self, surface):
         clip = surface.get_clip()
         surface.set_clip(self.scroll.content_rect)
-        for text, x, y in self._row_subtext:
-            if text:
-                fonts.draw_text_with_shadow(surface, text, x, y, "small", (180, 180, 180))
+        for parts, x, y in self._row_subtext:
+            for text, color in parts:
+                x += fonts.draw_text_with_shadow(surface, text, x, y, "small", color)[0]
         surface.set_clip(clip)
 
         if not self.list_folders():
             fonts.draw_text_with_shadow(surface, "No mods installed yet.", 25, self.ROW_TOP,
-                                        "normal", (180, 180, 180))
+                                        "normal", SUBTEXT_COLOR)
 
         fonts.draw_text_with_shadow(surface, "Restart the game for changes to take effect.",
-                                    20, c.SCREEN_HEIGHT - 35, "small", (180, 180, 180))
+                                    20, c.SCREEN_HEIGHT - 35, "small", SUBTEXT_COLOR)
 
         self.draw_list_scrollbar(surface, c.SCREEN_WIDTH - 40, self.ROW_TOP, c.SCREEN_HEIGHT - 200)

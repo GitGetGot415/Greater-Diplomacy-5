@@ -316,7 +316,9 @@ def _read_mod_full(filename):
 
 def describe_mod(filename):
     """Read-only summary for the Mods screen: target, module, validity, and
-    current enabled/sandboxed state. Never raises -- a bad mod (including one
+    current enabled/sandboxed state. "sandbox_request" is the manifest's
+    sandbox value, and "requests_unrestricted" is True when a sandbox=off mod
+    still runs Restricted by the user's setting. Never raises -- a bad mod (including one
     with a syntax error, which would otherwise only surface as a crash the
     moment something imports its target module) just comes back invalid with
     an explanation in "error"."""
@@ -325,12 +327,19 @@ def describe_mod(filename):
         "enabled": is_mod_enabled(filename), "active": is_mod_active(filename),
         "sandboxed": is_mod_sandboxed(filename),
         "sandbox_active": is_mod_sandbox_active(filename),
+        "sandbox_request": "auto", "requests_unrestricted": False,
         "legacy_format": False,
     }
     try:
         target, source, declared_sandbox, legacy = _read_mod_full(filename)
         info["target"] = target
         info["legacy_format"] = legacy
+        # "sandboxed" is the setting the next launch uses, the same result as install().
+        # A sandbox=on mod is Restricted whatever the user's toggle says.
+        info["sandbox_request"] = declared_sandbox
+        info["sandboxed"] = _effective_sandbox_setting(filename, declared_sandbox)
+        info["sandbox_active"] = _active_sandbox.get(filename, info["sandboxed"])
+        info["requests_unrestricted"] = _requests_unrestricted(declared_sandbox, info["sandboxed"])
         module_name, abs_target = _resolve_target(target)
         if module_name is None:
             if _is_reserved_target(target):
@@ -754,19 +763,18 @@ def _effective_sandbox_setting(filename, declared_sandbox):
     """Combine the manifest preference with the user's per-mod toggle.
 
     auto follows the user's toggle. on always enables the sandbox.
-    off permits unsandboxed execution only when the user also selects it.
-    A conflicting off preference logs a warning and keeps the sandbox enabled.
+    off permits unsandboxed execution only when the user also selects it,
+    so a conflicting off preference keeps the sandbox enabled.
+    install() and the Mods screen (through describe_mod) both use this result.
     """
     if declared_sandbox == "on":
         return True
-    if declared_sandbox == "off":
-        if is_mod_sandboxed(filename):
-            print(f"Mod '{filename}' declares sandbox=off but the user has it Restricted; "
-                  "honoring the user's setting. Switch it to Unrestricted on "
-                  "the Mods screen if the mod genuinely needs file access.")
-            return True
-        return False
     return is_mod_sandboxed(filename)
+
+
+def _requests_unrestricted(declared_sandbox, sandboxed):
+    """Whether a mod asks to be Unrestricted but runs Restricted by the user's setting."""
+    return declared_sandbox == "off" and sandboxed
 
 
 def install():
@@ -818,6 +826,9 @@ def install():
                 continue
 
             sandboxed = _effective_sandbox_setting(filename, declared_sandbox)
+            if _requests_unrestricted(declared_sandbox, sandboxed):
+                print(f"Mod '{filename}' asks to be Unrestricted, but it is set to Restricted, "
+                      "so it runs Restricted. If you trust it, set it to Unrestricted on the Mods screen.")
 
             # On web, 'sandboxed' is advisory only. platform.window is
             # reachable from any Python code via `import platform` (stdlib,
