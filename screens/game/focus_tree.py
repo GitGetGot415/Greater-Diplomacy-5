@@ -1,5 +1,7 @@
 """The national focus board for players and spectators."""
 
+from dataclasses import dataclass, field
+
 import pygame
 
 import data.constants as c
@@ -33,6 +35,14 @@ DETAIL_COLOR = (40, 47, 64)
 LINK_COLOR = (127, 145, 161)
 LINK_ARROW_LENGTH = 10
 LINK_ARROW_HALF_WIDTH = 5
+LINK_DASH = (4, 4)  # Dash and gap of a "Require Any" prerequisite's dotted line.
+LINK_TRACK_STEP = 8
+LINK_VERTICAL_TRACK_LIFT = 10
+LINK_CROSSING_GAP = 4  # Half the gap in the interrupted line.
+EXCLUSIVE_ARROW_COLOR = c.COLOR_SUCCESS_GREEN
+EXCLUSIVE_MARK_COLOR = c.UI_COLORS["red"][1]
+EXCLUSIVE_MARK_RADIUS = 8  # The "!" sits on a disc of the board's color that cuts the link.
+EXCLUSIVE_MARK_GAP = 10  # From the middle of the link to the base of each middle arrow.
 STATUS = {
     "available": ("Available", "blue"),
     "queued": ("Selected", "orange"),
@@ -49,33 +59,226 @@ STATUS_TEXT_COLORS = {
 }
 
 
-def _draw_prerequisite(surface, prerequisite, focus):
-    """Connect the facing edges, with an arrow pointing into the unlocked focus."""
-    if prerequisite.bottom < focus.top or focus.bottom < prerequisite.top:
-        if prerequisite.centery < focus.centery:
-            start, end = prerequisite.midbottom, focus.midtop
-        else:
-            start, end = prerequisite.midtop, focus.midbottom
-        middle = (start[1] + end[1]) // 2
-        bends = ((start[0], middle), (end[0], middle))
-    elif prerequisite.right < focus.left or focus.right < prerequisite.left:
-        if prerequisite.centerx < focus.centerx:
-            start, end = prerequisite.midright, focus.midleft
-        else:
-            start, end = prerequisite.midleft, focus.midright
-        middle = (start[0] + end[0]) // 2
-        bends = ((middle, start[1]), (middle, end[1]))
-    else:
-        return  # Nodes can overlap while the editor moves them.
+def _draw_arrow(surface, color, tip, direction):
+    """An arrowhead with its tip at `tip`, pointing along the unit vector `direction`."""
+    tip = pygame.Vector2(tip)
+    base = tip - direction * LINK_ARROW_LENGTH
+    wing = pygame.Vector2(-direction.y, direction.x) * LINK_ARROW_HALF_WIDTH
+    pygame.draw.polygon(surface, color, (tip, base + wing, base - wing))
 
-    pygame.draw.lines(surface, LINK_COLOR, False, (start, *bends, end), 2)
-    direction = pygame.Vector2(end) - bends[-1]
+
+def _facing_edges(first, second):
+    """The middles of two nodes' facing edges, or None while they overlap."""
+    if first.right < second.left:
+        return first.midright, second.midleft
+    if second.right < first.left:
+        return first.midleft, second.midright
+    if first.bottom < second.top:
+        return first.midbottom, second.midtop
+    if second.bottom < first.top:
+        return first.midtop, second.midbottom
+    return None
+
+
+def _draw_exclusive(surface, first, second, first_chosen, second_chosen):
+    """Link two mutually exclusive focuses with arrows into both and a "!" between, as HoI4
+    does. Once one is chosen only the arrow into it is left."""
+    edges = _facing_edges(first, second)
+    if edges is None:
+        return
+    start, end = (pygame.Vector2(point) for point in edges)
+    length = start.distance_to(end)
+    if length <= 2 * LINK_ARROW_LENGTH:
+        return
+    direction = (end - start).normalize()
+    pygame.draw.line(surface, LINK_COLOR, start, end, 2)
+    undecided = not first_chosen and not second_chosen
+    if first_chosen or undecided:
+        _draw_arrow(surface, EXCLUSIVE_ARROW_COLOR, start + direction, -direction)
+    if second_chosen or undecided:
+        _draw_arrow(surface, EXCLUSIVE_ARROW_COLOR, end - direction, direction)
+    # Between the end arrows, as room allows: the "!", then an arrow out to each side of it.
+    reach = EXCLUSIVE_MARK_GAP + LINK_ARROW_LENGTH
+    middle = (start + end) / 2
+    if undecided and length >= 2 * (LINK_ARROW_LENGTH + reach):
+        _draw_arrow(surface, EXCLUSIVE_ARROW_COLOR, middle - direction * reach, -direction)
+        _draw_arrow(surface, EXCLUSIVE_ARROW_COLOR, middle + direction * reach, direction)
+    if undecided and length >= 2 * (LINK_ARROW_LENGTH + EXCLUSIVE_MARK_RADIUS):
+        pygame.draw.circle(surface, BOARD_COLOR, middle, EXCLUSIVE_MARK_RADIUS)
+        mark = fonts.get_size(18, bold=True).render("!", True, EXCLUSIVE_MARK_COLOR)
+        surface.blit(mark, mark.get_rect(center=middle))
+
+
+@dataclass(frozen=True)
+class _LinkSegment:
+    axis: int
+    track: int
+    low: int
+    high: int
+
+    def point(self, position):
+        return (self.track, position) if self.axis else (position, self.track)
+
+    def contains(self, point):
+        return point[1 - self.axis] == self.track and self.low <= point[self.axis] <= self.high
+
+
+@dataclass
+class _PrerequisiteLink:
+    parent_id: str
+    focus_id: str
+    any_of: bool
+    path: tuple
+    segments: tuple
+    gaps: dict = field(default_factory=dict)
+
+
+def _prerequisite_paths(parent, focus):
+    """Try the preferred track first, then nearby tracks and other ports."""
+    edges = ((parent.midbottom, focus.midtop) if parent.centery < focus.centery else (parent.midtop, focus.midbottom),
+             (parent.midright, focus.midleft) if parent.centerx < focus.centerx else (parent.midleft, focus.midright))
+    for port_offset in (0, -2 * LINK_TRACK_STEP, 2 * LINK_TRACK_STEP):
+        for axis, (start, end) in zip((1, 0), edges):
+            if abs(parent.center[axis] - focus.center[axis]) <= parent.size[axis]:
+                continue
+            cross_axis = 1 - axis
+            start_across, end_across = start[cross_axis] + port_offset, end[cross_axis] + port_offset
+            start_along, end_along = start[axis], end[axis]
+            direction = 1 if start_along < end_along else -1
+            first_track = start_along + direction * LINK_TRACK_STEP
+            last_track = end_along - direction * (LINK_ARROW_LENGTH + 2)
+            preferred = (start_along + end_along) // 2
+            if axis == 1:
+                preferred -= LINK_VERTICAL_TRACK_LIFT
+            tracks = (preferred, preferred - LINK_TRACK_STEP, preferred + LINK_TRACK_STEP, first_track, last_track)
+            low, high = sorted((first_track, last_track))
+
+            def point(along, across):
+                return (across, along) if axis else (along, across)
+
+            if start_across == end_across:
+                yield (point(start_along, start_across), point(end_along, end_across))
+                # A long straight link can use the open space between columns or rows.
+                if abs(parent.center[axis] - focus.center[axis]) > NODE_STEP[axis]:
+                    clearance = min(NODE_STEP[cross_axis] // 2, parent.size[cross_axis] // 2 + GAP - 2)
+                    for side in (-1, 1):
+                        detour = start[cross_axis] + side * clearance
+                        yield (point(start_along, start_across), point(first_track, start_across),
+                               point(first_track, detour), point(last_track, detour),
+                               point(last_track, end_across), point(end_along, end_across))
+            else:
+                for track in dict.fromkeys(tracks):
+                    if low <= track <= high:
+                        yield (point(start_along, start_across), point(track, start_across),
+                               point(track, end_across), point(end_along, end_across))
+
+
+def _link_segments(path):
+    segments = []
+    for start, end in zip(path, path[1:]):
+        if start != end:
+            axis = int(start[0] == end[0])
+            low, high = sorted((start[axis], end[axis]))
+            segments.append(_LinkSegment(axis, start[1 - axis], low, high))
+    return tuple(segments)
+
+
+def _link_crossing(first, second):
+    if first.axis == second.axis:
+        return None
+    point = first.point(second.track)
+    return point if first.contains(point) and second.contains(point) else None
+
+
+def _link_cost(segments, other_segments, obstacles):
+    blocked = sum(bool(rect.clipline(segment.point(segment.low), segment.point(segment.high)))
+                  for segment in segments for rect in obstacles)
+    overlaps = crossings = 0
+    for segment in segments:
+        for other in other_segments:
+            if segment.axis == other.axis:
+                if (abs(segment.track - other.track) < LINK_CROSSING_GAP
+                        and max(segment.low, other.low) <= min(segment.high, other.high)):
+                    overlaps += 1
+            elif _link_crossing(segment, other) is not None:
+                crossings += 1
+    return blocked, overlaps, crossings
+
+
+def _mark_link_crossings(link, other):
+    def gap_preference(segment, point):
+        position = point[segment.axis]
+        room = min(position - segment.low, segment.high - position)
+        # Prefer a break on a straight segment. If both are straight, break the horizontal one.
+        return (room < LINK_CROSSING_GAP, segment.axis)
+
+    for segment in link.segments:
+        for previous in other.segments:
+            point = _link_crossing(segment, previous)
+            if point is None:
+                continue
+            cut = min(((link, segment), (other, previous)), key=lambda pair: gap_preference(pair[1], point))[0]
+            for piece in cut.segments:
+                if piece.contains(point):
+                    cut.gaps.setdefault(piece, set()).add(point[piece.axis])
+
+
+def _route_prerequisites(tree, rects):
+    """Route every prerequisite link around other focuses, given each focus's board rect."""
+    links = []
+    for focus_id, node in tree.items():
+        prerequisites = node.get("prerequisites", [])
+        any_of = focus_trees.prerequisite_mode(node) == "any" and len(prerequisites) > 1
+        for parent_id in prerequisites:
+            # Paths may merge into the same focus or share an outgoing line of the same style.
+            unrelated = [link for link in links if link.focus_id != focus_id
+                         and (link.parent_id != parent_id or link.any_of != any_of)]
+            other_segments = [segment for link in unrelated for segment in link.segments]
+            obstacles = [rect for key, rect in rects.items() if key not in (parent_id, focus_id)]
+            best_path = None
+            # Nodes can overlap while the editor moves them; such a pair has no path.
+            for path in _prerequisite_paths(rects[parent_id], rects[focus_id]):
+                segments = _link_segments(path)
+                cost = _link_cost(segments, other_segments, obstacles)
+                if best_path is None or cost < best_cost:
+                    best_path, best_segments, best_cost = path, segments, cost
+                if cost == (0, 0, 0):
+                    break
+            if best_path is not None:
+                link = _PrerequisiteLink(parent_id, focus_id, any_of, best_path, best_segments)
+                for other in unrelated:
+                    _mark_link_crossings(link, other)
+                links.append(link)
+    return links
+
+
+def _draw_prerequisite(surface, link, offset):
+    """Draw a routed link with an arrow pointing into the unlocked focus."""
+    dash, gap = LINK_DASH
+    period = dash + gap
+    for segment in link.segments:
+        start = segment.low
+        gaps = sorted(link.gaps.get(segment, ()))
+        for crossing in (*gaps, segment.high + LINK_CROSSING_GAP):
+            end = crossing - LINK_CROSSING_GAP
+            if end > start:
+                if link.any_of:
+                    # Keep dashes aligned on a shared track, including on either side of a gap.
+                    for position in range(start - start % period, end, period):
+                        dash_start, dash_end = max(start, position), min(position + dash, end)
+                        if dash_end > dash_start:
+                            pygame.draw.line(surface, LINK_COLOR, offset + segment.point(dash_start),
+                                             offset + segment.point(dash_end), 2)
+                else:
+                    pygame.draw.line(surface, LINK_COLOR, offset + segment.point(start),
+                                     offset + segment.point(end), 2)
+            start = max(start, crossing + LINK_CROSSING_GAP)
+
+    end = pygame.Vector2(link.path[-1])
+    direction = end - link.path[-2]
     if direction.length_squared() > LINK_ARROW_LENGTH ** 2:
         direction.normalize_ip()
-        tip = pygame.Vector2(end) - direction
-        base = tip - direction * LINK_ARROW_LENGTH
-        wing = pygame.Vector2(-direction.y, direction.x) * LINK_ARROW_HALF_WIDTH
-        pygame.draw.polygon(surface, LINK_COLOR, (tip, base + wing, base - wing))
+        _draw_arrow(surface, LINK_COLOR, offset + end - direction, direction)
 
 
 def open_focus_tree(map_screen):
@@ -173,6 +376,7 @@ class FocusTreeScreen(Screen):
         if self.selected not in self.tree:
             self.selected = next(iter(self.tree), None)
         self._node_buttons()
+        self._route_links()
         self._detail_panel()
 
     def _set_board_bounds(self):
@@ -198,13 +402,22 @@ class FocusTreeScreen(Screen):
             self.elements.append(button)
         self._position_nodes()
 
+    def _board_offset(self):
+        column, row = self.board_origin
+        return (self.board.x + GAP - column * NODE_STEP[0] + self.pan_x.value,
+                self.board.y + GAP - row * NODE_STEP[1] + self.pan_y.value)
+
     def _position_nodes(self):
+        offset_x, offset_y = self._board_offset()
         for node_id, button in self.nodes.items():
             x, y = self.positions[node_id]
-            button.rect.topleft = (
-                self.board.x + GAP + (x - self.board_origin[0]) * NODE_STEP[0] + self.pan_x.value,
-                self.board.y + GAP + (y - self.board_origin[1]) * NODE_STEP[1] + self.pan_y.value,
-            )
+            button.rect.topleft = (offset_x + x * NODE_STEP[0], offset_y + y * NODE_STEP[1])
+
+    def _route_links(self):
+        """Route the prerequisite links in board space, so panning only moves them."""
+        offset_x, offset_y = self._board_offset()
+        rects = {key: button.rect.move(-offset_x, -offset_y) for key, button in self.nodes.items()}
+        self.prerequisite_links = _route_prerequisites(self.tree, rects)
 
     def select(self, node_id):
         self.selected = node_id
@@ -403,10 +616,19 @@ class FocusTreeScreen(Screen):
             surface.blit(label, (self.board.x, self.board.y - 30))
         old_clip = surface.get_clip()
         surface.set_clip(old_clip.clip(self.board))
-        for node_id, node in self.tree.items():
-            focus = self.nodes[node_id].rect
-            for parent_id in node.get("prerequisites", []):
-                _draw_prerequisite(surface, self.nodes[parent_id].rect, focus)
+        offset = pygame.Vector2(self._board_offset())
+        for link in self.prerequisite_links:
+            _draw_prerequisite(surface, link, offset)
+        # Each mutually exclusive pair once; a focus counts as chosen from its selection on.
+        chosen = {key for key, (state, _reason) in self.states.items() if state in ("queued", "active", "completed")}
+        drawn = set()
+        for node_id in self.tree:
+            for other_id in focus_trees.exclusive_nodes(self.tree, node_id):
+                pair = frozenset((node_id, other_id))
+                if len(pair) == 2 and pair not in drawn:
+                    drawn.add(pair)
+                    _draw_exclusive(surface, self.nodes[node_id].rect, self.nodes[other_id].rect,
+                                    node_id in chosen, other_id in chosen)
         for button in self.nodes.values():
             button.draw(surface)
         surface.set_clip(old_clip.clip(self.details_scroll.content_rect))

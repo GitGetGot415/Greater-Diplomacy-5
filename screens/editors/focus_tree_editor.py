@@ -367,6 +367,7 @@ class FocusTreeEditorScreen(FocusTreeScreen):
         if self.drag:
             self.drag = None
             self._position_nodes()
+            self._route_links()
         super().cancel_pointer_input()
 
     def _handle_node_drag(self, event):
@@ -383,6 +384,7 @@ class FocusTreeEditorScreen(FocusTreeScreen):
         if event.type == pygame.MOUSEMOTION:
             self.nodes[node_id].rect.topleft = (start[0] + event.pos[0] - origin[0],
                                                  start[1] + event.pos[1] - origin[1])
+            self._route_links()
         elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
             self.drag = None
             delta = (event.pos[0] - origin[0], event.pos[1] - origin[1])
@@ -394,4 +396,5 @@ class FocusTreeEditorScreen(FocusTreeScreen):
                 if position != self.positions[node_id] and position not in self.positions.values():
                     self._update_field(node_id, "position", position)
             self._position_nodes()
+            self._route_links()
         return True
