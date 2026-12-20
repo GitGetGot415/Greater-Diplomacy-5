@@ -49,7 +49,7 @@ Callers import names from the package: `from data import migrations`.
 | `units.py` | Older unit names, categories, and metadata. |
 | `settings.py` | Older settings names and mouse-button controls. |
 | `repairs.py` | Load repairs for buildings, production orders, and faction rosters. |
-| `tournament.py` | Older tournament projections and encrypted-file payloads. |
+| `tournament.py` | Older tournament projections and encrypted-file payloads, the decoded-size limit, and the SHA-256 key index of older files. |
 
 Other modules own related data:
 
@@ -485,6 +485,31 @@ The current exporter writes `player_intents`, a list of choices such as unit ord
 The host rejects snapshot-format moves without `player_intents`, including files from v46 and earlier.
 Players with a snapshot-format move must export again with the current game.
 
+### Tournament File Authentication
+
+Every player receives the tournament file, so the file must not show the keys.
+The current exporter writes these fields:
+
+| Field | Contents |
+| --- | --- |
+| `key_salt` | A public salt for the tournament. It comes from the session key, so it stays the same for all exports. |
+| `verification_table` | The entries for the host, the spectator, and each player. Each index is a salted PBKDF2 value of the key. |
+| `host_mac` | An HMAC over all other fields. Its key comes from the master key. Only the host can check it. |
+
+Files from older releases have no `key_salt` and no `host_mac`.
+For these files, `load_tournament` finds the entry with the older SHA-256 index from `migrations.legacy_key_index` and does not check a MAC.
+The loader does not return the SHA-256 indexes for the export cache, so the next export indexes every key again.
+A host must regenerate the shorter player keys of an older tournament. Use the key regeneration feature for this.
+
+A current file with a missing or incorrect `host_mac` does not open for the host.
+Players and spectators open the file without this check.
+
+A current move file has no key hash. Its encrypted record holds `country_id`.
+A move from an older release has a SHA-256 `hash`. The host compares it with the country's key before decryption.
+
+Tournament files, move files, and decrypted records have size limits. The limits are in `data/multiplayer/tournament/files.py`.
+`decode_saved_json` refuses decompressed data that exceeds the limit of the caller.
+
 ### How the Host Loads a Move
 
 After authentication, `load_move_files` in `data/multiplayer/tournament/files.py` processes each move in this order.
@@ -492,7 +517,8 @@ After authentication, `load_move_files` in `data/multiplayer/tournament/files.py
 1. Reads the stamp with `move_version` and rejects newer versions and snapshot-format moves.
 2. Requires host approval for a different or missing stamp.
 3. Runs `upgrade_move` on all intent moves, including moves with the host's stamp.
-4. Checks the session, turn, and duplicate submissions. Older intent moves may omit session or turn fields.
+4. Checks the country, session, turn, and duplicate submissions. The encrypted `country_id` must agree with the file header.
+   Older intent moves may omit the country, session, or turn fields.
 5. Rejects faction-record replacement and verifies any compatibility projections with `tournament_player_intents`.
 6. Validates the complete draft with the shared `PlayerActions` service and applies the choices only if validation succeeds.
 
@@ -603,6 +629,7 @@ Keep existing rules. Remove a rule only when the user asks to drop support for t
 - Write test fixtures as Python modules, not JSON files.
   `.gitignore` ignores `*.json` outside a few folders, so a JSON fixture in `tests/` is not committed.
 - `tests/test_tournament_moves.py` tests move conversion and host review.
+- `tests/test_tournament_archive.py` tests tournament file authentication and older tournament files.
 - `tests/test_historical_infantry.py` tests the equipment tracks.
 - Tests that replace `CURRENT_VERSION` replace it in `data.migrations.versions`.
 - `scripts/maps/upgrade_shipped_maps.py` writes the built-in maps in the current format.

@@ -55,6 +55,7 @@
 - find specific examples of bad or predictable AI decisions `(losing as poland, but despite it all managing to get a favorable peace deal with germany because they're also fighting the allies)`
 - measure which parts of the game are slow before looking into C++ or vectorization
 - check whether saving during tournament move entry is allowed
+- after all tournaments use the new keys, remove support for older tournament files and moves `(the SHA-256 key index from migrations.legacy_key_index, tournament files without key_salt or host_mac, and moves with a hash field or no encrypted country_id)`. Until then, a player can use an older-format file to forge game data for the host
 - check whether low-health units should deal less damage `(lane targeting already spreads damage across the front rank, and the AI already rotates badly damaged units out)`
 - check whether overkill can kill a unit before the rest of the damage is applied
 - check the maximum country-data length `(search for max_length)`

@@ -1118,9 +1118,15 @@ class LibraryAndTournamentTests(unittest.TestCase):
         saved = {"country": {"custom_field": 7}}
         payload = json.dumps(saved).encode("utf-8")
         for encoded in (payload, gzip.compress(payload)):
-            self.assertEqual(migrations.decode_saved_json(encoded), saved)
+            self.assertEqual(migrations.decode_saved_json(encoded, len(payload)), saved)
         with self.assertRaises(json.JSONDecodeError):
-            migrations.decode_saved_json(b"invalid json")
+            migrations.decode_saved_json(b"invalid json", 1024)
+        # The limit applies to the decompressed size, so a small compressed record cannot expand without limit.
+        for encoded in (payload, gzip.compress(payload), gzip.compress(b" " * 4096)):
+            with self.assertRaises(migrations.PayloadTooLargeError):
+                migrations.decode_saved_json(encoded, len(payload) - 1)
+        with self.assertRaises(EOFError):
+            migrations.decode_saved_json(gzip.compress(payload)[:-12], 1024)
 
     def test_cold_imports_work_from_each_entry_point(self):
         for first in ("data.migrations", "data.constants", "data.io.settings_schema",

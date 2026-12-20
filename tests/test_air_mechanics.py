@@ -2726,7 +2726,8 @@ class AirAppSmokeTests(unittest.TestCase):
                 tournament_files.export_tournament(game, archive, "host-key", {"A": "a-key", "B": "b-key"})
                 with open(archive) as handle:
                     payload = json.load(handle)
-                entry = payload["verification_table"][tournament_files.hash_key("a-key")]
+                entry = payload["verification_table"][
+                    tournament_files.key_index("a-key", tournament_files.read_key_salt(payload))]
                 context = tournament_files.decrypt_dict(entry["enc_session"], "a-key")["sk"]
                 self.assertEqual(context, game.session.multiplayer_session_key)
                 self.assertIsInstance(tournament_files.decrypt_dict(payload["game_data"], context), dict)

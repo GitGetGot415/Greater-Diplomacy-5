@@ -14,7 +14,7 @@ from unittest import mock
 import pygame
 from cryptography.fernet import Fernet
 
-from data import constants as c, queries
+from data import constants as c, migrations, queries
 from data.multiplayer.tournament import files as io
 from data.map import history_io
 from tests.test_tournament_moves import Host, nation
@@ -73,6 +73,14 @@ class TournamentArchiveTests(unittest.TestCase):
         io.export_tournament(self.host, str(path), "host-key", self.keys if keys is None else keys)
         return path, json.loads(path.read_text())
 
+    def entry(self, payload, key):
+        return payload["verification_table"][io.key_index(key, io.read_key_salt(payload))]
+
+    def reseal(self, path, payload):
+        """Write a payload the host changed on purpose, with a new host MAC."""
+        payload[io.HOST_MAC_FIELD] = io.host_mac(payload, "host-key", self.host.session.multiplayer_session_key)
+        path.write_text(json.dumps(payload))
+
     def load_snapshot(self, path, key):
         loaded = io.load_tournament(str(path), key)
         self.assertTrue(loaded[0], loaded[-1])
@@ -89,7 +97,7 @@ class TournamentArchiveTests(unittest.TestCase):
         original_raw = copy.deepcopy(self.host.world.raw_json_data)
         path, payload = self.export()
         self.assertEqual(set(payload), {
-            "verification_table", "game_data", "spectator_game_data", "history"})
+            io.KEY_SALT_FIELD, "verification_table", "game_data", "spectator_game_data", "history", io.HOST_MAC_FIELD})
         canonical = io.decrypt_dict(payload["game_data"], self.host.session.multiplayer_session_key)
         _, restored = self.load_snapshot(path, "host-key")
         self.assertEqual(restored, canonical)
@@ -102,7 +110,7 @@ class TournamentArchiveTests(unittest.TestCase):
                 self.assertEqual(loaded[1:3], ("PLAYER", cid))
                 self.assertEqual(loaded[6], self.host.session.multiplayer_session_key)
                 self.assertEqual(loaded[4], {})
-                session = io.decrypt_dict(payload["verification_table"][io.hash_key(key)]["enc_session"], key)
+                session = io.decrypt_dict(self.entry(payload, key)["enc_session"], key)
                 self.assertEqual(session, {"sk": self.host.session.multiplayer_session_key})
         self.assertEqual(self.host.world.raw_json_data, original_raw)
         self.assertFalse(io.load_tournament(str(path), "invalid-key")[0])
@@ -149,7 +157,7 @@ class TournamentArchiveTests(unittest.TestCase):
             supply = queries.SupplySnapshot(self.host)
             expected = {record["unit_id"]: supply.fractions(record) for record in (unit, deployed)}
             path, payload = self.export()
-        entry = payload["verification_table"][io.hash_key(self.keys[owner])]
+        entry = self.entry(payload, self.keys[owner])
         self.assertEqual(queries.normalize_supply_projection(io.decrypt_dict(entry["enc_player_supply"], self.keys[owner])), expected)
         self.assertIsNone(io.decrypt_dict(entry["enc_player_supply"], self.keys[other]))
         _, restored = self.load_snapshot(path, self.keys[owner])
@@ -193,24 +201,79 @@ class TournamentArchiveTests(unittest.TestCase):
         expected = queries.map_data_with_saved_provinces(self.host.world.raw_json_data, snapshot["provinces"])
         self.assertEqual(queries.map_data_with_saved_provinces(
             snapshot["_raw_map_data"], snapshot["provinces"]), expected)
-        self.load_snapshot(path, "host-key")
+        loaded, _ = self.load_snapshot(path, "host-key")
         for name in ("terrain.png", "id_map.png"):
-            self.assertEqual((self.root / "temp_load" / name).read_bytes()[:8], b'\x89PNG\r\n\x1a\n')
+            self.assertEqual((Path(loaded[3]) / name).read_bytes()[:8], b'\x89PNG\r\n\x1a\n')
 
     @fast_tournament_crypto()
-    def test_load_ignores_legacy_history_and_removes_stale_history_and_overlays(self):
+    def test_load_ignores_legacy_history_and_uses_a_new_folder_for_each_load(self):
         path, payload = self.export()
         payload["history"] = io.encrypt_dict(self.host.world.history, self.host.session.multiplayer_session_key)
-        path.write_text(json.dumps(payload))
-        directory = self.root / "temp_load"
-        directory.mkdir(exist_ok=True)
+        self.reseal(path, payload)
+        # A folder from an earlier load, as older releases left it.
+        stale = self.root / "temp_load"
+        stale.mkdir()
+        for name in (history_io.GZ_NAME, history_io.PLAIN_NAME, "political.png", "cores.png"):
+            (stale / name).write_bytes(b"stale data")
+        directories = set()
         for key in ("host-key", next(iter(self.keys.values())), c.TOURNAMENT_SPECTATOR_KEY):
-            for name in (history_io.GZ_NAME, history_io.PLAIN_NAME, "political.png", "cores.png"):
-                (directory / name).write_bytes(b"stale data")
-            self.load_snapshot(path, key)
+            loaded, _ = self.load_snapshot(path, key)
+            directory = Path(loaded[3])
+            self.assertEqual(directory.parent, self.root)
+            self.assertNotIn(directory, directories | {stale})
+            directories.add(directory)
             self.assertEqual(history_io.read(directory), {})
             for name in (history_io.GZ_NAME, history_io.PLAIN_NAME, "political.png", "cores.png"):
                 self.assertFalse((directory / name).exists())
+
+    @fast_tournament_crypto()
+    def test_archive_has_no_fast_key_hashes_and_older_archives_still_load(self):
+        path, payload = self.export()
+        keys = ["host-key", c.TOURNAMENT_SPECTATOR_KEY, *self.keys.values()]
+        for key in keys:
+            self.assertNotIn(migrations.legacy_key_index(key), payload["verification_table"])
+        # An archive from an older release has SHA-256 indexes, no key salt, and no host MAC.
+        legacy = {name: value for name, value in payload.items() if name not in (io.KEY_SALT_FIELD, io.HOST_MAC_FIELD)}
+        legacy["verification_table"] = {migrations.legacy_key_index(key): self.entry(payload, key) for key in keys}
+        path.write_text(json.dumps(legacy))
+        for key in keys:
+            with self.subTest(key=key):
+                loaded, _ = self.load_snapshot(path, key)
+                # Its SHA-256 indexes are not cached, so the next export indexes every key again.
+                self.assertEqual(loaded[7], {})
+
+    @fast_tournament_crypto()
+    def test_host_rejects_an_archive_changed_after_export(self):
+        _, older = self.export("older.gd5tour")
+        path, current = self.export()
+        first_country = next(iter(self.keys))
+        changes = {
+            "older game data": dict(current, game_data=older["game_data"]),
+            "older spectator data": dict(current, spectator_game_data=older["spectator_game_data"]),
+            "removed player": dict(current, verification_table={
+                index: entry for index, entry in current["verification_table"].items()
+                if entry.get("country_id") != first_country}),
+            "no MAC": {name: value for name, value in current.items() if name != io.HOST_MAC_FIELD},
+            "wrong MAC": dict(current, host_mac="\u00e9" + current[io.HOST_MAC_FIELD][1:]),
+        }
+        for label, changed in changes.items():
+            with self.subTest(change=label):
+                path.write_text(json.dumps(changed))
+                loaded = io.load_tournament(str(path), "host-key")
+                self.assertFalse(loaded[0])
+                self.assertEqual(loaded[-1], "The tournament file was changed after the host saved it")
+        path.write_text(json.dumps(current))
+        self.load_snapshot(path, "host-key")
+
+    def test_oversized_or_deeply_nested_archive_is_rejected(self):
+        path = self.root / "bad.gd5tour"
+        path.write_text("[" * 100_000 + "]" * 100_000)
+        self.assertEqual(io.load_tournament(str(path), "host-key")[-1], "Invalid file format")
+        path.write_text(json.dumps({"verification_table": {}}))
+        with mock.patch.object(io, "MAX_TOURNAMENT_FILE_BYTES", path.stat().st_size - 1):
+            self.assertEqual(io.load_tournament(str(path), "host-key")[-1], "The tournament file is too large")
+        # A failed load leaves no folder behind.
+        self.assertEqual([item.name for item in self.root.iterdir()], ["bad.gd5tour"])
 
     def test_compression_is_lossless_and_legacy_ciphertext_remains_supported(self):
         data = {"fixture": [{"text": "repeated message " * 100, "values": [None, True, 1, 1.5]}] * 50}
@@ -258,7 +321,7 @@ class TournamentArchiveTests(unittest.TestCase):
         for field, key in (("game_data", self.host.session.multiplayer_session_key),
                            ("spectator_game_data", c.TOURNAMENT_SPECTATOR_KEY)):
             payload[field] = io.encrypt_dict(io.decrypt_dict(payload[field], key), key)
-        path.write_text(json.dumps(payload))
+        self.reseal(path, payload)
         for key in ("host-key", next(iter(self.keys.values())), c.TOURNAMENT_SPECTATOR_KEY):
             loaded, snapshot = self.load_snapshot(path, key)
             self.assertTrue(loaded[0])
@@ -281,8 +344,7 @@ class TournamentArchiveTests(unittest.TestCase):
         self.assertEqual(full_path.stat().st_size, next_path.stat().st_size)
         self.assertEqual(full["verification_table"].keys(), repeated["verification_table"].keys())
         for cid, key in self.keys.items():
-            self.assertEqual(full["verification_table"][io.hash_key(key)],
-                             repeated["verification_table"][io.hash_key(key)])
+            self.assertEqual(self.entry(full, key), self.entry(repeated, key))
             loaded, restored = self.load_snapshot(next_path, key)
             self.assertEqual(loaded[6], self.host.session.multiplayer_session_key)
             self.assertEqual(restored["nation_data"][cid]["inbox"], self.host.world.nation_data[cid]["inbox"])
@@ -294,7 +356,8 @@ class TournamentArchiveTests(unittest.TestCase):
         previous_key = self.keys[cid]
         self.host.session.multiplayer_pending_key_regen = {cid}
         path, payload = self.export("regenerated.gd5tour")
-        self.assertNotIn(io.hash_key(previous_key), payload["verification_table"])
+        self.assertNotIn(io.key_index(previous_key, io.read_key_salt(payload)), payload["verification_table"])
+        self.assertEqual(len(bytes.fromhex(self.keys[cid])), io.PLAYER_KEY_BYTES)
         self.assertFalse(io.load_tournament(str(path), previous_key)[0])
         loaded, restored = self.load_snapshot(path, self.keys[cid])
         self.assertEqual(loaded[6], self.host.session.multiplayer_session_key)
@@ -304,10 +367,13 @@ class TournamentArchiveTests(unittest.TestCase):
     def test_move_session_uses_the_shared_key(self):
         context = {"tournament_session": self.host.session.multiplayer_session_key,
                    "tournament_turn": self.host.world.time_manager.total_turns}
-        self.assertIsNone(io._move_context_error(self.host, context))
-        self.assertIsNone(io._move_context_error(self.host, {}))
-        self.assertIsNotNone(io._move_context_error(self.host, dict(context, tournament_session="wrong-session")))
-        self.assertIsNotNone(io._move_context_error(self.host, dict(context, tournament_turn=-1)))
+        cid = next(iter(self.keys))
+        self.assertIsNone(io._move_context_error(self.host, context, cid))
+        self.assertIsNone(io._move_context_error(self.host, dict(context, country_id=cid), cid))
+        self.assertIsNone(io._move_context_error(self.host, {}, cid))
+        self.assertIsNotNone(io._move_context_error(self.host, dict(context, tournament_session="wrong-session"), cid))
+        self.assertIsNotNone(io._move_context_error(self.host, dict(context, tournament_turn=-1), cid))
+        self.assertIsNotNone(io._move_context_error(self.host, dict(context, country_id="Other"), cid))
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@ from tests.stub_map_screen import MapDouble, fill_state_defaults, map_double, st
 from tests.research_fixtures import research_lock_cases
 from tests.politics_fixtures import policy_fixtures
 from tests.tournament_fixtures import fast_tournament_crypto
-from data import queries
+from data import migrations, queries
 from data.runtime_rules import RuntimeRules
 from ui.dialogs import pickers
 from data.multiplayer.tournament import files as tournament_files
@@ -96,7 +96,7 @@ class TournamentMoveTests(unittest.TestCase):
         path = os.path.join(directory, file_name)
         payload = {
             "country_id": country_id,
-            "hash": tournament_files.hash_key(self.keys[country_id]),
+            "hash": migrations.legacy_key_index(self.keys[country_id]),
             "data": tournament_files.encrypt_dict(player_data, self.keys[country_id]),
         }
         with open(path, "w") as file:
@@ -183,7 +183,7 @@ class TournamentMoveTests(unittest.TestCase):
                 if mode == "wrong_key":
                     with open(path) as stream:
                         envelope = json.load(stream)
-                    envelope["hash"] = tournament_files.hash_key("incorrect-key")
+                    envelope["hash"] = migrations.legacy_key_index("incorrect-key")
                     with open(path, "w") as stream:
                         json.dump(envelope, stream)
                 summary = self.import_moves(host, [path])
@@ -246,7 +246,7 @@ class TournamentMoveTests(unittest.TestCase):
                 if mode == "wrong_key":
                     with open(path) as stream:
                         payload = json.load(stream)
-                    payload["hash"] = tournament_files.hash_key("wrong-key")
+                    payload["hash"] = migrations.legacy_key_index("wrong-key")
                     with open(path, "w") as stream:
                         json.dump(payload, stream)
                 summary = self.import_moves(host, [path])
@@ -282,7 +282,7 @@ class TournamentMoveTests(unittest.TestCase):
                     if mode == "wrong_key":
                         with open(path) as file:
                             payload = json.load(file)
-                        payload["hash"] = tournament_files.hash_key(self.keys["Member"])
+                        payload["hash"] = migrations.legacy_key_index(self.keys["Member"])
                         with open(path, "w") as file:
                             json.dump(payload, file)
                     result = self.import_moves(host, [path])
@@ -448,12 +448,50 @@ class TournamentMoveTests(unittest.TestCase):
         self.assertEqual(queries.get_conscription_damage_bonus(host.world.nation_data["Leader"]), expected)
         self.assertEqual(host.world.nation_data["Member"], before_member)
 
+    def test_move_country_and_untrusted_input_limits(self):
+        def write(directory, name, text):
+            path = os.path.join(directory, name)
+            with open(path, "w") as file:
+                file.write(text)
+            return path
+
+        def compressed_move(host, padding):
+            data = tournament_files.encrypt_dict(self.player_data(host, padding=padding), self.keys["Leader"],
+                                                 compress=True)
+            return json.dumps({"country_id": "Leader", "data": data})
+
+        for case in ("other country", "nested", "oversized file", "oversized record", "valid"):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                host = Host()
+                before = copy.deepcopy(host.world.nation_data)
+                limits = {"MAX_MOVE_FILE_BYTES": tournament_files.MAX_MOVE_FILE_BYTES,
+                          "MAX_MOVE_RECORD_BYTES": tournament_files.MAX_MOVE_RECORD_BYTES}
+                if case == "other country":
+                    # The header names Leader and the Leader key decrypts it, but the record names Member.
+                    path = self.write_move(directory, "move.gd5move", "Leader",
+                                           self.player_data(host, country_id="Member"))
+                elif case == "nested":
+                    path = write(directory, "move.gd5move", "[" * 100_000 + "]" * 100_000)
+                else:
+                    # Repeated text compresses well, like a decompression bomb.
+                    path = write(directory, "move.gd5move", compressed_move(host, " " * 4096))
+                    if case == "oversized file":
+                        limits["MAX_MOVE_FILE_BYTES"] = os.path.getsize(path) - 1
+                    elif case == "oversized record":
+                        limits["MAX_MOVE_RECORD_BYTES"] = 4096
+                with mock.patch.multiple(tournament_files, **limits):
+                    summary = self.import_moves(host, [path])
+                self.assertEqual(summary["loaded"], int(case == "valid"), summary["rejections"])
+                if case != "valid":
+                    self.assertEqual(host.world.nation_data, before)
+                    self.assertEqual(host.session.submitted_moves, set())
+
     def test_each_unreadable_or_unauthenticated_file_has_a_rejection_reason(self):
         host = Host()
         with tempfile.TemporaryDirectory() as directory:
             payloads = ["{", "[]", json.dumps({"country_id": []}),
                         json.dumps({"country_id": "Leader", "hash": "wrong"}),
-                        json.dumps({"country_id": "Leader", "hash": tournament_files.hash_key(self.keys["Leader"]),
+                        json.dumps({"country_id": "Leader", "hash": migrations.legacy_key_index(self.keys["Leader"]),
                                     "data": "broken"})]
             paths = [os.path.join(directory, "missing.gd5move")]
             for index, payload in enumerate(payloads):
@@ -955,8 +993,12 @@ class TournamentMoveTests(unittest.TestCase):
             tournament_files.export_move_file(reopened, reexport, self.keys["Leader"])
             summary = self.import_moves(authority, [reexport])
 
+        # A current move carries no key hash. The encrypted record names its country.
+        self.assertEqual(set(payload), {"country_id", "data"})
         data = tournament_files.decrypt_dict(payload["data"], self.keys["Leader"])
-        self.assertEqual(set(data), {"tournament_session", "tournament_turn", "game_version", "player_intents"})
+        self.assertEqual(set(data), {"tournament_session", "tournament_turn", "game_version", "player_intents",
+                                     "country_id"})
+        self.assertEqual(data["country_id"], "Leader")
         self.assertEqual(data["tournament_session"], "test-session")
         self.assertEqual(data["tournament_turn"], 4)
         self.assertEqual(data["game_version"], c.GAME_VERSION)
@@ -1208,7 +1250,7 @@ class TournamentMoveTests(unittest.TestCase):
             malformed_path = os.path.join(directory, "malformed.gd5tour")
             with open(malformed_path, "w") as file:
                 json.dump({"verification_table": {
-                    tournament_files.hash_key("host-key"): []}}, file)
+                    migrations.legacy_key_index("host-key"): []}}, file)
             malformed = tournament_files.load_tournament(malformed_path, "host-key")
 
         self.assertFalse(malformed[0])
@@ -1286,7 +1328,7 @@ class TournamentMoveTests(unittest.TestCase):
         self.assertIsNone(loaded[2])
         self.assertEqual(loaded[4], {})
         spectator_entry = payload["verification_table"][
-            tournament_files.hash_key(c.TOURNAMENT_SPECTATOR_KEY)]
+            tournament_files.key_index(c.TOURNAMENT_SPECTATOR_KEY, tournament_files.read_key_salt(payload))]
         self.assertNotIn("sk", tournament_files.decrypt_dict(
             spectator_entry["enc_session"], c.TOURNAMENT_SPECTATOR_KEY))
         spectator_save = tournament_files.decrypt_dict(
