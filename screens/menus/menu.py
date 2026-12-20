@@ -713,11 +713,12 @@ class Menu(Screen):
             self.go_to("MODS")
             return
         dialogs.ask_yes_no(
-            "Mods",
-            "Mods can do anything that the game can do. Restricting them is not perfect. "
-            "Only use mods you trust.",
+            "READ ME!!! PLEASE!!!",
+            "Mods can do ANYTHING that the game can do. RESTRICTING / SANDBOXING THE MOD IS NOT PERFECT AND CAN BE BYPASSED. "
+            "Before importing a mod, ask yourself where did this mod come from, and if you know the person or if you just met them like 5 minutes ago. If anything seems suspicious, DON'T IMPORT THE MOD. "
+            "Also consider briefly looking at the code of the mod to ensure that it seems legit and doesn't do anything nefarious. ",
             lambda confirmed: self.go_to("MODS") if confirmed else None,
-            yes_label="Continue",
+            yes_label="Ok I get it",
             no_label="Cancel",
         )
 
