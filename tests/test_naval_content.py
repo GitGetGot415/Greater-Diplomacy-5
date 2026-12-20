@@ -185,7 +185,7 @@ class NavalContentTests(unittest.TestCase):
                 if mode == "wrong_key":
                     with open(path) as file:
                         payload = json.load(file)
-                    payload["hash"] = tournament_harness.tournament_files.hash_key(harness.keys["Member"])
+                    payload["hash"] = migrations.legacy_key_index(harness.keys["Member"])
                     with open(path, "w") as file:
                         json.dump(payload, file)
                 result = harness.import_moves(host, [path])

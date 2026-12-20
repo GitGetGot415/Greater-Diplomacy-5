@@ -1,4 +1,3 @@
-import secrets
 import re
 
 import os
@@ -88,7 +87,7 @@ class Multiplayer_New(MenuListScreen):
                     keys_dict = {}
                     for cid, data in temp_map.world.nation_data.items():
                         if data.get("is_playable"):
-                            keys_dict[cid] = secrets.token_hex(4)
+                            keys_dict[cid] = tournament_files.new_player_key()
 
                     turn = temp_map.world.time_manager.total_turns
                     export_path = os.path.join(tournament_dir, f"Turn_{turn}_Host.gd5tour")

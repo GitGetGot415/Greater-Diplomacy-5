@@ -66,7 +66,9 @@ from data.migrations.repairs import (
     repair_faction_rosters,
 )
 from data.migrations.tournament import (
+    PayloadTooLargeError,
     decode_saved_json,
+    legacy_key_index,
 )
 from data.migrations.conversions import (
     LEGACY_RESEARCH_DEFAULT_DAYS,

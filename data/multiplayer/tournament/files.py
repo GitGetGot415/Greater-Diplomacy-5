@@ -9,16 +9,17 @@ from data.session_state import TOURNAMENT
 import os
 import json
 import hashlib
+import hmac
 import base64
 import binascii
 import secrets
 import gzip
+import tempfile
 import zlib
 import pygame
 import data.constants as c
 from data import migrations, queries
 from data.map import history_io, load_map
-from data.map.map_cache import remove_optional_layer_files
 from data.platform import sync_persisted_dir
 
 from map_logic.actions.player_actions import collect_map_commands, PlayerActions
@@ -27,6 +28,19 @@ from map_logic.diplomacy.diplomacy_messages import LLM_REPLY_DIAGNOSTICS_FIELD
 
 
 TOURNAMENT_GZIP_LEVEL = 6
+# Random bytes in a generated player key. Every player receives the key index
+# table, so a key must be too long to guess.
+PLAYER_KEY_BYTES = 16
+# Limits for untrusted files. A move carries player input, like a real-time
+# guest frame (MAX_GUEST_FRAME_BYTES). A tournament file carries the whole map
+# twice, compressed, and the record limit applies to one decrypted record.
+MAX_TOURNAMENT_FILE_BYTES = 64 * 1024 * 1024
+MAX_TOURNAMENT_RECORD_BYTES = 128 * 1024 * 1024
+MAX_MOVE_FILE_BYTES = 8 * 1024 * 1024
+MAX_MOVE_RECORD_BYTES = 32 * 1024 * 1024
+TOURNAMENT_IMAGE_NAMES = {"terrain.png", "id_map.png", "political.png", "cores.png"}
+KEY_SALT_FIELD = "key_salt"
+HOST_MAC_FIELD = "host_mac"
 
 def active_owners_of(context):
     """Every nation entitled to a tournament move right now.
@@ -69,8 +83,56 @@ def run_with_progress(jobs, worker, caption, on_result):
                 pygame.display.flip()
 
 
-def hash_key(key):
-    return hashlib.sha256(key.encode('utf-8')).hexdigest()
+def new_player_key():
+    """Return a new tournament player key."""
+    return secrets.token_hex(PLAYER_KEY_BYTES)
+
+
+def tournament_salt(session_key, purpose):
+    """Return a public salt that stays the same for all exports of one tournament.
+
+    The session key does not change during a tournament, so a host that opens the
+    tournament again can reuse its cached key indexes. ``purpose`` keeps the salts
+    separate: a key index is public, so the host's MAC key must never equal it.
+    """
+    return hashlib.sha256(f"GD5 tournament {purpose}\0{session_key}".encode('utf-8')).digest()[:16]
+
+
+def read_key_salt(payload):
+    """Return the key salt of a tournament payload, or None for a file from an older release.
+
+    Raise ValueError when the salt is malformed.
+    """
+    encoded = payload.get(KEY_SALT_FIELD)
+    if encoded is None:
+        return None
+    if not isinstance(encoded, str):
+        raise ValueError("The key salt is not text.")
+    return base64.urlsafe_b64decode(encoded.encode('ascii'))
+
+
+def key_index(key, key_salt):
+    """Return the verification-table index of a key.
+
+    Every player receives the table. A salted, slow derivation stops a player
+    from testing guesses for other player keys or the master key at hash speed.
+    Files from older releases have no salt and use their SHA-256 index.
+    """
+    if key_salt is None:
+        return migrations.legacy_key_index(key)
+    return generate_fernet_key_from_password(key, key_salt).decode('ascii')
+
+
+def host_mac(payload, master_key, session_key):
+    """Return the host's MAC over all other fields of a tournament payload.
+
+    Players hold the session key, so only a secret from the master key can show
+    that the host wrote the file. Only the host can check this MAC.
+    """
+    mac_key = generate_fernet_key_from_password(master_key, tournament_salt(session_key, "host MAC"))
+    fields = {name: value for name, value in payload.items() if name != HOST_MAC_FIELD}
+    message = json.dumps(fields, sort_keys=True, separators=(",", ":")).encode('utf-8')
+    return hmac.new(mac_key, message, hashlib.sha256).hexdigest()
 
 
 def is_reserved_tournament_key(key):
@@ -103,7 +165,7 @@ def encrypt_dict(data_dict, password, *, compress=False):
     salt_b64 = base64.urlsafe_b64encode(salt).decode('utf-8')
     return f"{salt_b64}:{encrypted_token}"
 
-def decrypt_dict(encrypted_str, password):
+def decrypt_dict(encrypted_str, password, max_bytes=MAX_TOURNAMENT_RECORD_BYTES):
     # Keep the optional encryption dependency out of shared map/UI imports.
     from cryptography.fernet import Fernet, InvalidToken
 
@@ -119,9 +181,11 @@ def decrypt_dict(encrypted_str, password):
     try:
         f = Fernet(key)
         json_bytes = f.decrypt(encrypted_token.encode('utf-8'))
-        return migrations.decode_saved_json(json_bytes)
-    except (InvalidToken, UnicodeDecodeError, json.JSONDecodeError, OSError, EOFError, zlib.error):
-        # Bad ciphertext and non-JSON plaintext are malformed player data.
+        return migrations.decode_saved_json(json_bytes, max_bytes)
+    except (InvalidToken, UnicodeDecodeError, json.JSONDecodeError, OSError, EOFError, zlib.error,
+            migrations.PayloadTooLargeError, RecursionError):
+        # Bad ciphertext, non-JSON plaintext, oversized data, and too deeply
+        # nested JSON are malformed player data.
         return None
 
 def strip_sensitive_data_for_viewer(context, viewer):
@@ -206,7 +270,7 @@ def export_tournament(context, file_path, master_key, keys_dict):
     regenerated_keys = {}
     if pending_regen:
         for cid in list(pending_regen):
-            new_key = secrets.token_hex(4)
+            new_key = new_player_key()
             keys_dict[cid] = new_key
             context.session.multiplayer_keys_dict[cid] = new_key
             nation_data = context.world.nation_data
@@ -249,8 +313,8 @@ def export_tournament(context, file_path, master_key, keys_dict):
     save_dict["_raw_map_data"] = queries.build_map_geometry_save(
         world_state.raw_json_data, save_dict["provinces"])
         
-    temp_img_dir = os.path.join(c.TOURNAMENT_SAVES_DIR, "temp_img_export")
-    os.makedirs(temp_img_dir, exist_ok=True)
+    os.makedirs(c.TOURNAMENT_SAVES_DIR, exist_ok=True)
+    temp_img_dir = tempfile.mkdtemp(prefix="temp_img_export_", dir=c.TOURNAMENT_SAVES_DIR)
     images = {}
     
     try:
@@ -275,6 +339,7 @@ def export_tournament(context, file_path, master_key, keys_dict):
     if not session_key:
         session_key = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode('utf-8')
         context.session.multiplayer_session_key = session_key
+    key_salt = tournament_salt(session_key, "key index")
 
     player_enc_cache = context.session.multiplayer_player_enc_cache
     
@@ -290,15 +355,14 @@ def export_tournament(context, file_path, master_key, keys_dict):
         if not cached or cached[0] != ckey:
             tasks_to_encrypt.append((cid, ckey))
 
-    m_hash = hash_key(master_key)
     verification_table = {
-        m_hash: {
+        key_index(master_key, key_salt): {
             "role": "HOST",
             "enc_session": encrypt_dict({"sk": session_key, "keys_dict": keys_dict, "peace_choices": peace_choices,
                                          "focus_progress": focus_progress, LLM_BEHAVIOR_FIELD: llm_behavior,
                                          LLM_REPLY_DIAGNOSTICS_FIELD: llm_diagnostics}, master_key)
         },
-        hash_key(c.TOURNAMENT_SPECTATOR_KEY): {
+        key_index(c.TOURNAMENT_SPECTATOR_KEY, key_salt): {
             "role": c.TOURNAMENT_SPECTATOR_ROLE,
             # Deliberately lacks ``sk``: the public spectator key can decrypt
             # only ``spectator_game_data``, never the host's game session.
@@ -319,7 +383,7 @@ def export_tournament(context, file_path, master_key, keys_dict):
         def _encrypt_player(task):
             cid, ckey = task
             if not ckey: return None
-            return cid, hash_key(ckey), encrypt_dict({"sk": session_key}, ckey)
+            return cid, key_index(ckey, key_salt), encrypt_dict({"sk": session_key}, ckey)
 
         def _record(result):
             r_cid, r_hash, r_enc = result
@@ -354,12 +418,14 @@ def export_tournament(context, file_path, master_key, keys_dict):
     history_enc = None # History omitted for tournament saves to reduce file size
     
     payload = {
+        KEY_SALT_FIELD: base64.urlsafe_b64encode(key_salt).decode('ascii'),
         "verification_table": verification_table,
         "game_data": game_data_enc,
         "spectator_game_data": spectator_game_data_enc,
         "history": history_enc
     }
-    
+    payload[HOST_MAC_FIELD] = host_mac(payload, master_key, session_key)
+
     os.makedirs(os.path.dirname(file_path), exist_ok=True)
     with open(file_path, 'w') as f:
         f.write(history_io.dump_compact_text(payload))
@@ -380,11 +446,13 @@ def load_tournament(file_path, key):
         return False, None, None, None, None, "File not found"
         
     try:
+        if os.path.getsize(file_path) > MAX_TOURNAMENT_FILE_BYTES:
+            return False, None, None, None, None, "The tournament file is too large"
         with open(file_path, 'r') as f:
             payload = json.load(f)
     except OSError:
         return False, None, None, None, None, "Could not read tournament file"
-    except ValueError:
+    except (ValueError, RecursionError):
         return False, None, None, None, None, "Invalid file format"
 
     if not isinstance(payload, dict):
@@ -393,9 +461,12 @@ def load_tournament(file_path, key):
     ver_table = payload.get("verification_table")
     if not isinstance(ver_table, dict):
         return False, None, None, None, None, "Invalid verification data"
+    try:
+        key_salt = read_key_salt(payload)
+    except ValueError:
+        return False, None, None, None, None, "Invalid verification data"
 
-    i_hash = hash_key(key)
-    entry = ver_table.get(i_hash)
+    entry = ver_table.get(key_index(key, key_salt))
     if not isinstance(entry, dict):
         return False, None, None, None, None, "Invalid key"
 
@@ -428,6 +499,13 @@ def load_tournament(file_path, key):
         session_key = decrypted_session["sk"]
         if not isinstance(session_key, str):
             return False, None, None, None, None, "Invalid key payload"
+
+        # Files from older releases have no salt and no MAC.
+        if role == "HOST" and key_salt is not None:
+            stored_mac = payload.get(HOST_MAC_FIELD)
+            if not isinstance(stored_mac, str) or not hmac.compare_digest(
+                    stored_mac.encode('utf-8'), host_mac(payload, key, session_key).encode('utf-8')):
+                return False, None, None, None, None, "The tournament file was changed after the host saved it"
 
         game_data = decrypt_dict(payload.get("game_data"), session_key)
         if not isinstance(game_data, dict):
@@ -472,31 +550,25 @@ def load_tournament(file_path, key):
     except migrations.NewerVersionError as error:
         return False, None, None, None, None, str(error)
 
-    temp_dir = os.path.join(c.TOURNAMENT_SAVES_DIR, "temp_load")
-    os.makedirs(temp_dir, exist_ok=True)
-    # A tournament loads one turn. Clear history and derived images left by
-    # earlier loads, including legacy archives that stored these files.
-    history_io.write(temp_dir, {})
-    remove_optional_layer_files(temp_dir)
-
     # Extract raw geometry if present.  Reject a malformed archive here so the
     # player gets a useful load error instead of a later Map-constructor crash.
     raw_map_data = game_data.pop("_raw_map_data", None)
     images = game_data.pop("_images", {})
     if images is None:
         images = {}
-    if not isinstance(images, dict):
+    if not isinstance(images, dict) or any(
+            name not in TOURNAMENT_IMAGE_NAMES or not isinstance(b64_str, str) for name, b64_str in images.items()):
         return False, None, None, None, None, "Invalid tournament image data"
 
+    # Each load gets a new private folder. The caller removes it after the map loads.
+    os.makedirs(c.TOURNAMENT_SAVES_DIR, exist_ok=True)
+    temp_dir = tempfile.mkdtemp(prefix="temp_load_", dir=c.TOURNAMENT_SAVES_DIR)
     try:
         if raw_map_data:
             with open(os.path.join(temp_dir, "map_data.json"), 'w') as f:
                 f.write(history_io.dump_compact_text(raw_map_data))
 
-        expected_image_names = {"terrain.png", "id_map.png", "political.png", "cores.png"}
         for name, b64_str in images.items():
-            if name not in expected_image_names or not isinstance(b64_str, str):
-                return False, None, None, None, None, "Invalid tournament image data"
             img_path = os.path.join(temp_dir, name)
             with open(img_path, "wb") as f:
                 f.write(base64.b64decode(b64_str, validate=True))
@@ -505,17 +577,24 @@ def load_tournament(file_path, key):
             f.write(history_io.dump_compact_text(game_data))
 
     except (OSError, TypeError, ValueError):
+        shutil.rmtree(temp_dir, ignore_errors=True)
         return False, None, None, None, None, "Invalid tournament data"
 
-    return True, role, cid, temp_dir, keys_dict, "Loaded successfully", session_key, ver_table
+    # The caller caches the table's player indexes for the next export. Indexes
+    # in a file from an older release are SHA-256 hashes, so return none of them
+    # and the next export indexes every key again.
+    reusable_table = ver_table if key_salt is not None else {}
+    return True, role, cid, temp_dir, keys_dict, "Loaded successfully", session_key, reusable_table
 
 def export_move_file(context, file_path, player_key):
     """Export the submitting player's intents for the current tournament turn.
 
     The session and turn fields make an accidental import of an old move (or a
     move from another tournament using the same player key) detectable by the
-    host.  They live inside the encrypted player payload so they cannot be
-    altered without that player's key.
+    host.  The country field binds the move to the country in the file header.
+    These fields live inside the encrypted player payload so they cannot be
+    altered without that player's key.  The file has no key hash: a short key
+    could be found from it, and decryption already proves the key.
     """
     world_state = world_for(context)
     session_state = session_for(context)
@@ -526,7 +605,7 @@ def export_move_file(context, file_path, player_key):
     queries.ensure_unit_ids(world_state.map_data)
     queries.normalize_saved_diplomacy(context)
     commands = collect_map_commands(context, cid)
-    player_data = {"game_version": c.GAME_VERSION, "player_intents": commands}
+    player_data = {"game_version": c.GAME_VERSION, "player_intents": commands, "country_id": cid}
 
     session_key = context.session.multiplayer_session_key
     if session_key:
@@ -535,7 +614,6 @@ def export_move_file(context, file_path, player_key):
 
     payload = {
         "country_id": cid,
-        "hash": hash_key(player_key),
         "data": encrypt_dict(player_data, player_key, compress=True)
     }
     
@@ -547,13 +625,16 @@ def export_move_file(context, file_path, player_key):
     # tab. No-op on desktop.
     sync_persisted_dir(c.TOURNAMENT_SAVES_DIR)
 
-def _move_context_error(context, player_data):
-    """Returns a reason a move targets the wrong tournament turn, if any.
+def _move_context_error(context, player_data, country_id):
+    """Returns a reason a move targets the wrong tournament, turn, or country, if any.
 
     Old move files did not contain these fields, so they remain loadable for
     an in-progress tournament created by an earlier release.  Every newly
-    exported move carries both values and is checked strictly.
+    exported move carries these values and is checked strictly.
     """
+    if "country_id" in player_data and player_data["country_id"] != country_id:
+        return "was exported for a different country"
+
     expected_session = context.session.multiplayer_session_key
     move_session = player_data.get("tournament_session")
     if move_session is not None and move_session != expected_session:
@@ -589,25 +670,27 @@ def load_move_files(context, move_file_paths, keys_dict, *, accept_older_version
 
     def _decrypt_move(file_path):
         try:
+            if os.path.getsize(file_path) > MAX_MOVE_FILE_BYTES:
+                return file_path, None, None, f"The move file is larger than {MAX_MOVE_FILE_BYTES} bytes."
             with open(file_path, 'r', encoding='utf-8') as f:
                 payload = json.load(f)
-        except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        except (OSError, UnicodeError, json.JSONDecodeError, RecursionError) as error:
             return file_path, None, None, f"Cannot read the move file: {error}"
-        
+
         if not isinstance(payload, dict):
             return file_path, None, None, "Invalid move file: expected a JSON object."
 
         cid = payload.get("country_id")
-        p_hash = payload.get("hash")
-        
+
         if not isinstance(cid, str) or cid not in keys_dict:
             return file_path, None, None, "The country ID has no tournament player key."
-            
+
         player_key = keys_dict[cid]
-        if hash_key(player_key) != p_hash:
+        # Only moves from older releases carry this unsalted key hash.
+        if "hash" in payload and migrations.legacy_key_index(player_key) != payload["hash"]:
             return file_path, cid, None, "The player key does not match the host's key."
-            
-        player_data = decrypt_dict(payload.get("data"), player_key)
+
+        player_data = decrypt_dict(payload.get("data"), player_key, MAX_MOVE_RECORD_BYTES)
         error = None if isinstance(player_data, dict) else "Cannot decrypt a valid move record with this player's key."
         return file_path, cid, player_data, error
         
@@ -653,7 +736,7 @@ def load_move_files(context, move_file_paths, keys_dict, *, accept_older_version
         except ValueError as error:
             reject(file_path, cid, str(error))
             continue
-        context_error = _move_context_error(context, player_data)
+        context_error = _move_context_error(context, player_data, cid)
         if context_error:
             reject(file_path, cid, f"The move {context_error}.")
             continue
