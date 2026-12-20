@@ -107,5 +107,36 @@ class ModsScreenStateTests(unittest.TestCase):
         self.assertIn("Unrestricted", title)
 
 
+class MenuModsWarningTests(unittest.TestCase):
+    """The main menu warns about mods before the Mods screen, until a mod is installed."""
+
+    def setUp(self):
+        self.menu = app_harness.boot()[0].states["MENU"]
+        self.addCleanup(setattr, self.menu, "done", False)
+        self.addCleanup(setattr, self.menu, "next_state", getattr(self.menu, "next_state", None))
+        self.menu.done = False
+
+    def press_mods(self, installed):
+        with mock.patch.object(mod_loader, "mod_files", return_value=installed), \
+                mock.patch("screens.menus.menu.dialogs.ask_yes_no") as ask:
+            self.menu.mods_btn.callback()
+        return ask
+
+    def test_without_mods_the_menu_asks_first_and_cancel_stays_on_the_menu(self):
+        ask = self.press_mods([])
+        ask.assert_called_once()
+        self.assertFalse(self.menu.done)
+        answer = ask.call_args.args[2]
+        answer(False)
+        self.assertFalse(self.menu.done)
+        answer(True)
+        self.assertEqual((self.menu.done, self.menu.next_state), (True, "MODS"))
+
+    def test_with_a_mod_installed_the_menu_opens_the_mods_screen_at_once(self):
+        ask = self.press_mods(["installed.py"])
+        ask.assert_not_called()
+        self.assertEqual((self.menu.done, self.menu.next_state), (True, "MODS"))
+
+
 if __name__ == "__main__":
     unittest.main()

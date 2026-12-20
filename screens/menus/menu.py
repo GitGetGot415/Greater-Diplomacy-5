@@ -24,6 +24,7 @@ from ui.rendering.standalone_background import StandaloneBackground
 
 from ui.dialogs.character_select_screen import CHARACTERS_DIR
 from ui import dialogs
+import mod_loader
 
 MENU_BOTTOM_TEXT_COLOR = c.COLOR_WHITE
 MENU_BOTTOM_TEXT_HOVER_COLOR = (100, 255, 100)
@@ -106,6 +107,8 @@ MENU_BUTTON_TABLE = [
         "text": "Mods",
         "color": "light_blue",
         "state": "MODS",
+        # A row's optional "action" names the Menu method its button calls in place of go_to(state).
+        "action": "open_mods",
         "image": "mods",
         "text_size": 24,
     },
@@ -435,7 +438,8 @@ class Menu(Screen):
                 button_size,
                 button_data["color"],
                 button_data["text"],
-                lambda state=button_data["state"]: self.go_to(state),
+                (getattr(self, button_data["action"]) if "action" in button_data
+                 else lambda state=button_data["state"]: self.go_to(state)),
                 image=ui_elements.UI_ICONS.get(button_data.get("image")),
                 font_size=button_data.get("text_size"),
                 sound_kind=MENU_BUTTON_SOUNDS.get(button_data["state"], "click"),
@@ -702,6 +706,20 @@ class Menu(Screen):
         self.button_panel_rect.y = self._button_panel_target.y + offset
         for button, (x, y) in self._center_button_targets:
             button.rect.topleft = (x, y + offset)
+
+    def open_mods(self):
+        """Warn before the Mods screen opens, until the player has a mod installed."""
+        if mod_loader.mod_files():
+            self.go_to("MODS")
+            return
+        dialogs.ask_yes_no(
+            "Mods",
+            "Mods can do anything that the game can do. Restricting them is not perfect. "
+            "Only use mods you trust.",
+            lambda confirmed: self.go_to("MODS") if confirmed else None,
+            yes_label="Continue",
+            no_label="Cancel",
+        )
 
     def confirm_exit(self):
 
