@@ -33,6 +33,7 @@ from data.multiplayer.realtime.session import (
     persist_reconnect_token,
     encode_message,
     GameVersionError,
+    MAX_JOIN_FRAME_BYTES,
 )
 import data.constants as c
 from tests.politics_fixtures import policy_fixtures
@@ -1399,6 +1400,95 @@ class RealtimeSessionTests(unittest.TestCase):
                 client = RealtimeClient(invite)
                 client.connect()
                 client.close()
+            finally:
+                server.stop()
+
+    @staticmethod
+    def _host_closed(stream, seconds=3.0):
+        """Whether the host ends ``stream`` within ``seconds`` (a clean close or a reset)."""
+        stream.settimeout(seconds)
+        try:
+            while stream.recv(65536):
+                pass
+        except (ConnectionResetError, ConnectionAbortedError, ssl.SSLError):
+            pass
+        except TimeoutError:
+            return False
+        return True
+
+    def test_oversized_frame_is_refused_before_its_payload_arrives(self):
+        left, right = socket.socketpair()
+        try:
+            # Only the length prefix is sent. A reader that waited for the payload would block here.
+            right.sendall(struct.pack("!I", MAX_JOIN_FRAME_BYTES + 1))
+            left.settimeout(2.0)
+            with self.assertRaisesRegex(RealtimeError, "too large"):
+                read_message(left, MAX_JOIN_FRAME_BYTES)
+        finally:
+            left.close(); right.close()
+
+    def test_host_refuses_a_large_message_from_a_stream_that_has_not_joined(self):
+        with tempfile.TemporaryDirectory() as directory:
+            certificate, key, _fingerprint = create_match_certificate(directory)
+            server = RealtimeServer(self.session, certificate, key)
+            port = server.start(0)
+            try:
+                context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+                context.check_hostname, context.verify_mode = False, ssl.CERT_NONE
+                with context.wrap_socket(socket.create_connection(("127.0.0.1", port), 3)) as stream:
+                    stream.sendall(struct.pack("!I", MAX_JOIN_FRAME_BYTES + 1))
+                    reply = read_message(stream)
+                    self.assertEqual(reply["type"], "error")
+                    self.assertIn("too large", reply["payload"]["message"])
+                    self.assertTrue(self._host_closed(stream))
+                self.assertTrue(server.listening)
+            finally:
+                server.stop()
+
+    def test_host_ends_a_stream_that_does_not_join_in_time(self):
+        with tempfile.TemporaryDirectory() as directory:
+            certificate, key, _fingerprint = create_match_certificate(directory)
+            server = RealtimeServer(self.session, certificate, key)
+            port = server.start(0)
+            try:
+                with mock.patch("data.multiplayer.realtime.session.JOIN_SECONDS", 0.2):
+                    # No TLS handshake and no join: the stream only holds a host worker.
+                    with socket.create_connection(("127.0.0.1", port), 3) as idle:
+                        self.assertTrue(self._host_closed(idle))
+                # The host worker clears its record just after the stream closes.
+                deadline = time.monotonic() + 3.0
+                while server._unjoined_connections and time.monotonic() < deadline:
+                    time.sleep(.01)
+                self.assertEqual(server._unjoined_connections, {})
+            finally:
+                server.stop()
+
+    def test_host_refuses_new_streams_while_too_many_have_not_joined(self):
+        with tempfile.TemporaryDirectory() as directory:
+            certificate, key, fingerprint = create_match_certificate(directory)
+            server = RealtimeServer(self.session, certificate, key)
+            port = server.start(0)
+            try:
+                with mock.patch("data.multiplayer.realtime.session.MAX_UNJOINED_CONNECTIONS", 1):
+                    idle = socket.create_connection(("127.0.0.1", port), 3)
+                    deadline = time.monotonic() + 3.0
+                    while not server._unjoined_connections and time.monotonic() < deadline:
+                        time.sleep(.01)
+                    with socket.create_connection(("127.0.0.1", port), 3) as refused:
+                        self.assertTrue(self._host_closed(refused))
+                    # The slot opens again when the idle stream ends.
+                    idle.close()
+                    while server._unjoined_connections and time.monotonic() < deadline:
+                        time.sleep(.01)
+                    client = RealtimeClient(decode_invite(encode_invite("127.0.0.1", port,
+                                                                        self.session.session_id, fingerprint)))
+                    client.connect()
+                    client.send("join", {"name": "Network Guest", "password": ""})
+                    while time.monotonic() < deadline and not client.player_id:
+                        client.poll()
+                        time.sleep(.01)
+                    self.assertIsNotNone(client.player_id, client.disconnect_message)
+                    client.close()
             finally:
                 server.stop()
 
