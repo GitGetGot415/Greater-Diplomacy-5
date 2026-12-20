@@ -20,6 +20,7 @@ through the browser helper and awaits the reply, so the game keeps running.
 """
 import asyncio
 import contextlib
+import ipaddress
 import json
 import threading
 import time
@@ -462,13 +463,34 @@ def _combined_prompt(system_prompt, user_prompt):
     return f"{user_prompt}\n\n{system_prompt}"
 
 
+def _sends_key_in_cleartext(url):
+    """True for plain HTTP to a host that is not this computer.
+
+    Anyone on the network path can read a key sent over plain HTTP. Traffic to
+    localhost, 127.x.x.x or ::1 does not leave this computer.
+    """
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "http":
+        return False
+    host = parts.hostname or ""
+    if host == "localhost":
+        return False
+    try:
+        return not ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return True
+
+
 async def call_openai_compatible(url, api_key, model, system_prompt, user_prompt, turn_id=None):
     """Send a request to an OpenAI-compatible chat completions endpoint.
 
     A local server usually has no key, so an empty key sends no Authorization.
+    A key goes only over HTTPS or to a server on this computer.
     """
     if not url:
         return _provider_error("No server URL is set. Enter it in Settings.")
+    if api_key and _sends_key_in_cleartext(url):
+        return _provider_error("Use https:// to send an API key to a remote server.")
     payload = {
         "model": model,
         "messages": [

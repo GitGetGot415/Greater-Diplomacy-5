@@ -1,6 +1,8 @@
 """Focused deterministic coverage for the real-time session state machine."""
 
 import math
+import os
+import stat
 import threading
 import time
 import unittest
@@ -489,6 +491,16 @@ class RelayTransportTests(unittest.TestCase):
             self.assertEqual(load_reconnect_token(invite), "reconnect-secret")
             other_invite = dict(invite, fingerprint="b" * 64)
             self.assertEqual(load_reconnect_token(other_invite), "")
+
+    @unittest.skipIf(os.name == "nt", "Windows file modes do not control read access")
+    def test_reconnect_token_file_is_readable_only_by_this_user(self):
+        invite = decode_invite(encode_invite("example.test", 38475, "s" * 32, "a" * 64))
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(c, "SAVES_DIR", directory):
+            path = persist_reconnect_token(invite, "reconnect-secret", "Guest")
+            os.chmod(path, 0o644)  # A file that an older version wrote.
+            persist_reconnect_token(invite, "reconnect-secret-2", "Guest")
+            self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o600)
+            self.assertEqual(os.listdir(directory), [os.path.basename(path)])
 
     def test_join_uses_entered_name_even_when_an_old_reconnect_code_exists(self):
         """A reconnect token restores a prior identity only when the player

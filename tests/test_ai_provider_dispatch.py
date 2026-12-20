@@ -634,6 +634,20 @@ class CustomProviderTests(NoNetworkTestCase):
                                    "custom_api_key": "test-key"})
         self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bearer test-key")
 
+    def test_a_key_is_not_sent_over_plain_http_to_another_computer(self):
+        for url in ("http://192.168.1.5:8080/v1", "http://example.invalid/v1"):
+            with self.subTest(url=url):
+                result, post = self.send({"custom_base_url": url, "custom_api_key": "test-key"})
+                self.assertTrue(result["error"])
+                self.assertIn("https://", result["message"])
+                post.assert_not_called()
+
+    def test_a_key_is_sent_over_plain_http_to_this_computer(self):
+        for url in ("http://localhost:8080/v1", "http://127.0.0.1:8080/v1", "http://[::1]:8080/v1"):
+            with self.subTest(url=url):
+                _result, post = self.send({"custom_base_url": url, "custom_api_key": "test-key"})
+                self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bearer test-key")
+
     def test_no_url_is_a_provider_error_and_sends_nothing(self):
         result, post = self.send({})
         self.assertTrue(result["error"])
