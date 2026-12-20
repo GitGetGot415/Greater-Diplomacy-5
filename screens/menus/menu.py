@@ -714,8 +714,8 @@ class Menu(Screen):
             return
         dialogs.ask_yes_no(
             "READ ME!!! PLEASE!!!",
-            "Mods can do ANYTHING that the game can do. RESTRICTING / SANDBOXING THE MOD IS NOT PERFECT AND CAN BE BYPASSED. "
-            "Before importing a mod, ask yourself where did this mod come from, and if you know the person or if you just met them like 5 minutes ago. If anything seems suspicious, DON'T IMPORT THE MOD. "
+            "Mods can do literally anything. This includes things like stealing your passwords or obtaining other information they really shouldn't get. RESTRICTING / SANDBOXING THE MOD IS NOT PERFECT AND CAN BE BYPASSED. "
+            "Before importing a mod, ask yourself where did this mod come from, and if you know the person who gave it to you or if you just met them like 5 minutes ago. If anything seems suspicious, DON'T IMPORT THE MOD. "
             "Also consider briefly looking at the code of the mod to ensure that it seems legit and doesn't do anything nefarious. ",
             lambda confirmed: self.go_to("MODS") if confirmed else None,
             yes_label="Ok I get it",
