@@ -7,6 +7,7 @@ A helper stores the new map in the controller's MAP state.
 import copy
 import os
 import shutil
+from data import migrations
 from data.platform import LoadingSteps
 from data.session_state import REALTIME
 import data.constants as c
@@ -97,7 +98,12 @@ def _open_tournament_map_steps(app, screen, *, incremental=True):
     path = screen.selected_tournament_path
     key = screen.selected_tournament_key
     yield "Loading Tournament..."
-    result = tournament_files.load_tournament(path, key)
+    try:
+        result = tournament_files.load_tournament(path, key, allow_large=screen.selected_tournament_allow_large)
+    except migrations.PayloadTooLargeError as error:
+        # Loading steps can run off the UI thread. The picker asks after the loading screen closes.
+        screen.large_tournament_warning = str(error)
+        return False
     success, role, country_id, temp_dir, keys_dict, message = result[:6]
     if not success:
         print(f"[ERROR] Could not load tournament: {message}")

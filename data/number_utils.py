@@ -28,3 +28,17 @@ def clamp_float(value, minimum, maximum, default):
 def count_label(count, singular, plural=None):
     """Join a count and its noun: "1 turn", "3 turns". The plural defaults to the singular plus "s"."""
     return f"{count} {singular if count == 1 else plural or singular + 's'}"
+
+
+SIZE_UNITS = ("B", "KB", "MB", "GB", "TB")
+
+
+def format_size(size):
+    """Format a byte count for players: "512 B", "1.5 KB". None gives an empty label."""
+    if size is None:
+        return ""
+    value = float(size)
+    for unit in SIZE_UNITS:
+        if value < 1024 or unit == SIZE_UNITS[-1]:
+            return f"{int(value)} {unit}" if unit == SIZE_UNITS[0] else f"{value:.1f} {unit}"
+        value /= 1024

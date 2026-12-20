@@ -10,11 +10,23 @@ import zipfile
 import pygame
 from pathlib import Path
 from data.map import history_io
+from data.number_utils import format_size
 from data.platform import CHARACTERS_DIR, CUSTOM_SUBDIR, IS_WEB, download_file, downloads_dir, sync_persisted_dir
 from data.queries.content import IMAGE_EXTENSIONS
-from data.queries.files import extract_and_flatten_zip, portable_save_name, read_saved_content_summary
+from data.queries.files import (MAX_IMPORT_ZIP_BYTES, extract_and_flatten_zip, portable_save_name,
+                                read_saved_content_summary, zip_unpacked_size)
 from ui import dialogs
 from ui.dialogs import pickers
+
+
+def ask_load_large_file(title, detail, on_result, no_label="Cancel"):
+    """Warn about a file over its usual size limit and let the player load it anyway.
+
+    detail names the file and its size. on_result receives True when the player chooses Load.
+    """
+    web_note = "On the web build, a file this large can close the browser tab.\n\n" if IS_WEB else ""
+    dialogs.ask_yes_no(title, f"{detail}\n\n{web_note}Are you sure you want to load it in?",
+                       on_result=on_result, yes_label="Load", no_label=no_label)
 
 
 def export_with_overwrite_confirmation(file_path, export):
@@ -209,21 +221,22 @@ def import_json_file(game_state, title, on_loaded):
 def import_zip_to_dir(game_state, target_parent_dir, on_success=None):
     """Prompts for a .zip and unpacks it into a folder named after the archive.
 
-    Shared by the save and scenario import buttons. A folder with that name
+    Shared by the save and scenario import buttons. An archive that unpacks to more
+    than MAX_IMPORT_ZIP_BYTES asks the player first. A folder with that name
     gets the Save Scenario prompt: overwrite it, import a numbered copy, or cancel.
     """
     def extract(file_path, target_dir, overwrite):
         staging = None
         try:
+            # Unpack into a staging folder first, so a bad archive leaves no partial folder,
+            # an old folder stays untouched, and none of its files mix into the new one.
+            # The browser skips dot folders.
+            os.makedirs(target_parent_dir, exist_ok=True)
+            staging = tempfile.mkdtemp(prefix=".import-", dir=target_parent_dir)
+            extract_and_flatten_zip(file_path, staging)
             if overwrite:
-                # Unpack beside the old folder first, so a bad archive leaves it untouched
-                # and none of its files stay mixed into the new one. The browser skips dot folders.
-                staging = tempfile.mkdtemp(prefix=".import-", dir=target_parent_dir)
-                extract_and_flatten_zip(file_path, staging)
                 shutil.rmtree(target_dir)
-                os.replace(staging, target_dir)
-            else:
-                extract_and_flatten_zip(file_path, target_dir)
+            os.replace(staging, target_dir)
             # Web only: mirror the imported save into IndexedDB (no-op unless
             # target_parent_dir is one of the persisted directories).
             sync_persisted_dir(target_parent_dir)
@@ -235,15 +248,27 @@ def import_zip_to_dir(game_state, target_parent_dir, on_success=None):
                 shutil.rmtree(staging, ignore_errors=True)
             dialogs.show_error("Import Failed", str(e))
 
-    def _after_pick(file_path):
-        if not file_path:
-            return
+    def choose_target(file_path):
         target_dir = os.path.join(target_parent_dir, Path(file_path).stem)
         if os.path.isdir(target_dir):
             ask_overwrite_or_copy(target_dir, lambda path, overwrite: extract(file_path, path, overwrite),
                                   "Folder Already Exists")
         else:
             extract(file_path, target_dir, False)
+
+    def _after_pick(file_path):
+        if not file_path:
+            return
+        try:
+            size = zip_unpacked_size(file_path)
+        except (OSError, ValueError, zipfile.BadZipFile, zipfile.LargeZipFile) as e:
+            dialogs.show_error("Import Failed", str(e))
+            return
+        if size > MAX_IMPORT_ZIP_BYTES:
+            ask_load_large_file("Large Archive", f"This archive unpacks to {format_size(size)}.",
+                                lambda confirmed: choose_target(file_path) if confirmed else None)
+        else:
+            choose_target(file_path)
 
     pickers.open_file_browser(game_state, "Select Zip File", downloads_dir(),
                       extensions=[".zip"], on_result=_after_pick)

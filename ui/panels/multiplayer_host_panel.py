@@ -63,11 +63,15 @@ def load_multiplayer_moves(map_ref, on_result):
                 return
             review(rejection)
 
-        def review(rejection):
-            """Show one rejection and offer to convert a supported older move."""
+        def review(rejection, approved=frozenset()):
+            """Show one rejection and offer to load a large move or convert a supported older move.
+
+            approved holds the overrides the host already accepted for this file.
+            """
             file_name = os.path.basename(rejection["file_path"])
             cid = rejection["country_id"]
             country = queries.get_country_display_name(cid, map_ref.world.nation_data) if cid else "Unknown country"
+            override = rejection["override"]
 
             def after_details():
                 if not rejection["overridable"] or not can_import():
@@ -76,11 +80,13 @@ def load_multiplayer_moves(map_ref, on_result):
 
                 def after_choice(accepted):
                     if accepted and can_import():
+                        now_approved = approved | {override}
                         # Read and validate again. The file or host turn may have changed.
                         retry = tournament_files.load_move_files(
                             map_ref, [rejection["file_path"]],
                             map_ref.session.multiplayer_keys_dict,
-                            accept_older_versions=True,
+                            accept_older_versions="version" in now_approved,
+                            accept_large="size" in now_approved,
                             loaded_countries=summary["loaded_countries"])
                         if retry["loaded"]:
                             summary["rejected"] -= 1
@@ -89,6 +95,10 @@ def load_multiplayer_moves(map_ref, on_result):
                             summary["loaded_countries"].extend(retry["loaded_countries"])
                         elif retry["rejections"]:
                             again = retry["rejections"][0]
+                            if again["overridable"] and again["override"] not in now_approved:
+                                # A large move can also be from an older version.
+                                review(again, now_approved)
+                                return
                             retry_message = f"{file_name}\n\n{again['reason']}"
                             dialogs.show_message(
                                 "Move still rejected",
@@ -97,9 +107,14 @@ def load_multiplayer_moves(map_ref, on_result):
                             return
                     review_next()
 
+                header = f"{file_name}\nCountry: {country}"
+                if override == "size":
+                    file_exchange.ask_load_large_file("Large Move File", f"{header}\n\n{rejection['reason']}",
+                                                      after_choice, no_label="Reject")
+                    return
                 question = ("This move was made with an older game version. Converting it can lose "
                             "choices the current version reads differently. Convert and validate it?")
-                dialogs.ask_yes_no("Convert Older Move", f"{file_name}\nCountry: {country}\n\n{question}",
+                dialogs.ask_yes_no("Convert Older Move", f"{header}\n\n{question}",
                                    on_result=after_choice, yes_label="Convert", no_label="Reject")
 
             show_move_rejection(map_ref, rejection, on_result=after_details)

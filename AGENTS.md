@@ -149,6 +149,7 @@ Tuning includes stats, costs, production times, outputs, capabilities, research 
 
 - Country IDs are storage and protocol keys. Use `queries.get_country_display_name` in UI and `queries.country_picker_items` for pickers returning IDs. Show IDs only with an explicit label or to distinguish duplicate names.
 - Check ownership and permissions where state changes. Prefer disabling unavailable controls unless visibility, mode, or privacy rules require otherwise.
+- When a player's own action can harm their computer, such as by filling the disk, using too much memory, or running untrusted code, show a confirmation that states the risk and the actual size or value, then let the player continue. This includes files that a player or host chooses to load, such as zip imports, tournament files, and move files. Block an action only when it cannot work, when it would corrupt saved data, or when it bypasses permissions, move validation, or real-time server authority. Limits on network messages stay strict because no player chooses them. Use `ask_load_large_file` in `ui/dialogs/file_exchange.py` for large files, and follow `import_mod_file` for other risks.
 - Tactical players command one division while the host country remains AI-controlled. Use actual mode and spectator flags to determine editing permissions.
 
 ### AI and Diplomacy
