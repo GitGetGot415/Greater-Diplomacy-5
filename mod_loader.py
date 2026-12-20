@@ -227,7 +227,8 @@ def _path_to_module_name(rel_path):
 
 def _resolve_target(rel_path):
     """(module_name, abs_path) for a target that's a real .py file inside the
-    project, or (None, None) if the target is missing, malformed, would
+    project; (module_name, None) for a valid path inside the game folder whose
+    file does not exist; or (None, None) if the target is malformed, would
     resolve outside the game folder, or is on the reserved-targets blacklist.
     Callers should also call _is_reserved_target() to produce a more useful
     error message in the reserved case."""
@@ -249,7 +250,8 @@ def _resolve_target(rel_path):
     except ValueError:
         return None, None  # e.g. different drives on Windows
     if not os.path.isfile(abs_target):
-        return None, None
+        # Callers report "target file not found" for this case.
+        return module_name, None
     return module_name, abs_target
 
 

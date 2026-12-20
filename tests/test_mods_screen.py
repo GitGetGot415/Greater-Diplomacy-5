@@ -30,10 +30,10 @@ class ModsScreenStateTests(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def add_mod(self, filename, sandbox, *, running=False):
+    def add_mod(self, filename, sandbox, *, running=False, target="data/constants.py"):
         # data/constants.py exists in every checkout, so the mod is valid.
         with open(os.path.join(self.mods_dir, filename), "w", encoding="utf-8") as f:
-            f.write(f"# mod: target=data/constants.py sandbox={sandbox}\n")
+            f.write(f"# mod: target={target} sandbox={sandbox}\n")
         mod_loader.set_mod_enabled(filename, True)
         if running:
             mod_loader._active_mods.add(filename)
@@ -84,6 +84,27 @@ class ModsScreenStateTests(unittest.TestCase):
         screen = Mods()
         self.assertEqual(self.sandbox_button(screen).text, "Restricted")
         self.assertTrue(self.sandbox_button(screen).disabled)
+
+
+    def test_a_target_file_that_does_not_exist_is_reported_as_not_found(self):
+        self.add_mod("missing.py", "auto", target="data/no_such_module.py")
+        info = mod_loader.describe_mod("missing.py")
+        self.assertFalse(info["valid"])
+        self.assertEqual(info["error"], "target file not found: data/no_such_module.py")
+        # A path outside the game folder keeps its own message.
+        self.add_mod("outside.py", "auto", target="../outside.py")
+        self.assertEqual(mod_loader.describe_mod("outside.py")["error"],
+                         "target must be a .py file inside the game folder")
+
+    def test_the_help_button_explains_restricted_and_unrestricted_mods(self):
+        screen = Mods()
+        help_button = next(el for el in screen.elements if getattr(el, "text", "") == "?")
+        with mock.patch("screens.menus.mods.dialogs.show_info") as show_info:
+            help_button.callback()
+        show_info.assert_called_once()
+        title = show_info.call_args.args[0]
+        self.assertIn("Restricted", title)
+        self.assertIn("Unrestricted", title)
 
 
 if __name__ == "__main__":

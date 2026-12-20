@@ -1,9 +1,10 @@
 import os
 import pygame
 from data import queries
+from ui import dialogs
 from ui.dialogs import file_exchange
 from ui.navigation.screen import FolderListState
-from ui.widgets.ui_elements import Button, make_back_button
+from ui.widgets.ui_elements import Button, make_back_button, make_info_button
 from ui.rendering.font_manager import fonts
 import data.constants as c
 from data.platform import IS_WEB
@@ -13,6 +14,24 @@ SUBTEXT_COLOR = (180, 180, 180)
 # The bright shades of this screen's orange and red buttons.
 REQUEST_TEXT_COLOR = c.UI_COLORS["orange"][1]
 ERROR_TEXT_COLOR = c.UI_COLORS["red"][1]
+HELP_BUTTON_GAP = 10  # between Import Mod and its help button
+
+MODS_HELP = (
+    "A mod replaces part of the game's own code. Each mod is Restricted or Unrestricted. "
+    "A new mod is Restricted.\n\n"
+    "Restricted: the game blocks the mod when it tries to read, write, or delete files, list folders, "
+    "start programs, or open network connections. This includes game code that the mod runs. "
+    "If a Restricted mod tries one of these, the game turns the mod off. Restart the game to play without it.\n\n"
+    "Unrestricted: the mod can do everything that the game can do, including use your files and the network.\n\n"
+    "Restricted does not make a mod safe. A mod that is made to get around these limits can do so. "
+    "Any mod can also read game data, such as your settings and API keys, and change any game rule. "
+    "Only install mods from people you trust.\n\n"
+    "\"This mod asks to be Unrestricted\": the mod needs more access. It stays Restricted until you "
+    "set it to Unrestricted.\n"
+    "\"This mod is always Restricted\": the mod cannot be set to Unrestricted.\n\n"
+    "In the browser version, every mod is Unrestricted.\n\n"
+    "Changes take effect after you restart the game."
+)
 
 class Mods(FolderListState):
     """Import/list/toggle/delete screen for .py source-patch mods.
@@ -92,14 +111,18 @@ class Mods(FolderListState):
             queries.sync_persisted_dir(self.managed_dir)
         self.refresh_ui()
 
+    def show_help(self):
+        dialogs.show_info("Restricted and Unrestricted Mods", MODS_HELP, align="left")
+
     def refresh_ui(self):
-        self.elements = [
-            make_back_button(self.exit_screen),
-            Button(160, 20, "medium", "green", "Import Mod (.py)",
-                   lambda: file_exchange.import_mod_file(self, self.refresh_ui)),
-        ]
+        import_btn = Button(160, 20, "medium", "green", "Import Mod (.py)",
+                            lambda: file_exchange.import_mod_file(self, self.refresh_ui))
+        self.elements = [make_back_button(self.exit_screen), import_btn]
         for el in self.elements:
             el.text_align = "left"
+        help_y_offset = (import_btn.rect.height - c.SIZES["scenario_setting_info"][1]) // 2
+        self.elements.append(make_info_button(import_btn.rect.right + HELP_BUTTON_GAP, import_btn.rect.y,
+                                              self.show_help, help_y_offset))
 
         self._row_subtext = []
         mods = self.list_folders()
