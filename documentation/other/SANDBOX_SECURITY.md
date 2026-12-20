@@ -18,9 +18,11 @@ This document explains what the mod loader's sandbox does, what it does **not** 
 
 A mod is either **sandboxed** or **unsandboxed**. The per-mod toggle lives in `mods/enabled_mods.json`; new mods default to sandboxed.
 
-When a sandboxed mod is loaded, `mod_loader._ModSourceLoader.exec_module` registers `id(module.__dict__)` into a private set captured by an `sys.addaudithook`-installed callback. The hook (PEP 578) intercepts a curated list of dangerous operations at the C level — `open`, `os.remove`, `os.system`, `subprocess.Popen`, `socket.*`, `ctypes.*`, and so on — and walks the full Python call stack at fire time. If **any** frame on the stack has its `f_globals` registered as a sandboxed mod's `__dict__`, the hook raises `PermissionError`.
+Players see these states as **Restricted** and **Unrestricted**. The Mods screen button shows Restricted, Unrestricted, Restricting... or Unrestricting... (the last two until a restart), and Unrestricted (web) on the web build. The labels say "Restricted" rather than "Sandboxed" so that they do not promise safety. The stored names did not change: `"sandboxed"` in `enabled_mods.json` and `sandbox=on|off|auto` in a mod's manifest line.
 
-The set of sandboxed module-dict ids is held in a closure inside `_install_sandbox_audit_hook`. It is **not** stored as a module attribute the mod can reach. The blocked-event tables (`_SANDBOX_BLOCKED_EVENTS`, `_SANDBOX_BLOCKED_PREFIXES`) are similarly snapshotted into the hook's closure at install time as frozen tuples, so reassigning them on `mod_loader`'s globals later has no effect.
+When a sandboxed mod is loaded, `mod_loader._ModSourceLoader.exec_module` registers `id(module.__dict__)`, together with the mod's file name, into a private table captured by an `sys.addaudithook`-installed callback. The hook (PEP 578) intercepts a curated list of dangerous operations at the C level — `open`, `os.remove`, `os.system`, `subprocess.Popen`, `socket.*`, `ctypes.*`, and so on — and walks the full Python call stack at fire time. If **any** frame on the stack has its `f_globals` registered as a sandboxed mod's `__dict__`, the hook turns that mod off and raises `PermissionError` (see [When a block fires](#when-a-block-fires)).
+
+The table of sandboxed module-dict ids is held in a closure inside `_install_sandbox_audit_hook`. It is **not** stored as a module attribute the mod can reach. The blocked-event tables (`_SANDBOX_BLOCKED_EVENTS`, `_SANDBOX_BLOCKED_PREFIXES`) are similarly snapshotted into the hook's closure at install time as frozen tuples, so reassigning them on `mod_loader`'s globals later has no effect.
 
 ### What this closes
 
@@ -38,17 +40,19 @@ The bypasses below all worked against the post-#22 sandbox design and no longer 
 def _install_sandbox_audit_hook():
     blocked_events = frozenset(_SANDBOX_BLOCKED_EVENTS)
     blocked_prefixes = tuple(_SANDBOX_BLOCKED_PREFIXES)
-    sandboxed_dict_ids = set()        # <-- private to this closure
+    sandboxed_dict_ids = {}           # <-- private to this closure: dict id -> mod file name
     sandboxed_module_refs = []       # strong refs so __dict__ isn't GC'd
 
-    def register(module):
-        sandboxed_dict_ids.add(id(module.__dict__))
+    def register(module, mod_filename):
+        sandboxed_dict_ids[id(module.__dict__)] = mod_filename
         sandboxed_module_refs.append(module)
 
     def hook(event, args):
         ...
         while frame is not None:
-            if id(frame.f_globals) in sandboxed_dict_ids:
+            mod_filename = sandboxed_dict_ids.get(id(frame.f_globals))
+            if mod_filename is not None:
+                turn_off(mod_filename)
                 raise PermissionError(...)
             frame = frame.f_back
 
@@ -56,9 +60,30 @@ def _install_sandbox_audit_hook():
     return register  # stored as mod_loader._register_sandboxed_module
 ```
 
-A mod can `import mod_loader` and reassign `mod_loader._register_sandboxed_module = lambda m: None` — but that only prevents *future* registrations. The mod's own module was already registered before its top-level code ran.
+A mod can `import mod_loader` and reassign `mod_loader._register_sandboxed_module = lambda *args: None` — but that only prevents *future* registrations. The mod's own module was already registered before its top-level code ran.
 
-The closure-captured `sandboxed_dict_ids` set itself is not reachable from any module attribute. The only way to clear it would be to reach the closure's cell, which requires CPython-internal access (`ctypes`, frame introspection on the hook function itself, etc.).
+The closure-captured `sandboxed_dict_ids` table itself is not reachable from any module attribute. The only way to clear it would be to reach the closure's cell, which requires CPython-internal access (`ctypes`, frame introspection on the hook function itself, etc.).
+
+### When a block fires
+
+The hook still blocks the operation, and it also turns the mod off in `enabled_mods.json`, so the mod does not run on the next launch. The `PermissionError` names the mod:
+
+```
+'os.listdir' is blocked because the Restricted mod 'foo.py' tried to use it,
+so the game turned the mod off. Restart the game to play without it. If you
+trust the mod and it needs this access, turn it on again and set it to
+Unrestricted on the Mods screen.
+```
+
+This prevents a soft lock. A mod replaces a complete module, so a Restricted mod that replaces a screen fails each time that screen calls game code that reads files. If that screen is the Mods screen, which lists `mods/`, the game fails at every launch, and the player could turn the mod off only by editing `enabled_mods.json` by hand. Now the first failure turns the mod off, and the next launch starts normally. A failure during play shows the mod as `[FALSE ON RESTART]` on the Mods screen.
+
+Consequences:
+
+- **Any** blocked operation turns the mod off, including one the mod catches. A Restricted mod must not try blocked operations as a feature test. If it needs the access, mark it `sandbox=off` and ask the player to set it to Unrestricted.
+- A mod is turned off only once per process, so a mod that retries every frame does not rewrite `enabled_mods.json` every frame.
+- Code a mod defines is still checked when it calls game code. If the game code reads or writes a file, that is blocked too and the mod is turned off. A mod that adds to a screen should add its changes after the real screen is built, and should not replace screens that read files.
+
+How the write stays safe: the write calls module functions in `mod_loader` (`set_mod_enabled` and the functions it uses), and a mod can replace those. The hook must therefore stay fully on during the write, or a mod's replacement function would run with no checks. On desktop, `turn_off()` writes from a new short thread whose stack has no mod frame, so the ordinary rules permit the write, and a mod's replacement function is still blocked. The `hijack the turn-off write` case in `tests/test_mod_loader_security.py` checks this. pygbag has no threads, so on web `turn_off()` relaxes the hook for its own write on the blocked thread. That is acceptable only because the sandbox protects nothing on web (see [Residual hole 3](#residual-hole-3-web-builds)). On web the change is also copied to IndexedDB, when `data.platform` is already loaded.
 
 ### Why import machinery is carved out
 
@@ -124,7 +149,7 @@ sandbox does not extend to platform.window or browser APIs. Treat it as
 fully privileged. See issue #51 for a proposed WASM runtime.
 ```
 
-The Mods screen shows "No sandbox (web)" in place of the sandbox toggle on web, and the import dialog says the same.
+The Mods screen shows "Unrestricted (web)" in place of the sandbox toggle on web, and the import dialog says that mods on web are unrestricted.
 
 This is honest labelling, not a fix. A WebAssembly runtime is proposed in issue #51, but it is not planned. Until then, no fix exists.
 
@@ -158,22 +183,24 @@ For those threat models, the answer is: don't install the mod. A WebAssembly run
 
 ### For mod authors
 
-- Mark your mod `sandbox=on` in the manifest if it doesn't need filesystem / process / network access. The sandbox is a feature, not a hindrance — it tells users your mod is safe.
-- Mark your mod `sandbox=off` if it genuinely needs file access (e.g., a save-import mod, an export-to-PNG mod). The user still has to toggle Unsandboxed on the Mods screen; `sandbox=off` in the manifest is a hint that the mod needs that, not an override of the user's preference.
+- Mark your mod `sandbox=on` in the manifest if it doesn't need filesystem / process / network access. This tells users that your mod does not need that access. It does not make the mod safe.
+- Mark your mod `sandbox=off` if it genuinely needs file access (e.g., a save-import mod, an export-to-PNG mod). The user still has to set it to Unrestricted on the Mods screen; `sandbox=off` in the manifest is a hint that the mod needs that, not an override of the user's preference.
+- A Restricted mod that tries a blocked operation is turned off, even if it catches the `PermissionError` (see [When a block fires](#when-a-block-fires)). Do not try a blocked operation to find out whether you have access.
 - Don't try to defeat the sandbox. If you find yourself reaching for `globals().pop` or `exec(..., {})` to get around a `PermissionError`, your mod probably should be `sandbox=off` instead.
 
 ### For users
 
 - **Read the mod source before enabling it.** The mod file is plain Python; you can open it in any text editor.
 - Don't enable mods from sources you don't trust. The sandbox narrows the blast radius of bugs and lazy maliciousness; it does not turn an untrusted mod into a safe one.
-- On the web build, **sandboxed means nothing**. The Mods screen shows "No sandbox (web)" and the toggle is disabled. Treat every mod on web as fully privileged over your browser session.
-- If a mod you trust needs file access, toggle it to Unsandboxed on the Mods screen. The toggle is explicit; a sandboxed mod that suddenly stops working because it can't open a file is doing exactly what you want.
+- On the web build, **Restricted means nothing**. The Mods screen shows "Unrestricted (web)" and the toggle is disabled. Treat every mod on web as fully privileged over your browser session.
+- If a Restricted mod tries a blocked operation, the game turns it off and tells you which mod it was. Restart the game to play without it. If you trust the mod and it needs that access, turn it on again and set it to Unrestricted on the Mods screen.
 
 ### For contributors
 
 - Do not add anything to `_SANDBOX_BLOCKED_EVENTS` without checking it doesn't fire during normal game operation. If it does, you'll break the game.
 - Do not remove the import-machinery carve-out in `_install_sandbox_audit_hook`. Without it, every `import` from a sandboxed mod fails.
-- Do not move the sandboxed-dict-ids set out of the closure into a module attribute. The whole point is that a mod can't reach it.
+- Do not move the sandboxed-dict-ids table out of the closure into a module attribute. The whole point is that a mod can't reach it.
+- Do not relax the hook on desktop, not even for the loader's own work. Any function the loader calls during that time can be one a mod replaced. Do loader file writes from a thread with no mod frame, as `turn_off()` does.
 - If you find a new bypass, add a test case to `tests/test_mod_loader_security.py` *before* you fix it. The test suite is the regression net.
 
 ---

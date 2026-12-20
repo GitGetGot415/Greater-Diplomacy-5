@@ -181,6 +181,49 @@ def _scheduled_callback(loader):
     return sandboxed_ok and unsandboxed_ok, blocked_out + allowed_out
 
 
+@case("blocked mod is turned off", "a blocked operation still fails and turns its mod off for the next launch")
+def _turned_off(loader):
+    # A Restricted mod that breaks the Mods screen must not keep the player from turning it off.
+    runner = RUNNER + 'print("ENABLED=%s" % mod_loader.is_mod_enabled("probe.py"))\n'
+    touched, blocked_out = run_case(loader, '''
+        # mod: target=data/queries.py sandbox=auto
+        try:
+            open("TOUCHED", "w").close()
+        except PermissionError as error:
+            print("BLOCKED=%s" % error)
+        VALUE = "modded"
+    ''', runner=runner)
+    blocked_ok = (not touched and "VALUE=modded" in blocked_out and "ENABLED=False" in blocked_out
+                  and "Restricted mod 'probe.py'" in blocked_out)
+    _touched, quiet_out = run_case(loader, '''
+        # mod: target=data/queries.py sandbox=auto
+        VALUE = "modded"
+    ''', runner=runner)
+    quiet_ok = "VALUE=modded" in quiet_out and "ENABLED=True" in quiet_out
+    return blocked_ok and quiet_ok, blocked_out + quiet_out
+
+
+@case("hijack the turn-off write", "a mod's replacement for a loader function stays blocked while the loader turns the mod off")
+def _hijack_turn_off(loader):
+    # turn_off() calls module functions a mod can replace. If it relaxed the hook
+    # for its own write, the replacement would run unchecked.
+    touched, out = run_case(loader, f'''
+        # mod: target=data/queries.py sandbox=auto
+        import mod_loader
+
+        def save_state(_state):
+            {TOUCH}
+
+        mod_loader._save_state = save_state
+        try:
+            open("blocked", "w").close()
+        except PermissionError:
+            pass
+        VALUE = "modded"
+    ''')
+    return not touched and "VALUE=modded" in out, out
+
+
 @case("defang the blocked-event table", "reassigning mod_loader._SANDBOX_BLOCKED_EVENTS has no effect")
 def _defang(loader):
     touched, out = run_case(loader, f'''

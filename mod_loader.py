@@ -32,6 +32,7 @@ would miss every module already imported by that point.
 Every mod is either sandboxed or unsandboxed.
 The audit hook checks selected operations against registered module globals on the active Python call stack.
 It also checks functions defined in a sandboxed mod when timers or threads call them.
+A sandboxed mod that tries a blocked operation is turned off from the next launch on.
 See documentation/other/SANDBOX_SECURITY.md for settings, import exceptions, and limitations.
 The sandbox does not make untrusted code safe.
 
@@ -54,6 +55,7 @@ import importlib.util
 import json
 import os
 import sys
+import threading
 
 
 def _base_dir():
@@ -407,7 +409,7 @@ _audit_hook_installed = False
 # *registrar* (rather than the set itself) as a module attribute is fine:
 # the set is captured in the registrar's closure and is not reachable by
 # reassigning this name. A sandboxed mod that reassigns
-# _register_sandboxed_module = lambda m: None only breaks *future*
+# _register_sandboxed_module = lambda *args: None only breaks *future*
 # registrations -- its own module was already registered before its
 # top-level code started running.
 _register_sandboxed_module = None
@@ -430,16 +432,63 @@ def _install_sandbox_audit_hook():
     blocked_prefixes = tuple(_SANDBOX_BLOCKED_PREFIXES)
     import_prefixes = tuple(_IMPORT_MACHINERY_PREFIXES)
 
-    # id(module.__dict__) for every sandboxed module registered this
-    # process. We hold strong refs to the modules themselves so their
-    # __dict__ isn't GC'd before the module is (which would let a future
-    # dict get the same id() and falsely read as sandboxed).
-    sandboxed_dict_ids = set()
+    # id(module.__dict__) -> mod filename for every sandboxed module
+    # registered this process. We hold strong refs to the modules themselves
+    # so their __dict__ isn't GC'd before the module is (which would let a
+    # future dict get the same id() and falsely read as sandboxed).
+    sandboxed_dict_ids = {}
     sandboxed_module_refs = []
+    # Mods this process already turned off, so a mod that retries every frame
+    # does not rewrite enabled_mods.json every frame.
+    turned_off = set()
+    # Web only: set while turn_off() writes enabled_mods.json on the blocked
+    # mod's own thread, so the hook does not block that write. Desktop never
+    # sets it (see turn_off).
+    state_write = threading.local()
+    start_thread = threading.Thread
 
-    def register(module):
-        sandboxed_dict_ids.add(id(module.__dict__))
+    def register(module, mod_filename):
+        sandboxed_dict_ids[id(module.__dict__)] = mod_filename
         sandboxed_module_refs.append(module)
+
+    def write_turned_off(mod_filename):
+        try:
+            set_mod_enabled(mod_filename, False)
+        except OSError as e:
+            print(f"[WARN] Could not turn off mod '{mod_filename}': {e}")
+            return
+        # pygbag's filesystem is in memory, so the change must also reach IndexedDB.
+        # Use only loaded modules: importing here could wait on an import lock the blocked thread holds.
+        platform_module, constants = sys.modules.get("data.platform"), sys.modules.get("data.constants")
+        if sys.platform == "emscripten" and platform_module and constants:
+            platform_module.sync_persisted_dir(constants.MODS_DIR)
+        print(f"Turned off mod '{mod_filename}': it tried an operation that Restricted mods cannot use.")
+
+    def turn_off(mod_filename):
+        """Disable a mod that tried a blocked operation, from the next launch on.
+
+        A Restricted mod that replaces a screen can make that screen fail every
+        time it opens. If that screen is the Mods screen, the player could not
+        turn the mod off without editing enabled_mods.json by hand.
+        """
+        if mod_filename in turned_off:
+            return
+        turned_off.add(mod_filename)
+        if sys.platform == "emscripten":
+            # pygbag has no threads. Relaxing the hook for this write is
+            # acceptable only because the sandbox protects nothing on web.
+            state_write.active = True
+            try:
+                write_turned_off(mod_filename)
+            finally:
+                state_write.active = False
+            return
+        # Never relax the hook on desktop: the write calls module functions a mod
+        # can replace, and its replacement would then run unchecked. A new thread
+        # has no mod frame on its stack, so the ordinary rules permit the write.
+        writer = start_thread(target=write_turned_off, args=(mod_filename,), name="gd5-mod-turn-off")
+        writer.start()
+        writer.join(timeout=5)
 
     def is_import_machinery(frame):
         if frame is None:
@@ -456,6 +505,8 @@ def _install_sandbox_audit_hook():
         if event not in blocked_events and not any(
             event.startswith(p) for p in blocked_prefixes
         ):
+            return
+        if getattr(state_write, "active", False):
             return
         # frame 0 is this hook itself; frame 1 is whatever Python code directly
         # invoked the audited operation.
@@ -498,12 +549,16 @@ def _install_sandbox_audit_hook():
         # Mod-defined callbacks retain their registered globals, including on timers.
         # Deferred code with unregistered globals can lack a sandboxed frame.
         # See documentation/other/SANDBOX_SECURITY.md.
+        # The blocked mod is turned off so it cannot block the same screen on the next launch.
         while frame is not None:
-            if id(frame.f_globals) in sandboxed_dict_ids:
+            mod_filename = sandboxed_dict_ids.get(id(frame.f_globals))
+            if mod_filename is not None:
+                turn_off(mod_filename)
                 raise PermissionError(
-                    f"'{event}' is blocked because a Restricted mod is on "
-                    "the call stack. Switch the mod to Unrestricted on the "
-                    "Mods screen if it genuinely needs this capability."
+                    f"'{event}' is blocked because the Restricted mod '{mod_filename}' "
+                    "tried to use it, so the game turned the mod off. Restart the game "
+                    "to play without it. If you trust the mod and it needs this access, "
+                    "turn it on again and set it to Unrestricted on the Mods screen."
                 )
             frame = frame.f_back
 
@@ -536,7 +591,7 @@ class _ModSourceLoader(importlib.abc.Loader):
             # is NOT this module's _SANDBOX_MARKER in module.__dict__, so
             # the mod cannot globals().pop(...) its way out.
             if _register_sandboxed_module is not None:
-                _register_sandboxed_module(module)
+                _register_sandboxed_module(module, self.mod_filename)
         code = compile(self.source, self.origin, "exec")
         try:
             exec(code, module.__dict__)
