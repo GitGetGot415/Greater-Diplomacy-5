@@ -317,13 +317,12 @@ def import_mod_file(game_state, on_success=None):
         if not file_path:
             return
         if IS_WEB:
-            sandbox_note = ("On the web build there is no sandbox. The mod can use "
+            sandbox_note = ("On the web build mods are unrestricted. The mod can use "
                             "everything your browser session can.")
         else:
-            sandbox_note = ("It will run sandboxed by default (no file or process "
-                            "access, see the Mods screen to change that) -- but "
-                            "sandboxing is a best-effort guard, not a hard "
-                            "security boundary.")
+            sandbox_note = ("It is Restricted by default: the game blocks its direct "
+                            "file, process and network access. A mod can still get "
+                            "around these limits, so they do not make a mod safe.")
         dialogs.ask_yes_no(
             "Install Mod",
             "This mod replaces part of the game's own code. "

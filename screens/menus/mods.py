@@ -20,10 +20,12 @@ class Mods(FolderListState):
     made on this screen needs a restart to take effect.
 
     Each mod is also independently sandboxed or unsandboxed (sandboxed by
-    default): a sandboxed mod's own code can't touch the filesystem or spawn
-    processes/sockets, only replace behavior. See mod_loader.py's "Sandboxing"
-    section for what that does and doesn't protect against. On web the sandbox
-    does not apply, so the sandbox button shows "No sandbox (web)" and is disabled.
+    default). The screen calls these Restricted and Unrestricted: the sandbox
+    blocks a mod's direct file, process and network access, but a determined
+    mod can get around it, so the labels must not promise safety. See
+    mod_loader.py's "Sandboxing" section for what it does and doesn't protect
+    against. On web the sandbox does not apply, so the sandbox button shows
+    "Unrestricted (web)" and is disabled.
     """
     _row_subtext = ()
 
@@ -116,22 +118,22 @@ class Mods(FolderListState):
             name_color, state_label = "yellow",   "[FALSE ON RESTART]   "
 
         # Same four-color scheme as the enabled/disabled state above, applied
-        # to sandboxed/unsandboxed: green/red when the declared setting
+        # to Restricted/Unrestricted: green/red when the declared setting
         # already matches what's actually running, orange/yellow -- with the
         # label itself switched to the "-ing..." form -- when it's queued but
         # won't take effect until a restart.
         # On web the audit hook cannot see browser calls (platform.window), so the
         # setting protects nothing. Do not show a sandbox state there.
         if IS_WEB:
-            sandbox_color, sandbox_label = "red", "No sandbox (web)"
+            sandbox_color, sandbox_label = "red", "Unrestricted (web)"
         elif sandboxed and sandbox_active:
-            sandbox_color, sandbox_label = "green", "Sandboxed"
+            sandbox_color, sandbox_label = "green", "Restricted"
         elif not sandboxed and not sandbox_active:
-            sandbox_color, sandbox_label = "red", "Unsandboxed"
+            sandbox_color, sandbox_label = "red", "Unrestricted"
         elif sandboxed and not sandbox_active:
-            sandbox_color, sandbox_label = "orange", "Sandboxing..."
+            sandbox_color, sandbox_label = "orange", "Restricting..."
         else:
-            sandbox_color, sandbox_label = "yellow", "Unsandboxing..."
+            sandbox_color, sandbox_label = "yellow", "Unrestricting..."
 
         name_btn = Button(20, btn_y, "save_file", name_color, f"{state_label} {filename}",
                           lambda f=filename: self.toggle_mod(f))

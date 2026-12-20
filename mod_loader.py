@@ -501,8 +501,8 @@ def _install_sandbox_audit_hook():
         while frame is not None:
             if id(frame.f_globals) in sandboxed_dict_ids:
                 raise PermissionError(
-                    f"'{event}' is blocked because a sandboxed mod is on "
-                    "the call stack. Switch the mod to Unsandboxed on the "
+                    f"'{event}' is blocked because a Restricted mod is on "
+                    "the call stack. Switch the mod to Unrestricted on the "
                     "Mods screen if it genuinely needs this capability."
                 )
             frame = frame.f_back
@@ -706,8 +706,8 @@ def _effective_sandbox_setting(filename, declared_sandbox):
         return True
     if declared_sandbox == "off":
         if is_mod_sandboxed(filename):
-            print(f"Mod '{filename}' declares sandbox=off but the user has it sandboxed; "
-                  "honoring the user's setting (sandboxed). Switch it to Unsandboxed on "
+            print(f"Mod '{filename}' declares sandbox=off but the user has it Restricted; "
+                  "honoring the user's setting. Switch it to Unrestricted on "
                   "the Mods screen if the mod genuinely needs file access.")
             return True
         return False
