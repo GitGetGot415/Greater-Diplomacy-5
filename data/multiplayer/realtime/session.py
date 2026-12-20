@@ -66,6 +66,16 @@ MAX_SERVER_PORT = 65535
 # Initial map bundles include four PNGs. Keep a firm bound while allowing the
 # large historical maps to join without fragile ad-hoc chunking.
 MAX_FRAME_BYTES = 64 * 1024 * 1024
+# Only the host sends map bundles. The host accepts much smaller messages from guests: a stream
+# that has not joined sends only a join or reconnect, and a joined guest sends at most an order draft.
+MAX_JOIN_FRAME_BYTES = 16 * 1024
+MAX_GUEST_FRAME_BYTES = 8 * 1024 * 1024
+# Each read takes at most this many bytes, so a message's memory grows only as its bytes arrive.
+RECEIVE_CHUNK_BYTES = 1024 * 1024
+# A guest sends its join or reconnect as soon as it connects. The host ends a stream that has
+# not joined within this time, and refuses new streams while this many have not joined.
+JOIN_SECONDS = 30.0
+MAX_UNJOINED_CONNECTIONS = 64
 # How long the host keeps a guest stream open after its final message. A guest closes as soon as
 # it reads that message, which can come seconds later behind states already queued on a slow link.
 # The limit only ends streams whose guest never closes: ending one earlier resets it on Windows,
@@ -233,13 +243,13 @@ def encode_message(message_type: str, session_id: str, payload: dict[str, Any] |
     return struct.pack("!I", len(raw)) + raw
 
 
-def read_message(sock: socket.socket) -> dict[str, Any]:
-    """Read exactly one bounded protocol frame."""
+def read_message(sock: socket.socket, max_bytes: int = MAX_FRAME_BYTES) -> dict[str, Any]:
+    """Read exactly one protocol frame of at most ``max_bytes``."""
     def receive_exactly(count: int) -> bytes:
         parts: list[bytes] = []
         remaining = count
         while remaining:
-            chunk = sock.recv(remaining)
+            chunk = sock.recv(min(remaining, RECEIVE_CHUNK_BYTES))
             if not chunk:
                 raise ConnectionError("Connection closed.")
             parts.append(chunk)
@@ -247,8 +257,10 @@ def read_message(sock: socket.socket) -> dict[str, Any]:
         return b"".join(parts)
 
     size = struct.unpack("!I", receive_exactly(4))[0]
-    if not 2 <= size <= MAX_FRAME_BYTES:
+    if size < 2:
         raise RealtimeError("Invalid network message size.")
+    if size > max_bytes:
+        raise RealtimeError("Network message is too large.")
     try:
         message = json.loads(receive_exactly(size).decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -992,6 +1004,8 @@ class RealtimeServer:
         self._open_connections: set[socket.socket] = set()
         # Guest streams that received their final message and are waiting for the guest to close.
         self._ending_connections: set[socket.socket] = set()
+        # Streams that have not joined, from each raw socket to its current (raw or TLS) stream.
+        self._unjoined_connections: dict[socket.socket, socket.socket] = {}
         self._connection_lock = threading.Lock()
         self._relay_transport = None
         self._timer_started = False
@@ -1134,6 +1148,17 @@ class RealtimeServer:
         timer.daemon = True
         timer.start()
 
+    def _end_unjoined(self, raw_connection: socket.socket) -> None:
+        """End a stream that did not join within JOIN_SECONDS. shutdown() wakes its reader."""
+        with self._connection_lock:
+            stream = self._unjoined_connections.get(raw_connection)
+            if stream is None:
+                return
+            # Shut the OS socket only. SSLSocket.shutdown also drops the TLS object,
+            # which a TLS handshake that has not started yet still needs.
+            try: socket.socket.shutdown(stream, socket.SHUT_RDWR)
+            except OSError: pass
+
     def _broadcast_shutdown(self, reason: str) -> None:
         """Best-effort final notice before ``stop`` closes the TLS streams."""
         with self._clients_lock:
@@ -1198,15 +1223,32 @@ class RealtimeServer:
         player_id: str | None = None
         raw_connection = connection
         with self._connection_lock:
-            self._open_connections.add(raw_connection)
+            refused = len(self._unjoined_connections) >= MAX_UNJOINED_CONNECTIONS
+            if refused:
+                self._open_connections.discard(raw_connection)
+            else:
+                self._open_connections.add(raw_connection)
+                self._unjoined_connections[raw_connection] = raw_connection
+        if refused:
+            try: raw_connection.close()
+            except OSError: pass
+            return
+        join_timer = threading.Timer(JOIN_SECONDS, self._end_unjoined, (raw_connection,))
+        join_timer.daemon = True
+        join_timer.start()
         try:
             assert self._tls_context is not None
-            connection = self._tls_context.wrap_socket(connection, server_side=True)
             with self._connection_lock:
+                # Wrapping moves the OS socket to the TLS stream. Do it under the lock
+                # so that the join deadline always shuts the stream that owns the socket.
+                connection = self._tls_context.wrap_socket(connection, server_side=True,
+                                                           do_handshake_on_connect=False)
                 self._open_connections.add(connection)
+                self._unjoined_connections[raw_connection] = connection
+            connection.do_handshake()
             while not self._stopped.is_set() and connection not in self._ending_connections:
                 try:
-                    message = read_message(connection)
+                    message = read_message(connection, MAX_GUEST_FRAME_BYTES if player_id else MAX_JOIN_FRAME_BYTES)
                 except GameVersionError:
                     # Tell the guest why before the connection closes. Older guests show this error too.
                     self._send_message(connection, "error", {"message": (
@@ -1230,6 +1272,9 @@ class RealtimeServer:
                     # a host-originated state broadcast in that same instant.
                     with self._clients_lock:
                         self._clients[player_id] = connection
+                    with self._connection_lock:
+                        self._unjoined_connections.pop(raw_connection, None)
+                    join_timer.cancel()
                 self._send_message(connection, "ok", self._project_payload(result, player_id), message.get("request_id"))
         except (ConnectionError, OSError, ssl.SSLError, RealtimeError) as exc:
             if connection not in self._ending_connections:
@@ -1238,6 +1283,9 @@ class RealtimeServer:
                 except OSError:
                     pass
         finally:
+            join_timer.cancel()
+            with self._connection_lock:
+                self._unjoined_connections.pop(raw_connection, None)
             if player_id:
                 # ``kick_player`` already removed a lobby guest.  The stream
                 # then reaches this cleanup path too, where disconnect must be
