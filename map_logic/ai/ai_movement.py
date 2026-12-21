@@ -822,10 +822,20 @@ def _tile_pressure(assignments, stacks, tile, capacity=None, factory_bonus=0):
 _PATH_SEARCH_CACHE_LIMIT = 128
 
 
-def _search_target_paths(start_id, target_ids, allowed_prov_ids, id_to_province,
-                         is_convoy, is_ship, moving_nation, nation_data,
-                         unit_speed, water_ids, neighbor_ids):
+def _search_target_paths(context, unit, start_id, target_ids, allowed_prov_ids,
+                         is_ship, allow_embark, speed, water_ids, neighbor_ids):
     """Discover candidate paths without consulting changing assignments."""
+    world = world_for(context)
+    provinces = world.id_to_province
+    nation_data = world.nation_data
+    # A land force can plan a sea crossing before it has a conversion order.
+    # Test those edges as a convoy. The order service still validates conversion
+    # at the coast, and normal land movement stops before embarkation.
+    can_step = queries.unit_move_step_check(unit, nation_data, context=context)
+    if allow_embark:
+        embarked = unit.copy()
+        queries.load_transport(embarked, "Convoy", context=context)
+        can_sail = queries.unit_move_step_check(embarked, nation_data, context=context)
     # Partial paths are cons cells -- (tile_id, cell_it_came_from) -- rather than
     # lists. Extending one is a single tuple instead of copying the whole path,
     # and branches share their common prefix, which matters because this search
@@ -837,7 +847,6 @@ def _search_target_paths(start_id, target_ids, allowed_prov_ids, id_to_province,
     counter = 1
 
     # Costs and the depth limit only depend on the unit, so resolve them once.
-    speed = max(1.0, float(unit_speed))
     land_step = 1.0 if is_ship else 1.0 / speed
     sea_step = 1.0 * ai_tuning.AI_SEA_PATH_PENALTY_MULTIPLIER
     # DEPTH OF 10 SO AI CAN SEE FAR (Scaled by speed)
@@ -856,40 +865,26 @@ def _search_target_paths(start_id, target_ids, allowed_prov_ids, id_to_province,
         if found_cost != -1.0 and current_cost > found_cost + depth_slack:
             break
 
-        neighbors = neighbor_ids.get(curr)
-        if not neighbors: continue
-
+        current = provinces[curr]
         curr_is_water = curr in water_ids
 
-        for n_id in neighbors:
-            # --- NEW CONVOY AND NAVAL BFS RULE ---
+        for n_id in neighbor_ids.get(curr, ()):
+            if n_id not in allowed_prov_ids and n_id not in target_ids:
+                continue
             dest_is_water = n_id in water_ids
+            if is_ship and not (curr_is_water or dest_is_water):
+                continue  # The AI routes ships between ports through water.
+            if allow_embark and (curr_is_water or dest_is_water):
+                if (not curr_is_water and not current.get("is_coastal", False)) or not can_sail(current, provinces[n_id]):
+                    continue
+            elif not can_step(current, provinces[n_id]):
+                continue
 
-            if is_convoy or is_ship:
-                if not curr_is_water and not dest_is_water:
-                    continue # Convoys and Ships on land cannot move to another land tile
-
-                if not dest_is_water:
-                    n_prov = id_to_province[n_id]
-
-                    if is_ship:
-                        # Ships can only enter friendly coastal tiles
-                        if not queries.can_ships_enter(moving_nation, n_prov, nation_data):
-                            continue
-
-                    if is_convoy:
-                        # Convoys landing must obey land border rules
-                        if not queries.can_land_units_enter(moving_nation, n_prov, nation_data):
-                            continue
-
-            # --- NEW: Cost Calculation for Dijkstra ---
             # Land unit over water (Convoy) pays the sea penalty; everything else
             # pays its own per-tile rate.
             step_cost = sea_step if (dest_is_water and not is_ship) else land_step
 
             new_cost = current_cost + step_cost
-
-            # --- BLOCK SUICIDE PATHS ---
 
             if n_id in target_ids:
                 valid_paths.append((new_cost, (n_id, path)))
@@ -904,28 +899,30 @@ def _search_target_paths(start_id, target_ids, allowed_prov_ids, id_to_province,
     return tuple(valid_paths)
 
 
-def _bfs_nearest_target(start_id, target_ids, allowed_prov_ids, id_to_province, target_assignments, is_convoy=False, is_ship=False, moving_nation=None, nation_data=None, unit_speed=1.0, water_ids=None, neighbor_ids=None, target_stacks=None, target_capacity=None, path_cache=None, factory_bonuses=None):
-    """Finds shortest path using Dijkstra. Returns the path to the target with the least units assigned."""
+def _bfs_nearest_target(context, unit, start_id, target_ids, allowed_prov_ids, target_assignments, *,
+                        allow_embark=False, water_ids, neighbor_ids, target_stacks=None,
+                        target_capacity=None, path_cache=None, factory_bonuses=None):
+    """Use weighted paths to reach the target with the most room for another unit."""
+    if queries.unit_is_air_drop_recovering(unit):
+        return []
     if target_stacks is None:
         target_stacks = {}
     if target_capacity is None:
         target_capacity = {}
-    if water_ids is None:
-        water_ids = {p_id for p_id, p in id_to_province.items() if queries.is_water_province(p)}
-    if neighbor_ids is None:
-        neighbor_ids = build_neighbor_index(id_to_province)
+    speed = max(1.0, float(queries.unit_movement_speed(unit)))
+    unit_type = unit.get("type", "")
+    is_ship = _is_combat_ship(unit_type, context=context)
 
     # This cache is scoped to one nation's order pass, where graph, entry
     # permissions and waters are fixed. The complete target set matters: it
     # determines both which paths exist and where the depth cutoff starts.
-    key = (start_id, frozenset(target_ids), is_convoy, is_ship,
-           moving_nation, max(1.0, float(unit_speed)))
+    key = (start_id, frozenset(target_ids), unit_type, queries.get_base_unit_type(unit),
+           queries.get_unit_combat_owner(unit), speed, allow_embark)
     valid_paths = path_cache.get(key) if path_cache is not None else None
     if valid_paths is None:
         valid_paths = _search_target_paths(
-            start_id, target_ids, allowed_prov_ids, id_to_province,
-            is_convoy, is_ship, moving_nation, nation_data,
-            unit_speed, water_ids, neighbor_ids)
+            context, unit, start_id, target_ids, allowed_prov_ids,
+            is_ship, allow_embark, speed, water_ids, neighbor_ids)
         if path_cache is not None:
             if len(path_cache) >= _PATH_SEARCH_CACHE_LIMIT:
                 path_cache.clear()
@@ -1114,6 +1111,7 @@ def _operational_paths(context, unit, origin, tiles, limit, stops=frozenset(), i
     start = origin["id"]
     paths = {start: ()}
     pending = deque([start])
+    can_step = queries.unit_move_step_check(unit, world.nation_data, context=context)
     while pending:
         here = pending.popleft()
         path = paths[here]
@@ -1124,7 +1122,7 @@ def _operational_paths(context, unit, origin, tiles, limit, stops=frozenset(), i
                 continue
             if intercepted and intercepted(tile, len(path) + 1):
                 continue
-            if queries.can_unit_move_step(unit, world.id_to_province[here], world.id_to_province[tile], world.nation_data, context=context):
+            if can_step(world.id_to_province[here], world.id_to_province[tile]):
                 paths[tile] = (*path, tile)
                 pending.append(tile)
     return paths
@@ -2998,16 +2996,11 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
 
         # Route to the nearest border/enemy/coast/convoy that needs reinforcements
         path = _bfs_nearest_target(
-            curr_id,
+            context, unit, curr_id,
             set(search_targets),
             allowed_prov_ids if is_naval_combatant else ground_route_ids,
-            world_state.id_to_province,
             assignments,
-            is_convoy=is_convoy,
-            is_ship=is_naval_combatant,
-            moving_nation=ai_name,
-            nation_data=world_state.nation_data,
-            unit_speed=queries.unit_movement_speed(unit),
+            allow_embark=not (is_convoy or is_naval_combatant),
             water_ids=water_ids,
             neighbor_ids=neighbor_ids,
             target_stacks=stacks,
@@ -3234,14 +3227,9 @@ def _assign_maintenance_orders(context, ai_name, units_info, ctx,
                 if best_path:
                     return best_path
         path = _bfs_nearest_target(
-            curr_id, set(targets), ship_trip_tiles if is_ship else trip_tiles, world_state.id_to_province,
-            target_assignments, is_ship=is_ship,
-            moving_nation=ai_name, nation_data=world_state.nation_data,
-            unit_speed=queries.unit_movement_speed(unit),
+            context, unit, curr_id, set(targets), ship_trip_tiles if is_ship else trip_tiles, target_assignments,
             water_ids=water_ids, neighbor_ids=neighbor_ids, path_cache=path_cache)
-        if not path or (not is_ship and any(step in water_ids for step in path)):
-            return None
-        return path
+        return path or None
 
     # Units already on a trip count against the cap, so a nation cannot send
     # its whole army back one turn at a time. The cap scales with the army.

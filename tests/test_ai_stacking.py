@@ -23,6 +23,7 @@ import unittest
 
 
 import data.constants as c
+from data.state_access import BackendState
 from map_logic.ai import ai_tuning
 from map_logic.ai import ai_movement
 
@@ -170,8 +171,12 @@ class RoutingTests(WidthTestCase):
             2: {"id": 2, "neighbors": [1], "owner": "Avaria"},
             3: {"id": 3, "neighbors": [1], "owner": "Avaria"},
         }
+        context = BackendState()
+        context.world.id_to_province = provinces
+        context.world.nation_data = {"Avaria": {}}
         return ai_movement._bfs_nearest_target(
-            1, {2, 3}, {1, 2, 3}, provinces,
+            context, {"type": "GroundFixture", "owner": "Avaria", "speed": 1},
+            1, {2, 3}, {1, 2, 3},
             target_assignments={2: weight_on_2, 3: 0},
             target_stacks={2: stack_on_2, 3: stack_on_3},
             target_capacity={2: slots, 3: slots},

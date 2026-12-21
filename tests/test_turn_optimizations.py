@@ -89,12 +89,14 @@ class PathSearchCacheTests(unittest.TestCase):
             4: {"id": 4, "neighbors": [2, 3], "owner": "B"},
         }
         self.neighbors = ai_movement.build_neighbor_index(self.provinces)
+        self.context = map_double(id_to_province=self.provinces, nation_data={"A": {}, "B": {}})
         self.cache = {}
 
-    def route(self, assignments, targets=(2, 3), cache=True, **kwargs):
+    def route(self, assignments, targets=(2, 3), cache=True, *, unit=None, water_ids=(), **kwargs):
         return ai_movement._bfs_nearest_target(
-            1, set(targets), set(self.provinces), self.provinces, assignments,
-            water_ids=set(), neighbor_ids=self.neighbors,
+            self.context, unit or {"type": "GroundFixture", "owner": "A", "speed": 1},
+            1, set(targets), set(self.provinces), assignments,
+            water_ids=set(water_ids), neighbor_ids=self.neighbors,
             path_cache=self.cache if cache else None, **kwargs)
 
     def test_reused_search_still_balances_changing_assignments(self):
@@ -115,10 +117,25 @@ class PathSearchCacheTests(unittest.TestCase):
     def test_target_set_speed_and_transport_rules_have_separate_searches(self):
         self.route({}, targets=(2,))
         self.route({}, targets=(3,))
-        self.route({}, targets=(3,), unit_speed=2)
-        self.assertEqual(self.route({}, targets=(3,), is_ship=True), [])
-        self.assertEqual(self.route({}, targets=(3,), is_convoy=True), [])
+        self.route({}, targets=(3,), unit={"type": "GroundFixture", "owner": "A", "speed": 2})
+        with mock.patch.object(queries, "get_unit_library", return_value={"ShipFixture": {"naval_unit": True}}):
+            self.assertEqual(self.route({}, targets=(3,), unit={"type": "ShipFixture", "owner": "A", "speed": 1}), [])
+        self.assertEqual(self.route({}, targets=(3,), unit={"type": "Convoy", "owner": "A", "speed": 1}), [])
         self.assertEqual(len(self.cache), 5)
+
+    def test_weighted_search_skips_a_neutral_target_and_uses_a_legal_route(self):
+        self.provinces[2]["owner"] = "B"
+        self.assertEqual(self.route({2: 0, 3: 1}), [3])
+
+    def test_land_units_can_plan_a_crossing_from_a_coast(self):
+        self.provinces[1]["is_coastal"] = True
+        self.provinces[2]["terrain"] = "ocean"
+        self.provinces[2]["owner"] = "Ocean"
+        self.provinces[3]["neighbors"] = [1]
+        self.provinces[4]["owner"] = "A"
+        self.neighbors = ai_movement.build_neighbor_index(self.provinces)
+        self.assertEqual(self.route({}, targets=(4,), water_ids={2}, allow_embark=True), [2, 4])
+        self.assertEqual(self.route({}, targets=(4,), water_ids={2}), [])
 
     def test_cached_search_rechecks_current_capacity_and_headcounts(self):
         capacity = {2: 1, 3: 1}
