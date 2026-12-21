@@ -235,7 +235,7 @@ def _route_prerequisites(tree, rects):
                          and (link.parent_id != parent_id or link.any_of != any_of)]
             other_segments = [segment for link in unrelated for segment in link.segments]
             obstacles = [rect for key, rect in rects.items() if key not in (parent_id, focus_id)]
-            best_path = None
+            best_path = best_cost = None
             # Nodes can overlap while the editor moves them; such a pair has no path.
             for path in _prerequisite_paths(rects[parent_id], rects[focus_id]):
                 segments = _link_segments(path)
