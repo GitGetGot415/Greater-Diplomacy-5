@@ -41,6 +41,7 @@ from contextvars import ContextVar
 import data.constants as c
 from data import queries
 from map_logic.diplomacy import faction_records
+from map_logic.diplomacy.action_definitions import TRADE_DEAL_TITLE
 
 from map_logic.diplomacy import reach as reach_mod
 
@@ -1021,7 +1022,7 @@ def headline(deal, viewer=None):
     if is_white_peace(deal):
         return c.PEACE_WHITE_PEACE
     if deal.get("kind") == KIND_TRADE:
-        return "Trade Agreement"
+        return TRADE_DEAL_TITLE
     net_gain = any(_clause_receiver(clause) == viewer for clause in clauses(deal))
     return "Peace Terms" if net_gain else "Peace Settlement"
 

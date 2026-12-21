@@ -18,7 +18,7 @@ import pygame
 import data.constants as c
 from ui import sound_effects
 from data import queries
-from map_logic.system32 import combat_rules
+from map_logic.system32 import combat_forecast, combat_rules
 from screens.game import battle_screen, battle_editor
 from tests import app_harness
 from ui.panels import army_panel
@@ -278,15 +278,13 @@ class BuildAndPaintTests(BattleScreenTestCase):
         self.assertIsInstance(screen.lane_outcome, dict)
 
     def test_combat_outlook_estimate_identifies_the_expected_winner(self):
-        from ui.rendering import overlay_renderer
-
         library = queries.get_unit_library()
         winner = queries.create_unit_dict("Infantry", self.a, library)
         loser = queries.create_unit_dict("Infantry", self.x, library)
         winner["attack"] = 1000
         loser["attack"] = 0
 
-        outcome = overlay_renderer.estimated_combat_outcome(
+        outcome = combat_forecast.estimated_combat_outcome(
             [[winner], [loser]], self.map.world.nation_data)
 
         self.assertEqual(outcome["winner_side"], 0)

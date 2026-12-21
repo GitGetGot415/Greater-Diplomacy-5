@@ -26,7 +26,7 @@ from map_logic.diplomacy.faction_actions import (
     why_an_ai_may_not_leave,
 )
 
-from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, LITE_RESPONSE_KEYS, UNILATERAL_ACTIONS, WAR_CANCELLED_ACTIONS, availability, handlers_for
+from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, LITE_RESPONSE_KEYS, UNILATERAL_ACTIONS, WAR_CANCELLED_ACTIONS, action_display_name, availability, handlers_for
 from map_logic.ai import ai_handler, ai_opinion, ai_world
 from map_logic.diplomacy import deal as deal_mod, deal_effects
 from map_logic.territory import ownership
@@ -53,7 +53,7 @@ def toggle_diplomacy_action(context, player_name, target_name, action_type, cust
         _refund_offer_escrow(nation_data, player_name, info)
 
         lifecycle.remove_request(pending, target_name)
-        return f"Undo {action_type.replace('_', ' ').title()}"
+        return f"Undo {action_display_name(action_type)}"
 
     reason = draft_diplomacy_action(context, player_name, target_name, action_type, custom_msg, timer, parameters)
     return reason or "Message drafted. Will send at end of turn."
@@ -148,7 +148,7 @@ def toggle_diplomatic_response(nation_data, player_name, sender_name, verdict, a
     existing = get_response(nation_data, player_name, sender_name)
     verb = "Accept" if verdict == RESPONSE_ACCEPT else "Reject"
     noun = "Acceptance" if verdict == RESPONSE_ACCEPT else "Rejection"
-    action_label = action.replace('_', ' ').title()
+    action_label = action_display_name(action)
 
     if existing.get("verdict") == verdict and existing.get("action") == action:
         # Undoing a rejection puts their offer back in play. Nothing to refund

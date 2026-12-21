@@ -16,7 +16,7 @@ from ui.dialogs import pickers
 from ui.background_styles import MESSAGE_PANEL_STYLES
 
 from map_logic.diplomacy import peace_scope, player_diplomacy_actions, ratification, restrictions, war_calls
-from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, availability
+from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, TRADE_DEAL_TITLE, action_display_name, availability
 from screens.game.peace_screen import open_view_peace_treaty_menu, open_view_trade_deal_menu
 from screens.game.deal_screen import open_trade_menu
 
@@ -401,33 +401,15 @@ class Messages_Screen(Screen):
             return
 
         targets = self._forward_targets(message)
-        targets.sort(key=lambda country: self.map_screen.world.nation_data.get(country, {}).get("name", country))
         if not targets:
             self.map_screen.show_feedback("There are no countries available to receive this message.")
             return
 
-        # ListSelectScreen accepts display strings. Add the internal country key
-        # only when two countries share a display name, then map the selection
-        # back to the authoritative nation key in the callback.
-        labels = []
-        label_to_country = {}
-        for country in targets:
-            display_name = queries.get_country_display_name(country, self.map_screen.world.nation_data)
-            label = display_name
-            if label in label_to_country:
-                label = f"{display_name} ({country})"
-            labels.append(label)
-            label_to_country[label] = country
-
-        def confirm(label):
-            target = label_to_country.get(label)
-            if target:
-                self.queue_forward(message, target)
-
+        items = queries.country_picker_items(targets, self.map_screen.world.nation_data, sort_by_name=True)
         self.save_current_draft()
         pickers.open_listbox_selector(
             self, "Forward Message", "Select a country to receive this message:",
-            labels, confirm)
+            items, lambda target: self.queue_forward(message, target))
         self.refresh_ui()
 
     def queue_forward(self, message, target):
@@ -919,10 +901,10 @@ class Messages_Screen(Screen):
             answered = queued_action == action
             accepted = answered and verdict == diplomacy_messages.RESPONSE_ACCEPT
             declined = answered and verdict == diplomacy_messages.RESPONSE_REJECT
-            name = action.replace("_", " ").title()
+            name = action_display_name(action)
             is_peace = action in ("PEACE_TREATY", "CEASEFIRE")
             is_trade = action == "TRADE"
-            view_label = "View Peace Treaty" if is_peace else "View Trade Deal" if is_trade else "View Offer"
+            view_label = "View Peace Treaty" if is_peace else f"View {TRADE_DEAL_TITLE}" if is_trade else "View Offer"
             view = self.view_peace_treaty if is_peace else self.view_trade_deal
             request = diplomacy_messages.get_pending(nation_data, target, player)
             fallback = c.PEACE_WHITE_PEACE if is_peace else {}
@@ -1042,12 +1024,7 @@ class Messages_Screen(Screen):
                     show_date = msg.get("date", "") if idx == 0 else ""
                     forwarded_header = []
                     if idx == 0 and diplomacy_messages.is_forwarded(msg):
-                        details = diplomacy_messages.forwarded_details(msg)
-                        forwarded_header = [
-                            ">> FORWARDED MESSAGE",
-                            f"Originally sent by {details['original_sender']} to {details['original_receiver']} on {details['original_date']}",
-                            f"Forwarded by {details['forwarded_by']} on {details['forwarded_at']}",
-                        ]
+                        forwarded_header = [">> FORWARDED MESSAGE", *diplomacy_messages.forwarded_attribution(msg, nation_data)]
 
                     display_thread.append({
                         "content": sub_text,
@@ -1152,7 +1129,7 @@ class Messages_Screen(Screen):
                 content_str = f"War Declaration ({pending.get('message', 'Declare War')})"
                 d_idx = "WAR_DECLARATION"
             else:
-                act_lbl = act_str.replace("_", " ").title()
+                act_lbl = action_display_name(act_str)
                 msg_param = pending.get("message", "")
                 content_str = f"Pending {act_lbl}: {msg_param}" if msg_param else f"Pending {act_lbl}"
                 d_idx = f"FORMAL_{act_str}"

@@ -13,12 +13,6 @@ from map_logic.system32 import combat_rules
 from data.io import country_io
 
 
-# Small inline flag icon used in the garrison list, matching the FLAG_SIZE aspect ratio
-GARRISON_FLAG_SIZE = flag_icons.ROW_FLAG_SIZE
-
-# How fast the mouse wheel scrolls the Buildings/Garrison area
-SIDEBAR_SCROLL_STEP = c.SCROLL_STEP
-
 # ==========================================
 # LAYOUT
 # ==========================================

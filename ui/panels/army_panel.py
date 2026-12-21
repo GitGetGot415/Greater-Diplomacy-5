@@ -22,8 +22,6 @@ from ui.navigation.modal_screen import ModalScreen
 
 
 TRAY_BG = (15, 22, 42, 225)
-CARD_BG = (38, 67, 112)
-CARD_SELECTED = (62, 112, 175)
 TRAY_CARD_SATURATION = 0.45
 TRAY_CARD_DARKEN = 0.42
 TRAY_SELECTED_LIGHTEN = 0.18

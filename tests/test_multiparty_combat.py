@@ -40,7 +40,7 @@ from tests.combat_fixtures import damage_taken, StubBattleMap, unit
 import data.constants as c
 from data import queries
 from ui.rendering import overlay_renderer
-from map_logic.system32 import combat_processor, combat_rules, movement_processor
+from map_logic.system32 import combat_forecast, combat_processor, combat_rules, movement_processor
 
 from tests.combat_fixtures import install_neutral_territory
 
@@ -514,7 +514,7 @@ class PredictionBubbleTests(unittest.TestCase):
         screen, province = self.winner_fixture()
         before = deepcopy(province)
 
-        outcome = overlay_renderer.estimated_combat_outcome(
+        outcome = combat_forecast.estimated_combat_outcome(
             [province["units"]], screen.world.nation_data, province=province)
 
         self.assertEqual(outcome["winner_nation"], "A")
@@ -531,7 +531,7 @@ class PredictionBubbleTests(unittest.TestCase):
         queries.set_country_faction(screen.world.nation_data, 'A', 'Fixture Coalition')
         queries.set_country_faction(screen.world.nation_data, 'NEUTRAL', 'Fixture Coalition')
 
-        outcome = overlay_renderer.estimated_combat_outcome(
+        outcome = combat_forecast.estimated_combat_outcome(
             [province["units"]], screen.world.nation_data, province=province)
 
         self.assertEqual(outcome["winner_nation"], "A")
@@ -549,7 +549,7 @@ class PredictionBubbleTests(unittest.TestCase):
         screen.add_nation("DONOR")
         province["units"][0].update(owner="DONOR", volunteer_host="A")
 
-        outcome = overlay_renderer.estimated_combat_outcome(
+        outcome = combat_forecast.estimated_combat_outcome(
             [province["units"]], screen.world.nation_data, province=province)
 
         self.assertEqual(outcome["winner_nation"], "A")
@@ -558,7 +558,7 @@ class PredictionBubbleTests(unittest.TestCase):
         screen, province = self.winner_fixture()
         province["units"][0]["attack"] = 0
 
-        outcome = overlay_renderer.estimated_combat_outcome(
+        outcome = combat_forecast.estimated_combat_outcome(
             [province["units"]], screen.world.nation_data, province=province)
 
         self.assertIsNone(outcome["winner_nation"])
@@ -570,7 +570,7 @@ class PredictionBubbleTests(unittest.TestCase):
         library = {"Forecast aircraft": {"air_role": "BOMBER"}, "Forecast fixture": {}}
 
         with patch.object(queries, "get_unit_library", return_value=library):
-            outcome = overlay_renderer.estimated_combat_outcome(
+            outcome = combat_forecast.estimated_combat_outcome(
                 [province["units"]], screen.world.nation_data, province=province)
 
         self.assertEqual(outcome["winner_nation"], "A")
@@ -579,7 +579,7 @@ class PredictionBubbleTests(unittest.TestCase):
     def test_incomplete_forecast_has_no_predicted_winner(self):
         screen, province = self.winner_fixture()
 
-        outcome = overlay_renderer.estimated_combat_outcome(
+        outcome = combat_forecast.estimated_combat_outcome(
             [province["units"]], screen.world.nation_data, province=province, max_turns=0)
 
         self.assertIsNone(outcome["winner_nation"])
@@ -590,7 +590,7 @@ class PredictionBubbleTests(unittest.TestCase):
         province["units"][0]["attack"] = 1000
         province["units"][1]["attack"] = 1000
 
-        outcome = overlay_renderer.estimated_combat_outcome(
+        outcome = combat_forecast.estimated_combat_outcome(
             [province["units"]], screen.world.nation_data, province=province)
 
         self.assertIsNone(outcome["winner_nation"])

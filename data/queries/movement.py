@@ -66,29 +66,37 @@ def can_unit_move_step(unit, current_province, destination, nation_data, *, cont
     route during turn resolution, but UI route finding and real-time command
     validation must agree on terrain, convoy, naval, and access constraints.
     """
+    return unit_move_step_check(unit, nation_data, context=context)(current_province, destination)
+
+
+def unit_move_step_check(unit, nation_data, *, context=None):
+    """Prepare the same move rule once for a search or a single step."""
     if context is None:
         context = nation_data
-    if unit_is_air_drop_recovering(unit) or not current_province or not destination:
-        return False
-    if is_air_unit(unit, context=context) and not air_unit_can_move_on_ground(unit, context=context):
-        return False  # Reusable aircraft use flight orders; missiles use land edges.
-    if is_air_unit(unit, context=context) and not air_unit_can_land(unit, destination, nation_data):
-        return False
-    if (is_air_transport(unit, context=context) and not is_water_province(destination)
-            and not air_unit_can_land(unit, destination, nation_data)):
-        return False
-    if destination.get("id") not in current_province.get("neighbors", []):
-        return False
+    aircraft = is_air_unit(unit, context=context)
+    air_transport = is_air_transport(unit, context=context)
+    # Reusable aircraft use flight orders. Missiles can use land edges.
+    can_move = not unit_is_air_drop_recovering(unit) and (not aircraft or air_unit_can_move_on_ground(unit, context=context))
     combat_owner = get_unit_combat_owner(unit)
     unit_type = unit.get("type", "")
-    if unit_type.startswith("Convoy"):
-        if not can_convoy_enter(current_province, destination):
+    convoy = unit_type.startswith("Convoy")
+    naval = not convoy and is_naval_unit(unit_type, context=context)
+
+    def check(current_province, destination):
+        if not can_move or not current_province or not destination:
             return False
-        return (is_water_province(destination)
-                or can_land_units_enter(combat_owner, destination, nation_data))
-    if is_naval_unit(unit_type, context=context):
-        return can_ships_enter(combat_owner, destination, nation_data)
-    return can_land_units_enter(combat_owner, destination, nation_data)
+        if destination.get("id") not in current_province.get("neighbors", []):
+            return False
+        if (aircraft or (air_transport and not is_water_province(destination))) and not air_unit_can_land(unit, destination, nation_data):
+            return False
+        if convoy:
+            return can_convoy_enter(current_province, destination) and (
+                is_water_province(destination) or can_land_units_enter(combat_owner, destination, nation_data))
+        if naval:
+            return can_ships_enter(combat_owner, destination, nation_data)
+        return can_land_units_enter(combat_owner, destination, nation_data)
+
+    return check
 
 
 def ground_move_records(context, records=None, *, step=0):
@@ -268,6 +276,7 @@ def find_unit_move_paths_to_destinations(unit, start_province, destination_ids,
     remaining.discard(start_id)
 
     frontier = collections.deque([start_id])
+    can_step = unit_move_step_check(unit, nation_data, context=context)
     previous = {start_id: None}
     steps = {start_id: 0} if max_steps is not None else None
     while frontier and remaining:
@@ -281,7 +290,7 @@ def find_unit_move_paths_to_destinations(unit, start_province, destination_ids,
             if neighbor_id in previous:
                 continue
             neighbor = id_to_province.get(neighbor_id)
-            if not can_unit_move_step(unit, current, neighbor, nation_data, context=context):
+            if not can_step(current, neighbor):
                 continue
             previous[neighbor_id] = current_id
             if steps is not None:

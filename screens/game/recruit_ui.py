@@ -18,9 +18,6 @@ MAP_QUEUE_OVERLAY_Y = 80
 MAP_QUEUE_MIN_HEIGHT = 80
 MAP_QUEUE_MAX_HEIGHT = 400
 
-# How fast the mouse wheel scrolls the read-only map queue overlay
-MAP_QUEUE_SCROLL_STEP = c.SCROLL_STEP
-
 # --- Interactive queue panel on the Production screen ---
 PANEL_WIDTH = 460
 PANEL_MARGIN_X = 20

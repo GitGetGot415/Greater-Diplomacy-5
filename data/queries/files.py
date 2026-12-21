@@ -1,4 +1,4 @@
-"""File operations, saved-content summaries, research projects, and country appearance helpers."""
+"""File operations, saved-content summaries, and country appearance helpers."""
 
 import copy
 import json
@@ -8,7 +8,6 @@ import re
 import shutil
 import zipfile
 import beepbox_audio
-from data.queries.tech import get_tech_requirements
 from data.queries.countries import get_country_display_name
 from data.queries.saves import normalized_scenario_metadata, saved_ironman_mode
 from data import queries
@@ -266,69 +265,6 @@ def extract_and_flatten_zip(zip_path, extract_target_dir):
 
 
 MAX_UNIT_ORDER_PATH = 200
-
-
-def build_research_project(tech_name, points_remaining):
-    """Construct the current project schema without changing progress policy."""
-    return {"tech_name": tech_name, "points_remaining": points_remaining}
-
-
-def canonical_research_selection(country_data, requested, tech_tree=None, *, context=None):
-    """Preview an ordered selection using authoritative progress and prerequisites."""
-    if (not isinstance(requested, list) or len(requested) > c.RESEARCH_SLOTS or
-            any(not isinstance(tech, str) for tech in requested) or
-            len(set(requested)) != len(requested)):
-        raise ValueError("Invalid research selection.")
-    if not isinstance(country_data, dict):
-        raise ValueError("Unknown country research selection.")
-    tech_tree = queries.get_tech_tree(context) if tech_tree is None else tech_tree
-    research = country_data.get("research", {})
-    if not isinstance(research, dict):
-        raise ValueError("Invalid authoritative research data.")
-    current_queue = country_data.get("research_queue", [])
-    if not isinstance(current_queue, list):
-        raise ValueError("Invalid authoritative research queue.")
-    running = {project.get("tech_name"): project for project in current_queue
-               if isinstance(project, dict) and isinstance(project.get("tech_name"), str)}
-    progress = copy.deepcopy(country_data.get("research_progress", {}))
-    if not isinstance(progress, dict):
-        progress = {}
-
-    # Paused projects retain the authoritative remaining point total.
-    for tech_name, project in running.items():
-        if tech_name not in requested:
-            remaining = project.get("points_remaining", tech_tree.get(tech_name, {}).get("cost", 0))
-            if isinstance(remaining, (int, float)) and remaining >= 0:
-                progress[tech_name] = remaining
-
-    canonical_projects = []
-    for tech_name in requested:
-        tech = tech_tree.get(tech_name)
-        if not isinstance(tech, dict):
-            raise ValueError("Unknown research technology.")
-        if tech_name in running:
-            # Keep the server's project object and progress, never the
-            # similarly shaped value supplied by a client.
-            project = copy.deepcopy(running[tech_name])
-        else:
-            current_level = research.get(tech_name, 0)
-            if not isinstance(current_level, int) or current_level < 0:
-                raise ValueError("Invalid research level.")
-            if current_level >= tech.get("max_lvl", 0):
-                raise ValueError("That research is already complete.")
-            if not queries.check_tech_requirements(research, get_tech_requirements(tech, current_level + 1), current_level + 1):
-                raise ValueError("Research requirements are not met.")
-            cost = tech.get("cost")
-            if not isinstance(cost, (int, float)) or cost <= 0:
-                raise ValueError("Invalid research technology.")
-            remaining = progress.pop(tech_name, cost)
-            if not isinstance(remaining, (int, float)) or remaining < 0:
-                remaining = cost
-            project = build_research_project(tech_name, remaining)
-        progress.pop(tech_name, None)
-        canonical_projects.append(project)
-    return {"projects": canonical_projects,
-            "research_progress": progress}
 
 
 def country_appearance_draft(country):

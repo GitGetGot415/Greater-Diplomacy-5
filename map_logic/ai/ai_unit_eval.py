@@ -54,7 +54,6 @@ ROLE_AIR = "AIR"
 ROLE_TRANSPORT = "TRANSPORT"
 
 LAND_ROLES = (ROLE_ASSAULT, ROLE_LINE, ROLE_BOMBARD)
-ALL_ROLES = LAND_ROLES + (ROLE_NAVAL, ROLE_AIR, ROLE_TRANSPORT)
 
 #: One unit's worth to one nation this turn.
 #: `score` is value per unit of resource pain; `pain` is what it costs in those

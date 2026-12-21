@@ -322,13 +322,8 @@ def open_spectator_messages(map_screen):
                         "forwarded": diplomacy_messages.is_forwarded(msg),
                         "forwarded_by": queries.get_country_display_name(
                             msg.get("forwarded_by", ""), map_screen.world.nation_data),
-                        "forwarded_at": msg.get("forwarded_at", ""),
-                        "original_sender": queries.get_country_display_name(
-                            msg.get("original_sender", ""), map_screen.world.nation_data),
-                        "original_receiver": queries.get_country_display_name(
-                            msg.get("original_receiver", ""), map_screen.world.nation_data),
+                        "forwarded_attribution": diplomacy_messages.forwarded_attribution(msg, map_screen.world.nation_data),
                         "original_receiver_id": msg.get("original_receiver", ""),
-                        "original_date": msg.get("original_date", ""),
                     })
 
     all_msgs.sort(key=lambda m: m["date_sort"], reverse=True)
@@ -363,14 +358,7 @@ def open_spectator_messages(map_screen):
         if not row.get("system_notice"):
             marks.append("written by the model" if row.get("llm") else "standard response")
         if row.get("forwarded"):
-            body = (
-                ">> AUTHENTIC FORWARDED MESSAGE\n"
-                f"Originally sent by {row.get('original_sender', 'Unknown')} to "
-                f"{row.get('original_receiver', 'Unknown')} on "
-                f"{row.get('original_date', 'Unknown')}\n"
-                f"Forwarded by {row.get('forwarded_by', 'Unknown')} on "
-                f"{row.get('forwarded_at', 'Unknown')}\n\n" + body
-            )
+            body = "\n".join((">> AUTHENTIC FORWARDED MESSAGE", *row["forwarded_attribution"], "", body))
             marks.append(f"forwarded by {row.get('forwarded_by', 'Unknown')}")
         _launch(map_screen, TextDetailScreen(
             map_screen,

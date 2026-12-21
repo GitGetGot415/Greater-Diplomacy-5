@@ -10,9 +10,7 @@ from data import queries
 import data.constants as c
 from map_logic.ai import ai_evaluation
 from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, volunteers
-from map_logic.system32 import combat_processor
-from ui.rendering import overlay_renderer
-from map_logic.system32 import combat_rules
+from map_logic.system32 import combat_forecast, combat_processor, combat_rules
 from screens.game.battle_screen import Battle_Screen
 
 
@@ -285,7 +283,7 @@ class VolunteerTests(unittest.TestCase):
         near, far = screen.near_far(lane)
         self.assertTrue(screen.is_mine(near))
         self.assertFalse(screen.is_mine(far))
-        outcome = overlay_renderer.estimated_combat_outcome(
+        outcome = combat_forecast.estimated_combat_outcome(
             [province["units"]], game.world.nation_data, province=province)
         self.assertEqual(outcome["winner_nation"], "B")
 

@@ -798,14 +798,7 @@ def apply_authoritative_snapshot(context, snapshot):
     if "nation_data" in snapshot or "factions" in snapshot:
         faction_records.restore(context, snapshot.get("factions"))
     context.country_economy_summaries = copy.deepcopy(snapshot.get("country_economy_summaries", {}))
-    by_json_key = {province.get("json_key"): province for province in world_state.map_data.values()}
-    for json_key, update in snapshot.get("provinces", {}).items():
-        province = by_json_key.get(json_key)
-        if not province or not isinstance(update, dict):
-            continue
-        for key in ("owner", "cores", "units", "building_queue", "unit_queue", "orders", "resources", "buildings"):
-            if key in update:
-                province[key] = copy.deepcopy(update[key])
+    queries.apply_snapshot_province_state(world_state.map_data, snapshot.get("provinces", {}))
     date = snapshot.get("date", {})
     if isinstance(date, dict):
         world_state.time_manager.day = date.get("day", world_state.time_manager.day)

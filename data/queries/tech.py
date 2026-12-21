@@ -279,6 +279,79 @@ def check_tech_requirements(res_levels, reqs, target_lvl=1):
     return all(res_levels.get(k, 0) >= tech_requirement_level(v, target_lvl) for k, v in reqs.items())
 
 
+def research_start_error(research, tech_name, tech):
+    """Return the reason that a country cannot start the next level."""
+    current_level = research.get(tech_name, 0)
+    if not isinstance(current_level, int) or current_level < 0:
+        return "Invalid research level."
+    if current_level >= tech.get("max_lvl", 0):
+        return "That research is already complete."
+    target_level = current_level + 1
+    if not check_tech_requirements(research, get_tech_requirements(tech, target_level), target_level):
+        return "Research requirements are not met."
+    cost = tech.get("cost")
+    if not isinstance(cost, (int, float)) or cost <= 0:
+        return "Invalid research technology."
+    return ""
+
+
+def build_research_project(tech_name, points_remaining):
+    """Construct the current project schema without changing progress policy."""
+    return {"tech_name": tech_name, "points_remaining": points_remaining}
+
+
+def canonical_research_selection(country_data, requested, tech_tree=None, *, context=None):
+    """Preview an ordered selection using authoritative progress and prerequisites."""
+    if (not isinstance(requested, list) or len(requested) > c.RESEARCH_SLOTS or
+            any(not isinstance(tech, str) for tech in requested) or
+            len(set(requested)) != len(requested)):
+        raise ValueError("Invalid research selection.")
+    if not isinstance(country_data, dict):
+        raise ValueError("Unknown country research selection.")
+    tech_tree = queries.get_tech_tree(context) if tech_tree is None else tech_tree
+    research = country_data.get("research", {})
+    if not isinstance(research, dict):
+        raise ValueError("Invalid authoritative research data.")
+    current_queue = country_data.get("research_queue", [])
+    if not isinstance(current_queue, list):
+        raise ValueError("Invalid authoritative research queue.")
+    running = {project.get("tech_name"): project for project in current_queue
+               if isinstance(project, dict) and isinstance(project.get("tech_name"), str)}
+    progress = copy.deepcopy(country_data.get("research_progress", {}))
+    if not isinstance(progress, dict):
+        progress = {}
+
+    # Paused projects retain the authoritative remaining point total.
+    for tech_name, project in running.items():
+        if tech_name not in requested:
+            remaining = project.get("points_remaining", tech_tree.get(tech_name, {}).get("cost", 0))
+            if isinstance(remaining, (int, float)) and remaining >= 0:
+                progress[tech_name] = remaining
+
+    canonical_projects = []
+    for tech_name in requested:
+        tech = tech_tree.get(tech_name)
+        if not isinstance(tech, dict):
+            raise ValueError("Unknown research technology.")
+        if tech_name in running:
+            # Keep the server's project object and progress, never the
+            # similarly shaped value supplied by a client.
+            project = copy.deepcopy(running[tech_name])
+        else:
+            error = research_start_error(research, tech_name, tech)
+            if error:
+                raise ValueError(error)
+            cost = tech["cost"]
+            remaining = progress.pop(tech_name, cost)
+            if not isinstance(remaining, (int, float)) or remaining < 0:
+                remaining = cost
+            project = build_research_project(tech_name, remaining)
+        progress.pop(tech_name, None)
+        canonical_projects.append(project)
+    return {"projects": canonical_projects,
+            "research_progress": progress}
+
+
 def edited_research_levels(research, tech_key, level, researched, tech_tree=None, *, context=None):
     """Grant prerequisites or remove dependent levels without changing the input."""
     tree = queries.get_tech_tree(context) if tech_tree is None else tech_tree

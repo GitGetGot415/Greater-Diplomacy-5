@@ -8,9 +8,7 @@ import data.constants as c
 MINIMAP_WIDTH = 240
 MINIMAP_MARGIN_X = 20
 MINIMAP_MARGIN_Y = 80
-MINIMAP_BG_COLOR = (10, 10, 10)
 MINIMAP_BORDER_COLOR = (100, 100, 100)
-MINIMAP_VIEWBOX_COLOR = (255, 255, 0)
 
 
 def minimap_rect(map_screen, screen_width, screen_height):

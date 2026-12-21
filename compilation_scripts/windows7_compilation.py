@@ -58,7 +58,6 @@ WINDOWS8_IMPORTS = frozenset({
     "WakeByAddressAll",
     "WakeByAddressSingle",
 })
-PATH_SHIM_EXPORTS = frozenset({"PathCchCombineEx", "PathCchSkipRoot", "PathCchFindExtension"})
 
 
 def _resolve_explicit_python(candidate):

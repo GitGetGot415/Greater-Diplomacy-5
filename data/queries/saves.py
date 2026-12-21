@@ -136,19 +136,32 @@ def overlay_saved_province_data(map_data, saved_provinces):
         print(f"[WARN] Ignored malformed saved resources in {malformed_resources} province overlay(s).")
 
 
+_PROVINCE_STATE_DEFAULTS = {
+    "cores": list,
+    "units": list,
+    "building_queue": list,
+    "unit_queue": list,
+    "orders": list,
+    "resources": dict,
+    "buildings": list,
+}
+
+
 def build_saved_province_data(data):
-    """Build the mutable province fields shared by map and save serializers."""
-    return {
-        "owner": data["owner"],
-        "cores": data.get("cores", []),
-        "is_coastal": data.get("is_coastal", False),
-        "units": data.get("units", []),
-        "building_queue": data.get("building_queue", []),
-        "unit_queue": data.get("unit_queue", []),
-        "orders": data.get("orders", []),
-        "resources": data.get("resources", {}),
-        "buildings": data.get("buildings", []),
-    }
+    """Build province state and retain the coastal flag in the saved format."""
+    return {"owner": data["owner"], "is_coastal": data.get("is_coastal", False),
+            **{key: data.get(key, default()) for key, default in _PROVINCE_STATE_DEFAULTS.items()}}
+
+
+def apply_snapshot_province_state(map_data, saved_provinces):
+    """Apply present state fields and retain the loaded map's geometry."""
+    by_json_key = {province.get("json_key"): province for province in map_data.values()}
+    fields = ("owner", *_PROVINCE_STATE_DEFAULTS)
+    for json_key, update in saved_provinces.items():
+        province = by_json_key.get(json_key)
+        if not province or not isinstance(update, dict):
+            continue
+        province.update({key: copy.deepcopy(update[key]) for key in fields if key in update})
 
 
 def build_map_data_save(context):

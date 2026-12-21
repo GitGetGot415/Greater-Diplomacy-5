@@ -118,6 +118,17 @@ class FakeAddressProbe:
 
 
 class HostSnapshotTests(unittest.TestCase):
+    def test_partial_province_snapshot_applies_state_and_keeps_map_geometry(self):
+        province = {"id": 1, "json_key": "p", "owner": "A", "cores": ["A"], "is_coastal": True}
+        client = map_double(player_country="A", nation_data={"A": {}}, map_data={1: province},
+                            refresh_all_maps=mock.Mock())
+        update = {"owner": "B", "resources": {"fixture": 3}, "is_coastal": False, "id": 2, "extra": "ignored"}
+        apply_authoritative_snapshot(client, {"provinces": {"p": update}})
+
+        self.assertEqual(province, {"id": 1, "json_key": "p", "owner": "B", "cores": ["A"],
+                                    "is_coastal": True, "resources": {"fixture": 3}})
+        self.assertIsNot(province["resources"], update["resources"])
+
     def test_authoritative_snapshot_keeps_local_conversation_colors(self):
         client = map_double(player_country="A", nation_data={"A": {}}, map_data={},
                             conversation_colors={"B": [1, 2, 3]}, refresh_all_maps=mock.Mock())

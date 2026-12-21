@@ -838,6 +838,31 @@ class ConversationInteractionTests(unittest.TestCase):
         self.assertEqual(screen.drafts, [])
         self.assertEqual(dm.get_pending(screen.map_screen.world.nation_data, "P", "A"), {})
 
+    def test_forward_picker_disambiguates_duplicate_names_and_queues_the_selected_id(self):
+        screen = self.make_screen()
+        world = screen.map_screen.world
+        world.nation_data["C"] = nation(name="Second country", is_playable=True)
+        world.map_data[4] = {"owner": "C"}
+        original = world.nation_data["P"]["inbox"][0]
+        with mock.patch("screens.game.messages.pickers.open_listbox_selector") as picker:
+            screen.open_forward_picker(original)
+        items, confirm = picker.call_args.args[-2:]
+        self.assertEqual(items, [("Second country (B)", "B"), ("Second country (C)", "C")])
+        confirm(items[1][1])
+        self.assertEqual(dm.get_pending(world.nation_data, "P", "C")["action"], dm.FORWARD_ACTION)
+        self.assertFalse(dm.get_pending(world.nation_data, "P", "B"))
+
+    def test_forwarded_header_uses_display_names(self):
+        screen = self.make_screen()
+        nation_data = screen.map_screen.world.nation_data
+        nation_data["P"]["inbox"][0].update(forwarded=True, original_sender="B",
+                                             original_receiver="A", forwarded_by="A")
+        screen.select_recipient("A")
+        header = screen.processed_messages[0]["msg_data"]["forwarded_header"]
+        self.assertIn("Second country", header[1])
+        self.assertIn("First country", header[1])
+        self.assertIn("First country", header[2])
+
     def test_forward_to_an_existing_text_conversation_keeps_both_drafts_visible(self):
         screen = self.make_screen()
         dm.queue_text_message(screen.map_screen.world.nation_data, "P", "B", "Already queued")

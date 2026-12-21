@@ -82,10 +82,3 @@ def select_research(country, requested, tech_tree=None):
     result = queries.canonical_research_selection(country, requested, tech_tree)
     apply_research_selection(country, result)
     return result
-
-
-def enqueue_research(queue, tech_name, points_remaining):
-    """Keep AI restart costs explicit after its existing selection pass."""
-    project = queries.build_research_project(tech_name, points_remaining)
-    queue.append(project)
-    return project

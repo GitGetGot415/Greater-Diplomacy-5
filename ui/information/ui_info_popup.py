@@ -14,9 +14,6 @@ from data.number_utils import count_label
 
 DIPLOMATIC_INFO_TITLE = "Diplomatic Info"
 
-# How fast the mouse wheel scrolls the Diplomatic Info body
-DIPLOMATIC_SCROLL_STEP = c.SCROLL_STEP
-
 # --- Define the split boxes using the centralized constants ---
 dip_rect = pygame.Rect(*c.PROVINCE_UI["diplomatic_box"])
 mail_rect = pygame.Rect(*c.PROVINCE_UI["mail_box"])

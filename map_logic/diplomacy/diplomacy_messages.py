@@ -16,82 +16,13 @@ RELEASE_FAILED_ACTION = "RELEASE_PUPPET_FAILED"
 RELEASE_LOST_TERRITORY_ACTION = "RELEASE_PUPPET_LOST_TERRITORY"
 RELEASE_NOTICE_ACTIONS = (RELEASE_FAILED_ACTION, RELEASE_LOST_TERRITORY_ACTION)
 
-# What kind of act a message announced, for anyone reading a list of them.
-#
-# A message's `type` is either TEXT or DIPLOMACY and cannot become more
-# specific: the literal "DIPLOMACY" is what raises the popup and what draws the
-# gold bubble, so widening it would change behaviour rather than labelling it.
-# The action is recorded on the message instead and resolved through here for
-# display, which is why a spectator's overview used to be a column of the word
-# DIPLOMACY with a trade, a war and a faction invite all indistinguishable.
-#
-# An action with no entry reads DIPLOMACY, so a mod adding one is unlabelled
-# rather than broken.
+# The inbox uses compact labels. Call to Arms and Join Wars retain distinct
+# labels because the request points in opposite directions.
 MESSAGE_CATEGORIES = {
-    "WAR_DECLARATION": "WAR",
-    "JUSTIFY_WARGOAL": "WAR",
-
-    # Allies combining their war efforts, not a war being declared. Both of
-    # these read WAR at first, which is the one thing in the column a reader
-    # cannot afford to misread: "WAR" from an ally you are already fighting
-    # beside looks exactly like that ally turning on you. Neither of them
-    # starts a war -- CALL_TO_ARMS asks an ally into ours, JOIN_WARS asks to be
-    # let into theirs.
-    #
-    # They shared one label on the theory that which way round it is, is on the
-    # row already. It is not: the row is a sender, a receiver and a line of
-    # prose, and the prose is written by a model that gets the direction wrong.
-    # An autonomous puppet offering to join its master's war arrived saying "we
-    # request your aid" under a label reading JOIN WAR, and the only way to tell
-    # which of the two had actually been sent was to open it. "CALL TO ARMS"
-    # renders at exactly the Type column's 100px with nothing to spare, so the
-    # short form carries it.
-    "CALL_TO_ARMS": "AID CALL",
-    "JOIN_WARS": "JOIN WAR",
-    "SEND_VOLUNTEERS": "VOLUNTEERS",
-    "RECALL_VOLUNTEERS": "VOLUNTEERS",
-    "SEND_HOME_VOLUNTEERS": "VOLUNTEERS",
-    "GUARANTEE": "GUARANTEE",
-    "REVOKE_GUARANTEE": "GUARANTEE",
-
-    "CEASEFIRE": "PEACE",
-    "PEACE_TREATY": "PEACE",
-    # Terms your own faction leader signed on your behalf, which you may refuse
-    # at the cost of your membership. Its own label because it is the one kind
-    # of message where doing nothing still binds you.
+    **{action: definition.message_category for action, definition in ACTION_DEFINITIONS.items()},
     "RATIFY_TREATY": "RATIFY",
-
-    "TRADE": "TRADE",
-
-    "FACTION_INVITE": "FACTION",
-    "JOIN_FACTION_REQ": "FACTION",
-    "CREATE_FACTION": "FACTION",
-    "LEAVE_FACTION": "FACTION",
-    "DISBAND_FACTION": "FACTION",
-    "KICK_FACTION_MEMBER": "FACTION",
-    # Its own label rather than FACTION: every other row in that group is
-    # somebody joining or leaving, and this one is the bloc changing hands over
-    # the head of the nation that founded it.
-    "CLAIM_FACTION_LEADERSHIP": "LEADERSHIP",
-
-    "REQ_MILITARY_ACCESS": "ACCESS",
-    "SEND_MILITARY_ATTACHE": "ATTACHÉ",
-    "WITHDRAW_MILITARY_ATTACHE": "ATTACHÉ",
-    "REVOKE_MILITARY_ATTACHE": "ATTACHÉ",
-    "CANCEL_MILITARY_ACCESS": "ACCESS",
-    "REVOKE_MILITARY_ACCESS": "ACCESS",
-    "FORWARD_MESSAGE": "FORWARDED",
-
-    "ANNEX_PUPPET": "PUPPET",
-    "RELEASE_PUPPET": "PUPPET",
     RELEASE_FAILED_ACTION: "PUPPET",
     RELEASE_LOST_TERRITORY_ACTION: "PUPPET",
-    "TAKE_PUPPETS": "PUPPET",
-    "TAKE_DIVISION_COMMAND": "PUPPET",
-    "RETURN_DIVISION_COMMAND": "PUPPET",
-    "TAKE_PUPPET_TERRITORY": "PUPPET",
-
-    "BREAK_ALLIANCE": "ALLIANCE",
 }
 
 SYSTEM_NOTICE_AUTHOR = "Game"
@@ -434,6 +365,18 @@ def forwarded_details(msg):
         "forwarded_at": msg.get("forwarded_at") or msg.get("date") or "Unknown",
         "forward_chain": msg.get("forward_chain", []),
     }
+
+
+def forwarded_attribution(msg, nation_data):
+    """Format the original message and forwarder with country display names."""
+    details = forwarded_details(msg)
+    if details is None:
+        return ()
+    sender = queries.get_country_display_name(details["original_sender"], nation_data, use_library=True)
+    receiver = queries.get_country_display_name(details["original_receiver"], nation_data, use_library=True)
+    forwarder = queries.get_country_display_name(details["forwarded_by"], nation_data, use_library=True)
+    return (f"Originally sent by {sender} to {receiver} on {details['original_date']}",
+            f"Forwarded by {forwarder} on {details['forwarded_at']}")
 
 
 def queue_forwarded_message(nation_data, player_name, target_name, source_owner,
