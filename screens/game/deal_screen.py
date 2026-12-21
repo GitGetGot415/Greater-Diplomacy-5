@@ -31,7 +31,7 @@ from ui.navigation.screen import MapOverlayScreen
 from map_logic.ai import ai_opinion, ai_world
 from map_logic.diplomacy import deal as deal_mod
 from map_logic.diplomacy import diplomacy_messages, peace_scope, reach, war_score
-from map_logic.diplomacy.action_definitions import availability
+from map_logic.diplomacy.action_definitions import TRADE_DEAL_TITLE, availability
 from ui.rendering import overlay_renderer, refresh_map
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
@@ -1035,7 +1035,7 @@ class Deal_Screen(MapOverlayScreen):
         instead, where there is room and where a long list can be trimmed.
         """
         if not self.is_peace:
-            return "Trade Agreement: " + queries.get_country_display_name(
+            return f"{TRADE_DEAL_TITLE}: " + queries.get_country_display_name(
                 self.target_nation, self.map_screen.world.nation_data)
         data = self.map_screen.world.nation_data
         departing = peace_scope.departing_member(self.player, self.target_nation, data)

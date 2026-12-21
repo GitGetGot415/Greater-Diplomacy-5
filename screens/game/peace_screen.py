@@ -21,6 +21,7 @@ import data.constants as c
 from data import queries
 from ui.navigation.screen import MapOverlayScreen
 from map_logic.diplomacy import deal as deal_mod
+from map_logic.diplomacy.action_definitions import TRADE_DEAL_TITLE
 from map_logic.diplomacy import diplomacy_messages, ratification
 from ui.rendering import refresh_map
 from ui.rendering.font_manager import fonts
@@ -93,7 +94,7 @@ class View_Peace_Treaty_Screen(MapOverlayScreen):
 
     def draw_content(self, surface):
         refresh_map.draw_deal_preview_map(surface, self.map_screen, self.preview)
-        document = "Trade Deal" if self.kind == deal_mod.KIND_TRADE else "Treaty"
+        document = TRADE_DEAL_TITLE if self.kind == deal_mod.KIND_TRADE else "Treaty"
         ui_bars.draw_centered_title(
             surface, f"Projected Map: {document} from " + queries.get_country_display_name(
                 self.proposer, self.map_screen.world.nation_data), 30)

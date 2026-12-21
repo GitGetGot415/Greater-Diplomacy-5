@@ -16,7 +16,7 @@ from ui.dialogs import pickers
 from ui.background_styles import MESSAGE_PANEL_STYLES
 
 from map_logic.diplomacy import peace_scope, player_diplomacy_actions, ratification, restrictions, war_calls
-from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, availability
+from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, TRADE_DEAL_TITLE, action_display_name, availability
 from screens.game.peace_screen import open_view_peace_treaty_menu, open_view_trade_deal_menu
 from screens.game.deal_screen import open_trade_menu
 
@@ -901,10 +901,10 @@ class Messages_Screen(Screen):
             answered = queued_action == action
             accepted = answered and verdict == diplomacy_messages.RESPONSE_ACCEPT
             declined = answered and verdict == diplomacy_messages.RESPONSE_REJECT
-            name = action.replace("_", " ").title()
+            name = action_display_name(action)
             is_peace = action in ("PEACE_TREATY", "CEASEFIRE")
             is_trade = action == "TRADE"
-            view_label = "View Peace Treaty" if is_peace else "View Trade Deal" if is_trade else "View Offer"
+            view_label = "View Peace Treaty" if is_peace else f"View {TRADE_DEAL_TITLE}" if is_trade else "View Offer"
             view = self.view_peace_treaty if is_peace else self.view_trade_deal
             request = diplomacy_messages.get_pending(nation_data, target, player)
             fallback = c.PEACE_WHITE_PEACE if is_peace else {}
@@ -1129,7 +1129,7 @@ class Messages_Screen(Screen):
                 content_str = f"War Declaration ({pending.get('message', 'Declare War')})"
                 d_idx = "WAR_DECLARATION"
             else:
-                act_lbl = act_str.replace("_", " ").title()
+                act_lbl = action_display_name(act_str)
                 msg_param = pending.get("message", "")
                 content_str = f"Pending {act_lbl}: {msg_param}" if msg_param else f"Pending {act_lbl}"
                 d_idx = f"FORMAL_{act_str}"

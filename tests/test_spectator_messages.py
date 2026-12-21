@@ -411,6 +411,10 @@ class ForwardedMessageTests(unittest.TestCase):
 class TradeWordingTests(unittest.TestCase):
     PARAMS = {"give_materials": 400, "take_fuel": 150}
 
+    def test_trade_uses_the_requested_deal_title_and_short_category(self):
+        self.assertEqual(dm.message_category({"action": "TRADE"}), "TRADE")
+        self.assertIn("trade deal", dm.announcement_for("TRADE").lower())
+
     def test_a_player_is_still_addressed_as_you(self):
         lines = dm.describe_trade(self.PARAMS)
         self.assertEqual(lines[0], "You receive: 400 Materials")
