@@ -7,12 +7,7 @@ from map_logic import tactical_campaign
 from ui.rendering import map_utils, symbol_loader
 from ui.rendering.font_manager import fonts
 from map_logic.system32 import combat_forecast, combat_rules
-# The battle forecast is shared with the rule-based AI, so it lives in system32.
-# These names stay importable from here for the map, battle screen and tests.
-from map_logic.system32.combat_forecast import (
-    estimated_combat_outcome,
-    simulate_combat as _simulate_combat,
-)
+from map_logic.system32.combat_forecast import simulate_combat as _simulate_combat
 from data.io import country_io
 
 APPLY_TILT_TO_ARROWS = True # Whether the tilt compresses movement arrows

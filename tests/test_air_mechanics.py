@@ -22,7 +22,7 @@ from data.multiplayer.realtime.session import (
 )
 from map_logic.ai import ai_movement
 from map_logic import politics
-from map_logic.system32 import air_processor, combat_processor, combat_rules, movement_processor
+from map_logic.system32 import air_processor, combat_forecast, combat_processor, combat_rules, movement_processor
 from screens.game.orders import Orders_Screen
 from screens.game.map import Map
 from tests.stub_map_screen import state_owner, synchronous_progress
@@ -1409,12 +1409,11 @@ class AirGroundTransportTests(unittest.TestCase):
         self.assertEqual(unit["original_attack"], queries.get_unit_library()["Monoplane Bomber I"]["attack"])
 
     def test_missile_crossing_a_ground_enemy_dies_without_dealing_damage(self):
-        from ui.rendering import overlay_renderer
         self.land["owner"] = "B"
         missile = wing(self.base, "V2 Rocket I", order={"type": "MOVE", "path": [2]})
         enemy = wing(self.land, "Infantry Type 1910", "B", {"type": "MOVE", "path": [1]})
         before = dict(missile)
-        estimate = overlay_renderer.estimated_combat_outcome([[missile], [enemy]], self.game.world.nation_data)
+        estimate = combat_forecast.estimated_combat_outcome([[missile], [enemy]], self.game.world.nation_data)
         self.assertEqual(estimate["winner_side"], 1)
         self.assertEqual(missile, before)
         combat_processor.process_meeting_engagements(self.game)
@@ -1423,7 +1422,6 @@ class AirGroundTransportTests(unittest.TestCase):
         self.assertFalse(enemy.get("_combat_locked", False))
 
     def test_air_convoy_crossing_a_shore_enemy_keeps_its_sea_profile(self):
-        from ui.rendering import overlay_renderer
         convoy = wing(self.sea)
         queries.load_transport(convoy, "Convoy")
         enemy = wing(self.base, "Infantry Type 1910", "B")
@@ -1434,8 +1432,7 @@ class AirGroundTransportTests(unittest.TestCase):
         before = convoy["health"]
         with patch.object(queries, "prepare_aircraft_for_ground_combat",
                           wraps=queries.prepare_aircraft_for_ground_combat) as prepare:
-            overlay_renderer.estimated_combat_outcome([[convoy], [enemy]], self.game.world.nation_data,
-                                                       grounded_sides={1})
+            combat_forecast.estimated_combat_outcome([[convoy], [enemy]], self.game.world.nation_data, grounded_sides={1})
         self.assertFalse(prepare.call_args_list[0].kwargs["on_land"])
         combat_processor.resolve_meeting_engagement(self.sea, self.base, [convoy], [enemy], self.game.world.nation_data)
         self.assertEqual(convoy["health"], before - expected.get(id(convoy), 0))

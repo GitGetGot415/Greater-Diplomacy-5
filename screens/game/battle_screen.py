@@ -34,7 +34,7 @@ import pygame
 
 import data.constants as c
 from data import queries
-from map_logic.system32 import combat_rules
+from map_logic.system32 import combat_forecast, combat_rules
 from map_logic.actions import unit_actions
 from ui.rendering.font_manager import fonts
 from ui.widgets import flag_icons
@@ -49,7 +49,7 @@ from ui.widgets.ui_elements import (
 )
 from ui.widgets.text_utils import wrap_text
 
-from ui.rendering import overlay_renderer, symbol_loader
+from ui.rendering import symbol_loader
 from data.number_utils import count_label
 
 
@@ -617,7 +617,7 @@ class Battle_Screen(ModalScreen):
             list(lane.b.front) + list(lane.b.reserve),
         ]
         with queries.combat_supply(queries.presentation_supply(self.map_screen)):
-            return overlay_renderer.estimated_combat_outcome(
+            return combat_forecast.estimated_combat_outcome(
                 sides, self.map_screen.world.nation_data, province=self.province)
 
     def _paint_outcome(self, surface, lane, *, rect=None, outcome=None):
