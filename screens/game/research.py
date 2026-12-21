@@ -943,12 +943,8 @@ class Research_Screen(Screen):
                 status = "COMPLETED"
             elif is_researching and cur_lvl + 1 == lvl:
                 status = "RESEARCHING"
-            elif cur_lvl == lvl - 1:
-                reqs = queries.get_tech_requirements(self.tech_tree[tech_key], lvl)
-                if self.check_requirements(res_levels, reqs, lvl):
-                    status = "AVAILABLE"
-                else:
-                    status = "LOCKED"
+            elif cur_lvl == lvl - 1 and not queries.research_start_error(res_levels, tech_key, self.tech_tree[tech_key]):
+                status = "AVAILABLE"
                     
             btn_color = self.tech_button_color(tech_key, lvl, status, map_defaults)
 
@@ -988,11 +984,6 @@ class Research_Screen(Screen):
                 btn.is_selected = self.initial_node == (tech_key, lvl)
             
             self.elements.append(btn)
-
-    def check_requirements(self, res_levels, reqs, target_lvl=1):
-        # Single source of truth, so this screen and the AI can never disagree
-        # about whether a tech is available.
-        return queries.check_tech_requirements(res_levels, reqs, target_lvl)
 
     def tech_button_color(self, tech_key, level, status, map_defaults):
         """Mark map-default levels only in the map research editor."""

@@ -382,14 +382,19 @@ class QueueFillTests(unittest.TestCase):
     """The slot reservation that stops economy taking the whole tree forever."""
 
     def setUp(self):
-        from map_logic.ai import ai_research
-        self.fill = ai_research._fill_queue
         self.library = unit_library()
         self.tree = {key: {"cost": cost, "max_lvl": 50, "req": {}}
                      for key, cost in (("factory", 1200), ("recruitment_buildings", 1200),
                                        ("resource_refining", 900), ("medium_tank", 2400))}
         self.enterContext(patch.object(queries, "get_tech_tree", return_value=self.tree))
         self.research = {"infantry_type": 30, "medium_tank": 3, "factory": 7}
+
+    def fill(self, queue, ranked, *, progress=None):
+        from map_logic.ai import ai_research
+
+        country = {"research_queue": queue, "research": self.research, "research_progress": progress or {}}
+        ai_research._fill_queue(country, ranked, self.library, self.tree)
+        return country
 
     def ranked(self):
         # Economic techs first, as raw value genuinely orders them.
@@ -399,8 +404,7 @@ class QueueFillTests(unittest.TestCase):
                 ("medium_tank", 1945, 2400, False)]
 
     def test_at_least_one_slot_goes_to_something_that_unlocks_a_unit(self):
-        queue = []
-        self.fill(queue, self.ranked(), self.research, self.library, self.tree)
+        queue = self.fill([], self.ranked())["research_queue"]
         self.assertEqual(len(queue), c.RESEARCH_SLOTS)
         self.assertTrue(
             any(te.units_unlocked_by(q["tech_name"], self.research, self.library)
@@ -408,29 +412,32 @@ class QueueFillTests(unittest.TestCase):
             "every slot went to economy, which is how the AI stopped modernising")
 
     def test_the_best_economy_techs_still_get_the_other_slots(self):
-        queue = []
-        self.fill(queue, self.ranked(), self.research, self.library, self.tree)
+        queue = self.fill([], self.ranked())["research_queue"]
         self.assertIn("factory", [q["tech_name"] for q in queue])
+
+    def test_selected_paused_project_keeps_its_remaining_points(self):
+        country = self.fill([], self.ranked(), progress={"factory": 37})
+        project = next(q for q in country["research_queue"] if q["tech_name"] == "factory")
+        self.assertEqual(project["points_remaining"], 37)
+        self.assertNotIn("factory", country["research_progress"])
 
     def test_a_queue_that_already_has_a_military_tech_is_left_to_value(self):
         queue = [{"tech_name": "medium_tank", "points_remaining": 2400}]
         ranked = [e for e in self.ranked() if e[0] != "medium_tank"]
         # The remaining slots take the best-valued techs in order.
         expected = [entry[0] for entry in ranked][:c.RESEARCH_SLOTS - 1]
-        self.fill(queue, ranked, self.research, self.library, self.tree)
+        queue = self.fill(queue, ranked)["research_queue"]
         self.assertEqual([q["tech_name"] for q in queue][1:], expected)
 
     def test_it_does_not_hang_when_nothing_unlocks_a_unit(self):
-        queue = []
         economy_only = [e for e in self.ranked() if e[0] != "medium_tank"]
         expected = min(len(economy_only), c.RESEARCH_SLOTS)
-        self.fill(queue, economy_only, self.research, self.library, self.tree)
+        queue = self.fill([], economy_only)["research_queue"]
         self.assertEqual(len(queue), expected)
 
     def test_a_full_queue_is_left_alone(self):
         queue = [{"tech_name": "factory", "points_remaining": 1}] * c.RESEARCH_SLOTS
-        self.fill(queue, self.ranked(), self.research, self.library, self.tree)
-        self.assertEqual(len(queue), c.RESEARCH_SLOTS)
+        self.assertIs(self.fill(queue, self.ranked())["research_queue"], queue)
 
 
 if __name__ == "__main__":

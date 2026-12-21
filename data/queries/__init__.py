@@ -16,7 +16,7 @@ The submodules are layered. A module imports only from modules earlier in this l
     movement_access Whether a unit class may enter a tile, before path-finding.
     units           Unit instances: stats refresh, owner changes, health loss, bombardment, and view filters.
     air             Aircraft rules: missions, ranges, transport cargo, air drops, and ground-combat interaction.
-    tech            Technology and research queries, unit unlock lookups, and research-edit previews.
+    tech            Technology and research queries, project selection, unit unlock lookups, and research-edit previews.
     economy         Resources, costs, production output, administrative actions, and economy projections.
     supply          Connected province production and unit supply.
     forts           Fort levels, fort defense bonuses, and fort damage.
@@ -27,7 +27,7 @@ The submodules are layered. A module imports only from modules earlier in this l
     nation_summary  Per-country summaries and shared-economy views.
     saves           Save-dictionary builders and country-record compaction.
     images          Flag and portrait image encoding, decoding, and caching.
-    files           ZIP extraction, import folder names, music album folders, research-project construction, and country appearance helpers.
+    files           ZIP extraction, import folder names, music album folders, and country appearance helpers.
     editor          Map editor paint regions and undo/redo state.
 
 Patch seams: tests and a few callers rebind a name on this package, for example
