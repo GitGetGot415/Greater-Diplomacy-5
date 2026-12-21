@@ -401,33 +401,15 @@ class Messages_Screen(Screen):
             return
 
         targets = self._forward_targets(message)
-        targets.sort(key=lambda country: self.map_screen.world.nation_data.get(country, {}).get("name", country))
         if not targets:
             self.map_screen.show_feedback("There are no countries available to receive this message.")
             return
 
-        # ListSelectScreen accepts display strings. Add the internal country key
-        # only when two countries share a display name, then map the selection
-        # back to the authoritative nation key in the callback.
-        labels = []
-        label_to_country = {}
-        for country in targets:
-            display_name = queries.get_country_display_name(country, self.map_screen.world.nation_data)
-            label = display_name
-            if label in label_to_country:
-                label = f"{display_name} ({country})"
-            labels.append(label)
-            label_to_country[label] = country
-
-        def confirm(label):
-            target = label_to_country.get(label)
-            if target:
-                self.queue_forward(message, target)
-
+        items = queries.country_picker_items(targets, self.map_screen.world.nation_data, sort_by_name=True)
         self.save_current_draft()
         pickers.open_listbox_selector(
             self, "Forward Message", "Select a country to receive this message:",
-            labels, confirm)
+            items, lambda target: self.queue_forward(message, target))
         self.refresh_ui()
 
     def queue_forward(self, message, target):
@@ -1042,12 +1024,7 @@ class Messages_Screen(Screen):
                     show_date = msg.get("date", "") if idx == 0 else ""
                     forwarded_header = []
                     if idx == 0 and diplomacy_messages.is_forwarded(msg):
-                        details = diplomacy_messages.forwarded_details(msg)
-                        forwarded_header = [
-                            ">> FORWARDED MESSAGE",
-                            f"Originally sent by {details['original_sender']} to {details['original_receiver']} on {details['original_date']}",
-                            f"Forwarded by {details['forwarded_by']} on {details['forwarded_at']}",
-                        ]
+                        forwarded_header = [">> FORWARDED MESSAGE", *diplomacy_messages.forwarded_attribution(msg, nation_data)]
 
                     display_thread.append({
                         "content": sub_text,

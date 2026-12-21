@@ -436,6 +436,18 @@ def forwarded_details(msg):
     }
 
 
+def forwarded_attribution(msg, nation_data):
+    """Format the original message and forwarder with country display names."""
+    details = forwarded_details(msg)
+    if details is None:
+        return ()
+    sender = queries.get_country_display_name(details["original_sender"], nation_data, use_library=True)
+    receiver = queries.get_country_display_name(details["original_receiver"], nation_data, use_library=True)
+    forwarder = queries.get_country_display_name(details["forwarded_by"], nation_data, use_library=True)
+    return (f"Originally sent by {sender} to {receiver} on {details['original_date']}",
+            f"Forwarded by {forwarder} on {details['forwarded_at']}")
+
+
 def queue_forwarded_message(nation_data, player_name, target_name, source_owner,
                             original_message):
     """Queues one authenticated forward for the end-of-turn message pass.

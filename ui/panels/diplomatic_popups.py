@@ -156,19 +156,9 @@ def spawn_popups_for_player(map_screen):
                 sender_id = msg.get("sender", "Unknown")
                 sender = diplomacy_messages.message_author_name(msg, map_screen.world.nation_data)
 
-                forwarded = diplomacy_messages.forwarded_details(msg)
+                forwarded = diplomacy_messages.forwarded_attribution(msg, map_screen.world.nation_data)
                 if forwarded:
-                    content = (
-                        ">> FORWARDED MESSAGE\n"
-                        "Originally sent by " + queries.get_country_display_name(
-                            forwarded["original_sender"], map_screen.world.nation_data) + " to "
-                        + queries.get_country_display_name(
-                            forwarded["original_receiver"], map_screen.world.nation_data)
-                        + f" on {forwarded['original_date']}\n"
-                        + "Forwarded by " + queries.get_country_display_name(
-                            forwarded["forwarded_by"], map_screen.world.nation_data)
-                        + f" on {forwarded['forwarded_at']}\n" + content
-                    )
+                    content = "\n".join((">> FORWARDED MESSAGE", *forwarded, content))
 
                 # Dynamically append instructions if action requires a bilateral response
                 incoming_action, incoming_turns = queries.get_diplomatic_status(
