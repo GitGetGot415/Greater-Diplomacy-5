@@ -4,7 +4,7 @@ This module must remain safe to import without game or packaging engines.
 """
 
 from data.io.game_files import ASSETS_ROOT_DIR, DESKTOP_SOURCE_FILES, EXPORTS_DIR, NATIVE_BINARIES, SOURCE_FILES, SOURCE_PACKAGES
-from data.io.starting_defaults import PREFERENCE_FILES, STARTING_DEFAULTS_PATH, read_starting_defaults
+from data.io.starting_defaults import STARTING_DEFAULTS_PATH
 
 WINDOWS_DIST_DIR = "dist/windows"
 WINDOWS7_DIST_DIR = "dist/windows7"
@@ -139,8 +139,6 @@ WINDOWS7_PATH_SHIM_ZIP_SHA256 = "2cff5e3dc3b0a5e9241c1091230959cded50e3d2ff54330
 WINDOWS7_PATH_SHIM_ENTRY = "api-ms-win-core-path-blender/x64/api-ms-win-core-path-l1-1-0.dll"
 WINDOWS7_PATH_SHIM_DLL_SHA256 = "a1f02f8f2b90f89d0bfae554d2ebd61d07c7454eabbc53236738143180e030ce"
 MAC_INCLUDES = tuple(dict.fromkeys(("soloud", "pygame", "tkinter") + HIDDEN_IMPORTS))
-RUNTIME_JSON_DEFAULTS = {name: value for name, value in read_starting_defaults().items()
-                        if name in PREFERENCE_FILES}
 
 
 def frozen_arguments(dist_dir, binary_separator, *, native_packages=NATIVE_PACKAGES,

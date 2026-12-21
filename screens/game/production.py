@@ -47,15 +47,12 @@ AIR_DAMAGE_LABEL_GAP = 8
 # normal x position.
 INFANTRY_MODE_BTN_GAP = 4
 INFANTRY_MODE_TO_MAIN_GAP = 8
-INFANTRY_MODE_COUNT = 3
 
 
 def variant_block_width(count):
     """Width of `count` variant-toggle squares plus the gap to the main button."""
     return 30 * count + INFANTRY_MODE_BTN_GAP * (count - 1) + INFANTRY_MODE_TO_MAIN_GAP
 
-
-INFANTRY_MODE_BLOCK_WIDTH = variant_block_width(INFANTRY_MODE_COUNT)
 
 # Heavy Artillery rides Artillery's own research (see
 # c.UNIT_TECH_KEY_OVERRIDES) rather than a separate gate tech, so unlike

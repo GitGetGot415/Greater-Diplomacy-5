@@ -461,9 +461,6 @@ AI_FORCE_INFANTRY = "INFANTRY"
 AI_FORCE_TANKS = "TANKS"
 
 
-AI_FORCE_NAVY = "NAVY"
-
-
 def ai_force_category(unit_type, *, context=None):
     """Read the AI quota group independently from production presentation."""
     if not unit_type:
