@@ -1,6 +1,8 @@
 """The national focus board for players and spectators."""
 
 from dataclasses import dataclass, field
+from functools import cache
+from itertools import product
 
 import pygame
 
@@ -133,44 +135,34 @@ class _PrerequisiteLink:
     gaps: dict = field(default_factory=dict)
 
 
-def _prerequisite_paths(parent, focus):
-    """Try the preferred track first, then nearby tracks and other ports."""
-    edges = ((parent.midbottom, focus.midtop) if parent.centery < focus.centery else (parent.midtop, focus.midbottom),
-             (parent.midright, focus.midleft) if parent.centerx < focus.centerx else (parent.midleft, focus.midright))
-    for port_offset in (0, -2 * LINK_TRACK_STEP, 2 * LINK_TRACK_STEP):
-        for axis, (start, end) in zip((1, 0), edges):
-            if abs(parent.center[axis] - focus.center[axis]) <= parent.size[axis]:
-                continue
-            cross_axis = 1 - axis
-            start_across, end_across = start[cross_axis] + port_offset, end[cross_axis] + port_offset
-            start_along, end_along = start[axis], end[axis]
-            direction = 1 if start_along < end_along else -1
-            first_track = start_along + direction * LINK_TRACK_STEP
-            last_track = end_along - direction * (LINK_ARROW_LENGTH + 2)
-            preferred = (start_along + end_along) // 2
-            if axis == 1:
-                preferred -= LINK_VERTICAL_TRACK_LIFT
-            tracks = (preferred, preferred - LINK_TRACK_STEP, preferred + LINK_TRACK_STEP, first_track, last_track)
-            low, high = sorted((first_track, last_track))
+def _prerequisite_paths(parent, focus, lanes, detour_bounds):
+    """Leave the bottom downward and enter the top downward, even for a focus in a higher row."""
+    start_x, start_y = parent.midbottom
+    end_x, end_y = focus.midtop
+    first_track = start_y + LINK_TRACK_STEP
+    last_track = end_y - LINK_ARROW_LENGTH - 2
+    preferred = (start_y + end_y) // 2 - LINK_VERTICAL_TRACK_LIFT
+    tracks = (preferred, preferred - LINK_TRACK_STEP, preferred + LINK_TRACK_STEP, first_track, last_track)
 
-            def point(along, across):
-                return (across, along) if axis else (along, across)
+    if first_track <= last_track:
+        if start_x == end_x:
+            yield ((start_x, start_y), (end_x, end_y))
+        else:
+            for track in dict.fromkeys(tracks):
+                if first_track <= track <= last_track:
+                    yield ((start_x, start_y), (start_x, track), (end_x, track), (end_x, end_y))
 
-            if start_across == end_across:
-                yield (point(start_along, start_across), point(end_along, end_across))
-                # A long straight link can use the open space between columns or rows.
-                if abs(parent.center[axis] - focus.center[axis]) > NODE_STEP[axis]:
-                    clearance = min(NODE_STEP[cross_axis] // 2, parent.size[cross_axis] // 2 + GAP - 2)
-                    for side in (-1, 1):
-                        detour = start[cross_axis] + side * clearance
-                        yield (point(start_along, start_across), point(first_track, start_across),
-                               point(first_track, detour), point(last_track, detour),
-                               point(last_track, end_across), point(end_along, end_across))
-            else:
-                for track in dict.fromkeys(tracks):
-                    if low <= track <= high:
-                        yield (point(start_along, start_across), point(track, start_across),
-                               point(track, end_across), point(end_along, end_across))
+    # A detour uses the row gaps at both ends and a vertical lane between columns.
+    lower, upper = sorted((start_x, end_x))
+    nearby_lanes = sorted(lanes, key=lambda x: (max(lower - x, x - upper, 0), abs(2 * x - lower - upper), x))
+    shifts = (0, LINK_TRACK_STEP, 2 * LINK_TRACK_STEP, LINK_TRACK_STEP // 2)
+    top, bottom = detour_bounds
+    exits = [first_track + shift for shift in shifts if first_track + shift <= bottom]
+    entries = [last_track - shift for shift in shifts if last_track - shift >= top]
+    detour_tracks = [(leave, enter) for leave, enter in product(exits, entries) if start_y >= end_y or leave < enter]
+    for lane in nearby_lanes:
+        for leave, enter in detour_tracks:
+            yield ((start_x, start_y), (start_x, leave), (lane, leave), (lane, enter), (end_x, enter), (end_x, end_y))
 
 
 def _link_segments(path):
@@ -183,29 +175,34 @@ def _link_segments(path):
     return tuple(segments)
 
 
-def _link_crossing(first, second):
+def _link_crossing(first, second, shared_endpoint):
     if first.axis == second.axis:
         return None
     point = first.point(second.track)
-    return point if first.contains(point) and second.contains(point) else None
+    if not first.contains(point) or not second.contains(point):
+        return None
+    if shared_endpoint and any(point[piece.axis] in (piece.low, piece.high) for piece in (first, second)):
+        return None  # Keep junctions on paths that share a focus edge.
+    return point
 
 
-def _link_cost(segments, other_segments, obstacles):
-    blocked = sum(bool(rect.clipline(segment.point(segment.low), segment.point(segment.high)))
-                  for segment in segments for rect in obstacles)
+def _segment_cost(segment, earlier_segments, obstacles):
+    start, end = segment.point(segment.low), segment.point(segment.high)
+    blocked = sum(bool(rect.clipline(start, end)) for rect in obstacles)
     overlaps = crossings = 0
-    for segment in segments:
-        for other in other_segments:
-            if segment.axis == other.axis:
-                if (abs(segment.track - other.track) < LINK_CROSSING_GAP
-                        and max(segment.low, other.low) <= min(segment.high, other.high)):
-                    overlaps += 1
-            elif _link_crossing(segment, other) is not None:
-                crossings += 1
+    for other, shared_endpoint, same_style in earlier_segments:
+        if segment.axis == other.axis:
+            # Solid and dotted branches can share the vertical stem at a focus edge.
+            may_share_track = shared_endpoint and (same_style or segment.axis == 1)
+            if (not may_share_track and abs(segment.track - other.track) < LINK_TRACK_STEP
+                    and max(segment.low, other.low) <= min(segment.high, other.high)):
+                overlaps += 1
+        elif _link_crossing(segment, other, shared_endpoint) is not None:
+            crossings += 1
     return blocked, overlaps, crossings
 
 
-def _mark_link_crossings(link, other):
+def _mark_link_crossings(link, other, shared_endpoint):
     def gap_preference(segment, point):
         position = point[segment.axis]
         room = min(position - segment.low, segment.high - position)
@@ -214,7 +211,7 @@ def _mark_link_crossings(link, other):
 
     for segment in link.segments:
         for previous in other.segments:
-            point = _link_crossing(segment, previous)
+            point = _link_crossing(segment, previous, shared_endpoint)
             if point is None:
                 continue
             cut = min(((link, segment), (other, previous)), key=lambda pair: gap_preference(pair[1], point))[0]
@@ -225,30 +222,49 @@ def _mark_link_crossings(link, other):
 
 def _route_prerequisites(tree, rects):
     """Route every prerequisite link around other focuses, given each focus's board rect."""
-    links = []
+    connections = []
     for focus_id, node in tree.items():
         prerequisites = node.get("prerequisites", [])
         any_of = focus_trees.prerequisite_mode(node) == "any" and len(prerequisites) > 1
-        for parent_id in prerequisites:
-            # Paths may merge into the same focus or share an outgoing line of the same style.
-            unrelated = [link for link in links if link.focus_id != focus_id
-                         and (link.parent_id != parent_id or link.any_of != any_of)]
-            other_segments = [segment for link in unrelated for segment in link.segments]
-            obstacles = [rect for key, rect in rects.items() if key not in (parent_id, focus_id)]
-            best_path = best_cost = None
-            # Nodes can overlap while the editor moves them; such a pair has no path.
-            for path in _prerequisite_paths(rects[parent_id], rects[focus_id]):
-                segments = _link_segments(path)
-                cost = _link_cost(segments, other_segments, obstacles)
-                if best_path is None or cost < best_cost:
-                    best_path, best_segments, best_cost = path, segments, cost
-                if cost == (0, 0, 0):
-                    break
-            if best_path is not None:
-                link = _PrerequisiteLink(parent_id, focus_id, any_of, best_path, best_segments)
-                for other in unrelated:
-                    _mark_link_crossings(link, other)
-                links.append(link)
+        connections.extend((parent_id, focus_id, any_of) for parent_id in prerequisites)
+    if not connections:
+        return []
+
+    def branches_across_row(connection):
+        parent_id, focus_id, _ = connection
+        parent, focus = rects[parent_id], rects[focus_id]
+        return parent.centerx != focus.centerx and focus.top - parent.top == NODE_STEP[1]
+
+    # Give the upper track to the outgoing branch where it meets an incoming turn.
+    departure_columns = {(rects[parent_id].centerx, rects[focus_id].top)
+                         for parent_id, focus_id, any_of in connections if branches_across_row((parent_id, focus_id, any_of))}
+    connections.sort(key=lambda connection: branches_across_row(connection) and rects[connection[1]].midtop in departure_columns)
+
+    lanes = {x for rect in rects.values() for x in (rect.left - LINK_TRACK_STEP, rect.right + LINK_TRACK_STEP)}
+    detour_bounds = (min(0, min(rect.top for rect in rects.values())) - GAP + 2,
+                     max(rect.bottom for rect in rects.values()) + GAP - 2)
+    links = []
+    for parent_id, focus_id, any_of in connections:
+        earlier_links = [(link, link.parent_id == parent_id or link.focus_id == focus_id) for link in links]
+        earlier_segments = [(segment, shared, link.any_of == any_of) for link, shared in earlier_links for segment in link.segments]
+        obstacles = [rect for key, rect in rects.items() if key not in (parent_id, focus_id)]
+
+        @cache
+        def segment_cost(segment):
+            return _segment_cost(segment, earlier_segments, obstacles)
+
+        best_cost = None
+        for path in _prerequisite_paths(rects[parent_id], rects[focus_id], lanes, detour_bounds):
+            segments = _link_segments(path)
+            cost = tuple(sum(counts) for counts in zip(*(segment_cost(segment) for segment in segments)))
+            if best_cost is None or cost < best_cost:
+                best_path, best_segments, best_cost = path, segments, cost
+            if cost == (0, 0, 0):
+                break
+        link = _PrerequisiteLink(parent_id, focus_id, any_of, best_path, best_segments)
+        for other, shared in earlier_links:
+            _mark_link_crossings(link, other, shared)
+        links.append(link)
     return links
 
 
@@ -274,11 +290,7 @@ def _draw_prerequisite(surface, link, offset):
                                      offset + segment.point(end), 2)
             start = max(start, crossing + LINK_CROSSING_GAP)
 
-    end = pygame.Vector2(link.path[-1])
-    direction = end - link.path[-2]
-    if direction.length_squared() > LINK_ARROW_LENGTH ** 2:
-        direction.normalize_ip()
-        _draw_arrow(surface, LINK_COLOR, offset + end - direction, direction)
+    _draw_arrow(surface, LINK_COLOR, offset + link.path[-1], pygame.Vector2(0, 1))
 
 
 def open_focus_tree(map_screen):
@@ -377,6 +389,8 @@ class FocusTreeScreen(Screen):
             self.selected = next(iter(self.tree), None)
         self._node_buttons()
         self._route_links()
+        self.exclusion_pairs = sorted((key, other) for key in self.tree for other in focus_trees.exclusive_nodes(self.tree, key)
+                                      if key < other)
         self._detail_panel()
 
     def _set_board_bounds(self):
@@ -616,19 +630,13 @@ class FocusTreeScreen(Screen):
             surface.blit(label, (self.board.x, self.board.y - 30))
         old_clip = surface.get_clip()
         surface.set_clip(old_clip.clip(self.board))
+        # A focus counts as chosen from its selection on.
+        chosen = {key for key, (state, _reason) in self.states.items() if state in ("queued", "active", "completed")}
+        for first, second in self.exclusion_pairs:
+            _draw_exclusive(surface, self.nodes[first].rect, self.nodes[second].rect, first in chosen, second in chosen)
         offset = pygame.Vector2(self._board_offset())
         for link in self.prerequisite_links:
             _draw_prerequisite(surface, link, offset)
-        # Each mutually exclusive pair once; a focus counts as chosen from its selection on.
-        chosen = {key for key, (state, _reason) in self.states.items() if state in ("queued", "active", "completed")}
-        drawn = set()
-        for node_id in self.tree:
-            for other_id in focus_trees.exclusive_nodes(self.tree, node_id):
-                pair = frozenset((node_id, other_id))
-                if len(pair) == 2 and pair not in drawn:
-                    drawn.add(pair)
-                    _draw_exclusive(surface, self.nodes[node_id].rect, self.nodes[other_id].rect,
-                                    node_id in chosen, other_id in chosen)
         for button in self.nodes.values():
             button.draw(surface)
         surface.set_clip(old_clip.clip(self.details_scroll.content_rect))
