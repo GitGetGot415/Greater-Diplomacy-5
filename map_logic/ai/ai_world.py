@@ -582,7 +582,8 @@ class AIWorld:
         faction = queries.get_country_faction(nation, data)
         allies = set(queries.get_faction_members(faction, data)) - {nation}
         visible = self.visible_provinces(nation)
-        contested = {tile: prov for tile, prov in contested.items() if tile in visible}
+        if visible is not None:
+            contested = {tile: prov for tile, prov in contested.items() if tile in visible}
         attackers = collections.defaultdict(list)
         library = queries.get_unit_library(self.context)
         if allies and contested and self._relief_supply is None:
@@ -595,7 +596,8 @@ class AIWorld:
             if not targets:
                 continue
             for unit, origin in self.units_by_owner.get(ally, ()):
-                if (origin["id"] not in visible or unit.get("health", 0) <= 0
+                if ((visible is not None and origin["id"] not in visible)
+                        or unit.get("health", 0) <= 0
                         or unit.get("type", "").startswith("Convoy")
                         or not movement_processor.is_land_unit(unit, library)):
                     continue

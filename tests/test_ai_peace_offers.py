@@ -307,6 +307,7 @@ class SeparatePeaceVerdictTests(unittest.TestCase):
     def test_supplied_allies_in_range_raise_the_value_of_fighting_for_ceded_land(self):
         from data.queries import supply
 
+        self.game.world.scenario_settings["fog_of_war"] = True
         tile = self.taken["id"]
         terms = self.terms("Enemy", "Member", deal.tiles_clause("Member", "Enemy", [tile]))
         restored = self.terms("Enemy", "Member")
@@ -330,6 +331,14 @@ class SeparatePeaceVerdictTests(unittest.TestCase):
                 self.assertFalse(ai_opinion.peace_verdict(world, "Member", "Enemy", terms).accepted)
                 with patch.object(world, "allied_relief_value", return_value=0):
                     self.assertTrue(ai_opinion.peace_verdict(world, "Member", "Enemy", terms).accepted)
+
+            world = ai_world.build(self.game)
+            with patch.object(world, "visible_provinces", return_value=set()):
+                self.assertEqual(ai_opinion._peace_continuation_value(world, "Member", terms, "Member", worth)[1], 0)
+
+            self.game.world.scenario_settings["fog_of_war"] = False
+            world = ai_world.build(self.game)
+            self.assertEqual(ai_opinion._peace_continuation_value(world, "Member", terms, "Member", worth)[1], aid)
 
 
 if __name__ == "__main__":
