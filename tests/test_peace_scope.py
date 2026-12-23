@@ -8,7 +8,7 @@ sitting inside a faction while quietly ignoring one member of the enemy bloc.
 import unittest
 
 
-from map_logic.diplomacy import peace_scope
+from map_logic.diplomacy import peace_scope, puppet_actions
 from data import queries
 from tests.stub_map_screen import StubMapScreen
 
@@ -31,6 +31,22 @@ class UnalignedTests(unittest.TestCase):
         self.game.world.nation_data["A"]["master"] = "C"
         self.assertIsNone(peace_scope.negotiation_role("A", "B", self.game.world.nation_data))
         self.assertIn("Puppets", peace_scope.refusal_reason("A", "B", self.game.world.nation_data))
+
+    def test_bilateral_offers_include_fighting_subjects_in_both_directions(self):
+        for country in ("P", "Q", "R", "Neutral", "Third"):
+            self.game._add_nation(country)
+        world = self.game.world
+        nations = world.nation_data
+        puppet_actions.assign_puppet(world.map_data, nations, "A", "P")
+        puppet_actions.assign_puppet(world.map_data, nations, "P", "Q")
+        puppet_actions.assign_puppet(world.map_data, nations, "B", "R")
+        # A scenario can also have a subject outside this particular war.
+        nations["A"]["puppets"].append("Neutral")
+        nations["Neutral"]["master"] = "A"
+        self.game.set_war("Neutral", "Third")
+
+        self.assertEqual(peace_scope.deal_sides("A", "B", nations), (["A", "P", "Q"], ["B", "R"]))
+        self.assertEqual(peace_scope.deal_sides("B", "A", nations), (["B", "R"], ["A", "P", "Q"]))
 
 
 class BlocTests(unittest.TestCase):
@@ -74,6 +90,14 @@ class BlocTests(unittest.TestCase):
         mine, theirs = peace_scope.deal_sides("S", "G", self.game.world.nation_data)
         self.assertEqual(mine, ["S"])
         self.assertEqual(sorted(theirs), ["G", "T"])
+
+    def test_a_member_level_peace_includes_the_departing_members_puppet(self):
+        self.game._add_nation("P")
+        world = self.game.world
+        nations = world.nation_data
+        puppet_actions.assign_puppet(world.map_data, nations, "T", "P")
+        self.assertEqual(peace_scope.deal_sides("A", "T", nations), (["A", "S"], ["T", "P"]))
+        self.assertEqual(peace_scope.deal_sides("T", "A", nations), (["T", "P"], ["A", "S"]))
 
     def test_a_separate_peace_is_one_nation_against_the_whole_enemy_bloc(self):
         mine, theirs = peace_scope.deal_sides("S", "G", self.game.world.nation_data)

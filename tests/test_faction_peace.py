@@ -20,7 +20,7 @@ from unittest import mock
 import data.constants as c
 from map_logic.ai import ai_tuning
 from data import queries
-from map_logic.diplomacy import (deal, diplomacy_messages, diplomacy_processor, peace_scope, player_diplomacy_actions, ratification, treaty_effects)
+from map_logic.diplomacy import (deal, diplomacy_messages, diplomacy_processor, peace_scope, player_diplomacy_actions, puppet_actions, ratification, treaty_effects)
 from tests.stub_map_screen import StubMapScreen
 
 
@@ -297,6 +297,24 @@ class AcceptingBlocRatificationTests(unittest.TestCase):
 
         self.assertFalse(ratification.pending_for(self.game.world.nation_data, "T"))
         self.assertEqual(self.game.owner_of(self.at_stake["id"]), "A")
+
+    def test_a_refusing_members_puppet_keeps_its_war_and_occupation(self):
+        self.game._add_nation("P")
+        world = self.game.world
+        nations = world.nation_data
+        puppet_actions.assign_puppet(world.map_data, nations, "T", "P")
+        occupied = self.game.add_province("P", cores=["A"])
+        mine, theirs = peace_scope.deal_sides("A", "G", nations)
+        self.deal = deal.new(deal.KIND_PEACE, mine, theirs, deal.clauses(self.deal))
+        self.reach_acceptance()
+        self.assertTrue(ratification.pending_for(nations, "T"))
+        ratification.answer(nations, "T", ratification.REFUSE)
+        self.game.run_turn()
+
+        self.assertFalse(at_war(self.game, "A", "G"))
+        self.assertTrue(at_war(self.game, "A", "T"))
+        self.assertTrue(at_war(self.game, "A", "P"))
+        self.assertEqual(occupied["owner"], "P")
 
 
 class RatificationRouteTests(unittest.TestCase):

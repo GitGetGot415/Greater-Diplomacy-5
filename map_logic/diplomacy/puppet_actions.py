@@ -123,21 +123,9 @@ def break_puppet_link(nation_data, master, puppet, *, map_data=None):
         reconcile_division_command(map_data, nation_data)
 
 def apply_to_puppets_recursively(master, nation_data, action_func):
-    """Apply a diplomatic state down a puppet tree, visiting each country once.
-
-    The editor and old saves can contain malformed cycles. An iterative walk
-    prevents both repeated visits and recursion-depth crashes on long trees.
-    """
-    visited = {master}
-    pending = list(reversed(nation_data.get(master, {}).get("puppets", [])))
-    while pending:
-        puppet = pending.pop()
-        if puppet in visited:
-            continue
-        visited.add(puppet)
+    """Apply a diplomatic state down a puppet tree."""
+    for puppet in queries.iter_puppet_descendants(master, nation_data):
         action_func(puppet)
-        children = nation_data.get(puppet, {}).get("puppets", [])
-        pending.extend(reversed(children))
 
 
 def would_create_puppet_cycle(master, puppet, nation_data):

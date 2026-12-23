@@ -48,7 +48,7 @@ SEPARATE_PEACE = "SEPARATE_PEACE"
 #: A faction leader's bloc settling with one named member of the enemy bloc.
 #: The member leaves its faction and only its war against this bloc ends.
 MEMBER_SEPARATE_PEACE = "MEMBER_SEPARATE_PEACE"
-#: Nobody's bloc is involved; the old two-nation deal.
+#: The proposer speaks for their own country and its puppets.
 BILATERAL = "BILATERAL"
 
 
@@ -56,28 +56,25 @@ def _faction_of(nation, nation_data):
     return queries.get_country_faction(nation, nation_data)
 
 
-def _bloc(nation, nation_data):
+def _bloc(nation, nation_data, include_faction):
     """Everyone a settlement with `nation` has to speak for.
 
-    Their faction if they are in one, otherwise just them. Puppets ride along
-    with their master either way -- pull_puppets_into_peace already drags them
-    out of a war, so leaving them off the roster would only mean the deal could
-    not name their territory.
+    The role sets whether the signatory speaks for its faction. Puppets ride
+    along with the countries they serve because they settle with their masters.
     """
-    faction = _faction_of(nation, nation_data)
+    faction = _faction_of(nation, nation_data) if include_faction else ""
     members = queries.get_faction_members(faction, nation_data) if faction else [nation]
     if nation not in members:
         members = list(members) + [nation]
 
-    roster = list(members)
+    roster = dict.fromkeys(members)
     for member in members:
-        for puppet in nation_data.get(member, {}).get("puppets", []):
-            if puppet not in roster:
-                roster.append(puppet)
+        for puppet in queries.iter_puppet_descendants(member, nation_data):
+            roster.setdefault(puppet, None)
     return roster
 
 
-def war_sides(nation, opponent, nation_data):
+def war_sides(nation, opponent, nation_data, *, include_our_faction=True, include_their_faction=True):
     """The two blocs a settlement between these two would bind.
 
     Restricted to nations actually in the fight: a faction-mate at peace with
@@ -86,8 +83,8 @@ def war_sides(nation, opponent, nation_data):
     on its bloc's behalf may not itself be at war with anyone left standing, and
     a deal nobody signed is not a deal.
     """
-    mine = _bloc(nation, nation_data)
-    theirs = _bloc(opponent, nation_data)
+    mine = _bloc(nation, nation_data, include_our_faction)
+    theirs = _bloc(opponent, nation_data, include_their_faction)
 
     def belligerents(side, other_side, anchor):
         fighting = [n for n in side
@@ -220,32 +217,19 @@ def has_current_terms(agreement, sender, target, nation_data):
             and agreement == with_separate_peace_cost(agreement, sender, target, nation_data))
 
 
-def _leader_side_against(leader, opponent, nation_data):
-    """The leader's faction members actually bound against one opponent."""
-    return [nation for nation in _bloc(leader, nation_data)
-            if nation == leader or queries.are_at_war(nation, opponent, nation_data)]
-
-
 def deal_sides(nation, opponent, nation_data, role=None):
     """The two side rosters to build a deal with, given the proposer's role.
 
-    A separate peace is one nation against the whole enemy bloc; a leader's deal
-    is bloc against bloc. Getting this wrong is how a treaty ends up binding
-    somebody it never mentioned.
+    A separate peace includes the signatory and its puppets. A faction leader
+    can also speak for other members and their puppets within the treaty's scope.
     """
     if role is None:
         role = negotiation_role(nation, opponent, nation_data)
 
-    mine, theirs = war_sides(nation, opponent, nation_data)
     if role == MEMBER_SEPARATE_PEACE:
-        if queries.is_faction_leader(nation, nation_data):
-            return _leader_side_against(nation, opponent, nation_data), [opponent]
-        return [nation], _leader_side_against(opponent, nation, nation_data)
-    if role == SEPARATE_PEACE:
-        return [nation], theirs
-    if role == BLOC_LEADER:
-        return mine, theirs
-    return [nation], theirs
+        proposer_leads = queries.is_faction_leader(nation, nation_data)
+        return war_sides(nation, opponent, nation_data, include_our_faction=proposer_leads, include_their_faction=not proposer_leads)
+    return war_sides(nation, opponent, nation_data, include_our_faction=role == BLOC_LEADER)
 
 
 def has_settleable_war(nation, opponent, nation_data):

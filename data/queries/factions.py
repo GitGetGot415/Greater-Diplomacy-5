@@ -53,6 +53,19 @@ def get_imperial_family(nation, nation_data):
     return family
 
 
+def iter_puppet_descendants(master, nation_data):
+    """Visit every descendant once, even if old data contains a cycle."""
+    visited = {master}
+    pending = list(reversed(nation_data.get(master, {}).get("puppets", [])))
+    while pending:
+        puppet = pending.pop()
+        if puppet in visited:
+            continue
+        visited.add(puppet)
+        yield puppet
+        pending.extend(reversed(nation_data.get(puppet, {}).get("puppets", [])))
+
+
 def get_country_faction(nation, nation_data):
     """Return the faction's display name for a country, or an empty string."""
     record = faction_records.country_record(nation_data, nation)
