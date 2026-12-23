@@ -327,10 +327,10 @@ class SupplySnapshot:
 
     def _permitted_land_owners(self, country):
         if country not in self.land_access:
-            permitted = {country} | set(queries.friendly_nations_view(country, self.nations))
-            permitted.update(owner for owner in self.nations if queries.has_military_access(country, owner, self.nations))
-            permitted.difference_update(self._enemies(country), c.OWNERLESS_OWNERS)
-            self.land_access[country] = permitted
+            with queries.diplomacy_snapshot(freeze_access=False):
+                self.land_access[country] = {owner for owner, record in self.nations.items()
+                                             if isinstance(record, dict) and owner not in c.OWNERLESS_OWNERS
+                                             and queries.can_use_passage(country, owner, self.nations)}
         return self.land_access[country]
 
     def _traversable(self, country):

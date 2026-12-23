@@ -10,6 +10,7 @@ import unittest
 
 
 from data import queries
+from map_logic.diplomacy import puppet_actions, war_actions
 
 
 class MilitaryAccessViewTests(unittest.TestCase):
@@ -53,6 +54,41 @@ class MilitaryAccessViewTests(unittest.TestCase):
 
     def test_an_unknown_nation_is_handled(self):
         self.assertEqual(queries.get_military_access_granted_by("Nowhere", self.nation_data), [])
+
+
+class InheritedPassageTests(unittest.TestCase):
+    def setUp(self):
+        self.nations = {country: {} for country in ("Master", "Subject", "Subsubject", "Ally", "Grantor")}
+        self.port = {"owner": "Grantor", "terrain": "plains", "is_coastal": True}
+        puppet_actions.assign_puppet({}, self.nations, "Master", "Subject")
+        puppet_actions.assign_puppet({}, self.nations, "Subject", "Subsubject")
+
+    def test_nested_subjects_inherit_one_way_grants_until_revoked(self):
+        self.nations["Grantor"]["military_access"] = ["Master"]
+        self.assertTrue(queries.can_land_units_enter("Subsubject", self.port, self.nations))
+        self.assertTrue(queries.can_ships_enter("Subsubject", self.port, self.nations))
+        self.assertFalse(queries.needs_military_access_request("Subsubject", "Grantor", self.nations))
+        self.assertFalse(queries.can_use_passage("Grantor", "Subsubject", self.nations))
+        self.assertEqual(queries.get_military_access_granted_by("Grantor", self.nations), ["Master"])
+
+        war_actions.revoke_military_access(self.nations, "Grantor", "Master")
+        self.assertTrue(queries.needs_military_access_request("Subsubject", "Grantor", self.nations))
+        self.assertFalse(queries.can_ships_enter("Subsubject", self.port, self.nations))
+
+    def test_subject_uses_masters_faction_passage_until_independent(self):
+        queries.set_country_faction(self.nations, "Master", "Test Faction")
+        queries.set_country_faction(self.nations, "Ally", "Test Faction")
+        self.assertTrue(queries.can_use_passage("Subject", "Ally", self.nations))
+
+        puppet_actions.break_puppet_link(self.nations, "Master", "Subject")
+        self.assertFalse(queries.can_use_passage("Subject", "Ally", self.nations))
+        self.assertFalse(queries.can_use_passage("Subsubject", "Ally", self.nations))
+
+    def test_enemy_port_cannot_be_used_through_master(self):
+        self.nations["Grantor"]["military_access"] = ["Master"]
+        war_actions.link_war(self.nations, "Subject", "Grantor")
+        self.assertFalse(queries.can_ships_enter("Subject", self.port, self.nations))
+        self.assertTrue(queries.can_land_units_enter("Subject", self.port, self.nations))
 
 
 if __name__ == "__main__":

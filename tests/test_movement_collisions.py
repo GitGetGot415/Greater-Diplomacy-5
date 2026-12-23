@@ -26,8 +26,10 @@ from unittest.mock import patch
 
 
 from data import queries
+from data import constants as c
 from tests.combat_fixtures import StubBattleMap
 
+from map_logic.diplomacy import puppet_actions, war_actions
 from map_logic.system32 import combat_processor, movement_processor
 from map_logic import tactical_campaign
 
@@ -49,6 +51,37 @@ def make_unit(owner, path, speed=1, health=1000, attack=100, defense=50):
         "attack": attack,
         "defense": defense,
     }
+
+
+class PuppetPassageTests(unittest.TestCase):
+    def test_puppet_order_uses_passage_during_planning_and_resolution(self):
+        library = {"Fixture Infantry I": {"naval_unit": False}}
+        with patch.object(queries, "get_unit_library", return_value=library):
+            for puppet_type in (c.PUPPET_TYPE_AUTONOMOUS, c.PUPPET_TYPE_INTEGRATED):
+                for revoked in (False, True):
+                    with self.subTest(puppet_type=puppet_type, revoked=revoked):
+                        screen = StubBattleMap(terrain="plains")
+                        screen.add_nation("Master")
+                        screen.add_nation("Subject")
+                        screen.add_nation("Grantor")["military_access"] = ["Master"]
+                        nations = screen.world.nation_data
+                        unit = make_unit("Subject", [])
+                        unit["type"] = "Fixture Infantry I"
+                        origin = screen.add_province(1, "Subject", units=[unit], neighbors=[2])
+                        destination = screen.add_province(2, "Grantor", neighbors=[1])
+                        puppet_actions.assign_puppet(screen.world.map_data, nations, "Master", "Subject", puppet_type)
+                        if puppet_type == c.PUPPET_TYPE_INTEGRATED:
+                            unit["puppet_commander"] = "Master"
+                        [(_, _, planned)] = queries.plan_unit_move_orders(screen, [(unit, origin)], destination)
+                        unit["order"] = planned
+                        if revoked:
+                            war_actions.revoke_military_access(nations, "Grantor", "Master")
+
+                        movement_processor.process_movement(screen)
+
+                        self.assertIn(unit, (origin if revoked else destination)["units"])
+                        self.assertEqual(unit["owner"], "Subject")
+                        self.assertEqual(destination["owner"], "Grantor")
 
 
 class MidTurnSwapTests(unittest.TestCase):

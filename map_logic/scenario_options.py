@@ -253,7 +253,7 @@ CONDITIONS = {
                                        lambda world, actor, country: country in queries.get_neighboring_nations(actor, world.map_data, world.id_to_province),
                                        require_living=False),
     "has_military_access": _country_relationship("Has Military Access Through", "Have military access through {country}",
-                                                 lambda world, actor, country: queries.has_military_access(actor, country, world.nation_data)),
+                                                 lambda world, actor, country: queries.can_use_passage(actor, country, world.nation_data)),
     "grants_military_access": _country_relationship("Grants Military Access To", "Grant military access to {country}",
                                                     lambda world, actor, country: queries.has_military_access(country, actor, world.nation_data)),
     "guaranteeing": _country_relationship("Guaranteeing", "Guarantee {country}",

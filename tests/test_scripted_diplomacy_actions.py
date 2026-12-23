@@ -114,7 +114,9 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         world = self.game.world
         self.game.set_faction("Fixture Alliance", "A", "B")
         world.nation_data["A"]["truces"] = {"B": 2}
-        world.nation_data["B"]["military_access"] = ["A"]
+        world.nation_data["A"]["master"] = "D"
+        world.nation_data["D"]["puppets"] = ["A"]
+        world.nation_data["C"]["military_access"] = ["D"]
         self.game.home_of("A")["neighbors"] = [self.game.home_of("B")["id"]]
         run = scripted_events.EventRun(self.game, world, {"A", "B", "C", "D"}, [], 1, None)
         for kind, event_type, parameters, expected in (
@@ -123,8 +125,8 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
             ("in_faction_with", "In Faction With", {"country": "B"}, True),
             ("has_truce", "Has Truce With", {"country": "B"}, True),
             ("bordering", "Bordering", {"country": "B"}, True),
-            ("has_military_access", "Has Military Access Through", {"country": "B"}, True),
-            ("grants_military_access", "Grants Military Access To", {"country": "B"}, False),
+            ("has_military_access", "Has Military Access Through", {"country": "C"}, True),
+            ("grants_military_access", "Grants Military Access To", {"country": "C"}, False),
         ):
             with self.subTest(kind=kind):
                 entry = {"kind": kind, **parameters}

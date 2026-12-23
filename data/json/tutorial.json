@@ -124,7 +124,7 @@
                                 {"heading": "Select", "text": "In Units view, left-click a unit stack. Shift-click adds more stacks, and dragging draws a selection box. With Mobile controls, tap a stack. Orders opens for the selected units."},
                                 {"heading": "Move", "text": "Right-click a tile to send the selected units there. With Mobile controls, hold and release on the destination. Hold Shift while right-clicking to add a waypoint."},
                                 {"heading": "Speed", "text": "A unit's speed is how many tiles it can move each turn. Longer moves continue over the next turns."},
-                                {"heading": "Where land units can go", "text": "Your land, land of your faction members, land where you have military access, unclaimed land, and land of countries you are at war with."},
+                                {"heading": "Where land units can go", "text": "Your land, friendly land, land where you have military access, unclaimed land, and land of countries you are at war with. Autonomous and integrated puppets can use their master's passage rights."},
                                 {"heading": "Change orders", "text": "A new move order replaces the old one. Clear ALL Orders in Orders cancels the orders of the units shown there."}
                             ]
                         }

@@ -316,6 +316,19 @@ class SupplyTests(SupplyFixture):
         world.world.nation_data["C"]["military_access"] = ["A"]
         self.assertEqual(queries.SupplySnapshot(world).fractions(unit), (0.3, 0.4, 0.5))
 
+    def test_subject_supply_uses_its_masters_passage(self):
+        front = province(1, "A", [2])
+        bridge = province(2, "C", [1, 3], output=(900, 900, 900))
+        factories = province(3, "A", [2], output=(30, 40, 50))
+        unit = division(front)
+        world = game(front, bridge, factories)
+        nations = world.world.nation_data
+        nations["D"] = {"puppets": ["A"]}
+        nations["A"]["master"] = "D"
+        self.assertEqual(queries.SupplySnapshot(world).fractions(unit), (0, 0, 0))
+        nations["C"]["military_access"] = ["D"]
+        self.assertEqual(queries.SupplySnapshot(world).fractions(unit), (0.3, 0.4, 0.5))
+
     def test_allies_share_only_surplus_after_domestic_upkeep(self):
         donor = province(1, "A", [2, 3], output=(250, 190, 100))
         first = province(2, "C", [1])
