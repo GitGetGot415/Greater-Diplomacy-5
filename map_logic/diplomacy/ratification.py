@@ -253,7 +253,13 @@ def settle(context, signatory, deal, opponent, refused, escrow=None):
     nation_data = world_state.nation_data
 
     for member in refused or []:
-        deal = deal_mod.without_nation(deal, member)
+        side = deal_mod.side_of(deal, member)
+        if side is None:
+            continue
+        roster = set(deal["sides"][side])
+        for country in (member, *queries.iter_puppet_descendants(member, nation_data)):
+            if country in roster:
+                deal = deal_mod.without_nation(deal, country)
         if queries.get_country_faction(member, nation_data):
             finalize_faction_leave(nation_data, member)
         log_global_event(nation_data,

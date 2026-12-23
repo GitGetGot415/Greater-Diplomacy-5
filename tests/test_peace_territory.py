@@ -20,10 +20,12 @@ honour says so out loud.
 """
 
 import unittest
+from unittest.mock import patch
 
 
+from data import constants as c
 from data import queries
-from map_logic.diplomacy import deal, deal_effects, faction_records, war_actions, war_score
+from map_logic.diplomacy import deal, deal_effects, diplomacy_messages, faction_records, peace_scope, puppet_actions, treaty_effects, war_actions, war_score
 from tests.stub_map_screen import StubMapScreen
 
 
@@ -96,6 +98,62 @@ class RestoreOccupiedTests(unittest.TestCase):
 
         self.assertEqual(self.game.owner_of(self.mine["id"]), "B")
         self.assertEqual(self.game.owner_of(self.theirs["id"]), "A", "war conquest untouched")
+
+
+class SubjectOccupationTests(unittest.TestCase):
+    def test_released_subject_keeps_the_occupation_credit_until_white_peace(self):
+        for release_type in (c.PUPPET_TYPE_AUTONOMOUS, c.PUPPET_TYPE_INTEGRATED):
+            for proposer, accepter in (("A", "B"), ("B", "A")):
+                with self.subTest(release_type=release_type, proposer=proposer):
+                    game = StubMapScreen(["A", "B"], human_players=("A", "B"))
+                    world = game.world
+                    land = game.add_province("B", cores=["B"], terrain="plains")
+                    war_actions.save_own_pre_war_map(world.map_data, world.nation_data, "B")
+                    game.set_war("A", "B")
+                    land["owner"] = "A"
+                    before = peace_scope.offered_peace(proposer, accepter, "CEASEFIRE", None, world.nation_data)
+                    occupied_before = deal.occupied_fraction(before, "B", world.map_data, world.nation_data)
+                    score_before = war_score.for_treaty(game, "B", before)["their_parts"]["occupation"]
+                    world.nation_data["B"].update(flag_data="fixture", portrait_data="fixture")
+
+                    plan = puppet_actions.plan_puppet_release(world.map_data, world.nation_data, "A", "B", release_type,
+                                                               destination={"action": puppet_actions.RELEASE_CREATE, "country": None})
+                    with patch.object(puppet_actions.country_io, "get_country_stats", return_value={}):
+                        subject = puppet_actions.apply_puppet_release(world.map_data, world.nation_data, "A", "B", game, release_type, plan)
+
+                    self.assertEqual(land["owner"], subject)
+                    after = peace_scope.offered_peace(proposer, accepter, "CEASEFIRE", None, world.nation_data)
+                    self.assertIn(subject, after["sides"][deal.side_of(after, "A")])
+                    self.assertGreater(occupied_before, 0)
+                    self.assertEqual(deal.occupied_fraction(after, "B", world.map_data, world.nation_data), occupied_before)
+                    self.assertEqual(war_score.for_treaty(game, "B", after)["their_parts"]["occupation"], score_before)
+                    self.assertEqual(deal.baseline_owners(after, world.map_data, world.nation_data)[land["id"]], "B")
+
+                    game.propose(proposer, accepter, "CEASEFIRE")
+                    game.run_turn()
+                    self.assertEqual(land["owner"], subject)
+                    game.answer(accepter, proposer, diplomacy_messages.RESPONSE_ACCEPT, "CEASEFIRE")
+                    game.run_turn()
+                    self.assertEqual(land["owner"], "B")
+                    self.assertFalse(queries.are_at_war("A", "B", world.nation_data))
+
+    def test_an_itemized_offer_with_an_outdated_subject_roster_expires(self):
+        game = StubMapScreen(["A", "B", "P"], human_players=("A", "B"))
+        world = game.world
+        game.set_war("A", "B")
+        materials = world.nation_data["A"]["materials"]
+        agreement = deal.new(deal.KIND_PEACE, ["A"], ["B"], [deal.resources_clause("A", "B", "materials", 10)])
+        game.propose("A", "B", "PEACE_TREATY", parameters=agreement)
+        game.run_turn()
+        self.assertEqual(game.pending_action("A", "B"), "PEACE_TREATY")
+        self.assertLess(world.nation_data["A"]["materials"], materials)
+
+        puppet_actions.assign_puppet(world.map_data, world.nation_data, "A", "P")
+        treaty_effects.expire_obsolete_peace(world.nation_data)
+
+        self.assertFalse(game.pending("A", "B"))
+        self.assertTrue(queries.are_at_war("A", "B", world.nation_data))
+        self.assertEqual(world.nation_data["A"]["materials"], materials)
 
 
 class ReopenedWarTests(unittest.TestCase):

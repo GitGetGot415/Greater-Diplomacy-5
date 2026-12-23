@@ -277,13 +277,12 @@ def draw_unit_info(map_screen, surface):
 
             # --- MILITARY ACCESS, BOTH WAYS ---
             # Access is one-way and stored only on the granting side, so the two
-            # directions are genuinely different facts and both are worth having:
-            # who may walk through this nation, and whose land it may walk
-            # through. Nothing listed either of them anywhere before.
+            # directions list actual grants. Passage from a faction or master
+            # does not give the country a grant it can cancel or revoke.
             for label, color, names in (
                     ("Grants Passage To:", c.COLOR_GOLD_HIGHLIGHT,
                      queries.get_military_access_granted_by(owner, map_screen.world.nation_data)),
-                    ("Has Passage Through:", (150, 200, 255),
+                    ("Granted Passage Through:", (150, 200, 255),
                      queries.get_military_access_granted_to(owner, map_screen.world.nation_data))):
                 if not names:
                     continue

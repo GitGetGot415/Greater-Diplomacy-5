@@ -7,18 +7,23 @@ from data.queries.factions import _DIPLO_LOCAL, friendly_nations_view
 from data import queries
 
 
-def needs_military_access_request(moving_nation, target_owner, nation_data):
-    """False if moving_nation can already enter target_owner's territory.
+def can_use_passage(moving_nation, target_owner, nation_data):
+    """Check peaceful passage from direct grants, friendly territory, or a master's rights."""
+    checked = set()
+    while moving_nation and moving_nation not in checked:
+        if are_at_war(moving_nation, target_owner, nation_data):
+            return False
+        if has_military_access(moving_nation, target_owner, nation_data) or target_owner in friendly_nations_view(moving_nation, nation_data):
+            return True
+        checked.add(moving_nation)
+        master = nation_data.get(moving_nation, {}).get("master")
+        moving_nation = master if master in nation_data else None
+    return False
 
-    Covers explicit grants as well as implicit access via puppet/master,
-    faction, or alliance ties, so the AI doesn't ask for something it
-    (or its allies) already has.
-    """
-    if has_military_access(moving_nation, target_owner, nation_data):
-        return False
-    if target_owner in friendly_nations_view(moving_nation, nation_data):
-        return False
-    return True
+
+def needs_military_access_request(moving_nation, target_owner, nation_data):
+    """Skip requests for passage the moving country can already use."""
+    return not can_use_passage(moving_nation, target_owner, nation_data)
 
 
 def can_convoy_enter(current_province, target_province):
@@ -52,11 +57,8 @@ def has_surprise_attack_entry(moving_nation, target_owner, nation_data):
 
 
 def _resolve_owned_tile_entry(moving_nation, target_owner, nation_data):
-    if has_surprise_attack_entry(moving_nation, target_owner, nation_data):
-        return True
-    if has_military_access(moving_nation, target_owner, nation_data):
-        return True
-    return target_owner in friendly_nations_view(moving_nation, nation_data)
+    return (can_use_passage(moving_nation, target_owner, nation_data)
+            or has_surprise_attack_entry(moving_nation, target_owner, nation_data))
 
 
 def _can_enter_owned_tile(moving_nation, target_owner, nation_data):

@@ -12,6 +12,7 @@ from dataclasses import dataclass
 import uuid
 
 from data.state_access import world_for
+from data.world_nations import WorldNations
 from map_logic.territory import ownership
 from data import queries
 from map_logic.diplomacy.diplomacy_events import log_global_event
@@ -112,6 +113,8 @@ def break_puppet_link(nation_data, master, puppet, *, map_data=None):
     if puppet in nation_data.get(master, {}).get("puppets", []):
         nation_data[master]["puppets"].remove(puppet)
     if puppet in nation_data:
+        if nation_data[puppet].get("master") and isinstance(nation_data, WorldNations):
+            nation_data.world.diplomacy_revision += 1
         nation_data[puppet]["master"] = ""
         nation_data[puppet]["puppet_type"] = ""
         if "is_created_integrated_puppet" in nation_data[puppet]:
@@ -120,21 +123,9 @@ def break_puppet_link(nation_data, master, puppet, *, map_data=None):
         reconcile_division_command(map_data, nation_data)
 
 def apply_to_puppets_recursively(master, nation_data, action_func):
-    """Apply a diplomatic state down a puppet tree, visiting each country once.
-
-    The editor and old saves can contain malformed cycles. An iterative walk
-    prevents both repeated visits and recursion-depth crashes on long trees.
-    """
-    visited = {master}
-    pending = list(reversed(nation_data.get(master, {}).get("puppets", [])))
-    while pending:
-        puppet = pending.pop()
-        if puppet in visited:
-            continue
-        visited.add(puppet)
+    """Apply a diplomatic state down a puppet tree."""
+    for puppet in queries.iter_puppet_descendants(master, nation_data):
         action_func(puppet)
-        children = nation_data.get(puppet, {}).get("puppets", [])
-        pending.extend(reversed(children))
 
 
 def would_create_puppet_cycle(master, puppet, nation_data):
@@ -215,6 +206,8 @@ def assign_puppet(map_data, nation_data, master, puppet, puppet_type=c.PUPPET_TY
 
     p_data["master"] = master
     p_data["puppet_type"] = puppet_type
+    if old_master != master and isinstance(nation_data, WorldNations):
+        nation_data.world.diplomacy_revision += 1
 
     if puppet_type == c.PUPPET_TYPE_INTEGRATED:
         if "spawned_territories" not in p_data:
