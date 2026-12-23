@@ -461,6 +461,31 @@ class MemberSeparatePeaceTests(unittest.TestCase):
         self.assertEqual(queries.get_country_faction('S', data), "Entente")
 
 
+class UnalignedSeparatePeaceTests(unittest.TestCase):
+    def test_unaligned_player_can_accept_a_members_offer_to_leave(self):
+        game = StubMapScreen(["Player", "Leader", "Member"], human_players=("Player", "Leader", "Member"))
+        game.set_faction("Alliance", "Leader", "Member")
+        game.set_war("Player", "Leader")
+        game.set_war("Player", "Member")
+        old_enough_to_settle(game)
+        data = game.world.nation_data
+        mine, theirs = peace_scope.deal_sides("Member", "Player", data)
+        agreement = deal.new(deal.KIND_PEACE, mine, theirs, [deal.white_peace()])
+
+        game.propose("Member", "Player", "PEACE_TREATY", parameters=agreement)
+        game.run_turn()
+        player_diplomacy_actions.handle_accept_req(game, "Member", "")
+        self.assertEqual(diplomacy_messages.get_response_status(data, "Player", "Member"),
+                         (diplomacy_messages.RESPONSE_ACCEPT, "PEACE_TREATY"))
+        self.assertTrue(at_war(game, "Player", "Member"))
+        self.assertEqual(queries.get_country_faction("Member", data), "Alliance")
+
+        game.run_turn()
+        self.assertFalse(at_war(game, "Player", "Member"))
+        self.assertEqual(queries.get_country_faction("Member", data), "")
+        self.assertTrue(at_war(game, "Player", "Leader"))
+
+
 class LeaderToMemberPeaceTests(unittest.TestCase):
     """A leader can send terms directly to one non-leader enemy member."""
 

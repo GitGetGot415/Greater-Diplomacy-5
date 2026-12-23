@@ -297,11 +297,8 @@ def handle_accept_req(context, target=None, custom_msg=None):
             if my_faction:
                 context.show_feedback("Leave your current faction first.")
                 return
-        elif action in ["PEACE_TREATY", "CEASEFIRE"]:
-            reason = peace_scope.refusal_reason(context.session.player_country, target, context.world.nation_data)
-            if reason:
-                context.show_feedback(reason)
-                return
+        elif action in peace_scope.PEACE_ACTIONS:
+            # Check the delivered terms with the original proposer first, as Mail does.
             request = diplomacy_messages.get_pending(context.world.nation_data, target, context.session.player_country)
             wars = peace_scope.offer_wars(target, context.session.player_country, request, context.world.nation_data)
             blocked = peace_scope.settlement_block(wars, context.world.nation_data)
