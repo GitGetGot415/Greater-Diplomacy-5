@@ -21,7 +21,10 @@ CHECKERBOARD_TEMPLATE_FILE = "Checkerboard.png"
 # Yes/No confirmation buttons: size, and horizontal offset from the box centre.
 CONFIRM_BTN_SIZE = (100, 40)
 CONFIRM_BTN_DX = 130
-IRONMAN_PANEL_LEFT_PADDING = 30
+# Room for the help button on the left of the checkbox.
+IRONMAN_PANEL_LEFT_PADDING = 42
+# Space above and below the checkbox and its help button.
+IRONMAN_PANEL_VERTICAL_PADDING = 5
 
 
 # Cache the images using a tuple (filename, scale, directory) as the key
@@ -544,6 +547,7 @@ def map_ironman_panel_rect(map_screen):
         return None
     panel = checkbox.rect.copy()
     panel.left -= IRONMAN_PANEL_LEFT_PADDING
+    panel.top -= IRONMAN_PANEL_VERTICAL_PADDING
     panel.width = map_screen.bot_bar_rect.right - panel.left
     panel.height = map_screen.bot_bar_rect.bottom - panel.top
     return panel

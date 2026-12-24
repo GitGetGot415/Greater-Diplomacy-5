@@ -244,6 +244,30 @@ class MapMenuControlTests(unittest.TestCase):
             self.assertEqual(game.world.history, {})
         map_buttons.update_button_states(game)
 
+    def test_ironman_help_opens_without_changing_the_mode_and_stays_available_when_locked(self):
+        game = self.map
+        with app_harness.patch_map(game, selection_mode=True, pending_selection=None,
+                                   tactical_mode=False, num_players=2, active_players=[],
+                                   selected_province=None, ironman_mode=False):
+            for pending in (None, "First Player"):
+                with self.subTest(pending=pending), mock.patch.object(map_buttons.dialogs, "show_info") as show_info:
+                    game.pending_selection = pending
+                    map_buttons.update_button_states(game)
+                    button = game.btn_setup_ironman_help
+                    self.assertTrue(button.visible)
+                    self.assertFalse(button.disabled)
+                    position = button.rect.center
+                    with mock.patch("pygame.mouse.get_pos", return_value=position):
+                        game.handle_events([pygame.event.Event(kind, pos=position, button=1)
+                                            for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP)])
+                    show_info.assert_called_once()
+                    self.assertFalse(game.world.ironman_mode)
+                    self.assertEqual(game.pending_selection, pending)
+            game.session.selection_mode = False
+            map_buttons.update_button_states(game)
+            self.assertFalse(game.btn_setup_ironman_help.visible)
+        map_buttons.update_button_states(game)
+
     def test_country_selection_rule_buttons_and_confirm_draw(self):
         from ui.rendering import map_renderer
         from data import queries

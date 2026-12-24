@@ -28,7 +28,7 @@ from screens.game.focus_tree import open_focus_tree
 from screens.game.politics_screen import Politics_Screen
 from screens.setup import player_setup
 from ui import dialogs
-from ui.bars import resource_hud, top_bar_text
+from ui.bars import resource_hud, top_bar_text, ui_bars
 from ui.dialogs import file_exchange, pickers
 from ui.information import tooltip
 from ui.navigation import screen_runner
@@ -108,7 +108,14 @@ PLAYER_SLIDER_RIGHT_MARGIN = 30
 PLAYER_SLIDER_X = c.SCREEN_WIDTH - PLAYER_SLIDER_WIDTH - PLAYER_SLIDER_RIGHT_MARGIN
 PLAYER_SLIDER_Y = c.SCREEN_HEIGHT - 30
 IRONMAN_CHECKBOX_SIZE = (PLAYER_SLIDER_WIDTH, 32)
-IRONMAN_CHECKBOX_Y = PLAYER_SLIDER_Y - IRONMAN_CHECKBOX_SIZE[1] - 30
+IRONMAN_CHECKBOX_Y = PLAYER_SLIDER_Y - IRONMAN_CHECKBOX_SIZE[1] - 30 - ui_bars.IRONMAN_PANEL_VERTICAL_PADDING
+IRONMAN_HELP_X = PLAYER_SLIDER_X - c.SIZES["scenario_setting_info"][0]
+IRONMAN_HELP_TEXT = (
+    "Ironman Mode turns off turn history. You cannot go back to an earlier turn "
+    "to get out of a bad situation.\n"
+    "\n"
+    "Saves also take up less space, because the game does not record history."
+)
 _SELECTION_RULES_CENTER_X = (BTN_TACTICAL_X + SELECTION_MODE_BTN_SIZE[0] + PLAYER_SLIDER_X) // 2
 BTN_FOCUS_RULES_X = _SELECTION_RULES_CENTER_X - SELECTION_RULES_BTN_SIZE[0] - SELECTION_RULES_BTN_GAP // 2
 BTN_SCRIPTED_RULES_X = _SELECTION_RULES_CENTER_X + SELECTION_RULES_BTN_GAP // 2
@@ -666,6 +673,8 @@ def _build_general_buttons(map_screen):
     map_screen.btn_interesting_countries.fit_text = True
     map_screen.btn_setup_ironman_mode = Checkbox(PLAYER_SLIDER_X, IRONMAN_CHECKBOX_Y, IRONMAN_CHECKBOX_SIZE,
                                                 "Ironman Mode", lambda: player_setup.toggle_ironman_mode(map_screen))
+    map_screen.btn_setup_ironman_help = ui_elements.make_info_button(
+        IRONMAN_HELP_X, IRONMAN_CHECKBOX_Y, lambda: dialogs.show_info("Ironman Mode", IRONMAN_HELP_TEXT))
     num_players = max(1, min(8, map_screen.session.num_players))
     map_screen.slider_num_players = Slider(
         PLAYER_SLIDER_X, PLAYER_SLIDER_Y, PLAYER_SLIDER_WIDTH,
@@ -720,7 +729,7 @@ def render_buttons(map_screen):
         map_screen.btn_interesting_countries,
         map_screen.btn_view_foreign_politics,
         map_screen.btn_spec_mp_manage, map_screen.btn_spec_mp_export, map_screen.btn_spec_mp_keys,
-        map_screen.slider_camera_tilt, map_screen.btn_setup_ironman_mode, map_screen.slider_num_players
+        map_screen.slider_camera_tilt, map_screen.btn_setup_ironman_help, map_screen.btn_setup_ironman_mode, map_screen.slider_num_players
     ]
 
     for el in map_screen.elements:
@@ -897,6 +906,7 @@ def _update_selection_mode_buttons(map_screen):
     num_players = max(1, min(8, map_screen.session.num_players))
     map_screen.slider_num_players.text = f"Players: {num_players}"
     map_screen.btn_setup_ironman_mode.visible = map_screen.session.mode == LOCAL_PLAY
+    map_screen.btn_setup_ironman_help.visible = map_screen.btn_setup_ironman_mode.visible
     map_screen.btn_setup_ironman_mode.disabled = not can_change_setup
     map_screen.btn_setup_ironman_mode.is_selected = map_screen.world.ironman_mode
 
