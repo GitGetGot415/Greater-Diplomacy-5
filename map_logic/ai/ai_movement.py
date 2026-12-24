@@ -3169,15 +3169,22 @@ class _Crossings:
         return self._marches.get(tile, ())
 
     def holds(self, tile, units):
-        """True unless the shared forecast has `units`, and any garrison, lose `tile` to the enemies that could attack it."""
+        """True unless the shared forecast has `units`, and any garrison, lose `tile` to the enemies that could attack it.
+
+        A convoy unloads when it lands, so it counts as the unit it carries.
+        """
         enemies = self.threats(tile)
         if not enemies:
             return True
         units = [*units, *self.garrisons.get(tile, ())]
         key = tile, tuple(sorted(id(unit) for unit in units))
         if key not in self._held:
+            ashore = [unit.copy() for unit in units]
+            for unit in ashore:
+                if unit.get("type", "").startswith("Convoy"):
+                    queries.revert_transport(unit, context=self.context)
             self._held[key] = combat_forecast.estimated_combat_outcome(
-                [units, enemies], self.world.nation_data, province=self.world.id_to_province[tile],
+                [ashore, enemies], self.world.nation_data, province=self.world.id_to_province[tile],
                 max_turns=strike_forecast_turns())["winner_side"] != 1
         return self._held[key]
 

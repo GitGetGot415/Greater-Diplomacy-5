@@ -472,6 +472,20 @@ class NavalReinforcementTests(unittest.TestCase):
                 self.plan(screen)
                 self.assertEqual(convoy["order"]["path"], [goal])
 
+    def test_a_landing_is_judged_by_the_units_the_convoys_carry(self):
+        # The enemy beats any convoy at sea strength, and only the weaker of the two units once they are ashore.
+        for strength, goal in ((10 ** 9, 5), (1, 1)):
+            with self.subTest(strength=strength):
+                screen = self.board({tile: self.COASTS[tile] for tile in (1, 2, 5, 7)} | {2: ("Ocean", [1, 5])})
+                convoy = fixture_unit(attack=strength, health=strength)
+                queries.load_transport(convoy, "Convoy", context=screen)
+                screen.place(2, convoy)
+                screen.place(7, fixture_unit("Bruland", attack=10 ** 6, health=10 ** 6))
+                carried = convoy.copy()
+                self.plan(screen)
+                self.assertEqual(convoy["order"]["path"], [goal])
+                self.assertEqual({**convoy, "order": None}, {**carried, "order": None}, "the check leaves the convoy as it is")
+
     # A coast (5) with a road inland: 7, 8, 9 are one, two and three tiles from it. 1 is the home port.
     INLAND = {1: ("Avaria", [2]), 2: ("Ocean", [1, 5]), 5: ("Bruland", [2, 7]), 7: ("Bruland", [5, 8]), 8: ("Bruland", [7, 9]),
               9: ("Bruland", [8, 10]), 10: ("Avaria", [9])}

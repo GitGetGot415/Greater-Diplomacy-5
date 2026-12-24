@@ -537,7 +537,7 @@ AI_DISBAND_RUNWAY_TURNS = 8
 AI_WAR_UPKEEP_MULTIPLIER = 1.5
 
 AI_NAVY_PER_COAST_TILE = 0.5 # Warships wanted per coastal tile, as a role target
-AI_LANDING_THREAT_TURNS = 3 # A landing must hold against visible, free enemies up to this many turns' march away
+AI_LANDING_THREAT_TURNS = 2 # A landing must hold against visible, free enemies up to this many turns' march away. More refuses landings that pay off
 AI_LANDING_SUPPORT_BONUS = 1.0 # How much path cost a goal next to friendly land is worth to a convoy
 AI_CONVOY_ESCORT_WEIGHT = 1 # Negative weight to pull pathing warships towards convoys
 AI_CONVOY_COMBAT_WEIGHT = 50 # MASSIVE priority to escort convoys actively being attacked
