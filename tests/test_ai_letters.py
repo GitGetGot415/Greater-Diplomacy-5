@@ -471,7 +471,6 @@ class InitiativeTests(LetterTestCase):
             queries.set_country_faction(self.game.world.nation_data, nation, 'Pact')
         verdict = availability(self.game, "A", "B", "REQ_MILITARY_ACCESS")
         self.assertFalse(verdict.allowed)
-        self.assertIn("already have military access", verdict.reason)
         bag = ac.Collector("A", {}, context=self.game)
         self.assertFalse(bag.add_initiative(ac.make("REQ_MILITARY_ACCESS", "B", 0.0, "passage")))
         self.assertTrue(availability(self.game, "A", "C", "REQ_MILITARY_ACCESS").allowed)

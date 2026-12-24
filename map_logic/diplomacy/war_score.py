@@ -35,7 +35,7 @@ from data import queries
 from map_logic.diplomacy import deal as deal_mod
 
 from map_logic.diplomacy import peace_scope
-from map_logic.ai.ai_world import AIWorld
+from map_logic.ai import ai_world
 
 WAR_SCORE_W_OCCUPATION = 0.65   # how much of their homeland you are standing on
 WAR_SCORE_W_STRENGTH = 0.35     # armies and economies, both blocs summed
@@ -56,12 +56,12 @@ original_owner = deal_mod.original_owner
 
 def _map_and_countries(context):
     """War scores read only map_data and nation_data, which a game context and an AIWorld snapshot both hold."""
-    return context if isinstance(context, AIWorld) else world_for(context)
+    return context if isinstance(context, ai_world.AIWorld) else world_for(context)
 
 
 def _economies(context):
     """This turn's calculate_all_economies result, from the cheapest source that has it."""
-    if isinstance(context, AIWorld):
+    if isinstance(context, ai_world.AIWorld):
         return context.economies
     # Local import: deal_effects imports ownership, which imports this module
     # through faction_leadership while it is still loading.

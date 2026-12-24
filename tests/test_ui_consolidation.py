@@ -1059,7 +1059,7 @@ class OneSoundPerClickTests(SharedUiTestCase):
                 with self.subTest(problems=problems, editing=editing):
                     screen = object.__new__(deal_screen.Deal_Screen)
                     screen.kind = deal_screen.deal_mod.KIND_TRADE
-                    screen.map_screen = map_double(map_data={}, nation_data={}, show_feedback=mock.Mock())
+                    screen.map_screen = map_double(map_data={}, nation_data={"A": {}, "B": {}}, show_feedback=mock.Mock())
                     screen.player, screen.target_nation = "A", "B"
                     screen.note = "Fixture note"
                     screen.reach = {}

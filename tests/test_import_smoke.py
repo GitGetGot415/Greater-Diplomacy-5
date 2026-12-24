@@ -24,6 +24,7 @@ SKIP_DIRS = {
     "web_stage", "assets", "base_maps", "saves", "scenarios", "tournament_saves",
     "compilation_scripts",  # chdir + sys.path mutation at import time
     "exports",              # standalone game exports hold copies of the game source
+    "temp",                 # private scratch files that Git ignores
     "mods",                 # mod sources are loaded by mod_loader, not imported
     "tests",
     "scripts",              # offline editors, map tools, maintenance, previews, and benchmarks
@@ -88,7 +89,7 @@ class ImportSmokeTests(unittest.TestCase):
             "data.queries", "data.runtime_rules", "data.migrations",
             "data.multiplayer.realtime.session",
             "map_logic.actions.player_actions",
-            "map_logic.ai.ai_handler", "map_logic.ai.ai_evaluation",
+            "map_logic.ai.ai_handler", "map_logic.ai.ai_evaluation", "map_logic.ai.ai_world",
             "map_logic.diplomacy.action_definitions",
             "map_logic.system32.turn_processor",
             "screens.game.map", "screens.game.orders",
