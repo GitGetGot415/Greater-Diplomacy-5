@@ -1128,6 +1128,142 @@ def _operational_paths(context, unit, origin, tiles, limit, stops=frozenset(), i
     return paths
 
 
+class _FrontGuard:
+    """Which of a nation's units must stay to hold its land against visible enemies.
+
+    A front tile is land this nation owns next to enemy land, with no fight on
+    it: tile_is_lost and the battle pull own the tiles that have one. Each
+    visible enemy land unit that can reach the front next turn threatens one
+    tile, the nearest, so a unit that could go to several is not counted
+    several times. A threatened tile keeps the units the shared forecast needs
+    to hold it (guards). Every other unit there is free to attack.
+
+    An enemy stack under attack cannot advance (queries.move_is_pinned), so
+    once _commit_reserved_orders starts a fight on its tile (`engaged`), it
+    threatens nothing. A strong army can therefore still attack with everything.
+
+    A tile the strongest units this nation has could not hold is not worth a
+    stand (_can_be_held): it keeps no guards and draws none.
+
+    The planners that weigh their own losses (supply cuts, and the captures and
+    encirclements of Predictive AI) may use any unit.
+
+    Enemy units this nation cannot see do not count.
+    """
+
+    def __init__(self, context, ai_name, units_info, ctx, land_ids):
+        self.context = context
+        self.ai_name = ai_name
+        self.tiles = ctx["war_borders"] - ctx["active_battles"] - set(ctx["lost_battles"])
+        self.engaged = set(ctx["active_battles"])
+        self.stationed = defaultdict(list)
+        self.threats = defaultdict(list)
+        self._guards = {}
+        self._holdable = {}
+        army = [(unit, prov) for unit, prov in units_info if self._holds_land(unit)]
+        self.strongest = sorted((unit for unit, _ in army if not _is_wounded(unit)), key=queries.calculate_unit_strength, reverse=True)
+        for unit, prov in army:
+            if prov["id"] in self.tiles:
+                self.stationed[prov["id"]].append(unit)
+        if self.tiles:
+            self._find_threats(ctx, land_ids)
+
+    def _holds_land(self, unit):
+        u_type = unit.get("type", "")
+        return not (u_type.startswith("Convoy") or queries.is_naval_unit(u_type, context=self.context)
+                    or queries.is_air_unit(unit, context=self.context))
+
+    def _find_threats(self, ctx, land_ids):
+        world_state = world_for(self.context)
+        reach = {}
+        for unit, end in _hostile_positions(self.context, self.ai_name, ctx.get("predicted_hostile", ())):
+            prov = world_state.id_to_province[end]
+            if (end in self.engaged or not self._holds_land(unit)
+                    or queries.is_nation_in_combat_here(queries.get_unit_combat_owner(unit), prov, world_state.nation_data)):
+                continue
+            speed = queries.unit_movement_speed(unit)
+            key = (end, unit.get("type"), queries.get_unit_combat_owner(unit), speed)
+            if key not in reach:
+                paths = _operational_paths(self.context, unit, prov, land_ids, speed, self.tiles)
+                reach[key] = {tile: len(paths[tile]) for tile in self.tiles & paths.keys()}
+            if reach[key]:
+                tile = min(reach[key], key=lambda tile: (reach[key][tile], len(self.threats[tile]), str(tile)))
+                self.threats[tile].append((unit, end))
+
+    def threats_to(self, tile, engaging=frozenset()):
+        """The enemy units that threaten `tile` if fights also start on `engaging`."""
+        return [unit for unit, end in self.threats.get(tile, ()) if end not in self.engaged and end not in engaging]
+
+    def staying(self, tile):
+        """This nation's units on `tile` with no order that takes them off it."""
+        orders = ((unit, unit.get("order") or {}) for unit in self.stationed.get(tile, ()))
+        return [unit for unit, order in orders if not order.get("path") and order.get("type") not in ("CONVERT", "DISBAND")]
+
+    def holds(self, tile, units, threats):
+        """Whether `units` keep `tile` against `threats` for as long as a new fight must last."""
+        if not threats:
+            return True
+        if not units:
+            return False
+        world_state = world_for(self.context)
+        return combat_forecast.estimated_combat_outcome(
+            [units, threats], world_state.nation_data, province=world_state.id_to_province[tile],
+            max_turns=strike_forecast_turns())["winner_side"] != 1
+
+    def _can_be_held(self, tile, threats):
+        """Whether a full front and relief of this nation's strongest units would hold `tile`."""
+        key = tile, tuple(id(unit) for unit in threats)
+        if key not in self._holdable:
+            best = self.strongest[:_strike_depth(self.context, self.ai_name, tile)]
+            self._holdable[key] = self.holds(tile, best, threats)
+        return self._holdable[key]
+
+    def guards(self, tile, engaging=frozenset()):
+        """The ids of the units that must stay on `tile`.
+
+        Wounded units, which do not attack, then the weakest, so the strongest
+        are free. All of them while the tile still needs reinforcement.
+        """
+        threats = self.threats_to(tile, engaging)
+        if not threats or not self._can_be_held(tile, threats):
+            return frozenset()
+        staying = sorted(self.staying(tile), key=lambda unit: (not _is_wounded(unit), queries.calculate_unit_strength(unit)))
+        key = tile, tuple(id(unit) for unit in staying), tuple(id(unit) for unit in threats)
+        if key not in self._guards:
+            size = next((size for size in range(1, len(staying)) if self.holds(tile, staying[:size], threats)), len(staying))
+            self._guards[key] = frozenset(id(unit) for unit in staying[:size])
+        return self._guards[key]
+
+    def shortfall(self, tile):
+        """(units wanted, units staying) for a tile worth holding that its own units would lose, else None."""
+        threats = self.threats_to(tile)
+        staying = self.staying(tile)
+        if not threats or self.holds(tile, staying, threats) or not self._can_be_held(tile, threats):
+            return None
+        return max(len(staying) + 1, min(len(threats), _strike_depth(self.context, self.ai_name, tile))), len(staying)
+
+
+def _request_front_guards(context, ctx):
+    """Makes each front tile its own units cannot hold a destination.
+
+    It pulls as a battle does (_build_target_assignments), until it holds as
+    many units as threaten it or a full front and relief. Supply routes add
+    their own pull. Among tiles that are equally short, factories and the land
+    worth most at the peace table come first.
+    """
+    front = ctx["front"]
+    world_state = world_for(context)
+    short = {tile: shortfall for tile in sorted(front.threats, key=str) if (shortfall := front.shortfall(tile))}
+    values = {tile: deal_mod.tile_value(world_state.id_to_province[tile]) for tile in short}
+    best = max(values.values(), default=0) or 1
+    for tile, (wanted, staying) in short.items():
+        if tile not in ctx["target_assignments"]:
+            ctx["target_destinations"].append(tile)
+            ctx["target_assignments"][tile] = ctx["target_stacks"][tile] = staying
+        ctx["target_capacity"][tile] = wanted / c.AI_RESERVE_DEPTH
+        ctx["target_assignments"][tile] -= ai_tuning.AI_REINFORCE_COMBAT_WEIGHT * (wanted - staying) / wanted + values[tile] / best
+
+
 def _book_reserved_land_order(supply, ctx, unit, origin, path):
     if not path:
         return
@@ -1167,6 +1303,9 @@ def _commit_reserved_orders(context, ai_name, orders, reserved, available, prote
             return False
         issued.append((unit, origin))
     reserved.update(units)
+    front = ctx.get("front")
+    if front is not None:
+        front.engaged.update(path[-1] for _, _, path in orders if path)
     for origin, count in leaving.items():
         available[origin] -= count
     for unit, origin, path in orders:
@@ -1439,7 +1578,8 @@ def _reserve_strike_orders(context, ai_name, units_info, ctx, reserved, ground_i
     keep there (_strike_group). The fights that need the fewest units go first,
     then productive factories and the land worth most at the peace table.
     The army masses on the fights it can win. Units left over join a
-    fight already started, up to what its tile can use.
+    fight already started, up to what its tile can use. Units that must hold
+    their own tile (_FrontGuard) stay, unless the fight engages what threatens it.
 
     `ctx["new_fights"]` tells the per-unit pass which tiles it must not start
     on its own. Patterned on _reserve_land_supply_orders, whose
@@ -1484,7 +1624,12 @@ def _reserve_strike_orders(context, ai_name, units_info, ctx, reserved, ground_i
                 continue
             routes[tile].append((unit, origin, path))
 
-    plans = {tile: _strike_group(context, ai_name, tile, fights[tile], routes[tile], reserved, friendly_nations)
+    front = ctx.get("front")
+
+    def free_routes(tile):
+        return [route for route in routes[tile] if front is None or id(route[0]) not in front.guards(route[1]["id"], {tile})]
+
+    plans = {tile: _strike_group(context, ai_name, tile, fights[tile], free_routes(tile), reserved, friendly_nations)
              for tile in routes}
     factory_bonuses = ctx.get("factory_bonuses", {})
     # Under Predictive AI, a strike on a tile whose stack is about to attack us
@@ -1506,15 +1651,15 @@ def _reserve_strike_orders(context, ai_name, units_info, ctx, reserved, ground_i
         taken = {id(unit) for unit, _, _ in group}
         for other in list(plans):
             if any(id(unit) in taken for unit, _, _ in routes[other]):
-                plans[other] = _strike_group(context, ai_name, other, fights[other], routes[other],
+                plans[other] = _strike_group(context, ai_name, other, fights[other], free_routes(other),
                                              reserved, friendly_nations)
 
     # Whoever could still reach a fight that is going ahead joins it, strongest
     # first, until its tile has a full front and relief.
     for tile, committed in sorted(started.items()):
         room = _strike_depth(context, ai_name, tile) - committed
-        for route in sorted(routes[tile], key=lambda route: (-queries.calculate_unit_strength(route[0]),
-                                                             str(route[1]["id"]))):
+        for route in sorted(free_routes(tile), key=lambda route: (-queries.calculate_unit_strength(route[0]),
+                                                                  str(route[1]["id"]))):
             if room <= 0:
                 break
             if id(route[0]) not in reserved and _commit_reserved_orders(
@@ -2762,6 +2907,7 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
     supply = ctx.get("supply")
     reserved = ctx.get("reserved_units", set())
     relief = ctx.get("relief_targets", set())
+    front = ctx.get("front")
     factory_bonuses = ctx.get("factory_bonuses", {})
     # Enemy tiles where a fight would start. Only _reserve_strike_orders starts
     # one, with a group it has forecast; no unit here walks into one alone.
@@ -2879,6 +3025,10 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
         if _try_bombard(context, ai_name, unit, prov):
             continue
         # -------------------
+
+        # A unit its front tile needs stays on it, whatever there is to take next door.
+        if front is not None and id(unit) in front.guards(curr_id):
+            continue
 
         # If we are the only unit on a peace border, hold the line.
         # Do not apply this to war_borders because we WANT to push forward into enemy_targets.
@@ -3581,10 +3731,12 @@ def _generate_unit_orders(context, *, countries=None):
 
             _assign_maintenance_orders(context, ai_name, units_info, ctx,
                                        allowed_prov_ids, water_ids, neighbor_ids)
+            ctx["front"] = _FrontGuard(context, ai_name, units_info, ctx, neighbor_ids.keys() - water_ids)
             _reserve_land_supply_orders(context, ai_name, units_info, supply, ctx, reserved)
             _reserve_predicted_captures(context, ai_name, units_info, ctx, reserved, allowed_prov_ids - water_ids)
             _reserve_predicted_encirclements(context, ai_name, units_info, ctx, reserved, allowed_prov_ids - water_ids)
             _reserve_strike_orders(context, ai_name, units_info, ctx, reserved, allowed_prov_ids - water_ids)
+            _request_front_guards(context, ctx)
 
             # Units can need to retreat or restore supply without an offensive target.
             if not (assignments["target_destinations"] or assignments["naval_destinations"] or battles["lost_battles"]

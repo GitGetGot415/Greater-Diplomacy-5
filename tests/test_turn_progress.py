@@ -351,7 +351,8 @@ class MovementCounterTests(unittest.TestCase):
             for name, value in replacements.items():
                 patches.enter_context(mock.patch.object(ai_movement, name, return_value=value))
             patches.enter_context(mock.patch.object(ai_movement, "_assign_air_orders", side_effect=assign_air))
-            patches.enter_context(mock.patch.object(ai_movement, "_assign_maintenance_orders"))
+            for step in ("_assign_maintenance_orders", "_FrontGuard", "_request_front_guards"):
+                patches.enter_context(mock.patch.object(ai_movement, step))
             patches.enter_context(mock.patch.object(ai_movement, "_cancel_opposing_transitions",
                 side_effect=lambda *args: cleanup.append(context.session.progress["movement_tasks"].completed)))
             patches.enter_context(mock.patch.object(ai_movement.queries, "get_active_ai_nations", return_value=list(countries)))

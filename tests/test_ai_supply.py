@@ -48,7 +48,7 @@ class AISupplyTests(SupplyFixture):
         self.assertEqual(snapshot.status(enemy, network=snapshot.land_projection("B", block=(3, 4))).readiness, 0)
 
         ai_movement.process_ai_unit_orders(world, countries=["A"])
-        self.assertEqual(attacker["order"]["path"], [2])
+        self.assertNotIn(attacker["order"]["path"], ([3], [4]), "one cut alone gains nothing")
 
         second = division(home, speed=1)
         ai_movement.process_ai_unit_orders(world, countries=["A"])

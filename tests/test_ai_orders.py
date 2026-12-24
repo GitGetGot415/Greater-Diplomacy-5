@@ -642,6 +642,104 @@ class StrikePlannerTests(unittest.TestCase):
         self.assertEqual(paths, [[3]])
 
 
+class FrontGuardTests(unittest.TestCase):
+    """Front tiles keep the units they need, and only the others attack.
+
+    Avaria holds 1 and 3, with 4 behind them. Bruland holds 2, next to 1 and 3,
+    and 5, next to 1.
+    """
+
+    LAYOUT = {1: ("Avaria", [2, 3, 4, 5]), 3: ("Avaria", [1, 2, 4]), 4: ("Avaria", [1, 3]),
+              2: ("Bruland", [1, 3]), 5: ("Bruland", [1])}
+
+    def setUp(self):
+        self.screen = GridScreen(self.LAYOUT)
+        self.units_info = []
+
+    def ours(self, tile, **stats):
+        unit = fixture_unit(**stats)
+        self.units_info += self.screen.place(tile, unit)
+        return unit
+
+    def theirs(self, tile, **stats):
+        unit = fixture_unit("Bruland", **stats)
+        self.screen.place(tile, unit)
+        return unit
+
+    def plan(self):
+        """The strike planner, the requests for guards, then the per-unit pass."""
+        targets = {2, 5}
+        ctx = empty_ctx(enemy_targets=targets, target_destinations=sorted(targets), target_assignments=dict.fromkeys(targets, 0),
+                        target_stacks=dict.fromkeys(targets, 0), expedition_targets=set(), war_borders={1, 3}, reserved_units=set())
+        ctx["front"] = ai_movement._FrontGuard(self.screen, "Avaria", self.units_info, ctx, set(self.LAYOUT))
+        neighbors = {tile: list(near) for tile, (_, near) in self.LAYOUT.items()}
+        ai_movement._reserve_strike_orders(self.screen, "Avaria", self.units_info, ctx, ctx["reserved_units"], set(self.LAYOUT))
+        ai_movement._request_front_guards(self.screen, ctx)
+        ai_movement._assign_unit_orders(self.screen, "Avaria", self.units_info, ctx, set(self.LAYOUT), set(), neighbors)
+        return ctx["front"]
+
+    def test_a_lone_guard_does_not_walk_off_a_threatened_tile(self):
+        guard = self.ours(1, attack=100, health=1000)
+        self.theirs(2, attack=100, health=1000)
+        with patch.object(ai_movement, "_strike_group", return_value=None):
+            self.plan()
+        self.assertEqual(guard["order"]["path"], [], "empty enemy land next door is no reason to leave")
+
+    def test_it_takes_empty_land_when_nothing_threatens_its_tile(self):
+        unit = self.ours(1, attack=100, health=1000)
+        self.plan()
+        self.assertIn(unit["order"]["path"], ([2], [5]))
+
+    def test_the_weakest_unit_that_holds_stays_and_the_rest_advance(self):
+        # The enemy hits hard enough to need a guard and is too tough to attack.
+        weak = self.ours(1, attack=1, health=10 ** 6)
+        strong = self.ours(1, attack=2, health=10 ** 6)
+        self.theirs(2, attack=1, health=10 ** 9)
+        with patch.object(ai_movement, "_strike_group", return_value=None):
+            front = self.plan()
+        self.assertEqual(front.guards(1), {id(weak)})
+        self.assertEqual((weak["order"]["path"], strong["order"]["path"]), ([], [5]))
+
+    def test_an_attack_on_the_threat_frees_the_guard(self):
+        guard = self.ours(1, attack=1000, health=10000)
+        self.theirs(2, attack=1, health=10)
+        front = self.plan()
+        self.assertEqual(guard["order"]["path"], [2])
+        self.assertEqual(front.threats_to(1), [])
+
+    def test_a_unit_in_the_rear_fills_an_empty_threatened_tile(self):
+        reserve = self.ours(4, attack=100, health=1000)
+        self.ours(1, attack=100, health=1000)
+        for _ in range(2):
+            self.theirs(2, attack=100, health=1000)
+        with patch.object(ai_movement, "_strike_group", return_value=None):
+            front = self.plan()
+        self.assertEqual({tile: len(units) for tile, units in front.threats.items()}, {1: 1, 3: 1}, "each enemy counts once")
+        self.assertEqual(reserve["order"]["path"], [3])
+
+    def test_a_tile_no_force_can_hold_draws_and_keeps_nobody(self):
+        self.ours(1, attack=1, health=1)
+        self.theirs(2, attack=10 ** 6, health=10 ** 6)
+        front = self.plan()
+        self.assertEqual(front.guards(1), frozenset())
+        self.assertIsNone(front.shortfall(1))
+
+    def test_the_more_valuable_of_two_empty_tiles_is_filled_first(self):
+        with patch.object(ai_movement.deal_mod, "tile_value", side_effect=lambda prov: 5 if prov["id"] == 3 else 1):
+            reserve = self.ours(4, attack=100, health=1000)
+            for _ in range(2):
+                self.theirs(2, attack=100, health=1000)
+            with patch.object(ai_movement, "_strike_group", return_value=None):
+                self.plan()
+        self.assertEqual(reserve["order"]["path"], [3])
+
+    def test_hidden_enemies_do_not_count(self):
+        self.ours(1, attack=100, health=1000)
+        self.theirs(2, attack=100, health=1000)
+        with patch.object(queries, "is_unit_visible_to", return_value=False):
+            self.assertFalse(self.plan().threats)
+
+
 class FactoryObjectiveTests(unittest.TestCase):
     def setUp(self):
         self.layout = {1: ("Avaria", [2, 3]), 2: ("Bruland", [1]), 3: ("Bruland", [1])}

@@ -250,8 +250,10 @@ class DefenseTests(PredictiveFixture):
         self.assertEqual(planned_path(self.defender), [other_rear])
 
     def test_a_strike_that_pins_an_attack_goes_first(self):
-        """Two fights it can win, one unit to start them: the one that stops P's attack goes first."""
+        """Two fights it can win, one unit free to start them: the one that stops P's attack goes first."""
         striker = self.place(self.a_rear, fighter("A", "striker", attack=500, health=2000))
+        # Holds the tile, so the striker is free, but starts no fight itself.
+        self.place(self.a_rear, fighter("A", "guard", attack=0, health=2000))
         quiet, launching = self.game.add_province("P")["id"], self.game.add_province("P")["id"]
         self.game.border(self.a_rear, quiet)
         self.game.border(self.a_rear, launching)
