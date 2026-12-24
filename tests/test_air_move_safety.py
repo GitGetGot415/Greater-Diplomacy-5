@@ -554,6 +554,19 @@ class AirMoveSafetyTests(unittest.TestCase):
         self.plan_base()
         self.assertEqual(self.plane["order"]["target_id"], row[3]["id"])
 
+    def test_a_repair_flight_skips_a_nearer_factory_the_enemy_reaches_next_turn(self):
+        row = self.line_of_bases(40, 90, 160)
+        for base in (row[1], row[3]):
+            base["buildings"] = ["Basic Factory"]
+        # It starts on a safe tile with no factory, nearer to the first factory.
+        self.base["units"].remove(self.plane)
+        self.base = row[2]
+        self.base["units"].append(self.plane)
+        self.plane["health"] = self.plane["max_health"] * ai_tuning.AI_REPAIR_ON_SITE_FRACTION / 2
+        self.plan_base()
+        self.assertEqual(self.plane["order"]["type"], "AIR_REPOSITION")
+        self.assertEqual(self.plane["order"]["target_id"], row[3]["id"])
+
     def test_an_idle_aircraft_does_not_move_up_to_the_edge_of_the_enemys_reach(self):
         row = self.line_of_bases(40, 90, 120, 200)
         self.base["units"].remove(self.plane)

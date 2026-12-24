@@ -297,7 +297,7 @@ def _is_repair_base(context, country, province):
 
 
 def _best_air_base(context, country, unit, bases, toward, arrivals, targets, range_cache):
-    """The best of `bases` for a reusable aircraft; evacuation and forward moves share this choice.
+    """The best of `bases` for a reusable aircraft; evacuation, repair flights and forward moves share it.
 
     A flight costs the turn's mission, so a base must stay useful for several
     turns. Each test below narrows the bases that passed the ones before it,
@@ -323,13 +323,14 @@ def _best_air_base(context, country, unit, bases, toward, arrivals, targets, ran
         queries.air_distance_squared(context, province, toward["id"]), province["id"]))
 
 
-def _aircraft_repair_order(context, country, unit, base, threatened, candidates):
+def _aircraft_repair_order(context, country, unit, base, threatened, candidates, best_base):
     """A repair, or a flight to a safe factory base, for a wounded aircraft.
 
     The same rule the ground units follow: a unit below
     AI_REPAIR_ON_SITE_FRACTION standing on its own factory repairs. An aircraft
-    elsewhere flies to the nearest factory base of ours that no visible enemy
-    can reach this turn. Returns the order, or None to fly missions instead.
+    elsewhere flies to a factory base of ours that no visible enemy can reach
+    this turn, chosen by `best_base` (_best_air_base) so that it is still safe
+    when the repair starts. Returns the order, or None to fly missions instead.
     """
     world_state = world_for(context)
     if _health_fraction(unit) >= ai_tuning.AI_REPAIR_ON_SITE_FRACTION:
@@ -338,13 +339,13 @@ def _aircraft_repair_order(context, country, unit, base, threatened, candidates)
         repair = {"type": "REPAIR"}
         result = unit_actions.prepare_action(context, country, base, unit, repair)
         return repair if queries.can_afford(world_state.nation_data[country], result.cost) else None
-    factories = [order for order in candidates
+    factories = {order["target_id"]: order for order in candidates
                  if order["type"] == "AIR_REPOSITION" and order["target_id"] not in threatened
-                 and _is_repair_base(context, country, world_state.id_to_province[order["target_id"]])]
+                 and _is_repair_base(context, country, world_state.id_to_province[order["target_id"]])}
     if not factories:
         return None
-    return min(factories, key=lambda order: (
-        queries.air_distance_squared(context, base, order["target_id"]), order["target_id"]))
+    destination = best_base(unit, [world_state.id_to_province[tile] for tile in factories], base)
+    return factories[destination["id"]]
 
 
 def _assign_air_orders(context, country, units_info, *, factories=None, known_supply=None, actual_supply=None):
@@ -504,7 +505,7 @@ def _assign_air_orders(context, country, units_info, *, factories=None, known_su
             if _assign_air_transport(context, country, unit, base, safe_repositions, all_units_info, logistics):
                 cargo_changed = True
             continue
-        repair = _aircraft_repair_order(context, country, unit, base, threatened, repositions)
+        repair = _aircraft_repair_order(context, country, unit, base, threatened, repositions, best_base)
         if repair:
             unit_actions.apply_action(context, country, base, unit, repair, authority="ai")
             continue
