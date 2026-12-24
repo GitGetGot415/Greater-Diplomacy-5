@@ -472,6 +472,45 @@ class NavalReinforcementTests(unittest.TestCase):
                 self.plan(screen)
                 self.assertEqual(convoy["order"]["path"], [goal])
 
+    # Bruland's 9 threatens home tile 8. The sea by 1 leads to both 8 and the empty enemy coast 6.
+    HOME = {1: ("Avaria", [2]), 2: ("Ocean", [1, 3, 4]), 3: ("Ocean", [2, 6]), 6: ("Bruland", [3]),
+            4: ("Ocean", [2, 8]), 8: ("Avaria", [4, 9]), 9: ("Bruland", [8])}
+
+    def sail_past_home(self, enemy_attack, layout=None):
+        screen = self.board(layout or self.HOME)
+        convoys = [fixture_unit(attack=1000, health=10000) for _ in range(2)]
+        for convoy in convoys:
+            queries.load_transport(convoy, "Convoy", context=screen)
+            convoy["order"]["path"] = [3, 6]
+        screen.place(2, *convoys)
+        if enemy_attack:
+            screen.place(9, fixture_unit("Bruland", attack=enemy_attack, health=1000))
+        self.plan(screen)
+        return sorted(convoy["order"]["path"][-1] for convoy in convoys)
+
+    def test_a_convoy_turns_around_only_to_save_home_land(self):
+        self.assertEqual(self.sail_past_home(None), [6, 6], "quiet home land is no reason to turn")
+        self.assertEqual(self.sail_past_home(100), [6, 8], "one enemy needs one unit, and the other sails on")
+
+    def test_a_convoy_on_its_way_home_is_not_replaced_by_a_closer_one(self):
+        screen = self.board({**self.HOME, 3: ("Ocean", [2, 5, 6]), 5: ("Ocean", [3, 8]), 8: ("Avaria", [4, 5, 9])})
+        coming, closer = (fixture_unit(attack=1000, health=10000) for _ in range(2))
+        for convoy, start, path in ((coming, 2, [4, 8]), (closer, 5, [3, 6])):
+            queries.load_transport(convoy, "Convoy", context=screen)
+            convoy["order"]["path"] = path
+            screen.place(start, convoy)
+        screen.place(9, fixture_unit("Bruland", attack=100, health=1000))
+        self.plan(screen)
+        self.assertEqual([convoy["order"]["path"][-1] for convoy in (coming, closer)], [8, 6])
+
+    def test_a_convoy_too_far_from_home_keeps_its_goal(self):
+        with patch.object(ai_tuning, "AI_RETREAT_NEARBY_TURNS", 1):
+            self.assertEqual(self.sail_past_home(100), [6, 6])
+
+    def test_a_convoy_lands_next_to_home_land_it_cannot_reach_by_sea(self):
+        inland = {**self.HOME, 2: ("Ocean", [1, 3, 4, 7]), 4: ("Ocean", [2]), 7: ("Avaria", [2, 8]), 8: ("Avaria", [7, 9])}
+        self.assertEqual(self.sail_past_home(100, inland), [6, 7])
+
     def test_a_landing_is_judged_by_the_units_the_convoys_carry(self):
         # The enemy beats any convoy at sea strength, and only the weaker of the two units once they are ashore.
         for strength, goal in ((10 ** 9, 5), (1, 1)):
