@@ -154,8 +154,8 @@ class AdministrativeConstructionTests(unittest.TestCase):
                 nation_data = {"A": {politics.VALUE_KEY: position}}
                 core = queries.get_core_cost("A", self.game.world.map_data, self.settings, nation_data)
                 remove = queries.get_remove_core_cost("A", self.game.world.map_data, self.settings, nation_data)
-                # Libertarian cores ten turns slower; authoritarian ten faster, never below two.
-                self.assertEqual(core["time"], c.MIN_CORE_CONSTRUCTION_TURNS - position)
+                # Libertarian cores slower and authoritarian faster, never below two turns.
+                self.assertEqual(core["time"], c.MIN_CORE_CONSTRUCTION_TURNS + round(politics.effect_at("coring_turns", position)))
                 self.assertGreaterEqual(core["time"], 2)
                 self.assertEqual(core["cost_manpower"], round(centre_core["cost_manpower"]
                                                               * politics.effect_at("coring_cost", position)))
@@ -171,7 +171,7 @@ class AdministrativeConstructionTests(unittest.TestCase):
         result = production_actions.submit_production(self.game, "A", self.province, "building_queue",
                                                        {"order_type": "CORE"}, authority="ai")
         turns = result.order["turns_remaining"]
-        self.assertEqual(turns, c.CORE_CONSTRUCTION_TURNS - c.POLITICS_MAX)
+        self.assertEqual(turns, c.CORE_CONSTRUCTION_TURNS + round(politics.effect_at("coring_turns", c.POLITICS_MAX)))
         politics.set_axis_value(self.game.world.nation_data, "A", politics.POLITICAL, c.POLITICS_MIN)
         self.game.session.active_players = ["A"]
         self.game.session.player_country = "A"

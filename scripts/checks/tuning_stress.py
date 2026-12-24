@@ -32,7 +32,7 @@ FIXED_CONSTANTS = {
     "SCREEN_WIDTH", "SCREEN_HEIGHT", "UI_LEFT_OFFSET", "TOP_UI_HEIGHT", "BOT_UI_HEIGHT", "TOTAL_UI_HEIGHT",
     "TOP_BAR_UI_CENTER_Y", "BOTTOM_BAR_UI_CENTER_Y", "PROVINCE_UI", "SIZES", "MODAL_TITLE_Y_OFFSET", "SCROLL_STEP",
     "BACK_BTN_TOPLEFT", "MAX_CAMERA_ZOOM", "FLAG_SIZE", "PORTRAIT_SIZE", "ARMY_CUSTOM_SYMBOL_SIZE",
-    "MENU_BOTTOM_TEXT_LINK_COLOR", "DEFAULT_BG_COLOR", "UI_COLORS", "COLOR_GOLD_HIGHLIGHT", "COLOR_SUCCESS_GREEN",
+    "COLOR_WHITE", "MENU_BOTTOM_TEXT_LINK_COLOR", "DEFAULT_BG_COLOR", "UI_COLORS", "COLOR_GOLD_HIGHLIGHT", "COLOR_SUCCESS_GREEN",
     "COLOR_DIM_BORDER", "COLOR_RESOURCE_MANPOWER", "COLOR_RESOURCE_MATERIALS", "COLOR_RESOURCE_FUEL", "COLOR_CHROMA_PINK",
     "UI_TEXT_BRIGHT", "UI_TEXT_LIGHT", "UI_TEXT_DIM", "UI_TEXT_MUTED", "UI_ACCENT_BLUE", "MODAL_OVERLAY_ALPHA", "MODAL_BG",
     "HUD_PANEL_BG", "HUD_PANEL_BORDER", "PANEL_THEME_DANGER", "PANEL_THEME_CONFIRM", "PANEL_THEME_INFO", "PANEL_THEME_EDIT",
@@ -49,6 +49,9 @@ FIXED_CONSTANTS = {
     # Choices offered in settings, not tuning.
     "DAYS_PER_TURN_OPTIONS",
 }
+# Tables of (value at one end, value at the other end). The middle is what a neutral country gets,
+# so the constants variant moves both ends without moving it.
+KEPT_MIDPOINT_CONSTANTS = {"POLITICS_AXIS_EFFECTS"}
 
 # These tests compare JSON to data/generators/recipes.py. Only the JSON changes here, so they must fail.
 RECIPE_SYNC_TESTS = {
@@ -105,6 +108,17 @@ class ConstantScaler(ast.NodeTransformer):
         return node
 
 
+class MidpointScaler(ast.NodeTransformer):
+    def visit_Tuple(self, node):
+        """Bring both ends 10% closer to their middle, which keeps each end's sign."""
+        ends = ast.literal_eval(node)
+        middle = sum(ends) / 2
+        moved = [middle + (end - middle) * 0.9 for end in ends]
+        if all(isinstance(end, int) for end in ends):
+            moved = [round(end) for end in moved]
+        return ast.copy_location(ast.Constant(tuple(moved)), node)
+
+
 def install_scaled_constants():
     """Load data.constants with every assigned number changed, before any other module imports it.
 
@@ -116,7 +130,8 @@ def install_scaled_constants():
         targets = statement.targets if isinstance(statement, ast.Assign) else [getattr(statement, "target", None)]
         names = {target.id for target in targets if isinstance(target, ast.Name)}
         if isinstance(statement, (ast.Assign, ast.AnnAssign)) and statement.value is not None and not names & FIXED_CONSTANTS:
-            statement.value = ConstantScaler().visit(statement.value)
+            scaler = MidpointScaler() if names & KEPT_MIDPOINT_CONSTANTS else ConstantScaler()
+            statement.value = scaler.visit(statement.value)
     ast.fix_missing_locations(tree)
     module = importlib.util.module_from_spec(importlib.util.spec_from_file_location("data.constants", CONSTANTS_PATH))
     sys.modules["data.constants"] = module
