@@ -74,8 +74,8 @@ UnitValue = collections.namedtuple(
 #: enemy_stack -- how many enemy bodies a volley gets divided between
 #: frontline   -- tiles that need holding, which caps how many hitters can fire
 #: coast       -- coastal tiles, which sets the naval target
-#: budget      -- total pain this nation can afford to commit, which is what the
-#:                role targets actually divide up
+#: budget      -- total pain this nation can still commit to new units, which the
+#:                role targets divide up together with the army it already has
 Context = collections.namedtuple(
     "Context", "prices volley stack enemy_def enemy_stack frontline coast budget "
     "air_pressure air_enemy_def air_enemy_stack", defaults=(0.0, 0.0, 1.0))
@@ -465,7 +465,7 @@ def reprice(values, prices):
     return out
 
 
-def role_targets(ctx, naval_need, values=None):
+def role_targets(ctx, naval_need, values=None, owned_pain=0.0):
     """How many of each role this nation wants, from its budget and its geography.
 
     Targets are a division of what this nation can actually spend, not of the
@@ -488,6 +488,12 @@ def role_targets(ctx, naval_need, values=None):
         seventeen infantry and a count-based split silently commits the whole
         budget to armour
 
+    The budget is only what can still be spent, and the targets are compared
+    with the whole army. `owned_pain` is what the units already owned or on
+    order cost in the same terms, without ships, whose target is `naval_need`.
+    Left out, every large army read as several times its target, so a nation
+    with a full stock bought nothing (saves/NormalGermanyRunForOnce, turn 50).
+
     `values` is optional only so targets can be asked for before a valuation
     exists; without one it falls back to plain counts.
     """
@@ -495,7 +501,8 @@ def role_targets(ctx, naval_need, values=None):
     width_cap = max(ai_tuning.AI_MIN_ROLE_TARGET, c.LANE_SLOTS_TYPICAL * frontline)
     depth_cap = max(ai_tuning.AI_MIN_ROLE_TARGET, width_cap * (c.AI_RESERVE_DEPTH - 1.0))
 
-    if not values or ctx.budget <= 0:
+    budget = ctx.budget + owned_pain
+    if not values or budget <= 0:
         return {
             ROLE_ASSAULT: width_cap,
             ROLE_LINE: min(depth_cap,
@@ -523,7 +530,7 @@ def role_targets(ctx, naval_need, values=None):
         if pain <= 0:
             targets[role] = ai_tuning.AI_MIN_ROLE_TARGET
             continue
-        count = (ctx.budget * share / total_share) / pain
+        count = (budget * share / total_share) / pain
         targets[role] = max(ai_tuning.AI_MIN_ROLE_TARGET, count)
 
     targets[ROLE_ASSAULT] = min(targets[ROLE_ASSAULT], width_cap)

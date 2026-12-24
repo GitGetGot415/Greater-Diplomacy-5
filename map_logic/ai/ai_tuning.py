@@ -433,7 +433,10 @@ AI_MIN_DAMAGE_FRACTION = 0.10
 # arriving now. 0.5 = value scales with the square root of build time.
 AI_TIME_EXPONENT = 0.5
 
-# Turns of upkeep counted against a unit's purchase price.
+# Turns of upkeep counted against a unit's purchase price. A nation past its
+# upkeep targets also buys only what its stock can run for this long (see
+# ai_construction._can_sustain). Keep it well above AI_DISBAND_RUNWAY_TURNS, or
+# the AI buys units and then disbands them.
 AI_UPKEEP_HORIZON = 20
 
 # Floor on how scarce a resource can get, so pricing saturates instead of
@@ -544,8 +547,6 @@ AI_MAX_BUILDINGS_PER_TURN = 2
 # the runway below which the AI starts giving units up, so a building never
 # leaves the nation short enough to disband over it.
 AI_CONSTRUCTION_RESERVE_TURNS = AI_DISBAND_RUNWAY_TURNS
-
-AI_SURPLUS_MANPOWER_FOR_CORING = 2000 # Manpower above this triggers AI to prioritize coring uncored provinces
 
 # Stock thresholds for the AI's two economy conversions, conscription (manpower into
 # materials) and fuel conversion (materials into fuel). A conversion is wanted when the

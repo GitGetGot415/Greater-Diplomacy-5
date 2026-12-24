@@ -862,6 +862,13 @@ class ProvinceProduction:
 
         return {"core" if is_core else "non_core": yields, "resources": deposits, "buildings": self.building_output(province)}
 
+    def core_gain(self, province):
+        """What a core of its owner adds to one province's output per turn."""
+        cored = self.breakdown({**province, "cores": [*province.get("cores", []), province["owner"]]})
+        current = self.breakdown(province)
+        return {resource: sum(output[resource] for output in cored.values()) - sum(output[resource] for output in current.values())
+                for resource in c.ECON_RESOURCE_KEYS}
+
     def _cached_breakdown(self, province):
         # A capture forecast can end combat even when ownership stays the same.
         key = province["id"], province["owner"], self.output_multiplier(province)

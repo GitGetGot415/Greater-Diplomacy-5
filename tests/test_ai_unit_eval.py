@@ -339,6 +339,15 @@ class CompositionTests(unittest.TestCase):
             ctx, 0, ue.evaluate(list(dear), dear, ctx))[ue.ROLE_LINE]
         self.assertGreater(cheap_target, dear_target)
 
+    def test_the_army_a_nation_has_counts_toward_what_it_wants(self):
+        """Targets are compared with the whole army, so they must cover it."""
+        values = scores()
+        ctx = context(frontline=1000.0)
+        spending = ue.role_targets(ctx, 0, values)
+        whole = ue.role_targets(ctx, 0, values, owned_pain=ctx.budget)
+        for role in (ue.ROLE_ASSAULT, ue.ROLE_LINE):
+            self.assertAlmostEqual(whole[role], 2 * spending[role])
+
     def test_targets_still_work_before_a_valuation_exists(self):
         targets = ue.role_targets(context(frontline=6.0), naval_need=0)
         self.assertGreater(targets[ue.ROLE_LINE], 0)

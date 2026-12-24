@@ -12,7 +12,7 @@ paid the bill one unit per turn.
 """
 
 import unittest
-
+from unittest.mock import patch
 
 import data.constants as c
 from map_logic.ai import ai_tuning
@@ -362,6 +362,62 @@ class FuelGuardTests(unittest.TestCase):
         """Saving up for something unaffordable to operate is the same mistake
         as buying it -- and would stop the nation buying anything at all."""
         self.assertTrue(self.buy(ratio_fuel=2.43), "bought nothing, so it banked instead")
+
+
+class SurplusPurchaseTests(unittest.TestCase):
+    """Past its upkeep targets a nation buys what its stock can sustain."""
+
+    TARGETS = dict.fromkeys(("manpower", "materials", "fuel"), 0.5)
+
+    def sustain(self, stock, *, upkeep, unit_upkeep=10, cost=100, fuel_stock=0):
+        """One infantry unit against an income of 1000, with fuel already running out."""
+        return ai_construction._can_sustain(
+            {"cost_materials": cost, "cost_manpower": 0, "cost_fuel": 0},
+            {"manpower": 0, "materials": unit_upkeep, "fuel": 0},
+            {"materials": stock, "manpower": 0, "fuel": fuel_stock},
+            {"manpower": 1000, "materials": 1000, "fuel": 0},
+            {"manpower": 0, "materials": upkeep, "fuel": 500}, self.TARGETS)
+
+    def test_income_that_still_covers_upkeep_is_enough(self):
+        self.assertTrue(self.sustain(100, upkeep=900))
+
+    def test_a_drain_needs_the_whole_horizon_in_stock(self):
+        # Upkeep passes income by 100, after paying 100 for the unit.
+        enough = 100 + 100 * ai_tuning.AI_UPKEEP_HORIZON
+        self.assertTrue(self.sustain(enough, upkeep=1090))
+        self.assertFalse(self.sustain(enough - 1, upkeep=1090))
+
+    def test_a_resource_the_unit_does_not_use_cannot_block_it(self):
+        self.assertTrue(self.sustain(100, upkeep=900, fuel_stock=0))
+
+    def test_units_it_buys_are_not_ones_it_would_disband(self):
+        self.assertGreater(ai_tuning.AI_UPKEEP_HORIZON, ai_tuning.AI_DISBAND_RUNWAY_TURNS)
+
+    def buy(self, *, surplus, at_war=False, names=("Rifles",)):
+        provs = [province(1, [])]
+        screen = Screen(provs, at_war=())
+        data = screen.world.nation_data["Avaria"]
+        data.update({"materials": 100000, "manpower": 100000, "fuel": 0})
+        flow = {"materials": 100000, "manpower": 100000, "fuel": 0}
+        state = {
+            "at_war": at_war, "target_man": 0.8, "target_mat": 0.6, "target_fuel": 0.7,
+            "inc_man": 100000.0, "inc_mat": 100000.0, "inc_fuel": 0.0,
+            "upk_man": 0.0, "upk_mat": 70000.0, "upk_fuel": 0.0,
+            "econ": {"total_inc": flow, "upkeep": {**flow, "materials": 70000, "manpower": 0}},
+            "unit_values": {name: value(name, 5.0) for name in names},
+            "role_targets": {ai_unit_eval.ROLE_LINE: 50.0}, "role_counts": {},
+        }
+        ai_construction._run_purchase_loop(screen, "Avaria", data, provs, LIBRARY, {}, state, surplus=surplus)
+        return {entry["unit_type"] for entry in provs[0]["unit_queue"]}, state.get("upkeep_limited", False)
+
+    def test_only_the_surplus_pass_goes_past_the_target(self):
+        self.assertEqual(self.buy(surplus=False), (set(), True))
+        self.assertEqual(self.buy(surplus=True), ({"Rifles"}, False))
+
+    def test_militia_are_bought_only_in_a_war(self):
+        with patch.object(ai_construction, "_is_militia", return_value=True):
+            self.assertEqual(self.buy(surplus=True)[0], set())
+            self.assertEqual(self.buy(surplus=True, at_war=True)[0], {"Rifles"})
 
 
 class DeficitAccountingTests(unittest.TestCase):

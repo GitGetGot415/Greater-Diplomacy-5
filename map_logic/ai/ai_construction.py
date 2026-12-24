@@ -1,5 +1,6 @@
 from data.state_access import world_for, session_for
 from map_logic.actions import production_actions
+from collections import Counter
 import random
 import data.constants as c
 from map_logic.ai import ai_tuning
@@ -14,11 +15,12 @@ from map_logic.diplomacy import restrictions
 # ============================================================================ #
 # One nation's economy pass runs a fixed pipeline: work out its upkeep ratios
 # and army-composition targets, tally what it already has (disbanding or
-# panic-building along the way), spend down its budget on units, then spend
-# whatever's left on cores and buildings. Several of these phases share
-# mutable running totals (upkeep, role counts, the unit valuation) that later phases
-# both read and adjust, so they're threaded through as a single `state` dict
-# rather than a long, easy-to-misorder parameter list.
+# panic-building along the way), spend down its budget on units, then on
+# buildings, then on more units its stock can sustain, then on a core. Several
+# of these phases share mutable running totals (upkeep, role counts, the unit
+# valuation) that later phases both read and adjust, so they're threaded
+# through as a single `state` dict rather than a long, easy-to-misorder
+# parameter list.
 
 def _deficit_list(upkeep, income, targets):
     """Which of the three resources this nation is overspending on.
@@ -89,14 +91,16 @@ def tactical_player_unit(context):
     return session_state.player_unit
 
 
+def _is_militia(unit_type, *, context):
+    return queries.get_base_unit_name(unit_type, context=context) == "Militia"
+
+
 def _disband_peacetime_militia(ai_name, my_provs, at_war, protected=None, *, context):
     """Militia are for wars. At peace, stand them down.
 
-    Runs after the purchase loop rather than before it, and skips any type on
-    order, because the purchase loop is name-blind and buys militia whenever its
-    own valuation rates them worth buying -- so from the other side of the pass
-    this rule was scrapping militia the nation had just paid for. Reading the
-    queue beforehand would have read last turn's.
+    The purchase loop buys no militia at peace. This runs after it and skips any
+    type on order, so militia ordered during a war that just ended are not
+    scrapped the turn they are paid for.
 
     `protected` is the tactical player's own unit, which is never given up --
     playing as a militiaman at peace would otherwise end the game a turn in.
@@ -110,7 +114,7 @@ def _disband_peacetime_militia(ai_name, my_provs, at_war, protected=None, *, con
             if (unit_actions.unit_permission(context, ai_name, u, authority="ai")
                     and u is not protected
                     and not queries.unit_is_air_drop_recovering(u)
-                    and queries.get_base_unit_name(u.get("type", ""), context=context) == "Militia"
+                    and _is_militia(u.get("type", ""), context=context)
                     and u.get("type", "") not in on_order
                     and u.get("order", {}).get("type") != "DISBAND"):
                 unit_actions.apply_action(context, ai_name, prov, u,
@@ -416,6 +420,7 @@ def _panic_build_and_tally_forces(context, ai_name, data, my_provs, unit_library
     weights = weights or {}
     panic_candidates = panic_candidates or {}
     role_counts = {}
+    type_counts = Counter()
     land_border_count = 0
     sea_border_count = 0
     own_units = None
@@ -520,6 +525,7 @@ def _panic_build_and_tally_forces(context, ai_name, data, my_provs, unit_library
         standing = [u.get("type", "") for u in queries.units_with_air_cargo(prov.get("units", []))
                     if u.get("owner") == ai_name]
         ordered = [q.get("unit_type", "") for q in prov.get("unit_queue", [])]
+        type_counts.update(standing + ordered)
         for u_type in standing + ordered:
             role = roles.get(u_type)
             if role:
@@ -543,6 +549,7 @@ def _panic_build_and_tally_forces(context, ai_name, data, my_provs, unit_library
 
     return {
         "role_counts": role_counts,
+        "type_counts": type_counts,
         "land_border_count": land_border_count,
         "sea_border_count": sea_border_count,
     }
@@ -606,12 +613,39 @@ def _can_afford_with_reserve(data, cost, reserve):
     return queries.can_afford(data, cost)
 
 
-def _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree, state):
+def _can_sustain(stats, unit_upkeep, data, income, upkeep, targets):
+    """Whether a nation can run one more of this unit.
+
+    Yes while each resource the unit uses stays inside its upkeep target. Past
+    the target, only if the stock left after buying it covers the drain for
+    AI_UPKEEP_HORIZON turns. Other resources do not matter: a nation out of
+    fuel can still raise infantry.
+    """
+    for res in ai_unit_eval.RESOURCES:
+        cost = stats.get(f"cost_{res}", 0)
+        if cost <= 0 and unit_upkeep[res] <= 0:
+            continue
+        total = upkeep[res] + unit_upkeep[res]
+        if income[res] > 0 and total < income[res] * targets[res]:
+            continue
+        if _runway(data.get(res, 0) - cost, total, income[res]) < ai_tuning.AI_UPKEEP_HORIZON:
+            return False
+    return True
+
+
+def _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree, state, *, surplus=False):
     """Spends this nation's budget on whatever is worth the most to it right now.
 
     Every purchase is the argmax of ai_unit_eval's marginal score over what the
     nation can currently afford and deploy, with prices recomputed as the
-    stockpile drains. Nothing in here names a unit or a ratio.
+    stockpile drains. Nothing in here picks a unit by name or a ratio.
+
+    The first pass stops at the upkeep targets and sets
+    `state["upkeep_limited"]` when they are what held it back. The `surplus`
+    pass then runs after construction and may pass them with any unit the stock
+    can sustain (_can_sustain). The targets alone left the Soviet Union in
+    saves/NormalGermanyRunForOnce with 75,000 materials and nothing on order
+    two turns before it was invaded.
 
     What this replaces, and why none of it is missed:
       - the force-tank quota (one tank per 2000 materials of income), including
@@ -633,6 +667,9 @@ def _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree
     targets = state["role_targets"]
     have = dict(state["role_counts"])
 
+    # _disband_peacetime_militia would scrap them as soon as they arrive.
+    if not state["at_war"]:
+        values = {n: v for n, v in values.items() if not _is_militia(n, context=context)}
     if not values:
         return
 
@@ -652,13 +689,17 @@ def _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree
 
     save_up_turns = ai_tuning.AI_WAR_SAVE_UP_TURNS if state["at_war"] else ai_tuning.AI_SAVE_UP_TURNS
     recruitment_reserve = None
+    income = {"manpower": inc_man, "materials": inc_mat, "fuel": inc_fuel}
+    upkeep_targets = {"manpower": target_man, "materials": target_mat, "fuel": target_fuel}
+    unit_upkeep = {n: queries.get_unit_upkeep(v.stats, world_state.nation_data, ai_name) for n, v in values.items()}
     failsafe = 0
     while failsafe < 50:
         failsafe += 1
 
         ratio_man = upk_man / inc_man if inc_man > 0 else 1.0
         ratio_mat = upk_mat / inc_mat if inc_mat > 0 else 1.0
-        if ratio_mat >= target_mat or ratio_man >= target_man:
+        if not surplus and (ratio_mat >= target_mat or ratio_man >= target_man):
+            state["upkeep_limited"] = True
             break
 
         # Fuel was accumulated below and never once read, so the loop bought
@@ -669,11 +710,19 @@ def _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree
         # armour and therefore unable to raise infantry either. So an army it
         # cannot fuel stops it buying more of what needs fuel, and nothing else.
         ratio_fuel = upk_fuel / inc_fuel if inc_fuel > 0 else 1.0
-        out_of_fuel = ratio_fuel >= target_fuel
+        out_of_fuel = not surplus and ratio_fuel >= target_fuel
+        if out_of_fuel:
+            state["upkeep_limited"] = True
+        if surplus:
+            upkeep_now = {"manpower": upk_man, "materials": upk_mat, "fuel": upk_fuel}
+            allowed = {n: v for n, v in values.items()
+                       if _can_sustain(v.stats, unit_upkeep[n], data, income, upkeep_now, upkeep_targets)}
+        else:
+            allowed = values
 
         # Of the units it can deploy, which can it pay for right now?
         affordable = {
-            name for name, value in values.items()
+            name for name, value in allowed.items()
             if data.get("materials", 0) >= value.stats.get("cost_materials", 0)
             and data.get("manpower", 0) >= value.stats.get("cost_manpower", 0)
             and data.get("fuel", 0) >= value.stats.get("cost_fuel", 0)
@@ -695,7 +744,7 @@ def _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree
         # closes the gap in a few turns.
         # Saving up for something it cannot run is the same mistake as buying
         # it, so a nation over its fuel target does not bank money for a tank.
-        savable = {n: v for n, v in values.items()
+        savable = {n: v for n, v in allowed.items()
                    if not (out_of_fuel and v.stats.get("cost_fuel", 0) > 0)}
         best_any, best_any_marginal = ai_unit_eval.pick_next(savable, have, targets)
         if (best_any and best_any_marginal >= floor
@@ -708,7 +757,7 @@ def _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree
         if not pick or marginal < floor:
             break
 
-        upkeep = queries.get_unit_upkeep(pick.stats, world_state.nation_data, ai_name)
+        upkeep = unit_upkeep[pick.name]
         upk_man += upkeep["manpower"]
         upk_mat += upkeep["materials"]
         upk_fuel += upkeep["fuel"]
@@ -731,30 +780,65 @@ def _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree
     return recruitment_reserve
 
 
-def _apply_coring_priority(context, ai_name, data, my_provs, *, recruitment_reserve=None):
-    """Section: AI CORING PRIORITY -- spends surplus manpower coring the best
-    available uncored province (prioritizing ones with factories)."""
+def _can_recruit_somewhere(context, ai_name, my_provs, unit_names, unit_library):
+    """Whether any cored province has a site for any of these units, fighting there or not."""
+    requirements = {production_actions.recruitment_requirements(context, name, unit_library) for name in unit_names}
+    return any(queries.has_core(ai_name, prov)
+               and any(not production_actions.recruitment_site_error(prov, *needs) for needs in requirements)
+               for prov in my_provs)
+
+
+def _apply_coring_priority(context, ai_name, data, my_provs, unit_library, state, *, recruitment_reserve=None):
+    """Section: CORING -- cores the one province worth the most to this nation.
+
+    A core is valued as a building is: what it adds to the province's output
+    (ProvinceProduction.core_gain) net of its cost, with the same payback rule
+    and the same reserves (see _apply_construction_logic). Its price grows with
+    every core, so a large nation stops coring when that no longer pays.
+
+    A nation with nowhere to recruit cores whatever the payback, provinces with
+    industry first, unless a core is already on the way.
+
+    Runs last, so it spends only manpower the army and the buildings left.
+    """
     world_state = world_for(context)
     # Nothing to core when cores are disabled -- every tile already counts
     # as cored, so skip straight past this without spending resources.
-    surplus_manpower = ai_tuning.AI_SURPLUS_MANPOWER_FOR_CORING
-    if not queries.is_administrative_action_enabled("CORE", world_state.scenario_settings) or data.get("manpower", 0) <= surplus_manpower:
+    if not queries.is_administrative_action_enabled("CORE", world_state.scenario_settings):
         return
 
-    # Prioritize territories with factories.
-    candidates = sorted(my_provs, key=lambda p: (queries.has_industry(p), p.get("is_coastal", False)), reverse=True)
+    upkeep = {"manpower": state["upk_man"], "materials": state["upk_mat"], "fuel": state["upk_fuel"]}
+    income = {"manpower": state["inc_man"], "materials": state["inc_mat"], "fuel": state["inc_fuel"]}
+    prices = ai_unit_eval.resource_prices(state["econ"], data)
+    production = queries.ProvinceProduction(world_state.nation_data, context)
     has_any_core = queries.nation_has_any_core(ai_name, world_state.map_data)
+    needs_site = (not any(q.get("order_type") == "CORE" for prov in my_provs for q in prov.get("building_queue", []))
+                  and not _can_recruit_somewhere(context, ai_name, my_provs, state["unit_values"], unit_library))
     intent = {"order_type": "CORE"}
     costs = {}
-    for province in candidates:
+    options = []
+    for province in my_provs:
         quote = production_actions.preview_production(
             context, ai_name, province, "building_queue", intent, has_any_core=has_any_core, cost_cache=costs, price_blocked=False)
         if quote.blocker:
             continue
-        if _can_afford_with_reserve(data, quote.cost, recruitment_reserve):
-            production_actions.submit_production(context, ai_name, province, "building_queue", intent,
-                                                 authority="ai", has_any_core=has_any_core)
-        return
+        # Every core costs a nation the same this turn, so one it cannot pay for rules out all of them.
+        if not _can_afford_with_reserve(data, quote.cost, recruitment_reserve) or not all(
+                _runway(data.get(res, 0) - quote.cost.get(f"cost_{res}", 0), upkeep[res], income[res])
+                >= ai_tuning.AI_CONSTRUCTION_RESERVE_TURNS
+                for res in ai_unit_eval.RESOURCES if quote.cost.get(f"cost_{res}", 0) > 0):
+            return
+        gain = production.core_gain(province)
+        value = ai_tech_eval.building_net_value(
+            sum(prices[res] * gain[res] for res in ai_unit_eval.RESOURCES),
+            sum(prices[res] * quote.cost.get(f"cost_{res}", 0) for res in ai_unit_eval.RESOURCES))
+        if value > 0 or needs_site:
+            options.append((needs_site and queries.has_industry(province), value, province))
+    if options:
+        # Ties go to the province id, so a re-run cores the same thing.
+        _, _, province = min(options, key=lambda option: (not option[0], -option[1], str(option[2]["id"])))
+        production_actions.submit_production(context, ai_name, province, "building_queue", intent,
+                                             authority="ai", has_any_core=has_any_core)
 
 
 #: The groups the AI builds in. Fortifications are intentionally
@@ -965,20 +1049,27 @@ def process_ai_economy_decisions(context, *, countries=None, prioritize_naval_re
             unit_ctx,
             naval_need=naval_need(force_tally["land_border_count"],
                                    force_tally["sea_border_count"]),
-            values=buildable_values)
+            values=buildable_values,
+            owned_pain=sum(all_values[name].pain * count for name, count in force_tally["type_counts"].items()
+                           if name in all_values and not all_values[name].naval))
 
         # Allow the AI to purchase multiple units per turn until its budget maxes out
         recruitment_reserve = _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree, state)
-
-        # After the purchases, so it can see what was actually ordered.
-        _disband_peacetime_militia(ai_name, my_provs, state["at_war"],
-                                   protected=tactical_player_unit(context), context=context)
-
-        # --- AI CORING PRIORITY ---
-        _apply_coring_priority(context, ai_name, data, my_provs, recruitment_reserve=recruitment_reserve)
 
         # Count after panic orders can cancel construction. Use all owned
         # provinces for pricing, including those excluded as build sites.
         factory_count = queries.count_factories(world.provs_by_owner.get(ai_name, ()))
         _apply_construction_logic(context, ai_name, data, my_provs, building_library, state,
                                   recruitment_reserve=recruitment_reserve, factory_count=factory_count)
+
+        # Past the upkeep targets only now, so a bigger army does not stop construction.
+        if state.get("upkeep_limited") and recruitment_reserve is None:
+            recruitment_reserve = _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree, state,
+                                                     surplus=True)
+
+        # After the purchases, so it can see what was actually ordered.
+        _disband_peacetime_militia(ai_name, my_provs, state["at_war"],
+                                   protected=tactical_player_unit(context), context=context)
+
+        _apply_coring_priority(context, ai_name, data, my_provs, unit_library, state,
+                               recruitment_reserve=recruitment_reserve)

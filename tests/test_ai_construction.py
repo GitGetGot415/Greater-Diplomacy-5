@@ -220,7 +220,7 @@ class RecruitmentSavingsTests(unittest.TestCase):
             patch.object(ai_construction, "_construction_options", return_value=options),
             patch.object(c, "AI_UPKEEP_TARGETS", dict.fromkeys(ai_unit_eval.RESOURCES, 0.8)),
             patch.multiple(ai_tuning, AI_MARGINAL_FLOOR=0.15, AI_SAVE_UP_THRESHOLD=0.6,
-                           AI_MAX_BUILDINGS_PER_TURN=2, AI_SURPLUS_MANPOWER_FOR_CORING=500),
+                           AI_MAX_BUILDINGS_PER_TURN=2),
         ):
             ai_construction.process_ai_economy_decisions(screen, countries=["Avaria"])
         return home, uncored, data
@@ -241,6 +241,62 @@ class RecruitmentSavingsTests(unittest.TestCase):
         home, _, data = self.plan(220, at_war=False)
         self.assertEqual(home["unit_queue"], [])
         self.assertEqual(data["materials"], 220)
+
+
+class CoringValueTests(unittest.TestCase):
+    """A core is bought on its payback, like a building."""
+
+    COST = 1000
+
+    def core(self, gains, *, stock=COST, site=True, reserve=None, income=None, queued=False):
+        """The ids cored when each uncored province id would gain `gains[id]` manpower a turn."""
+        home = province(100, factory=site)
+        if queued:
+            home["building_queue"] = [{"order_type": "CORE"}]
+        tiles = [{**province(pid), "cores": [], "is_coastal": True, "building_queue": []} for pid in gains]
+        provinces = [home, *tiles]
+        data = {"research": {}, "at_war_with": [], "materials": 0, "manpower": stock, "fuel": 0}
+        screen = map_double(map_data={prov["id"]: prov for prov in provinces},
+                            id_to_province={prov["id"]: prov for prov in provinces}, nation_data={"Avaria": data})
+        rifles = {"metadata": {"family": "Fixture Rifles", "tier_order": 0, "requirements": [],
+                               "research": {"tech": "fixture", "level": 0},
+                               "recruitment": {"industry": "basic_factory", "coastal": False}}}
+        state = {**economy(income or PLENTY, NOTHING), "unit_values": {"Fixture Rifles": None}}
+        with (patch.object(queries, "get_core_cost", return_value={"cost_manpower": self.COST, "time": 1}),
+              patch.object(queries, "get_unit_metadata", return_value=rifles["metadata"]),
+              patch.object(ai_tuning, "AI_BUILDING_PAYBACK_TURNS", 10),
+              patch.object(queries.ProvinceProduction, "core_gain", autospec=True,
+                           side_effect=lambda _, prov: {**NOTHING, "manpower": gains[prov["id"]]})):
+            ai_construction._apply_coring_priority(
+                screen, "Avaria", data, provinces, {"Fixture Rifles": rifles}, state, recruitment_reserve=reserve)
+        return [prov["id"] for prov in tiles if prov["building_queue"]]
+
+    def test_a_core_that_never_pays_back_is_refused(self):
+        self.assertEqual(self.core({1: self.COST / 10 - 1}), [])
+        self.assertEqual(self.core({1: self.COST / 10 + 1}), [1])
+
+    def test_the_best_core_is_bought_and_only_one(self):
+        self.assertEqual(self.core({1: 200, 2: 500, 3: 300}, stock=self.COST * 5), [2])
+
+    def test_a_nation_with_nowhere_to_recruit_cores_anyway(self):
+        self.assertEqual(self.core({1: 1}, site=False), [1])
+        self.assertEqual(self.core({1: 1}, site=False, queued=True), [], "one is already on the way")
+
+    def test_a_core_leaves_the_manpower_recruitment_is_saving(self):
+        reserve = {"manpower": 1, "materials": 0, "fuel": 0}
+        self.assertEqual(self.core({1: 500}, reserve=reserve), [])
+        self.assertEqual(self.core({1: 500}, stock=self.COST + 1, reserve=reserve), [1])
+
+    def test_core_gain_is_the_difference_a_core_makes_to_real_income(self):
+        prov = {**province(1, factory=False), "cores": [], "resources": {}}
+        nations = {"Avaria": {"research": {}, "at_war_with": []}}
+        screen = map_double(map_data={1: prov}, id_to_province={1: prov}, nation_data=nations)
+        gain = queries.ProvinceProduction(nations, screen).core_gain(prov)
+        self.assertEqual(prov["cores"], [], "valuing a core must not grant it")
+        before = queries.ProvinceProduction(nations, screen).total_output(prov)
+        after = queries.ProvinceProduction(nations, screen).total_output({**prov, "cores": ["Avaria"]})
+        for res in ai_unit_eval.RESOURCES:
+            self.assertAlmostEqual(gain[res], after[res] - before[res])
 
 
 if __name__ == "__main__":

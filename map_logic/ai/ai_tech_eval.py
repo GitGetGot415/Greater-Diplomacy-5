@@ -106,8 +106,9 @@ def building_net_value(gain, cost):
     priced cost spread over the period a building is given to earn that back.
 
     It keeps producing long after the twenty turns a division is costed against.
-    Research reads it to value the level that unlocks a building, and
-    construction to choose which building to put up, so the two agree.
+    Research reads it to value the level that unlocks a building, construction
+    to choose which building to put up, and coring to choose which province to
+    core, so they agree.
     """
     return gain - cost / ai_tuning.AI_BUILDING_PAYBACK_TURNS
 

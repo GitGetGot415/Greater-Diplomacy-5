@@ -6,12 +6,15 @@ from unittest import mock
 
 from data import queries
 import data.constants as c
-from map_logic.ai import ai_tuning
 from data.multiplayer.realtime.session import MapRealtimeDriver
 from map_logic import politics
 from map_logic.actions import production_actions
 from map_logic.ai.ai_construction import _apply_coring_priority
+from map_logic.ai.ai_unit_eval import RESOURCES
 from tests.stub_map_screen import map_double, sample_map_screen
+
+
+AMPLE_MANPOWER = 10 ** 9
 
 
 class AdministrativeConstructionTests(unittest.TestCase):
@@ -22,7 +25,7 @@ class AdministrativeConstructionTests(unittest.TestCase):
                          "is_coastal": True, "building_queue": [], "units": []}
         self.game = map_double(scenario_settings=self.settings,
                                      map_data={1: self.province},
-                                     nation_data={"A": {"manpower": ai_tuning.AI_SURPLUS_MANPOWER_FOR_CORING * 100}},
+                                     nation_data={"A": {"manpower": AMPLE_MANPOWER}},
                                      id_to_province={1: self.province})
 
     def test_defaults_and_malformed_override(self):
@@ -58,13 +61,16 @@ class AdministrativeConstructionTests(unittest.TestCase):
         self.settings["administrative_turn_overrides"][name] = duration
         country = self.game.world.nation_data["A"]
         before = copy.deepcopy(country)
+        nothing = dict.fromkeys(RESOURCES, 0)
+        # No recruitment site, so the AI cores whatever the payback.
+        state = {"econ": {"total_inc": nothing, "upkeep": nothing}, "unit_values": {},
+                 "inc_man": 0, "inc_mat": 0, "inc_fuel": 0, "upk_man": 0, "upk_mat": 0, "upk_fuel": 0}
         self.settings["administrative_disabled"] = [name]
-        _apply_coring_priority(self.game, "A", country, [self.province])
+        _apply_coring_priority(self.game, "A", country, [self.province], {}, state)
         self.assertEqual(country, before)
         self.assertFalse(self.province["building_queue"])
         self.settings["administrative_disabled"] = []
-        with mock.patch.object(queries, "has_industry", return_value=False):
-            _apply_coring_priority(self.game, "A", country, [self.province])
+        _apply_coring_priority(self.game, "A", country, [self.province], {}, state)
         self.assertEqual(self.province["building_queue"][0]["turns_remaining"], duration)
 
     def test_realtime_rebuilds_timers_and_rejects_disabled_actions(self):
@@ -173,7 +179,7 @@ class AdministrativeConstructionTests(unittest.TestCase):
         with mock.patch.object(queries, "is_province_in_active_combat", return_value=False):
             process_queues(self.game)
         self.assertEqual(self.province["building_queue"][0]["turns_remaining"], turns - 1)
-        self.assertLess(country["manpower"], ai_tuning.AI_SURPLUS_MANPOWER_FOR_CORING * 100)
+        self.assertLess(country["manpower"], AMPLE_MANPOWER)
 
 
 class CoringReachTests(unittest.TestCase):
