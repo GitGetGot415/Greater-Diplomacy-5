@@ -935,6 +935,41 @@ class FrontGuardTests(unittest.TestCase):
                 self.plan()
                 self.assertEqual(unit["order"]["path"], expected)
 
+    def use_with_ally(self, layout):
+        """Cirenia lets Avaria in, so its land is a legal way out."""
+        self.use(layout)
+        self.screen.world.nation_data["Cirenia"]["military_access"] = ["Avaria"]
+
+    def test_the_last_land_is_defended_instead_of_left_for_an_ally(self):
+        # Bruland's empty land is next to 1, or only reached through Cirenia.
+        for near, expected in ((1, [5]), (6, [])):
+            with self.subTest(empty_enemy_land_next_to=near):
+                self.use_with_ally({1: ("Avaria", [2, 6]), 2: ("Bruland", [1]), 5: ("Bruland", [near]), 6: ("Cirenia", [1])})
+                self.layout[near][1].append(5)
+                self.screen.world.id_to_province[near]["neighbors"].append(5)
+                unit = self.ours(1, attack=100, health=1000)
+                self.theirs(2, **self.OVERWHELMING)
+                front = self.plan()
+                self.assertEqual((front.given_up, unit["order"]["path"]), (set(), expected))
+
+    def test_the_last_land_is_defended_through_a_battle_that_is_being_lost(self):
+        for more_land in (False, True):
+            with self.subTest(more_land=more_land):
+                self.use_with_ally({1: ("Avaria", [2, 6]), 2: ("Bruland", [1]), 6: ("Cirenia", [1]), **({7: ("Avaria", [])} if more_land else {})})
+                unit = self.ours(1, attack=100, health=1000)
+                self.theirs(1, **self.OVERWHELMING)
+                tile = ai_movement._retreat_tile(self.screen, "Avaria", unit, self.screen.world.id_to_province[1], {"Avaria", "Cirenia"}, set(), set())
+                self.assertEqual(tile, 6 if more_land else None)
+
+    def test_units_fall_back_to_their_own_land_before_an_ally_s(self):
+        # 6 would win on its repair haven and its lower id.
+        self.use_with_ally({1: ("Avaria", [2, 6, 7]), 2: ("Bruland", [1]), 6: ("Cirenia", [1]), 7: ("Avaria", [1]), 8: ("Avaria", [])})
+        unit = self.ours(1, attack=100, health=1000)
+        province = self.screen.world.id_to_province[1]
+        for avoid, expected in ((set(), 7), ({7}, 6)):
+            with self.subTest(avoid=avoid):
+                self.assertEqual(ai_movement._retreat_tile(self.screen, "Avaria", unit, province, {"Avaria", "Cirenia"}, set(), {6}, avoid=avoid), expected)
+
     def test_units_with_no_way_out_stand_and_keep_their_tile(self):
         self.use({1: ("Avaria", [2]), 2: ("Bruland", [1])})
         unit = self.ours(1, attack=100, health=1000)
