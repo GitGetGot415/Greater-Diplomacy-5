@@ -764,7 +764,7 @@ class Map(StateAccess, Screen):
                     progress.total = progress.completed
                     break
 
-            # Save once per batch, so a long batch does not replace every autosave.
+            # Save once, after the batch ends.
             await save_map.autosave(self)
 
         except Exception:

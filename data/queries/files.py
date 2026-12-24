@@ -31,8 +31,8 @@ def portable_save_name(name):
 
 
 def is_autosave_name(name):
-    """Whether a save folder is an autosave slot. Some systems ignore case in folder names."""
-    return name.casefold() in {slot.casefold() for slot in c.AUTOSAVE_NAMES}
+    """Whether a save folder is the autosave. Some systems ignore case in folder names."""
+    return name.casefold() == c.AUTOSAVE_NAME.casefold()
 
 
 def import_destination_path(source_path, saves_dir, prefix, fallback_name):

@@ -85,8 +85,8 @@ class TurnLoopTests(unittest.TestCase):
 
     def test_turns_write_a_loadable_autosave(self):
         from data.map import load_map
-        self.assertEqual(os.listdir(self.saves_dir), [c.AUTOSAVE_NAMES[0]])
-        loaded = load_map.load_backend_state(os.path.join(self.saves_dir, c.AUTOSAVE_NAMES[0]),
+        self.assertEqual(os.listdir(self.saves_dir), [c.AUTOSAVE_NAME])
+        loaded = load_map.load_backend_state(os.path.join(self.saves_dir, c.AUTOSAVE_NAME),
                                              skip_initial_income=True)
         saved_turn = self.before["turns"] + TURNS - 1
         self.assertEqual(loaded.world.time_manager.total_turns, saved_turn)

@@ -1344,8 +1344,8 @@ HISTORICAL_LEADERS_DEFAULT_PATH = "data/json/historical_leaders_DEFAULT.json"
 
 RECORD_HISTORY = True
 DEFAULT_IRONMAN_MODE = get_starting_value("local_game_setup", "ironman_mode")
-# Autosaves use these save folders in every game. The first is the newest.
-AUTOSAVE_NAMES = ("Autosave 1", "Autosave 2", "Autosave 3")
+# Every game shares this one autosave folder.
+AUTOSAVE_NAME = "Autosave"
 # Dot folders stay hidden in the Load Game screen.
 AUTOSAVE_WORK_DIR = ".autosave"
 DEFAULT_AUTOSAVE_INTERVAL_TURNS = get_starting_value("settings_config.json", "autosave_interval_turns")

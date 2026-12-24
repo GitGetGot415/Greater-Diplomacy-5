@@ -1,4 +1,4 @@
-"""Autosave timing, slot order, failure handling, and incremental history encoding."""
+"""Autosave timing, replacement, failure handling, and incremental history encoding."""
 
 import asyncio
 import copy
@@ -39,7 +39,7 @@ class AutosaveTests(unittest.TestCase):
         self.game.world.time_manager.total_turns = turn
         asyncio.run(save_map.autosave(self.game))
 
-    def slots(self):
+    def saves(self):
         """Turn stored in each folder of the saves directory."""
         result = {}
         for name in os.listdir(self.root):
@@ -57,42 +57,50 @@ class AutosaveTests(unittest.TestCase):
         self.assertEqual(saved, [13, 16, 19])
         self.assertFalse(self.game.session.is_saving)
 
-    def test_newest_autosave_is_first_and_the_oldest_is_replaced(self):
-        first, second, third = c.AUTOSAVE_NAMES
-        for turn in (3, 6, 9):
+    def test_a_new_autosave_replaces_the_previous_one(self):
+        for turn in (3, 6):
             self.play_to(turn)
-        self.assertEqual(self.slots(), {first: 9, second: 6, third: 3})
-        self.play_to(12)
-        self.assertEqual(self.slots(), {first: 12, second: 9, third: 6})
+            self.assertEqual(self.saves(), {c.AUTOSAVE_NAME: turn})
 
-    def test_an_empty_slot_is_filled_before_an_autosave_is_replaced(self):
-        first, second, third = c.AUTOSAVE_NAMES
-        for turn in (3, 6, 9):
+    def test_a_renamed_autosave_is_kept(self):
+        self.play_to(3)
+        os.rename(os.path.join(self.root, c.AUTOSAVE_NAME), os.path.join(self.root, "Kept"))
+        for turn in (6, 9):
             self.play_to(turn)
-        # A renamed autosave becomes a normal save.
-        os.rename(os.path.join(self.root, second), os.path.join(self.root, "Kept"))
-        self.play_to(12)
-        self.assertEqual(self.slots(), {first: 12, second: 9, third: 3, "Kept": 6})
+        self.assertEqual(self.saves(), {c.AUTOSAVE_NAME: 9, "Kept": 3})
 
-    def test_a_failure_keeps_every_autosave_and_retries_next_turn(self):
-        first, second, _third = c.AUTOSAVE_NAMES
+    def test_a_failure_keeps_the_autosave_and_retries_next_turn(self):
         self.play_to(3)
         self.fail_with = OSError("disk full")
         self.play_to(6)
         self.assertIn("disk full", self.game.session.autosave_error)
-        self.assertEqual(self.slots(), {first: 3})
+        self.assertEqual(self.saves(), {c.AUTOSAVE_NAME: 3})
         self.assertFalse(self.game.session.is_saving)
         self.fail_with = None
         self.play_to(7)
         self.assertEqual(self.game.session.autosave_error, "")
-        self.assertEqual(self.slots(), {first: 7, second: 3})
+        self.assertEqual(self.saves(), {c.AUTOSAVE_NAME: 7})
 
-    def test_cancelling_leaves_the_slots_untouched(self):
+    def test_a_failed_replacement_puts_the_previous_autosave_back(self):
+        self.play_to(3)
+        replace = os.replace
+
+        def fail_for_new_save(source, target):
+            if os.path.basename(source) == "new":
+                raise OSError("folder in use")
+            replace(source, target)
+
+        with mock.patch.object(save_map.os, "replace", side_effect=fail_for_new_save):
+            self.play_to(6)
+        self.assertIn("folder in use", self.game.session.autosave_error)
+        self.assertEqual(self.saves(), {c.AUTOSAVE_NAME: 3})
+
+    def test_cancelling_keeps_the_autosave(self):
         self.play_to(3)
         self.fail_with = asyncio.CancelledError()
         with self.assertRaises(asyncio.CancelledError):
             self.play_to(6)
-        self.assertEqual(self.slots(), {c.AUTOSAVE_NAMES[0]: 3})
+        self.assertEqual(self.saves(), {c.AUTOSAVE_NAME: 3})
         self.assertFalse(self.game.session.is_saving)
 
     def test_files_from_an_interrupted_autosave_are_discarded(self):
@@ -101,8 +109,8 @@ class AutosaveTests(unittest.TestCase):
         with open(os.path.join(leftover, "partial.json"), "w") as handle:
             handle.write("{")
         self.play_to(3)
-        self.assertEqual(os.listdir(self.root), [c.AUTOSAVE_NAMES[0]])
-        self.assertEqual(os.listdir(os.path.join(self.root, c.AUTOSAVE_NAMES[0])), ["turn.txt"])
+        self.assertEqual(os.listdir(self.root), [c.AUTOSAVE_NAME])
+        self.assertEqual(os.listdir(os.path.join(self.root, c.AUTOSAVE_NAME)), ["turn.txt"])
 
     def test_only_local_play_autosaves(self):
         for mode in (MAP_EDITOR, TOURNAMENT, REALTIME):

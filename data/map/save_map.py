@@ -118,15 +118,17 @@ async def save_map_data(self, save_name=None, *, overwrite=False, save_path=None
 
 
 def _publish_autosave(new_path, retired_path):
-    """Move a complete save into the first slot. Older autosaves move down one slot."""
-    slots = [os.path.join(c.SAVES_DIR, name) for name in c.AUTOSAVE_NAMES]
-    # An empty slot takes the older saves above it, so nothing is lost.
-    last = next((index for index, slot in enumerate(slots) if not os.path.exists(slot)), len(slots) - 1)
-    if os.path.exists(slots[last]):
-        os.replace(slots[last], retired_path)
-    for index in range(last, 0, -1):
-        os.replace(slots[index - 1], slots[index])
-    os.replace(new_path, slots[0])
+    """Replace the autosave with a complete new save. Put the previous one back on failure."""
+    path = os.path.join(c.SAVES_DIR, c.AUTOSAVE_NAME)
+    had_autosave = os.path.exists(path)
+    if had_autosave:
+        os.replace(path, retired_path)
+    try:
+        os.replace(new_path, path)
+    except OSError:
+        if had_autosave:
+            os.replace(retired_path, path)
+        raise
 
 
 async def autosave(self):
@@ -143,7 +145,7 @@ async def autosave(self):
     session.progress["save"].completed = 0
     session.progress["save"].total = SAVE_STAGES
     session.is_saving = True
-    # Write to a hidden folder first, so an interrupted autosave leaves the slots untouched.
+    # Write to a hidden folder first, so an interrupted autosave leaves the previous one untouched.
     work_path = os.path.join(c.SAVES_DIR, c.AUTOSAVE_WORK_DIR)
     new_path = os.path.join(work_path, "new")
     try:
