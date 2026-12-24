@@ -128,14 +128,14 @@ def send_queued_letters(context):
             agreement = body
             if not action_definitions.availability(context, sender, receiver, agreement.action, phase="send").allowed:
                 continue
+            world = world or ai_world.for_screen(context)
             if agreement.action in peace_scope.PEACE_ACTIONS:
                 terms = agreement.payload["parameters"]
                 if not peace_scope.has_current_terms(terms, sender, receiver, state.nation_data):
                     continue
-                world = world or ai_world.for_screen(context)
                 if not ai_opinion.peace_verdict(world, sender, receiver, terms, state.scenario_settings).accepted:
                     continue
-            elif ai_opinion.faction_alignment_refusal(sender, receiver, state.nation_data, state.id_to_province):
+            elif ai_opinion.faction_alignment_refusal(world, sender, receiver):
                 continue
             text = "\n".join(_agreement_lines(agreement, state.nation_data))
         diplomacy_messages.send_message(context, sender, receiver, text, "TEXT",

@@ -100,6 +100,8 @@ AI_EXPEDITION_WEIGHT = 5
 AI_TRAIT_NOTABLE_MARGIN = 0.18
 
 AI_RELATION_FACTION_THRESHOLD = 50
+#: How many enemies a faction refusal names before it counts the rest.
+AI_REASON_MAX_NAMES = 3
 
 AI_CLAIM_COOLDOWN = 12 # How many turns the AI waits before trying to fabricate another claim
 

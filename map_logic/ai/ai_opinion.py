@@ -680,26 +680,63 @@ def faction_truce_active(nation, other, nation_data):
             or queries.has_active_truce(other, nation, nation_data))
 
 
-def faction_alignment_refusal(nation, other, nation_data, id_to_province=None, *, world=None):
+def faction_alignment_refusal(world, nation, other):
     """Why this country would decline to align with the other country."""
-    accepted, reason = faction_alignment(nation, other, nation_data, id_to_province, world=world)
+    accepted, reason = faction_alignment(world, nation, other)
     return "" if accepted else reason
 
 
-def faction_alignment(nation, other, nation_data, id_to_province=None, *, world=None):
+def faction_alignment(world, nation, other):
     """Decide whether this country would align and return the reason."""
     responses = ai_prompts.AI_FALLBACK_RESPONSES
+    nation_data = world.nation_data
     if queries.are_at_war(nation, other, nation_data):
         return False, responses["AI_FACTION_AT_WAR"]
     if faction_truce_active(nation, other, nation_data):
         return False, responses["AI_FACTION_TRUCE"]
-    if set(queries.get_enemies(nation, nation_data)).intersection(queries.get_enemies(other, nation_data)):
-        return True, responses["AI_FACTION_SHARED_ENEMY"]
-    relation = (world.relation(nation, other) if world is not None
-                else queries.get_relation_score(nation, other, nation_data, id_to_province))
-    if relation < ai_tuning.AI_RELATION_FACTION_THRESHOLD:
+    shared_enemy = set(queries.get_enemies(nation, nation_data)).intersection(queries.get_enemies(other, nation_data))
+    if not shared_enemy and world.relation(nation, other) < ai_tuning.AI_RELATION_FACTION_THRESHOLD:
         return False, responses["AI_FACTION_NO_COMMON_INTEREST"]
-    return True, responses["AI_FACTION_GOOD_RELATIONS"]
+    costly = _costly_new_wars(world, nation, other)
+    if costly:
+        return False, responses["AI_FACTION_COSTLY_WARS"].format(enemies=_name_list(costly, nation_data))
+    return True, responses["AI_FACTION_SHARED_ENEMY" if shared_enemy else "AI_FACTION_GOOD_RELATIONS"]
+
+
+def _costly_new_wars(world, nation, other):
+    """The wars an alliance with `other` would bring, strongest enemy first, or [] if they are worth it.
+
+    Faction members call each other to arms and the AI agrees, so every war on
+    the other side soon becomes ours. They are worth it when the two sides
+    together would be stronger than all the enemies, or at least no worse
+    matched than this side is now. Strength is this country's own estimate, so
+    fog of war applies.
+    """
+    data = world.nation_data
+    ours, theirs = (queries.get_all_friendly_nations(country, data) for country in (nation, other))
+    allies = ours | theirs
+    new = {enemy for ally in theirs for enemy in war_calls.unshared_wars(ally, nation, data)} - allies
+    if not new:
+        return []
+
+    def power(countries):
+        return sum(war_score.nation_power(world, country, world, viewer=nation)
+                   for country in countries if country in data and country not in c.UNPLAYABLE_NATIONS)
+
+    current = set(queries.get_enemies(nation, data)) - allies
+    joint, facing = power(allies), power(current | new)
+    # The second test is joint / facing >= ours / current, without dividing by zero at peace.
+    if joint > facing or (current and joint * power(current) >= power(ours) * facing):
+        return []
+    return sorted(new, key=lambda enemy: (-power([enemy]), enemy))
+
+
+def _name_list(countries, nation_data):
+    """The first few countries by display name, then how many more there are."""
+    names = [queries.get_country_display_name(country, nation_data) for country in countries[:ai_tuning.AI_REASON_MAX_NAMES]]
+    if len(countries) > len(names):
+        names.append(count_label(len(countries) - len(names), "other"))
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
 def alliance_appetite(world, nation, other, scenario_settings=None):

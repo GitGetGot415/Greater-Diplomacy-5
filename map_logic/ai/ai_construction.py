@@ -263,8 +263,8 @@ def _update_fuel_conversion_slider(data, state):
 def _is_frontline(context, ai_name, prov):
     """Whether a province is in combat or has an enemy standing next door.
 
-    Same two questions the panic-militia pass asks, in the same order, since
-    "somewhere the war is" is one idea and not two.
+    A warship next door counts here, but not for the panic build: it can fight
+    at sea and shell the coast, but it cannot take the province.
     """
     world_state = world_for(context)
     if queries.is_nation_in_combat_here(ai_name, prov, world_state.nation_data):
@@ -410,8 +410,8 @@ def _panic_build_and_tally_forces(context, ai_name, data, my_provs, unit_library
                                   weights=None, panic_candidates=None):
     """Section: per-province pass that clears losing tiles' build queues,
     panic-queues a one-turn unit (_panic_unit) on any core threatened by an
-    adjacent enemy, and tallies current + queued forces (by role) and land/sea
-    border counts.
+    adjacent enemy that can enter it, and tallies current + queued forces (by
+    role) and land/sea border counts.
 
     `weights` is how much of its role each unit type fills (one when absent);
     see ai_unit_eval._apply_slot_quality. `panic_candidates` is the nation's
@@ -456,11 +456,11 @@ def _panic_build_and_tally_forces(context, ai_name, data, my_provs, unit_library
             for n_id in prov.get("neighbors", []):
                 n_prov = world_state.id_to_province.get(n_id)
                 if not n_prov: continue
-                # Are there enemy units here? A hidden submarine sitting quietly
-                # offshore doesn't get to trigger a panic build.
+                # Are there enemy units here that could come in? A convoy could,
+                # but no warship does, seen or hidden.
                 visible_units = queries.filter_visible_units(n_prov.get("units", []), ai_name, n_prov, world_state.nation_data)
                 for u in visible_units:
-                    if queries.are_at_war(ai_name, u.get("owner"), world_state.nation_data):
+                    if queries.are_at_war(ai_name, u.get("owner"), world_state.nation_data) and not queries.is_warship(u.get("type", ""), context=context):
                         enemy_adjacent = True
                         break
                 if enemy_adjacent: break
@@ -489,6 +489,13 @@ def _panic_build_and_tally_forces(context, ai_name, data, my_provs, unit_library
                 if not restrictions.can_raise_units(ai_name, world_state.nation_data):
                     safe_to_panic = False  # demilitarized by treaty; not even in a panic
 
+                # Cancelling refunds the queue, and a queue is only worth
+                # cancelling for a unit the nation can then pay for.
+                funds = {res: data.get(res, 0) + sum(item.get("refund", {}).get(f"cost_{res}", 0) for item in queue)
+                         for res in c.ECON_RESOURCE_KEYS}
+                if not queries.can_afford(funds, panic_stats):
+                    safe_to_panic = False
+
                 if panic_name and safe_to_panic and (not queue or queries.get_base_unit_name(queue[0].get("unit_type", ""), context=context) != panic_family):
                     # Cancel existing queue
                     while queue:
@@ -496,26 +503,17 @@ def _panic_build_and_tally_forces(context, ai_name, data, my_provs, unit_library
                             context, ai_name, prov, "unit_queue", 0,
                             authority="ai", recorded_refund_only=True)
 
-                    # Queue the panic unit
-                    c_mat = panic_stats.get("cost_materials", 0)
-                    c_man = panic_stats.get("cost_manpower", 0)
-                    c_fuel = panic_stats.get("cost_fuel", 0)
+                    # Queue the panic unit. The tally below counts it with
+                    # everything else on order.
+                    production_actions.submit_production(
+                        context, ai_name, prov, "unit_queue", {"unit_type": panic_name},
+                        authority="ai", unit_library=unit_library)
 
-                    if data.get("materials", 0) >= c_mat and data.get("manpower", 0) >= c_man and data.get("fuel", 0) >= c_fuel:
-                        production_actions.submit_production(
-                            context, ai_name, prov, "unit_queue", {"unit_type": panic_name},
-                            authority="ai", unit_library=unit_library)
-
-                        # Adjust upkeep tracking
-                        panic_upkeep = queries.get_unit_upkeep(panic_stats, world_state.nation_data, ai_name)
-                        state["upk_man"] += panic_upkeep["manpower"]
-                        state["upk_mat"] += panic_upkeep["materials"]
-                        state["upk_fuel"] += panic_upkeep["fuel"]
-                        panic_role = roles.get(panic_name, ai_unit_eval.ROLE_LINE)
-                        role_counts[panic_role] = (role_counts.get(panic_role, 0)
-                                                   + weights.get(panic_name, 1.0))
-
-
+                    # Adjust upkeep tracking
+                    panic_upkeep = queries.get_unit_upkeep(panic_stats, world_state.nation_data, ai_name)
+                    state["upk_man"] += panic_upkeep["manpower"]
+                    state["upk_mat"] += panic_upkeep["materials"]
+                    state["upk_fuel"] += panic_upkeep["fuel"]
 
         # Count what we have and what is already on order, together --
         # the two loops applied the same rule and differed only in which

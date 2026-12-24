@@ -460,9 +460,10 @@ def get_bilateral_system_prompt(accepted, allow_override=False, reason="", confi
     """The prompt for answering a proposal.
 
     When the staff are certain -- a structural rule, not a judgement -- the
-    decision is stated as settled and the model only phrases it, which is both
-    correct and cheaper to generate. When the call is genuinely marginal the
-    recommendation is offered with its reasoning and the leader may overrule it.
+    decision is stated as settled, with its reason, and the model only phrases
+    it, which is both correct and cheaper to generate. When the call is
+    genuinely marginal the recommendation is offered with its reasoning and the
+    leader may overrule it.
 
     Every proposal used to take the first form: "you have already decided to
     strongly ACCEPT", with no reasoning attached and no way to disagree.
@@ -476,6 +477,7 @@ def get_bilateral_system_prompt(accepted, allow_override=False, reason="", confi
         return (
             "You are an AI playing a grand strategy game. You act as the leader of your nation. "
             f"You have already decided to strongly {decision_str} the diplomatic proposal. "
+            + (f"This is your reason, and your message must not give a different one: \"{reason}\" " if reason else "") +
             "The details are already finalized, don't ask for further clarification, and don't ask to discuss it further. "
             "You may also take a diplomatic action in response to this proposal.\n"
             + reply_rules

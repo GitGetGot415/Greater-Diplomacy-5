@@ -2,13 +2,14 @@
 
 import asyncio
 import unittest
+from unittest.mock import patch
 
 
 import data.constants as c
 from map_logic.ai import ai_tuning
 from data import queries
-from map_logic.ai import ai_evaluation
-from map_logic.diplomacy import deal
+from map_logic.ai import ai_evaluation, ai_prompts
+from map_logic.diplomacy import deal, war_score
 
 
 def nation(**over):
@@ -134,7 +135,9 @@ class FactionTests(VerdictTestCase):
 
     def test_a_nation_already_in_a_faction_ignores_them_too(self):
         self.nation_data["Avaria"].update(at_war_with=["Carrow"], faction="Entente")
-        self.assertFalse(self.accepts("FACTION_INVITE"))
+        verdict = self.verdict("FACTION_INVITE")
+        self.assertFalse(verdict.accepted)
+        self.assertEqual(verdict.reason, ai_prompts.AI_FALLBACK_RESPONSES["CANT_JOIN_FACTION"])
 
     def test_faction_mates_get_help(self):
         self.nation_data["Avaria"]["faction"] = "Entente"
@@ -184,7 +187,9 @@ class FactionLeaderTests(VerdictTestCase):
     def test_a_nation_that_is_not_the_leader_does_not_decide(self):
         self.nation_data["Avaria"]["is_faction_leader"] = False
         self.nation_data["Avaria"]["temp_modifiers"] = {"Borland": {"general": 200}}
-        self.assertFalse(self.accepts("JOIN_FACTION_REQ"))
+        verdict = self.verdict("JOIN_FACTION_REQ")
+        self.assertFalse(verdict.accepted)
+        self.assertTrue(verdict.reason)
 
     def test_claims_can_turn_an_acceptance_into_a_refusal(self):
         base_score = queries.get_relation_score("Avaria", "Borland", self.nation_data)
@@ -198,6 +203,87 @@ class FactionLeaderTests(VerdictTestCase):
         self.assertEqual(partial, ai_tuning.AI_RELATION_FACTION_THRESHOLD)
         self.assertLess(full, ai_tuning.AI_RELATION_FACTION_THRESHOLD, "the claim should have cost relations")
         self.assertFalse(self.accepts("JOIN_FACTION_REQ"))
+
+
+class FactionWarTests(VerdictTestCase):
+    """An ally's wars soon become ours, so they are weighed before agreeing.
+
+    Strength is given here and not read from armies, so these tests are about
+    the comparison and no tuning change can move them.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.power = {"Avaria": 100, "Borland": 100}
+        self.viewers = set()
+        self.nation_data["Avaria"]["temp_modifiers"] = {"Borland": {"general": 1000}}
+
+        def nation_power(_context, country, _world=None, viewer=None):
+            self.viewers.add(viewer)
+            return self.power[country]
+        patcher = patch.object(war_score, "nation_power", side_effect=nation_power)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def war(self, country, **enemies):
+        for enemy, power in enemies.items():
+            self.nation_data.setdefault(enemy, nation())["at_war_with"].append(country)
+            self.nation_data[country]["at_war_with"].append(enemy)
+            self.power[enemy] = power
+
+    def test_a_country_at_peace_refuses_a_war_the_two_would_lose(self):
+        self.war("Borland", Carrow=500)
+        for action in ("FACTION_INVITE", "CREATE_FACTION", "JOIN_FACTION_REQ"):
+            with self.subTest(action=action):
+                leads = action == "JOIN_FACTION_REQ"
+                self.nation_data["Avaria"].update(faction="Pact" if leads else "", is_faction_leader=leads)
+                verdict = self.verdict(action)
+                self.assertFalse(verdict.accepted)
+                self.assertIn("Carrow", verdict.reason)
+
+    def test_a_country_at_peace_accepts_a_war_the_two_would_win(self):
+        self.war("Borland", Carrow=150)
+        self.assertTrue(self.accepts("FACTION_INVITE"))
+
+    def test_an_ally_that_improves_a_losing_war_is_accepted(self):
+        self.war("Avaria", Carrow=1000)
+        self.war("Borland", Dunmar=500)
+        self.assertTrue(self.accepts("FACTION_INVITE"))
+
+    def test_an_ally_that_makes_a_losing_war_worse_is_refused(self):
+        self.war("Avaria", Carrow=300)
+        self.war("Borland", Dunmar=500)
+        verdict = self.verdict("FACTION_INVITE")
+        self.assertFalse(verdict.accepted)
+        self.assertIn("Dunmar", verdict.reason)
+        self.assertNotIn("Carrow", verdict.reason, "that war is already ours")
+
+    def test_a_shared_enemy_does_not_excuse_the_other_wars(self):
+        self.war("Avaria", Carrow=100)
+        self.war("Borland", Carrow=100, Dunmar=900)
+        verdict = self.verdict("FACTION_INVITE")
+        self.assertFalse(verdict.accepted)
+        self.assertIn("Dunmar", verdict.reason)
+        self.assertNotIn("Carrow", verdict.reason)
+
+    def test_the_wars_of_the_whole_faction_count(self):
+        self.nation_data["Borland"].update(faction="Pact", is_faction_leader=True)
+        self.nation_data["Dunmar"] = nation(faction="Pact")
+        self.power["Dunmar"] = 1
+        self.war("Dunmar", Carrow=900)
+        self.assertIn("Carrow", self.verdict("FACTION_INVITE").reason)
+
+    def test_the_strongest_enemies_are_named_and_the_rest_counted(self):
+        named = ai_tuning.AI_REASON_MAX_NAMES
+        enemies = {f"Enemy{rank}": 1000 - rank for rank in range(named + 2)}
+        self.war("Borland", **dict(reversed(enemies.items())))
+        reason = self.verdict("FACTION_INVITE").reason
+        self.assertIn(", ".join(list(enemies)[:named]) + " and 2 others", reason)
+
+    def test_strength_is_the_deciding_country_s_own_estimate(self):
+        self.war("Borland", Carrow=500)
+        self.accepts("FACTION_INVITE")
+        self.assertEqual(self.viewers, {"Avaria"})
 
 
 class MilitaryAccessTests(VerdictTestCase):

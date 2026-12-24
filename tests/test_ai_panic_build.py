@@ -84,21 +84,59 @@ class Screen(MapDouble):
 
 
 class PanicBuildTests(unittest.TestCase):
+    def setUp(self):
+        self.screen = Screen()
+        self.home = self.screen.world.id_to_province[1]
+        self.data = self.screen.world.nation_data["Avaria"]
+
+    def run_pass(self, *names):
+        """Runs the pass with these units on offer and returns the force counts by role."""
+        candidates = {name: value(name, score) for score, name in enumerate(names, 1)}
+
+        def submit(_context, _nation, prov, queue, intent, **_kw):
+            prov[queue].append({"unit_type": intent["unit_type"], "turns_remaining": 1})
+        with legal_only(*names), patch.object(production_actions, "submit_production", side_effect=submit):
+            return ai_construction._panic_build_and_tally_forces(
+                self.screen, "Avaria", self.data, [self.home], {name: v.stats for name, v in candidates.items()},
+                {"upk_man": 0, "upk_mat": 0, "upk_fuel": 0}, {name: v.role for name, v in candidates.items()},
+                panic_candidates=candidates)["role_counts"]
+
+    def queued(self):
+        return [item["unit_type"] for item in self.home["unit_queue"]]
+
+    def order(self, **refund):
+        self.home["unit_queue"] = [{"unit_type": "Fixture Tanks", "turns_remaining": 3, "refund": refund}]
+
     def test_the_chosen_unit_is_what_gets_queued(self):
-        screen = Screen()
-        home = screen.world.id_to_province[1]
-        queued = []
-        candidates = {"Militia": value("Militia", 1.0), "Cavalry": value("Cavalry", 2.0)}
-        state = {"upk_man": 0, "upk_mat": 0, "upk_fuel": 0}
-        library = {name: v.stats for name, v in candidates.items()}
-        with legal_only("Militia", "Cavalry"), \
-                patch.object(production_actions, "submit_production",
-                             side_effect=lambda *a, **k: queued.append(a[4]["unit_type"])):
-            ai_construction._panic_build_and_tally_forces(
-                screen, "Avaria", screen.world.nation_data["Avaria"], [home], library, state,
-                {name: v.role for name, v in candidates.items()},
-                panic_candidates=candidates)
-        self.assertEqual(queued, ["Cavalry"])
+        self.run_pass("Militia", "Cavalry")
+        self.assertEqual(self.queued(), ["Cavalry"])
+
+    def test_the_unit_is_counted_once(self):
+        counts = self.run_pass("Militia")
+        self.assertEqual(self.queued(), ["Militia"])
+        self.assertEqual(counts, {ai_unit_eval.ROLE_LINE: 1.0})
+
+    def test_only_a_unit_that_can_come_ashore_sets_it_off(self):
+        for unit_type, expected in (("Destroyer", []), ("Convoy", ["Militia"])):
+            with self.subTest(unit_type=unit_type):
+                self.home["unit_queue"] = []
+                self.screen.world.id_to_province[2]["units"] = [
+                    {"type": unit_type, "owner": "Borland", "health": 100}]
+                with patch.object(queries, "is_warship", side_effect=lambda name, **_kw: name == "Destroyer"):
+                    self.run_pass("Militia")
+                self.assertEqual(self.queued(), expected)
+
+    def test_a_queue_is_kept_when_the_new_unit_cannot_be_paid_for(self):
+        self.data["materials"] = 0
+        self.order()
+        self.run_pass("Militia")
+        self.assertEqual(self.queued(), ["Fixture Tanks"])
+
+    def test_the_refund_of_the_old_queue_helps_to_pay(self):
+        self.data["materials"] = 0
+        self.order(cost_materials=10)
+        self.run_pass("Militia")
+        self.assertEqual(self.queued(), ["Militia"])
 
 
 def fighter(owner, attack, health):

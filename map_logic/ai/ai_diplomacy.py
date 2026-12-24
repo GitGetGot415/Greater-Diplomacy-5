@@ -600,7 +600,7 @@ def _seek_defensive_faction(bag, context, ai_name, pending, my_enemies, active_n
                 fac_leader = queries.get_faction_leader(fac, world_state.nation_data)
                 if (fac_leader and fac_leader not in potential_leaders
                         and fac_leader in active_nations
-                        and not ai_opinion.faction_alignment_refusal(ai_name, fac_leader, world_state.nation_data, world=world)):
+                        and not ai_opinion.faction_alignment_refusal(world, ai_name, fac_leader)):
                     potential_leaders.append(fac_leader)
 
     if potential_leaders:
@@ -636,7 +636,7 @@ def _seek_defensive_faction(bag, context, ai_name, pending, my_enemies, active_n
                 continue
             fac = queries.get_country_faction(mutual_combatant, world_state.nation_data)
             if (not fac and mutual_combatant not in potential_partners
-                    and not ai_opinion.faction_alignment_refusal(ai_name, mutual_combatant, world_state.nation_data, world=world)):
+                    and not ai_opinion.faction_alignment_refusal(world, ai_name, mutual_combatant)):
                 potential_partners.append(mutual_combatant)
 
     if potential_partners:
@@ -902,7 +902,7 @@ def _invite_friends_to_faction(bag, context, ai_name, data, active_nations, worl
         # Courting somebody else's subject is courting their overlord's answer.
         if not queries.can_choose_own_faction(other, world_state.nation_data):
             continue
-        if ai_opinion.faction_alignment_refusal(ai_name, other, world_state.nation_data, world=world):
+        if ai_opinion.faction_alignment_refusal(world, ai_name, other):
             continue
         if not ai_candidates.not_on_cooldown(world_state.nation_data, ai_name, other, "FACTION_INVITE"):
             continue
@@ -1030,7 +1030,7 @@ def _add_agreement_initiatives(bag, context, ai_name, pending, targets, world):
     asking_already = any(isinstance(info, dict) and info.get("action") in c.FACTION_REQUEST_ACTIONS
                          for info in pending.values())
     for other in targets:
-        if not ai_opinion.faction_alignment_refusal(ai_name, other, data, world=world):
+        if not ai_opinion.faction_alignment_refusal(world, ai_name, other):
             alliance = ai_opinion.alliance_appetite(world, ai_name, other, settings)
             reason = f"our staff rate a bloc with them at {alliance:.2f}"
             actions = ("FACTION_INVITE",) if asking_already else ("FACTION_INVITE", *c.FACTION_REQUEST_ACTIONS)

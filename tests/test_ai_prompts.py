@@ -72,6 +72,11 @@ class SharedTailTests(unittest.TestCase):
         openings = {t.split("\n")[0] for t in self.prompts().values()}
         self.assertEqual(len(openings), 4)
 
+    def test_a_settled_decision_gives_the_model_its_reason(self):
+        """Without it the model made up a reason of its own."""
+        text = ai_prompts.get_bilateral_system_prompt(False, reason="Your wars would become ours.")
+        self.assertIn("Your wars would become ours.", text)
+
     def test_the_proactive_prompt_stays_short(self):
         """It asks for a single sentence and no action, so it must NOT carry
         the action rules."""

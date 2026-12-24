@@ -259,8 +259,7 @@ def _follow_up_is_legal(context, sender, target, action_type):
 
 def _ai_faction_offer_refusal(context, sender, target, action):
     if action in ai_opinion.FACTION_PROPOSALS:
-        world_state = world_for(context)
-        return ai_opinion.faction_alignment_refusal(sender, target, world_state.nation_data, world_state.id_to_province)
+        return ai_opinion.faction_alignment_refusal(ai_world.for_screen(context), sender, target)
     return ""
 
 

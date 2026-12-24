@@ -525,12 +525,15 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
                 and queries.can_choose_own_faction(sender_nation, nation_data)):
             return Verdict(False, 1.0, responses["PUPPET_CANNOT_CHOOSE_FACTION"])
         if action_type == "JOIN_FACTION_REQ":
-            if not queries.is_faction_leader(ai_nation, nation_data):
-                return Verdict(False, 1.0, "")
+            leadership_error = queries.faction_request_leadership_error(sender_nation, ai_nation, action_type, nation_data)
+            if leadership_error:
+                return Verdict(False, 1.0, leadership_error)
         elif queries.get_country_faction(ai_nation, nation_data):
-            return Verdict(False, 1.0, "")
-        id_to_province = None if world is not None else {prov["id"]: prov for prov in map_data.values()}
-        accepted, reason = ai_opinion.faction_alignment(ai_nation, sender_nation, nation_data, id_to_province, world=world)
+            return Verdict(False, 1.0, responses["CANT_JOIN_FACTION"])
+        world = world or ai_world.AIWorld(map_data, nation_data,
+                                         {prov["id"]: prov for prov in map_data.values()},
+                                         scenario_settings=scenario_settings)
+        accepted, reason = ai_opinion.faction_alignment(world, ai_nation, sender_nation)
         return Verdict(accepted, 1.0, reason)
 
     if action_type in war_calls.WAR_REQUESTS:
