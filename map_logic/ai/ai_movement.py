@@ -1788,8 +1788,8 @@ def _hostile_positions(context, ai_name, hostile):
     return positions
 
 
-def _tiles_within(context, start, radius):
-    """{tile: steps} for tiles within `radius` map steps of `start`, by adjacency alone."""
+def _tiles_within(context, start, radius, allowed=None):
+    """{tile: steps} for tiles within `radius` map steps of `start`, by adjacency alone or through `allowed` tiles only."""
     world = ai_world.for_screen(context)
     distance = {start: 0}
     pending = deque([start])
@@ -1798,7 +1798,7 @@ def _tiles_within(context, start, radius):
         if distance[here] >= radius:
             continue
         for tile in world.neighbor_ids.get(here, ()):
-            if tile not in distance:
+            if tile not in distance and (allowed is None or tile in allowed):
                 distance[tile] = distance[here] + 1
                 pending.append(tile)
     return distance
@@ -2894,7 +2894,14 @@ class _Crossings:
     Convoys do not start fights, so enemy land with visible units on it is no
     goal. Empty enemy land is one only while the shared forecast has the units
     sent there hold it against every visible enemy that could attack it next
-    turn.
+    turn or is free to march there within AI_LANDING_THREAT_TURNS. Counting
+    only next turn's sent landings to coasts where a larger army stood a few
+    tiles inland. Enemies that already face this nation or a friend are not
+    free: counting them too refused a third of the landings.
+
+    A site the first convoys captured stays a goal of the ones behind them while
+    such enemies threaten it. Of two equally close goals, the one next to land
+    that this nation or a friend holds comes first.
     """
 
     def __init__(self, context, ai_name, ctx, route_ids, water_ids, neighbor_ids):
@@ -2903,34 +2910,65 @@ class _Crossings:
         self.route_ids, self.water_ids, self.neighbor_ids = route_ids, water_ids, neighbor_ids
         self.sea_ids = route_ids & water_ids
         self.battles = ctx["active_battles"] | set(ctx["lost_battles"])
+        self.friends = {ai_name, *ctx["friendly_nations"]}
+        self._marches = None
+        self._held, self._routes, self._walkable = {}, {}, {}
+        self.garrisons = defaultdict(list)
+        sailing_to = set()
+        for unit, prov in ai_world.for_screen(context).units_by_owner.get(ai_name, ()):
+            if self._fights_on_land(unit):
+                self.garrisons[prov["id"]].append(unit)
+            elif (goal := ctx.get("convoy_goals", {}).get(id(unit))) is not None:
+                sailing_to.add(goal)
         self.tiles = {tile for tile in ctx["target_destinations"] if tile not in ctx.get("new_fights", ())}
+        self.tiles |= {tile for tile in sailing_to if self.world.id_to_province[tile].get("owner") == ai_name and self.threats(tile)}
         self.sent = defaultdict(list)
         assignments, stacks, bonuses = ctx["target_assignments"], ctx["target_stacks"], ctx.get("factory_bonuses", {})
-        self.penalty = {tile: max(0, assignments.get(tile, 0) - stacks.get(tile, 0)) - bonuses.get(tile, 0) for tile in self.tiles}
-        self._positions = None
-        self._threats, self._held, self._routes, self._walkable = {}, {}, {}, {}
+        self.penalty = {tile: max(0, assignments.get(tile, 0) - stacks.get(tile, 0)) - bonuses.get(tile, 0)
+                        - (ai_tuning.AI_LANDING_SUPPORT_BONUS if self.supported(tile) else 0) for tile in self.tiles}
+
+    def _fights_on_land(self, unit):
+        return not (unit.get("type", "").startswith("Convoy") or queries.is_air_unit(unit, context=self.context)
+                    or queries.is_naval_unit(unit.get("type", ""), context=self.context))
 
     def hostile(self, tile):
         return queries.are_at_war(self.ai_name, self.world.id_to_province[tile].get("owner"), self.world.nation_data)
 
+    def supported(self, tile):
+        """Whether `tile`, or land next to it, belongs to this nation or a friend."""
+        return any(near not in self.water_ids and self.world.id_to_province[near].get("owner") in self.friends
+                   for near in (tile, *self.neighbor_ids.get(tile, ())))
+
+    def _tied_down(self, tile):
+        """Whether enemy land units on `tile` already fight, or face land units of this nation or a friend."""
+        if tile in self.battles:
+            return True
+        return any(self._fights_on_land(unit) and queries.get_unit_combat_owner(unit) in self.friends
+                   for near in (tile, *self.neighbor_ids.get(tile, ())) for unit in self.world.id_to_province[near].get("units", ()))
+
     def threats(self, tile):
-        """The visible enemies that could attack `tile` next turn, if it is enemy land."""
-        if not self.hostile(tile):
+        """The visible enemies that could attack `tile` before long, if it is enemy land or this nation's own."""
+        if self.world.id_to_province[tile].get("owner") != self.ai_name and not self.hostile(tile):
             return ()
-        if self._positions is None:
-            self._positions = [
-                (unit, end) for unit, end in _hostile_positions(self.context, self.ai_name, self.ctx.get("predicted_hostile", ()))
-                if not unit.get("type", "").startswith("Convoy") and not queries.is_air_unit(unit, context=self.context)
-                and not queries.is_naval_unit(unit.get("type", ""), context=self.context)]
-        if tile not in self._threats:
-            self._threats[tile] = _next_turn_reach(self.context, tile, self._positions)
-        return self._threats[tile]
+        if self._marches is None:
+            self._marches = defaultdict(list)
+            stacks = defaultdict(list)
+            for unit, end in _hostile_positions(self.context, self.ai_name, self.ctx.get("predicted_hostile", ())):
+                if self._fights_on_land(unit):
+                    stacks[end, queries.unit_movement_speed(unit)].append(unit)
+            land = self.neighbor_ids.keys() - self.water_ids
+            for (end, speed), units in stacks.items():
+                turns = 1 if self._tied_down(end) else ai_tuning.AI_LANDING_THREAT_TURNS
+                for near in _tiles_within(self.context, end, speed * turns, land):
+                    self._marches[near].extend(units)
+        return self._marches.get(tile, ())
 
     def holds(self, tile, units):
-        """True unless the shared forecast has `units` lose `tile` to the enemies that could attack it."""
+        """True unless the shared forecast has `units`, and any garrison, lose `tile` to the enemies that could attack it."""
         enemies = self.threats(tile)
         if not enemies:
             return True
+        units = [*units, *self.garrisons.get(tile, ())]
         key = tile, tuple(sorted(id(unit) for unit in units))
         if key not in self._held:
             self._held[key] = combat_forecast.estimated_combat_outcome(
@@ -2994,7 +3032,8 @@ class _Crossings:
         """
         supply = self.ctx.get("supply")
         kept = {index: goal for index, goal in dict(kept).items() if goal in self.tiles}
-        room = {tile: int(_tile_depth(self.ctx["target_capacity"], tile)) - self.ctx["target_stacks"].get(tile, 0) for tile in self.tiles}
+        room = {tile: int(_tile_depth(self.ctx["target_capacity"], tile))
+                - self.ctx["target_stacks"].get(tile, len(self.garrisons.get(tile, ()))) for tile in self.tiles}
         limit = {}
         for tile in self.tiles:
             if room[tile] > 0 and self.penalty[tile] < ai_tuning.AI_REAR_GUARD_PENALTY:

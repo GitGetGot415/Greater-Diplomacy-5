@@ -60,6 +60,38 @@ class MapSaveFormatTests(unittest.TestCase):
                     else:
                         self.assertIsNone(roster)
 
+    def test_a_selected_past_turn_does_not_keep_the_latest_owners(self):
+        context = sample_map_screen()
+        world = context.world
+        world.nation_data["Avaria"]["is_playable"] = True
+        world.nation_data["Borland"] = {"name": "Borland", "is_playable": True}
+        home = next(iter(world.map_data.values()))
+        home.update(units=[], unit_queue=[])
+        lost = dict(home, id=8, json_key="(8, 0, 0)", map_color=[8, 0, 0], owner="Avaria", cores=["Avaria"])
+        kept = dict(home, id=9, json_key="(9, 0, 0)", map_color=[9, 0, 0], owner="Borland", cores=["Borland"])
+        world.map_data.update({(8, 0, 0): lost, (9, 0, 0): kept})
+        world.time_manager.get_date_string = lambda: "Fixture date"
+        before = world.time_manager.total_turns
+        snapshot_history(context)
+        world.time_manager.total_turns += 1
+        lost["owner"] = lost["_turn_start_owner"] = "Borland"
+        snapshot_history(context)
+
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(queries, "get_settings", return_value={}):
+            with open(os.path.join(directory, "meta.json"), "w", encoding="utf-8") as handle:
+                json.dump(queries.build_save_dict(context, include_provinces=False), handle)
+            with open(os.path.join(directory, "map_data.json"), "w", encoding="utf-8") as handle:
+                json.dump(queries.build_map_data_save(context), handle)
+            shutil.copyfile(os.path.join(c.BACKGROUNDS_DIR, "Province.png"), os.path.join(directory, "id_map.png"))
+            history_io.write(directory, world.history)
+            for turn, owner, other in ((before, "Avaria", "Borland"), (before + 1, "Borland", "Avaria")):
+                with self.subTest(turn=turn):
+                    loaded = load_map.load_backend_state(directory, history_turn=turn, skip_initial_income=True)
+                    province = loaded.world.id_to_province[8]
+                    self.assertEqual(province["owner"], owner)
+                    self.assertTrue(queries.can_land_units_enter(owner, province, loaded.world.nation_data))
+                    self.assertFalse(queries.can_land_units_enter(other, province, loaded.world.nation_data))
+
     def test_faction_rejoin_block_survives_disk_save_and_selected_history(self):
         context = sample_map_screen()
         world = context.world

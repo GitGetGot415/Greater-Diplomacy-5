@@ -519,6 +519,8 @@ AI_DISBAND_RUNWAY_TURNS = 8
 AI_WAR_UPKEEP_MULTIPLIER = 1.5
 
 AI_NAVY_PER_COAST_TILE = 0.5 # Warships wanted per coastal tile, as a role target
+AI_LANDING_THREAT_TURNS = 3 # A landing must hold against visible, free enemies up to this many turns' march away
+AI_LANDING_SUPPORT_BONUS = 1.0 # How much path cost a goal next to friendly land is worth to a convoy
 AI_CONVOY_ESCORT_WEIGHT = 1 # Negative weight to pull pathing warships towards convoys
 AI_CONVOY_COMBAT_WEIGHT = 50 # MASSIVE priority to escort convoys actively being attacked
 AI_CONVOY_DANGER_SHIP_WEIGHT = 25 # Priority for convoys near enemy ships
@@ -552,7 +554,8 @@ AI_CONSTRUCTION_RESERVE_TURNS = AI_DISBAND_RUNWAY_TURNS
 
 # Stock thresholds for the AI's two economy conversions, conscription (manpower into
 # materials) and fuel conversion (materials into fuel). A conversion is wanted when the
-# product is short, the source is spare, and the source stock exceeds "min". It is an
+# product is short, the source is inside its upkeep target, and the source stock exceeds
+# "min". Fuel is short when its stock would not last AI_UPKEEP_HORIZON turns. It is an
 # emergency when the source stock exceeds "panic" while the product stock is below
 # "panic_product", or when the source stock exceeds "emergency" on its own.
 AI_RESOURCE_CONVERSIONS = {

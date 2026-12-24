@@ -129,6 +129,13 @@ class HostSnapshotTests(unittest.TestCase):
                                     "is_coastal": True, "resources": {"fixture": 3}})
         self.assertIsNot(province["resources"], update["resources"])
 
+    def test_a_province_captured_last_turn_can_be_entered_by_its_new_owner(self):
+        province = {"id": 1, "json_key": "p", "owner": "A", "_turn_start_owner": "A", "terrain": "plains", "cores": []}
+        client = map_double(player_country="B", nation_data={"A": {}, "B": {}}, map_data={1: province},
+                            refresh_all_maps=mock.Mock())
+        apply_authoritative_snapshot(client, {"provinces": {"p": {"owner": "B"}}})
+        self.assertTrue(queries.can_land_units_enter("B", province, client.world.nation_data))
+
     def test_authoritative_snapshot_keeps_local_conversation_colors(self):
         client = map_double(player_country="A", nation_data={"A": {}}, map_data={},
                             conversation_colors={"B": [1, 2, 3]}, refresh_all_maps=mock.Mock())

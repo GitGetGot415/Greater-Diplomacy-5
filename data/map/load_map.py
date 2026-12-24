@@ -517,6 +517,9 @@ def _load_provinces(context, raw_map_data, save_meta, disabled_units):
         color_tuple = tuple(map(int, k.strip("()").split(",")))
 
         v["owner"] = _province_owner(v)
+        # The map is between turns, so no capture is pending. A selected past
+        # turn would otherwise keep the owners of the turn saved last.
+        v.pop("_turn_start_owner", None)
 
         v["cores"] = v.get("cores", [])
         # Remove disabled units from provinces and transport cargo.

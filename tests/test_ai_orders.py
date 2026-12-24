@@ -472,6 +472,62 @@ class NavalReinforcementTests(unittest.TestCase):
                 self.plan(screen)
                 self.assertEqual(convoy["order"]["path"], [goal])
 
+    # A coast (5) with a road inland: 7, 8, 9 are one, two and three tiles from it. 1 is the home port.
+    INLAND = {1: ("Avaria", [2]), 2: ("Ocean", [1, 5]), 5: ("Bruland", [2, 7]), 7: ("Bruland", [5, 8]), 8: ("Bruland", [7, 9]),
+              9: ("Bruland", [8, 10]), 10: ("Avaria", [9])}
+
+    def giant(self):
+        return dict(fixture_unit("Bruland", attack=10 ** 6, health=10 ** 6), speed=1)
+
+    def test_a_landing_counts_the_enemies_that_can_march_to_it(self):
+        for turns, goal in ((1, 5), (2, 1)):
+            with self.subTest(turns=turns), patch.object(ai_tuning, "AI_LANDING_THREAT_TURNS", turns):
+                screen = self.board(self.INLAND)
+                convoy = self.convoy()
+                screen.place(2, convoy)
+                screen.place(8, self.giant())
+                self.plan(screen)
+                self.assertEqual(convoy["order"]["path"], [goal])
+
+    def test_distant_enemies_that_face_a_friend_do_not_stop_a_landing(self):
+        for friend_in_front, goal in ((False, 1), (True, 5)):
+            with self.subTest(friend_in_front=friend_in_front), patch.object(ai_tuning, "AI_LANDING_THREAT_TURNS", 3):
+                screen = self.board(self.INLAND)
+                convoy = self.convoy()
+                screen.place(2, convoy)
+                screen.place(9, self.giant())
+                if friend_in_front:
+                    screen.place(10, fixture_unit())
+                self.plan(screen)
+                self.assertEqual(convoy["order"]["path"], [goal])
+
+    def test_convoys_follow_the_first_ones_to_a_threatened_beachhead(self):
+        """The site stops being enemy land when it is captured, which used to turn the rest around."""
+        for enemy, goal in ((True, 5), (False, 6)):
+            with self.subTest(enemy=enemy):
+                screen = self.board({1: ("Avaria", [2]), 2: ("Ocean", [1, 3, 6]), 3: ("Ocean", [2, 4]), 4: ("Ocean", [3, 5]),
+                                     5: ("Avaria", [4, 7]), 6: ("Bruland", [2]), 7: ("Bruland", [5])})
+                convoy = self.convoy()
+                convoy["order"]["path"] = [3, 4, 5]
+                screen.place(2, convoy)
+                screen.place(5, fixture_unit())
+                if enemy:
+                    screen.place(7, fixture_unit("Bruland", attack=1))
+                self.plan(screen)
+                self.assertEqual(convoy["order"]["path"][-1], goal)
+
+    def test_of_two_equal_coasts_the_one_next_to_friendly_land_comes_first(self):
+        for supported in (5, 6):
+            with self.subTest(supported=supported):
+                other = 11 - supported
+                screen = self.board({1: ("Avaria", [2]), 2: ("Ocean", [1, 5, 6]), 5: ("Bruland", [2, 7]), 6: ("Bruland", [2, 8]),
+                                     7: ("Bruland", [5]), 8: ("Bruland", [6]), supported + 2: ("Avaria", [supported]),
+                                     other + 2: ("Bruland", [other])})
+                convoy = self.convoy()
+                screen.place(2, convoy)
+                self.plan(screen)
+                self.assertEqual(convoy["order"]["path"], [supported])
+
     def test_units_board_only_for_a_coast_they_would_hold(self):
         for enemy in (None, 10 ** 6):
             with self.subTest(enemy=enemy):

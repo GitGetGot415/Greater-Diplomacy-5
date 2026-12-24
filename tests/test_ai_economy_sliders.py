@@ -18,10 +18,10 @@ from map_logic.ai import ai_construction
 
 
 def state(raw_man=20000, upk_man=6000, ratio_man=0.3, ratio_mat=0.4,
-          ratio_fuel=0.5, target_man=1.2, target_mat=0.9, target_fuel=1.05):
+          target_man=1.2, target_mat=0.9, raw_fuel=0, upk_fuel=0, gross_mat=0):
     return {"raw_man": raw_man, "upk_man": upk_man, "ratio_man": ratio_man,
-            "ratio_mat": ratio_mat, "ratio_fuel": ratio_fuel,
-            "target_man": target_man, "target_mat": target_mat, "target_fuel": target_fuel}
+            "ratio_mat": ratio_mat, "target_man": target_man, "target_mat": target_mat,
+            "raw_fuel": raw_fuel, "upk_fuel": upk_fuel, "gross_mat": gross_mat}
 
 
 class ConscriptionFloorTests(unittest.TestCase):
@@ -43,19 +43,50 @@ class ConscriptionFloorTests(unittest.TestCase):
 
 
 class FuelConversionTests(unittest.TestCase):
-    def test_short_of_fuel_with_materials_to_spare_uses_the_whole_legal_conversion(self):
-        data = {"materials": ai_tuning.AI_RESOURCE_CONVERSIONS["fuel"]["min"] + 1, "fuel": ai_tuning.AI_RESOURCE_CONVERSIONS["fuel"]["panic_product"] + 1}
-        with patch.object(queries, "get_max_fuel_conversion", return_value=0.14):
+    MAX = 0.14
+    MATERIALS = 100000
+
+    def convert(self, fuel, raw_fuel, upkeep, materials=None, **over):
+        """The rate chosen by a country with this fuel stock, fuel income before conversion, and fuel upkeep."""
+        rule = ai_tuning.AI_RESOURCE_CONVERSIONS["fuel"]
+        data = {"materials": rule["min"] + 1 if materials is None else materials, "fuel": rule["panic_product"] + 1 + fuel}
+        with patch.object(queries, "get_max_fuel_conversion", return_value=self.MAX):
             ai_construction._update_fuel_conversion_slider(
-                data, state(ratio_fuel=1.2, ratio_mat=0.4))
-        self.assertEqual(data["mat_to_fuel_slider"], 0.14)
+                data, state(raw_fuel=raw_fuel, upk_fuel=upkeep, gross_mat=self.MATERIALS, **over))
+        return data["mat_to_fuel_slider"]
+
+    def test_a_large_shortage_uses_the_whole_legal_conversion(self):
+        self.assertEqual(self.convert(fuel=0, raw_fuel=0, upkeep=10 ** 9), self.MAX)
+
+    def test_a_small_shortage_converts_only_what_upkeep_needs(self):
+        rate = self.convert(fuel=0, raw_fuel=0, upkeep=1000)
+        self.assertGreater(rate, 0.0)
+        self.assertLess(rate, self.MAX)
+        fuel = ai_tuning.AI_RESOURCE_CONVERSIONS["fuel"]["panic_product"] + 1
+        drain = 1000 - rate * self.MATERIALS * c.FUEL_CONVERSION_RATIO
+        self.assertAlmostEqual(fuel / drain, ai_tuning.AI_UPKEEP_HORIZON)
 
     def test_with_fuel_to_spare_it_converts_nothing(self):
-        data = {"materials": ai_tuning.AI_RESOURCE_CONVERSIONS["fuel"]["min"] + 1, "fuel": ai_tuning.AI_RESOURCE_CONVERSIONS["fuel"]["panic_product"] + 1}
-        with patch.object(queries, "get_max_fuel_conversion", return_value=0.14):
-            ai_construction._update_fuel_conversion_slider(
-                data, state(ratio_fuel=0.2, ratio_mat=0.4))
-        self.assertEqual(data["mat_to_fuel_slider"], 0.0)
+        self.assertEqual(self.convert(fuel=0, raw_fuel=2000, upkeep=1000), 0.0)
+
+    def test_a_stock_that_lasts_needs_no_conversion(self):
+        self.assertEqual(self.convert(fuel=1000 * ai_tuning.AI_UPKEEP_HORIZON, raw_fuel=0, upkeep=1000), 0.0)
+
+    def test_the_rate_does_not_depend_on_last_turns_rate(self):
+        """The income in the economy result includes the conversion the last rate made."""
+        economy = {"total_inc": {"manpower": 1, "materials": 1, "fuel": 700},
+                   "upkeep": {"manpower": 0, "materials": 0, "fuel": 1000},
+                   "gross_materials": self.MATERIALS, "breakdown": {"fuel": {"conversion": 600}}}
+        with patch.object(ai_construction, "world_for"), patch.object(queries, "get_enemies", return_value=()):
+            result = ai_construction._compute_economy_ratios(None, "Avaria", {}, [], economy, {})
+        self.assertEqual((result["raw_fuel"], result["gross_mat"]), (100, self.MATERIALS))
+
+    def test_a_country_short_of_materials_keeps_them(self):
+        self.assertEqual(self.convert(fuel=0, raw_fuel=0, upkeep=1000, ratio_mat=1.0), 0.0)
+
+    def test_piled_up_materials_are_converted_whatever_the_upkeep(self):
+        spare = ai_tuning.AI_RESOURCE_CONVERSIONS["fuel"]["emergency"] + 1
+        self.assertEqual(self.convert(fuel=0, raw_fuel=2000, upkeep=0, materials=spare), self.MAX)
 
 
 if __name__ == "__main__":

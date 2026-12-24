@@ -142,6 +142,9 @@ def _compute_economy_ratios(context, ai_name, data, my_provs, econ, unit_library
     # is what the slider's own floor is measured against.
     raw_man = sum(value for key, value in econ.get("breakdown", {}).get("manpower", {}).items()
                   if key not in ("conscription", "policy"))
+    # Fuel income and materials income before the fuel conversion slider, for
+    # the same reason: reading the converted income turned it off again.
+    raw_fuel = inc_fuel - econ.get("breakdown", {}).get("fuel", {}).get("conversion", 0)
 
     income = {"manpower": inc_man, "materials": inc_mat, "fuel": inc_fuel}
     targets = {"manpower": target_man, "materials": target_mat, "fuel": target_fuel}
@@ -172,7 +175,6 @@ def _compute_economy_ratios(context, ai_name, data, my_provs, econ, unit_library
 
     ratio_man = upk_man / inc_man if inc_man > 0 else 1.0
     ratio_mat = upk_mat / inc_mat if inc_mat > 0 else 1.0
-    ratio_fuel = upk_fuel / inc_fuel if inc_fuel > 0 else 1.0
 
     deficits = _deficit_list(
         {"manpower": upk_man, "materials": upk_mat, "fuel": upk_fuel}, income, targets)
@@ -181,32 +183,33 @@ def _compute_economy_ratios(context, ai_name, data, my_provs, econ, unit_library
         "at_war": at_war,
         "target_man": target_man, "target_mat": target_mat, "target_fuel": target_fuel,
         "inc_man": inc_man, "inc_mat": inc_mat, "inc_fuel": inc_fuel, "raw_man": raw_man,
+        "raw_fuel": raw_fuel, "gross_mat": econ.get("gross_materials", inc_mat),
         "upk_man": upk_man, "upk_mat": upk_mat, "upk_fuel": upk_fuel,
-        "ratio_man": ratio_man, "ratio_mat": ratio_mat, "ratio_fuel": ratio_fuel,
+        "ratio_man": ratio_man, "ratio_mat": ratio_mat,
         "deficits": deficits,
         "standing_deficits": standing_deficits,
         "disband_deficits": disband_deficits,
     }
 
 
-_RATIO_KEYS = {"manpower": "man", "materials": "mat", "fuel": "fuel"}
+_RATIO_KEYS = {"manpower": "man", "materials": "mat"}
 
 
-def _conversion_pressure(data, state, conversion):
-    """Whether an economy conversion is wanted: None, "short", or "emergency".
+def _can_spare_source(data, state, conversion):
+    """Whether a conversion's source is inside its upkeep target, with a stock to spare.
 
-    `conversion` names an AI_RESOURCE_CONVERSIONS entry. "short" means the product's
-    upkeep ratio is over target while the source's is under, with a source stock to spare.
+    `conversion` names an AI_RESOURCE_CONVERSIONS entry.
     """
     rule = ai_tuning.AI_RESOURCE_CONVERSIONS[conversion]
-    source, product = _RATIO_KEYS[rule["source"]], _RATIO_KEYS[rule["product"]]
+    source = _RATIO_KEYS[rule["source"]]
+    return state["ratio_" + source] < state["target_" + source] and data.get(rule["source"], 0) > rule["min"]
+
+
+def _conversion_emergency(data, conversion):
+    """Whether a conversion's source is piled up, or its product nearly gone, whatever the income."""
+    rule = ai_tuning.AI_RESOURCE_CONVERSIONS[conversion]
     stock = data.get(rule["source"], 0)
-    if (state["ratio_" + product] > state["target_" + product] and state["ratio_" + source] < state["target_" + source]
-            and stock > rule["min"]):
-        return "short"
-    if (stock > rule["panic"] and data.get(rule["product"], 0) < rule["panic_product"]) or stock > rule["emergency"]:
-        return "emergency"
-    return None
+    return (stock > rule["panic"] and data.get(rule["product"], 0) < rule["panic_product"]) or stock > rule["emergency"]
 
 
 def _update_conscription_slider(data, state):
@@ -218,10 +221,9 @@ def _update_conscription_slider(data, state):
     and stops when it stops being worth it -- so the slider keys purely off the
     upkeep ratios, which is what the remaining branches always did.
     """
-    pressure = _conversion_pressure(data, state, "conscription")
-    if pressure == "short":
+    if state["ratio_mat"] > state["target_mat"] and _can_spare_source(data, state, "conscription"):
         slider = 0.5 # Convert 50%
-    elif pressure == "emergency":
+    elif _conversion_emergency(data, "conscription"):
         slider = 0.25 # Emergency: Convert 75%
     else:
         slider = 1.0 # Normal (keep 100%)
@@ -243,21 +245,25 @@ def _update_fuel_conversion_slider(data, state):
     """Fetches this AI's legal maximum materials->fuel conversion and decides
     how much of it to actually use this turn.
 
-    The tank-quota branch is gone with the quota; what is left is the ratio
-    logic, which now pairs naturally with unit pricing -- converting materials
-    into fuel makes fuel cheaper, which makes fuel-burning units score better
-    on the next pass without either side knowing about the other.
+    With materials to spare it converts what the army's upkeep needs beyond
+    fuel income and stock: the stock must last AI_UPKEEP_HORIZON turns, the
+    same runway a purchase past the upkeep target needs (_can_sustain). It used
+    to compare upkeep to an income that already included the conversion, so it
+    turned on and off every turn whatever the stock was.
+
+    In an emergency it uses all of the legal conversion. Half of it left armies
+    fuel-starved while materials piled up (saves/runv3: Germany at 0.07 of
+    0.14, materials upkeep at 40% of a 90% target, and no tank affordable).
     """
     max_conversion = queries.get_max_fuel_conversion(data)
-
-    # Short of fuel with materials to spare, or in an emergency: use all of the
-    # legal conversion. Half of it left armies fuel-starved while materials
-    # piled up (saves/runv3: Germany at 0.07 of 0.14, materials upkeep
-    # at 40% of a 90% target, and no tank affordable).
-    if max_conversion > 0 and _conversion_pressure(data, state, "fuel"):
-        data["mat_to_fuel_slider"] = max_conversion
+    needed = state["upk_fuel"] - state["raw_fuel"] - data.get("fuel", 0) / ai_tuning.AI_UPKEEP_HORIZON
+    if _conversion_emergency(data, "fuel"):
+        rate = max_conversion
+    elif needed > 0 and state["gross_mat"] > 0 and _can_spare_source(data, state, "fuel"):
+        rate = min(max_conversion, needed / (state["gross_mat"] * c.FUEL_CONVERSION_RATIO))
     else:
-        data["mat_to_fuel_slider"] = 0.0
+        rate = 0.0
+    data["mat_to_fuel_slider"] = rate
 
 
 def _is_frontline(context, ai_name, prov):

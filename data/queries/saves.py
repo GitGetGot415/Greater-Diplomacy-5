@@ -162,6 +162,8 @@ def apply_snapshot_province_state(map_data, saved_provinces):
         if not province or not isinstance(update, dict):
             continue
         province.update({key: copy.deepcopy(update[key]) for key in fields if key in update})
+        # The snapshot is between turns, so the owner it gives is not a pending capture.
+        province.pop("_turn_start_owner", None)
 
 
 def build_map_data_save(context):
