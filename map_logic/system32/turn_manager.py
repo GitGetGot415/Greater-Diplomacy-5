@@ -1,6 +1,7 @@
 from data.state_access import world_for, session_for
 import asyncio
 import pygame
+from data.map import save_map
 from data.platform import run_background
 from map_logic.system32 import turn_processor
 from ui.panels import diplomatic_popups
@@ -189,19 +190,24 @@ async def _resolve_turn_and_refresh(context):
             session_state.progress["refresh_tasks"].completed += 1
             await turn_processor.turn_checkpoint(context)
 
+        is_hotseat = len(session_state.active_players) > 1
+        if is_hotseat:
+            session_state.player_country = session_state.active_players[session_state.current_player_index]
+
+        elapsed_seconds = (pygame.time.get_ticks() - session_state.turn_start_time) / 1000.0
+        # Autosave after the next player is set and before input is unlocked.
+        await save_map.autosave(context)
+
         session_state.viewing_ai_moves = False
         session_state.is_refreshing = False
-
-        if len(session_state.active_players) > 1:
-            session_state.player_country = session_state.active_players[session_state.current_player_index]
+        if is_hotseat:
             context.show_player_ready_screen = True
 
         # map_buttons imports turn_manager. Load its UI helper after both modules initialize.
         from screens.game import map_buttons
         map_buttons.render_buttons(context)
 
-        elapsed_seconds = (pygame.time.get_ticks() - session_state.turn_start_time) / 1000.0
-        context.show_feedback(f"Turn resolved in {elapsed_seconds:.2f}s.")
+        context.show_feedback(session_state.autosave_error or f"Turn resolved in {elapsed_seconds:.2f}s.")
     except Exception:
         # Thread boundary: any crash is recorded and shown instead of killing the worker silently.
         session_state.thread_error = traceback.format_exc()

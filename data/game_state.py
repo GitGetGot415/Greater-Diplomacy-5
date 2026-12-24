@@ -5,6 +5,7 @@ import copy
 
 from dataclasses import dataclass, field
 from data.constants import DEFAULT_IRONMAN_MODE
+from data.map.history_io import HistoryEncoder
 from data.runtime_rules import RuntimeRules
 from map_logic.system32.time_handler import TimeHandler
 
@@ -18,6 +19,8 @@ class WorldState:
     nation_data: dict = field(default_factory=dict)
     raw_json_data: dict = field(default_factory=dict)
     history: dict = field(default_factory=dict)
+    # Compressed copy of history that later saves extend. Saves do not store it.
+    history_encoder: HistoryEncoder = field(default_factory=HistoryEncoder, repr=False, compare=False)
     ironman_mode: bool = DEFAULT_IRONMAN_MODE
     scenario_settings: dict = field(default_factory=dict)
     scenario_metadata: dict = field(default_factory=dict)

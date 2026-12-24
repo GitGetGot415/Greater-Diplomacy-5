@@ -260,6 +260,22 @@ class ContentBrowserTests(unittest.TestCase):
         self.click(screen, button_named(screen, "Clear"))
         self.assertEqual(len(screen.filtered_entries), 2)
 
+    def test_autosaves_stay_first_and_have_their_own_color_in_every_sort_order(self):
+        autosaves = self.constants.AUTOSAVE_NAMES
+        for index, name in enumerate(("Alpha", autosaves[1], "Zulu", autosaves[0], "Autosave 1 kept")):
+            self.bundle(name, modified=100 + index)
+        screen = self.save_screen()
+        for _sort in screen.SORTS:
+            with self.subTest(sort=screen.SORTS[screen.sort_index][0]):
+                names = [entry.name for entry in screen.filtered_entries]
+                self.assertEqual(set(names[:2]), set(autosaves[:2]))
+                self.assertEqual(len(names), 5)
+                autosave_colors = {button_named(screen, name).color for name in names[:2]}
+                other_colors = {button_named(screen, name).color for name in names[2:]}
+                self.assertEqual(len(autosave_colors), 1)
+                self.assertTrue(autosave_colors.isdisjoint(other_colors))
+            screen.cycle_sort()
+
     def test_sort_order_and_refresh_preserve_selection(self):
         self.bundle("Alpha", modified=100)
         self.bundle("beta", modified=200)

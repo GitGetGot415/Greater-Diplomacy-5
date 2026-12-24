@@ -764,6 +764,9 @@ class Map(StateAccess, Screen):
                     progress.total = progress.completed
                     break
 
+            # Save once per batch, so a long batch does not replace every autosave.
+            await save_map.autosave(self)
+
         except Exception:
             # Thread boundary: any crash is recorded and shown instead of killing the worker silently.
             self.session.thread_error = traceback.format_exc()
@@ -1792,7 +1795,7 @@ class Map(StateAccess, Screen):
             self.session.viewing_ai_moves = False # Safely unlock PyGame UI rendering
 
             map_buttons.update_button_states(self)
-            self.show_feedback("Multi-turn processing complete.")
+            self.show_feedback(self.session.autosave_error or "Multi-turn processing complete.")
             return
 
         if self.session.ai_processing_complete and not self.session.turn_worker_running:

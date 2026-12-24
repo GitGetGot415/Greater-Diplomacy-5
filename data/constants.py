@@ -550,6 +550,7 @@ UI_COLORS = {
     "yellow": ((200, 150, 0), (255, 200, 50)),
     "purple": ((200, 0, 200), (255, 50, 255)),
     "pink": ((200, 100, 100), (255, 150, 150)),
+    "hot_pink": ((190, 50, 120), (240, 90, 165)),
     "green": ((0, 150, 0), (0, 200, 0)),
     "light_blue": ((100, 100, 200), (150, 150, 255)),
     "blue": ((0, 0, 200), (50, 50, 255)),
@@ -1343,6 +1344,14 @@ HISTORICAL_LEADERS_DEFAULT_PATH = "data/json/historical_leaders_DEFAULT.json"
 
 RECORD_HISTORY = True
 DEFAULT_IRONMAN_MODE = get_starting_value("local_game_setup", "ironman_mode")
+# Autosaves use these save folders in every game. The first is the newest.
+AUTOSAVE_NAMES = ("Autosave 1", "Autosave 2", "Autosave 3")
+# Dot folders stay hidden in the Load Game screen.
+AUTOSAVE_WORK_DIR = ".autosave"
+DEFAULT_AUTOSAVE_INTERVAL_TURNS = get_starting_value("settings_config.json", "autosave_interval_turns")
+AUTOSAVE_INTERVAL_TURNS = DEFAULT_AUTOSAVE_INTERVAL_TURNS
+MIN_AUTOSAVE_INTERVAL_TURNS = 1
+MAX_AUTOSAVE_INTERVAL_TURNS = 12
 # Plain history exports use indentation. Compressed history uses compact JSON.
 HISTORY_INDENT = 4
 # Library files in data/json/ keep four-space indentation.
@@ -1425,6 +1434,7 @@ RUNTIME_SETTINGS = {
     "compact_unit_marker_zoom": "COMPACT_UNIT_MARKER_ZOOM",
     "show_unclaimed": "SHOW_UNCLAIMED",
     "show_turn_counter": "SHOW_TURN_COUNTER",
+    "autosave_interval_turns": "AUTOSAVE_INTERVAL_TURNS",
     "mouse_button_actions": "MOUSE_BUTTON_ACTIONS",
 }
 

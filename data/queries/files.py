@@ -30,6 +30,11 @@ def portable_save_name(name):
     return f"_{name}" if _is_reserved_file_name(name) else name
 
 
+def is_autosave_name(name):
+    """Whether a save folder is an autosave slot. Some systems ignore case in folder names."""
+    return name.casefold() in {slot.casefold() for slot in c.AUTOSAVE_NAMES}
+
+
 def import_destination_path(source_path, saves_dir, prefix, fallback_name):
     """Choose an unused save folder for a file imported from another game."""
     stem = re.sub(r"[^A-Za-z0-9 _-]+", "", os.path.splitext(os.path.basename(source_path))[0]).strip()

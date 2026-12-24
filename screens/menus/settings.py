@@ -6,6 +6,7 @@ from ui.navigation.screen import Screen
 import data.constants as c
 from data import queries
 from data.io import settings_schema, standalone_game
+from data.number_utils import count_label
 from ui.dialogs import pickers
 from ui.rendering.font_manager import fonts
 from ui.rendering.standalone_background import StandaloneBackground
@@ -62,8 +63,8 @@ SETTINGS_BACKGROUND_COLOR = (32, 34, 40)
 GENERAL_SECTION_Y = SETTINGS_FIRST_Y - 30
 GENERAL_ROW_GAP = 36
 GENERAL_OPTION_SIZE = (SETTINGS_OPTION_SIZE[0], 30)
-GENERAL_PLAYER_SLIDER_GAP = 64
-GENERAL_SHORTCUT_GAP = 50
+GENERAL_AUTOSAVE_SLIDER_GAP = 61
+GENERAL_SHORTCUT_GAP = 35
 GENERAL_SLIDER_GAP = 52
 GENERAL_FIRST_SLIDER_Y = SETTINGS_FIRST_Y + 3 * GENERAL_ROW_GAP + 30
 GENERAL_COLOR_Y = GENERAL_FIRST_SLIDER_Y + 3 * GENERAL_SLIDER_GAP - 10
@@ -161,6 +162,10 @@ def make_option_buttons(options, on_select, current, size="ai_opinion", color="b
     return [ui_elements.make_choice_button(x, y, size, label, value == current, lambda v=value: on_select(v), idle_color=color, font_preset=font_preset) for x, y, value, label in options]
 
 
+def autosave_interval_text(interval):
+    return f"Autosave Every: {count_label(interval, 'Turn')}"
+
+
 def render_settings_buttons(settings_screen):
     """Build navigation and only the active category's controls."""
     screen = settings_screen
@@ -171,6 +176,7 @@ def render_settings_buttons(settings_screen):
     screen.fps_slider = screen.ai_thread_slider = None
     screen.checkerboard_gradient_slider = screen.checkerboard_speed_slider = None
     screen.compact_unit_marker_zoom_slider = None
+    screen.autosave_slider = None
 
     if screen.sub_state == "GENERAL":
         rows = (
@@ -194,7 +200,12 @@ def render_settings_buttons(settings_screen):
         turn_counter_y = y + GENERAL_ROW_GAP
         screen.elements.append(make_toggle_button(screen.content_x, turn_counter_y, GENERAL_OPTION_SIZE, "Show Turn Counter", screen.show_turn_counter, screen.toggle_turn_counter, font_preset="small"))
         screen.add_setting_info("show_turn_counter", turn_counter_y, height=GENERAL_OPTION_SIZE[1])
-        shortcuts_y = y + GENERAL_PLAYER_SLIDER_GAP + GENERAL_SHORTCUT_GAP
+        autosave_y = turn_counter_y + GENERAL_AUTOSAVE_SLIDER_GAP
+        interval = screen.controller.autosave_interval_turns
+        interval_span = c.MAX_AUTOSAVE_INTERVAL_TURNS - c.MIN_AUTOSAVE_INTERVAL_TURNS
+        screen.autosave_slider = Slider(screen.content_x, autosave_y, SETTINGS_SLIDER_WIDTH, autosave_interval_text(interval), interval - c.MIN_AUTOSAVE_INTERVAL_TURNS, screen.set_autosave_interval, visual_max=interval_span, allowed_max=interval_span)
+        screen.elements.append(screen.autosave_slider)
+        shortcuts_y = autosave_y + GENERAL_SHORTCUT_GAP
         screen.elements.extend([
             Button(screen.content_x, shortcuts_y, SETTINGS_LINK_SIZE, "purple", "Keybinds", screen.open_keybinds, image=ui_bars.get_ui_image("Keybind.png", scale=0.6), font_preset="small"),
             Button(screen.content_x + SETTINGS_LINK_SIZE[0] + SETTINGS_LINK_GAP, shortcuts_y, SETTINGS_LINK_SIZE, "purple", "Mouse Settings", screen.open_mouse_settings, image=ui_bars.get_ui_image("Blank.png", scale=0.4, directory=c.MOUSE_DIR), font_preset="small"),
@@ -296,7 +307,7 @@ class Settings(Screen):
 
     # Category resets retain credentials, models, URLs, audio, and Unit Art.
     CATEGORY_RESET_FIELDS = {
-        "GENERAL": ("show_strategic_intro_popup", "show_tactical_intro_popup", "show_unclaimed", "battle_display_mode", "army_group_animations", "compact_unit_markers", "compact_unit_marker_zoom", "map_navigation_mode", "control_mode", "mouse_button_actions", "orders_key_changes_screen", "economy_key_changes_screen", "target_fps", "show_fps", "show_turn_counter", "checkerboard_water", "checkerboard_gradient_strength", "checkerboard_scroll_speed", "ocean_light_color", "ocean_dark_color"),
+        "GENERAL": ("show_strategic_intro_popup", "show_tactical_intro_popup", "show_unclaimed", "battle_display_mode", "army_group_animations", "compact_unit_markers", "compact_unit_marker_zoom", "map_navigation_mode", "control_mode", "mouse_button_actions", "orders_key_changes_screen", "economy_key_changes_screen", "target_fps", "show_fps", "show_turn_counter", "autosave_interval_turns", "checkerboard_water", "checkerboard_gradient_strength", "checkerboard_scroll_speed", "ocean_light_color", "ocean_dark_color"),
         "AI": ("ai_mode", "ai_immersion_level", "ai_threads"),
         "FILES": tuple(DIR_FIELDS),
     }
@@ -615,7 +626,7 @@ class Settings(Screen):
         # Preserve this control's scope: provider credentials, audio and the
         # other preferences outside this list are not part of this reset.
         names = (
-            "target_fps", "ai_threads", "show_fps", "show_turn_counter",
+            "target_fps", "ai_threads", "show_fps", "show_turn_counter", "autosave_interval_turns",
             "checkerboard_water", "checkerboard_gradient_strength", "checkerboard_scroll_speed",
             "show_strategic_intro_popup", "show_tactical_intro_popup", "show_unclaimed", "map_navigation_mode", "control_mode",
             "battle_display_mode", "army_group_animations", "compact_unit_markers", "compact_unit_marker_zoom", "mouse_button_actions",
@@ -696,6 +707,13 @@ class Settings(Screen):
         self.controller.checkerboard_scroll_speed = speed
         self.apply_runtime_settings({"checkerboard_scroll_speed": speed})
         self.checkerboard_speed_slider.text = f"Checkerboard Speed: {speed}"
+        self.save_settings()
+
+    def set_autosave_interval(self, val):
+        interval = c.MIN_AUTOSAVE_INTERVAL_TURNS + round(val)
+        self.controller.autosave_interval_turns = interval
+        self.apply_runtime_settings({"autosave_interval_turns": interval})
+        self.autosave_slider.text = autosave_interval_text(interval)
         self.save_settings()
 
     def set_compact_unit_marker_zoom(self, value):

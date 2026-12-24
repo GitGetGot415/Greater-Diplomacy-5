@@ -136,6 +136,9 @@ def boot(scenario, window):
     map_screen.session.active_players = []
     map_screen.session.selection_mode = False
     map_screen.session.skip_ai_view = True
+    # Benchmark turns must not write autosaves to the player's saves folder.
+    import data.constants as c
+    c.AUTOSAVE_INTERVAL_TURNS = float("inf")
     return controller, surface, map_screen
 
 

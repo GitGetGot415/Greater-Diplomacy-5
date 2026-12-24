@@ -455,6 +455,7 @@ def _restore_session_properties(context, save_meta):
     if "player_supply" in local_metadata:
         context.player_supply_projection = queries.normalize_supply_projection(local_metadata["player_supply"])
     session_state.conversation_colors = queries.normalized_conversation_colors(local_metadata.get("conversation_colors"))
+    session_state.last_autosave_turn = world_state.time_manager.total_turns
     unit_events.restore(context, local_metadata)
 
     # Loading a scenario supplies its saved/default player metadata, which is

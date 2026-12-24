@@ -317,8 +317,10 @@ class MultiTurnProgressTests(unittest.TestCase):
         with mock.patch.object(turn_processor, "prepare_turn"), \
                 mock.patch.object(turn_processor, "snapshot_history", side_effect=snapshot), \
                 mock.patch.object(turn_processor.c, "RECORD_HISTORY", True), \
+                mock.patch.object(turn_manager.save_map, "autosave") as autosave, \
                 mock.patch.object(turn_processor.ai_handler, "FORCE_SKIP", False):
             asyncio.run(Map._run_multi_turn_thread(context, 4))
+        autosave.assert_awaited_once_with(context)
 
         self.assertFalse(context.session.thread_error)
         self.assertEqual(recorded, [3, 4])

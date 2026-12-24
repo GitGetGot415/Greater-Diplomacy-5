@@ -26,7 +26,7 @@ GOLDEN_JSON_KEYS = {
     "gemini_api_key", "chatgpt_api_key", "claude_api_key", "ollama_base_url",
     "gemini_model", "chatgpt_model", "claude_model", "ollama_model",
     "ai_immersion_level", "music_pitch", "sfx_pitch", "target_fps",
-    "ai_threads", "show_fps", "show_turn_counter", "show_strategic_intro_popup", "saves_dir",
+    "ai_threads", "show_fps", "show_turn_counter", "autosave_interval_turns", "show_strategic_intro_popup", "saves_dir",
     "custom_scenarios_dir", "ocean_light_color", "ocean_dark_color",
     "tournament_saves_dir", "checkerboard_water",
     "deepseek_api_key", "kimi_api_key", "deepseek_model", "kimi_model",
@@ -53,6 +53,15 @@ class SchemaContractTests(unittest.TestCase):
         """Writers use current names. Legacy reader tests protect older files."""
         on_disk = {field.json_key for field in settings_schema.SETTINGS_FIELDS}
         self.assertEqual(on_disk, GOLDEN_JSON_KEYS)
+
+    def test_autosave_interval_stays_within_the_slider_range(self):
+        default = settings_schema.defaults()["autosave_interval_turns"]
+        low, high = c.MIN_AUTOSAVE_INTERVAL_TURNS, c.MAX_AUTOSAVE_INTERVAL_TURNS
+        self.assertEqual(settings_schema.from_json_dict({})["autosave_interval_turns"], default)
+        for saved, expected in ((low - 1, low), (high + 1, high), (high, high), ("bad", default), (True, default)):
+            with self.subTest(saved=saved):
+                loaded = settings_schema.from_json_dict({"autosave_interval_turns": saved})
+                self.assertEqual(loaded["autosave_interval_turns"], expected)
 
     def test_obsolete_turn_budget_is_not_written(self):
         loaded = settings_schema.from_json_dict({"ai_turn_budget_seconds": 10})

@@ -54,6 +54,13 @@ def _coerce_checkerboard_speed(value):
     return max(0.0, min(float(value), c.MAX_CHECKERBOARD_SCROLL_SPEED))
 
 
+def _coerce_autosave_interval(value):
+    """Keep saved autosave intervals within the slider range."""
+    if type(value) is not int:
+        return c.DEFAULT_AUTOSAVE_INTERVAL_TURNS
+    return max(c.MIN_AUTOSAVE_INTERVAL_TURNS, min(value, c.MAX_AUTOSAVE_INTERVAL_TURNS))
+
+
 def normalize_compact_unit_marker_zoom(value):
     """Keep the saved and displayed threshold in the slider range."""
     if type(value) not in (int, float) or (isinstance(value, float) and not math.isfinite(value)):
@@ -95,6 +102,7 @@ SETTINGS_FIELDS = (
     _field("ai_threads", "ai_threads"),
     _field("show_fps", "show_fps"),
     _field("show_turn_counter", "show_turn_counter"),
+    _field("autosave_interval_turns", "autosave_interval_turns", coerce=_coerce_autosave_interval),
     _field("show_strategic_intro_popup", "show_strategic_intro_popup"),
     _field("saves_dir", "saves_dir"),
     _field("custom_scenarios_dir", "custom_scenarios_dir"),

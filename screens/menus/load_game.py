@@ -13,6 +13,7 @@ from ui.rendering.standalone_background import StandaloneBackground
 from data.platform import IS_WEB, LoadingSteps
 from data.io import standalone_game
 import data.constants as c
+from data import queries
 
 from data.map.load_map import newer_version_message
 
@@ -82,6 +83,15 @@ class Load_Game(ContentBrowserScreen):
             self.add_browser_action("Export", lambda: self.call_selected(self.export_save_zip), 3, "green")
             self.add_browser_action("Delete…", lambda: self.call_selected(self.start_delete), 4, "red")
         self.open_button = self.add_primary_action("Load Game") if self.selection_can_open else None
+
+    def is_pinned(self, entry):
+        return queries.is_autosave_name(entry.name)
+
+    def make_content_row(self, rect, entry):
+        row = super().make_content_row(rect, entry)
+        if self.is_pinned(entry):
+            row.set_palette("hot_pink")
+        return row
 
     def show_scenario_settings(self):
         if not self.preview and self.selection_can_open:

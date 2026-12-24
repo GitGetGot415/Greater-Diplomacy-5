@@ -10,9 +10,13 @@ rather than reaching for the network.
 """
 
 import asyncio
+import os
+import tempfile
 import unittest
+from unittest import mock
 
 from tests import app_harness
+import data.constants as c
 
 TURNS = 5
 
@@ -34,7 +38,12 @@ class TurnLoopTests(unittest.TestCase):
         cls.map.set_play_view_defaults()
 
         cls.before = cls.snapshot(cls.map)
-        cls.run_turns(cls.map, cls.surface, TURNS)
+        # Real turns autosave. Keep these saves out of the player's folder.
+        saves = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(saves.cleanup)
+        cls.saves_dir = saves.name
+        with mock.patch.object(c, "SAVES_DIR", saves.name), mock.patch.object(c, "AUTOSAVE_INTERVAL_TURNS", TURNS - 1):
+            cls.run_turns(cls.map, cls.surface, TURNS)
         cls.after = cls.snapshot(cls.map)
 
     @staticmethod
@@ -73,6 +82,17 @@ class TurnLoopTests(unittest.TestCase):
     def test_time_advances(self):
         self.assertNotEqual(self.after["date"], self.before["date"])
         self.assertEqual(self.after["turns"], self.before["turns"] + TURNS)
+
+    def test_turns_write_a_loadable_autosave(self):
+        from data.map import load_map
+        self.assertEqual(os.listdir(self.saves_dir), [c.AUTOSAVE_NAMES[0]])
+        loaded = load_map.load_backend_state(os.path.join(self.saves_dir, c.AUTOSAVE_NAMES[0]),
+                                             skip_initial_income=True)
+        saved_turn = self.before["turns"] + TURNS - 1
+        self.assertEqual(loaded.world.time_manager.total_turns, saved_turn)
+        self.assertEqual(loaded.session.last_autosave_turn, saved_turn)
+        self.assertEqual(loaded.session.player_country, self.map.session.player_country)
+        self.assertEqual(list(loaded.world.history), [turn for turn in self.map.world.history if int(turn) <= saved_turn])
 
     def test_landless_countries_have_exile_or_cleanup_state(self):
         """Defeats can occur during valid combat. Their state must remain consistent."""

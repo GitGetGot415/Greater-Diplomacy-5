@@ -231,6 +231,10 @@ class ContentBrowserScreen(ScrollPanes, RefreshingMenuListScreen, FolderListStat
     def detail_texts(self, entry, summary):
         return [entry.modified_label, *summary["details"]]
 
+    def is_pinned(self, entry):
+        """Whether an entry stays above the others in every sort order."""
+        return False
+
     def _apply_filter(self):
         search = self.search_field.text.strip().casefold()
         entries = [entry for entry in self.entries if search in entry.name.casefold()]
@@ -239,6 +243,7 @@ class ContentBrowserScreen(ScrollPanes, RefreshingMenuListScreen, FolderListStat
             entries.sort(key=lambda entry: (-entry.modified, entry.name.casefold(), entry.name))
         else:
             entries.sort(key=lambda entry: (entry.name.casefold(), entry.name), reverse=sort == "reverse_name")
+        entries.sort(key=lambda entry: not self.is_pinned(entry))
         selected_path = self.selected_entry.path if self.selected_entry else None
         self.filtered_entries = entries
         selected = next((entry for entry in entries if entry.path == selected_path), None)

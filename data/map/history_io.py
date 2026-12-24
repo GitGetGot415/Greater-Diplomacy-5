@@ -11,11 +11,11 @@ Buffered text writes avoid json.dump's many small writes.
 """
 
 import copy
-from contextlib import ExitStack
 import gzip
 import json
 import os
 import tempfile
+import zlib
 
 import data.constants as c
 
@@ -128,14 +128,18 @@ def _snapshot_delta(previous, current):
             return ["dict", removed, changes, order]
         return None
     if isinstance(current, (list, tuple)):
-        delta = _list_delta(previous, current, 0)
-        offset = _front_insert_offset(previous, current) if delta is not None else 0
+        inserted = previous and current and previous[0] != current[0]
+        offset = _front_insert_offset(previous, current) if inserted else 0
         if offset:
-            # Entries inserted at the front change every index. Keep the
-            # comparison with shifted indexes when it is smaller.
+            # Entries inserted at the front change every index. When only those
+            # entries are new, skip the slow comparison of unrelated entries.
             shifted = _list_delta(previous, current, offset)
-            if len(dump_compact_text(shifted)) < len(dump_compact_text(delta)):
+            if len(shifted[2]) == offset:
                 return shifted
+        delta = _list_delta(previous, current, 0)
+        # Keep the comparison with shifted indexes when it is smaller.
+        if offset and len(dump_compact_text(shifted)) < len(dump_compact_text(delta)):
+            return shifted
         return delta
     return None if previous == current else ["set", current]
 
@@ -236,59 +240,89 @@ def decode_history(payload, *, dates_only=False):
     return history
 
 
-def _write_compressed_history(save_path, history):
-    """Compare compressed full snapshots and deltas before replacing the file.
+class _GzipText:
+    """A gzip stream that can return its finished bytes and still grow later."""
 
-    Serialize one turn at a time. Indented patches can expand large histories.
-    Comparing actual compressed sizes also handles histories with many changes.
-    Temporary files keep the existing history intact if serialization fails.
+    def __init__(self, start):
+        # MAX_WBITS + 16 selects the gzip container.
+        self._compressor = zlib.compressobj(c.HISTORY_GZIP_LEVEL, zlib.DEFLATED, zlib.MAX_WBITS + 16)
+        self._chunks = []
+        self.write(start)
+
+    def write(self, text):
+        self._chunks.append(self._compressor.compress(text.encode("utf-8")))
+
+    def finished(self, end):
+        compressor = self._compressor.copy()
+        return b"".join((*self._chunks, compressor.compress(end.encode("utf-8")), compressor.flush()))
+
+
+class HistoryEncoder:
+    """Keep the compressed history between saves, so each save encodes only new turns.
+
+    A snapshot must not change after its first save.
     """
+
+    def __init__(self):
+        self._restart()
+
+    def _restart(self):
+        self._turns = []
+        self._full = _GzipText("{")
+        self._deltas = _GzipText('{"_history_format":' + dump_compact_text(DELTA_FORMAT) + ',"turns":[')
+
+    def _continues_with(self, turns):
+        return len(self._turns) <= len(turns) and all(
+            old_turn == turn and old_snapshot is snapshot
+            for (old_turn, old_snapshot), (turn, snapshot) in zip(self._turns, turns))
+
+    def encode(self, history):
+        """Return full snapshots or their changes, whichever compresses smaller.
+
+        Indented patches can expand large histories. Comparing actual compressed
+        sizes also handles histories with many changes.
+        """
+        turns = list(history.items())
+        if not self._continues_with(turns):
+            self._restart()
+        try:
+            for turn, snapshot in turns[len(self._turns):]:
+                separator = "," if self._turns else ""
+                previous = self._turns[-1][1] if self._turns else None
+                self._full.write(separator + dump_compact_text(str(turn)) + ":" + dump_compact_text(snapshot))
+                self._deltas.write(separator + dump_compact_text([str(turn), _snapshot_delta(previous, snapshot)]))
+                self._turns.append((turn, snapshot))
+        except BaseException:
+            # One stream can hold a turn that the other does not.
+            self._restart()
+            raise
+        return min(self._full.finished("}"), self._deltas.finished("]}"), key=len)
+
+
+def _write_compressed_history(save_path, history, encoder):
+    """Replace the file only after the complete history is written."""
+    payload = encoder.encode(history)
     target = os.path.join(save_path, GZ_NAME)
-    temporary_paths = []
+    descriptor, temporary_path = tempfile.mkstemp(prefix=".history-", suffix=".gz", dir=save_path)
     try:
-        with ExitStack() as stack:
-            streams = []
-            for _ in range(2):
-                descriptor, path = tempfile.mkstemp(prefix=".history-", suffix=".gz", dir=save_path)
-                temporary_paths.append(path)
-                raw = stack.enter_context(os.fdopen(descriptor, "wb"))
-                streams.append(stack.enter_context(gzip.GzipFile(
-                    filename="", mode="wb", fileobj=raw,
-                    compresslevel=c.HISTORY_GZIP_LEVEL, mtime=0)))
-            full, deltas = streams
-            full.write(b'{')
-            deltas.write(('{"_history_format":' + dump_compact_text(DELTA_FORMAT)
-                          + ',"turns":[').encode('utf-8'))
-            previous = None
-            for index, (turn, snapshot) in enumerate(history.items()):
-                if index:
-                    full.write(b',')
-                    deltas.write(b',')
-                full.write((dump_compact_text(str(turn)) + ':'
-                            + dump_compact_text(snapshot)).encode('utf-8'))
-                deltas.write(dump_compact_text(
-                    [str(turn), _snapshot_delta(previous, snapshot)]).encode('utf-8'))
-                previous = snapshot
-            full.write(b'}')
-            deltas.write(b']}')
-        smallest = min(temporary_paths, key=os.path.getsize)
-        os.replace(smallest, target)
-    finally:
-        for path in temporary_paths:
-            try:
-                os.remove(path)
-            except FileNotFoundError:
-                pass
+        with os.fdopen(descriptor, "wb") as raw:
+            raw.write(payload)
+        os.replace(temporary_path, target)
+    except BaseException:
+        os.remove(temporary_path)
+        raise
     return target
 
 
-def write(save_path, history, compress=True):
+def write(save_path, history, compress=True, encoder=None):
     """Writes the history into `save_path`, returning the file actually written.
 
     Removes the other form so a folder never holds a stale plain history beside
     a fresh compressed one -- `read` prefers the compressed file, and a leftover
     would otherwise sit there confusing anyone looking at the folder. Empty
     history has no timeline to preserve, so it is represented by no file.
+
+    Pass the same HistoryEncoder to later writes of one game to encode only new turns.
     """
     if not history:
         for filename in (GZ_NAME, PLAIN_NAME):
@@ -299,7 +333,7 @@ def write(save_path, history, compress=True):
         return None
 
     if compress:
-        target = _write_compressed_history(save_path, history)
+        target = _write_compressed_history(save_path, history, encoder or HistoryEncoder())
         stale = os.path.join(save_path, PLAIN_NAME)
     else:
         payload = dump_text(encode_history(history), indent=c.HISTORY_INDENT)

@@ -54,6 +54,9 @@ class SessionState:
     turn_exit_requested: bool = False
     is_refreshing: bool = False
     is_saving: bool = False
+    # The turn of the last autosave, or the turn that was loaded.
+    last_autosave_turn: int = 0
+    autosave_error: str = ""
     progress: dict = field(default_factory=new_progress)
     thread_error: object = None
     force_skip_llm: bool = False
