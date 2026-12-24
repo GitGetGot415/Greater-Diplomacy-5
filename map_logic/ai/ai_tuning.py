@@ -408,6 +408,15 @@ AI_MAX_REPAIR_TRIP_SHARE = 0.15
 # reinforcement could still have turned, and starts fewer.
 AI_RETREAT_FORECAST_TURNS = 3
 
+# A front tile is left before the fight for it starts only when it must fall
+# (ai_movement._FrontGuard.hopeless_tiles). One of the bars: the visible enemies
+# near it, over the friendly units near it, in strength. Outnumbered armies
+# often hold, so this stays well above 1. A factory is worth a longer stand.
+AI_RETREAT_ODDS = 2.5
+AI_FACTORY_RETREAT_ODDS = 4.0
+# How many turns' march away a unit still counts as near.
+AI_RETREAT_NEARBY_TURNS = 2
+
 # What a unit contributes, given how combat actually resolves:
 #  - only a lane's front rank deals damage -- LANE_SLOTS_TYPICAL of them in an
 #    ordinary one-enemy fight -- so offence is raw attack

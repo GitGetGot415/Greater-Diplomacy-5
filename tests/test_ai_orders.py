@@ -769,7 +769,11 @@ class FrontGuardTests(unittest.TestCase):
               2: ("Bruland", [1, 3]), 5: ("Bruland", [1])}
 
     def setUp(self):
-        self.screen = GridScreen(self.LAYOUT)
+        self.use(self.LAYOUT)
+
+    def use(self, layout):
+        self.layout = layout
+        self.screen = GridScreen(layout)
         self.units_info = []
 
     def ours(self, tile, **stats):
@@ -783,15 +787,17 @@ class FrontGuardTests(unittest.TestCase):
         return unit
 
     def plan(self):
-        """The strike planner, the requests for guards, then the per-unit pass."""
-        targets = {2, 5}
+        """The strike planner, the withdrawals, the requests for guards, then the per-unit pass."""
+        targets = {tile for tile, (owner, _) in self.layout.items() if owner == "Bruland"}
+        borders = {tile for tile, (owner, near) in self.layout.items() if owner == "Avaria" and targets.intersection(near)}
         ctx = empty_ctx(enemy_targets=targets, target_destinations=sorted(targets), target_assignments=dict.fromkeys(targets, 0),
-                        target_stacks=dict.fromkeys(targets, 0), expedition_targets=set(), war_borders={1, 3}, reserved_units=set())
-        ctx["front"] = ai_movement._FrontGuard(self.screen, "Avaria", self.units_info, ctx, set(self.LAYOUT))
-        neighbors = {tile: list(near) for tile, (_, near) in self.LAYOUT.items()}
-        ai_movement._reserve_strike_orders(self.screen, "Avaria", self.units_info, ctx, ctx["reserved_units"], set(self.LAYOUT))
+                        target_stacks=dict.fromkeys(targets, 0), expedition_targets=set(), war_borders=borders, reserved_units=set())
+        ctx["front"] = ai_movement._FrontGuard(self.screen, "Avaria", self.units_info, ctx, set(self.layout))
+        neighbors = {tile: list(near) for tile, (_, near) in self.layout.items()}
+        ai_movement._reserve_strike_orders(self.screen, "Avaria", self.units_info, ctx, ctx["reserved_units"], set(self.layout))
+        ai_movement._fall_back(self.screen, "Avaria", self.units_info, ctx, ctx["reserved_units"])
         ai_movement._request_front_guards(self.screen, ctx)
-        ai_movement._assign_unit_orders(self.screen, "Avaria", self.units_info, ctx, set(self.LAYOUT), set(), neighbors)
+        ai_movement._assign_unit_orders(self.screen, "Avaria", self.units_info, ctx, set(self.layout), set(), neighbors)
         return ctx["front"]
 
     def test_a_lone_guard_does_not_walk_off_a_threatened_tile(self):
@@ -854,6 +860,87 @@ class FrontGuardTests(unittest.TestCase):
         self.theirs(2, attack=100, health=1000)
         with patch.object(queries, "is_unit_visible_to", return_value=False):
             self.assertFalse(self.plan().threats)
+
+    # Enough of these beat any unit the tests below give Avaria, by any bar on the odds.
+    OVERWHELMING = {"attack": 10 ** 6, "health": 10 ** 8}
+
+    def test_tiles_that_must_fall_are_left_together_for_the_shorter_line_behind(self):
+        first, second, reserve = (self.ours(tile, attack=100, health=1000) for tile in (1, 3, 4))
+        for _ in range(2):
+            self.theirs(2, **self.OVERWHELMING)
+        front = self.plan()
+        self.assertEqual(front.given_up, {1, 3})
+        self.assertEqual([unit["order"]["path"] for unit in (first, second, reserve)], [[4], [4], []])
+        self.assertEqual(set(front.threats), {4}, "the enemies now count against the land behind")
+
+    def test_nobody_walks_back_onto_the_land_they_left(self):
+        unit = self.ours(4, attack=100, health=1000)
+        for _ in range(2):
+            self.theirs(2, **self.OVERWHELMING)
+        self.plan()
+        self.assertEqual(unit["order"]["path"], [])
+
+    def test_an_even_fight_is_not_left(self):
+        unit = self.ours(1, attack=100, health=1000)
+        self.theirs(5, attack=100, health=1000)
+        with patch.object(ai_movement, "_strike_group", return_value=None):
+            front = self.plan()
+        self.assertEqual((front.given_up, unit["order"]["path"]), (set(), []))
+
+    def test_losing_the_forecast_is_not_enough_while_the_odds_are_below_the_bar(self):
+        for bar, expected in ((10 ** 12, set()), (1, {1, 3})):
+            with self.subTest(bar=bar), patch.object(ai_tuning, "AI_RETREAT_ODDS", bar), patch.object(ai_tuning, "AI_FACTORY_RETREAT_ODDS", bar):
+                self.use(self.LAYOUT)
+                for tile in (1, 3):
+                    self.ours(tile, attack=100, health=1000)
+                for _ in range(2):
+                    self.theirs(2, **self.OVERWHELMING)
+                self.assertEqual(self.plan().given_up, expected)
+
+    def test_a_tile_that_units_nearby_could_hold_is_not_left(self):
+        weak = self.ours(1, attack=1, health=1)
+        self.theirs(5, attack=100, health=1000)
+        self.ours(4, attack=1000, health=10 ** 6)
+        with patch.object(ai_movement, "_strike_group", return_value=None):
+            front = self.plan()
+        self.assertEqual((front.given_up, weak["order"]["path"]), (set(), []))
+
+    def test_a_factory_is_held_against_worse_odds_than_other_land(self):
+        for factory, expected in ((True, set()), (False, {1, 3})):
+            with self.subTest(factory=factory), patch.object(ai_tuning, "AI_RETREAT_ODDS", 1), \
+                    patch.object(ai_tuning, "AI_FACTORY_RETREAT_ODDS", 10 ** 12), patch.object(queries, "has_basic_factory", return_value=factory):
+                self.use(self.LAYOUT)
+                for tile in (1, 3):
+                    self.ours(tile, attack=100, health=1000)
+                for _ in range(2):
+                    self.theirs(2, **self.OVERWHELMING)
+                self.assertEqual(self.plan().given_up, expected)
+
+    def test_a_tile_is_left_only_for_better_odds_when_the_line_is_no_shorter(self):
+        # Bruland on 9 and Avaria in a chain behind 1. Units on 7 are near 4 but not near 1.
+        turns = ai_tuning.AI_RETREAT_NEARBY_TURNS
+        chain = [9, 1, *range(20, 20 + turns)]
+        layout = {tile: ("Bruland" if tile == 9 else "Avaria", [near for near in (chain[at - 1] if at else None, chain[at + 1] if at + 1 < len(chain) else None) if near])
+                  for at, tile in enumerate(chain)}
+        last = chain[-1]
+        layout[last][1].append(99)
+        layout[99] = ("Avaria", [last])
+        for friends_behind, expected in ((0, []), (3, [20])):
+            with self.subTest(friends_behind=friends_behind):
+                self.use(layout)
+                unit = self.ours(1, attack=100, health=1000)
+                self.theirs(9, **self.OVERWHELMING)
+                for _ in range(friends_behind):
+                    self.ours(99, attack=100, health=1000)
+                self.plan()
+                self.assertEqual(unit["order"]["path"], expected)
+
+    def test_units_with_no_way_out_stand_and_keep_their_tile(self):
+        self.use({1: ("Avaria", [2]), 2: ("Bruland", [1])})
+        unit = self.ours(1, attack=100, health=1000)
+        self.theirs(2, **self.OVERWHELMING)
+        front = self.plan()
+        self.assertEqual((front.given_up, unit["order"]["path"]), (set(), []))
 
 
 class FactoryObjectiveTests(unittest.TestCase):

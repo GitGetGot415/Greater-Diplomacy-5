@@ -1143,7 +1143,9 @@ class _FrontGuard:
     threatens nothing. A strong army can therefore still attack with everything.
 
     A tile the strongest units this nation has could not hold is not worth a
-    stand (_can_be_held): it keeps no guards and draws none.
+    stand (_can_be_held): it keeps no guards and draws none. A tile the units
+    really near it could not hold is given up (_fall_back), and the land behind
+    it becomes the front.
 
     The planners that weigh their own losses (supply cuts, and the captures and
     encirclements of Predictive AI) may use any unit.
@@ -1154,50 +1156,64 @@ class _FrontGuard:
     def __init__(self, context, ai_name, units_info, ctx, land_ids):
         self.context = context
         self.ai_name = ai_name
-        self.tiles = ctx["war_borders"] - ctx["active_battles"] - set(ctx["lost_battles"])
+        self.closed = ctx["active_battles"] | set(ctx["lost_battles"])
+        self.tiles = ctx["war_borders"] - self.closed
         self.engaged = set(ctx["active_battles"])
+        self.friendly_nations = ctx["friendly_nations"]
         self.stationed = defaultdict(list)
         self.threats = defaultdict(list)
+        self.given_up = set()
+        self.near = None
         self._guards = {}
         self._holdable = {}
+        self._reach = {}
+        self._land_ids = land_ids
+        self._hostiles = [(unit, end) for unit, end in _hostile_positions(context, ai_name, ctx.get("predicted_hostile", ()))
+                          if self._holds_land(unit)]
         army = [(unit, prov) for unit, prov in units_info if self._holds_land(unit)]
         self.strongest = sorted((unit for unit, _ in army if not _is_wounded(unit)), key=queries.calculate_unit_strength, reverse=True)
         for unit, prov in army:
-            if prov["id"] in self.tiles:
-                self.stationed[prov["id"]].append(unit)
+            self.stationed[prov["id"]].append(unit)
         if self.tiles:
-            self._find_threats(ctx, land_ids)
+            self._find_threats()
 
     def _holds_land(self, unit):
         u_type = unit.get("type", "")
         return not (u_type.startswith("Convoy") or queries.is_naval_unit(u_type, context=self.context)
                     or queries.is_air_unit(unit, context=self.context))
 
-    def _find_threats(self, ctx, land_ids):
+    def _free(self, unit, tile):
+        """Whether `unit` can leave `tile`: no fight holds it there."""
         world_state = world_for(self.context)
-        reach = {}
-        for unit, end in _hostile_positions(self.context, self.ai_name, ctx.get("predicted_hostile", ())):
-            prov = world_state.id_to_province[end]
-            if (end in self.engaged or not self._holds_land(unit)
-                    or queries.is_nation_in_combat_here(queries.get_unit_combat_owner(unit), prov, world_state.nation_data)):
-                continue
-            speed = queries.unit_movement_speed(unit)
-            key = (end, unit.get("type"), queries.get_unit_combat_owner(unit), speed)
-            if key not in reach:
-                paths = _operational_paths(self.context, unit, prov, land_ids, speed, self.tiles)
-                reach[key] = {tile: len(paths[tile]) for tile in self.tiles & paths.keys()}
-            if reach[key]:
-                tile = min(reach[key], key=lambda tile: (reach[key][tile], len(self.threats[tile]), str(tile)))
-                self.threats[tile].append((unit, end))
+        return tile not in self.engaged and not queries.is_nation_in_combat_here(
+            queries.get_unit_combat_owner(unit), world_state.id_to_province[tile], world_state.nation_data)
+
+    def _find_threats(self):
+        for unit, end in self._hostiles:
+            if self._free(unit, end):
+                self._add_threat(unit, end, end)
+
+    def _add_threat(self, unit, end, start):
+        """Counts `unit`, now on `end`, against the front tile nearest to `start` that it could reach from there in a turn."""
+        speed = queries.unit_movement_speed(unit)
+        key = (start, unit.get("type"), queries.get_unit_combat_owner(unit), speed)
+        if key not in self._reach:
+            paths = _operational_paths(self.context, unit, world_for(self.context).id_to_province[start], self._land_ids, speed, self.tiles)
+            self._reach[key] = {tile: len(paths[tile]) for tile in self.tiles & paths.keys()}
+        reach = self._reach[key]
+        if reach:
+            tile = min(reach, key=lambda tile: (reach[tile], len(self.threats[tile]), str(tile)))
+            self.threats[tile].append((unit, end))
 
     def threats_to(self, tile, engaging=frozenset()):
         """The enemy units that threaten `tile` if fights also start on `engaging`."""
         return [unit for unit, end in self.threats.get(tile, ()) if end not in self.engaged and end not in engaging]
 
     def staying(self, tile):
-        """This nation's units on `tile` with no order that takes them off it."""
+        """This nation's units on `tile` with no order that takes them off it, and those that fall back to it."""
         orders = ((unit, unit.get("order") or {}) for unit in self.stationed.get(tile, ()))
-        return [unit for unit, order in orders if not order.get("path") and order.get("type") not in ("CONVERT", "DISBAND")]
+        return [unit for unit, order in orders
+                if (order.get("path") or [tile])[-1] == tile and order.get("type") not in ("CONVERT", "DISBAND")]
 
     def holds(self, tile, units, threats):
         """Whether `units` keep `tile` against `threats` for as long as a new fight must last."""
@@ -1211,7 +1227,9 @@ class _FrontGuard:
             max_turns=strike_forecast_turns())["winner_side"] != 1
 
     def _can_be_held(self, tile, threats):
-        """Whether a full front and relief of this nation's strongest units would hold `tile`."""
+        """Whether a full front and relief of this nation's strongest units would hold `tile`, if it is not given up."""
+        if tile in self.given_up:
+            return False
         key = tile, tuple(id(unit) for unit in threats)
         if key not in self._holdable:
             best = self.strongest[:_strike_depth(self.context, self.ai_name, tile)]
@@ -1241,6 +1259,115 @@ class _FrontGuard:
         if not threats or self.holds(tile, staying, threats) or not self._can_be_held(tile, threats):
             return None
         return max(len(staying) + 1, min(len(threats), _strike_depth(self.context, self.ai_name, tile))), len(staying)
+
+    def _forces_near(self):
+        """({tile: ours and friends'}, {tile: enemies}): the units that could fight for each tile within AI_RETREAT_NEARBY_TURNS."""
+        world = ai_world.for_screen(self.context)
+        friends = [(unit, prov["id"]) for owner in sorted({self.ai_name, *self.friendly_nations}) for unit, prov in world.units_by_owner.get(owner, ())
+                   if unit.get("health", 0) > 0 and self._holds_land(unit) and not (unit.get("order") or {}).get("path")]
+        sides = []
+        for units in (friends, self._hostiles):
+            stacks = defaultdict(list)
+            for unit, tile in units:
+                if self._free(unit, tile):
+                    stacks[tile, queries.unit_movement_speed(unit)].append(unit)
+            near = defaultdict(list)
+            for (tile, speed), stack in stacks.items():
+                for front in _tiles_within(self.context, tile, speed * ai_tuning.AI_RETREAT_NEARBY_TURNS, self._land_ids):
+                    near[front].extend(stack)
+            sides.append(near)
+        return sides
+
+    def _odds_against(self, tile):
+        """The visible enemies near `tile` over the friendly units near it, in strength."""
+        ours, theirs = (sum(map(queries.calculate_unit_strength, near[tile])) for near in self.near)
+        return theirs / max(1.0, ours)
+
+    def hopeless_tiles(self):
+        """The threatened tiles that must fall, whoever comes to help in time.
+
+        Being outnumbered is not enough: the shared forecast must have the
+        units on the tile lose it to what threatens it, and the best of all the
+        units near it lose it to every visible enemy near it, and those enemies
+        must be stronger by AI_RETREAT_ODDS (AI_FACTORY_RETREAT_ODDS where a
+        factory stands). An enemy or a unit that a fight holds counts for
+        neither side.
+        """
+        hopeless = set()
+        for tile in sorted(self.threats, key=str):
+            threats = self.threats_to(tile)
+            if self.holds(tile, self.staying(tile), threats):
+                continue
+            if self.near is None:
+                self.near = self._forces_near()
+            factory = queries.has_basic_factory(world_for(self.context).id_to_province[tile])
+            if self._odds_against(tile) <= (ai_tuning.AI_FACTORY_RETREAT_ODDS if factory else ai_tuning.AI_RETREAT_ODDS):
+                continue
+            ours, theirs = (near[tile] for near in self.near)
+            best = sorted(ours, key=queries.calculate_unit_strength, reverse=True)
+            if not self.holds(tile, best[:_strike_depth(self.context, self.ai_name, tile)], theirs):
+                hopeless.add(tile)
+        return hopeless
+
+    def worse_exits(self, tile, hopeless):
+        """The tiles next to `tile` that are no better a place to stand.
+
+        The odds there are as bad, and the line behind is no shorter: it has as
+        many tiles as the joined `hopeless` tiles it would replace.
+        """
+        sector = _tiles_within(self.context, tile, len(hopeless), hopeless).keys()
+        if len(self._behind(sector) - self.tiles) < len(sector):
+            return set()
+        odds = self._odds_against(tile)
+        return {near for near in ai_world.for_screen(self.context).neighbor_ids.get(tile, ()) if self._odds_against(near) >= odds}
+
+    def _behind(self, tiles):
+        """This nation's own land next to `tiles`, without what is given up or fought over."""
+        world = ai_world.for_screen(self.context)
+        near = {near for tile in tiles for near in world.neighbor_ids.get(tile, ())} & self._land_ids
+        owned = {prov["id"] for prov in world.provs_by_owner.get(self.ai_name, ())}
+        return (near & owned) - tiles - self.closed - self.given_up
+
+    def give_up(self, tiles):
+        """Makes the land behind `tiles` the front there, against the enemies that will come through them."""
+        self.given_up |= tiles
+        self.tiles = (self.tiles - tiles) | self._behind(tiles)
+        self._reach.clear()
+        for tile in sorted(tiles, key=str):
+            for unit, end in self.threats.pop(tile, ()):
+                self._add_threat(unit, end, tile)
+
+
+def _fall_back(context, ai_name, units_info, ctx, reserved):
+    """Withdraws together from the front tiles that must fall, before the fight for them starts.
+
+    A lost battle is left once it has started (_track_battles_and_convoys), but
+    by then most of the stack dies. These tiles are left first
+    (_FrontGuard.hopeless_tiles), by the same choice of tile to retreat to. A
+    tile stays a front tile when nobody on it has a way out.
+
+    The land behind becomes the front, so it keeps and draws guards, and
+    nobody is sent back onto what was given up until the odds there improve.
+    """
+    front = ctx["front"]
+    hopeless = front.hopeless_tiles()
+    if not hopeless:
+        return
+    avoid = hopeless | ctx.get("predicted_occupied", frozenset())
+    moves = defaultdict(list)
+    for unit, prov in units_info:
+        if prov["id"] not in hopeless or id(unit) in reserved:
+            continue
+        tile = _retreat_tile(context, ai_name, unit, prov, ctx["friendly_nations"], ctx["unsafe_waters"],
+                             ctx.get("repair_havens", set()), ctx.get("supply"), avoid | front.worse_exits(prov["id"], hopeless))
+        if tile is not None:
+            moves[prov["id"]].append((unit, prov, tile))
+    front.give_up({tile for tile in hopeless if moves[tile] or not front.staying(tile)})
+    for unit, prov, tile in (move for group in moves.values() for move in group):
+        if _order_move(context, ai_name, prov, unit, [tile]):
+            reserved.add(id(unit))
+            front.stationed[tile].append(unit)
+            _book_reserved_land_order(ctx.get("supply"), ctx, unit, prov, [tile])
 
 
 def _request_front_guards(context, ctx):
@@ -3191,7 +3318,7 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
                            | set(ctx.get("all_enemy_coasts", ())))
     # Amphibious routes can cross open water, but transports avoid visible
     # hostile fleets on the way to a landing.
-    ground_route_ids = allowed_prov_ids.difference(unsafe_waters)
+    ground_route_ids = allowed_prov_ids.difference(unsafe_waters, front.given_up if front is not None else ())
     path_cache = {}
     survival_cache = {}
 
@@ -4019,6 +4146,7 @@ def _generate_unit_orders(context, *, countries=None):
             _reserve_predicted_captures(context, ai_name, units_info, ctx, reserved, allowed_prov_ids - water_ids)
             _reserve_predicted_encirclements(context, ai_name, units_info, ctx, reserved, allowed_prov_ids - water_ids)
             _reserve_strike_orders(context, ai_name, units_info, ctx, reserved, allowed_prov_ids - water_ids)
+            _fall_back(context, ai_name, units_info, ctx, reserved)
             _request_front_guards(context, ctx)
             _reserve_convoy_orders(context, ai_name, units_info, ctx, reserved, water_ids)
 
