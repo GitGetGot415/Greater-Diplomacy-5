@@ -2881,6 +2881,239 @@ def _extend_fast_unit_path(context, unit, first_step, start_id, is_convoy, unsaf
     return steps
 
 
+class _Crossings:
+    """Matches one nation's convoys, and the units that want to board, to goals.
+
+    Boarding and sailing share this, so a unit does not board for a goal its
+    convoy would then refuse. A goal is a destination with room, weighed by the
+    standing penalties of _build_target_assignments. The units assigned to it
+    count only against its room, and pulls toward battles and gaps not at all:
+    neither justifies turning around at sea. Tiles that are not enemy land and
+    can be walked to are no reason to cross.
+
+    Convoys do not start fights, so enemy land with visible units on it is no
+    goal. Empty enemy land is one only while the shared forecast has the units
+    sent there hold it against every visible enemy that could attack it next
+    turn.
+    """
+
+    def __init__(self, context, ai_name, ctx, route_ids, water_ids, neighbor_ids):
+        self.context, self.ai_name, self.ctx = context, ai_name, ctx
+        self.world = world_for(context)
+        self.route_ids, self.water_ids, self.neighbor_ids = route_ids, water_ids, neighbor_ids
+        self.sea_ids = route_ids & water_ids
+        self.battles = ctx["active_battles"] | set(ctx["lost_battles"])
+        self.tiles = {tile for tile in ctx["target_destinations"] if tile not in ctx.get("new_fights", ())}
+        self.sent = defaultdict(list)
+        assignments, stacks, bonuses = ctx["target_assignments"], ctx["target_stacks"], ctx.get("factory_bonuses", {})
+        self.penalty = {tile: max(0, assignments.get(tile, 0) - stacks.get(tile, 0)) - bonuses.get(tile, 0) for tile in self.tiles}
+        self._positions = None
+        self._threats, self._held, self._routes, self._walkable = {}, {}, {}, {}
+
+    def hostile(self, tile):
+        return queries.are_at_war(self.ai_name, self.world.id_to_province[tile].get("owner"), self.world.nation_data)
+
+    def threats(self, tile):
+        """The visible enemies that could attack `tile` next turn, if it is enemy land."""
+        if not self.hostile(tile):
+            return ()
+        if self._positions is None:
+            self._positions = [
+                (unit, end) for unit, end in _hostile_positions(self.context, self.ai_name, self.ctx.get("predicted_hostile", ()))
+                if not unit.get("type", "").startswith("Convoy") and not queries.is_air_unit(unit, context=self.context)
+                and not queries.is_naval_unit(unit.get("type", ""), context=self.context)]
+        if tile not in self._threats:
+            self._threats[tile] = _next_turn_reach(self.context, tile, self._positions)
+        return self._threats[tile]
+
+    def holds(self, tile, units):
+        """True unless the shared forecast has `units` lose `tile` to the enemies that could attack it."""
+        enemies = self.threats(tile)
+        if not enemies:
+            return True
+        key = tile, tuple(sorted(id(unit) for unit in units))
+        if key not in self._held:
+            self._held[key] = combat_forecast.estimated_combat_outcome(
+                [units, enemies], self.world.nation_data, province=self.world.id_to_province[tile],
+                max_turns=strike_forecast_turns())["winner_side"] != 1
+        return self._held[key]
+
+    def contested(self, tile):
+        """True where more than one unit is needed: a battle, an ally's front, or enemy land in reach of its army."""
+        return (tile in self.battles or bool(self.threats(tile))
+                or (tile in self.ctx["expedition_targets"] and not self.hostile(tile)))
+
+    def walkable(self, start):
+        """The land joined to `start` without entering enemy land. Empty for a start at sea."""
+        if start in self.water_ids:
+            return frozenset()
+        if start not in self._walkable:
+            seen, queue = {start}, deque((start,))
+            while queue:
+                for tile in self.neighbor_ids.get(queue.popleft(), ()):
+                    if tile not in seen and tile in self.route_ids and tile not in self.water_ids and not self.hostile(tile):
+                        seen.add(tile)
+                        queue.append(tile)
+            self._walkable.update(dict.fromkeys(seen, frozenset(seen)))
+        return self._walkable[start]
+
+    def routes(self, unit, start, tiles):
+        """{tile: (cost, path)} for `unit` as a convoy, by the shared search.
+
+        The route touches land only at its goal, because a convoy unloads there.
+        """
+        tiles = frozenset(tiles) - self.walkable(start) - {start}
+        if not unit.get("type", "").startswith("Convoy"):
+            unit = unit.copy()
+            queries.load_transport(unit, "Convoy", context=self.context)
+        speed = max(1.0, float(queries.unit_movement_speed(unit)))
+        key = start, speed, queries.get_unit_combat_owner(unit), tiles
+        if tiles and key not in self._routes:
+            found = self._routes[key] = {}
+            for cost, cell in _search_target_paths(self.context, unit, start, tiles, self.sea_ids, False, False,
+                                                   speed, self.water_ids, self.neighbor_ids):
+                tile = cell[0]
+                if tile in found and found[tile][0] <= cost:
+                    continue
+                path = []
+                while cell is not None:
+                    path.append(cell[0])
+                    cell = cell[1]
+                found[tile] = cost, path[-2::-1]
+        return self._routes[key] if tiles else {}
+
+    def match(self, travellers, kept=()):
+        """{index: (goal, path)} for (unit, province) travellers, closest pairs first.
+
+        `kept` holds the goals some convoys already sail to; those are filled
+        first. A goal that is not contested gets one unit: a second would find
+        it taken, and look for another at sea. A goal is judged with the units
+        actually matched to it, when it is chosen and again on the turn they
+        would land. Enemies near a distant goal will have moved by then, so a
+        convoy between the two does not turn back.
+        """
+        supply = self.ctx.get("supply")
+        kept = {index: goal for index, goal in dict(kept).items() if goal in self.tiles}
+        room = {tile: int(_tile_depth(self.ctx["target_capacity"], tile)) - self.ctx["target_stacks"].get(tile, 0) for tile in self.tiles}
+        limit = {}
+        for tile in self.tiles:
+            if room[tile] > 0 and self.penalty[tile] < ai_tuning.AI_REAR_GUARD_PENALTY:
+                limit[tile] = room[tile] if self.contested(tile) else 0 if self.sent[tile] else 1
+        while True:
+            plans, left = {}, dict(room)
+            for index, goal in kept.items():
+                unit, prov = travellers[index]
+                route = self.routes(unit, prov["id"], (goal,)).get(goal)
+                if route and left[goal] > 0:
+                    plans[index] = goal, route[1]
+                    left[goal] -= 1
+            groups = defaultdict(list)
+            for index, (goal, _) in plans.items():
+                groups[goal].append(travellers[index][0])
+            options = []
+            for index, (unit, prov) in enumerate(travellers):
+                if index in plans:
+                    continue
+                for goal, (cost, path) in self.routes(unit, prov["id"], limit).items():
+                    if goal not in self.battles or supply is None or supply.improves_reinforcement(unit, self.world.id_to_province[goal]):
+                        options.append((cost + self.penalty[goal], index, str(goal), goal, path))
+            for _, index, _, goal, path in sorted(options, key=lambda option: option[:3]):
+                if index not in plans and len(groups[goal]) < limit[goal]:
+                    plans[index] = goal, path
+                    groups[goal].append(travellers[index][0])
+
+            judged = set()
+            for index, (goal, path) in plans.items():
+                unit = travellers[index][0]
+                if index not in kept or len(path) <= queries.unit_movement_speed(unit):
+                    judged.add(goal)
+            short = [goal for goal in judged if not self.holds(goal, self.sent[goal] + groups[goal])]
+            if not short:
+                return plans
+            for goal in short:
+                limit.pop(goal, None)
+                kept = {index: tile for index, tile in kept.items() if tile != goal}
+
+
+def _convoy_goals(context, ai_nations):
+    """{id(convoy): goal} from the routes these nations' convoys are still sailing.
+
+    A convoy's order holds its whole route, as a player's does, and movement
+    takes off the steps already sailed, so the last step left is its goal.
+    """
+    world = ai_world.for_screen(context)
+    goals = {}
+    for nation in ai_nations:
+        for unit, _ in world.units_by_owner.get(nation, ()):
+            order = unit.get("order") or {}
+            if unit.get("type", "").startswith("Convoy") and order.get("type") == "MOVE" and order.get("path"):
+                goals[id(unit)] = order["path"][-1]
+    return goals
+
+
+def _unload(context, ai_name, prov, unit):
+    """Turns a convoy in port back into a land unit. False if the rules refuse it."""
+    try:
+        unit_actions.apply_action(context, ai_name, prov, unit,
+                                  unit_actions.maintenance_order(context, ai_name, prov, unit, "CONVERT"), authority="ai")
+    except ValueError:
+        return False
+    return True
+
+
+def _reserve_convoy_orders(context, ai_name, units_info, ctx, reserved, water_ids):
+    """Gives each free convoy a goal, and keeps it until the goal stops being useful.
+
+    The per-unit pass picks the goal with the fewest units, which changes as
+    other units move, so a convoy that used it could turn around every turn.
+    Here a convoy keeps the goal it is sailing to (_convoy_goals) while that is
+    still a destination with room and a safe route, and the others are matched
+    by _Crossings. A convoy at sea with no goal makes for the nearest land it
+    may enter that is not the enemy's; one in port unloads. Convoys that would
+    reach a landing before the rest of their group wait at sea for it.
+
+    Convoys in a battle are left to the per-unit pass.
+    """
+    world_state = world_for(context)
+    supply = ctx.get("supply")
+    crossings = ctx["crossings"]
+    convoys = [(unit, prov) for unit, prov in units_info
+               if unit.get("type", "").startswith("Convoy") and id(unit) not in reserved and prov["id"] not in crossings.battles
+               and not queries.is_nation_in_combat_here(ai_name, prov, world_state.nation_data) and queries.unit_movement_speed(unit) > 0]
+    if not convoys:
+        return
+    plans = crossings.match(convoys, {index: goal for index, (unit, _) in enumerate(convoys)
+                                      if (goal := ctx.get("convoy_goals", {}).get(id(unit))) is not None})
+    landing = defaultdict(list)
+    for index, (goal, path) in plans.items():
+        crossings.sent[goal].append(convoys[index][0])
+        if len(path) <= queries.unit_movement_speed(convoys[index][0]):
+            landing[goal].append(convoys[index][0])
+
+    shelter = frozenset(tile for tile in crossings.route_ids - water_ids if not crossings.hostile(tile))
+    for index, (unit, prov) in enumerate(convoys):
+        if index not in plans:
+            if prov["id"] not in water_ids:
+                if _unload(context, ai_name, prov, unit):
+                    reserved.add(id(unit))
+                continue
+            choices = crossings.routes(unit, prov["id"], shelter)
+            if not choices:
+                continue
+            goal = min(choices, key=lambda tile: (choices[tile][0], str(tile)))
+            plans[index] = goal, choices[goal][1]
+        goal, path = plans[index]
+        if any(unit is other for other in landing[goal]) and not crossings.holds(goal, landing[goal]):
+            path = path[:-1]
+        if _order_move(context, ai_name, prov, unit, path):
+            reserved.add(id(unit))
+            if supply is not None and path:
+                supply.book(unit, path[:queries.unit_movement_speed(unit)])
+            if goal in ctx["target_stacks"]:
+                ctx["target_assignments"][goal] += 1
+                ctx["target_stacks"][goal] += 1
+
+
 def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, water_ids, neighbor_ids):
     """Walks every one of this nation's units and assigns it a MOVE/CONVERT
     order: retreat from a lost battle, hold a defensive line, push into
@@ -2909,6 +3142,7 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
     relief = ctx.get("relief_targets", set())
     front = ctx.get("front")
     factory_bonuses = ctx.get("factory_bonuses", {})
+    boarding = []
     # Enemy tiles where a fight would start. Only _reserve_strike_orders starts
     # one, with a group it has forecast; no unit here walks into one alone.
     new_fights = ctx.get("new_fights", set())
@@ -2958,6 +3192,45 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
         if supply:
             supply.book(unit, path)
         return True
+
+    def route(unit, curr_id, tiles, is_ship, allow_embark):
+        return _bfs_nearest_target(
+            context, unit, curr_id,
+            set(tiles),
+            allowed_prov_ids if is_ship else ground_route_ids,
+            naval_assignments if is_ship else target_assignments,
+            allow_embark=allow_embark,
+            water_ids=water_ids,
+            neighbor_ids=neighbor_ids,
+            target_stacks=naval_stacks if is_ship else target_stacks,
+            target_capacity=target_capacity,
+            path_cache=path_cache,
+            factory_bonuses=None if is_ship else factory_bonuses,
+        )
+
+    def march(unit, prov, path, assignments, stacks):
+        """Orders this turn's part of `path` and books the unit onto the tile it ends on."""
+        crosses_water = assignments is naval_assignments or unit.get("type", "").startswith("Convoy")
+        # Truncate the AI's path to match its actual movement speed
+        final_path = []
+        for step_id in _short_of_new_fights(path[:queries.unit_movement_speed(unit)], new_fights):
+            # PREVENT LAND UNITS QUEUEING INTO OCEAN MID-MOVE
+            if step_id in water_ids and not crosses_water:
+                break
+            final_path.append(step_id)
+        if not assign(unit, prov, final_path):
+            return
+
+        # Tell the system this unit is taking this target, reducing its
+        # priority -- and filling a slot on it, so the next unit to look
+        # sees a tile one body closer to full rather than the same one this
+        # unit just claimed.
+        if prov["id"] in assignments:
+            assignments[prov["id"]] -= 1
+            stacks[prov["id"]] = max(0, stacks.get(prov["id"], 0) - 1)
+        if path[-1] in assignments:
+            assignments[path[-1]] += 1
+            stacks[path[-1]] = stacks.get(path[-1], 0) + 1
 
     def restore_supply(unit, prov, signature, wounded):
         current = supply.current(unit)
@@ -3145,53 +3418,21 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
         search_targets = priority_targets if priority_targets else targets
 
         # Route to the nearest border/enemy/coast/convoy that needs reinforcements
-        path = _bfs_nearest_target(
-            context, unit, curr_id,
-            set(search_targets),
-            allowed_prov_ids if is_naval_combatant else ground_route_ids,
-            assignments,
-            allow_embark=not (is_convoy or is_naval_combatant),
-            water_ids=water_ids,
-            neighbor_ids=neighbor_ids,
-            target_stacks=stacks,
-            target_capacity=target_capacity,
-            path_cache=path_cache,
-            factory_bonuses=None if is_naval_combatant else factory_bonuses,
-        )
+        may_embark = not (is_convoy or is_naval_combatant)
+        path = route(unit, curr_id, search_targets, is_naval_combatant, may_embark)
+        if path and may_embark and path[0] in water_ids:
+            boarding.append((unit, prov, search_targets))
+        elif path:
+            march(unit, prov, path, assignments, stacks)
 
-        if path:
-            # Convoy Conversion Check
-            next_prov = world_state.id_to_province.get(path[0])
-            next_is_water = queries.is_water_province(next_prov)
-
-            if next_is_water and not is_convoy and not is_naval_combatant:
-                # Cannot step onto water, must explicitly convert first
-                unit_actions.apply_action(context, ai_name, prov, unit, {"type": "CONVERT", "turns_left": 1, "to": "Convoy"}, authority="ai")
-            else:
-                # Truncate the AI's path to match its actual movement speed
-                speed = queries.unit_movement_speed(unit)
-
-                # PREVENT LAND UNITS QUEUEING INTO OCEAN MID-MOVE
-                final_path = []
-                for step_id in _short_of_new_fights(path[:speed], new_fights):
-                    step_prov = world_state.id_to_province.get(step_id)
-                    if not is_convoy and not is_naval_combatant and step_prov and queries.is_water_province(step_prov):
-                        break
-                    final_path.append(step_id)
-
-                if not assign(unit, prov, final_path):
-                    continue
-
-            # Tell the system this unit is taking this target, reducing its
-            # priority -- and filling a slot on it, so the next unit to look
-            # sees a tile one body closer to full rather than the same one this
-            # unit just claimed.
-            if curr_id in assignments:
-                assignments[curr_id] -= 1
-                stacks[curr_id] = max(0, stacks.get(curr_id, 0) - 1)
-            if path[-1] in assignments:
-                assignments[path[-1]] += 1
-                stacks[path[-1]] = stacks.get(path[-1], 0) + 1
+    # Units board together, for a goal their group would hold. The rest go where they can walk.
+    plans = ctx["crossings"].match([(unit, prov) for unit, prov, _ in boarding]) if boarding else {}
+    for index, (unit, prov, search_targets) in enumerate(boarding):
+        if index in plans:
+            unit_actions.apply_action(context, ai_name, prov, unit, {"type": "CONVERT", "turns_left": 1, "to": "Convoy"}, authority="ai")
+            claim(plans[index][0], from_tile=prov["id"])
+        elif path := route(unit, prov["id"], search_targets, False, False):
+            march(unit, prov, path, target_assignments, target_stacks)
 
 
 def _repair_havens(context, ai_name, my_provs):
@@ -3611,6 +3852,7 @@ def _generate_unit_orders(context, *, countries=None):
     # Doubles as the water lookup the pathfinder uses per tile.
     allowed_prov_ids_cache, water_ids, neighbor_ids = _build_shared_pathing_caches(context)
 
+    convoy_goals = _convoy_goals(context, ai_nations)
     nation_units, nation_provs = _reset_orders_and_collect_units(context, ai_nations)
     actual_supply = queries.SupplySnapshot(context)
 
@@ -3712,6 +3954,8 @@ def _generate_unit_orders(context, *, countries=None):
                 **predicted,
             }
             ctx["repair_havens"] = havens
+            ctx["convoy_goals"] = convoy_goals
+            ctx["crossings"] = _Crossings(context, ai_name, ctx, allowed_prov_ids.difference(unsafe_waters), water_ids, neighbor_ids)
             beaches = {province["id"] for province in my_provs if province.get("is_coastal")}
             coastal_factories = {tile for tile in beaches if queries.has_basic_factory(world_state.id_to_province[tile])}
             reserved, threats, convoy_sites, covered = _reserve_naval_orders(
@@ -3737,6 +3981,7 @@ def _generate_unit_orders(context, *, countries=None):
             _reserve_predicted_encirclements(context, ai_name, units_info, ctx, reserved, allowed_prov_ids - water_ids)
             _reserve_strike_orders(context, ai_name, units_info, ctx, reserved, allowed_prov_ids - water_ids)
             _request_front_guards(context, ctx)
+            _reserve_convoy_orders(context, ai_name, units_info, ctx, reserved, water_ids)
 
             # Units can need to retreat or restore supply without an offensive target.
             if not (assignments["target_destinations"] or assignments["naval_destinations"] or battles["lost_battles"]

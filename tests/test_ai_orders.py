@@ -422,9 +422,69 @@ class NavalReinforcementTests(unittest.TestCase):
 
         self.plan(screen)
 
-        self.assertEqual(convoy["order"]["path"], [3])
+        self.assertEqual(convoy["order"]["path"], [3, 5, 4], "the order holds the whole route, as a player's does")
         self.assertEqual(division["order"]["type"], "CONVERT")
         self.assertEqual(division["order"]["to"], "Convoy")
+
+    # Empty enemy coasts 5 and 6: 5 is next to the port's sea, 6 is one sea tile further on, by 3 or by 4.
+    COASTS = {1: ("Avaria", [2]), 2: ("Ocean", [1, 3, 4, 5]), 3: ("Ocean", [2, 6]), 4: ("Ocean", [2, 6]),
+              5: ("Bruland", [2, 7]), 6: ("Bruland", [3, 4]), 7: ("Bruland", [5])}
+
+    def test_a_convoy_keeps_the_goal_it_is_sailing_to(self):
+        screen = self.board(self.COASTS)
+        convoy = self.convoy()
+        convoy["order"]["path"] = [3, 6]
+        screen.place(2, convoy)
+
+        self.plan(screen)
+
+        self.assertEqual(convoy["order"]["path"][-1], 6, "a nearer coast is no reason to turn")
+
+    def test_a_convoy_changes_course_around_an_enemy_fleet(self):
+        for blocked, clear in ((3, 4), (4, 3)):
+            with self.subTest(blocked=blocked):
+                screen = self.board({**self.COASTS, 3: ("Ocean", [2, 6, 8]), 4: ("Ocean", [2, 6, 9]), 8: ("Ocean", [3]), 9: ("Ocean", [4])})
+                convoy = self.convoy()
+                convoy["order"]["path"] = [blocked, 6]
+                screen.place(2, convoy)
+                screen.place(blocked, self.ship("Bruland"))
+                with patch.object(ai_movement, "_compute_unsafe_waters", return_value={blocked}):
+                    self.plan(screen)
+                self.assertEqual(convoy["order"]["path"], [clear, 6])
+
+    def test_convoys_spread_over_undefended_coasts(self):
+        screen = self.board(self.COASTS)
+        convoys = [self.convoy(), self.convoy()]
+        screen.place(2, *convoys)
+
+        self.plan(screen)
+
+        self.assertEqual({convoy["order"]["path"][-1] for convoy in convoys}, {5, 6})
+
+    def test_a_landing_that_would_be_lost_is_refused(self):
+        for enemy, goal in ((None, 5), (10 ** 6, 1)):
+            with self.subTest(enemy=enemy):
+                screen = self.board({tile: self.COASTS[tile] for tile in (1, 2, 5, 7)} | {2: ("Ocean", [1, 5])})
+                convoy = self.convoy()
+                screen.place(2, convoy)
+                if enemy:
+                    screen.place(7, fixture_unit("Bruland", attack=enemy, health=enemy))
+                self.plan(screen)
+                self.assertEqual(convoy["order"]["path"], [goal])
+
+    def test_units_board_only_for_a_coast_they_would_hold(self):
+        for enemy in (None, 10 ** 6):
+            with self.subTest(enemy=enemy):
+                screen = self.board({tile: self.COASTS[tile] for tile in (1, 2, 5, 7)} | {2: ("Ocean", [1, 5])})
+                divisions, convoy = [fixture_unit(), fixture_unit()], self.convoy()
+                screen.place(1, *divisions)
+                if enemy:
+                    screen.place(1, convoy)
+                    screen.place(7, fixture_unit("Bruland", attack=enemy, health=enemy))
+                self.plan(screen)
+                self.assertEqual("Convoy" in [division["order"].get("to") for division in divisions], enemy is None)
+                if enemy:
+                    self.assertEqual(convoy["order"].get("to"), "Land Unit", "a convoy in port with no goal unloads")
 
 
 class WoundedUnitsDoNotChargeTests(unittest.TestCase):
