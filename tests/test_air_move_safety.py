@@ -476,7 +476,9 @@ class AirMoveSafetyTests(unittest.TestCase):
         with patch.dict(self.game.world.scenario_settings, {"fog_of_war": False}), \
                 patch.object(queries, "get_air_targets", wraps=queries.get_air_targets) as targets:
             ai_movement._assign_air_orders(self.game, "A", [(self.plane, self.base)])
-        self.assertEqual([call.args[3] for call in targets.call_args_list if call.args[1] is self.plane],
+        # No mission is planned from the base it leaves. Destinations may be compared.
+        self.assertEqual([call.args[3] for call in targets.call_args_list
+                          if call.args[1] is self.plane and call.args[2] is self.base],
                          ["AIR_REPOSITION"])
         self.assertEqual(self.plane["order"]["type"], "AIR_REPOSITION")
         self.assertEqual(self.plane["order"]["target_id"], self.safe["id"])
@@ -496,6 +498,71 @@ class AirMoveSafetyTests(unittest.TestCase):
             self.assertEqual(ai_movement._air_base_threats(self.game, "A", {1, 3, 4}), set())
             ai_movement._assign_air_orders(self.game, "A", [(self.plane, self.base)])
         self.assertEqual(self.plane["order"]["type"], "AIR_PATROL")
+
+    def line_of_bases(self, *positions):
+        """Friendly tiles in a row behind the base, each one step farther from the enemy's infantry."""
+        attacker = wing(self.enemy, "Infantry Type 1910", "B")
+        attacker["speed"] = 1
+        self.enemy["neighbors"] = [self.base["id"]]
+        row = [self.base]
+        for number, x in enumerate(positions, 10):
+            row.append(tile(self.game, number, x))
+            row[-2]["neighbors"].append(number)
+        # Only the row is within the flight. Its first tile is the nearest.
+        self.game.world.map_data.pop(self.safe["map_color"])
+        self.game.world.id_to_province.pop(self.safe["id"])
+        queries.build_air_geometry(self.game)
+        return row
+
+    def plan_base(self):
+        with patch.dict(self.game.world.scenario_settings, {"fog_of_war": False}), \
+                patch.object(ai_tuning, "AI_AIR_BASE_SAFE_TURNS", 2), \
+                patch.object(ai_tuning, "AI_AIR_BASE_LASTING_TURNS", 3):
+            ai_movement._assign_air_orders(self.game, "A", [(self.plane, self.base)])
+
+    def test_arrivals_give_the_first_turn_each_tile_can_be_entered(self):
+        row = self.line_of_bases(40, 50, 60)
+        with patch.dict(self.game.world.scenario_settings, {"fog_of_war": False}):
+            arrivals = ai_movement._air_base_arrivals(self.game, "A", None, 3)
+            self.assertEqual([arrivals.get(base["id"]) for base in row], [1, 2, 3, None])
+            self.enemy["units"][0]["speed"] = 2
+            arrivals = ai_movement._air_base_arrivals(self.game, "A", None, 3)
+            self.assertEqual([arrivals.get(base["id"]) for base in row], [1, 1, 2, 2])
+
+    def test_evacuation_skips_the_nearest_tile_the_enemy_reaches_next_turn(self):
+        row = self.line_of_bases(40, 50, 60)
+        self.plan_base()
+        self.assertEqual(self.plane["order"]["type"], "AIR_REPOSITION")
+        # The last tile keeps the enemy in range and stays safe the longest.
+        self.assertEqual(self.plane["order"]["target_id"], row[3]["id"])
+
+    def test_evacuation_keeps_a_target_in_range_before_the_deepest_base(self):
+        row = self.line_of_bases(40, 90, 130)
+        self.plan_base()
+        self.assertEqual(self.plane["order"]["target_id"], row[2]["id"])
+
+    def test_evacuation_takes_a_base_safe_this_turn_when_no_other_lasts(self):
+        row = self.line_of_bases(40)
+        self.plan_base()
+        self.assertEqual(self.plane["order"]["target_id"], row[1]["id"])
+
+    def test_a_damaged_aircraft_evacuates_to_a_lasting_factory(self):
+        row = self.line_of_bases(40, 90, 130)
+        for base in (row[1], row[3]):
+            base["buildings"] = ["Basic Factory"]
+        self.plane["health"] = self.plane["max_health"] * ai_tuning.AI_REPAIR_ON_SITE_FRACTION / 2
+        self.plan_base()
+        self.assertEqual(self.plane["order"]["target_id"], row[3]["id"])
+
+    def test_an_idle_aircraft_does_not_move_up_to_the_edge_of_the_enemys_reach(self):
+        row = self.line_of_bases(40, 90, 120, 200)
+        self.base["units"].remove(self.plane)
+        self.base = row[4]
+        self.base["units"].append(self.plane)
+        queries.build_air_geometry(self.game)
+        self.plan_base()
+        self.assertEqual(self.plane["order"]["type"], "AIR_REPOSITION")
+        self.assertEqual(self.plane["order"]["target_id"], row[2]["id"])
 
     def test_tactical_division_keeps_its_order_during_evacuation(self):
         self.game.session.tactical_mode = True

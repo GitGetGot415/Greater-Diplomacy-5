@@ -417,6 +417,15 @@ AI_FACTORY_RETREAT_ODDS = 4.0
 # How many turns' march away a unit still counts as near.
 AI_RETREAT_NEARBY_TURNS = 2
 
+# How long a base must stay out of the visible enemy ground units' reach when an
+# aircraft chooses a new one (ai_movement._best_air_base). A flight costs the
+# turn's mission, so a base that is safe only this turn costs another one soon.
+# Safe for the first number of turns comes before everything else. Safe for the
+# second only decides between bases that are otherwise as useful, because a
+# base far behind the front has no target in range.
+AI_AIR_BASE_SAFE_TURNS = 2
+AI_AIR_BASE_LASTING_TURNS = 3
+
 # What a unit contributes, given how combat actually resolves:
 #  - only a lane's front rank deals damage -- LANE_SLOTS_TYPICAL of them in an
 #    ordinary one-enemy fight -- so offence is raw attack

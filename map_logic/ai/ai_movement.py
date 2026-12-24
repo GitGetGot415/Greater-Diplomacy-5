@@ -113,17 +113,23 @@ def _known_orders(context, country):
     return {id(forecast.unit): forecast for forecast in ai_world.for_screen(context).predicted_orders(country)}
 
 
-def _air_base_threats(context, country, visible):
-    """Visible ground units threaten every base they can reach this turn.
+def _air_base_arrivals(context, country, visible, turns):
+    """{tile: the first turn, up to `turns`, in which a visible hostile ground unit could enter it}.
 
     Do not read enemy orders, except those Predictive AI reveals: such a unit
-    threatens only the tiles its known order enters this turn. Aircraft die
-    when hostile troops arrive, even when friendly defenders survive. Reach is
-    therefore sufficient warning.
+    enters only the tiles of its known order this turn, and may go anywhere it
+    can reach from there afterwards. Aircraft die when hostile troops arrive,
+    even when friendly defenders survive. Reach is therefore sufficient
+    warning, and a garrison on the way does not stop it.
     """
     world_state = world_for(context)
     known = _known_orders(context, country)
-    threatened = set()
+    arrivals = {}
+    searched = set()
+
+    def arrive(tile, turn):
+        arrivals[tile] = min(turn, arrivals.get(tile, turn))
+
     for province in world_state.map_data.values():
         if visible is not None and province["id"] not in visible:
             continue
@@ -132,26 +138,46 @@ def _air_base_threats(context, country, visible):
             if (unit.get("health", 0) <= 0 or queries.is_air_unit(unit, context=context)
                     or not queries.are_at_war(country, queries.get_unit_combat_owner(unit), world_state.nation_data)):
                 continue
+            start = province["id"]
+            turns_used = 0
             if id(unit) in known:
-                threatened.update(known[id(unit)].steps)
+                for tile in known[id(unit)].steps:
+                    arrive(tile, 1)
+                if turns == 1:
+                    continue
+                start = known[id(unit)].end
+                turns_used = 1
+            speed = queries.unit_movement_speed(unit)
+            # Units that move alike from one tile share a search.
+            search = (start, turns_used, speed, unit["type"], queries.get_unit_combat_owner(unit),
+                      queries.unit_is_air_drop_recovering(unit))
+            if search in searched:
                 continue
-            reached = {province["id"]}
-            frontier = [province]
-            for _step in range(queries.unit_movement_speed(unit)):
+            searched.add(search)
+            can_step = queries.unit_move_step_check(unit, world_state.nation_data, context=context)
+            reached = {start}
+            frontier = [start]
+            arrive(start, turns_used + 1)
+            for step in range(speed * (turns - turns_used)):
                 next_frontier = []
-                for current in frontier:
+                for tile in frontier:
+                    current = world_state.id_to_province[tile]
                     for target_id in current.get("neighbors", []):
                         if target_id in reached:
                             continue
-                        target = world_state.id_to_province.get(target_id)
-                        if target and queries.can_unit_move_step(unit, current, target, world_state.nation_data, context=context):
+                        if can_step(current, world_state.id_to_province.get(target_id)):
                             reached.add(target_id)
-                            next_frontier.append(target)
+                            next_frontier.append(target_id)
+                            arrive(target_id, turns_used + 1 + step // speed)
                 frontier = next_frontier
                 if not frontier:
                     break
-            threatened.update(reached)
-    return threatened
+    return arrivals
+
+
+def _air_base_threats(context, country, visible):
+    """The tiles a visible hostile ground unit could enter this turn."""
+    return set(_air_base_arrivals(context, country, visible, 1))
 
 
 def _air_exchange_value(context, wings, opponents, *, air_combat=False, target=None):
@@ -265,6 +291,38 @@ def _patrol_protection_value(context, country, wings, threats, tile):
     return value
 
 
+def _is_repair_base(context, country, province):
+    """Whether an aircraft of `country` can repair on this tile."""
+    return province.get("owner") == country and not unit_actions.repair_site_error(context, country, province)
+
+
+def _best_air_base(context, country, unit, bases, toward, arrivals, targets, range_cache):
+    """The best of `bases` for a reusable aircraft; evacuation and forward moves share this choice.
+
+    A flight costs the turn's mission, so a base must stay useful for several
+    turns. Each test below narrows the bases that passed the ones before it,
+    and a test that no base passes is skipped: no visible enemy could arrive
+    soon (`arrivals`), a factory for a damaged aircraft, a target in strike
+    range, no arrival for longer, then our own land. Ties go to the base
+    nearest `toward`, then to the lowest id.
+    """
+    def safe_for(turns):
+        return lambda province: arrivals.get(province["id"], inf) > turns
+
+    tests = [safe_for(ai_tuning.AI_AIR_BASE_SAFE_TURNS)]
+    if _health_fraction(unit) < ai_tuning.AI_REPAIR_ON_SITE_FRACTION:
+        tests.append(lambda province: _is_repair_base(context, country, province))
+    if targets and queries.air_unit_can_strike(unit, context=context):
+        tests.append(lambda province: queries.get_air_targets(
+            context, unit, province, "AIR_ATTACK", cache=range_cache, candidate_ids=targets))
+    tests.append(safe_for(ai_tuning.AI_AIR_BASE_LASTING_TURNS))
+    tests.append(lambda province: province.get("owner") == country)
+    for test in tests:
+        bases = [province for province in bases if test(province)] or bases
+    return min(bases, key=lambda province: (
+        queries.air_distance_squared(context, province, toward["id"]), province["id"]))
+
+
 def _aircraft_repair_order(context, country, unit, base, threatened, candidates):
     """A repair, or a flight to a safe factory base, for a wounded aircraft.
 
@@ -276,15 +334,13 @@ def _aircraft_repair_order(context, country, unit, base, threatened, candidates)
     world_state = world_for(context)
     if _health_fraction(unit) >= ai_tuning.AI_REPAIR_ON_SITE_FRACTION:
         return None
-    if (base.get("owner") == country and base["id"] not in threatened
-            and not unit_actions.repair_site_error(context, country, base)):
+    if base["id"] not in threatened and _is_repair_base(context, country, base):
         repair = {"type": "REPAIR"}
         result = unit_actions.prepare_action(context, country, base, unit, repair)
         return repair if queries.can_afford(world_state.nation_data[country], result.cost) else None
     factories = [order for order in candidates
                  if order["type"] == "AIR_REPOSITION" and order["target_id"] not in threatened
-                 and world_state.id_to_province[order["target_id"]].get("owner") == country
-                 and not unit_actions.repair_site_error(context, country, world_state.id_to_province[order["target_id"]])]
+                 and _is_repair_base(context, country, world_state.id_to_province[order["target_id"]])]
     if not factories:
         return None
     return min(factories, key=lambda order: (
@@ -307,7 +363,7 @@ def _assign_air_orders(context, country, units_info, *, factories=None, known_su
        that would cost more than it destroys is never flown, so a warship that
        out-trades its attackers is left alone while a convoy is not.
 
-    Aircraft left over move to a base nearer the enemy, or patrol.
+    Aircraft left over move to a better base (_best_air_base), or patrol.
     """
     world_state = world_for(context)
     all_units_info = units_info
@@ -324,6 +380,7 @@ def _assign_air_orders(context, country, units_info, *, factories=None, known_su
                and queries.air_target_is_hostile({"owner": country}, province,
                    world_state.nation_data, visible_only=True)]
     threatened = _air_base_threats(context, country, visible)
+    arrivals = None  # Searched only when an aircraft looks for a new base.
     logistics = None
     cargo_changed = False
     unit_library = queries.get_unit_library(context)
@@ -351,6 +408,12 @@ def _assign_air_orders(context, country, units_info, *, factories=None, known_su
                                                 province, world_state.nation_data)
                    if queries.are_at_war(country, queries.get_unit_combat_owner(unit), world_state.nation_data))
                    for province in enemies}
+
+    def best_base(unit, bases, toward):
+        nonlocal arrivals
+        if arrivals is None:
+            arrivals = _air_base_arrivals(context, country, visible, ai_tuning.AI_AIR_BASE_LASTING_TURNS)
+        return _best_air_base(context, country, unit, bases, toward, arrivals, enemy_ids, range_cache)
 
     def value(province):
         return target_values[province["id"]]
@@ -422,8 +485,9 @@ def _assign_air_orders(context, country, units_info, *, factories=None, known_su
         safe_repositions = [order for order in repositions
                             if order["target_id"] != base["id"] and order["target_id"] not in threatened]
         if base["id"] in threatened and safe_repositions:
-            unit_actions.apply_action(context, country, base, unit, min(safe_repositions, key=lambda order: (
-                queries.air_distance_squared(context, base, order["target_id"]), order["target_id"])), authority="ai")
+            landings = {order["target_id"]: order for order in safe_repositions}
+            destination = best_base(unit, [world_state.id_to_province[tile] for tile in landings], base)
+            unit_actions.apply_action(context, country, base, unit, landings[destination["id"]], authority="ai")
             continue
         if can_transport:
             if logistics is None:
@@ -518,9 +582,9 @@ def _assign_air_orders(context, country, units_info, *, factories=None, known_su
         flown = {id(entry[0]) for entry in group}
         striking = [entry for entry in striking if id(entry[0]) not in flown]
 
-    # --- 4. Leftovers: move nearer the enemy, or patrol ---------------------
+    # --- 4. Leftovers: move to a better base, or patrol ---------------------
     for unit, base, candidates in striking:
-        # Rebase on friendly land nearer a known enemy; no hidden target stacks
+        # Rebase on friendly land toward a known enemy; no hidden target stacks
         # influence the choice. One-use weapons travel at their land speed.
         if enemies:
             target = max(enemies, key=lambda p: (value(p), -p["id"]))
@@ -548,18 +612,15 @@ def _assign_air_orders(context, country, units_info, *, factories=None, known_su
                 if relocation:
                     unit_actions.apply_action(context, country, base, unit, relocation, authority="ai")
             elif not reaches[id(unit)]:
-                # Only an aircraft with nothing in range moves up. One that has
-                # targets but no worthwhile strike stays to patrol below.
-                reachable = {order["target_id"]: order for order in candidates
-                             if order["type"] == "AIR_REPOSITION"}
-                choices = [p for p in friendly if p["id"] in reachable]
-                if choices:
-                    destination = min(choices, key=lambda p: (
-                        queries.air_distance_squared(context, p, target["id"]), p["id"]))
-                    if queries.air_distance_squared(context, destination, target["id"]) < queries.air_distance_squared(
-                            context, base, target["id"]):
-                        unit_actions.apply_action(context, country, base, unit, reachable[destination["id"]], authority="ai")
-                        continue
+                # Only an aircraft with nothing in range moves. One that has
+                # targets but no worthwhile strike stays to patrol below. The
+                # current base competes, so no move leaves a better one.
+                landings = {order["target_id"]: order for order in candidates
+                            if order["type"] == "AIR_REPOSITION"}
+                destination = best_base(unit, [base] + [p for p in friendly if p["id"] in landings], target)
+                if destination is not base:
+                    unit_actions.apply_action(context, country, base, unit, landings[destination["id"]], authority="ai")
+                    continue
         if (unit.get("order") or {}).get("type") == "CONVERT":
             continue
         patrol = next((order for order in candidates if order["type"] == "AIR_PATROL"), None)
