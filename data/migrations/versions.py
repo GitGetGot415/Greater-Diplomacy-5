@@ -64,13 +64,13 @@ def move_version(player_data):
     return check_version(player_data.get("game_version"), "This move")
 
 
-def upgrade_move(player_data):
+def upgrade_move(player_data, unit_library=None):
     """Convert a tournament move to the current format in place.
 
     Every conversion rule runs, whatever version wrote the move. The host approves
     a move from another version first. The move then passes normal validation.
     """
     version = move_version(player_data)
-    conversions.convert_move(player_data)
+    conversions.convert_move(player_data, unit_library)
     player_data["game_version"] = c.GAME_VERSION
     return version

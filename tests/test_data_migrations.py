@@ -878,6 +878,7 @@ class ReleasedContentTests(unittest.TestCase):
         library = queries.get_unit_library()
         raw = {name: {"units": [{"type": name}]} for name in released_content.UNITS}
         migrations.upgrade_save({}, raw)
+        migrations.clamp_saved_unit_levels({}, raw, library)
         missing = [name for name, province in raw.items() if province["units"][0]["type"] not in library]
         self.assertEqual(missing, [], "Released saves hold these units. Add an alias in "
                          "data/migrations/units.py that gives each one a current unit.")

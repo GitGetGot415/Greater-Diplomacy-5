@@ -755,7 +755,7 @@ def load_move_files(context, move_file_paths, keys_dict, *, accept_older_version
                    override="version")
             continue
         try:
-            migrations.upgrade_move(player_data)
+            migrations.upgrade_move(player_data, queries.get_unit_library(context))
         except ValueError as error:
             reject(file_path, cid, str(error))
             continue

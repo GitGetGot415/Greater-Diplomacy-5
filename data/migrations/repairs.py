@@ -9,6 +9,7 @@ from map_logic.diplomacy.diplomacy_events import log_global_event
 
 
 _BUILDING_LEVEL_NAME = re.compile(r"(.+) Lvl (-?\d+)")
+_UNIT_LEVEL_NAME = re.compile(r"(.+) ([IVXLCDM]+)")
 
 
 def clamp_building_level(name, building_library):
@@ -43,6 +44,29 @@ def clamp_building_queue(queue, building_library):
             clamped = clamp_building_level(entry.get("item_name"), building_library)
             if clamped:
                 entry["item_name"] = clamped
+
+
+def clamp_unit_level(name, unit_library):
+    """Return the unit a saved name means in the active library.
+
+    A numbered unit whose level is not in the library moves to the nearest
+    existing level of its family. A name with no family in the library stays.
+    """
+    # Local import: avoids a circular import with data.queries.
+    from data import queries
+
+    if name in unit_library:
+        return name
+    match = _UNIT_LEVEL_NAME.fullmatch(name)
+    if not match:
+        return name
+    family, level = match.group(1), queries.roman_to_int(match.group(2))
+    levels = {queries.roman_to_int(other.group(2)): other.group(0)
+              for other in map(_UNIT_LEVEL_NAME.fullmatch, unit_library)
+              if other and other.group(1) == family}
+    if not levels:
+        return name
+    return levels[min(levels, key=lambda candidate: (abs(candidate - level), candidate))]
 
 
 def repair_faction_rosters(nation_data, map_data):

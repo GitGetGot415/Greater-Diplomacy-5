@@ -658,6 +658,8 @@ def _load_map_asset_steps(context, load_path, scenario_settings=None, *, load_pr
         # These change only live state, so they run after a selected turn becomes live.
         migrations.clamp_research_levels(save_meta, tech_tree)
         migrations.grant_research_prerequisites(save_meta, tech_tree)
+    # This also runs after a selected turn becomes live.
+    migrations.clamp_saved_unit_levels(save_meta or {}, raw_map_data, unit_lib)
 
     yield "Loading Countries..."
     _load_nation_records(context, save_meta, disabled_tech_keys)

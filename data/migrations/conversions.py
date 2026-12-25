@@ -10,8 +10,10 @@ when the scenario has selected its libraries. research.py and queries.refresh_un
 
 import base64
 import uuid
+from functools import partial
 
 import data.constants as c
+from data.migrations.repairs import clamp_unit_level
 from data.migrations.units import LEGACY_UNIT_NAMES, equipment_stage_aliases
 from data.migrations.validation import container, expect, number, numeric_fields, records, repaired, research_country, text_fields
 from map_logic import politics
@@ -125,16 +127,16 @@ def convert_save(save_meta, map_data):
     expect(map_data, dict, "map_data")
     convert_scenario_interesting_countries(save_meta)
     convert_scenario_settings(save_meta.get("scenario_settings"))
-    aliases = {**LEGACY_UNIT_NAMES, **equipment_stage_aliases()}
+    rename = _unit_renamer()
     nation_data = container(save_meta, "nation_data", dict, "meta", repair=True)
-    _nations(nation_data, aliases)
+    _nations(nation_data, rename)
     for key, province in list(map_data.items()):
         if not isinstance(province, dict):
             del map_data[key]
             repaired(f"map_data.{key}")
             continue
-        _province(province, province.get("terrain"), aliases, f"map_data.{key}")
-    _province_overlays(save_meta, map_data, aliases, "meta")
+        _province(province, province.get("terrain"), rename, f"map_data.{key}")
+    _province_overlays(save_meta, map_data, rename, "meta")
     _convert_legacy_release_notices(nation_data)
     _recover_integrated_release_sources(nation_data, map_data, save_meta.get("provinces", {}))
     # Completed real-time saves made before offline_view open as spectator replays.
@@ -151,10 +153,10 @@ def convert_history_turn(snapshot, map_data):
     if not isinstance(snapshot, dict):
         return  # Missing or unreadable historical turns do not prevent loading the world.
     expect(map_data, dict, "map_data")
-    aliases = {**LEGACY_UNIT_NAMES, **equipment_stage_aliases()}
+    rename = _unit_renamer()
     nation_data = container(snapshot, "nation_data", dict, "history", repair=True)
-    _nations(nation_data, aliases, "history.nation_data")
-    _province_overlays(snapshot, map_data, aliases, "history")
+    _nations(nation_data, rename, "history.nation_data")
+    _province_overlays(snapshot, map_data, rename, "history")
     _convert_legacy_release_notices(nation_data)
     _recover_integrated_release_sources(nation_data, map_data, snapshot.get("provinces", {}))
 
@@ -217,7 +219,29 @@ def _recover_integrated_release_sources(nation_data, map_data, overlays):
             data["release_source"] = matches[0]
 
 
-def _province_overlays(saved, map_data, aliases, path):
+def clamp_saved_unit_levels(saved, map_data, unit_library):
+    """Clamp the unit levels of live state to the active unit library.
+
+    This is a load repair. It visits the same unit names as the conversion rules.
+    """
+    rename = partial(clamp_unit_level, unit_library=unit_library)
+    _nations(container(saved, "nation_data", dict, "meta", repair=True), rename)
+    for key, province in map_data.items():
+        _province(province, province.get("terrain"), rename, f"map_data.{key}")
+    _province_overlays(saved, map_data, rename, "meta")
+
+
+def _unit_renamer(unit_library=None):
+    """Give each saved unit name its current name. A library also clamps its level."""
+    aliases = {**LEGACY_UNIT_NAMES, **equipment_stage_aliases()}
+
+    def rename(name):
+        name = aliases.get(name, name)
+        return name if unit_library is None else clamp_unit_level(name, unit_library)
+    return rename
+
+
+def _province_overlays(saved, map_data, rename, path):
     for key, province in list(container(saved, "provinces", dict, path, repair=True).items()):
         if not isinstance(province, dict):
             del saved["provinces"][key]
@@ -226,19 +250,19 @@ def _province_overlays(saved, map_data, aliases, path):
         geometry = map_data.get(key, {})
         if not isinstance(geometry, dict):
             geometry = {}
-        _province(province, geometry.get("terrain"), aliases, f"{path}.provinces.{key}")
+        _province(province, geometry.get("terrain"), rename, f"{path}.provinces.{key}")
 
 
-def convert_move(player_data):
-    """Convert tournament intents in place."""
+def convert_move(player_data, unit_library=None):
+    """Convert tournament intents in place. Unit levels clamp to unit_library."""
     expect(player_data, dict, "move")
-    aliases = {**LEGACY_UNIT_NAMES, **equipment_stage_aliases()}
+    rename = _unit_renamer(unit_library)
     for command, command_path in records(player_data, "player_intents", "move"):
         text_fields(command, ("type",), command_path)
         kind = command.get("type")
         if kind == "unit_order":
             text_fields(command, ("unit_id",), command_path)
-            _unit_order(command.get("order"), aliases, command_path + ".order", player_input=True)
+            _unit_order(command.get("order"), rename, command_path + ".order", player_input=True)
         elif kind == "province_queue":
             text_fields(command, ("queue",), command_path)
             if "province_id" in command:
@@ -246,10 +270,10 @@ def convert_move(player_data):
             for entry, entry_path in records(command, "items", command_path):
                 _production_entry(entry, entry_path, player_input=True)
                 if command.get("queue") == "unit_queue":
-                    _unit_queue_entry(entry, aliases)
+                    _unit_queue_entry(entry, rename)
         elif kind == "country_preferences":
             _reverse_quality_axis(command, command_path, player_input=True)
-            _custom_production_units(command, aliases, command_path, player_input=True)
+            _custom_production_units(command, rename, command_path, player_input=True)
         elif kind == "country_appearance":
             convert_appearance_images(container(command, "appearance", dict, command_path))
         elif kind == "puppet_draft" and isinstance(command.get("appearances"), dict):
@@ -284,17 +308,17 @@ def _reverse_quality_axis(record, path, *, player_input=False):
         record[new] = converted
 
 
-def _nations(nation_data, aliases, path="meta.nation_data"):
+def _nations(nation_data, rename, path="meta.nation_data"):
     for name, country in nation_data.items():
         # Pre-war border maps are keyed by faction name, not country fields.
         if name != "FACTION_WAR_MAPS":
             if not isinstance(country, dict):
                 country = nation_data[name] = {}
                 repaired(f"{path}.{name}")
-            _country(country, aliases, f"{path}.{name}")
+            _country(country, rename, f"{path}.{name}")
 
 
-def _country(country, aliases, path):
+def _country(country, rename, path):
     """Convert one country record."""
     _reverse_quality_axis(country, path)
     research_country(country, path, repair=True)
@@ -307,7 +331,7 @@ def _country(country, aliases, path):
         days = project.get("days_remaining", LEGACY_RESEARCH_DEFAULT_DAYS)
         if "points_remaining" not in project:
             project["points_remaining"] = days * LEGACY_RESEARCH_POINTS_PER_DAY
-    _custom_production_units(country, aliases, path)
+    _custom_production_units(country, rename, path)
     for name, mission in container(country, "volunteer_missions", dict, path, repair=True).items():
         mission_path = f"{path}.volunteer_missions.{name}"
         if not isinstance(mission, dict):
@@ -322,11 +346,11 @@ def _country(country, aliases, path):
             repaired(mission_path + ".held_units")
         for entry, entry_path in records(mission, "held_units", mission_path, repair=True):
             if "unit" in entry:
-                _unit(entry["unit"], aliases, entry_path + ".unit")
+                _unit(entry["unit"], rename, entry_path + ".unit")
     for entry, _entry_path in records(country, "release_puppet_queue", path, repair=True):
         entry.setdefault("release_type", c.PUPPET_TYPE_INTEGRATED)
     for event, event_path in records(country, "scripted_events", path, repair=True):
-        _scripted_event(event, aliases, event_path)
+        _scripted_event(event, rename, event_path)
     for message, _message_path in records(country, "inbox", path, repair=True):
         if not message.get("message_id"):
             message["message_id"] = uuid.uuid4().hex
@@ -373,7 +397,7 @@ _SCRIPTED_ACTION_TYPES = {
 }
 
 
-def _scripted_event(event, aliases, path):
+def _scripted_event(event, rename, path):
     """Give an event the condition and action lists that replaced single fields."""
     # Recover unreadable lists from local saves.
     container(event, "conditions", list, path, repair=True)
@@ -398,14 +422,14 @@ def _scripted_event(event, aliases, path):
         if action.get("type") == "Spawn Unit":
             text_fields(action, ("unit_type",), action_path, repair=True)
             if "unit_type" in action:
-                action["unit_type"] = _unit_name(action["unit_type"], aliases)
+                action["unit_type"] = _unit_name(action["unit_type"], rename)
         elif action.get("type") in IMAGE_ACTIONS and "message" in action:
             action["message"] = convert_image_text(action["message"], IMAGE_ACTIONS[action["type"]])
 
 
 # --- Provinces ---
 
-def _province(province, terrain, aliases, path):
+def _province(province, terrain, rename, path):
     """Convert one province record. terrain is the province's map terrain."""
     # Local import: avoids a circular import with data.queries.
     from data import queries
@@ -425,7 +449,7 @@ def _province(province, terrain, aliases, path):
         for entry, entry_path in records(province, queue, path, repair=True):
             _production_entry(entry, entry_path)
             if queue == "unit_queue":
-                _unit_queue_entry(entry, aliases)
+                _unit_queue_entry(entry, rename)
     for queue in ("unit_queue", "building_queue"):
         entries = container(province, queue, list, path, repair=True)
         valid = [entry for entry in entries if isinstance(entry, dict) and
@@ -440,7 +464,7 @@ def _province(province, terrain, aliases, path):
         units[:] = valid
         repaired(path + ".units")
     for unit, unit_path in records(province, "units", path, repair=True):
-        _unit(unit, aliases, unit_path)
+        _unit(unit, rename, unit_path)
         if not isinstance(unit.get("type"), str) or not queries.is_air_transport(unit):
             continue
         if not unit.get("original_type"):
@@ -474,7 +498,7 @@ def _production_entry(entry, path, *, player_input=False):
 
 # --- Unit names ---
 
-def _unit_name(name, aliases):
+def _unit_name(name, rename):
     """Convert an older unit identifier, including inside a transport name."""
     if not isinstance(name, str):
         return name
@@ -482,11 +506,11 @@ def _unit_name(name, aliases):
         prefix = carrier + " ("
         if name.startswith(prefix) and name.endswith(")"):
             inner = name[len(prefix):-1]
-            return prefix + _unit_name(inner, aliases) + ")"
-    return aliases.get(name, name)
+            return prefix + _unit_name(inner, rename) + ")"
+    return rename(name)
 
 
-def _unit(unit, aliases, path):
+def _unit(unit, rename, path):
     """Visit only unit fields and cargo; unknown extension data keeps its meaning."""
     text_fields(unit, ("type", "original_type"), path, repair=True)
     # Morale was removed. Combat never read it, and only tactical desertion did.
@@ -496,41 +520,47 @@ def _unit(unit, aliases, path):
                    path, repair=True)
     if had_max_health and "max_health" not in unit:
         unit["max_health"] = max(1, unit.get("health", c.DEFAULT_UNIT_HP))
+    order = unit.get("order")
+    upgrades_to_new_type = bool(order) and order.get("type") == "UPGRADE" and order.get("target_type") != unit.get("type")
     for field in ("type", "original_type"):
         if field in unit:
-            unit[field] = _unit_name(unit[field], aliases)
+            unit[field] = _unit_name(unit[field], rename)
     # An unreadable local order can be canceled without losing the unit.
     if unit.get("order") is not None and not isinstance(unit["order"], dict):
         unit["order"] = None
         repaired(path + ".order")
-    _unit_order(unit.get("order"), aliases, path + ".order")
+    order = unit.get("order")
+    _unit_order(order, rename, path + ".order")
+    # A level clamp can turn an upgrade into one to the unit's own type. Upgrades cost nothing to cancel.
+    if upgrades_to_new_type and order.get("target_type") == unit.get("type"):
+        unit["order"] = {"type": "MOVE", "path": []}
     cargo = container(unit, "air_cargo", list, path, repair=True)
     valid = [carried for carried in cargo if isinstance(carried, dict) and isinstance(carried.get("type"), str)]
     if len(valid) != len(cargo):
         cargo[:] = valid
         repaired(path + ".air_cargo")
     for cargo, cargo_path in records(unit, "air_cargo", path, repair=True):
-        _unit(cargo, aliases, cargo_path)
+        _unit(cargo, rename, cargo_path)
 
 
-def _unit_order(order, aliases, path, *, player_input=False):
+def _unit_order(order, rename, path, *, player_input=False):
     if order is not None:
         expect(order, dict, path)
         text_fields(order, ("type",), path, repair=not player_input)
     if isinstance(order, dict) and order.get("type") == "UPGRADE" and "target_type" in order:
         text_fields(order, ("target_type",), path, repair=not player_input)
         if "target_type" in order:
-            order["target_type"] = _unit_name(order["target_type"], aliases)
+            order["target_type"] = _unit_name(order["target_type"], rename)
         elif not player_input:
             order.clear()
 
 
-def _unit_queue_entry(entry, aliases):
+def _unit_queue_entry(entry, rename):
     if isinstance(entry, dict) and "unit_type" in entry:
-        entry["unit_type"] = _unit_name(entry["unit_type"], aliases)
+        entry["unit_type"] = _unit_name(entry["unit_type"], rename)
 
 
-def _custom_production_units(record, aliases, path, *, player_input=False):
+def _custom_production_units(record, rename, path, *, player_input=False):
     values = container(record, "custom_production_units", list, path, repair=not player_input)
     if "custom_production_units" in record:
         choices = []
@@ -539,7 +569,7 @@ def _custom_production_units(record, aliases, path, *, player_input=False):
                 repaired(f"{path}.custom_production_units[{index}]")
                 continue
             expect(name, str, f"{path}.custom_production_units[{index}]")
-            name = _unit_name(name, aliases)
+            name = _unit_name(name, rename)
             if name not in choices:
                 choices.append(name)
         values[:] = choices
