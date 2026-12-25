@@ -281,13 +281,13 @@ def _build_editor_buttons(map_screen):
     map_screen.btn_ed_brush = Button(EDITOR_SELECTION_TOOL_X, c.BOTTOM_BAR_UI_CENTER_Y, "small_square", "blue", "Brush", lambda: map_screen.set_editor_selection_tool("BRUSH"), image=icons.get("brush"), show_text=False)
     map_screen.btn_ed_paint = Button(EDITOR_SELECTION_TOOL_X + EDITOR_SELECTION_TOOL_STEP_X, c.BOTTOM_BAR_UI_CENTER_Y, "small_square", "blue", "Paint", lambda: map_screen.set_editor_selection_tool("PAINT"), image=icons.get("paint"), show_text=False)
 
-    map_screen.btn_ed_diplo = Button(LEFT_UI_BAR_X, _left_bar_row_y(4), LEFT_UI_BAR_BUTTON_SIZE, "red", "Diplomacy", lambda: editor_menus.open_diplomacy_editor(map_screen))
+    map_screen.btn_ed_diplo = Button(LEFT_UI_BAR_X, _left_bar_row_y(4), LEFT_UI_BAR_BUTTON_SIZE, "red", "Diplomacy", lambda: editor_menus.open_diplomacy_editor(map_screen), image=icons.get("relations"), font_size=18)
     # Row 7, not 5: btn_gp_claims is row 5 and is also visible in the editor, so
     # this button spent its whole existence hidden underneath it, pixel for pixel,
     # with a click there firing both callbacks. test_editor_menu_layout keeps the
     # rows distinct now rather than trusting the next number picked by hand.
-    map_screen.btn_ed_personality = Button(LEFT_UI_BAR_X, _left_bar_row_y(7), LEFT_UI_BAR_BUTTON_SIZE, "purple", "AI Personality", lambda: editor_menus.open_personality_editor(map_screen), font_preset="normal")
-    map_screen.btn_ed_scripts = Button(LEFT_UI_BAR_X, _left_bar_row_y(6), LEFT_UI_BAR_BUTTON_SIZE, "red", "Scripted Events", lambda: scripted_events_editor.open_scripted_events_editor(map_screen), font_preset="normal")
+    map_screen.btn_ed_personality = Button(LEFT_UI_BAR_X, _left_bar_row_y(7), LEFT_UI_BAR_BUTTON_SIZE, "purple", "AI Personality", lambda: editor_menus.open_personality_editor(map_screen), image=icons.get("computer_numerical_control"), font_size=13)
+    map_screen.btn_ed_scripts = Button(LEFT_UI_BAR_X, _left_bar_row_y(6), LEFT_UI_BAR_BUTTON_SIZE, "red", "Scripted Events", lambda: scripted_events_editor.open_scripted_events_editor(map_screen), image=icons.get("industrial_robot"), font_size=12)
 
 
 def _submit_realtime_turn(map_screen):

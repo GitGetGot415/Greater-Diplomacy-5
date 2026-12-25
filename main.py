@@ -306,6 +306,8 @@ class Controller:
             "unit": symbol_loader.get_symbol("Infantry", 2),
             "industry": symbol_loader.get_symbol("Factory", 2),
             "lightbulb": symbol_loader.get_symbol("Lightbulb", 2),
+            "industrial_robot": symbol_loader.get_symbol("Industrial Robot", 1.5),
+            "computer_numerical_control": symbol_loader.get_symbol("Computer Numerical Control", 2),
             "no_mission": symbol_loader.get_symbol("No Mission", 2),
             "strike": symbol_loader.get_symbol("Strike Selected", 2),
             "blank": symbol_loader.get_symbol("Nothing", 1),
