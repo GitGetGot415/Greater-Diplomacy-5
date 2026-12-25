@@ -607,5 +607,29 @@ class SlotQualityTests(unittest.TestCase):
                                values["Heavy"].score / values["Light"].score)
 
 
+class OneUseWeaponTests(unittest.TestCase):
+    """A one-use weapon attacks once, so it is not valued like a unit that fights on."""
+
+    def values(self, **missile):
+        library = {"Rifles": LIBRARY["Rifles"],
+                   "Reusable": unit(attack=500, air_role="bomber", air_range_px=100),
+                   "Missile": unit(attack=500, air_role="strike", air_range_px=100, air_consumable=True, **missile)}
+        return scores(library=library)
+
+    def test_it_is_worth_less_in_a_fight_than_the_same_unit_that_returns(self):
+        values = self.values()
+        self.assertGreater(values["Missile"].combat, 0)
+        self.assertLess(values["Missile"].combat, values["Reusable"].combat)
+
+    def test_health_and_defense_add_nothing(self):
+        plain, tough = self.values(health=100), self.values(health=10000, defense=300)
+        self.assertAlmostEqual(plain["Missile"].combat, tough["Missile"].combat)
+
+    def test_it_is_not_charged_upkeep_for_the_long_horizon(self):
+        with patch.multiple(ai_tuning, AI_UPKEEP_HORIZON=20, AI_MISSILE_STAGING_TURNS=3):
+            values = self.values()
+        self.assertLess(values["Missile"].pain, values["Reusable"].pain)
+
+
 if __name__ == "__main__":
     unittest.main()

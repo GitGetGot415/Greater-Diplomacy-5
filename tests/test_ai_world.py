@@ -294,6 +294,13 @@ class AIWorldParityTests(unittest.TestCase):
         self.assertEqual(self.world.combat_tiles, expected)
         self.assertIn(4, expected, "fixture must contain at least one real battle")
 
+    def test_front_distances_count_land_steps_to_enemy_land(self):
+        """Avaria (tiles 1 to 3) fights Borland, whose land starts at tile 4."""
+        distances = self.world.front_distances("Avaria")
+        self.assertEqual([distances[tile] for tile in (4, 3, 2, 1)], [0, 1, 1, 2])
+        self.assertFalse({11, 12} & set(distances), "water is not a land route")
+        self.assertEqual(self.world.front_distances("Dunmar"), {}, "a nation at peace has no front")
+
     def test_rng_is_reproducible_for_a_given_turn(self):
         a = ai_world.AIWorld(self.map_data, self.nation_data, self.id_to_province, total_turns=7)
         b = ai_world.AIWorld(self.map_data, self.nation_data, self.id_to_province, total_turns=7)

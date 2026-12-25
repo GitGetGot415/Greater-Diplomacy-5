@@ -348,6 +348,14 @@ def _aircraft_repair_order(context, country, unit, base, threatened, candidates,
     return factories[destination["id"]]
 
 
+def _shortest_move_path(context, unit, base, destinations):
+    """The shortest legal route to any of these provinces, or None. Ties go to the lowest id."""
+    world_state = world_for(context)
+    paths = queries.find_unit_move_paths_to_destinations(
+        unit, base, [p["id"] for p in destinations], world_state.id_to_province, world_state.nation_data, context=context)
+    return min((path for path in paths.values() if path), key=lambda path: (len(path), path[-1]), default=None)
+
+
 def _assign_air_orders(context, country, units_info, *, factories=None, known_supply=None, actual_supply=None):
     """Reusable aircraft fly; one-use weapons relocate through legal land paths.
 
@@ -462,15 +470,17 @@ def _assign_air_orders(context, country, units_info, *, factories=None, known_su
                 radius = queries.air_order_radius(original, "AIR_ATTACK", context=context)
                 target = max(enemies, key=lambda p: (value(p), -p["id"])) if enemies else None
                 path = None
-                if target and queries.air_distance_squared(context, base, target["id"]) > radius * radius:
+                if target and queries.air_unit_can_move_on_ground(original, context=context):
+                    # The same tiles a missile on land heads for, so a crossing ends where it was meant to.
+                    launch = world.launch_distances(country, original["type"])
+                    if launch.get(base["id"]) != 0:
+                        path = _shortest_move_path(context, unit, base, [
+                            p for p in world.provs_by_owner[country] if launch.get(p["id"]) == 0])
+                elif target and queries.air_distance_squared(context, base, target["id"]) > radius * radius:
                     destinations = [p for p in world_state.map_data.values()
                         if p.get("owner") == country and not queries.is_water_province(p)
                         and queries.air_distance_squared(context, p, target["id"]) <= radius * radius]
-                    for destination in sorted(destinations, key=lambda p: p["id"]):
-                        path = queries.find_unit_move_path(unit, base, destination["id"],
-                            world_state.id_to_province, world_state.nation_data, context=context)
-                        if path:
-                            break
+                    path = _shortest_move_path(context, unit, base, destinations)
                 unit_actions.apply_action(context, country, base, unit, {"type": "MOVE", "path": path} if path else
                     {"type": "MOVE", "path": []} if queries.is_water_province(base) else
                     queries.air_conversion_order(unit, context=context), authority="ai")
@@ -594,15 +604,15 @@ def _assign_air_orders(context, country, units_info, *, factories=None, known_su
                         if not queries.is_water_province(p) and p.get("owner") == country
                         and p["id"] != base["id"] and p["id"] not in threatened]
             if queries.air_unit_stats(unit, context=context).get("air_consumable"):
-                destinations = [p for p in friendly if queries.air_distance_squared(
-                    context, p, target["id"]) <= radius * radius]
-                relocation = None
-                for destination in sorted(destinations, key=lambda p: p["id"]):
-                    path = queries.find_unit_move_path(unit, base,
-                        destination["id"], world_state.id_to_province, world_state.nation_data, context=context)
-                    if path:
-                        relocation = {"type": "MOVE", "path": path}
-                        break
+                if reaches[id(unit)]:
+                    destinations = [p for p in friendly if queries.air_distance_squared(
+                        context, p, target["id"]) <= radius * radius]
+                else:
+                    # Out of range of everything: any tile it can strike from will do.
+                    launch = world.launch_distances(country, unit["type"])
+                    destinations = [p for p in friendly if launch.get(p["id"]) == 0]
+                path = _shortest_move_path(context, unit, base, destinations)
+                relocation = {"type": "MOVE", "path": path} if path else None
                 if relocation is None and base.get("is_coastal", False):
                     transport = dict(unit)
                     queries.load_transport(transport, "Convoy", context=context)

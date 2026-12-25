@@ -1362,6 +1362,19 @@ class AirGroundTransportTests(unittest.TestCase):
                     ai_movement._assign_air_orders(self.game, "A", [(unit, self.base)])
                 self.assertEqual(unit["order"], {"type": "MOVE", "path": [2]})
 
+    def test_a_missile_out_of_range_heads_for_the_nearest_tile_it_can_strike_from(self):
+        unit = wing(self.base, "V1 Flying Bomb I")
+        radius = int(queries.air_order_radius(unit, "AIR_ATTACK"))
+        # Tile 5 is next to the base. Tile 4 has the lower id, but lies beyond tile 5.
+        near = tile(self.game, 5, 100)
+        far = tile(self.game, 4, 150)
+        self.base["neighbors"], near["neighbors"], far["neighbors"] = [5], [1, 4], [5]
+        tile(self.game, 6, 100 + radius - 10, owner="B")
+        queries.build_air_geometry(self.game)
+        with patch.dict(self.game.world.scenario_settings, {"fog_of_war": False}):
+            ai_movement._assign_air_orders(self.game, "A", [(unit, self.base)])
+        self.assertEqual(unit["order"], {"type": "MOVE", "path": [5]})
+
     def test_ground_combat_spares_neutrals_and_air_convoys_at_sea(self):
         self.game.world.nation_data["C"]["at_war_with"] = []
         for nation in ("A", "B"):

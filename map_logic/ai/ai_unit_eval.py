@@ -215,8 +215,9 @@ def resource_prices(econ, stockpile):
 def unit_pain(stats, prices):
     """What buying and then keeping this unit costs, in scarcity-weighted terms."""
     upkeep = queries.get_unit_upkeep(stats)
+    turns = ai_tuning.AI_MISSILE_STAGING_TURNS if stats.get("air_consumable") else ai_tuning.AI_UPKEEP_HORIZON
     build = sum(prices[res] * stats.get(f"cost_{res}", 0) for res in RESOURCES)
-    running = sum(prices[res] * upkeep.get(res, 0) for res in RESOURCES) * ai_tuning.AI_UPKEEP_HORIZON
+    running = sum(prices[res] * upkeep.get(res, 0) for res in RESOURCES) * turns
     return build + running
 
 
@@ -337,6 +338,9 @@ def evaluate(names, unit_library, ctx):
 
     mean_attack = _mean([v[1] for v in raw.values()]) or 1.0
     mean_durability = _mean([v[2] for v in raw.values()]) or 1.0
+    # Exchanges a reusable unit fights before it is lost, capped at the turns its upkeep is charged for.
+    mean_exchanges = max(1.0, _mean([min(v[2], ai_tuning.AI_UPKEEP_HORIZON) for v in raw.values()
+                                     if not v[0].get("air_consumable")]))
 
     values = {}
     for name, (stats, attack, durability, health, defense) in raw.items():
@@ -359,6 +363,10 @@ def evaluate(names, unit_library, ctx):
         if stats.get("air_transport_capacity", 0) > 0:
             # Transport utility comes from capacity and reach, not combat stats.
             combat = ai_tuning.AI_W_TRANSPORT * stats["air_transport_capacity"] * math.log1p(stats.get("air_range_px", 0))
+        elif stats.get("air_consumable"):
+            # It attacks once and is gone, so staying power is worth nothing and
+            # its attack counts for one exchange instead of a unit's whole life.
+            combat = offense / mean_exchanges
         elif stats.get("air_role"):
             # Interception bonuses apply before defense, only against aircraft.
             air_bonus = queries.unit_target_damage_multiplier(

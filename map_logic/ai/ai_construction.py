@@ -598,6 +598,49 @@ def _recruit_sites(context, ai_name, my_provs, unit_names, unit_library):
     return sites
 
 
+def _missile_distances(ai_name, values, world):
+    """Land steps to a launch tile for each one-use weapon, {unit name: {tile: steps}}.
+
+    Empty at peace, when `world` is None and there is nothing to strike.
+    """
+    return {name: world.launch_distances(ai_name, name) if world else {}
+            for name, value in values.items() if value.stats.get("air_consumable")}
+
+
+def _march_saving(value):
+    """March turns saved per build turn for each tile a factory is closer to the front.
+
+    A factory builds one unit at a time, so a slow build near the front keeps
+    several quick ones from starting there. Ships do not march, and aircraft
+    that can fly to a new base gain nothing from a close factory.
+    """
+    stats = value.stats
+    if value.naval or (stats.get("air_role") and not stats.get("air_consumable")):
+        return 0.0
+    return 1.0 / (max(1, stats.get("speed", 1)) * max(1, stats.get("production_time", 1)))
+
+
+def _place_unit_orders(context, ai_name, picks, deployable, unit_library, front, launch):
+    """Queue this pass's purchases, giving the closest free factories to those that gain most.
+
+    The shortest queue comes first, so orders still spread over all factories.
+    `front` and `launch` are land steps by tile (AIWorld.front_distances and
+    _missile_distances). A missile that can fire from several tiles takes the
+    one farthest from the front.
+    """
+    unreachable = float("inf")
+    for value in sorted(picks, key=_march_saving, reverse=True):
+        def preference(prov, value=value):
+            queued, tile = len(prov.get("unit_queue", [])), prov["id"]
+            if value.name in launch:
+                return queued, launch[value.name].get(tile, unreachable), -front.get(tile, 0)
+            return queued, front.get(tile, unreachable) if _march_saving(value) else 0, 0
+
+        production_actions.submit_production(
+            context, ai_name, min(deployable[value.name], key=preference), "unit_queue",
+            {"unit_type": value.name}, authority="ai", unit_library=unit_library)
+
+
 def _recruitment_reserve(stats, data, net_income, turns):
     """Stock to protect if the unit will be affordable within the waiting window."""
     costs = {res: stats.get(f"cost_{res}", 0) for res in ai_unit_eval.RESOURCES}
@@ -686,7 +729,12 @@ def _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree
     best_overall = max((v.score for v in values.values()), default=0.0)
     floor = best_overall * ai_tuning.AI_MARGINAL_FLOOR
 
+    world = ai_world.for_screen(context) if state["at_war"] else None
     deployable = _recruit_sites(context, ai_name, my_provs, values, unit_library)
+    launch = _missile_distances(ai_name, values, world)
+    for name, steps in launch.items():
+        reach = ai_tuning.AI_MISSILE_STAGING_TURNS * max(1, values[name].stats.get("speed", 1))
+        deployable[name] = [p for p in deployable[name] if steps.get(p["id"], reach + 1) <= reach]
     values = {n: v for n, v in values.items() if deployable[n]}
     if not values:
         return
@@ -696,6 +744,9 @@ def _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree
     income = {"manpower": inc_man, "materials": inc_mat, "fuel": inc_fuel}
     upkeep_targets = {"manpower": target_man, "materials": target_mat, "fuel": target_fuel}
     unit_upkeep = {n: queries.get_unit_upkeep(v.stats, world_state.nation_data, ai_name) for n, v in values.items()}
+    # Purchases are placed together after the loop, so the loop spends from this copy.
+    funds = {res: data.get(res, 0) for res in ai_unit_eval.RESOURCES}
+    picks = []
     failsafe = 0
     while failsafe < 50:
         failsafe += 1
@@ -720,16 +771,14 @@ def _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree
         if surplus:
             upkeep_now = {"manpower": upk_man, "materials": upk_mat, "fuel": upk_fuel}
             allowed = {n: v for n, v in values.items()
-                       if _can_sustain(v.stats, unit_upkeep[n], data, income, upkeep_now, upkeep_targets)}
+                       if _can_sustain(v.stats, unit_upkeep[n], funds, income, upkeep_now, upkeep_targets)}
         else:
             allowed = values
 
         # Of the units it can deploy, which can it pay for right now?
         affordable = {
             name for name, value in allowed.items()
-            if data.get("materials", 0) >= value.stats.get("cost_materials", 0)
-            and data.get("manpower", 0) >= value.stats.get("cost_manpower", 0)
-            and data.get("fuel", 0) >= value.stats.get("cost_fuel", 0)
+            if queries.can_afford(funds, value.stats)
             and not (out_of_fuel and value.stats.get("cost_fuel", 0) > 0)
         }
 
@@ -754,7 +803,7 @@ def _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree
         if (best_any and best_any_marginal >= floor
                 and (not pick or marginal < best_any_marginal * ai_tuning.AI_SAVE_UP_THRESHOLD)):
             net_income = {"manpower": inc_man - upk_man, "materials": inc_mat - upk_mat, "fuel": inc_fuel - upk_fuel}
-            recruitment_reserve = _recruitment_reserve(best_any.stats, data, net_income, save_up_turns)
+            recruitment_reserve = _recruitment_reserve(best_any.stats, funds, net_income, save_up_turns)
             if recruitment_reserve is not None:
                 break
 
@@ -767,18 +816,16 @@ def _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree
         upk_fuel += upkeep["fuel"]
         have[pick.role] = have.get(pick.role, 0) + pick.weight
 
-        # Spread the load rather than stacking one province's queue.
-        target_prov = min(deployable[pick.name], key=lambda p: len(p.get("unit_queue", [])))
-        production_actions.submit_production(
-            context, ai_name, target_prov, "unit_queue", {"unit_type": pick.name},
-            authority="ai", unit_library=unit_library)
-
+        picks.append(pick)
+        queries.deduct_resources(funds, pick.stats)
 
         # The stockpile just shrank, so what is scarce may have changed. Only
         # the prices moved, so this rescores rather than re-deriving.
         values = ai_unit_eval.reprice(
-            values, ai_unit_eval.resource_prices(state["econ"], data))
+            values, ai_unit_eval.resource_prices(state["econ"], funds))
 
+    _place_unit_orders(context, ai_name, picks, deployable, unit_library,
+                       world.front_distances(ai_name) if world else {}, launch)
     state["upk_man"], state["upk_mat"], state["upk_fuel"] = upk_man, upk_mat, upk_fuel
     state["role_counts"] = have
     return recruitment_reserve

@@ -127,6 +127,8 @@ class AIWorld:
         self._relation = {}
         self._reachable = {}
         self._transit_distances = {}
+        self._front_distances = {}
+        self._launch_distances = {}
         self._core_claim_targets = {}
         self._economies = None
         self._major_powers = None
@@ -706,6 +708,47 @@ class AIWorld:
                     frontier.append(tile)
         self._transit_distances[key] = distances
         return distances
+
+    def _land_distances(self, nation, starts):
+        """Land steps to the nearest of `starts` over tiles this nation may cross."""
+        enemies = set(queries.get_enemies(nation, self.nation_data))
+        passable = self.land_entry_ids(nation)
+        distances = dict.fromkeys(starts, 0)
+        frontier = collections.deque(distances)
+        while frontier:
+            current = frontier.popleft()
+            for tile in self.neighbor_ids[current]:
+                if (tile in distances or tile in self.water_ids or tile not in passable
+                        or self.id_to_province[tile].get("owner") in enemies):
+                    continue
+                distances[tile] = distances[current] + 1
+                frontier.append(tile)
+        return distances
+
+    def _enemy_land(self, nation):
+        return [province["id"] for enemy in queries.get_enemies(nation, self.nation_data)
+                for province in self.provs_by_owner.get(enemy, ()) if province["id"] not in self.water_ids]
+
+    def front_distances(self, nation):
+        """Land steps from each tile to the nearest enemy land. Tiles with no land route are absent."""
+        if nation not in self._front_distances:
+            self._front_distances[nation] = self._land_distances(nation, self._enemy_land(nation))
+        return self._front_distances[nation]
+
+    def launch_distances(self, nation, unit_type):
+        """Land steps from each tile to the nearest own tile this one-use weapon can strike from.
+
+        Only enemy land the nation sees counts, because the AI strikes nothing else.
+        """
+        key = (nation, unit_type)
+        if key not in self._launch_distances:
+            visible = self.visible_provinces(nation)
+            targets = frozenset(tile for tile in self._enemy_land(nation) if visible is None or tile in visible)
+            weapon = {"type": unit_type, "owner": nation}
+            starts = [province["id"] for province in self.provs_by_owner.get(nation, ())
+                      if queries.get_air_targets(self.context, weapon, province, "AIR_ATTACK", candidate_ids=targets)]
+            self._launch_distances[key] = self._land_distances(nation, starts)
+        return self._launch_distances[key]
 
     def land_entry_ids(self, nation):
         """Return land provinces currently legal for this nation's pathing.

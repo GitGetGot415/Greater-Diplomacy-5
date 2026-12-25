@@ -459,6 +459,11 @@ AI_TIME_EXPONENT = 0.5
 # the AI buys units and then disbands them.
 AI_UPKEEP_HORIZON = 20
 
+# A one-use weapon must reach a tile it can strike from within this many turns
+# of land travel, or the AI does not build it there. Also the turns of upkeep
+# counted against its price, since it is gone once it flies.
+AI_MISSILE_STAGING_TURNS = 3
+
 # Floor on how scarce a resource can get, so pricing saturates instead of
 # dividing by zero when a nation has no income and no stockpile of something.
 AI_MIN_RESOURCE_SLACK = 0.05

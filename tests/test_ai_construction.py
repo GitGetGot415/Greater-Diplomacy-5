@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 import data.constants as c
 from data import queries
-from map_logic.ai import ai_construction, ai_tuning, ai_unit_eval
+from map_logic.ai import ai_construction, ai_tuning, ai_unit_eval, ai_world
 from tests.stub_map_screen import map_double
 
 
@@ -297,6 +297,83 @@ class CoringValueTests(unittest.TestCase):
         after = queries.ProvinceProduction(nations, screen).total_output({**prov, "cores": ["Avaria"]})
         for res in ai_unit_eval.RESOURCES:
             self.assertAlmostEqual(gain[res], after[res] - before[res])
+
+
+def picked(name, *, speed=1, time=2, naval=False, **extra):
+    stats = {"speed": speed, "production_time": time, "attack": 100, "health": 100, "defense": 0,
+             "cost_materials": 10, "cost_manpower": 0, "cost_fuel": 0, **extra}
+    return ai_unit_eval.UnitValue(name, ai_unit_eval.ROLE_LINE, 1.0, 1, 1, 1, 1, 1, stats, naval)
+
+
+class OrderPlacementTests(unittest.TestCase):
+    """Which factory builds each purchase. Tile numbers are also the distance to the front."""
+
+    QUICK = picked("Quick")
+    SLOW = picked("Slow", time=6)
+    PLANE = picked("Plane", air_role="bomber")
+    MISSILE = picked("Missile", air_role="strike", air_consumable=True)
+
+    def place(self, picks, *, sites=(1, 2, 3, 4), queues=None, launch=None):
+        provinces = [province(pid) for pid in sites]
+        for prov in provinces:
+            prov["unit_queue"] = list((queues or {}).get(prov["id"], ()))
+        ordered = {}
+
+        def submit(_context, _name, prov, queue, intent, **_options):
+            prov[queue].append(intent)
+            ordered.setdefault(intent["unit_type"], []).append(prov["id"])
+
+        with patch.object(ai_construction.production_actions, "submit_production", side_effect=submit):
+            ai_construction._place_unit_orders(
+                None, "Avaria", picks, {value.name: provinces for value in picks}, {},
+                {pid: pid for pid in sites}, launch or {})
+        return ordered
+
+    def test_quick_builds_get_the_closest_factories_whatever_was_bought_first(self):
+        self.assertEqual(self.place([self.PLANE, self.SLOW, self.QUICK, self.QUICK]),
+                         {"Quick": [1, 2], "Slow": [3], "Plane": [4]})
+
+    def test_a_slow_build_alone_still_goes_to_the_closest_factory(self):
+        self.assertEqual(self.place([self.SLOW], sites=(4, 2, 3)), {"Slow": [2]})
+
+    def test_a_free_factory_comes_before_a_closer_busy_one(self):
+        self.assertEqual(self.place([self.QUICK], queues={1: [{}]}), {"Quick": [2]})
+
+    def test_a_missile_with_a_choice_of_launch_tiles_leaves_the_front_free(self):
+        self.assertEqual(self.place([self.MISSILE], launch={"Missile": {1: 0, 2: 0, 3: 0, 4: 1}}), {"Missile": [3]})
+
+
+class MissileSiteTests(unittest.TestCase):
+    """A missile is built only where it can soon reach a tile to strike from."""
+
+    def buy(self, distances, *, at_war=True):
+        screen = map_double()
+        provinces = [province(pid) for pid in (1, 2)]
+        for prov in provinces:
+            screen.world.map_data[str(prov["id"])] = screen.world.id_to_province[prov["id"]] = prov
+        data = {"research": {}, "at_war_with": [], "materials": 1000, "manpower": 0, "fuel": 0}
+        screen.world.nation_data["Avaria"] = data
+        value = picked("Missile", air_role="strike", air_consumable=True)
+        library = {"Missile": {**value.stats, "metadata": {
+            "family": "Missile", "tier_order": 0, "research": {"tech": "fixture", "level": 0}, "requirements": [],
+            "recruitment": {"industry": "none", "coastal": False}}}}
+        state = economy(PLENTY, NOTHING)
+        state.update(at_war=at_war, target_man=0.8, target_mat=0.8, target_fuel=0.8, role_counts={},
+                     unit_values={"Missile": value}, role_targets={ai_unit_eval.ROLE_LINE: 5.0})
+        with patch.object(ai_tuning, "AI_MISSILE_STAGING_TURNS", 3), \
+                patch.object(ai_world.AIWorld, "launch_distances", return_value=distances):
+            ai_construction._run_purchase_loop(screen, "Avaria", data, provinces, library, {}, state)
+        return [len(prov["unit_queue"]) for prov in provinces], data["materials"]
+
+    def test_only_factories_within_the_staging_time_build_it(self):
+        (far, near), stock = self.buy({1: 4, 2: 3})
+        self.assertEqual(far, 0)
+        self.assertGreater(near, 0)
+        self.assertEqual(stock, 1000 - 10 * near)
+
+    def test_none_is_built_without_a_target_in_reach_or_at_peace(self):
+        self.assertEqual(self.buy({}), ([0, 0], 1000))
+        self.assertEqual(self.buy({1: 0, 2: 0}, at_war=False), ([0, 0], 1000))
 
 
 if __name__ == "__main__":
