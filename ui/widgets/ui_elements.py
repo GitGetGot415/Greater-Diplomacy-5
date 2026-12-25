@@ -361,6 +361,8 @@ class Button:
         # Opt-in for vertical layouts: sit the image this far above the bottom
         # edge instead of at the default offset, so it fills the space below the label.
         self.image_bottom_margin = None
+        # The space between the image and the label in horizontal layouts.
+        self.image_label_gap = 10
         # Optional Button drawn over this one: while the mouse is on it, this
         # button does not show its hover highlight.
         self.hover_blocker = None
@@ -513,7 +515,7 @@ class Button:
                 self.draw_label(surface, self.text, self.rect.width - 2 * _BUTTON_LABEL_MARGIN,
                                 center=(self.rect.centerx, (self.rect.y + img_rect.top) // 2))
             else:
-                self.draw_label(surface, self.text, midleft=(img_rect.right + 10, self.rect.centery))
+                self.draw_label(surface, self.text, midleft=(img_rect.right + self.image_label_gap, self.rect.centery))
         elif self.text and not self.image:
             fit_width = self.rect.width - 2 * _BUTTON_LABEL_MARGIN if self.fit_text else None
             if self.text_align == "left":

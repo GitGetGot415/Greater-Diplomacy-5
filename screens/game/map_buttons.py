@@ -69,7 +69,7 @@ LEFT_UI_BAR_SQUARE_ROWS = {
 LEFT_UI_BAR_SQUARE_SIZE = (36, 36)
 LEFT_UI_BAR_SQUARE_STEP_X = (LEFT_UI_BAR_BUTTON_SIZE[0] - LEFT_UI_BAR_SQUARE_SIZE[0]) // 2
 # These labels need a smaller font to fit beside their icons.
-LEFT_UI_BAR_FONT_SIZES = {"btn_gp_automation": 14, "btn_gp_focus": 14, "btn_gp_factories": 18}
+LEFT_UI_BAR_FONT_SIZES = {"Metadata": 18, "Automation": 14, "Focus Trees": 14, "Factories": 18}
 # The slider label starts 25 pixels above the track.
 CAMERA_TILT_SLIDER_GAP = 30
 CAMERA_TILT_SLIDER_WIDTH = 120
@@ -287,7 +287,9 @@ def _build_editor_buttons(map_screen):
     # with a click there firing both callbacks. test_editor_menu_layout keeps the
     # rows distinct now rather than trusting the next number picked by hand.
     map_screen.btn_ed_personality = Button(LEFT_UI_BAR_X, _left_bar_row_y(7), LEFT_UI_BAR_BUTTON_SIZE, "purple", "AI Personality", lambda: editor_menus.open_personality_editor(map_screen), image=icons.get("computer_numerical_control"), font_size=13)
-    map_screen.btn_ed_scripts = Button(LEFT_UI_BAR_X, _left_bar_row_y(6), LEFT_UI_BAR_BUTTON_SIZE, "red", "Scripted Events", lambda: scripted_events_editor.open_scripted_events_editor(map_screen), image=icons.get("industrial_robot"), font_size=12)
+    map_screen.btn_ed_scripts = Button(LEFT_UI_BAR_X, _left_bar_row_y(6), LEFT_UI_BAR_BUTTON_SIZE, "red", "Scripted Events", lambda: scripted_events_editor.open_scripted_events_editor(map_screen), image=icons.get("industrial_robot"), font_size=13)
+    # The standard gap pushes this long label past the button edge.
+    map_screen.btn_ed_scripts.image_label_gap = 4
 
 
 def _submit_realtime_turn(map_screen):
@@ -536,7 +538,7 @@ def _build_left_bar_buttons(map_screen):
         setattr(map_screen, attr, Button(x, _left_bar_row_y(row),
                                    LEFT_UI_BAR_SQUARE_SIZE if is_square else LEFT_UI_BAR_BUTTON_SIZE, "pink", label, action,
                                    image=image, show_text=not is_square,
-                                   font_size=LEFT_UI_BAR_FONT_SIZES.get(attr), sound_kind=sound_kind))
+                                   font_size=LEFT_UI_BAR_FONT_SIZES.get(label), sound_kind=sound_kind))
 
     slider_y = map_screen.btn_gp_factories.rect.bottom + CAMERA_TILT_SLIDER_GAP
     map_screen.slider_camera_tilt = Slider(LEFT_UI_BAR_X, slider_y, CAMERA_TILT_SLIDER_WIDTH, "Camera Tilt", map_screen.camera_tilt_slider_val, map_screen.set_camera_tilt)
