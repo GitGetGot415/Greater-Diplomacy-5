@@ -693,11 +693,25 @@ def is_air_unit(unit, *, context=None):
     return bool(air_unit_stats(unit, context=context).get("air_role"))
 
 
+# Units stored on another unit: a transport's cargo, and the aircraft aboard a carrier.
+CARRIED_UNIT_FIELDS = ("air_cargo", "carrier_aircraft")
+
+
 def units_with_air_cargo(units):
-    """Include cargo for identity, upkeep, persistence, and casualty records."""
+    """Include every carried unit for identity, upkeep, persistence, and casualty records."""
     for unit in units:
         yield unit
-        yield from unit.get("air_cargo", [])
+        for field in CARRIED_UNIT_FIELDS:
+            if unit.get(field):
+                yield from units_with_air_cargo(unit[field])
+
+
+def filter_carried_units(units, keep):
+    """Drop the carried units that `keep` rejects, including cargo of aircraft aboard a carrier."""
+    for unit in units_with_air_cargo(units):
+        for field in CARRIED_UNIT_FIELDS:
+            if isinstance(unit.get(field), list):
+                unit[field] = [carried for carried in unit[field] if keep(carried)]
 
 
 def unit_display_domain(unit, *, context=None):

@@ -27,6 +27,8 @@ def malformed_records():
     yield "units[0].health", {}, {"units": [{"health": "bad"}]}
     yield "units[0].order", {}, {"units": [{"order": []}]}
     yield "units[0].air_cargo[0]", {}, {"units": [{"air_cargo": [None]}]}
+    yield "units[0].carrier_aircraft", {}, {"units": [{"carrier_aircraft": 7}]}
+    yield "units[0].carrier_aircraft[0]", {}, {"units": [{"carrier_aircraft": [None]}]}
     yield "building_queue[0]", {}, {"building_queue": [None]}
     for value in ([], {}, None):
         yield "building_queue[0].item_name", {}, {"building_queue": [{"item_name": value}]}

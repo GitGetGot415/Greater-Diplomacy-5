@@ -110,7 +110,8 @@ UNIT_STAT_KEYS = ["health", "attack", "defense", "speed", "cost_materials",
 # without forcing every non-bombarding family to carry an unused stat.
 OPTIONAL_UNIT_STAT_KEYS = ["bombard_attack", "production_group", "air_role",
                            "air_range_px", "air_attack_multiplier", "air_consumable",
-                           "air_interception_immune", "air_damages_forts", "air_transport_capacity"]
+                           "air_interception_immune", "air_damages_forts", "air_transport_capacity",
+                           "aircraft_capacity"]
 
 
 class UnitFamily:
@@ -408,6 +409,10 @@ def equipment_family(prefix, tech):
 # A piecewise base value keeps a statistic's existing non-linear progression.
 # None omits an optional statistic. OPTIONS contains naming and constructor settings.
 UNIT_RECIPE_COLUMNS = EQUIPMENT_COLUMNS
+NAVAL_RECIPE_COLUMNS = {
+    **EQUIPMENT_COLUMNS,
+    "PLANES": "aircraft_capacity",
+}
 AIR_RECIPE_COLUMNS = {
     **EQUIPMENT_COLUMNS,
     "ROLE": "air_role",
@@ -441,15 +446,15 @@ LAND_UNIT_RECIPES = [
 ]
 
 NAVAL_UNIT_RECIPES = [
-    #YR    NAME                HP    ATK   DEF  SPD MAT    MAN   FUEL TIME BOMB  UPGRADES                                                                                                                OPTIONS
-    (1800, 'Carrack',          800,  400,  0,   1,  2000,  500,  0,   4,   None, (6, 10, {'health': 40, 'attack': 20, 'cost_materials': 100}),                                                           {}),
-    (1860, 'Ironclad',         2000, 800,  200, 1,  6000,  1000, 100, 6,   None, (5, 4,  {'health': 200, 'attack': 50, 'defense': 20, 'cost_materials': 500, 'cost_fuel': 10}),                           {}),
-    (1880, 'Pre-Dreadnought',  3000, 1200, 300, 1,  8000,  1000, 150, 8,   None, (5, 4,  {'health': 200, 'attack': 200, 'defense': 20, 'cost_materials': 500, 'cost_fuel': 10}),                         {}),
-    (1900, 'Dreadnought',      4000, 3000, 400, 1,  16000, 2000, 200, 10,  300,  (5, 4,  {'health': 400, 'attack': 100, 'defense': 40, 'cost_materials': 800, 'cost_fuel': 20, 'bombard_attack': 40}),    {}),
-    (1920, 'Battleship',       6000, 3500, 600, 1,  20000, 2000, 300, 10,  500,  (6, 4,  {'attack': 100, 'cost_materials': 1000, 'cost_fuel': 20, 'bombard_attack': 40}),   {}),
-    (1900, 'Destroyer',        2400, 1200, 200, 1,  8000,  1000, 100, 8,   None, (76, 4, {'health': 400, 'attack': 300, 'defense': 20, 'cost_materials': 500, 'cost_fuel': 10}),                          {}),
-    (1900, 'Submarine',        1200, 600,  0,   1,  6000,  1000, 50,  6,   None, (76, 4, {'health': 200, 'attack': 100, 'cost_materials': 400, 'cost_fuel': 5}),                                         {}),
-    (1920, 'Aircraft Carrier', 600,  300,  200, 1,  20000, 2000, 300, 10,  300,  (57, 5, {'health': 200, 'attack': 150, 'defense': 20, 'cost_materials': 1000, 'cost_fuel': 20, 'bombard_attack': 150}), {}),
+    #YR    NAME                HP    ATK   DEF  SPD MAT    MAN   FUEL TIME BOMB  PLANES UPGRADES                                                                                                                OPTIONS
+    (1800, 'Carrack',          800,  400,  0,   1,  2000,  500,  0,   4,   None, None,  (6, 10, {'health': 40, 'attack': 20, 'cost_materials': 100}),                                                           {}),
+    (1860, 'Ironclad',         2000, 800,  200, 1,  6000,  1000, 100, 6,   None, None,  (5, 4,  {'health': 200, 'attack': 50, 'defense': 20, 'cost_materials': 500, 'cost_fuel': 10}),                           {}),
+    (1880, 'Pre-Dreadnought',  3000, 1200, 300, 1,  8000,  1000, 150, 8,   None, None,  (5, 4,  {'health': 200, 'attack': 200, 'defense': 20, 'cost_materials': 500, 'cost_fuel': 10}),                         {}),
+    (1900, 'Dreadnought',      4000, 3000, 400, 1,  16000, 2000, 200, 10,  300,  None,  (5, 4,  {'health': 400, 'attack': 100, 'defense': 40, 'cost_materials': 800, 'cost_fuel': 20, 'bombard_attack': 40}),    {}),
+    (1920, 'Battleship',       6000, 3500, 600, 1,  20000, 2000, 300, 10,  500,  None,  (6, 4,  {'attack': 100, 'cost_materials': 1000, 'cost_fuel': 20, 'bombard_attack': 40}),   {}),
+    (1900, 'Destroyer',        2400, 1200, 200, 1,  8000,  1000, 100, 8,   None, None,  (76, 4, {'health': 400, 'attack': 300, 'defense': 20, 'cost_materials': 500, 'cost_fuel': 10}),                          {}),
+    (1900, 'Submarine',        1200, 600,  0,   1,  6000,  1000, 50,  6,   None, None,  (76, 4, {'health': 200, 'attack': 100, 'cost_materials': 400, 'cost_fuel': 5}),                                         {}),
+    (1920, 'Aircraft Carrier', 600,  300,  200, 1,  20000, 2000, 300, 10,  300,  2,     (57, 5, {'health': 200, 'attack': 150, 'defense': 20, 'cost_materials': 1000, 'cost_fuel': 20, 'bombard_attack': 150}), {}),
 ]
 
 AIR_UNIT_RECIPES = [
@@ -479,7 +484,7 @@ def unit_family(row, *, naval_unit=False, air=False):
     levels, _, increases = upgrades
     options = options.copy()
     suffixes = rs(levels)
-    columns = AIR_RECIPE_COLUMNS if air else UNIT_RECIPE_COLUMNS
+    columns = AIR_RECIPE_COLUMNS if air else NAVAL_RECIPE_COLUMNS if naval_unit else UNIT_RECIPE_COLUMNS
     stats = stage_stats(columns, values, increases, name=prefix)
     if air:
         stats["production_group"] = "Air"

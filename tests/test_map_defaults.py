@@ -133,9 +133,11 @@ class UnitFamilyTests(unittest.TestCase):
         convoy = {"type": f"Convoy ({name})"}
         self.assertEqual(queries.get_stored_unit_family(unit), family)
         self.assertEqual(queries.get_stored_unit_family(convoy), family)
-        province = {"units": [unit, {"type": "Other", "air_cargo": [convoy]}]}
+        province = {"units": [unit, {"type": "Other", "air_cargo": [convoy]},
+                              {"type": "Other", "carrier_aircraft": [unit, {"type": "Other", "air_cargo": [convoy]}]}]}
         queries.remove_units_of_families(province, {family})
-        self.assertEqual(province["units"], [{"type": "Other", "air_cargo": []}])
+        self.assertEqual(province["units"], [{"type": "Other", "air_cargo": []},
+                                             {"type": "Other", "carrier_aircraft": [{"type": "Other", "air_cargo": []}]}])
 
 
 class MapEditorUnitDefaultsTests(unittest.TestCase):
