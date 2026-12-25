@@ -50,6 +50,8 @@ class BattleSimulation(LandBehavior, NavalBehavior):
 
     enemy_columns: object = None
 
+    nation_data: object = None  # The country records of a campaign battle, for unit training. Custom battles have none.
+
     controlled: object = field(init=False, default=None)
 
     fighters: list = field(init=False, default_factory=list)
@@ -155,7 +157,7 @@ class BattleSimulation(LandBehavior, NavalBehavior):
                 # Campaign Trucks retain their live stats. Other entries use the active library,
                 # as land battles did before naval terrain was introduced.
                 data = (dict(entry) if isinstance(entry, dict) and not self.naval and rules.packed_ship_type(name, self.library)
-                        else rules.create_battle_unit(name, owner, self.library, self.terrain))
+                        else rules.create_battle_unit(name, owner, self.library, self.terrain, self.nation_data))
                 if isinstance(entry, dict):
                     source_max = entry["max_health"] if self.naval or self.library.get(name, {}).get("naval_unit") or rules.battle_unit_type(name, self.library) != name else data["max_health"]
                     if not rules.valid_starting_health(entry["health"], source_max):

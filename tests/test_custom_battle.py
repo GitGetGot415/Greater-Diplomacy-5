@@ -2781,6 +2781,26 @@ class CustomBattleScreenTests(unittest.TestCase):
         self.assertIsNone(campaign.campaign_forces(player, {"units": [player, ally]}, nations, self.library))
         self.assertIsNone(campaign.campaign_forces(player, {"units": [player, ship]}, nations, self.library))
 
+    def test_unit_training_raises_health_only_for_its_country_in_campaign_battles(self):
+        family = queries.get_unit_metadata("Fixture I", self.library)["family"]
+        base = self.library["Fixture I"]["health"]
+        tree = {"training": {"max_lvl": 1, "unit_training": {"unit_families": [family], "turns": 1, "health": 60}}}
+        nations = {"Fixture A": {"research": {"training": 1}}, "Fixture B": {"research": {}}}
+        with patch.object(queries, "get_tech_tree", return_value=tree), \
+                patch.object(queries.economy, "get_base_item_name", return_value=family):
+            units = [queries.create_unit_dict("Fixture I", owner, self.library, nations) for owner in nations]
+            units[0]["health"] /= 2
+            rosters = [campaign.campaign_roster([unit], self.library, nation_data=nations) for unit in units]
+            self.assertEqual([(entry["health"], entry["max_health"]) for (entry,) in rosters],
+                             [((base + 60) / 2, base + 60), (base, base)])
+            simulation = combat.BattleSimulation(self.library, *rosters, nation_data=nations)
+            for division, health in zip(simulation.divisions, ((base + 60) / 2, base)):
+                self.assertAlmostEqual(sum(fighter.data["health"] for fighter in division), health)
+            self.assertAlmostEqual(simulation.division_health_fraction(0), 0.5)
+            # Custom battles have no country research.
+            custom = combat.BattleSimulation(self.library, ["Fixture I"], ["Fixture I"])
+            self.assertAlmostEqual(sum(fighter.data["health"] for fighter in custom.divisions[0]), base)
+
     def test_at_sea_ships_and_deployable_convoys_fight_a_naval_campaign_battle(self):
         nations = {"Fixture A": {"at_war_with": ["Fixture B"]}, "Fixture B": {"at_war_with": ["Fixture A"]}}
 

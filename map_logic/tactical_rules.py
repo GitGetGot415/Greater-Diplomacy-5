@@ -400,10 +400,14 @@ def battle_unit_type(name, library):
     return name
 
 
-def create_battle_unit(name, owner, library, terrain=None):
-    """Build the terrain's current form through the shared transport rules."""
+def create_battle_unit(name, owner, library, terrain=None, nation_data=None):
+    """Build the terrain's current form through the shared transport rules.
+
+    Campaign battles pass ``nation_data`` to apply the owner's unit training. Quality and policies do not apply.
+    """
     name = battle_unit_type(name, library)
-    unit = queries.create_unit_dict(name, owner, library)
+    stats = queries.get_trained_unit_stats(name, library, queries.owner_training(nation_data, owner))
+    unit = queries.create_unit_dict(name, owner, {name: stats})
     water = terrain in c.WATER_TERRAINS
     if water and not library[name].get("naval_unit"):
         queries.load_transport(unit, "Convoy")

@@ -118,12 +118,16 @@ def tactical_meeting_side(context, prov1, prov2, units1, units2, *, pinned_units
     return None
 
 
-def campaign_roster(units, library, terrain=None):
-    """Battle roster entries for campaign units in their form on ``terrain``, keeping each unit's fraction of health."""
+def campaign_roster(units, library, terrain=None, nation_data=None):
+    """Battle roster entries for campaign units in their form on ``terrain``, keeping each unit's fraction of health.
+
+    ``nation_data`` applies each owner's unit training.
+    """
     roster = []
     for unit in units:
         # Packed ships already carry their current transport stats, including damage.
-        entry = dict(unit) if rules.packed_ship_type(unit["type"], library) else rules.create_battle_unit(unit["type"], unit["owner"], library, terrain)
+        entry = dict(unit) if rules.packed_ship_type(unit["type"], library) else rules.create_battle_unit(
+            unit["type"], unit["owner"], library, terrain, nation_data)
         entry["health"] = unit["health"] / unit["max_health"] * entry["max_health"]
         entry["_supply_multiplier"] = queries.unit_supply_multiplier(unit)
         roster.append(entry)

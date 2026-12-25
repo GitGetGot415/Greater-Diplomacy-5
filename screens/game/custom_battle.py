@@ -216,7 +216,8 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
         if turn != map_screen.world.time_manager.total_turns:
             frozen_supply = queries.SupplySnapshot(map_screen)
         with queries.combat_supply(frozen_supply):
-            self.rosters = [tactical_campaign.campaign_roster(side, self.library, province.get("terrain")) for side in (friendly, enemy)]
+            self.rosters = [tactical_campaign.campaign_roster(side, self.library, province.get("terrain"), self.country_data)
+                            for side in (friendly, enemy)]
         self.columns = [tactical_campaign.paired_columns(len(roster)) for roster in self.rosters]
         self.selected = [None, None]
         self.group = [[], []]
@@ -717,6 +718,7 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
                                                   controlled_index=self.controlled_index,
                                                   seed=self.battle_seed,
                                                   terrain=self.active_terrain,
+                                                  nation_data=self.country_data if self.campaign else None,
                                                   on_shot=self._play_shot_sound,
                                                   on_hit=self._play_hit_sound,
                                                   on_kill=self._record_kill)
