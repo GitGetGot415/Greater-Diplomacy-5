@@ -377,7 +377,6 @@ class Realtime_Host_Setup(_RealtimeScreen):
                                        self.relay_host_key, self.relay_join_key)
         self.realtime_server.start_relay(transport)
         self.realtime_temporary_relay = relay
-        self.realtime_relay_transport = transport
         self.realtime_port_mapping = None
         self.realtime_lan_advertiser = None
         self.realtime_invite = encode_relay_invite(relay.address, 443, self.realtime_session.session_id,

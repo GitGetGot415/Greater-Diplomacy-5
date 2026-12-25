@@ -195,7 +195,7 @@ class Tactical_Orders_Screen(UnitCommandControls, Screen):
     def _draw_header(self, surface):
         title_font = fonts.get("heading2")
         tiny_font = fonts.get("tiny")
-        title = fit_text("TACTICAL ORDERS", title_font, self.PANEL_WIDTH - 62)
+        title = fit_text("Tactical Orders", title_font, self.PANEL_WIDTH - 62)
         surface.blit(title_font.render(title, True, c.COLOR_WHITE),
                      (self.PANEL_X + PANEL_INSET, PANEL_Y + TITLE_OFFSET_Y))
 
@@ -258,9 +258,7 @@ class Tactical_Orders_Screen(UnitCommandControls, Screen):
                          (self.panel_rect.right - 1, list_rect.y - 1), 1)
 
         # Other units are read-only: rows draw without commands or cancel boxes.
-        with ui_bars.clip_scroll_region(surface, list_rect,
-                                        draw_top=self.scroll.value != 0,
-                                        draw_bottom=self.scroll.value > self.scroll.limit):
+        with ui_bars.clip_scroll_region(surface, list_rect):
             if not self._other_rows:
                 surface.blit(tiny_font.render("(No other units)", True, c.UI_TEXT_MUTED),
                              (self.PANEL_X + PANEL_INSET, list_rect.y))

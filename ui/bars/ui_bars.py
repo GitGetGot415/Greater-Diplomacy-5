@@ -177,16 +177,14 @@ def draw_standard_scrollbar_horizontal(surface, value, min_value, max_value, tra
     return track_rect, handle_rect
 
 @contextmanager
-def clip_scroll_region(surface, rect, line_color=(90, 90, 100), draw_top=True, draw_bottom=True):
+def clip_scroll_region(surface, rect):
     """Standard boundary for every scrollable region: real set_clip cropping.
 
     Replaces the old mix of "just don't draw rows past a pixel threshold"
     (which pops a whole row in/out at once) and each screen hand-rolling its
-    own set_clip + border. `line_color`/`draw_top`/`draw_bottom` are accepted
-    for backward compatibility with existing call sites but are otherwise
-    unused -- the boundary is communicated by the scrollbar handle alone.
+    own set_clip + border. The scrollbar handle alone communicates the boundary.
 
-    Usage: `with ui_bars.clip_scroll_region(surface, rect, draw_top=..., draw_bottom=...): ...draw rows...`
+    Usage: `with ui_bars.clip_scroll_region(surface, rect): ...draw rows...`
     """
     old_clip = surface.get_clip()
     surface.set_clip(rect)

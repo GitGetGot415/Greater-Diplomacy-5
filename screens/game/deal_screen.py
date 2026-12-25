@@ -1046,7 +1046,7 @@ class Deal_Screen(MapOverlayScreen):
             mine = _bloc_name(self.map_screen.world.nation_data, self.my_side)
             theirs = _bloc_name(self.map_screen.world.nation_data, self.their_side)
             count = len(self.my_side) + len(self.their_side)
-            return f"Peace: {mine} vs {theirs} ({count} nations)"
+            return f"Peace: {mine} vs {theirs} ({count} countries)"
         return "Peace Terms: " + queries.get_country_display_name(
             self.target_nation, self.map_screen.world.nation_data)
 

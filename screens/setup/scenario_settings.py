@@ -3,6 +3,7 @@ from ui.navigation.screen import Screen
 from ui.widgets.ui_elements import Button, Slider, make_back_button, make_info_button, make_toggle_button, on_off_color
 import data.constants as c
 from data import queries
+from data.number_utils import count_label
 from data.io import starting_defaults
 from ui import dialogs
 from ui.rendering.font_manager import fonts
@@ -178,7 +179,7 @@ def saved_scenario_settings_text(settings):
                  for key, default, label, _tooltip in TOGGLE_ROWS)
     lines.extend([
         f"{DAYS_PER_TURN_LABEL}: {days}",
-        f"{TRUCE_LABEL}: {queries.get_truce_turns(settings)} turns",
+        f"{TRUCE_LABEL}: {count_label(queries.get_truce_turns(settings), 'turn')}",
         slider_text("damage_at_zero_health"),
         slider_text("defense_at_zero_health"),
         toggle_text("Force Time-Appropriate Research", queries.get_scenario_flag(
@@ -402,12 +403,12 @@ class Scenario_Settings(Screen):
             self.settings["truce_turns"] = max(
                 c.MIN_TRUCE_TURNS,
                 min(c.MAX_TRUCE_TURNS, int(round(val))))
-            self.truce_slider.text = f"{TRUCE_LABEL}: {self.settings['truce_turns']} turns"
+            self.truce_slider.text = f"{TRUCE_LABEL}: {count_label(self.settings['truce_turns'], 'turn')}"
             self._save_settings()
 
         self.truce_slider = Slider(
             x, y + SLIDER_Y_OFFSET, SLIDER_WIDTH,
-            f"{TRUCE_LABEL}: {value} turns", value, on_slide,
+            f"{TRUCE_LABEL}: {count_label(value, 'turn')}", value, on_slide,
             visual_max=c.MAX_TRUCE_TURNS, allowed_max=c.MAX_TRUCE_TURNS)
         return self.truce_slider
 

@@ -118,13 +118,13 @@ def draw(map_screen, surface):
     submitted = sum(1 for item in session.players.values() if item.submitted or item.eliminated)
     active = sum(1 for item in session.players.values() if not item.eliminated)
     if session.phase == "GAME_OVER":
-        state = "MATCH OVER"
+        state = "Match Over"
     elif session.phase == "PROCESSING":
-        state = "PROCESSING TURN..."
+        state = "Processing Turn..."
     elif player.eliminated:
-        state = "ELIMINATED — SPECTATING"
+        state = "Eliminated — Spectating"
     else:
-        state = "SUBMITTED" if player.submitted else "NOT SUBMITTED"
+        state = "Submitted" if player.submitted else "Not Submitted"
     lines = [f"Turn {session.turn_number} / {session.config.max_turns}  •  {remaining} remaining",
              f"Time: {countdown}  •  {submitted} / {active} players submitted", state]
     connection_error = map_screen.realtime_connection_error
@@ -142,7 +142,7 @@ def draw(map_screen, surface):
     if session.phase == "GAME_OVER":
         overlay = pygame.Rect(c.SCREEN_WIDTH // 2 - 220, c.SCREEN_HEIGHT // 2 - 125, 440, 250)
         ui_elements.draw_pixel_panel(surface, overlay, (8, 12, 28, 240), (215, 175, 75))
-        heading = fonts.get("heading2").render("REAL-TIME MATCH OVER", True, (255, 225, 135))
+        heading = fonts.get("heading2").render("Real-Time Match Over", True, (255, 225, 135))
         surface.blit(heading, heading.get_rect(midtop=(overlay.centerx, overlay.y + 16)))
         standings = []
         for item in session.players.values():

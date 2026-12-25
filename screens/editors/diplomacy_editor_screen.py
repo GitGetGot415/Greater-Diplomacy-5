@@ -280,7 +280,7 @@ class Diplomacy_Editor_Screen(ScrollPanes, EditorOverlayScreen):
              lambda n: n in self.wars, lambda n: self.toggle_membership(self.wars, n)),
             ("members", "Faction Members", self.others,
              lambda n: n in self.members, lambda n: self.toggle_membership(self.members, n)),
-            ("master", "Master Nation", ["None"] + self.others,
+            ("master", "Master Country", ["None"] + self.others,
              lambda n: n == self.master, self.set_master),
         ]
 
@@ -365,12 +365,12 @@ class Diplomacy_Editor_Screen(ScrollPanes, EditorOverlayScreen):
         self.draw_panel(surface)
 
         small = fonts.get("small")
-        surface.blit(small.render("Nations:", True, c.UI_TEXT_DIM), (self.nat_x, self.nations_top - 20))
+        surface.blit(small.render("Countries:", True, c.UI_TEXT_DIM), (self.nat_x, self.nations_top - 20))
         pygame.draw.line(surface, (70, 70, 95), (self.cols_x - 10, p.y + 60),
                          (self.cols_x - 10, p.bottom - 16), 1)
 
         if not self.target:
-            msg = fonts.get("heading2").render("Select a nation...", True, c.UI_TEXT_LIGHT)
+            msg = fonts.get("heading2").render("Select a country...", True, c.UI_TEXT_LIGHT)
             surface.blit(msg, msg.get_rect(center=(self.cols_x + 450, p.centery)))
             return
 

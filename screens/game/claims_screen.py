@@ -71,7 +71,7 @@ class Claims_Screen(MapOverlayScreen):
                 modes = [(self.panel_rect.x + 20, row_y, "GLOBAL", "Global Claims")]
             else:
                 modes = [(self.panel_rect.x + 20, row_y, "YOURS", "Your Claims"),
-                         (self.panel_rect.x + 200, row_y, "THEIRS", "Claims On You")]
+                         (self.panel_rect.x + 200, row_y, "THEIRS", "Claims on You")]
 
             for x, y, mode, label in modes:
                 self.elements.append(make_choice_button(x, y, "brick", label, self.view_mode == mode,
@@ -150,7 +150,7 @@ class Claims_Screen(MapOverlayScreen):
 
             dest = self.get_clicked_province(event.pos)
             if not dest or dest.get("owner") in c.UNPLAYABLE_NATIONS:
-                self.map_screen.show_feedback("Can only edit claims on valid nations.")
+                self.map_screen.show_feedback("Can only edit claims on valid countries.")
                 return
 
             if self.is_picker:
@@ -238,7 +238,7 @@ class Claims_Screen(MapOverlayScreen):
                     valid_recipients.append(n_name)
 
         if not valid_recipients:
-            self.map_screen.show_feedback("No foreign nation has a valid claim on this province.")
+            self.map_screen.show_feedback("No foreign country has a valid claim on this province.")
             return
 
         # Give it to the most valid claimant (Prioritizes Cores, then Claims)
@@ -293,7 +293,7 @@ class Claims_Screen(MapOverlayScreen):
                 prov = self.map_screen.world.id_to_province.get(q["prov_id"])
                 owner = prov.get("owner", "Unknown") if prov else "Unknown"
                 queued.append((f"- Province {q['prov_id']} ({self._nation_label(owner)}): "
-                               f"{q['turns_left']} turns left", c.UI_TEXT_LIGHT))
+                               f"{count_label(q['turns_left'], 'turn')} left", c.UI_TEXT_LIGHT))
 
             active = []
             for pid in self.display_claims:
@@ -302,7 +302,7 @@ class Claims_Screen(MapOverlayScreen):
 
                 revoke_item = next((r for r in self.revoke_queue if r["prov_id"] == pid), None)
                 if revoke_item:
-                    status_text = f" (Revoking in {revoke_item['turns_left']})"
+                    status_text = f" (Revoking in {count_label(revoke_item['turns_left'], 'turn')})"
                     color = (255, 100, 100)
                 elif pid in self.core_ids:
                     status_text = " (Auto-Claimed Core)"
@@ -327,14 +327,14 @@ class Claims_Screen(MapOverlayScreen):
                 color = c.COLOR_SUCCESS_GREEN
             return text, color
 
-        justifying = [foreign_row(item, f"Actively Justifying ({item['turns']}t)")
+        justifying = [foreign_row(item, f"{count_label(item['turns'], 'turn')} left")
                       for item in self.foreign_claims_list if item["type"] == "QUEUE"]
         standing = [foreign_row(item, "Auto-Claimed Core" if item["type"] == "CORE" else "Active Claim")
                     for item in self.foreign_claims_list if item["type"] != "QUEUE"]
 
         return [
             ("Actively Justifying:", c.MENU_BOTTOM_TEXT_LINK_COLOR, justifying,
-             "No nations are actively justifying claims on you."),
+             "No countries are justifying claims on you."),
             ("Claims on You:", (255, 100, 100), standing,
              "No foreign claims on your territory."),
         ]
@@ -430,8 +430,7 @@ class Claims_Screen(MapOverlayScreen):
 
         clip_rect = pygame.Rect(self.panel_rect.x + 5, self.panel_rect.y + 90, self.panel_rect.width - 10, viewport_h)
         self.scroll.content_rect = clip_rect
-        with ui_bars.clip_scroll_region(surface, clip_rect,
-                                        draw_top=self.scroll.value != 0, draw_bottom=self.scroll.value > self.scroll.limit):
+        with ui_bars.clip_scroll_region(surface, clip_rect):
             y_off = self.panel_rect.y + 100 + self.scroll.value
             for i, section in enumerate(sections):
                 if i:

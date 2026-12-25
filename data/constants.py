@@ -1052,10 +1052,8 @@ POLITICS_AXIS_EFFECTS = {
 AI_IMMERSION_LEVELS = ("LITE", "FULL", "MAJOR", "ABSOLUTE")
 
 
-# An action the model pushed for while answering a proposal is filed rather than
-# executed, and reconsidered next turn against the ordinary rules. True restores
-# the old behaviour, where such an action skipped every war prerequisite.
-AI_LLM_DIRECT_RETALIATION = False
+# A war that the model pushes for while answering a proposal is filed as a request,
+# and reconsidered next turn against the ordinary rules.
 AI_REQUEST_REASON_LENGTH = 120
 
 # ==========================================

@@ -80,9 +80,9 @@ def draw_turn_loading_screen(map_screen, surface):
         abort_btn_rect = pygame.Rect(center_x - 110, c.SCREEN_HEIGHT - 90, 220, 45)
         already_aborting = session_state.multi_turn_abort_requested
         if already_aborting:
-            abort_label = "STOPPING..."
+            abort_label = "Stopping..."
         else:
-            abort_label = "ABORT MULTI-TURN"
+            abort_label = "Abort Multi-Turn"
 
         ui_elements.draw_pixel_button(surface, abort_btn_rect, (150, 40, 40),
                                       hover_color=(200, 60, 60), disabled=already_aborting)
@@ -97,11 +97,11 @@ def draw_turn_loading_screen(map_screen, surface):
     # Keep every phase visible and in a fixed position, including phases with no work.
     phases = (
         ("Writing Letters", "letters"),
-        ("Analyzing Global Strategy", "proactive_tasks"),
+        ("Evaluating AI Grand Strategy", "proactive_tasks"),
         ("Generating AI Movement Orders", "movement_tasks"),
-        ("Drafting Proactive Diplomatics", "proactive_llm_tasks"),
+        ("Directing AI Countries", "proactive_llm_tasks"),
         ("Processing Global Responses", "responsive_tasks"),
-        ("Re-Rendering World Maps", "refresh_tasks"),
+        ("Refreshing World Maps", "refresh_tasks"),
     )
     top = center_y + TURN_PROGRESS_FIRST_ROW_OFFSET
     for index, (label, phase) in enumerate(phases):
@@ -113,7 +113,7 @@ def draw_turn_loading_screen(map_screen, surface):
         skip_btn_rect = pygame.Rect(center_x - 100, center_y + TURN_PROGRESS_SKIP_OFFSET, 200, 40)
         ui_elements.draw_pixel_button(surface, skip_btn_rect, (150, 40, 40), hover_color=(200, 60, 60))
 
-        skip_txt = fonts.get("button").render("FORCE SKIP AI", True, c.COLOR_WHITE)
+        skip_txt = fonts.get("button").render("Force Skip AI", True, c.COLOR_WHITE)
         surface.blit(skip_txt, skip_txt.get_rect(center=skip_btn_rect.center))
 
         # Store for the event handler

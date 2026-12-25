@@ -242,7 +242,7 @@ def _build_editor_buttons(map_screen):
     # An entry without an icon shows its label instead.
     bottom_strip = (
         ("btn_ed_load", -0.5, "small_square", "blue", "Load", lambda: editor_menus.editor_load_map(map_screen), None),
-        ("btn_ed_nation", 1.5, "small", "grey", "Nation Brush", lambda: editor_menus.select_brush_nation(map_screen), None),
+        ("btn_ed_nation", 1.5, "small", "grey", "Country Brush", lambda: editor_menus.select_brush_nation(map_screen), None),
         ("btn_ed_core", 2.5, "small", "pink", "Core Brush", lambda: editor_menus.select_core_brush(map_screen), None),
         ("btn_ed_autocore", 3, "small_square", "pink", "Autocore", map_screen.auto_assign_cores, None),
         ("btn_ed_bulk", 3.5, "small_square", "blue", "Bulk Edit", lambda: editor_menus.open_bulk_editor(map_screen), "stack"),
@@ -1237,9 +1237,9 @@ def _update_war_button(map_screen, owner, pending_action, pending_turns, at_war)
                 else:
                     dw_text = "Ceasefire / Peace"
             elif my_master == owner:
-                dw_text = "Independence war"
+                dw_text = "Independence War"
             elif t_master == map_screen.session.player_country:
-                dw_text = "Preemptive war"
+                dw_text = "Preemptive War"
             else:
                 dw_text = "Declare War"
 
@@ -1357,11 +1357,11 @@ def _update_faction_offer_buttons(map_screen, owner, set_offer, at_war):
     explain_join = bool(factions_enabled and target_faction and not my_faction
                         and queries.can_choose_own_faction(player, nations))
     offers = (
-        (map_screen.btn_fac_invite, "FACTION_INVITE", "INVITE", "Invite to Faction", "green", explain_invite),
-        (map_screen.btn_fac_join_req, "JOIN_FACTION_REQ", "JOIN REQ", "Req. Join Faction", "green", explain_join),
-        (map_screen.btn_fac_create, "CREATE_FACTION", "CREATE", "Create Faction", "blue", False),
+        (map_screen.btn_fac_invite, "FACTION_INVITE", "Invite", "Invite to Faction", "green", explain_invite),
+        (map_screen.btn_fac_join_req, "JOIN_FACTION_REQ", "Join Request", "Req. Join Faction", "green", explain_join),
+        (map_screen.btn_fac_create, "CREATE_FACTION", "Create Faction", "Create Faction", "blue", False),
     )
-    set_offer(map_screen.btn_fac_kick, "KICK_FACTION_MEMBER", "KICK", "Kick from Faction", "red",
+    set_offer(map_screen.btn_fac_kick, "KICK_FACTION_MEMBER", "Kick", "Kick from Faction", "red",
               allow_fresh_offer=factions_enabled)
     return [(button, action, set_offer(button, action, status, label, color,
                                        allow_fresh_offer=not at_war, explain_leadership=explain))
@@ -1375,14 +1375,14 @@ def _update_access_buttons(map_screen, owner, set_offer):
 
     forecast_request = False
     if has_access_to_them:
-        set_offer(map_screen.btn_cancel_mil_access, "CANCEL_MILITARY_ACCESS", "CANCEL ACCESS", "Cancel Mil. Access", "orange")
+        set_offer(map_screen.btn_cancel_mil_access, "CANCEL_MILITARY_ACCESS", "Cancel Access", "Cancel Mil. Access", "orange")
         set_btn(map_screen.btn_req_mil_access, False, False, "", "blue")
     else:
         set_btn(map_screen.btn_cancel_mil_access, False, False, "", "orange")
-        forecast_request = set_offer(map_screen.btn_req_mil_access, "REQ_MILITARY_ACCESS", "REQ ACCESS", "Request Mil. Access", "blue")
+        forecast_request = set_offer(map_screen.btn_req_mil_access, "REQ_MILITARY_ACCESS", "Request Access", "Request Mil. Access", "blue")
 
     if they_have_access_to_me:
-        set_offer(map_screen.btn_revoke_mil_access, "REVOKE_MILITARY_ACCESS", "REVOKE ACCESS", "Revoke Mil. Access", "red")
+        set_offer(map_screen.btn_revoke_mil_access, "REVOKE_MILITARY_ACCESS", "Revoke Access", "Revoke Mil. Access", "red")
     else:
         set_btn(map_screen.btn_revoke_mil_access, False, False, "", "red")
     return forecast_request
@@ -1401,7 +1401,7 @@ def _update_foreign_country_buttons(map_screen, owner):
     def set_offer(button, action, status, label, color, *, allow_fresh_offer=True, explain_leadership=False):
         """Show the draft state or use the shared rule for a fresh offer."""
         if pending_action == action:
-            label = f"UNDO {status}" if pending_turns == 0 else "WAITING..."
+            label = f"Undo {status}" if pending_turns == 0 else "Waiting for Answer"
             set_btn(button, True, True, label, color)
             return False
         result = availability(map_screen, player, owner, action) if allow_fresh_offer else None
@@ -1412,8 +1412,8 @@ def _update_foreign_country_buttons(map_screen, owner):
         return bool(allowed or feedback)
 
     _update_war_button(map_screen, owner, pending_action, pending_turns, at_war)
-    forecast_join_wars = set_offer(map_screen.btn_join_wars, "JOIN_WARS", "JOIN WARS", "Join Wars", "orange")
-    forecast_call_to_arms = set_offer(map_screen.btn_call_to_arms, "CALL_TO_ARMS", "CALL TO ARMS", "Call to Arms", "red")
+    forecast_join_wars = set_offer(map_screen.btn_join_wars, "JOIN_WARS", "Join Wars", "Join Wars", "orange")
+    forecast_call_to_arms = set_offer(map_screen.btn_call_to_arms, "CALL_TO_ARMS", "Call to Arms", "Call to Arms", "red")
 
     volunteer_state = _update_volunteer_buttons(map_screen, owner, pending_action, pending_turns)
     _update_guarantee_button(map_screen, owner, pending_action, pending_turns)

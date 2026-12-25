@@ -90,6 +90,8 @@ class AIWorld:
         self.coastal_provinces = []
         self.combat_provinces = []
         self.water_ids = set()
+        #: Dropping the dangling ids up front lets the pathfinder walk an edge
+        #: without looking the destination province up to confirm it is real.
         self.neighbor_ids = {
             prov_id: [neighbor_id for neighbor_id in prov.get("neighbors", ())
                       if neighbor_id in id_to_province]

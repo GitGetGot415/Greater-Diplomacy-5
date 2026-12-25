@@ -824,17 +824,6 @@ def _assign_air_transport(context, country, plane, base, repositions, units_info
     return not cargo
 
 
-def build_neighbor_index(id_to_province):
-    """Maps each tile to its neighbours that actually exist on the map.
-
-    Dropping the dangling ids up front is what lets the pathfinder walk an edge
-    without looking the destination province up just to confirm it is real.
-    """
-    return {
-        p_id: [n_id for n_id in prov.get("neighbors", ()) if n_id in id_to_province]
-        for p_id, prov in id_to_province.items()
-    }
-
 def _tile_depth(capacity, tile):
     """How many units `tile` can actually use: a front rank, and its relief.
 

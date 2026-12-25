@@ -43,14 +43,14 @@ RECEIVED_ACTIONS = ["WAR_DECLARATION", "JOIN_WARS", "CALL_TO_ARMS", "CREATE_FACT
 TRIGGER_TYPES = ["AI Only", "Player Only", "Both"]
 
 CONDITION_FIELDS = {
-    "country": (["=="], "(Target Nation ID, comma separated)"),
-    "countries": (["=="], "(Target Nation IDs, comma separated)"),
-    "country_or_self": (["=="], "(Target Nation ID, or blank for self)"),
+    "country": (["=="], "(Target Country ID, comma separated)"),
+    "countries": (["=="], "(Target Country IDs, comma separated)"),
+    "country_or_self": (["=="], "(Target Country ID, or blank for self)"),
     "count": (NUMERIC_OPS, "(This country's count)"),
     "random": (TURN_OPS, ""),
-    "received_action": (RECEIVED_ACTIONS, "(Sender Nation ID)"),
+    "received_action": (RECEIVED_ACTIONS, "(Sender Country ID)"),
     "none": (["=="], ""),
-    "compare_countries": (["==", "!="], "(Target Nation IDs, comma separated)"),
+    "compare_countries": (["==", "!="], "(Target Country IDs, comma separated)"),
     "compare_tiles": (["==", "!="], ""),
 }
 
@@ -1063,17 +1063,13 @@ class _EventEditScreen(_ModalScreen):
                 EDITOR_PANEL_STYLES["scripted_event_lists"])
 
         small = fonts.get("small")
-        scroll_conds, max_conds = self.pane("conds").value, self.pane("conds").limit
-        with ui_bars.clip_scroll_region(surface, self.pane("conds").content_rect,
-                                        draw_top=scroll_conds != 0, draw_bottom=scroll_conds > max_conds):
+        with ui_bars.clip_scroll_region(surface, self.pane("conds").content_rect):
             for hint, x, y in self._hints:
                 if hint:
                     surface.blit(small.render(hint, True, (150, 150, 165)),
                                  (x, y + self.ROW_HEIGHT // 2 - 8))
 
-        scroll_acts, max_acts = self.pane("acts").value, self.pane("acts").limit
-        with ui_bars.clip_scroll_region(surface, self.pane("acts").content_rect,
-                                        draw_top=scroll_acts != 0, draw_bottom=scroll_acts > max_acts):
+        with ui_bars.clip_scroll_region(surface, self.pane("acts").content_rect):
             for kind, payload, rect in self._previews:
                 self._draw_preview(surface, kind, payload, rect)
 
@@ -1218,7 +1214,7 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
 
     def open_event(self, event_idx=None):
         if not self.target:
-            dialogs.show_warning("Scripted Events Editor", "Select a nation first.")
+            dialogs.show_warning("Scripted Events Editor", "Select a country first.")
             return
         _run(_EventEditScreen(self.map_screen, self.map_ref, self.target, event_idx))
         self.refresh_ui()
@@ -1318,16 +1314,16 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
 
     def draw_body(self, surface):
         p = self.panel_rect
-        self.label(surface, "Nations:", (self.nat_x, self.nations_top - 20))
+        self.label(surface, "Countries:", (self.nat_x, self.nations_top - 20))
         pygame.draw.line(surface, (70, 70, 95), (self.events_x - 20, p.y + 46),
                          (self.events_x - 20, p.bottom - 16), 1)
 
-        heading = "Select a nation..." if not self.target else f"Events for: {self.target}"
+        heading = "Select a country..." if not self.target else f"Events for: {self.target}"
         surface.blit(fonts.get("heading2").render(heading, True, c.COLOR_GOLD_HIGHLIGHT),
                      (self.events_x, p.y + 88))
 
         if self.target and not self._events():
-            self.label(surface, "No events for this nation yet.",
+            self.label(surface, "No events for this country yet.",
                        (self.events_x + 4, self.events_top + 8), c.UI_TEXT_MUTED)
 
         self.draw_list_scrollbar(surface, self.nat_x + self.NAT_W - 18, self.nations_top,

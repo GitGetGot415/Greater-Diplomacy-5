@@ -110,8 +110,7 @@ class Research_Edit_Screen(EditorOverlayScreen):
         view_h = p.height - 140
         clip_rect = self.scroll.content_rect or pygame.Rect(p.x + 5, p.y + 60, p.width - 10, p.height - 140)
 
-        with ui_bars.clip_scroll_region(surface, clip_rect,
-                                        draw_top=self.scroll.value != 0, draw_bottom=self.scroll.value > self.scroll.limit):
+        with ui_bars.clip_scroll_region(surface, clip_rect):
             for i, y in self.layout_list_rows(len(self.techs), self.ROW_HEIGHT, row_top, view_h=view_h,
                                               cull_top=p.y + 60, cull_bottom=p.bottom - 70):
                 tech = self.techs[i]
@@ -227,7 +226,7 @@ class Research_List_Screen(NationListOverlayScreen):
 
         current_year = getattr(self.map_screen.world.time_manager, "year", c.START_YEAR)
         msg = (
-            f"This will turn ON Force Time-Appropriate Research, resetting the research of ALL nations "
+            f"This will turn ON Force Time-Appropriate Research, resetting the research of ALL countries "
             f"on the map to match the time-appropriate research levels for year {current_year} "
             f"(the scenario's start year), exactly as if a random scenario was created in {current_year}.\n\n"
             f"While this stays on, changing the scenario's start date will automatically re-align research "

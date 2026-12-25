@@ -22,7 +22,6 @@ from data import queries
 import unittest
 
 
-import data.constants as c
 from map_logic.ai import ai_director, ai_prompts
 from tests.stub_map_screen import MapDouble
 from tests.test_ai_responses import lines_for
@@ -153,17 +152,6 @@ class ProactiveWordingTests(unittest.TestCase):
                                      "truces": {}, "pending_diplomacy": {}, "name": "Italy"}
         self.assertEqual(self.retaliate("Our line is breaking. Come now.", "CALL_TO_ARMS"),
                          ["Our line is breaking. Come now."])
-
-    def test_a_war_declaration_still_carries_its_wargoal(self):
-        """Its message field is the wargoal, not prose -- the same exception
-        PROACTIVE_PROPOSALS.queued_message already makes."""
-        real = c.AI_LLM_DIRECT_RETALIATION
-        c.AI_LLM_DIRECT_RETALIATION = True
-        try:
-            sent = self.retaliate("We march at dawn.", "WAR_DECLARATION")
-        finally:
-            c.AI_LLM_DIRECT_RETALIATION = real
-        self.assertEqual(sent, [c.WARGOAL_NO_CB])
 
 
 if __name__ == "__main__":

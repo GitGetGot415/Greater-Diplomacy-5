@@ -12,7 +12,7 @@ class Translation_Menu(ButtonMenuScreen):
     """Choose which game's map format should be used for translation."""
 
     back_state = "MENU"
-    title = "TRANSLATE MAPS"
+    title = "Translate Maps"
     bg_color = (20, 45, 55)
     caption = "Choose the map format you want to translate."
 
@@ -111,7 +111,7 @@ class SaveTranslationScreen(Screen):
 class Greater_Diplomacy_4_Translation(SaveTranslationScreen):
     """Import a standard Greater Diplomacy 4 save into a new GD5 save."""
 
-    title = "GREATER DIPLOMACY 4 TRANSLATION"
+    title = "Greater Diplomacy 4 Translation"
     translator = gd4_translation
     translation_error = gd4_translation.GD4TranslationError
     background_color = (35, 35, 55)
@@ -128,7 +128,7 @@ class Greater_Diplomacy_4_Translation(SaveTranslationScreen):
 class Greater_Diplomacy_Hex_Translation(SaveTranslationScreen):
     """Import a Greater Diplomacy Hex Edition save into a generated GD5 map."""
 
-    title = "GREATER DIPLOMACY HEX EDITION TRANSLATION"
+    title = "Greater Diplomacy Hex Edition Translation"
     translator = gdhex_translation
     translation_error = gdhex_translation.GDHEXTranslationError
     background_color = (45, 35, 45)

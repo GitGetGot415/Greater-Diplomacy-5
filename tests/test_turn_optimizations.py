@@ -88,7 +88,7 @@ class PathSearchCacheTests(unittest.TestCase):
             3: {"id": 3, "neighbors": [1, 4], "owner": "A"},
             4: {"id": 4, "neighbors": [2, 3], "owner": "B"},
         }
-        self.neighbors = ai_movement.build_neighbor_index(self.provinces)
+        self.neighbors = {tile: province["neighbors"] for tile, province in self.provinces.items()}
         self.context = map_double(id_to_province=self.provinces, nation_data={"A": {}, "B": {}})
         self.cache = {}
 
@@ -151,7 +151,7 @@ class PathSearchCacheTests(unittest.TestCase):
         self.provinces[2]["owner"] = "Ocean"
         self.provinces[3]["neighbors"] = [1]
         self.provinces[4]["owner"] = "A"
-        self.neighbors = ai_movement.build_neighbor_index(self.provinces)
+        self.neighbors = {tile: province["neighbors"] for tile, province in self.provinces.items()}
         self.assertEqual(self.route({}, targets=(4,), water_ids={2}, allow_embark=True), [2, 4])
         self.assertEqual(self.route({}, targets=(4,), water_ids={2}), [])
 

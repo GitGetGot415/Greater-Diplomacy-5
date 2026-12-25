@@ -707,7 +707,7 @@ class Messages_Screen(Screen):
         header_width = theme_x - MSG_LEFT_PANE_W - 2 * MSG_MARGIN - flag_space
         self.header_surface = header_font.render(text_utils.fit_text(header, header_font, header_width), True, (241, 245, 250))
         self.sidebar_title_surface = fonts.get("normal").render("Messages", True, (220, 229, 240))
-        self.empty_thread_surface = header_font.render("Select a nation to view communications.", True, MSG_EMPTY_TEXT_COLOR)
+        self.empty_thread_surface = header_font.render("Select a country to view communications.", True, MSG_EMPTY_TEXT_COLOR)
         history_contacts = set()
         for msg in inbox:
             sender = msg.get("sender", "")
@@ -1292,7 +1292,7 @@ class Messages_Screen(Screen):
                                                    style_name="message",
                                                    border_color=MSG_SELECTED_ACCENT if compose_active else (80, 90, 106))
             text_rect = input_rect.inflate(-24, -12)
-            with ui_bars.clip_scroll_region(surface, text_rect, draw_top=False, draw_bottom=False):
+            with ui_bars.clip_scroll_region(surface, text_rect):
                 x = text_rect.x - max(0, self.compose_surface.get_width() - text_rect.width)
                 surface.blit(self.compose_surface, (x, text_rect.centery - self.compose_surface.get_height() // 2))
         if self.bar_shown < 1.0:
@@ -1315,7 +1315,7 @@ class Messages_Screen(Screen):
         now = time.monotonic()
         interactive = self.selected_recipient is not None and exit_started is None
         exit_progress = max(0.0, min(1.0, (now - exit_started) / MSG_BUBBLE_EXIT_ANIM_SECONDS)) if exit_started is not None else None
-        with ui_bars.clip_scroll_region(surface, rect, draw_top=scroll_y < max_scroll, draw_bottom=scroll_y != 0):
+        with ui_bars.clip_scroll_region(surface, rect):
             for prepared in messages:
                 current_y -= prepared["box_height"]
                 msg = prepared["msg_data"]

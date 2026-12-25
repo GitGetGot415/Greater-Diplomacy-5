@@ -28,7 +28,7 @@ class Translate(Screen):
     side of this are somebody's work in a different game.
     """
     back_state = "TRANSLATION_MENU"
-    title = "TRANSLATE MAPS"
+    title = "Translate Maps"
 
     ROW_HEIGHT = 60
     DIRECTION_TOP = 90

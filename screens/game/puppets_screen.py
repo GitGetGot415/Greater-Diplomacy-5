@@ -125,7 +125,7 @@ class Puppets_Screen(Screen):
         self.elements = [make_back_button(self.exit_screen, pos=(p.left + self.PADDING, header_y))]
         create = Button(p.right - self.PADDING - self.CREATE_BUTTON_WIDTH, header_y,
                         (self.CREATE_BUTTON_WIDTH, self.CONTROL_HEIGHT),
-                        "blue", "Create Nation", self.open_create_puppet)
+                        "blue", "Create Country", self.open_create_puppet)
         editable = (not (self.map_screen.session.is_editor or self.map_screen.session.tactical_mode)
                     and self.player == self.map_screen.session.player_country
                     and queries.realtime_turn_open(self.map_screen))
@@ -401,12 +401,12 @@ class Create_Puppet_Screen(MapOverlayScreen):
         self.refresh_ui()
 
     def get_panel_title(self):
-        return "Create Nation: " + queries.get_country_display_name(
+        return "Create Country: " + queries.get_country_display_name(
             self.releasing_country, self.map_screen.world.nation_data)
 
     def can_edit_realtime(self):
         if not queries.can_release_nations_for(self.map_screen, self.releasing_country):
-            self.map_screen.show_feedback("You cannot create nations from this country.")
+            self.map_screen.show_feedback("You cannot create countries from this country.")
             return False
         return can_edit_diplomacy(self.map_screen)
 
@@ -414,7 +414,7 @@ class Create_Puppet_Screen(MapOverlayScreen):
         if not self.can_edit_realtime():
             return
         if release_type not in c.PUPPET_RELEASE_TYPES:
-            raise ValueError("Unknown nation creation type.")
+            raise ValueError("Unknown country creation type.")
         self.release_type = release_type
         self.refresh_ui()
 
@@ -620,11 +620,10 @@ class Create_Puppet_Screen(MapOverlayScreen):
         self.draw_panel(surface)
         if not self.valid_subjects:
             font = fonts.get("normal")
-            surface.blit(font.render("No nations available to create.", True, c.UI_TEXT_MUTED),
+            surface.blit(font.render("No countries available to create.", True, c.UI_TEXT_MUTED),
                          (self.panel_rect.x + 30, self.panel_rect.y + self.ROW_TOP))
         else:
-            with ui_bars.clip_scroll_region(surface, self.scroll.content_rect,
-                                            draw_top=self.scroll.value != 0, draw_bottom=self.scroll.value > self.scroll.limit):
+            with ui_bars.clip_scroll_region(surface, self.scroll.content_rect):
                 for index, (name, detail) in enumerate(self.release_row_surfaces):
                     y = self.panel_rect.y + self.ROW_TOP + index * self.ROW_HEIGHT + self.scroll.value
                     surface.blit(name, (self.panel_rect.x + 20, y + 3))
@@ -950,7 +949,7 @@ def open_puppets_menu(map_screen):
     if map_screen.session.player_country == "Spectator":
         if (map_screen.session.is_networked
                 or map_screen.session.is_editor or map_screen.session.tactical_mode):
-            map_screen.show_feedback("Spectators can create nations only in a local strategic game.")
+            map_screen.show_feedback("Spectators can create countries only in a local strategic game.")
             return
 
         def selected(country_id):
@@ -958,7 +957,7 @@ def open_puppets_menu(map_screen):
                 _run_pygame_sub_screen(map_screen, Create_Puppet_Screen(map_screen, country_id))
 
         countries = sorted(queries.get_living_nations(map_screen.world.map_data))
-        pickers.open_listbox_selector(map_screen, "Create Nation", "Choose a country to create a nation from:",
+        pickers.open_listbox_selector(map_screen, "Create Country", "Choose the country to create a new country from:",
                                       queries.country_picker_items(countries, map_screen.world.nation_data), selected,
                                       close_on_select=False)
         return

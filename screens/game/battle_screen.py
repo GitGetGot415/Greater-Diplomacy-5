@@ -645,10 +645,8 @@ class Battle_Screen(ModalScreen):
             turns_text = "time unknown"
         elif turns == 0:
             turns_text = "already winning"
-        elif turns == 1:
-            turns_text = "in 1 turn"
         else:
-            turns_text = f"in {turns} turns"
+            turns_text = f"in {count_label(turns, 'turn')}"
 
         line_y = rect.y + 24
         prefix = small.render("Expected winner:", True, c.UI_TEXT_LIGHT)

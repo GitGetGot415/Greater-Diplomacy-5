@@ -54,7 +54,7 @@ class Mods(FolderListState):
     _row_subtext = ()
 
     back_state = "MENU"
-    title = "MODS"
+    title = "Mods"
 
     ROW_HEIGHT = 60
     ROW_TOP = 130

@@ -193,8 +193,7 @@ class CheckboxListScreen(ModalScreen):
         header_font = fonts.get("normal")
         note_font = fonts.get("small")
         row_w, _row_h = c.SIZES["checkbox_row"]
-        with ui_bars.clip_scroll_region(surface, self.scroll.content_rect,
-                                        draw_top=self.scroll.value != 0, draw_bottom=self.scroll.value > self.scroll.limit):
+        with ui_bars.clip_scroll_region(surface, self.scroll.content_rect):
             for el in self.elements:
                 if getattr(el, "is_scrollable", False):
                     el.draw(surface)

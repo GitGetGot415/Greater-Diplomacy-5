@@ -4,6 +4,7 @@ import pygame
 
 import data.constants as c
 from data import queries
+from data.number_utils import count_label
 from ui.navigation.screen import Screen
 from ui.rendering.font_manager import fonts
 from ui.widgets import flag_icons
@@ -57,32 +58,32 @@ class CountrySummaryScreen(Screen):
         scope = "Total" if military["complete"] else "Visible"
         multiplier = military["damage_multiplier"]
         return [
-            f"Damage modifier: {multiplier - 1.0:+.2%} ({multiplier:.3g}x)",
-            f"{scope} damage output: {military['raw_damage_output']:,.2f} "
+            f"Damage Modifier: {multiplier - 1.0:+.2%} ({multiplier:.3g}x)",
+            f"{scope} Damage Output: {military['raw_damage_output']:,.2f} "
             f"x {multiplier:.6g} = {military['damage_output']:,.2f}",
-            f"{scope} units: {military['unit_count']:,}",
-            f"Quality and policies: {military['political_damage_multiplier']:.3g}x damage",
-            f"Conscription bonus: +{military['conscription_damage_bonus']:.2%}",
+            f"{scope} Units: {military['unit_count']:,}",
+            f"Quality and Policies: {military['political_damage_multiplier']:.3g}x damage",
+            f"Conscription Bonus: +{military['conscription_damage_bonus']:.2%}",
         ]
 
     def _politics_lines(self):
         politics = self.summary["politics"]
-        lines = [f"Political position: {politics['label']} ({politics['value']:+d})"]
+        lines = [f"Political Position: {politics['label']} ({politics['value']:+d})"]
         if politics["drift"] is not None:
             direction = {-1: "Liberalising", 0: "Holding", 1: "Centralising"}[politics["drift"]]
-            lines.append(f"Political direction: {direction}")
-        lines += [f"Economic position: {politics['economic_label']} ({politics['economic_value']:+d})",
-                  f"Quality position: {politics['quality_label']} ({politics['quality_value']:+d})",
-                  f"Strategy position: {politics['strategy_label']} ({politics['strategy_value']:+d})",
-                  f"Province manpower: {politics['tile_manpower_multiplier']:.2f}x",
-                  f"Factory output: {politics['factory_multiplier']:.2f}x",
-                  f"Base research modifier: {politics['research_multiplier'] - 1.0:+.2%}"]
+            lines.append(f"Political Direction: {direction}")
+        lines += [f"Economic Position: {politics['economic_label']} ({politics['economic_value']:+d})",
+                  f"Quality Position: {politics['quality_label']} ({politics['quality_value']:+d})",
+                  f"Strategy Position: {politics['strategy_label']} ({politics['strategy_value']:+d})",
+                  f"Province Manpower: {politics['tile_manpower_multiplier']:.2f}x",
+                  f"Factory Output: {politics['factory_multiplier']:.2f}x",
+                  f"Base Research Modifier: {politics['research_multiplier'] - 1.0:+.2%}"]
         if not politics["policies"]:
             lines.append("Policies: None")
         for policy in politics["policies"]:
             state = policy["status"].lower().capitalize()
             remaining = policy["turns_remaining"]
-            suffix = f", {remaining} turns remaining" if remaining else ""
+            suffix = f", {count_label(remaining, 'turn')} left" if remaining else ""
             lines.append(f"{policy['name']}: {state}{suffix}")
         return lines
 
@@ -90,12 +91,12 @@ class CountrySummaryScreen(Screen):
         diplomacy = self.summary["diplomacy"]
         return [
             [(f"Faction: {diplomacy['faction'] or 'None'}", None)],
-            [("Faction leader: ", None)] + self._country_parts(
+            [("Faction Leader: ", None)] + self._country_parts(
                 [diplomacy['faction_leader']] if diplomacy['faction_leader'] else []),
-            [("Faction members: ", None)] + self._country_parts(diplomacy['faction_members']),
+            [("Faction Members: ", None)] + self._country_parts(diplomacy['faction_members']),
             [("Overlord: ", None)] + self._country_parts([diplomacy['master']] if diplomacy['master'] else []),
             [(f"Puppets ({len(diplomacy['puppets'])}): ", None)] + self._country_parts(diplomacy['puppets']),
-            [("At war with: ", None)] + self._country_parts(diplomacy['enemies']),
+            [("At War With: ", None)] + self._country_parts(diplomacy['enemies']),
         ]
 
     def _card(self, title, lines, economy=False, inline=False):
@@ -114,8 +115,8 @@ class CountrySummaryScreen(Screen):
         if economy and economy_data["available"]:
             height += ECONOMY_ROW_HEIGHT * (len(economy_data["resources"]) + 1)
             details_y = height + CARD_PADDING
-            details = [f"Conscription (manpower kept): {economy_data['conscription']:.0%}",
-                       f"Fuel conversion (materials): {economy_data['conversion']:.0%}"]
+            details = [f"Conscription (Manpower Kept): {economy_data['conscription']:.0%}",
+                       f"Fuel Conversion (Materials): {economy_data['conversion']:.0%}"]
             # Older multiplayer summaries may omit the amount or the rate.
             if (spent := economy_data.get("research_funding_spent")) is not None:
                 funding = f"{spent:,} materials per turn"

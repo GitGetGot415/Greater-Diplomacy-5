@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import pygame
 import data.constants as c
 from data import queries
+from data.number_utils import count_label
 from ui.background_styles import POLITICS_PANEL_STYLES
 from ui.widgets import ui_elements
 from ui.widgets.text_utils import wrap_text
@@ -332,8 +333,8 @@ class Politics_Screen(Screen):
         elif after and after["status"] == politics.POLICY_CANCELLING:
             message = "%s will cancel next turn." % definition["name"]
         else:
-            message = "%s activates in %d turns." % (definition["name"],
-                                                        politics.POLICY_ACTIVATION_TURNS)
+            message = "%s activates in %s." % (definition["name"],
+                                                count_label(politics.POLICY_ACTIVATION_TURNS, "turn"))
         self.map_screen.show_feedback(message)
         self.map_screen.invalidate_map_presentation_cache()
         self.refresh_ui()

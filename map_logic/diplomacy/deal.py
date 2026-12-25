@@ -40,6 +40,7 @@ from contextvars import ContextVar
 
 import data.constants as c
 from data import queries
+from data.number_utils import count_label
 from map_logic.diplomacy import faction_records
 from map_logic.diplomacy.action_definitions import TRADE_DEAL_TITLE
 
@@ -255,9 +256,9 @@ def validate(deal, map_data=None, nation_data=None, reach_index=None):
     everyone = parties(deal)
     receiver_ids = receiver_ids_by_recipient(deal)
     if not deal["sides"].get("a") or not deal["sides"].get("b"):
-        problems.append("A deal needs a nation on both sides.")
+        problems.append("A deal needs a country on both sides.")
     if set(deal["sides"]["a"]) & set(deal["sides"]["b"]):
-        problems.append("A nation cannot be on both sides of a deal.")
+        problems.append("A country cannot be on both sides of a deal.")
     if not clauses(deal):
         problems.append("A deal with no terms is not a deal.")
 
@@ -974,7 +975,7 @@ def describe(deal, viewer=None, nation_data=None):
             lines.append(f"{name(clause['subject'])} become a puppet of {name(clause['master'])}.")
         elif kind == DEMILITARIZE:
             lines.append(f"{name(clause['nation'])} may raise no new units "
-                         f"for {int(clause.get('turns', 0))} turns.")
+                         f"for {count_label(int(clause.get('turns', 0)), 'turn')}.")
         elif kind == MILITARY_ACCESS:
             lines.append(f"{name(clause['grantor'])} grant passage to {name(clause['grantee'])}.")
         elif kind == FACTION_EXIT:

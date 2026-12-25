@@ -527,7 +527,7 @@ class FocusTreeScreen(Screen):
         turns = node["turns"]
         add_pair("Duration: ", count_label(turns, "turn"))
         if state == "active":
-            add_pair("Turns remaining: ", str(self.progress["turns_remaining"]), c.COLOR_GOLD_HIGHLIGHT)
+            add_pair("Time Left: ", count_label(self.progress["turns_remaining"], "turn"), c.COLOR_GOLD_HIGHLIGHT)
 
         completed = set(self.progress.get("completed", []))
         chosen = completed | ({self.progress["active"]} if self.progress.get("active") else set())

@@ -106,15 +106,13 @@ class ScrollPanes:
         needs -- a flag, a line of stat icons -- since a Button can only render
         one string and the decoration has to crop with the row it belongs to.
         """
-        # ui_bars owns clipping and scroll indicators for every pane.
+        # ui_bars owns clipping for every pane.
 
         rects = self.pane_rects() if rects is None else rects
         for name, rect in rects.items():
             if not rect:
                 continue
-            scroll, limit = self.pane_scroll(name), self.pane_scroll_limit(name)
-            with ui_bars.clip_scroll_region(surface, rect,
-                                            draw_top=scroll != 0, draw_bottom=scroll > limit):
+            with ui_bars.clip_scroll_region(surface, rect):
                 if backdrops and name in backdrops:
                     backdrops[name](surface)
                 for el in self.elements:

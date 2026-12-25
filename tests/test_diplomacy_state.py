@@ -270,7 +270,7 @@ class ForceCategoryTests(unittest.TestCase):
 
     def test_the_ai_counts_cavalry_as_armour(self):
         q = self.categories()
-        self.assertEqual(q.ai_force_category("Cavalry"), q.AI_FORCE_TANKS)
+        self.assertEqual(q.ai_force_category("Cavalry"), "TANKS")
 
     def test_the_production_screen_still_counts_cavalry_as_infantry(self):
         """If these two ever agree, one of them has been changed by accident."""
@@ -279,7 +279,7 @@ class ForceCategoryTests(unittest.TestCase):
 
     def test_infantry_wins_over_armour(self):
         q = self.categories()
-        self.assertEqual(q.ai_force_category("Infantry Tank"), q.AI_FORCE_INFANTRY)
+        self.assertEqual(q.ai_force_category("Infantry Tank"), "INFANTRY")
 
     def test_convoys_are_not_counted_at_all(self):
         self.assertIsNone(self.categories().ai_force_category("Convoy"))

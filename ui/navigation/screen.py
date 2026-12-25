@@ -539,8 +539,7 @@ class Screen(ScrollPaneOwner):
         """
         scroll = self.scroll
         scroll.content_rect = clip_rect
-        with ui_bars.clip_scroll_region(surface, clip_rect,
-                                        draw_top=scroll.value != 0, draw_bottom=scroll.value > scroll.limit):
+        with ui_bars.clip_scroll_region(surface, clip_rect):
             for i, y in self.layout_list_rows(len(lines), line_h, top, view_h=view_h,
                                               cull_top=clip_rect.top, cull_bottom=clip_rect.bottom):
                 surface.blit(font.render(lines[i], True, color_for(lines[i])), (x, y))
@@ -682,8 +681,7 @@ class Screen(ScrollPaneOwner):
 
         scroll = self.scroll
         if scroll.content_rect:
-            with ui_bars.clip_scroll_region(surface, scroll.content_rect,
-                                            draw_top=scroll.value != 0, draw_bottom=scroll.value > scroll.limit):
+            with ui_bars.clip_scroll_region(surface, scroll.content_rect):
                 if self.draw_scroll_backdrop is not None:
                     self.draw_scroll_backdrop(surface)
                 for el in scrollable:

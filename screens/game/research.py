@@ -173,7 +173,7 @@ class ResearchCountrySelectScreen(ListSelectScreen):
         self.mode = "VIEW"
         items = queries.country_picker_items(queries.get_living_nations(map_screen.world.map_data),
                                              map_screen.world.nation_data, sort_by_name=True)
-        super().__init__(map_screen, "Select Nation's Research", "Select Nation to View or Edit Research:",
+        super().__init__(map_screen, "Select Country's Research", "Select Country to View or Edit Research:",
                          items, self.open_country)
 
     def edit_allowed(self):
@@ -226,7 +226,7 @@ class ResearchDetailsScreen(ModalScreen):
     TITLE_Y_OFFSET = MODAL_TITLE_Y
 
     def __init__(self, research, node):
-        super().__init__(research, node["display_name"].upper())
+        super().__init__(research, node["display_name"])
         self.research = research
         self.node = node
         self.unit_library = research.unit_library
@@ -464,7 +464,7 @@ class ResearchDetailsScreen(ModalScreen):
             elif entity in self.building_library:
                 s = self.modal_building_costs[entity]
 
-                txt1 = f"Construction Time: {max(1, s.get('time',0) // 1)} turns"
+                txt1 = f"Construction Time: {count_label(max(1, s.get('time', 0) // 1), 'turn')}"
                 surface.blit(font_small.render(txt1, True, c.UI_TEXT_LIGHT), (text_x, y_off))
                 y_off += self.modal_body_line_step
 
@@ -858,7 +858,7 @@ class Research_Screen(Screen):
         category = self.current_category
         name = queries.get_country_display_name(self.subject, self.map_screen.world.nation_data)
         prefix = f"{name} -- " if self.editing_starting_research or self.subject != self.map_screen.session.player_country else ""
-        self.header_title_surface = font.render(f"{prefix}VIEWING: {category}", True, c.COLOR_WHITE)
+        self.header_title_surface = font.render(f"{prefix}Viewing: {category.title()}", True, c.COLOR_WHITE)
         self.header_output_rect = None
         if self.editing_research_levels:
             hud_font = fonts.get("button")

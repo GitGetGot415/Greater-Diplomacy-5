@@ -557,7 +557,7 @@ def _editor_close_rect(rect):
 
 def _draw_editor_chrome(surface, rect):
     title_font, text_font = fonts.get("button"), fonts.get("tiny")
-    title = title_font.render("EDIT ARMY", True, (235, 245, 255))
+    title = title_font.render("Edit Army", True, (235, 245, 255))
     surface.blit(title, (rect.x + 18, rect.y + 11))
     close = _editor_close_rect(rect)
     ui_elements.draw_pixel_button(surface, close, (130, 45, 45))
@@ -577,7 +577,7 @@ def _draw_custom_symbol_editor(map_screen, surface):
         return
     rect = _custom_symbol_editor_rect()
     title_font, text_font = fonts.get("button"), fonts.get("tiny")
-    title = title_font.render("DRAW CUSTOM EMBLEM", True, (235, 245, 255))
+    title = title_font.render("Draw Custom Emblem", True, (235, 245, 255))
     surface.blit(title, (rect.x + 18, rect.y + 15))
     instructions = text_font.render("20 x 20 pixels; red, black, or erase", True,
                                     (205, 220, 240))
@@ -1093,7 +1093,7 @@ def draw(map_screen, surface, orders_screen=None, selected_ids=None):
         return
     ui_elements.draw_pixel_panel(surface, tray, TRAY_BG, (100, 145, 215))
     title_font, text_font = fonts.get("tiny"), fonts.get("tiny")
-    title = title_font.render("ARMIES", True, (185, 215, 255))
+    title = title_font.render("Armies", True, (185, 215, 255))
     surface.blit(title, (tray.x + 8, tray.y + 5))
     clip = surface.get_clip()
     surface.set_clip(tray)

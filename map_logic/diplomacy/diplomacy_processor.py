@@ -76,7 +76,7 @@ def _submit_diplomacy_action(context, player_name, target_name, action_type, cus
     pending = nation_data[player_name].get("pending_diplomacy", {})
     current_action = get_pending_action(nation_data, player_name, target_name)
     if current_action == action_type:
-        return "This diplomatic action is already pending with this nation."
+        return "This diplomatic action is already pending with this country."
     if current_action is not None:
         # NEW: Allow upgrading a drafted text message into a formal diplomatic action
         info = pending.get(target_name, {})
@@ -90,7 +90,7 @@ def _submit_diplomacy_action(context, player_name, target_name, action_type, cus
             pass # Safe to overwrite an executed unilateral action
         else:
             # Prevents declaring war while an alliance request is pending, etc.
-            return "A diplomatic action is already pending with this nation!"
+            return "A diplomatic action is already pending with this country!"
 
     available = availability(context, player_name, target_name, action_type, phase="send" if send_now else "draft",
                              allow_member_disband=allow_member_disband)
@@ -738,34 +738,24 @@ class _Retaliation:
 
 
 def _retaliate_war_declaration(move):
+    # Filed as a request rather than executed. Declaring here skipped
+    # every prerequisite the proactive pass enforces -- the waiting
+    # period at the start of a game, the requirement to share a border,
+    # the need for a wargoal at all -- and went to war with WARGOAL_NO_CB
+    # on a nation the AI might not even be able to reach. Next turn's
+    # candidate generation drains this and puts it through the same
+    # legality and desirability checks as everything else, so a demand
+    # that survives is one the nation could legitimately have made.
     nation_data = move.world_state.nation_data
-    if not c.AI_LLM_DIRECT_RETALIATION:
-        # Filed as a request rather than executed. Declaring here skipped
-        # every prerequisite the proactive pass enforces -- the waiting
-        # period at the start of a game, the requirement to share a border,
-        # the need for a wargoal at all -- and went to war with WARGOAL_NO_CB
-        # on a nation the AI might not even be able to reach. Next turn's
-        # candidate generation drains this and puts it through the same
-        # legality and desirability checks as everything else, so a demand
-        # that survives is one the nation could legitimately have made.
-        requests = nation_data[move.country].setdefault("ai_requests", [])
-        requests.append({
-            "action": "WAR_DECLARATION", "target": move.target,
-            "reason": move.reply.get("message", "")[:c.AI_REQUEST_REASON_LENGTH],
-            "turn": queries.get_total_turns(move.world_state.time_manager),
-        })
-        log_global_event(
-            nation_data,
-            f"RUMOR: Hawks in {move.country} are pressing for war with {move.target}.")
-    elif queries.are_in_same_faction(move.country, move.target, nation_data):
-        if queries.is_faction_leader(move.country, nation_data):
-            move.queue("KICK_FACTION_MEMBER", move.target, "You are expelled from the faction.")
-        else:
-            move.queue("LEAVE_FACTION", move.country, "")
-        ai_queue = nation_data[move.country].setdefault("queued_ai_actions", [])
-        ai_queue.append({"target": move.target, "action": "WAR_DECLARATION"})
-    else:
-        move.queue("WAR_DECLARATION", move.target, c.WARGOAL_NO_CB)
+    requests = nation_data[move.country].setdefault("ai_requests", [])
+    requests.append({
+        "action": "WAR_DECLARATION", "target": move.target,
+        "reason": move.reply.get("message", "")[:c.AI_REQUEST_REASON_LENGTH],
+        "turn": queries.get_total_turns(move.world_state.time_manager),
+    })
+    log_global_event(
+        nation_data,
+        f"RUMOR: Hawks in {move.country} are pressing for war with {move.target}.")
 
 
 def _retaliate_join_wars(move):
@@ -779,7 +769,7 @@ def _retaliate_join_wars(move):
         # the branch below and file a war declaration on every enemy of its
         # own overlord.
         move.queue("JOIN_WARS", move.target, move.worded("PROACTIVE_JOIN_WAR"))
-    elif not c.AI_LLM_DIRECT_RETALIATION:
+    else:
         # Asking to join a non-faction-mate's war used to silently expand
         # into a declaration on every one of that nation's enemies at once.
         # Filed as requests, one per enemy, each judged on its own merits.
@@ -790,10 +780,6 @@ def _retaliate_join_wars(move):
                 "reason": f"to stand with {move.target}",
                 "turn": queries.get_total_turns(move.world_state.time_manager),
             })
-    else:
-        for enemy in queries.get_enemies(move.target, nation_data):
-            if queries.has_active_truce(move.country, enemy, nation_data): continue
-            move.queue("WAR_DECLARATION", enemy, ai_prompts.AI_FALLBACK_RESPONSES["PROACTIVE_DECLARE_WAR"])
 
 
 def _retaliate_leave_faction(move):

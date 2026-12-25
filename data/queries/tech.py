@@ -143,7 +143,7 @@ def get_tech_unlocks(tech_key, level, *, context=None, unit_unlocks=None):
         unlocks.append("Infantry Fighting Vehicle (buildable up to your current Infantry tech)")
 
     if tech_key == "submarine":
-        unlocks.append("Invisible to neutral/enemy nations unless engaged in active combat")
+        unlocks.append("Invisible to neutral/enemy countries unless engaged in active combat")
 
     unlocks.extend(unit_unlocks.get((tech_key, level), ()))
 

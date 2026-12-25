@@ -138,8 +138,7 @@ class TableScreen(Screen):
         hovered = pygame.mouse.get_pos() if self.on_row_click else None
         clip_rect = pygame.Rect(self.table_x, self.ROW_TOP - 10, self.total_w, c.SCREEN_HEIGHT - (self.ROW_TOP - 10) - 10)
         self.scroll.content_rect = clip_rect
-        with ui_bars.clip_scroll_region(surface, clip_rect,
-                                        draw_top=self.scroll.value != 0, draw_bottom=self.scroll.value > self.scroll.limit):
+        with ui_bars.clip_scroll_region(surface, clip_rect):
             for i, y in self.layout_list_rows(len(self.rows), self.ROW_HEIGHT, self.ROW_TOP, view_h=view_h,
                                               cull_top=self.ROW_TOP - 10, cull_bottom=c.SCREEN_HEIGHT - 10):
                 row = self.rows[i]

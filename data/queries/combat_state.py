@@ -104,9 +104,3 @@ COMBAT_LOCATION_OFFENSE = "offense"
 
 
 COMBAT_LOCATION_GENERIC = "generic"
-
-
-# Backwards-compatible name for callers that use "unknown" to mean that the
-# viewer has no usable side-specific information. The rendered asset is now
-# the generic bubble.
-COMBAT_LOCATION_UNKNOWN = COMBAT_LOCATION_GENERIC

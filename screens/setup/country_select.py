@@ -37,7 +37,7 @@ MUTED_TEXT_COLOR = (170, 170, 170)
 class Country_Select_Screen(Screen):
     """Choose an interesting country, or Other Countries to choose on the map."""
     back_state = "MENU"
-    title = "SELECT COUNTRY"
+    title = "Select Country"
 
     def __init__(self, *, preview=False):
         super().__init__()

@@ -523,7 +523,7 @@ class Unit_Art(Screen):
         pygame.draw.rect(surface, (22, 22, 28), (GALLERY_X, 0, GALLERY_W, c.SCREEN_HEIGHT))
         pygame.draw.line(surface, (90, 90, 90), (STYLE_PANE_W, 0), (STYLE_PANE_W, c.SCREEN_HEIGHT), 2)
 
-        surface.blit(fonts.get("heading2").render("UNIT ART", True, c.COLOR_WHITE), (20, 70))
+        surface.blit(fonts.get("heading2").render("Unit Art", True, c.COLOR_WHITE), (20, 70))
         style_label = STYLE_LABELS.get(self.style, self.style.title())
         subject = self.tab_labels.get(self.country, GENERIC_TAB_LABEL)
         surface.blit(fonts.get("heading2").render(f"{style_label} Preview - {subject}", True, c.COLOR_WHITE),

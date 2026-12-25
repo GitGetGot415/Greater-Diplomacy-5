@@ -380,7 +380,6 @@ CONDENSED_BUILDING_NAME_WORDS = {
     "Factory": "Fac",
     "Center": "Ctr",
     "Refinery": "Rfn",
-    "Workshop": "Wkshp",
 }
 
 
@@ -447,7 +446,7 @@ def classify_unit_group(base_name, stats):
     return migrations.legacy_unit_group(base_name, stats)
 
 
-#: The buckets the AI balances its army across.
+#: The buckets the AI balances its army across ("INFANTRY", "TANKS").
 #:
 #: Deliberately NOT the same rule as classify_unit_group above, which sorts the
 #: production screen's unit categories. The two genuinely
@@ -455,12 +454,6 @@ def classify_unit_group(base_name, stats):
 #: Guns under Tanks, the AI does the opposite -- and reconciling them would
 #: change what the AI builds, i.e. the game. They are two named rules now
 #: rather than one rule and four inline copies of the other.
-AI_FORCE_INFANTRY = "INFANTRY"
-
-
-AI_FORCE_TANKS = "TANKS"
-
-
 def ai_force_category(unit_type, *, context=None):
     """Read the AI quota group independently from production presentation."""
     if not unit_type:

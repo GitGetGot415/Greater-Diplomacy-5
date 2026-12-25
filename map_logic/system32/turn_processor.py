@@ -144,7 +144,7 @@ async def _prepare_turn(context):
             ai_movement.process_ai_unit_orders(context)
             await turn_checkpoint(context)
 
-            session_state.loading_status_text = "Drafting Proactive Responses..."
+            session_state.loading_status_text = "Directing AI Countries..."
             print("[SYSTEM] Drafting Proactive Responses...")
             await ai_diplomacy.finish_proactive_llm_tasks(context, director)
             director = None

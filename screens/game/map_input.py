@@ -549,8 +549,7 @@ def _paint_claim(map_screen, province, before_change):
 
 def _buildings_after_brush(current_buildings, brush_building):
     """The province's building list once a building brush is applied to it."""
-    # Logic: Workshops/Factories are in the same "industrial" category
-    is_industrial = "Workshop" in brush_building or "Factory" in brush_building
+    is_industrial = "Factory" in brush_building
     is_recruitment = "Recruitment" in brush_building
     is_fort = "Fort Lvl" in brush_building
 
@@ -559,7 +558,7 @@ def _buildings_after_brush(current_buildings, brush_building):
         # Keep existing building IF it's not the same type we are placing
         # AND (if placing industrial) it's not also industrial
         keep = True
-        if is_industrial and ("Workshop" in b or "Factory" in b):
+        if is_industrial and "Factory" in b:
             keep = False
         if "Refinery" in brush_building and "Refinery" in b:
             keep = False

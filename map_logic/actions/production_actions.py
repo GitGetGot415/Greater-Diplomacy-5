@@ -20,7 +20,6 @@ class ProductionResult:
     order: dict
     cost: dict
     feedback: str
-    changed_domains: tuple = ("production", "economy")
     province_id: object = None
     blocker: tuple[str, str] | None = None
 

@@ -175,7 +175,7 @@ class Declare_Independence_Screen(MapOverlayScreen):
         desc = [
             "Declaring independence will permanently separate",
             "your unit from its host country. You will form a",
-            "new nation and immediately enter a state of war",
+            "new country and immediately enter a state of war",
             "with your former commanders.",
             "",
             "All queued moves will be cancelled.",

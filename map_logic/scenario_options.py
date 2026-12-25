@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 import data.constants as c
 from data import queries
+from data.number_utils import count_label
 from map_logic import politics, scenario_rules
 from map_logic.actions import production_actions, unit_actions
 from map_logic.diplomacy import diplomacy_processor, guarantees, military_attaches, volunteers
@@ -277,7 +278,7 @@ REWARDS = {
                               allow_any_owner=True),
     "give_province": Rule("Give Territory", ("provinces", "country", "must_control"), "Give {provinces} to {country} ({must_control})", _give_province),
     "queue_building": Rule("Queue Construction", ("provinces", "building"), "Queue {building} in {provinces} at no cost", _grant_building),
-    "advance_building": Rule("Advance Construction", ("provinces", "building", "turns"), "Advance {building} in {provinces} by {turns} turns", _advance_building),
+    "advance_building": Rule("Advance Construction", ("provinces", "building", "turns"), "Advance {building} in {provinces} by {turns}", _advance_building),
     "add_units": Rule("Add Units", ("provinces", "country", "unit_type", "quantity"),
                       "Add {quantity} × {unit_type} for {country} in {provinces}", _add_units),
     "remove_units": Rule("Remove Units", ("provinces", "source_country", "unit_type", "quantity"),
@@ -414,6 +415,8 @@ def describe_parameters(world, rule, parameters):
                                else queries.get_unit_display_name(fields["unit_type"], context=world))
     if "resource" in fields:
         fields["resource"] = fields["resource"].title()
+    if "turns" in fields:
+        fields["turns"] = count_label(fields["turns"], "turn")
     if "axis" in fields:
         fields["axis"] = fields["axis"].replace("_", " ").title()
     if "must_control" in rule.fields:

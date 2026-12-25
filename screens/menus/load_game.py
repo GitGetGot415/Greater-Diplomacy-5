@@ -20,7 +20,7 @@ from data.map.load_map import newer_version_message
 
 class Load_Game(ContentBrowserScreen):
     back_state = "MENU"
-    title = "LOAD GAME"
+    title = "Load Game"
     content_label = "saves"
     ACTION_COUNT = 5
 

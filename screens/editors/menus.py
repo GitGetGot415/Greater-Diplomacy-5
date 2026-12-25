@@ -121,7 +121,7 @@ def active_brush_label(map_screen):
     mode = map_screen.editor_mode
     if mode in ("NATION", "CORE", "CLAIM"):
         country = queries.get_country_display_name(map_screen.brush_nation, map_screen.world.nation_data)
-        return f"{mode.title()} Brush: {country}"
+        return f"{'Country' if mode == 'NATION' else mode.title()} Brush: {country}"
     if mode == "BUILDING":
         building = map_screen.brush_building
         return "Building: Erase" if building == "None" else f"Building: {building}"
@@ -145,26 +145,26 @@ def _select_brush(map_screen, mode, attr, items, title, prompt, is_enabled=None)
                                   selected_value=getattr(map_screen, attr))
 
 def _paintable_nations(map_screen):
-    """The nation list offered by the Nation, Core, and Claim brushes."""
+    """The nation list offered by the Country, Core, and Claim brushes."""
     country_ids = [n for n in map_screen.world.nation_data if n not in ["Unclaimed", "The Rot"]
                    and (n not in c.UNPLAYABLE_NATIONS or n == "None")]
     return ["Unclaimed", "The Rot", "----------"] + queries.country_picker_items(
         country_ids, map_screen.world.nation_data, sort_by_name=True)
 
 def select_brush_nation(map_screen):
-    """Choose a country for the Nation Brush."""
+    """Choose a country for the Country Brush."""
     _select_brush(map_screen, "NATION", "brush_nation", _paintable_nations(map_screen),
-                  "Select Nation", "Select Paint Nation:")
+                  "Select Country", "Select Paint Country:")
 
 def select_core_brush(map_screen):
     """Choose a country for the Core Brush."""
     _select_brush(map_screen, "CORE", "brush_nation", _paintable_nations(map_screen),
-                  "Select Core Nation", "Select Nation to Add Cores:")
+                  "Select Core Country", "Select Country to Add Cores:")
 
 def select_claim_brush(map_screen):
     """Choose a country for the Claim Brush."""
     _select_brush(map_screen, "CLAIM", "brush_nation", _paintable_nations(map_screen),
-                  "Select Claim Nation", "Select Nation to Add Claims:")
+                  "Select Claim Country", "Select Country to Add Claims:")
 
 def select_building_brush(map_screen):
     """Opens a selection window for building types and sets mode to BUILDING."""
@@ -195,7 +195,7 @@ def spec_select_edit_country(map_screen):
             map_screen.next_state, map_screen.done = "EDIT_COUNTRY", True
 
     items = queries.country_picker_items(country_ids, map_screen.world.nation_data)
-    picker = ListSelectScreen(map_screen, "Select Nation to Edit", "Select Nation to Edit:", items, open_country,
+    picker = ListSelectScreen(map_screen, "Select Country to Edit", "Select Country to Edit:", items, open_country,
                               close_on_select=not map_screen.session.is_editor)
     _launch(map_screen, picker)
 

@@ -344,9 +344,7 @@ class View_Assets(ScrollPanes, Screen):
         font = fonts.get(PREVIEW_TEXT_FONT)
         line_h = self.preview_line_h
 
-        with ui_bars.clip_scroll_region(surface, self.pane("preview").content_rect,
-                                        draw_top=self.pane("preview").value != 0,
-                                        draw_bottom=self.pane("preview").value > self.pane("preview").limit):
+        with ui_bars.clip_scroll_region(surface, self.pane("preview").content_rect):
             y = HEADER_H + PREVIEW_MARGIN + self.pane("preview").value
             for line in self.preview_lines:
                 if y + line_h > HEADER_H and y < c.SCREEN_HEIGHT:

@@ -1074,39 +1074,33 @@ class MapViewDefaultTests(unittest.TestCase):
         map_screen = object.__new__(Map)
         map_screen.secondary_modes = ["UNITS", "ECONOMY", "BLANK"]
         map_screen.secondary_mode = "BLANK"
-        map_screen.sec_idx = 0
         map_screen.show_country_names = True
 
         Map.set_play_view_defaults(map_screen)
 
         self.assertEqual(map_screen.secondary_mode, "UNITS")
-        self.assertEqual(map_screen.sec_idx, 0)
         self.assertFalse(map_screen.show_country_names)
 
     def test_country_selection_defaults_show_names_without_unit_overlay(self):
         map_screen = object.__new__(Map)
         map_screen.secondary_modes = ["UNITS", "ECONOMY", "BLANK"]
         map_screen.secondary_mode = "BLANK"
-        map_screen.sec_idx = 2
         map_screen.show_country_names = False
 
         Map.set_country_selection_view_defaults(map_screen)
 
         self.assertEqual(map_screen.secondary_mode, "BLANK")
-        self.assertEqual(map_screen.sec_idx, 2)
         self.assertTrue(map_screen.show_country_names)
 
     def test_tactical_view_defaults_show_units_without_country_names(self):
         map_screen = object.__new__(Map)
         map_screen.secondary_modes = ["UNITS", "ECONOMY", "BLANK"]
         map_screen.secondary_mode = "BLANK"
-        map_screen.sec_idx = 2
         map_screen.show_country_names = True
 
         Map.set_tactical_view_defaults(map_screen)
 
         self.assertEqual(map_screen.secondary_mode, "UNITS")
-        self.assertEqual(map_screen.sec_idx, 0)
         self.assertFalse(map_screen.show_country_names)
 
     def test_confirming_a_country_applies_the_play_view_defaults(self):

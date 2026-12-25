@@ -15,7 +15,7 @@ from ui.dialogs.checkbox_list_screen import CheckboxItem
 
 class New_Game(ScenarioLibraryScreen):
     back_state = "MENU"
-    title = "NEW GAME"
+    title = "New Game"
     content_label = "scenarios"
     CORNER_BUTTON_SIZE = (220, 40)
     CORNER_MARGIN = 24

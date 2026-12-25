@@ -36,7 +36,7 @@ def fixture_unit(owner):
 
 def damage_caption(rate):
     """The economy screen caption for a conscription rate, from the shared bonus rule."""
-    return f"dmg modifier: +{queries.get_conscription_damage_bonus({'conscription_slider': rate}):.2%}"
+    return f"Damage Modifier: +{queries.get_conscription_damage_bonus({'conscription_slider': rate}):.2%}"
 
 
 class ConscriptionCurveTests(unittest.TestCase):
@@ -196,7 +196,7 @@ class ConscriptionSliderTests(unittest.TestCase):
 
     def test_fractional_bonus_is_shown_and_full_conscription_still_shows_zero(self):
         screen, _game = self.screen()
-        self.assertEqual(screen.conscription_damage_caption, "dmg modifier: +0.00%")
+        self.assertEqual(screen.conscription_damage_caption, "Damage Modifier: +0.00%")
         screen.set_conscription(0.375)
         self.assertEqual(screen.conscription_damage_caption, damage_caption(0.375))
 

@@ -187,7 +187,7 @@ def process_queues(context):
                     b_name = item.get("item_name")
                     if b_name:
                         # Ensure higher levels overwrite lower levels of the same type
-                        is_industrial = "Workshop" in b_name or "Factory" in b_name
+                        is_industrial = "Factory" in b_name
                         is_refinery = "Refinery" in b_name
                         is_recruitment = "Recruitment" in b_name
                         is_fort = "Fort Lvl" in b_name
@@ -195,7 +195,7 @@ def process_queues(context):
                         new_buildings = []
                         for b in province.get("buildings", []):
                             keep = True
-                            if is_industrial and ("Workshop" in b or "Factory" in b):
+                            if is_industrial and "Factory" in b:
                                 keep = False
                             if is_refinery and "Refinery" in b:
                                 keep = False

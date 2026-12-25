@@ -61,7 +61,7 @@ def _relation_factor_text(kind, detail):
         if decay:
             timing.append(f"fades {decay}/turn")
         if turns is not None:
-            timing.append(f"{turns} turns left")
+            timing.append(f"{count_label(turns, 'turn')} left")
         return f"{label} ({', '.join(timing)})" if timing else label
     return RELATION_FACTORS[kind]
 
@@ -185,8 +185,7 @@ def draw_unit_info(map_screen, surface):
         body_top = body_rect.y
         y_offset = body_top - scroll_offset
 
-        with ui_bars.clip_scroll_region(surface, body_rect,
-                                        draw_top=scroll_offset != 0, draw_bottom=scroll_offset < scroll_max):
+        with ui_bars.clip_scroll_region(surface, body_rect):
             # Guarantees are the first diplomatic fact: they decide who joins
             # a new war before factions or access do.
             protected = guarantees.guaranteed_targets(owner, map_screen.world.nation_data)

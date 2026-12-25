@@ -86,7 +86,7 @@ def start_proactive_llm_tasks(context):
 
     session_state.progress["proactive_llm_tasks"].total = len(jobs)
     session_state.progress["proactive_llm_tasks"].completed = 0
-    session_state.loading_status_text = f"Directing AI Nations (0/{len(jobs)})..."
+    session_state.loading_status_text = f"Directing AI Countries (0/{len(jobs)})..."
 
     my_turn_id = ai_handler.CURRENT_TURN_ID
     active_nations = set(queries.get_living_nations(world_state.map_data))
@@ -135,7 +135,7 @@ def start_proactive_llm_tasks(context):
         pass    # already holds the heuristic's own pick
 
     count = ai_llm_runner.make_progress_counter(
-        context, "Directing AI Nations", "proactive_llm_tasks")
+        context, "Directing AI Countries", "proactive_llm_tasks")
 
     if not jobs:
         return None
@@ -144,7 +144,7 @@ def start_proactive_llm_tasks(context):
         on_progress=count,
         should_abort=lambda: session_state.force_skip_llm,
         max_workers=queries.get_ai_threads(),
-        phase="Directing AI nations",
+        phase="Directing AI countries",
         describe=lambda choice: queries.get_country_display_name(
             choice["nation"], world_state.nation_data))
 
@@ -160,10 +160,10 @@ async def finish_proactive_llm_tasks(context, batch):
 
     if batch is not None:
         session_state.loading_status_text = (
-            f"Directing AI Nations ({session_state.progress['proactive_llm_tasks'].completed}/"
+            f"Directing AI Countries ({session_state.progress['proactive_llm_tasks'].completed}/"
             f"{session_state.progress['proactive_llm_tasks'].total})...")
         outcome = await batch.collect()
-        ai_llm_runner.report_unserved(context, outcome, "Directing AI nations")
+        ai_llm_runner.report_unserved(context, outcome, "Directing AI countries")
 
     for choice in pending_choices:
         _execute_candidates(context, choice["nation"], choice["pending"],

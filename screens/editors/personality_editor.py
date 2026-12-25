@@ -146,7 +146,7 @@ class Personality_List_Screen(NationListOverlayScreen):
     PANEL_BG, PANEL_BORDER, PANEL_BORDER_WIDTH = c.PANEL_THEME_SPECIAL
     PANEL_STYLE = EDITOR_PANEL_STYLES["personality_list"]
     PANEL_TITLE = "AI Personalities"
-    LIST_NOTE = "Unmarked nations use procedural traits and have no custom LLM guidance."
+    LIST_NOTE = "Unmarked countries use procedural traits and have no custom LLM guidance."
     EDIT_SCREEN = Personality_Edit_Screen
 
     def country_button(self, country_id, x, y):

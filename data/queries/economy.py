@@ -173,7 +173,7 @@ def get_industry(province):
 
 
 def has_industry(province):
-    """Returns True if the province contains a Workshop or Factory."""
+    """Returns True if the province contains a Factory."""
     return get_industry(province) > 0
 
 

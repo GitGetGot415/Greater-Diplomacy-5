@@ -399,7 +399,6 @@ class Map(StateAccess, Screen):
         self.session.player_country = "None"
 
         self.secondary_modes = ["UNITS", "ECONOMY", "BLANK"]
-        self.sec_idx = 0
         self.secondary_mode = self.secondary_modes[2]
 
         self.base_layer = "POLITICAL"
@@ -675,19 +674,16 @@ class Map(StateAccess, Screen):
 
     def set_play_view_defaults(self):
         """Apply the player-facing map view after country selection finishes."""
-        self.sec_idx = self.secondary_modes.index("UNITS")
         self.secondary_mode = "UNITS"
         self.show_country_names = False
 
     def set_country_selection_view_defaults(self):
         """Apply the strategic country-picker's uncluttered political view."""
-        self.sec_idx = self.secondary_modes.index("BLANK")
         self.secondary_mode = "BLANK"
         self.show_country_names = True
 
     def set_tactical_view_defaults(self):
         """Apply the unit-focused view used while choosing or playing tactically."""
-        self.sec_idx = self.secondary_modes.index("UNITS")
         self.secondary_mode = "UNITS"
         self.show_country_names = False
 

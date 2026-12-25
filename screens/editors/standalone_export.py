@@ -76,7 +76,7 @@ IMAGE_FIT_LABELS = {"fill": "Fill", "stretch": "Stretch", "actual": "Actual Size
 class Standalone_Export_Screen(Screen):
     """Export settings for a standalone game. Back returns to the map editor."""
     back_state = "MAP"
-    title = "STANDALONE EXPORT"
+    title = "Standalone Export"
     # The text and label of the last background image measured. See image_size_text.
     _image_size = ("", "No image")
     # The settings and screen size of the last window preview, and the preview. See window_preview.

@@ -443,7 +443,7 @@ def finalize_spectator_country_removal(context, country, annexer=None):
 def finalize_release(map_data, nation_data, master, puppet, context):
     break_puppet_link(nation_data, master, puppet, map_data=map_data)
 
-    log_global_event(nation_data, f"{master} has released {puppet} as an independent nation.")
+    log_global_event(nation_data, f"{master} has released {puppet} as an independent country.")
 
 def finalize_take_puppets(map_data, nation_data, master, target_puppet):
     puppets_to_take = nation_data.get(target_puppet, {}).get("puppets", []).copy()
@@ -482,7 +482,7 @@ def plan_puppet_release(map_data, nation_data, master, core_nation, release_type
     """Resolve a release's recipient and eligible provinces. Never change world state."""
     if (release_type not in c.PUPPET_RELEASE_TYPES or master not in nation_data
             or master == core_nation or core_nation in c.UNPLAYABLE_NATIONS or master in c.UNPLAYABLE_NATIONS):
-        return PuppetReleasePlan(None, None, [], "Invalid nation release.")
+        return PuppetReleasePlan(None, None, [], "Invalid country release.")
     provinces = [province for province in queries.get_puppet_release_provinces(
         master, core_nation, map_data, keep_cores, nation_data=nation_data) if province["id"] not in reserved]
 
@@ -544,12 +544,12 @@ def queued_puppet_release_plans(map_data, nation_data, master, queue):
 def canonical_puppet_release_queue(map_data, nation_data, master, entries, old_queue=()):
     """Validate player choices, keep existing countdowns and bind new orders to their destinations."""
     if master not in nation_data or master in c.UNPLAYABLE_NATIONS or not isinstance(entries, list):
-        raise ValueError("Invalid source country or nation release queue.")
+        raise ValueError("Invalid source country or country release queue.")
     previous = {entry["core_nation"]: entry for entry in old_queue}
     result, seen = [], set()
     for entry in entries:
         if not isinstance(entry, dict):
-            raise ValueError("Invalid nation release entry.")
+            raise ValueError("Invalid country release entry.")
         subject = entry.get("core_nation")
         keep_cores = entry.get("keep_cores", False)
         release_type = entry.get("release_type", c.PUPPET_TYPE_INTEGRATED)
@@ -560,14 +560,14 @@ def canonical_puppet_release_queue(map_data, nation_data, master, entries, old_q
                 or ("destination" in entry and (not isinstance(destination, dict)
                     or set(destination) != {"action", "country"} or destination["action"] not in RELEASE_ACTIONS
                     or (destination["country"] is not None and not isinstance(destination["country"], str))))):
-            raise ValueError("Invalid nation release choice.")
+            raise ValueError("Invalid country release choice.")
         old = previous.get(subject)
         order = {"core_nation": subject, "keep_cores": keep_cores, "release_type": release_type,
                  "turns_left": old.get("turns_left", 1) if old else 1}
         if old:
             if (old.get("keep_cores", False) != keep_cores or old["release_type"] != release_type
                     or (destination is not None and destination != old.get("destination"))):
-                raise ValueError("Cancel the existing nation release before changing its options.")
+                raise ValueError("Cancel the existing country release before changing its options.")
             if "destination" in old:
                 order["destination"] = copy.deepcopy(old["destination"])
         elif destination is not None:

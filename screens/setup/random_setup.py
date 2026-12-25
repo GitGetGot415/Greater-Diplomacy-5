@@ -182,7 +182,7 @@ class Random_Setup(Screen):
         self.refresh_ui()
         
     def additional_draw(self, surface):
-        ui_bars.draw_centered_title(surface, "RANDOM SCENARIO SETUP", 40)
+        ui_bars.draw_centered_title(surface, "Random Scenario Setup", 40)
         ui_bars.draw_centered_title(surface, "Select Base Map", 95, font_preset="heading2", color=c.UI_TEXT_LIGHT)
 
     def start_game(self):

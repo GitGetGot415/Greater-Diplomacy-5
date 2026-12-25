@@ -81,7 +81,6 @@
         "monoplane_transport": {"row": 2},
         "jet_engine": {"row": 2},
         "jet_fighter": {"row": 1},
-        "workshop": {"row": 1},
         "basic_factory": {"row": 1},
         "waltham_system": {"row": 1},
         "bessemer_process": {"row": 1},

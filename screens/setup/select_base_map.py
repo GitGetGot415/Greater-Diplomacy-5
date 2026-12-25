@@ -14,7 +14,7 @@ from screens.setup import map_refresh
 
 class Map_Editor_Menu(ButtonMenuScreen):
     back_state = "MENU"
-    title = "MAP EDITOR"
+    title = "Map Editor"
     bg_color = (40, 20, 60)
 
     def menu_buttons(self):
@@ -26,7 +26,7 @@ class Map_Editor_Menu(ButtonMenuScreen):
 
 class Select_Base_Map(ScenarioLibraryScreen):
     back_state = "MAP_EDITOR_MENU"
-    title = "LOAD MAP"
+    title = "Load Map"
     content_label = "maps"
     ACTION_COUNT = 3
 
@@ -54,7 +54,7 @@ class Select_Base_Map(ScenarioLibraryScreen):
         self.reload_entries()
 
     def get_title(self):
-        return "NEW MAP" if self.choosing_sources else self.title
+        return "New Map" if self.choosing_sources else self.title
 
     @property
     def library_mode(self):

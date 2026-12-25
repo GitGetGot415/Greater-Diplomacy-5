@@ -712,8 +712,7 @@ class Production_Screen(Screen):
         scroll = int(self.scroll_y)
         heading_font = fonts.get("heading2")
 
-        with ui_bars.clip_scroll_region(surface, self.scroll.content_rect,
-                                        draw_top=self.scroll_y != 0, draw_bottom=self.scroll_y > self.scroll.limit):
+        with ui_bars.clip_scroll_region(surface, self.scroll.content_rect):
             for prefix, label, border, text_color in SECTION_PANELS:
                 start_y = getattr(self, f"{prefix}_start_y", 0)
                 end_y = getattr(self, f"{prefix}_end_y", 0)
@@ -783,8 +782,8 @@ class Production_Screen(Screen):
 
         # Determine the name to display at the top of the production queue!
         owner_nation = self.target_province.get("owner", "Unclaimed")
-        owner_name = self.map_screen.world.nation_data.get(owner_nation, {}).get("name", owner_nation).upper()
-        surface.blit(title_font.render(f"{owner_name} PRODUCTION", True, c.COLOR_WHITE), HEADER_TITLE_POS)
+        owner_name = self.map_screen.world.nation_data.get(owner_nation, {}).get("name", owner_nation)
+        surface.blit(title_font.render(f"{owner_name} Production", True, c.COLOR_WHITE), HEADER_TITLE_POS)
 
         resource_hud.draw_resource_bar(surface, self.map_screen, target_nation=owner_nation,
                                        start_x=view_mode_buttons.RESOURCE_BAR_OFFSET_X)

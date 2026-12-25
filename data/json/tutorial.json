@@ -430,8 +430,8 @@
                             "type": "steps",
                             "items": [
                                 {"heading": "Breakdown", "text": "Each resource is split into its sources and costs, so you can see what each one adds."},
-                                {"heading": "Conscription", "text": "The Conscription (Manpower Kept %) slider sets how much manpower you keep. The rest becomes materials."},
-                                {"heading": "Fuel conversion", "text": "The Fuel Conversion (Materials %) slider turns part of your materials into fuel. It needs Fuel Refining research."},
+                                {"heading": "Conscription", "text": "The Conscription (Manpower Kept) slider sets how much manpower you keep. The rest becomes materials."},
+                                {"heading": "Fuel conversion", "text": "The Fuel Conversion (Materials) slider turns part of your materials into fuel. It needs Fuel Refining research."},
                                 {"heading": "Expenses", "text": "Expenses lists the upkeep of your units."}
                             ]
                         }

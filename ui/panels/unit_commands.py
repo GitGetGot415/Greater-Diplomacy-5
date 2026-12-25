@@ -466,7 +466,7 @@ class UnitCommandControls:
         def conversion_button(prepared):
             target = prepared["to"]
             if queries.is_air_unit(unit, context=self.map_screen) or queries.is_air_transport(unit, context=self.map_screen):
-                label = f"Convert to {target} ({prepared['turns_left']} turn)"
+                label = f"Convert to {target} ({count_label(prepared['turns_left'], 'turn')})"
             else:
                 label = {"Land Unit": "Convert convoy to land unit", "Ship": "Convert truck to ship",
                          "Truck": "Convert ship to truck", "Convoy": "Convert land unit to convoy"}[target]
@@ -630,12 +630,12 @@ class UnitCommandControls:
 
     def repair_unit(self, index, province=None):
         self._apply_maintenance(index, province, {"type": "REPAIR"},
-                                lambda order: f"Repair ordered ({order['turns_left']} turn).")
+                                lambda order: f"Repair ordered ({count_label(order['turns_left'], 'turn')}).")
 
     def upgrade_unit(self, index, target_type, province=None):
         name = queries.get_unit_display_name(target_type, self.unit_library)
         self._apply_maintenance(index, province, {"type": "UPGRADE", "target_type": target_type},
-                                lambda order: f"Upgrade to {name} ordered ({order['turns_left']} turn).")
+                                lambda order: f"Upgrade to {name} ordered ({count_label(order['turns_left'], 'turn')}).")
 
     def _apply_maintenance(self, index, province, order, feedback):
         province = province or self.target_province
@@ -745,7 +745,7 @@ class UnitCommandControls:
 
     def convert_unit(self, index, province=None):
         self._apply_maintenance(index, province, {"type": "CONVERT", "to": unit_actions.AUTO_CONVERSION_TARGET},
-                                lambda order: f"Converting to {order['to']} ({order['turns_left']} turns)")
+                                lambda order: f"Converting to {order['to']} ({count_label(order['turns_left'], 'turn')}).")
 
     def open_air_mission_select(self, index, province, row_key=None):
         units = province.get("units", [])

@@ -109,7 +109,7 @@ def draw(map_screen, surface):
     is_open = map_screen.llm_threads_open
     ui_elements.draw_pixel_button(surface, TOGGLE_RECT, TOGGLE_COLOR,
                                   hover_color=TOGGLE_HOVER, selected=is_open)
-    label = fonts.get("button").render("HIDE THREADS" if is_open else "SHOW THREADS",
+    label = fonts.get("button").render("Hide Threads" if is_open else "Show Threads",
                                        True, c.COLOR_WHITE)
     surface.blit(label, label.get_rect(center=TOGGLE_RECT.center))
     if is_open:
@@ -126,7 +126,7 @@ def _draw_panel(map_screen, surface):
     small, tiny = fonts.get("small"), fonts.get("tiny")
     ui_elements.draw_pixel_panel(surface, PANEL_RECT, PANEL_COLOR, PANEL_BORDER)
 
-    surface.blit(small.render("MODEL THREADS", True, TITLE_COLOR),
+    surface.blit(small.render("Model Threads", True, TITLE_COLOR),
                  (_INNER_X, PANEL_RECT.y + PADDING))
     if batch is None:
         summary = "No model requests yet this turn."

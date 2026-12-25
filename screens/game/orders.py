@@ -95,7 +95,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         self._row_icon_overlays = {}
         self._selected_display_records = []
         self._selected_display_ids = frozenset()
-        self._panel_title_text = "ORDERS | MAP COMMAND"
+        self._panel_title_text = "Orders | Map Command"
         self._panel_portrait = None
         self.panel_rect = pygame.Rect(self.PANEL_X, PANEL_Y, self.PANEL_WIDTH, PANEL_HEIGHT)
         self.panel_top = PANEL_Y + LIST_TOP_OFFSET_Y
@@ -106,8 +106,8 @@ class Orders_Screen(UnitCommandControls, Screen):
         army = queries.common_army_for_units(
             player_units, self.map_screen.world.nation_data)
         if army is None or not army.get("name"):
-            return "ORDERS | MAP COMMAND", None
-        title = f"ORDERS | {army['name']}"
+            return "Orders | Map Command", None
+        title = f"Orders | {army['name']}"
         portrait_data = army.get("general", {}).get("portrait_data")
         if not portrait_data:
             return title, None
@@ -1026,8 +1026,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         # peers in their persistent armies. Every commandable row can be
         # clicked to change selection, but only selected rows receive command
         # controls on their right.
-        with ui_bars.clip_scroll_region(surface, content_rect,
-                                        draw_top=self.scroll.value != 0, draw_bottom=self.scroll.value > self.scroll.limit):
+        with ui_bars.clip_scroll_region(surface, content_rect):
             if not rows:
                 empty_text = "(No units selected)"
                 surface.blit(tiny_font.render(empty_text, True, c.UI_TEXT_MUTED),

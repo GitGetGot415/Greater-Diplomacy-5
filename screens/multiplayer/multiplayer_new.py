@@ -17,7 +17,7 @@ from data.platform import LoadingSteps
 class Multiplayer_New(MenuListScreen):
     back_state = "MULTIPLAYER_HOST"
 
-    title = "HOST CUSTOM MAP"
+    title = "Host Custom Map"
 
     def __init__(self):
         super().__init__()
@@ -81,7 +81,6 @@ class Multiplayer_New(MenuListScreen):
                     temp_map.world.scenario_settings["use_focus_trees"] = enable_focus_trees
                     temp_map.multiplayer_host_mode = True
                     temp_map.session.multiplayer_master_key = master_key
-                    temp_map.multiplayer_tournament_name = safe_tour_name
                     temp_map.session.multiplayer_tournament_dir = tournament_dir
 
                     keys_dict = {}

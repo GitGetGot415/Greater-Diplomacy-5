@@ -65,7 +65,7 @@ class NoLimitTests(Patcher):
         screen.notes = []
         screen.show_feedback = screen.notes.append
         ai_llm_runner.report_unserved(
-            screen, ai_llm_runner.BatchOutcome(12, 12, 0, ""), "Directing AI nations")
+            screen, ai_llm_runner.BatchOutcome(12, 12, 0, ""), "Directing AI countries")
         self.assertEqual(screen.notes, [])
 
 
@@ -124,7 +124,7 @@ class SkipButtonReachableTests(Patcher):
 
 
 class ThreadsPanelTests(Patcher):
-    """SHOW THREADS opens the model threads panel; its rows select a thread."""
+    """Show Threads opens the model threads panel; its rows select a thread."""
 
     setUpClass = SkipButtonReachableTests.setUpClass
     counters = SkipButtonReachableTests.counters
