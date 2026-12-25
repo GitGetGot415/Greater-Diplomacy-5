@@ -46,6 +46,18 @@ def get_queued_production(nation, map_data, nation_data):
     return entries
 
 
+def get_factories(nation, map_data):
+    """List a nation's provinces with a finished factory, busy or idle."""
+    factories = []
+    for province in map_data.values():
+        if province.get("owner") != nation or not queries.has_basic_factory(province):
+            continue
+        name = max((building for building in province["buildings"] if "Factory" in building),
+                   key=lambda building: queries.get_industry({"buildings": [building]}))
+        factories.append({"province": province, "name": name, "level": queries.get_industry(province)})
+    return factories
+
+
 def shares_country_economy(viewer, country_id, nation_data):
     """Share economics with the same country, faction members, and direct subjects or masters."""
     if (viewer not in nation_data or country_id not in nation_data

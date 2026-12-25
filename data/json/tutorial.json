@@ -399,7 +399,7 @@
                             "type": "steps",
                             "items": [
                                 {"heading": "Two queues", "text": "Each province has a building queue and a unit queue. Only the first item in each queue makes progress each turn."},
-                                {"heading": "All queues", "text": "Press Production on the left bar to see every order in your country and when it will be ready. Click a row to go to its province."},
+                                {"heading": "All queues", "text": "Press Production on the left bar to see every order in your country and when it will be ready. Factories lists every factory you have, even with empty queues. Click a row to go to its province."},
                                 {"heading": "Cancel", "text": "Press the X beside an order to cancel it. You get back what you paid, but any progress is lost."},
                                 {"heading": "Battles", "text": "Queues stop progressing while a battle is fought in the province."},
                                 {"heading": "Not enough resources", "text": "An order you cannot afford is refused, and nothing is charged."}

@@ -62,10 +62,31 @@ class ProductionQueuesScreenTests(unittest.TestCase):
         screen = self.open_screen()
         items = lambda: {id(row["item"]) for row in screen.rows}
         self.assertEqual(items(), {id(self.started), id(self.new), id(self.building)})
-        screen.set_filter("unit_queue")
+        screen.set_view("unit_queue")
         self.assertEqual(items(), {id(self.started), id(self.new)})
-        screen.set_filter("building_queue")
+        screen.set_view("building_queue")
         self.assertEqual(items(), {id(self.building)})
+
+    def test_factories_view_lists_busy_and_idle_factories_and_opens_their_tile(self):
+        from screens.game.production_queues import FACTORIES_VIEW
+        owned = [province for province in self.game.world.map_data.values() if province.get("owner") == self.country]
+        self.assertGreater(len(owned), 1)
+        idle = next(province for province in owned if province is not self.province)
+        for province in self.game.world.map_data.values():
+            province["buildings"] = ["Basic Factory"] if province in (self.province, idle) else []
+        screen = self.open_screen()
+        screen.set_view(FACTORIES_VIEW)
+        screen.draw(pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT)))
+        self.assertEqual([row["province"]["id"] for row in screen.rows], [idle["id"], self.province["id"]])
+        self.assertEqual((screen.rows[0]["unit_queue"], screen.rows[0]["building_queue"]), ([], []))
+        self.assertIs(screen.rows[1]["unit_queue"][0]["item"], self.started)
+        # The right edge holds the cancel box in the other views. Here it opens the tile.
+        rect = screen.row_hitboxes[0][0]
+        with mock.patch("screens.game.recruit_ui.cancel_order") as cancel:
+            screen.click_row((rect.right - 1, rect.centery))
+        cancel.assert_not_called()
+        self.assertTrue(screen.done)
+        self.assertIs(self.game.selected_province, idle)
 
     def test_an_order_without_progress_is_cancelled_without_a_warning(self):
         screen = self.open_screen()
