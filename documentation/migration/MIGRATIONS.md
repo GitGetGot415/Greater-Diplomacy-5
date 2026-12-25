@@ -171,7 +171,7 @@ The stamp never selects conversion rules.
 | --- | --- | --- | --- |
 | Conversion rule | On every load, before the libraries are selected | An older shape: a field that changed meaning, moved, or changed shape | `conversions.py` |
 | Library conversion | On every load, after the scenario selects its libraries | Saved data that does not agree with the active unit and research libraries | `migrate_infantry_research`, `clamp_research_levels`, `grant_research_prerequisites`, `queries.refresh_unit_stats` |
-| Load repair | On every load | Current data that is not valid | `clamp_building_level`, `repair_faction_rosters` |
+| Load repair | On every load | Current data that is not valid | `clamp_building_level`, `clamp_saved_unit_levels`, `repair_faction_rosters` |
 
 ### Recovery and Input Validation
 
@@ -228,9 +228,22 @@ A load repair fixes data that the current rules do not allow. Load repairs are n
 The clamps in `repairs.py` and `research.py` are load repairs. They share the package but are not conversion rules.
 Example: a building level outside its family's range moves to the nearest level in the active library.
 
+`clamp_saved_unit_levels` in `conversions.py` does this for numbered units.
+It uses `clamp_unit_level` in `repairs.py` and visits the same unit names as the conversion rules.
+
+- A unit level that is not in the active library moves to the nearest level of its family.
+  Equal distances select the lower level. A name with no family in the library stays.
+- It changes only live state, after a selected history turn becomes live state.
+- `convert_move` applies the same clamp to tournament moves.
+- An upgrade order that the clamp turns into an upgrade to the unit's own type is canceled.
+- A tournament host can reject a move that upgrades a unit past the maximum level.
+  The player must export the move again.
+
 No load repair removes a unit whose type is not in the unit library.
+A numbered unit with a family in the library gets a new level, as described above.
 That unit stays, and it keeps its saved statistics. Only units of disabled families are removed.
-Thus a conversion rule must give each released unit name a current name.
+Thus a conversion rule must give each released unit name a current name,
+unless the level clamp gives it one.
 
 ## Research and Units by Year
 
@@ -320,6 +333,7 @@ Also keep each older family in `equipment_stage_aliases`.
 5. A selected history turn replaces the current country and province state.
    `clamp_research_levels` then lowers levels above the active maximum.
    `grant_research_prerequisites` then gives countries the prerequisites of technologies they have.
+   `clamp_saved_unit_levels` then lowers or moves unit levels that the active unit library does not have.
 6. Country templates fill empty catalog records and missing fields.
 7. Province repairs drop units of disabled families and buildings that the active library does not contain.
    A unit whose type is not in the library stays. See [Load Repairs](#load-repairs).
@@ -586,8 +600,9 @@ Use these rules when a change affects data from a released version:
 - An additive field with a default that keeps old behavior needs no rule.
 - Statistics and costs need no rule. Library conversions and the stat refresh adapt to them.
   Research levels and stage years adapt through the saved research years and library clamps.
-  Reducing unit levels or changing stage names can remove released unit identifiers.
-  Add conversions for every removed released identifier; unknown unit types retain their saved statistics.
+  Reducing unit levels needs no rule while the family still exists. The level clamp handles it.
+  Changing stage names or removing a family can remove released unit identifiers.
+  Add conversions for those identifiers; unknown unit types retain their saved statistics.
   Building level reductions use the existing clamp only while their family still exists.
 - A renamed unit, building, or setting needs an alias in this package.
   A renamed unit family or settings family also needs this. See [Older Family Names in Unit Metadata](#older-family-names-in-unit-metadata).
