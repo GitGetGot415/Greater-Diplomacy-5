@@ -23,6 +23,7 @@ class ActionDefinition:
         the second element only if it isn't there".
     lite_response: the AI_FALLBACK_RESPONSES key the AI answers with when the LLM is
         not consulted. Other actions use a plain accept or reject line.
+    refusal_response: the AI_FALLBACK_RESPONSES key that replaces the plain reject line.
     cancelled_by_war: a simultaneous declaration of war makes this proposal moot.
     proactive_context: how an AI describes this move when it starts it ({target}).
     unilateral_notice: how an AI learns of this move when it cannot refuse ({sender}).
@@ -34,6 +35,7 @@ class ActionDefinition:
     legality: object
     announcement: object = None
     lite_response: str | None = None
+    refusal_response: str | None = None
     cancelled_by_war: bool = False
     proactive_context: str | None = None
     unilateral_notice: str | None = None
@@ -357,6 +359,7 @@ ACTION_DEFINITIONS = {
         "bilateral", "reply", _check_existing, message_category="TRADE",
         send_handler="_send_offer", acceptance_effect="_accept_trade",
         announcement=f"We propose a {TRADE_DEAL_TITLE.lower()}.",
+        refusal_response="REJECT_TRADE",
         proactive_context="proposing an exchange of resources, each of us sending what the other lacks",
         proposal_notice=f"{{sender}} has proposed a {TRADE_DEAL_TITLE}. Terms: {{terms}}",
     ),
@@ -386,6 +389,8 @@ BILATERAL_ACTIONS = [action for action, definition in ACTION_DEFINITIONS.items()
 WAR_CANCELLED_ACTIONS = [action for action, definition in ACTION_DEFINITIONS.items() if definition.cancelled_by_war]
 LITE_RESPONSE_KEYS = {action: definition.lite_response for action, definition in ACTION_DEFINITIONS.items()
                       if definition.lite_response}
+REFUSAL_RESPONSE_KEYS = {action: definition.refusal_response for action, definition in ACTION_DEFINITIONS.items()
+                         if definition.refusal_response}
 
 
 def action_display_name(action):

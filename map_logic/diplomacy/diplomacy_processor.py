@@ -26,7 +26,7 @@ from map_logic.diplomacy.faction_actions import (
     why_an_ai_may_not_leave,
 )
 
-from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, LITE_RESPONSE_KEYS, UNILATERAL_ACTIONS, WAR_CANCELLED_ACTIONS, action_display_name, availability, handlers_for
+from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, LITE_RESPONSE_KEYS, REFUSAL_RESPONSE_KEYS, UNILATERAL_ACTIONS, WAR_CANCELLED_ACTIONS, action_display_name, availability, handlers_for
 from map_logic.ai import ai_handler, ai_opinion, ai_world
 from map_logic.diplomacy import deal as deal_mod, deal_effects
 from map_logic.territory import ownership
@@ -1036,7 +1036,8 @@ def _resolve_queued_response(context, country_name, sender, resp):
         send_message(context, country_name, sender, msg_text, "DIPLOMACY",
                      extra=answered, llm=wrote_it)
     else:
-        fallback_msg = ai_prompts.AI_FALLBACK_RESPONSES.get("REJECT_GENERIC").format(action=orig_action.replace('_', ' ').lower())
+        refusal_key = REFUSAL_RESPONSE_KEYS.get(orig_action, "REJECT_GENERIC")
+        fallback_msg = ai_prompts.AI_FALLBACK_RESPONSES.get(refusal_key).format(action=orig_action.replace('_', ' ').lower())
         msg_text = custom_msg if custom_msg else fallback_msg
 
         # Whatever the proposer put up for this offer goes home.

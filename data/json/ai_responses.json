@@ -92,6 +92,8 @@
 
   "ACCEPT_TRADE": ["We gladly accept your trade offer.", "The terms suit us. Done.",
                    "Agreed. The goods will move at once."],
+  "REJECT_TRADE": ["This trade is unacceptable to us.", "You ask too much for too little.",
+                   "We decline. Bring us something nearer to fair."],
 
   "ACCEPT_PEACE": ["We accept your terms. The war between us is over.",
                    "It is agreed. Let the guns stop.",

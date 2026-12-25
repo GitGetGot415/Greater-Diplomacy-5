@@ -17,6 +17,7 @@ import unittest
 
 
 from map_logic.ai import ai_prompts
+from map_logic.diplomacy.action_definitions import REFUSAL_RESPONSE_KEYS
 
 
 def lines_for(key):
@@ -48,7 +49,7 @@ class TableShapeTests(unittest.TestCase):
 
     def test_every_key_the_handler_names_exists(self):
         from map_logic.ai import ai_handler
-        keys = set(ai_handler.LITE_RESPONSE_KEYS.values())
+        keys = set(ai_handler.LITE_RESPONSE_KEYS.values()) | set(REFUSAL_RESPONSE_KEYS.values())
         keys |= {"AI_OFF_ACCEPT", "AI_OFF_REJECT", "AI_OFF_MESSAGE",
                  "GENERIC_ACCEPT", "GENERIC_MESSAGE"}
         for key in sorted(keys):

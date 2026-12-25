@@ -11,8 +11,9 @@ from data import queries
 import unittest
 
 from tests.stub_map_screen import StubMapScreen
+from tests.test_ai_responses import lines_for
 
-from map_logic.ai import ai_prompts
+from map_logic.ai import ai_evaluation, ai_opinion, ai_prompts
 from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, treaty_effects
 
 
@@ -100,6 +101,22 @@ class TreatyEffectTests(unittest.TestCase):
                 for host in (human, ai):
                     self.assertEqual(host.world.nation_data["GLOBAL_EVENTS"]["log"], ["Diplomatic agreement reached between B and A."])
                     self.assertEqual(host.inbound("A", "B"), [message])
+
+    def test_a_refused_trade_without_a_message_uses_the_trade_lines(self):
+        human = StubMapScreen(("A", "B"), human_players=("B",))
+        human.propose("A", "B", "TRADE", parameters={"give_materials": 1})
+        human.answer("B", "A", diplomacy_messages.RESPONSE_REJECT, "TRADE", "")
+        diplomacy_processor._process_queued_responses(human)
+        answer, = human.inbound("A", "B")
+        self.assertIn(answer, lines_for("REJECT_TRADE"))
+
+        refused = ai_opinion.Peace(False, -1.0, "", "")
+        for action, key in (("TRADE", "REJECT_TRADE"), ("REQ_MILITARY_ACCESS", "AI_OFF_REJECT")):
+            with self.subTest(action=action):
+                reply = ai_evaluation.canned_verdict_reply(
+                    human.world.nation_data, human.world.map_data, "B", "A", action, verdict=refused)
+                self.assertFalse(reply["accepted"])
+                self.assertIn(reply["message"], lines_for(key))
 
     def test_peace_blocked_at_resolution_does_not_announce_an_agreement(self):
         host = self.world()

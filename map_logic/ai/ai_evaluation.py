@@ -9,7 +9,7 @@ working.
 
 # ai_handler imports and re-exports these evaluation functions. Import the handler locally when a provider request runs.
 
-from map_logic.diplomacy.action_definitions import LITE_RESPONSE_KEYS, UNILATERAL_ACTIONS
+from map_logic.diplomacy.action_definitions import LITE_RESPONSE_KEYS, REFUSAL_RESPONSE_KEYS, UNILATERAL_ACTIONS
 import collections
 import re
 
@@ -190,8 +190,8 @@ def canned_verdict_reply(nation_data, map_data, ai_nation, sender_nation, action
                                    action_type, custom_msg, world=world,
                                    scenario_settings=scenario_settings)
 
-    key = LITE_RESPONSE_KEYS.get(action_type,
-                                 "AI_OFF_ACCEPT" if verdict.accepted else "AI_OFF_REJECT")
+    default = "AI_OFF_ACCEPT" if verdict.accepted else REFUSAL_RESPONSE_KEYS.get(action_type, "AI_OFF_REJECT")
+    key = LITE_RESPONSE_KEYS.get(action_type, default)
     if action_type in ai_opinion.FACTION_PROPOSALS and not verdict.accepted and verdict.reason:
         return _reply(verdict.reason, accepted=False)
     # Both parties are in hand here, so the line can suit the two of them --
