@@ -40,11 +40,11 @@ BAR_HEIGHT = 30
 BAR_TEXT_PAD_X = 15
 AIR_DAMAGE_LABEL_GAP = 8
 
-# Infantry/Artillery rows: variant mode toggles ("Mot"/"Mec"/"IFV", or
-# Artillery's single "Hvy") sit where the button normally starts, pushing the
-# button (and its stat bar, which shrinks to keep its right edge fixed) right
-# by this much. Only those rows are affected - every other row keeps its
-# normal x position.
+# Infantry/Artillery/missile rows: variant mode toggles ("Mot"/"Mec"/"IFV",
+# Artillery's single "Hvy", or "SR"/"MR"/"IR"/"IC") sit where the button
+# normally starts, pushing the button (and its stat bar, which shrinks to keep
+# its right edge fixed) right by this much. Only those rows are affected -
+# every other row keeps its normal x position.
 INFANTRY_MODE_BTN_GAP = 4
 INFANTRY_MODE_TO_MAIN_GAP = 8
 
@@ -61,6 +61,18 @@ def variant_block_width(count):
 ARTILLERY_VARIANTS = (
     ("heavy", "Heavy Artillery", "Hvy", True),
 )
+
+# The missile row builds the first of these a country has unless a toggle is on.
+MISSILE_DEFAULT_FAMILIES = ("V2 Rocket", "V1 Flying Bomb")
+# (mode key, name-swap target, toggle label), left to right.
+MISSILE_VARIANTS = (
+    ("srbm", "SRBM", "SR"),
+    ("mrbm", "MRBM", "MR"),
+    ("irbm", "IRBM", "IR"),
+    ("icbm", "ICBM", "IC"),
+)
+MISSILE_VARIANT_FAMILIES = tuple(family for _key, family, _label in MISSILE_VARIANTS)
+MISSILE_FAMILIES = MISSILE_DEFAULT_FAMILIES + MISSILE_VARIANT_FAMILIES
 
 
 def _no_action():
@@ -155,6 +167,10 @@ class Production_Screen(Screen):
         self.artillery_mode = "normal"
         self.custom_artillery_modes = {}
 
+        # The same pair for the missile row - "normal" or a MISSILE_VARIANTS key.
+        self.missile_mode = "normal"
+        self.custom_missile_modes = {}
+
     def on_enter(self, app, previous):
         game_map = app.states["MAP"]
         if game_map.selected_province:
@@ -222,6 +238,8 @@ class Production_Screen(Screen):
         self.custom_infantry_modes = {}
         self.artillery_mode = "normal"
         self.custom_artillery_modes = {}
+        self.missile_mode = "normal"
+        self.custom_missile_modes = {}
         self.refresh_ui()
 
     def enforce_scroll_bounds(self):
@@ -440,6 +458,16 @@ class Production_Screen(Screen):
             ARTILLERY_VARIANTS, lambda: self.artillery_mode, lambda mode: setattr(self, "artillery_mode", mode),
             lambda prefix: self._unit_in_variant_family(prefix, highest_unlocked), "green")
 
+    def _add_missile_row(self):
+        """Single combined missile row: an SR/MR/IR/IC toggle to the left of the
+        production button picks a ballistic missile. With no toggle on, the row
+        builds the V2 Rocket, or the V1 Flying Bomb before the V2 is researched."""
+        # The variants come last so a country without a V1 or V2 still gets the row.
+        default = next(filter(None, map(self._highest_unlocked_tier, MISSILE_FAMILIES)), None)
+        self._add_variant_row(
+            self._missile_variants(), lambda: self.missile_mode, lambda mode: setattr(self, "missile_mode", mode),
+            lambda prefix: self._highest_unlocked_tier(prefix) if prefix else default, "red")
+
     def _add_custom_variant_row(self, base_name, variants, modes, btn_color):
         """Give each custom entry its own independent variant toggle."""
         self._add_variant_row(
@@ -505,6 +533,11 @@ class Production_Screen(Screen):
                 ("ifv", "Infantry Fighting Vehicle Type", "IFV", "infantry_fighting_vehicle"),
             ))
 
+    def _missile_variants(self):
+        """MISSILE_VARIANTS with each one's availability from current research."""
+        return tuple((key, family, label, self._highest_unlocked_tier(family) is not None)
+                     for key, family, label in MISSILE_VARIANTS)
+
     def _add_unit_sections(self):
         self.infantry_start_y = self._list_y
         self._add_infantry_row(self._infantry_variants())
@@ -536,7 +569,9 @@ class Production_Screen(Screen):
         if self.navy_end_y > self.navy_start_y:
             self._list_y += SECTION_SPACING
         self.air_start_y = self._list_y
-        self._add_unit_group_rows(self.air_groups, "red")
+        # Every missile is folded into the combined missile row.
+        self._add_unit_group_rows([g for g in self.air_groups if g not in MISSILE_FAMILIES], "red")
+        self._add_missile_row()
         self.air_end_y = self._list_y
 
     def _add_custom_unit_section(self):
@@ -566,17 +601,21 @@ class Production_Screen(Screen):
         self._list_y += ROW_STEP_Y
 
         # Stale entries (removed from the custom list since the last toggle) don't
-        # need to stick around in the per-row Mot/Mec/Hvy state.
+        # need to stick around in the per-row toggle state.
         self.custom_infantry_modes = {k: v for k, v in self.custom_infantry_modes.items() if k in custom_units}
         self.custom_artillery_modes = {k: v for k, v in self.custom_artillery_modes.items() if k in custom_units}
+        self.custom_missile_modes = {k: v for k, v in self.custom_missile_modes.items() if k in custom_units}
 
         infantry_variants = self._infantry_variants()
+        missile_variants = self._missile_variants()
         for unit_name in sorted(custom_units, key=self._unit_speed_sort_key):
             base_name = queries.get_base_unit_name(unit_name, context=self.map_screen)
             if base_name == "Infantry Type":
                 self._add_custom_variant_row(unit_name, infantry_variants, self.custom_infantry_modes, "yellow")
             elif base_name == "Artillery":
                 self._add_custom_variant_row(unit_name, ARTILLERY_VARIANTS, self.custom_artillery_modes, "yellow")
+            elif base_name == "V2 Rocket":
+                self._add_custom_variant_row(unit_name, missile_variants, self.custom_missile_modes, "yellow")
             else:
                 self._add_unit_row(unit_name, "yellow")
 
@@ -631,10 +670,10 @@ class Production_Screen(Screen):
         # Group every unit the player currently has the research level for, regardless
         # of whether it's the group's highest tier (that restriction is what this menu exists to bypass).
         # Same category rule the production columns use. Motorized/Mechanized/
-        # IFV Infantry and Heavy Artillery aren't listed separately - add the plain
-        # "Infantry Type <year>"/"Artillery <numeral>" entry here and use the
-        # Mot/Mec/IFV/Hvy toggle next to it on the production screen's Custom row
-        # to build that variant instead.
+        # IFV Infantry, Heavy Artillery and the ballistic missiles aren't listed
+        # separately - add the plain "Infantry Type <year>"/"Artillery <numeral>"/
+        # "V2 Rocket <numeral>" entry here and use the toggles next to it on the
+        # production screen's Custom row to build that variant instead.
         categorized = queries.get_grouped_units(
             self.unit_library, by_family=False,
             unit_filter=lambda name, stats: queries.is_unit_unlocked(name, player_research, context=self.map_screen), context=self.map_screen)
@@ -643,7 +682,7 @@ class Production_Screen(Screen):
             names[:] = [n for n in names
                         if queries.get_base_unit_name(n, context=self.map_screen) not in (
                             "Motorized Infantry Type", "Mechanized Infantry Type",
-                            "Infantry Fighting Vehicle Type", "Heavy Artillery")]
+                            "Infantry Fighting Vehicle Type", "Heavy Artillery", *MISSILE_VARIANT_FAMILIES)]
             names.sort()
 
 

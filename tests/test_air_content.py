@@ -662,7 +662,7 @@ class AirScreenTests(unittest.TestCase):
         self.production.additional_draw(self.surface)
         self.assertTrue(all(self.production.air_damage_labels[key] is label for key, label in labels.items()))
     def test_production_groups_air_and_recruitment_rows(self):
-        from screens.game.production import SECTION_PANELS
+        from screens.game.production import MISSILE_FAMILIES, SECTION_PANELS
         self.production.start_with_province(self.province, self.map)
         air_rows = recruitment_rows = 0
         for rect, stats, y, kind in self.production.active_bars:
@@ -672,14 +672,89 @@ class AirScreenTests(unittest.TestCase):
             if kind == "BUILDING" and stats.get("group") == "recruitment":
                 recruitment_rows += 1
                 self.assertTrue(self.production.other_start_y <= y < self.production.other_end_y)
-        expected = [name for key, (_, _, name) in AIR_CONTENT.items()
-                    if name in queries.get_unit_library() and not queries.is_unit_obsolete(
-                        queries.get_base_unit_name(name), self.map.world.nation_data[self.country]["research"])]
-        self.assertEqual(air_rows, len(expected))
+        families = [queries.get_base_unit_name(name) for _, _, name in AIR_CONTENT.values()
+                    if name in queries.get_unit_library()]
+        research = self.map.world.nation_data[self.country]["research"]
+        aircraft = [family for family in families
+                    if family not in MISSILE_FAMILIES and not queries.is_unit_obsolete(family, research)]
+        # Every missile shares one row.
+        self.assertEqual(air_rows, len(aircraft) + 1)
         self.assertEqual(recruitment_rows, 1)
         self.assertNotIn("recruit", [prefix for prefix, *_ in SECTION_PANELS])
         self.assertGreater(self.production.air_end_y, self.production.air_start_y)
         self.production.draw(self.surface)
+
+    def missile_research(self, *families):
+        """Research that unlocks exactly the first stage of these missile families."""
+        return {queries.get_unit_tech_key(family): 1 for family in families}
+
+    def click_missile_toggle(self, label, row=0):
+        toggles = [button for button in self.production.elements if button.text == label]
+        toggles[row].callback()
+
+    def missile_rows(self):
+        """The missile each missile row builds, from top to bottom."""
+        from screens.game.production import MISSILE_FAMILIES
+        library = self.production.unit_library
+        names = {queries.get_condensed_unit_name(name, library): queries.get_base_unit_name(name)
+                 for name in library if queries.get_base_unit_name(name) in MISSILE_FAMILIES}
+        return [names[button.text] for button in self.production.elements if button.text in names]
+
+    def test_missile_row_builds_the_default_until_a_toggle_picks_another(self):
+        from screens.game.production import MISSILE_DEFAULT_FAMILIES, MISSILE_FAMILIES, MISSILE_VARIANTS
+        rocket, flying_bomb = MISSILE_DEFAULT_FAMILIES
+        country = self.map.world.nation_data[self.country]
+        country["custom_production_units"] = []
+        for families, expected in (((), []), ((flying_bomb,), [flying_bomb]),
+                                   ((flying_bomb, rocket), [rocket]), (MISSILE_FAMILIES, [rocket])):
+            with self.subTest(researched=families):
+                country["research"] = self.missile_research(*families)
+                self.production.start_with_province(self.province, self.map)
+                self.assertEqual(self.missile_rows(), expected)
+
+        for _key, family, label in MISSILE_VARIANTS:
+            with self.subTest(toggle=label):
+                self.click_missile_toggle(label)
+                self.assertEqual(self.missile_rows(), [family])
+        with mock.patch.object(self.production, "buy_unit") as buy:
+            next(button for button in self.production.elements if button.text == queries.get_condensed_unit_name(
+                self.production._highest_unlocked_tier(family), self.production.unit_library)).callback()
+        buy.assert_called_once_with(self.production._highest_unlocked_tier(family))
+        self.click_missile_toggle(label)
+        self.assertEqual(self.missile_rows(), [rocket])
+
+    def test_unresearched_missile_toggles_are_disabled(self):
+        from screens.game.production import MISSILE_DEFAULT_FAMILIES, MISSILE_VARIANTS
+        country = self.map.world.nation_data[self.country]
+        country["custom_production_units"] = []
+        researched = MISSILE_VARIANTS[0]
+        country["research"] = self.missile_research(*MISSILE_DEFAULT_FAMILIES, researched[1])
+        self.production.start_with_province(self.province, self.map)
+        disabled = {label: next(button for button in self.production.elements if button.text == label).disabled
+                    for _key, _family, label in MISSILE_VARIANTS}
+        self.assertEqual(disabled, {label: label != researched[2] for _key, _family, label in MISSILE_VARIANTS})
+        self.click_missile_toggle(MISSILE_VARIANTS[-1][2])
+        self.assertEqual(self.missile_rows(), [MISSILE_DEFAULT_FAMILIES[0]])
+
+    def test_custom_rocket_row_has_its_own_missile_toggles(self):
+        from screens.game.production import MISSILE_DEFAULT_FAMILIES, MISSILE_FAMILIES, MISSILE_VARIANTS
+        country = self.map.world.nation_data[self.country]
+        country["research"] = self.missile_research(*MISSILE_FAMILIES)
+        self.production.start_with_province(self.province, self.map)
+        rocket = MISSILE_DEFAULT_FAMILIES[0]
+        country["custom_production_units"] = [self.production._highest_unlocked_tier(rocket)]
+        self.production.refresh_ui()
+        _key, family, label = MISSILE_VARIANTS[0]
+        self.click_missile_toggle(label, row=1)
+        self.assertEqual(self.missile_rows(), [rocket, family])
+
+    def test_a_later_missile_keeps_earlier_ballistic_missiles_buildable_for_the_ai(self):
+        from screens.game.production import MISSILE_DEFAULT_FAMILIES, MISSILE_FAMILIES
+        library = queries.get_unit_library()
+        rocket, flying_bomb = MISSILE_DEFAULT_FAMILIES
+        buildable = {queries.get_base_unit_name(name)
+                     for name in ai_unit_eval.buildable_units(self.missile_research(*MISSILE_FAMILIES), library)}
+        self.assertEqual(buildable & set(MISSILE_FAMILIES), set(MISSILE_FAMILIES) - {flying_bomb})
 
     def test_production_replacements_hide_default_rows_but_allow_custom_rows(self):
         country = self.map.world.nation_data[self.country]
