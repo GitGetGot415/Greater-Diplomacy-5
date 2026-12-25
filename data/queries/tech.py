@@ -2,6 +2,7 @@
 
 import copy
 import data.constants as c
+from data.number_utils import count_label
 from data.state_access import world_for, session_for
 from data.queries.content import get_time_appropriate_research
 from data.queries.unit_info import (
@@ -95,8 +96,12 @@ def get_tech_unlocks(tech_key, level, *, context=None, unit_unlocks=None):
         unit_unlocks = get_unit_unlock_index(context)
     unlocks = []
     for target_key, target_level in get_tech_level_gate_unlocks(tech_key, level, context=context):
-        name = get_tech_display_name(target_key, context=context)
-        unlocks.append(f"Research prerequisite: {name}, level {target_level}")
+        if target_key in c.DATED_UNIT_RESEARCH_TRACKS:
+            # Equipment stages show their names, so players do not see these level numbers.
+            name = queries.get_tech_tree(context)[target_key]["level_names"][str(target_level)]
+        else:
+            name = f"{get_tech_display_name(target_key, context=context)}, level {target_level}"
+        unlocks.append(f"Research prerequisite: {name}")
     tech = queries.get_tech_tree(context).get(tech_key, {})
     for bonus in tech.get("building_output_bonuses", []):
         targets = list(bonus.get("building_families", []))
@@ -109,6 +114,10 @@ def get_tech_unlocks(tech_key, level, *, context=None, unit_unlocks=None):
     for modifier in tech.get("building_cost_modifiers", []):
         increase = modifier["increase"] * level * 100
         unlocks.append(f"{increase:+g}% Construction Cost for {', '.join(modifier['building_families'])}")
+    if "unit_production_time" in tech:
+        effect = tech["unit_production_time"]
+        families = ", ".join(effect["unit_families"])
+        unlocks.append(f"{families} Production Time: {count_label(effect['turns'], 'turn')}")
     bldg_lib = queries.get_building_library(context)
     for b_name in bldg_lib.keys():
         req_tech, req_lvl = queries.get_building_required_tech(b_name)

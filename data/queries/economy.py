@@ -484,7 +484,7 @@ def get_building_cost(b_name, nation, map_data, bldg_lib, nation_data, *, contex
     if stats and research:
         tree = queries.get_tech_tree(bldg_lib if context is None else context)
         family = base_item_name_from_text(b_name)
-        levels = _building_research_levels(research, tree, "building_cost_modifiers")
+        levels = _research_effect_levels(research, tree, "building_cost_modifiers")
         increase = fsum(modifier["increase"] * level for tech, level in levels
                         for modifier in tree[tech]["building_cost_modifiers"]
                         if family in modifier["building_families"])
@@ -566,14 +566,40 @@ def get_siphon_rates(nation_data_block):
     return nation_data_block.setdefault("siphon_rates", {res: 0.0 for res in c.ECON_RESOURCE_KEYS})
 
 
-def _building_research_levels(research, tree, effect):
-    """Return (tech, capped level) for each completed building research effect.
+def _research_effect_levels(research, tree, effect):
+    """Return (tech, capped level) for each completed research effect.
 
     Keep research order so output bonuses multiply in the same order for every caller.
     """
     return tuple((tech, min(level, tree[tech]["max_lvl"]))
                  for tech, level in research.items()
                  if level > 0 and tech in tree and tree[tech].get(effect))
+
+
+def get_trained_production_turns(research, *, context=None):
+    """Return the production turns that completed research sets, by unit settings family."""
+    tree = queries.get_tech_tree(context)
+    return {family: tree[tech]["unit_production_time"]["turns"]
+            for tech, _level in _research_effect_levels(research, tree, "unit_production_time")
+            for family in tree[tech]["unit_production_time"]["unit_families"]}
+
+
+def get_trained_unit_stats(name, unit_library, trained_turns, *, context=None):
+    """Return a unit's library stats with the production time of one country's research.
+
+    `trained_turns` is that country's get_trained_production_turns result.
+    """
+    stats = unit_library[name]
+    if not trained_turns:
+        return stats
+    turns = trained_turns.get(get_base_item_name(name, context=unit_library if context is None else context))
+    return stats if turns is None else {**stats, "production_time": turns}
+
+
+def get_unit_research_turn_library():
+    """Supply editor rows for each technology that sets a production time."""
+    return {tech: {"time": data["unit_production_time"]["turns"]}
+            for tech, data in queries.get_tech_tree().items() if "unit_production_time" in data}
 
 
 def get_building_output_modifiers(research, building_library=None, *, context=None, cache=None):
@@ -587,7 +613,7 @@ def get_building_output_modifiers(research, building_library=None, *, context=No
     if building_library is None:
         building_library = queries.get_building_library(context)
     tree = queries.get_tech_tree(context)
-    levels = _building_research_levels(research, tree, "building_output_bonuses")
+    levels = _research_effect_levels(research, tree, "building_output_bonuses")
     if cache is not None and levels in cache:
         return cache[levels]
     bonuses = [(bonus, level) for tech, level in levels

@@ -95,7 +95,9 @@ def preview_production(context, country_id, province, queue, intent, *,
             blocker = ("research", "Required unit research is not complete.")
         elif not restrictions.can_raise_units(country_id, world.nation_data):
             blocker = ("treaty", "That country cannot recruit units under its treaty restrictions.")
-        order = canonical_queue_entry(queue, name=name, cost=library[name])
+        trained = queries.get_trained_production_turns(research, context=context)
+        order = canonical_queue_entry(
+            queue, name=name, cost=queries.get_trained_unit_stats(name, library, trained, context=context))
         return ProductionResult(queue, order, order["refund"], "recruited", province_id=province.get("id"), blocker=blocker)
 
     if queue != "building_queue":

@@ -276,6 +276,16 @@ class UnitGainTests(unittest.TestCase):
         gains._unlocks = {"musket": ("Musket II",)}
         self.assertEqual(gains.gain("musket"), 0.0)
 
+    def test_faster_production_is_valued_for_units_that_the_nation_builds(self):
+        normal = self.LIBRARY["Musket I"]["production_time"]
+        for family, turns, positive in (("Musket", normal - 1, True), ("Musket", normal + 1, False),
+                                        ("Other", normal - 1, False)):
+            tree = {"training": {"max_lvl": 1, "unit_production_time": {"unit_families": [family], "turns": turns}}}
+            with self.subTest(family=family, turns=turns), patch.object(queries, "get_tech_tree", return_value=tree), \
+                    patch.object(te, "units_unlocked_by", return_value=()):
+                gains = te.UnitGains(["training"], {}, self.LIBRARY, ctx(), {"Musket I"})
+                self.assertEqual(gains.gain("training") > 0.0, positive)
+
     def test_best_score_reports_what_we_can_already_field(self):
         gains = te.UnitGains([], {}, self.LIBRARY, ctx(), {"Musket I"})
         self.assertGreater(gains.best_score(), 0.0)

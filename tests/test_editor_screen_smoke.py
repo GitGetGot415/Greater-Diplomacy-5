@@ -679,6 +679,37 @@ class EditorScreenSmokeTests(unittest.TestCase):
         self.assertFalse(settings.get("conversion_turn_overrides"))
         self.assertFalse(queries.scenario_has_construction_customizations(settings))
 
+    def test_research_production_turns_save_reopen_and_reset(self):
+        from screens.editors.unit_stats_editor import UnitStatsEditorScreen
+        from data import queries
+        from ui.widgets.ui_elements import TextField
+        tree = {"fixture_training": {"max_lvl": 1, "display_name": "Fixture Training", "level_icons": {"1": "Clock"},
+                                     "unit_production_time": {"unit_families": ["Fixture"], "turns": 4}}}
+        self.enterContext(mock.patch.object(queries, "get_tech_tree", return_value=tree))
+        settings = {}
+        screen = UnitStatsEditorScreen(settings=settings, persist=False)
+        screen.toggle_use_defaults("units")
+        screen.scroll.value = screen.scroll.limit
+        screen.refresh_ui()
+        values = screen.turn_tabs["unit_research"]["values"]
+        field = next(el for el in screen.elements
+                     if isinstance(el, TextField) and getattr(el, "entry_ref", None) is values)
+        self.assertEqual(field.text, "4")
+        field.text = "7"
+        screen.draw(pygame.Surface(pygame.display.get_surface().get_size()))
+        with mock.patch("ui.dialogs.show_success"):
+            screen.save_all()
+        self.assertEqual(settings["unit_research_turn_overrides"], {"fixture_training": 7})
+        self.assertNotIn("unit_research_disabled", settings)
+        self.assertTrue(queries.scenario_has_construction_customizations(settings))
+        reopened = UnitStatsEditorScreen(settings=settings, persist=False)
+        self.assertEqual(reopened.turn_tabs["unit_research"]["values"], {"fixture_training": "7"})
+        with mock.patch("ui.dialogs.ask_yes_no", side_effect=lambda _title, _text, cb: cb(True)), \
+                mock.patch("ui.dialogs.show_success"):
+            reopened.reset_to_defaults()
+            reopened.save_all()
+        self.assertFalse(settings.get("unit_research_turn_overrides"))
+
     def test_conversion_editor_repairs_malformed_override_blocks(self):
         from screens.editors.unit_stats_editor import UnitStatsEditorScreen
         from data import queries

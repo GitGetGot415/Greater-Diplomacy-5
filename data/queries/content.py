@@ -107,7 +107,7 @@ def toggle_scenario_flag(scenario_settings, flag_name, default=False, *, persist
 
 #: The scenario settings that each Unit / Building Stats category owns.
 EDITOR_CATEGORY_SETTINGS = {
-    "units": ("unit_turn_overrides", "unit_disabled"),
+    "units": ("unit_turn_overrides", "unit_disabled", "unit_research_turn_overrides"),
     "buildings": ("building_stat_overrides", "building_turn_overrides", "building_disabled"),
     "range": ("unit_range_overrides",),
     "other": ("administrative_turn_overrides", "administrative_disabled", "conversion_turn_overrides"),

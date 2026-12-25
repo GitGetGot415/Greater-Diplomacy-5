@@ -460,7 +460,8 @@ class Production_Screen(Screen):
     def _unit_speed_sort_key(self, unit_name):
         # Fastest-to-build units float to the top of their category;
         # materials cost is the tiebreaker when build time is equal.
-        stats = self.unit_library.get(unit_name, {})
+        trained = queries.get_trained_production_turns(self._owner_research(), context=self.map_screen)
+        stats = queries.get_trained_unit_stats(unit_name, self.unit_library, trained, context=self.map_screen)
         return (stats.get('production_time', 0), stats.get('cost_materials', 0))
 
     def _add_unit_group_rows(self, groups, btn_color):

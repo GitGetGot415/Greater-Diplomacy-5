@@ -152,8 +152,7 @@ def grant_research_prerequisites(saved, tech_tree):
 
     Without them a country cannot research further levels of what it owns. Older saves
     have technologies whose prerequisites were added later. The grant uses the active
-    research tree. The equipment tracks are not changed, and no prerequisite uses them.
-    It changes only the live state. A selected history turn becomes live state first.
+    research tree. It changes only the live state. A selected history turn becomes live state first.
     """
     # Local import: avoids a circular import with data.queries.
     from data import queries
@@ -162,8 +161,7 @@ def grant_research_prerequisites(saved, tech_tree):
         if not isinstance(research, dict):
             return
         for tech, level in list(research.items()):
-            if (tech not in tech_tree or tech in c.DATED_UNIT_RESEARCH_TRACKS
-                    or type(level) is not int or level < 1):
+            if tech not in tech_tree or type(level) is not int or level < 1:
                 continue
             level = min(level, tech_tree[tech]["max_lvl"])
             if queries.check_tech_requirements(

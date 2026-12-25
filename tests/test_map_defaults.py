@@ -65,6 +65,24 @@ class CategorySettingTests(unittest.TestCase):
         self.assertNotIn("Fixture Gun I", runtime.libraries["unit_library"])
         self.assertEqual(settings, {"map_defaults": {"unit_disabled": ["Fixture Gun"]}})
 
+    def test_rebuild_applies_training_turns_and_removes_training_for_disabled_units(self):
+        libraries = fixture_libraries()
+        libraries["tech_tree"] = {
+            "training": {"max_lvl": 1, "req": {}, "unit_production_time": {"unit_families": ["Fixture Gun"], "turns": 5}},
+            "later": {"max_lvl": 1, "req": {"training": 1}}}
+        for overrides, turns in (({}, 5), ({"training": 9, "later": 2, "removed": 3}, 9)):
+            with self.subTest(overrides=overrides):
+                runtime = RuntimeRules()
+                runtime.rebuild({"use_default_units": False, "unit_research_turn_overrides": overrides},
+                                copy.deepcopy(libraries))
+                units = runtime.libraries["unit_library"]
+                trained = queries.get_trained_production_turns({"training": 1}, context=units)
+                self.assertEqual(queries.get_trained_unit_stats("Fixture Gun I", units, trained)["production_time"], turns)
+                self.assertEqual(queries.get_trained_production_turns({"later": 1}, context=units), {})
+        runtime = RuntimeRules()
+        runtime.rebuild({"use_default_units": False, "unit_disabled": ["Fixture Gun"]}, copy.deepcopy(libraries))
+        self.assertEqual(dict(runtime.libraries["tech_tree"]), {"later": {"max_lvl": 1, "req": {}}})
+
     def test_administrative_and_conversion_rules_read_the_values_that_apply(self):
         name = queries.ADMINISTRATIVE_ACTIONS["CORE"][0]
         default = queries.get_administrative_turns("CORE", {})

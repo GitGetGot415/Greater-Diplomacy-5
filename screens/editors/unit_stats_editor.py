@@ -31,7 +31,7 @@ from data.number_utils import count_label
 USE_DEFAULTS_ROW = "use_defaults"
 
 #: The category that owns each construction turn group, and so its Use Defaults row.
-TURN_GROUP_CATEGORIES = {"unit": "units", "building": "buildings",
+TURN_GROUP_CATEGORIES = {"unit": "units", "unit_research": "units", "building": "buildings",
                          "administrative": "other", "conversion": "other"}
 
 #: The most provinces that the warning for disabling a unit family lists by name.
@@ -42,13 +42,16 @@ LEVEL_ONE_ROW, PER_LEVEL_ROW = "level_one", "per_level"
 
 #: Categories whose rows are only turn counts, ON/OFF buttons, or conversion sliders,
 #: with the settings prefix of each construction turn group they list, in row order.
-TURN_ONLY_CATEGORIES = {"units": ("unit",), "other": ("administrative", "conversion")}
+TURN_ONLY_CATEGORIES = {"units": ("unit", "unit_research"), "other": ("administrative", "conversion")}
 
 #: The column label above each of those categories.
 TURN_CATEGORY_HEADERS = {"units": "Unit Type", "other": "Action"}
 
-#: The divider label that starts each construction turn group. Units are one group, so they have none.
-TURN_GROUP_DIVIDERS = {"administrative": "Administrative", "conversion": "Conversions"}
+#: The divider label that starts each construction turn group. Units start their tab, so they have none.
+TURN_GROUP_DIVIDERS = {"unit_research": "Research", "administrative": "Administrative", "conversion": "Conversions"}
+
+#: Turn groups without an ON/OFF button, and so without a disabled list.
+ALWAYS_ENABLED_TURN_GROUPS = ("unit_research", "conversion")
 
 #: The divider label that starts each Range group, by the range field of its families.
 RANGE_GROUPS = (("bombard_range", "Bombardment"), ("air_range_start", "Aircraft"))
@@ -194,8 +197,13 @@ class UnitStatsEditorScreen(ModalScreen):
     def _load_turns(self, unit_library, building_library):
         settings = self.target_settings or {}
         self.turn_tabs = {}
+        research_library = queries.get_unit_research_turn_library()
+        for tech in research_library:
+            self.icons[tech] = symbol_loader.get_symbol(
+                queries.get_tech_tree()[tech]["level_icons"]["1"], zoom=1, fit_size=self.ROW_ICON_SIZE)
         for key, library, time_key in (
                 ("unit", unit_library, "production_time"),
+                ("unit_research", research_library, "time"),
                 ("building", building_library, "time"),
                 ("administrative", queries.get_administrative_library(), "time")):
             self.turn_tabs[key] = self._build_turn_tab(
@@ -343,7 +351,7 @@ class UnitStatsEditorScreen(ModalScreen):
                 if value != tab["defaults"][name]:
                     overrides[name] = value
             changes[f"{key}_turn_overrides"] = overrides
-            if key != "conversion":
+            if key not in ALWAYS_ENABLED_TURN_GROUPS:
                 changes[f"{key}_disabled"] = sorted(tab["disabled_set"])
         return changes
 
@@ -541,7 +549,7 @@ class UnitStatsEditorScreen(ModalScreen):
             self.add_list_row(toggle)
 
     def _add_turn_controls(self, group, name, x, width, row_y):
-        """Add the turns field and ON/OFF button of one family or action in a construction turn group.
+        """Add the turns field, and any ON/OFF button, of one row in a construction turn group.
 
         A locked category shows the default turns and an enabled button that ignore input.
         """
@@ -549,6 +557,8 @@ class UnitStatsEditorScreen(ModalScreen):
         locked = self.use_defaults[TURN_GROUP_CATEGORIES[group]]
         field_y = row_y + (self.ROW_HEIGHT - self.FIELD_HEIGHT) // 2
         self._add_field(tab["values"], tab["defaults"], name, x, field_y, width, locked=locked)
+        if group in ALWAYS_ENABLED_TURN_GROUPS:
+            return
         toggle = make_on_off_button(
             self.check_x, row_y + (self.ROW_HEIGHT - self.CHECK_SIZE) // 2,
             locked or name not in tab["disabled_set"], lambda row=name: self.toggle_disabled(group, row))
@@ -675,10 +685,11 @@ class UnitStatsEditorScreen(ModalScreen):
             if index % 2 == 0:
                 self._draw_stripe(surface, y)
             label_x = p.x + self.PAD + self.ROW_LABEL_INSET
-            if group == "unit":
+            if self.active_category == "units":
                 self._draw_icon(surface, self.icons.get(name), label_x, y)
                 label_x += self.ROW_ICON_SIZE[0] + self.ROW_ICON_GAP
-            label = font.render(name, True, c.UI_TEXT_LIGHT)
+            text = queries.get_tech_display_name(name) if group == "unit_research" else name
+            label = font.render(text, True, c.UI_TEXT_LIGHT)
             surface.blit(label, label.get_rect(midleft=(label_x, y + self.ROW_HEIGHT // 2)))
             if group in ("conversion", "administrative"):
                 hint_right = self._turn_slider_x(group) - self.CONVERSION_HINT_GAP

@@ -469,6 +469,16 @@ class ResearchChangeTests(unittest.TestCase):
         migrations.grant_research_prerequisites(saved, self.TREE)
         self.assertEqual(saved, once)
 
+    def test_equipment_tracks_receive_gates_added_between_their_levels(self):
+        tree = {"infantry_type": {"max_lvl": 4, "req": {}, "level_reqs": {"3": {"training": 1}}},
+                "training": {"max_lvl": 1, "req": {"infantry_type": 2}}}
+        for level, training in ((2, 0), (3, 1), (9, 1)):
+            with self.subTest(level=level):
+                country = {"research": {"infantry_type": level}}
+                migrations.grant_research_prerequisites({"nation_data": {"A": country}}, tree)
+                self.assertEqual(country["research"].get("training", 0), training)
+                self.assertEqual(country["research"]["infantry_type"], level)
+
     def test_levels_above_the_active_maximum_are_lowered_and_finished_projects_removed(self):
         country = {"research": {"capped": 9, "base": 1, "infantry_type": 500},
                    "research_queue": [{"tech_name": "capped", "points_remaining": 5},

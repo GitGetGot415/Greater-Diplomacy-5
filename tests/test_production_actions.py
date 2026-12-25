@@ -44,6 +44,34 @@ class ProductionActionTests(unittest.TestCase):
             self.assertEqual(state.world.nation_data, states[0].world.nation_data)
         self.assertEqual(command["items"][0]["turns_remaining"], self.library["fixture model"]["production_time"])
 
+    def test_completed_training_sets_the_production_turns_of_new_orders(self):
+        normal = self.library["fixture model"]["production_time"]
+        country = self.context.world.nation_data["A"]
+        family = queries.get_base_item_name("fixture model")
+        for turns in (normal - 1, normal + 1):
+            tree = {"cavalry": {"max_lvl": 2, "level_names": {"2": "Fixture Stage"}, "level_reqs": {"2": {"training": 1}}},
+                    "training": {"max_lvl": 1, "unit_production_time": {"unit_families": [family], "turns": turns}},
+                    "other": {"max_lvl": 1, "unit_production_time": {"unit_families": ["Other"], "turns": turns + 1}}}
+            with self.subTest(turns=turns), patch("data.queries.get_tech_tree", return_value=tree):
+                country["research"] = {"other": 1}
+                old = actions.preview_production(self.context, "A", self.province, "unit_queue", self.intent)
+                self.assertEqual(old.order["turns_remaining"], normal)
+                country["research"]["training"] = 1
+                new = actions.preview_production(self.context, "A", self.province, "unit_queue", self.intent)
+                self.assertEqual(new.order["turns_remaining"], turns)
+                self.assertEqual(new.cost, old.cost)
+                # A paid order keeps the turns it started with.
+                command = actions.reconstruct_queue(self.context, "A", self.province, "unit_queue", [old.order])
+                self.assertEqual(command["items"][0]["turns_remaining"], turns)
+                self.province["unit_queue"] = [old.order]
+                command = actions.reconstruct_queue(self.context, "A", self.province, "unit_queue", [old.order])
+                self.assertEqual(command["items"][0]["turns_remaining"], normal)
+                self.province["unit_queue"] = []
+                self.assertTrue(any(family in line and str(turns) in line
+                                    for line in queries.get_tech_unlocks("training", 1)))
+                self.assertTrue(any("Fixture Stage" in line for line in queries.get_tech_unlocks("training", 1)))
+        self.assertEqual(self.library["fixture model"]["production_time"], normal)
+
     def test_affordability_rejection_and_stale_permissions_leave_state_unchanged(self):
         for change in ({"tactical_mode": True}, {"player_country": "B"}):
             context = copy.deepcopy(self.context)

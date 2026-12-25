@@ -163,6 +163,15 @@ class UnitGains:
             if name in self._current:
                 self._best_now[value.role] = max(self._best_now[value.role], value.score)
 
+        # A new production time unlocks no unit, so value the units that the nation already builds.
+        self._trained = {}
+        tree = queries.get_tech_tree(unit_library)
+        for tech in tech_keys:
+            if "unit_production_time" in tree.get(tech, {}):
+                turns = queries.get_trained_production_turns({**research, tech: 1}, context=unit_library)
+                self._trained[tech] = list(ai_unit_eval.evaluate(
+                    sorted(self._current), unit_library, ctx._replace(trained_turns=turns)).values())
+
     def best_score(self):
         """Combat per unit of resource pain from the best thing we can build.
 
@@ -173,7 +182,7 @@ class UnitGains:
                    default=0.0)
 
     def gain(self, tech_key):
-        """How much better the best unit this tech unlocks is than what we field.
+        """How much better the best unit this tech unlocks or speeds up is than what we field.
 
         Compared within the unit's own role, because a better tank does not make
         a better body redundant -- only a better tank does.
@@ -185,8 +194,8 @@ class UnitGains:
         purely because it was the only thing in its column.
         """
         best = 0.0
-        for name in self._unlocks.get(tech_key, ()):
-            value = self._values.get(name)
+        unlocked = [self._values.get(name) for name in self._unlocks.get(tech_key, ())]
+        for value in unlocked + self._trained.get(tech_key, []):
             if not value:
                 continue
             baseline = self._best_now.get(value.role) or self.best_score()

@@ -77,20 +77,22 @@ UnitValue = collections.namedtuple(
 #: coast       -- coastal tiles, which sets the naval target
 #: budget      -- total pain this nation can still commit to new units, which the
 #:                role targets divide up together with the army it already has
+#: trained_turns -- production turns that this nation's research sets, by unit family
 Context = collections.namedtuple(
     "Context", "prices volley stack enemy_def enemy_stack frontline coast budget "
-    "air_pressure air_enemy_def air_enemy_stack", defaults=(0.0, 0.0, 1.0))
+    "air_pressure air_enemy_def air_enemy_stack trained_turns", defaults=(0.0, 0.0, 1.0, None))
 
 
 def context(prices, volley=1.0, stack=5.0, enemy_def=0.0, enemy_stack=5.0,
             frontline=1.0, coast=0.0, budget=0.0,
-            air_pressure=0.0, air_enemy_def=0.0, air_enemy_stack=1.0):
+            air_pressure=0.0, air_enemy_def=0.0, air_enemy_stack=1.0, trained_turns=None):
     """Context with defaults, so callers only name what they know."""
     return Context(prices=prices, volley=float(volley), stack=float(stack),
                    enemy_def=float(enemy_def), enemy_stack=float(enemy_stack),
                    frontline=float(frontline), coast=float(coast),
                    budget=float(budget), air_pressure=float(air_pressure),
-                   air_enemy_def=float(air_enemy_def), air_enemy_stack=float(air_enemy_stack))
+                   air_enemy_def=float(air_enemy_def), air_enemy_stack=float(air_enemy_stack),
+                   trained_turns=trained_turns)
 
 
 def air_threat_profile(world, nation, unit_library):
@@ -318,9 +320,9 @@ def evaluate(names, unit_library, ctx):
 
     raw = {}
     for name in names:
-        stats = unit_library.get(name)
-        if not stats:
+        if not unit_library.get(name):
             continue
+        stats = queries.get_trained_unit_stats(name, unit_library, ctx.trained_turns)
 
         attack = effective_attack(float(stats.get("attack", 0)), ctx)
         health = float(stats.get("health", 0))

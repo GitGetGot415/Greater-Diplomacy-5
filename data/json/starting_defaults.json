@@ -9,6 +9,7 @@
         "force_time_appropriate_research": false,
         "unit_turn_overrides": {},
         "unit_disabled": [],
+        "unit_research_turn_overrides": {},
         "building_turn_overrides": {},
         "building_disabled": [],
         "administrative_turn_overrides": {},
