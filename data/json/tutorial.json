@@ -13,7 +13,7 @@
                             "items": [
                                 {"icon": "terrain", "heading": "Look around", "text": "Use the map view buttons to see terrain, countries, and resources. See Map & Controls."},
                                 {"icon": "research", "heading": "Start research", "text": "Press the flask button at the top left and start a few technologies. See Research."},
-                                {"icon": "industry", "heading": "Build something", "text": "Click one of your provinces and press the factory button to queue buildings or units. See Production."},
+                                {"icon": "industry", "heading": "Build something", "text": "Click one of your provinces and press the orange factory button to queue buildings or units. See Production."},
                                 {"icon": "unit", "heading": "Move units", "text": "In Units view, left-click a unit stack, then right-click a tile to send it there. With Mobile controls, tap the stack, then hold and release on the destination. See Units & Orders."},
                                 {"icon": "clock", "heading": "End the turn", "text": "Press Next Turn. Every country's orders resolve at the same time."}
                             ]
@@ -125,7 +125,7 @@
                         },
                         {
                             "type": "text",
-                            "text": "The buttons below them are Mail, Faction, Claims, Puppets, Automation, Politics, Focus Trees, and Production. \nFocus Trees is available when enabled and your country has a tree."
+                            "text": "The buttons below them are Mail, Faction, Claims, Puppets, Automation, Politics, Focus Trees, and Factories. \nFocus Trees is available when enabled and your country has a tree."
                         }
                     ]
                 }
@@ -346,7 +346,7 @@
             "topics": [
                 {
                     "title": "The Production Screen",
-                    "subtitle": "Click one of your provinces, then press the factory button in the province menu.",
+                    "subtitle": "Click one of your provinces, then press the orange factory button in the province menu.",
                     "blocks": [
                         {
                             "type": "steps",
@@ -399,7 +399,7 @@
                             "type": "steps",
                             "items": [
                                 {"heading": "Two queues", "text": "Each province has a building queue and a unit queue. Only the first item in each queue makes progress each turn."},
-                                {"heading": "All factories", "text": "Press Production on the left bar to see every factory you have and its queues, even when they are empty. Click a row to go to its province."},
+                                {"heading": "All factories", "text": "Press Factories on the left bar to see every factory you have and its queues, even when they are empty. Click a row to go to its province."},
                                 {"heading": "Cancel", "text": "Press the X beside an order to cancel it. You get back what you paid, but any progress is lost."},
                                 {"heading": "Battles", "text": "Queues stop progressing while a battle is fought in the province."},
                                 {"heading": "Not enough resources", "text": "An order you cannot afford is refused, and nothing is charged."}

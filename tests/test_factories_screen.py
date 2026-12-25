@@ -14,7 +14,7 @@ from tests import app_harness
 BUILD_TURNS = 5
 
 
-class ProductionQueuesScreenTests(unittest.TestCase):
+class FactoriesScreenTests(unittest.TestCase):
     def setUp(self):
         app_harness.boot()
         self.game = app_harness.boot_map()
@@ -46,8 +46,8 @@ class ProductionQueuesScreenTests(unittest.TestCase):
         return order
 
     def open_screen(self):
-        from screens.game.production_queues import Production_Queues_Screen
-        screen = Production_Queues_Screen(self.game)
+        from screens.game.factories_screen import Factories_Screen
+        screen = Factories_Screen(self.game)
         screen.draw(pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT)))
         return screen
 
@@ -128,9 +128,9 @@ class ProductionQueuesScreenTests(unittest.TestCase):
                     self.game, player_country=player, tactical_mode=tactical, selection_mode=False,
                     ai_is_thinking=False, viewing_ai_moves=False):
                 update_button_states(self.game)
-                self.assertEqual(self.game.btn_gp_production.visible, visible)
+                self.assertEqual(self.game.btn_gp_factories.visible, visible)
                 if visible:
-                    self.assertEqual(self.game.btn_gp_production.disabled, disabled)
+                    self.assertEqual(self.game.btn_gp_factories.disabled, disabled)
 
 
 if __name__ == "__main__":

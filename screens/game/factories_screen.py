@@ -56,10 +56,10 @@ def queue_label(orders, paused, unit_library, width):
     return text_utils.fit_text(name, font, width - font.size(status)[0]) + status
 
 
-class Production_Queues_Screen(TableScreen):
+class Factories_Screen(TableScreen):
     def __init__(self, map_screen):
         self.press_position = None
-        super().__init__(map_screen, "Production Queues", [
+        super().__init__(map_screen, "Factories", [
             TableColumn("name", "Factory", FACTORY_WIDTH, align="left", sort_key=lambda row: row["level"]),
             TableColumn("tile", "Tile", TILE_WIDTH),
             *(TableColumn(queue, label, width, align="left", sort_key=lambda row, queue=queue: row[f"{queue}_sort"])
