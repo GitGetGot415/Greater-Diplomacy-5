@@ -488,6 +488,21 @@ class CarrierInterfaceTests(CarrierFixture, unittest.TestCase):
         self.orders.set_air_target(self.sea)
         self.assertEqual(queries.air_unit_mission(planes[1]), "NONE")
 
+    def test_landing_shows_the_carrier_icon_in_orders_and_on_the_map(self):
+        plane, transport = wing(self.port), wing(self.port, "Monoplane Transport I")
+        transport["air_cargo"] = [queries.create_unit_dict("Fixture Cargo", "A", queries.get_unit_library())]
+        self.ship["carrier_aircraft"] = []
+        self.assertEqual(queries.air_unit_mission_icon(transport), "TRANSPORT")
+        for unit in (plane, transport):
+            with self.subTest(unit=unit["type"]):
+                # The usual move click also lands on a carrier.
+                self.fly(unit, self.port, self.sea)
+                self.assertEqual(queries.air_unit_mission(unit), "MOVE")
+                self.assertEqual(queries.air_unit_mission_icon(unit), "CARRIER")
+                self.assertEqual(queries.unit_map_stack_key(unit), ("AIR", "CARRIER"))
+        self.fly(plane, self.port, self.port, "MOVE")
+        self.assertEqual(queries.air_unit_mission_icon(plane), "MOVE")
+
     def test_carrier_mission_unloads_in_port_without_a_target(self):
         self.dock()
         self.open_orders(self.ship, province=self.port)

@@ -749,6 +749,8 @@ def air_unit_mission_icon(unit):
     """Cargo keeps its transport badge during movement and order cancellation."""
     if air_unit_mission(unit) == "AIR_DROP":
         return "AIR_DROP"
+    if air_unit_mission(unit) == "MOVE" and unit["order"].get("carrier_id"):
+        return "CARRIER"
     return "TRANSPORT" if unit.get("air_cargo") else air_unit_mission(unit)
 
 
