@@ -1,3 +1,4 @@
+from collections import Counter
 import pygame
 import math
 import numpy as np
@@ -85,7 +86,7 @@ class _UnitRenderIndex:
                 continue
             occupied.append(province)
             records.extend((unit, province) for unit in units)
-            for unit in units:
+            for unit in queries.units_with_carrier_aircraft(units):
                 stack_key = queries.unit_map_stack_key(unit)
                 if (stack_key[0] == "AIR" and player_country is not None
                         and not queries.can_view_unit_orders(unit, player_country, viewing_ai_moves, nation_data=nation_data)):
@@ -1272,6 +1273,10 @@ ARMY_EMBLEM_MAX_SIZE = 32
 ARMY_EMBLEM_HEIGHT_RATIO = 0.8
 ARMY_EMBLEM_GAP = 6
 AIR_MISSION_GAP = 5
+# Aircraft aboard a carrier are drawn beside it as smaller boxes, one above the other.
+CARRIED_AIRCRAFT_ROWS = 2
+CARRIED_AIRCRAFT_BOX_RATIO = 0.75
+CARRIED_AIRCRAFT_ROW_GAP = 2
 # Zoom at which the compact icon reaches full size.
 ARMY_GROUP_ICON_MAX_ZOOM = c.DEFAULT_COMPACT_UNIT_MARKER_ZOOM
 ARMY_GROUP_TRANSITION_SECONDS = 0.1
@@ -1313,12 +1318,52 @@ def _split_display_records(records, unit_index, include_missions=True):
     return groups.items()
 
 
-def _stack_badge(unit_index, units):
-    """Name the icon beside a stack: its air mission, or the aircraft aboard its carriers."""
-    domain, mission = unit_index.stack_keys[id(units[0])]
-    if domain == "AIR":
-        return c.AIR_MISSION_ICONS[mission] if mission != "NONE" else None
-    return c.CARRIED_AIRCRAFT_ICON if any(unit.get("carrier_aircraft") for unit in units) else None
+def _mission_icon(stack_key):
+    domain, mission = stack_key
+    return c.AIR_MISSION_ICONS[mission] if domain == "AIR" and mission != "NONE" else None
+
+
+def _aircraft_aboard(unit_index, units):
+    """Return the (symbol name, count, mission icon) of each aircraft box beside a stack.
+
+    One carrier's aircraft each get a box. A larger group combines the same
+    aircraft on the same mission, so that a fleet's boxes stay readable.
+    """
+    boxes = [(unit_symbol_name(plane), 1, _mission_icon(unit_index.stack_keys[id(plane)]))
+             for unit in units for plane in unit.get("carrier_aircraft", ())]
+    if len(boxes) <= CARRIED_AIRCRAFT_ROWS:
+        return boxes
+    counts = Counter((name, icon) for name, _count, icon in boxes)
+    return [(name, count, icon) for (name, icon), count in counts.items()]
+
+
+def _aircraft_box_size(box_size):
+    return tuple(max(8, round(length * CARRIED_AIRCRAFT_BOX_RATIO)) for length in box_size)
+
+
+def _aircraft_boxes_height(boxes, box_size):
+    """Return the height of the aircraft beside one stack."""
+    rows = min(len(boxes), CARRIED_AIRCRAFT_ROWS)
+    height = _aircraft_box_size(box_size)[1]
+    return rows * height + max(0, rows - 1) * CARRIED_AIRCRAFT_ROW_GAP
+
+
+def _draw_aircraft_aboard(surface, box_rect, boxes, color, owner, alpha=255):
+    """Draw carried aircraft right of their ship, each followed by its mission."""
+    size = _aircraft_box_size(box_rect.size)
+    column_width = size[0] + _army_emblem_size(size[1]) + 2 * AIR_MISSION_GAP
+    for start in range(0, len(boxes), CARRIED_AIRCRAFT_ROWS):
+        column = boxes[start:start + CARRIED_AIRCRAFT_ROWS]
+        x = box_rect.right + AIR_MISSION_GAP + start // CARRIED_AIRCRAFT_ROWS * column_width
+        y = box_rect.centery - _aircraft_boxes_height(column, box_rect.size) // 2
+        for name, count, icon in column:
+            box = unit_box(name, color, count, False, size, owner=owner)
+            if alpha < 255:
+                box = box.copy()
+                box.set_alpha(alpha)
+            surface.blit(box, (x, y))
+            _draw_stack_badge(surface, pygame.Rect((x, y), size), icon, alpha)
+            y += size[1] + CARRIED_AIRCRAFT_ROW_GAP
 
 
 def _draw_stack_badge(surface, box_rect, icon_name, alpha=255):
@@ -2192,15 +2237,8 @@ def draw_unit_icon(map_screen, surface, sx, sy, province, is_partial=False,
 
     gap = max(2, int(4 * display_scale)) # Spacing between stacked boxes
     row_height = max(scaled_h, _army_emblem_size(scaled_h)) if not compact and any(
-        _stack_badge(unit_index, members)
+        _mission_icon(unit_index.stack_keys[id(members[0])])
         for _owner, _army, members in unit_stacks) else scaled_h
-
-    # 2. Calculate the vertical offset to perfectly center the entire stack over the province
-    total_boxes = len(unit_stacks)
-    total_stack_height = (row_height * total_boxes) + (gap * (total_boxes - 1))
-
-    # Start drawing from the top of the stack and move down.
-    current_sy = sy - (total_stack_height // 2) + (row_height // 2)
 
     # Sort selected stacks above their unselected neighbours, while keeping a
     # tactical player's one controllable division above everything else.
@@ -2216,7 +2254,19 @@ def draw_unit_icon(map_screen, surface, sx, sy, province, is_partial=False,
 
     sorted_stacks = sorted(unit_stacks, key=get_stack_sort_weight, reverse=True)
 
-    for owner, army, owner_units in sorted_stacks:
+    # 2. Calculate the vertical offset to perfectly center the entire stack over the province
+    aircraft_boxes = [[] if compact else _aircraft_aboard(unit_index, members)
+                      for _owner, _army, members in sorted_stacks]
+    row_heights = [max(row_height, _aircraft_boxes_height(boxes, (scaled_w, scaled_h))) for boxes in aircraft_boxes]
+    total_stack_height = sum(row_heights) + gap * (len(row_heights) - 1)
+
+    # Start drawing from the top of the stack and move down.
+    row_top = sy - (total_stack_height // 2)
+
+    for (owner, army, owner_units), carried, height in zip(sorted_stacks, aircraft_boxes, row_heights):
+        current_sy = row_top + height // 2
+        # Move the offset down for the next owner's box in the stack.
+        row_top += height + gap
         
         if is_tactical and any(u is player_unit for u in owner_units):
             best_unit = player_unit
@@ -2253,7 +2303,8 @@ def draw_unit_icon(map_screen, surface, sx, sy, province, is_partial=False,
             draw_army_emblem(surface, army, rect, indicator_left, scaled_h)
 
         if not compact:
-            _draw_stack_badge(surface, rect, _stack_badge(unit_index, owner_units), alpha)
+            _draw_stack_badge(surface, rect, _mission_icon(unit_index.stack_keys[id(best_unit)]), alpha)
+            _draw_aircraft_aboard(surface, rect, carried, owner_color, owner, alpha)
 
         # Only visible, rendered owner stacks publish a hitbox.  The event
         # layer additionally checks authority before selecting, but never
@@ -2261,9 +2312,6 @@ def draw_unit_icon(map_screen, surface, sx, sy, province, is_partial=False,
         if alpha == 255:
             _publish_unit_stack_hitbox(map_screen, surface, rect, province,
                                        owner_units, owner, display_scale)
-
-        # Move the offset down for the next owner's box in the stack.
-        current_sy += row_height + gap
 
 
 def draw_split_movement_path(surface, map_screen, start_prov, path, speed, base_color, force_visible=False):

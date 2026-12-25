@@ -525,16 +525,41 @@ class CarrierInterfaceTests(CarrierFixture, unittest.TestCase):
         text = " ".join(queries.get_tech_unlocks(*requirement, context=self.game))
         self.assertIn(f"Holds {CAPACITY} aircraft", text)
 
-    def test_map_marks_only_loaded_carriers(self):
+    def drawn_aircraft(self):
+        """Return the aircraft boxes and mission icons drawn beside the carriers' map box."""
         self.game.camera.zoom = c.MAX_CAMERA_ZOOM
         self.game.unit_stack_hitboxes = []
-        for aboard, expected in (([self.plane], c.CARRIED_AIRCRAFT_ICON), ([], None)):
-            self.ship["carrier_aircraft"] = aboard
-            self.game._presentation_cache_revision += 1
-            with self.subTest(expected=expected), \
-                    patch.object(overlay_renderer, "_draw_stack_badge", wraps=overlay_renderer._draw_stack_badge) as badge:
-                overlay_renderer.draw_unit_icon(self.game, self.surface, 200, 200, self.sea)
-                self.assertEqual([call.args[2] for call in badge.call_args_list], [expected])
+        self.game._presentation_cache_revision += 1
+        with patch.object(overlay_renderer, "unit_box", wraps=overlay_renderer.unit_box) as boxes, \
+                patch.object(overlay_renderer, "_draw_stack_badge", wraps=overlay_renderer._draw_stack_badge) as badges:
+            overlay_renderer.draw_unit_icon(self.game, self.surface, 200, 200, self.sea)
+        # The first box and badge belong to the ship itself.
+        self.assertEqual(boxes.call_args_list[0].args[0], CARRIER)
+        colors = {tuple(call.args[1]) for call in boxes.call_args_list}
+        self.assertEqual(colors, {tuple(self.game.nation_colors["A"])})
+        return ([(call.args[0], call.args[2]) for call in boxes.call_args_list[1:]],
+                [call.args[2] for call in badges.call_args_list[1:]], [call.args[1] for call in badges.call_args_list])
+
+    def test_map_shows_each_aircraft_and_its_mission_beside_the_carrier(self):
+        fighter = self.aboard("Monoplane Fighter I")
+        fighter["order"] = queries.canonical_air_order(self.game, fighter, self.sea, {"type": "AIR_PATROL"})
+        boxes, missions, (ship, top, bottom) = self.drawn_aircraft()
+        self.assertEqual(boxes, [(self.plane["type"], 1), (fighter["type"], 1)])
+        self.assertEqual(missions, [None, c.AIR_MISSION_ICONS[fighter["order"]["priority"]]])
+        self.assertLessEqual(ship.right, min(top.left, bottom.left))
+        self.assertLessEqual(top.bottom, bottom.top)
+        self.game.session.player_country = "B"
+        self.assertEqual(self.drawn_aircraft()[:2], (boxes, [None, None]))
+
+    def test_map_shows_no_aircraft_beside_an_empty_carrier(self):
+        self.ship["carrier_aircraft"] = []
+        self.assertEqual(self.drawn_aircraft()[:2], ([], []))
+
+    def test_map_combines_the_same_aircraft_of_a_fleet(self):
+        other = wing(self.sea, CARRIER)
+        self.aboard(ship=other)
+        self.aboard("Monoplane Fighter I", other)
+        self.assertEqual(self.drawn_aircraft()[0], [(self.plane["type"], 2), ("Monoplane Fighter I", 1)])
 
     def test_map_draws_the_flight_path_of_an_aircraft_aboard(self):
         self.game.camera.zoom = c.MAX_CAMERA_ZOOM
