@@ -200,6 +200,11 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
         self.random_candidates = tactical_campaign.custom_unit_types_for_year(self.library, self.generation_year, self.terrain)
         self.refresh_ui()
 
+    @property
+    def active_terrain(self):
+        """The campaign tile's terrain during a campaign battle, otherwise the chosen terrain."""
+        return self.campaign.province["terrain"] if self.campaign else self.terrain
+
     def _enter_campaign(self, map_screen, province, friendly, enemy):
         """Open preview at once for a tactical player's encounter, controlling their unit."""
         self.done = False
@@ -445,14 +450,14 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
 
     def _refresh_forecast(self):
         """Forecast how the armies would fare in the normal game, only when their types, order, or health change."""
-        key = self.terrain, tuple(tuple((unit["type"], unit["health"]) for unit in roster) for roster in self.rosters)
+        key = self.active_terrain, tuple(tuple((unit["type"], unit["health"]) for unit in roster) for roster in self.rosters)
         if key == self.forecast_key:
             return
         self.forecast_key = key
         if not all(self.rosters):
             self.forecast_surface = None
             return
-        winner, turns = tactical_campaign.normal_game_forecast(*self.rosters)
+        winner, turns = tactical_campaign.normal_game_forecast(*self.rosters, terrain=self.active_terrain)
         if turns is None:
             text, color = "Normal game: no clear winner", c.UI_TEXT_MUTED
         else:
@@ -711,7 +716,7 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
                                                   friendly_columns=self.columns[0], enemy_columns=self.columns[1],
                                                   controlled_index=self.controlled_index,
                                                   seed=self.battle_seed,
-                                                  terrain=self.campaign.province["terrain"] if self.campaign else self.terrain,
+                                                  terrain=self.active_terrain,
                                                   on_shot=self._play_shot_sound,
                                                   on_hit=self._play_hit_sound,
                                                   on_kill=self._record_kill)

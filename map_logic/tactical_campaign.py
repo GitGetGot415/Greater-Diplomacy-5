@@ -6,7 +6,7 @@ import data.constants as c
 from data import queries
 from data.state_access import session_for, world_for
 from map_logic import tactical_rules as rules
-from map_logic.system32 import combat_forecast
+from map_logic.system32 import combat_forecast, combat_rules
 
 
 def campaign_sides(player_unit, province, nation_data):
@@ -148,16 +148,18 @@ def apply_campaign_result(simulation, units, province, artillery, *, side_units=
     _remove_defeated_units(province, defeated)
 
 
-def normal_game_forecast(friendly, enemy):
+def normal_game_forecast(friendly, enemy, terrain=None):
     """How this fight would end in the normal game: (winning army index or None, turns or None).
 
     The normal game's turn-by-turn forecast resolves it. Each army stands in for one of two
     countries at war with each other, so nationality, terrain width, forts, politics, and
-    conscription do not apply. ``turns`` is None when the forecast finds no end.
+    conscription do not apply. Unit damage modifiers for ``terrain`` do apply. ``turns`` is
+    None when the forecast finds no end.
     """
     nation_data = {nation: {"at_war_with": [other]}
                    for nation, other in zip(rules.FORECAST_NATIONS, reversed(rules.FORECAST_NATIONS))}
-    sides = [[dict(unit, owner=nation) for unit in roster] for nation, roster in zip(rules.FORECAST_NATIONS, (friendly, enemy))]
+    sides = [[dict(unit, owner=nation, attack=unit["attack"] * combat_rules.terrain_damage_multiplier(unit, {"terrain": terrain}))
+              for unit in roster] for nation, roster in zip(rules.FORECAST_NATIONS, (friendly, enemy))]
     outcome = combat_forecast.estimated_combat_outcome(sides, nation_data)
     return outcome["winner_side"], outcome["turns"]
 

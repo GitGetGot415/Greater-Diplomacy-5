@@ -405,7 +405,7 @@ class BattleSimulationTests(unittest.TestCase):
         enemy.x, enemy.y = 1100, 500
         simulation.projectiles = [tactical_units.Projectile(shooter, dict(shooter.data), shooter.x, shooter.y, 300, 0, 1)]
         simulation.advance((ally.x - shooter.x) / 300)
-        loss = combat.BattleSimulation.damage_amount(shooter.data, ally.data, shooter.attack_share)
+        loss = simulation.damage_amount(shooter.data, ally.data, shooter.attack_share)
         self.assertGreater(loss, 0)
         self.assertEqual([unit.data["health"] for unit in simulation.fighters],
                          [shooter.data["max_health"], ally.data["max_health"] - loss, enemy.data["max_health"]])
@@ -2535,6 +2535,13 @@ class CustomBattleScreenTests(unittest.TestCase):
             self.screen._enter_campaign(map_screen, province, [player, *allies], [enemy])
         self.finish_intro()
         return map_screen, province, custom
+
+    def test_campaign_roster_cards_read_attack_on_the_campaign_tile(self):
+        with patch.object(rules, "division_attack", wraps=rules.division_attack) as attack:
+            _map_screen, province, _custom = self.enter_campaign()
+        self.assertNotEqual(self.screen.terrain, province["terrain"])
+        self.assertTrue(attack.call_args_list)
+        self.assertEqual({call.args[2] for call in attack.call_args_list}, {province["terrain"]})
 
     def test_tactical_preview_reorder_keeps_each_result_on_its_own_campaign_unit(self):
         map_screen, province, _custom = self.enter_campaign(ally_types=["Fixture III"])

@@ -268,7 +268,7 @@ class RosterCards:
         return False
 
     def _card_key(self, side, unit):
-        return (self.mode, self.terrain, side, unit["type"], unit["owner"], unit["health"], unit["max_health"])
+        return (self.mode, self.active_terrain, side, unit["type"], unit["owner"], unit["health"], unit["max_health"])
 
     @staticmethod
     def _bar_geometry():
@@ -317,7 +317,7 @@ class RosterCards:
                 card.blit(font.render(fit_text(label, font, name_width), True, c.UI_TEXT_BRIGHT), (layout.CARD_INSET, layout.CARD_NAME_TOP))
                 stats_top = layout.EDIT_STATS_TOP
             self._draw_health_bar(card, unit)
-            attack = rules.division_attack(unit, self.library)
+            attack = rules.division_attack(unit, self.library, self.active_terrain)
             entries = [(icon, queries.format_number(value)) for icon, value in (
                 (c.ICON_HEALTH, unit["health"]), (c.ICON_ATTACK, attack), (c.ICON_DEFENSE, unit["defense"]))]
             # A one-pixel row width puts each stat on its own line.

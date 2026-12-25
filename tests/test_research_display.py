@@ -230,6 +230,13 @@ class ResearchInputTests(unittest.TestCase):
             self.screen.refresh_ui()
         self.assertEqual(build.call_count, 1)
 
+    def test_submarine_notes_follow_the_terrain_damage_data(self):
+        import data.constants as c
+        from data import queries
+        with patch.dict(c.SUBMARINE_DAMAGE_BY_TERRAIN, {"inland_sea": 7.0}, clear=True):
+            notes = queries.get_tech_unlocks("submarine", 1, context=self.map)
+        self.assertTrue(any("x7" in note and "Inland Sea" in note for note in notes))
+
     def test_prepared_unit_index_matches_the_default_lookup(self):
         from data import queries
         index = queries.get_unit_unlock_index(self.map)

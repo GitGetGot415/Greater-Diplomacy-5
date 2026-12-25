@@ -39,6 +39,23 @@ class NavalBattleTests(unittest.TestCase):
             fighter.x, fighter.y = 1500 + index * 600, 1500
         return simulation
 
+    def test_submarine_terrain_damage_reaches_hits_roster_attack_and_forecast(self):
+        self.library["Submarine I"] = self.library["Fixture submarine I"]
+        self.enterContext(patch.dict(c.SUBMARINE_DAMAGE_BY_TERRAIN, {"ocean": 3.0}, clear=True))
+        self.enterContext(patch.object(queries, "get_unit_library", return_value=self.library))
+        base = self.library["Submarine I"]["attack"]
+        for terrain, multiplier in (("ocean", 3.0), ("coastal_sea", 1.0)):
+            with self.subTest(terrain=terrain):
+                simulation = combat.BattleSimulation(self.library, ["Submarine I"], ["Fixture destroyer I"], terrain=terrain, seed=7)
+                submarine, destroyer = (division[0].data for division in simulation.divisions)
+                self.assertAlmostEqual(simulation._attack(submarine, destroyer), base * multiplier)
+                self.assertAlmostEqual(simulation._attack(destroyer, submarine), self.library["Fixture destroyer I"]["attack"])
+                rosters = [[rules.create_battle_unit(name, "Fixture A", self.library, terrain)]
+                           for name in ("Submarine I", "Fixture destroyer I")]
+                self.assertAlmostEqual(rules.division_attack(rosters[0][0], self.library, terrain), base * multiplier)
+                # Equal ships destroy each other. Only a terrain modifier gives the submarine the win.
+                self.assertEqual(campaign.normal_game_forecast(*rosters, terrain=terrain)[0], 0 if multiplier > 1 else None)
+
     def test_terrain_round_trip_keeps_identity_owner_and_health_fraction(self):
         for name in self.library:
             original = rules.create_battle_unit(name, "Fixture A", self.library, "plains")

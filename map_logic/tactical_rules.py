@@ -468,11 +468,12 @@ def division_deployment(unit, shape):
     return count, dict(unit, max_health=unit["max_health"] / size, health=unit["health"] / count)
 
 
-def division_attack(unit, library):
+def division_attack(unit, library, terrain=None):
     """Total deployed attack before target defense, rounding, and tactical pacing."""
     shape = unit_shape(unit["type"], library)
     count, subunit = division_deployment(unit, shape)
-    multiplier = combat_rules.effective_damage_multiplier(subunit, health_floor=TACTICAL_DAMAGE_AT_ZERO_HEALTH)
+    multiplier = combat_rules.effective_damage_multiplier(
+        subunit, health_floor=TACTICAL_DAMAGE_AT_ZERO_HEALTH, province={"terrain": terrain})
     return unit["attack"] * multiplier * count / SUBUNIT_COUNTS[shape]
 
 

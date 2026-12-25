@@ -283,29 +283,27 @@ class BattleSimulation(LandBehavior, NavalBehavior):
         goal = max(-half, min(half, rules.wrap_angle(desired - fighter.angle)))
         fighter.aim = (fighter.angle + rules.step_toward(current, goal, step)) % math.tau
 
-    @staticmethod
-    def _attack(source, target):
-        """Use tactical wound scaling with shared target restrictions."""
+    def _attack(self, source, target):
+        """Use tactical wound scaling with shared target restrictions and terrain modifiers."""
         return sum(shot[1] for shot in combat_rules.damage_shots(
-            [source], [target], health_floor=rules.TACTICAL_DAMAGE_AT_ZERO_HEALTH))
+            [source], [target], health_floor=rules.TACTICAL_DAMAGE_AT_ZERO_HEALTH,
+            province={"terrain": self.terrain}))
 
-    @classmethod
-    def damage_amount(cls, source, target, attack_share, multiplier=1.0):
+    def damage_amount(self, source, target, attack_share, multiplier=1.0):
         """Tactical pacing follows full defense and division sharing for every attack kind.
 
         Round before pacing so even the smallest positive hits take longer than before.
         Wound scaling follows TACTICAL_DAMAGE_AT_ZERO_HEALTH for each surviving sub-unit.
         """
-        loss = max(0.0, cls._attack(source, target) - target["defense"]) * attack_share
+        loss = max(0.0, self._attack(source, target) - target["defense"]) * attack_share
         return math.ceil(loss) * rules.DAMAGE_SCALE * multiplier
 
-    @classmethod
-    def weapon_damage(cls, source, target, attack_share, weapon, target_shape, multiplier=1.0):
+    def weapon_damage(self, source, target, attack_share, weapon, target_shape, multiplier=1.0):
         # Machine guns cannot borrow a tank's anti-armor capability. The shared
         # target rules still apply to every weapon before tactical scaling.
         if not rules.weapon_target_allowed(weapon, target_shape):
             return 0.0
-        return cls.damage_amount(source, target, attack_share, weapon["damage"] * multiplier)
+        return self.damage_amount(source, target, attack_share, weapon["damage"] * multiplier)
 
     @staticmethod
     def ranged_multiplier(distance):

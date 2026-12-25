@@ -778,15 +778,22 @@ def damage_after_defense(unit, attack_per_target, nation_data=None, defense_bonu
     return max(0, attack_per_target - defense)
 
 
+def terrain_damage_multiplier(unit, province):
+    """Damage modifier for this unit from the terrain of the tile it fights on."""
+    if not queries.is_submarine_unit(unit.get("type", "")):
+        return 1.0
+    return c.SUBMARINE_DAMAGE_BY_TERRAIN.get(province.get("terrain"), 1.0)
+
+
 def effective_damage_multiplier(unit, nation_data=None, *, scale_health=True, health_floor=None, province=None):
-    """Scale damage by health, politics, and conscription.
+    """Scale damage by health, politics, conscription, and terrain.
 
     Combat resolution and unit panels must use the same product.
     Health scaling alone would make displayed attack disagree with combat.
     Pass `nation_data` to apply each unit owner's politics and conscription.
     Omit it when comparing raw unit types for production or research.
-    Pass `province`, the tile the unit fights on, to add Strategy's
-    territory damage.
+    Pass `province`, the tile the unit fights on, to add its terrain
+    modifier and, with `nation_data`, Strategy's territory damage.
     Health scaling still applies without country data, unless `scale_health`
     is disabled. `health_floor` overrides the campaign's zero-health multiplier
     for tactical sub-units. Other damage restrictions still apply.
@@ -799,7 +806,8 @@ def effective_damage_multiplier(unit, nation_data=None, *, scale_health=True, he
     if nation_data and province is not None:
         national *= politics.territory_damage_multiplier(nation_data, unit.get("owner"), province)
     health = health_damage_multiplier(unit, nation_data, health_floor=health_floor) if scale_health else 1.0
-    return health * national * queries.unit_supply_multiplier(unit)
+    terrain = terrain_damage_multiplier(unit, province) if province is not None else 1.0
+    return health * national * terrain * queries.unit_supply_multiplier(unit)
 
 
 def battle_tile(battle, side):

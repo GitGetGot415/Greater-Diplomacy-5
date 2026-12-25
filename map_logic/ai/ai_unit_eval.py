@@ -22,7 +22,8 @@ resolves rather than from a general notion of "good stats":
     and nothing at all as protection. Under the pot this replaced they thinned
     the volley for the whole stack, which is why AI_RESERVE_DEPTH now caps how
     many of them are worth buying.
-  - Terrain never affects combat, so it is not scored.
+  - Terrain modifiers depend on the tile a unit fights on, which is not known
+    when it is built, so terrain is not scored.
 
 Cost is priced against the nation's own scarcity rather than in absolute
 numbers, which is what replaces the old `fuel_shortage` boolean: a nation with

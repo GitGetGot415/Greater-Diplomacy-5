@@ -26,10 +26,13 @@ determinism.
 
 from data import queries
 import unittest
+from unittest import mock
 
 
 import data.constants as c
 from map_logic.system32 import combat_forecast, combat_processor, combat_rules
+
+from ui.panels.sidebar_info import unit_roster_row
 
 from tests.combat_fixtures import damage_taken, StubBattleMap, unit
 
@@ -872,6 +875,41 @@ class AiRotationTests(unittest.TestCase):
 
         for u in hurt:
             self.assertNotIn("combat_stance", u)
+
+
+class SubmarineTerrainTests(unittest.TestCase):
+    """Submarine damage depends on the exact terrain of the tile it fights on."""
+
+    def setUp(self):
+        patcher = mock.patch.dict(c.SUBMARINE_DAMAGE_BY_TERRAIN, {"ocean": 3.0}, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def damage_dealt(self, kind, terrain):
+        """Damage A deals in one turn, after checking the forecast and the unit panel against it."""
+        screen = StubBattleMap(terrain)
+        screen.add_nation("A", at_war_with=["B"])
+        screen.add_nation("B", at_war_with=["A"])
+        attacker, target = unit("A", kind=kind), unit("B", kind="Destroyer")
+        attacker["naval_unit"] = target["naval_unit"] = True
+        prov = tile(screen, {"A": [attacker], "B": [target]})
+        nations = screen.world.nation_data
+        battle = combat_rules.build_battle([prov["units"]], nations, terrain=terrain, tiles=(prov,))
+        forecast = combat_rules.projected_incoming_damage(battle, nations)[id(target)]
+        shown = unit_roster_row(attacker, prov, nations, True)["attack"]
+        combat_processor.process_combat(screen)
+        dealt = damage_taken([target])
+        self.assertAlmostEqual(forecast, dealt)
+        self.assertAlmostEqual(shown, dealt)
+        return dealt
+
+    def test_only_submarines_in_listed_terrain_get_the_modifier(self):
+        base = unit("A")["attack"]
+        for terrain in c.WATER_TERRAINS:
+            with self.subTest(terrain=terrain):
+                self.assertAlmostEqual(self.damage_dealt("Submarine", terrain),
+                                       base * (3.0 if terrain == "ocean" else 1.0))
+                self.assertAlmostEqual(self.damage_dealt("Destroyer", terrain), base)
 
 
 if __name__ == "__main__":

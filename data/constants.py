@@ -797,6 +797,12 @@ COMBAT_WIDTH_BY_TERRAIN = {
     "plains": 20,
 }
 
+# Submarine attack multiplier on the tile the submarine fights on. Terrain that
+# is not listed has no effect. See combat_rules.terrain_damage_multiplier.
+SUBMARINE_DAMAGE_BY_TERRAIN = {
+    "ocean": 2.0,
+}
+
 # Flying stacks have no width limit. These constants control attack efficiency.
 AIR_STACK_EFFICIENCY_PENALTY = 0.15
 AIR_STACK_EFFICIENCY_BREAKPOINT = 17

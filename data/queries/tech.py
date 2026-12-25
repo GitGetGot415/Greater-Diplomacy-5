@@ -142,6 +142,9 @@ def get_tech_unlocks(tech_key, level, *, context=None, unit_unlocks=None):
 
     if tech_key == "submarine":
         unlocks.append("Invisible to neutral/enemy countries unless engaged in active combat")
+        bonuses = ", ".join(f"x{multiplier:g} in {terrain.replace('_', ' ').title()}"
+                            for terrain, multiplier in c.SUBMARINE_DAMAGE_BY_TERRAIN.items())
+        unlocks.append(f"Damage {bonuses}; no bonus in other terrain.")
 
     unlocks.extend(unit_unlocks.get((tech_key, level), ()))
 
