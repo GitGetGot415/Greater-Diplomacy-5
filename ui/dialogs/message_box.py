@@ -48,9 +48,13 @@ class _MessageModal(DialogScreen):
     SCROLLBAR_WIDTH = 15
     SCROLLBAR_GAP = 12
 
-    def __init__(self, surface, title, message, kind, inline_parts=None, extra_h=0, *, align=None, opening_sound=None):
+    def __init__(self, surface, title, message, kind, inline_parts=None, extra_h=0, *, align=None, opening_sound=None,
+                 fit_width=False):
         if align is not None:
             self.BODY_ALIGN = align
+        if fit_width:
+            widest = max(fonts.get("normal").size(line)[0] for line in message.split("\n"))
+            self.BOX_MAX_W = max(self.BOX_MAX_W, widest + 2 * self.TEXT_MARGIN)
         self.accent = _KIND_ACCENTS.get(kind, _KIND_ACCENTS["info"])
         self.is_info = self.accent == _KIND_ACCENTS["info"]
         opening_sound = opening_sound or ("info" if self.is_info else None)
@@ -894,21 +898,24 @@ class _NavigationIntroPopup:
             surface.blit(button, button.get_rect(center=rect.center))
 
 
-def show_message(title, message, kind="info", on_result=None, *, inline_parts=None, align=None, opening_sound=None):
+def show_message(title, message, kind="info", on_result=None, *, inline_parts=None, align=None, opening_sound=None,
+                 fit_width=False):
     """Drop-in replacement for messagebox.showinfo / showwarning / showerror.
 
     `kind` picks the accent color: "info", "success", "warning", or "error".
     `align` sets plain message lines to "left", "center", or "right". The default is centered.
     `opening_sound` selects a UI sound for the dialog to play when it opens.
+    `fit_width` widens the box to keep each line of `message` unwrapped, up to the window width.
     on_result, if given, is called (with no arguments) once the user dismisses it.
     """
-    open_dialog(lambda surface: _MessageModal(surface, title, message, kind, inline_parts, align=align, opening_sound=opening_sound),
+    open_dialog(lambda surface: _MessageModal(surface, title, message, kind, inline_parts, align=align, opening_sound=opening_sound,
+                                              fit_width=fit_width),
                 on_result)
 
 
-def show_info(title, message, on_result=None, *, inline_parts=None, align=None):
+def show_info(title, message, on_result=None, *, inline_parts=None, align=None, fit_width=False):
     show_message(title, message, kind="info", on_result=on_result, inline_parts=inline_parts,
-                 align=align)
+                 align=align, fit_width=fit_width)
 
 
 def show_success(title, message, on_result=None):

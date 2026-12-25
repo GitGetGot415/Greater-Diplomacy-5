@@ -412,8 +412,8 @@ def get_air_combat_rules():
             "Tanks, armored cars, and railroad guns cannot damage aircraft that attack them. Other units can fire back.",
             "Aircraft that defend an area intercept enemy strikes and air drops in range. They do not stop aircraft that only move.",
             "Fighters get their bonus damage only against other aircraft in the air.",
-            f"Combat width does not limit aircraft, but larger allied groups attack less efficiently: {efficiency}. "
-            f"The minimum is {c.AIR_STACK_MIN_ATTACK_EFFICIENCY:.0%}.",
+            "Combat width does not limit aircraft.",
+            f"Larger allied groups of aircraft attack less efficiently: {efficiency}. The minimum is {c.AIR_STACK_MIN_ATTACK_EFFICIENCY:.0%}.",
             "Aircraft based on land are destroyed immediately when caught in ground combat.",
             "Aircraft aboard a carrier take no damage, but are lost if the carrier sinks.",
             "Missiles are used up when they strike."]

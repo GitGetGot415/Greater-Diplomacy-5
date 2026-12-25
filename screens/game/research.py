@@ -861,7 +861,8 @@ class Research_Screen(Screen):
 
     def show_air_rules(self):
         """Explain the combat rules that every aircraft shares."""
-        dialogs.show_info("Aircraft Rules", "\n".join(f"- {rule}" for rule in queries.get_air_combat_rules()), align="left")
+        dialogs.show_info("Aircraft Rules", "\n".join(f"- {rule}" for rule in queries.get_air_combat_rules()),
+                          align="left", fit_width=True)
 
     def cache_header(self):
         """Prepare the country title, output, and editor instructions after changes."""

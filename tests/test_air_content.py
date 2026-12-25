@@ -15,6 +15,7 @@ import data.constants as c
 from data import queries
 from data.runtime_rules import RuntimeRules
 from ui.dialogs import pickers
+from ui.navigation import modal_stack
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError
 from map_logic.ai import ai_tech_eval, ai_unit_eval
 from map_logic.system32.research_processor import process_national_research
@@ -628,6 +629,16 @@ class AirScreenTests(unittest.TestCase):
         with mock.patch("screens.game.research.dialogs.show_info") as show_info:
             self.research.show_air_rules()
         return show_info.call_args.args[1]
+
+    def test_each_aircraft_rule_takes_one_line(self):
+        self.research.start_research(self.map)
+        self.research.show_air_rules()
+        wrapper = modal_stack.active()
+        try:
+            self.assertEqual(wrapper.screen.lines, [f"- {rule}" for rule in queries.get_air_combat_rules()])
+            wrapper.draw(self.surface)
+        finally:
+            modal_stack.pop()
 
     def test_aircraft_rules_follow_the_efficiency_settings(self):
         with mock.patch.object(c, "AIR_STACK_EFFICIENCY_PENALTY", 0.1), \
