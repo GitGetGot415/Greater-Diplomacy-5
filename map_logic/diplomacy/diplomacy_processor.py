@@ -1250,7 +1250,8 @@ def _send_division_command(send):
             send.context.show_feedback(str(error))
         return True
     taking = send.action == puppet_actions.TAKE_DIVISION_COMMAND
-    for unit in units:
+    # Aircraft aboard a carrier follow its command.
+    for unit in queries.units_with_carrier_aircraft(units):
         if taking:
             unit["puppet_commander"] = send.country
         else:

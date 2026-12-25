@@ -9,6 +9,38 @@ def _cleanup(context):
     world_state = world_for(context)
     for province in world_state.map_data.values():
         province["units"] = [u for u in province.get("units", []) if u.get("health", 0) > 0]
+        for ship in province["units"]:
+            if ship.get("carrier_aircraft"):
+                ship["carrier_aircraft"] = [plane for plane in ship["carrier_aircraft"] if plane.get("health", 0) > 0]
+
+
+def _accepted_landings(context, flights):
+    """Keep the flights whose carrier is afloat with space, counted after all departures.
+
+    A refused aircraft stays at its base. That can fill the carrier it was leaving,
+    so repeat until every remaining flight fits.
+    """
+    world_state = world_for(context)
+    while True:
+        leaving = {id(unit) for unit, _base, _source, _order in flights}
+        space, accepted = {}, []
+        for flight in flights:
+            unit, _base, _source, order = flight
+            carrier_id = order.get("carrier_id")
+            if carrier_id is not None:
+                if carrier_id not in space:
+                    ship = next((ship for ship in world_state.id_to_province[order["target_id"]].get("units", ())
+                                 if ship.get("unit_id") == carrier_id), None)
+                    space[carrier_id] = 0 if ship is None else queries.aircraft_capacity(ship, context=context) - sum(
+                        id(plane) not in leaving for plane in ship.get("carrier_aircraft", ()))
+                if space[carrier_id] <= 0:
+                    unit["order"] = {"type": "MOVE", "path": []}
+                    continue
+                space[carrier_id] -= 1
+            accepted.append(flight)
+        if len(accepted) == len(flights):
+            return accepted
+        flights = accepted
 
 
 def process_air_orders(context):
@@ -21,7 +53,7 @@ def process_air_orders(context):
         # of an ongoing ground engagement to evade immediate destruction.
         queries.prepare_aircraft_for_ground_combat(base.get("units", []), world_state.nation_data,
                                                  on_land=not queries.is_water_province(base), context=context)
-        for unit in base.get("units", []):
+        for unit in queries.units_with_carrier_aircraft(base.get("units", [])):
             order = unit.get("order")
             if (not isinstance(order, dict) or not isinstance(order.get("type"), str)
                     or order["type"] not in queries.AIR_ORDER_TYPES):
@@ -35,7 +67,7 @@ def process_air_orders(context):
             if order["type"] == "AIR_PATROL":
                 patrols.append((unit, base, order))
             elif order["type"] == "AIR_REPOSITION":
-                reposition.append((unit, base, order))
+                reposition.append((unit, base, queries.aircraft_carrier_of(unit, base), order))
             else:
                 # All interceptable aircraft aiming at this target form one
                 # battle, including multiple hostile powers (the shared lanes
@@ -163,10 +195,18 @@ def process_air_orders(context):
 
     # Reposition cannot capture or invoke adjacency/access rules. Aircraft on
     # either end can still be attacked there in the subsequent ground phase.
-    for unit, base, order in reposition:
-        if unit.get("health", 0) <= 0:
-            continue
-        base["units"] = [u for u in base["units"] if u is not unit]
-        world_state.id_to_province[order["target_id"]].setdefault("units", []).append(unit)
+    # An aircraft that leaves a carrier sunk in this phase still lands.
+    for unit, base, source, order in _accepted_landings(
+            context, [flight for flight in reposition if flight[0].get("health", 0) > 0]):
+        if source is None:
+            base["units"] = [u for u in base["units"] if u is not unit]
+        else:
+            source["carrier_aircraft"] = [plane for plane in source["carrier_aircraft"] if plane is not unit]
+        target = world_state.id_to_province[order["target_id"]]
+        if order.get("carrier_id") is None:
+            target.setdefault("units", []).append(unit)
+        else:
+            ship = next(ship for ship in target["units"] if ship.get("unit_id") == order["carrier_id"])
+            ship.setdefault("carrier_aircraft", []).append(unit)
         unit["order"] = {"type": "MOVE", "path": []}
     # Patrols persist; strikes, air drops, and repositioning resolve once.

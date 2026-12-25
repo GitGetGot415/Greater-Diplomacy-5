@@ -21,6 +21,7 @@ from data.queries.unit_info import (
     unit_display_domain,
     unit_is_air_drop_recovering,
     units_with_air_cargo,
+    units_with_carrier_aircraft,
 )
 from data.queries.combat_state import get_unit_combat_owner
 from data.queries.movement_access import _can_enter_owned_tile
@@ -212,10 +213,70 @@ def air_transport_draft(context, country_id, commands):
     return draft, canonical
 
 
+def aircraft_capacity(ship, *, context=None):
+    """Read how many aircraft a ship's current form can hold. A ship packed into a Truck holds none."""
+    return max(0, int(air_unit_stats(ship, context=context).get("aircraft_capacity", 0)))
+
+
+def aircraft_carrier_of(unit, base):
+    """The ship in `base` that has this aircraft aboard, or None."""
+    return next((ship for ship in base.get("units", ())
+                 if any(plane is unit for plane in ship.get("carrier_aircraft", ()))), None)
+
+
+def carriers_for_landing(context, unit, target):
+    """Ships in `target` that can take this aircraft aboard, before counting their free space."""
+    nation_data = world_for(context).nation_data
+    if not is_air_unit(unit, context=context) or air_unit_can_move_on_ground(unit, context=context):
+        return []
+    return [ship for ship in target.get("units", ())
+            if ship.get("health", 0) > 0 and aircraft_capacity(ship, context=context) > 0
+            and ship.get("owner") == unit.get("owner")
+            and get_unit_combat_owner(ship) == get_unit_combat_owner(unit)
+            and queries.unit_command_country(ship, nation_data) == queries.unit_command_country(unit, nation_data)]
+
+
+def carrier_free_space(context, ship, unit, planned=()):
+    """Free space for `unit` on a ship after this turn's orders. Departures make room.
+
+    `planned` holds (aircraft, base, order) choices that will replace the current orders.
+    """
+    replacements = {id(other): order for other, _base, order in planned}
+
+    def flight(other):
+        order = replacements.get(id(other), other.get("order"))
+        return order if isinstance(order, dict) and order.get("type") == "AIR_REPOSITION" else None
+
+    staying = sum(other is not unit and flight(other) is None for other in ship.get("carrier_aircraft", ()))
+    arriving = sum(other is not unit and (flight(other) or {}).get("carrier_id") == ship["unit_id"]
+                   for province in world_for(context).map_data.values()
+                   for other in units_with_carrier_aircraft(province.get("units", ())))
+    return aircraft_capacity(ship, context=context) - staying - arriving
+
+
+def choose_landing_carrier(context, unit, base, target, planned=()):
+    """The first ship in `target` with free space for this aircraft."""
+    current = aircraft_carrier_of(unit, base)
+    ships = carriers_for_landing(context, unit, target)
+    if not ships:
+        raise ValueError("Aircraft can land only on one of your aircraft carriers there.")
+    if ships == [current]:
+        raise ValueError("This aircraft is already aboard that carrier.")
+    for ship in ships:
+        if (ship is not current and (ship.get("order") or {}).get("type") not in ("CONVERT", "DISBAND")
+                and carrier_free_space(context, ship, unit, planned) > 0):
+            return ship
+    raise ValueError("No aircraft carrier there has space for this aircraft.")
+
+
 def air_unit_can_launch(context, unit, base):
-    """A mission needs an unpacked aircraft at a land base outside ground combat."""
+    """A mission needs an unpacked aircraft on a carrier, or at a land base outside ground combat."""
     world_state = world_for(context)
-    return (is_air_unit(unit, context=context) and not is_water_province(base)
+    if not is_air_unit(unit, context=context):
+        return False
+    if aircraft_carrier_of(unit, base) is not None:
+        return True
+    return (not is_water_province(base)
             and not queries.is_nation_in_combat_here(get_unit_combat_owner(unit), base, world_state.nation_data))
 
 
@@ -252,7 +313,10 @@ def available_air_missions(context, unit, base):
     missions = {"NONE"}
     if is_air_unit(unit, context=context) and queries.air_unit_can_launch(context, unit, base):
         missions.add("MOVE")
-        if air_unit_can_transport(unit, context=context):
+        if not air_unit_can_move_on_ground(unit, context=context):
+            missions.add("CARRIER")
+        # Ground units board at the aircraft's own tile, so a transport unloads from its carrier first.
+        if air_unit_can_transport(unit, context=context) and aircraft_carrier_of(unit, base) is None:
             missions.add("TRANSPORT")
         if air_unit_can_air_drop(unit, context=context):
             missions.add("AIR_DROP")
@@ -402,7 +466,8 @@ def air_mission_radius_squared(context, unit, base, kind):
     air_target_in_range and get_air_targets share it, so one sweep resolves the
     mission once instead of re-deriving it for each of a thousand provinces.
     """
-    if kind not in AIR_ORDER_TYPES or not is_air_unit(unit, context=context) or is_water_province(base):
+    if (kind not in AIR_ORDER_TYPES or not is_air_unit(unit, context=context)
+            or is_water_province(base) and aircraft_carrier_of(unit, base) is None):
         return None
     stats = air_unit_stats(unit, context=context)
     if (kind == "AIR_PATROL" and not air_unit_can_patrol(unit, context=context)
@@ -424,13 +489,14 @@ def _air_target_within(context, base, target_id, target, radius_squared, land_on
     return queries.air_distance_squared(context, base, target_id) <= radius_squared
 
 
-def air_target_in_range(context, unit, base, kind, target_id):
-    """One tile's mission reach; validating a command never sweeps the map."""
+def air_target_in_range(context, unit, base, kind, target_id, *, to_carrier=False):
+    """One tile's mission reach; validating a command never sweeps the map. A carrier can be at sea."""
     radius_squared = air_mission_radius_squared(context, unit, base, kind)
     if radius_squared is None:
         return False
     target = world_for(context).id_to_province.get(target_id)
-    return _air_target_within(context, base, target_id, target, radius_squared, kind in _LAND_TARGET_MISSIONS)
+    return _air_target_within(context, base, target_id, target, radius_squared,
+                              kind in _LAND_TARGET_MISSIONS and not to_carrier)
 
 
 def get_air_targets(context, unit, base, kind, *, cache=None, candidate_ids=None):
@@ -479,19 +545,23 @@ def canonical_air_order(context, unit, base, order):
 
     Callers enforce controller identity/phase; this validates capabilities, original
     launch base, target, radius, and priority. Old patrols default to WEAKEST.
+    Free space on a carrier depends on every order of the turn, so planning checks
+    it for the player and the air phase enforces it.
     """
     world_state = world_for(context)
     if (not isinstance(order, dict) or not isinstance(order.get("type"), str)
             or order["type"] not in AIR_ORDER_TYPES):
         raise ValueError("Invalid air order.")
     if not queries.air_unit_can_launch(context, unit, base):
-        raise ValueError("Air missions require a land base outside ground combat.")
+        raise ValueError("Air missions require a carrier or a land base outside ground combat.")
     kind = order["type"]
     if kind == "AIR_ATTACK" and not air_unit_can_strike(unit, context=context):
         raise ValueError("Transport aircraft cannot strike.")
     if kind == "AIR_DROP" and not air_unit_can_air_drop(unit, context=context):
         raise ValueError("Air drops require a transport aircraft carrying ground units.")
-    base_id = order.get("base_id", base["id"])
+    # A patrol from a carrier follows its ship to the next tile.
+    follows_carrier = kind == "AIR_PATROL" and aircraft_carrier_of(unit, base) is not None
+    base_id = base["id"] if follows_carrier else order.get("base_id", base["id"])
     if type(base_id) is not int or base_id != base["id"]:
         raise ValueError("The aircraft is no longer at its launch base.")
     result = {"type": kind, "base_id": base_id}
@@ -504,10 +574,17 @@ def canonical_air_order(context, unit, base, order):
         target_id = order.get("target_id")
         if type(target_id) is not int or target_id not in world_state.id_to_province:
             raise ValueError("Unknown air target.")
-        if not air_target_in_range(context, unit, base, kind, target_id):
+        carrier_id = order.get("carrier_id") if kind == "AIR_REPOSITION" else None
+        if not air_target_in_range(context, unit, base, kind, target_id, to_carrier=carrier_id is not None):
             raise ValueError("Air target is out of range or cannot be landed on.")
         target = world_state.id_to_province[target_id]
-        if kind == "AIR_REPOSITION" and not air_unit_can_land(unit, target, world_state.nation_data):
+        if carrier_id is not None:
+            ship = next((ship for ship in carriers_for_landing(context, unit, target)
+                         if ship.get("unit_id") == carrier_id), None)
+            if ship is None or ship is aircraft_carrier_of(unit, base):
+                raise ValueError("Aircraft can land only on another of your aircraft carriers there.")
+            result["carrier_id"] = carrier_id
+        elif kind == "AIR_REPOSITION" and not air_unit_can_land(unit, target, world_state.nation_data):
             raise ValueError("Aircraft must land on accessible land without enemy units.")
         if kind == "AIR_ATTACK" and not air_target_is_hostile(unit, target, world_state.nation_data):
             raise ValueError("Air strikes require enemy territory or enemy units.")

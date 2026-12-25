@@ -90,6 +90,16 @@ class PuppetDivisionCommandTests(unittest.TestCase):
             announce.assert_called_once()
         self.map.world.nation_data["Master"]["pending_diplomacy"].pop("Core")
 
+    def test_aircraft_aboard_a_carrier_follow_its_command(self):
+        plane = {"owner": "Core", "unit_id": "plane", "health": 10}
+        self.unit["carrier_aircraft"] = [plane]
+        self.draft(puppet_actions.TAKE_DIVISION_COMMAND)
+        self.send()
+        self.assertTrue(unit_actions.unit_permission(self.map, "Master", plane))
+        self.draft(puppet_actions.RETURN_DIVISION_COMMAND)
+        self.send()
+        self.assertFalse(unit_actions.unit_permission(self.map, "Master", plane))
+
     def test_draft_undo_send_and_return_preserve_unit_ownership(self):
         self.assertFalse(unit_actions.unit_permission(self.map, "Master", self.unit))
         self.draft(puppet_actions.TAKE_DIVISION_COMMAND)

@@ -670,7 +670,8 @@ def get_ordinal(n):
 # Air capabilities come from the current unit type, so a carried aircraft uses
 # Convoy rules until it is unpacked. These fields are unit-library tuning, not
 # duplicated frozen state in saves or network snapshots.
-AIR_TARGET_MISSION_TYPES = {"MOVE": "AIR_REPOSITION", "STRIKE": "AIR_ATTACK", "AIR_DROP": "AIR_DROP"}
+AIR_TARGET_MISSION_TYPES = {"MOVE": "AIR_REPOSITION", "CARRIER": "AIR_REPOSITION",
+                            "STRIKE": "AIR_ATTACK", "AIR_DROP": "AIR_DROP"}
 
 
 AIR_ORDER_TYPES = frozenset((*AIR_TARGET_MISSION_TYPES.values(), "AIR_PATROL"))
@@ -704,6 +705,11 @@ def units_with_air_cargo(units):
         for field in CARRIED_UNIT_FIELDS:
             if unit.get(field):
                 yield from units_with_air_cargo(unit[field])
+
+
+def units_with_carrier_aircraft(units):
+    """List the units on a tile, then the aircraft aboard its carriers. Both can receive orders."""
+    return [*units, *(plane for ship in units for plane in ship.get("carrier_aircraft", ()))]
 
 
 def filter_carried_units(units, keep):

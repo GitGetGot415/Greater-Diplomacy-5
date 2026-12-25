@@ -50,7 +50,7 @@ def clear_player_movement(context):
     session_state = session_for(context)
     player = session_state.player_country
     for prov in world_state.map_data.values():
-        for unit in prov.get("units", []):
+        for unit in queries.units_with_carrier_aircraft(prov.get("units", [])):
             if unit.get("owner") == player:
                 unit["order"] = {}
 

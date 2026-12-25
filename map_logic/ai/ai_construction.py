@@ -348,7 +348,7 @@ def _disband_worst_unit_if_deficit(context, data, my_provs, ai_name, deficits,
         for u in prov.get("units", []):
             if not unit_actions.unit_permission(context, ai_name, u, authority="ai") or u.get("order", {}).get("type") == "DISBAND":
                 continue
-            if u.get("air_cargo"):
+            if u.get("air_cargo") or u.get("carrier_aircraft"):
                 continue
             if u is protected or queries.unit_is_air_drop_recovering(u):
                 continue

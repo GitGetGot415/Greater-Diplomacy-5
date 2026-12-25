@@ -77,12 +77,13 @@ def process_unit_maintenance_orders(context, order_types=None):
                 continue
 
             # 1. Validation & pre-decrement checks
-            if order_type == "DISBAND":
-                if unit.get("air_cargo"):
-                    unit["order"] = {"type": "MOVE", "path": []}
-                    units_to_keep.append(unit)
-                    continue
-            elif order_type == "UPGRADE":
+            # An aircraft can board after its carrier receives an order to pack or disband.
+            if (order_type in ("DISBAND", "CONVERT") and unit.get("carrier_aircraft")
+                    or order_type == "DISBAND" and unit.get("air_cargo")):
+                unit["order"] = {"type": "MOVE", "path": []}
+                units_to_keep.append(unit)
+                continue
+            if order_type == "UPGRADE":
                 if has_factory is None:
                     has_factory = queries.has_industry(province)
                 if queries.is_air_unit(unit, context=context):

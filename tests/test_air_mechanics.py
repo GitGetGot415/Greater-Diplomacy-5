@@ -1557,7 +1557,7 @@ class AirMissionSelectionTests(unittest.TestCase):
                 self.assertEqual(choices, [choice[0] for choice in c.AIR_MISSION_CHOICES])
                 expected = {"NONE", "MOVE", "STRIKE"}
                 if queries.air_unit_can_patrol(self.unit):
-                    expected.update(queries.AIR_INTERCEPTION_PRIORITIES)
+                    expected.update(("CARRIER", *queries.AIR_INTERCEPTION_PRIORITIES))
                 self.assertEqual(popup.call_args.kwargs["enabled_missions"], expected)
                 self.assertEqual(self.unit["order"], before)
                 if "WEAKEST" not in expected:

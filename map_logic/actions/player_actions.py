@@ -835,8 +835,9 @@ class PlayerActions:
 
     def _unit_for_reference(self, ref):
         province = self._province(ref["province_id"])
-        unit = (next(unit for unit in province["units"] if unit.get("unit_id") == ref["unit_id"])
-                if ref.get("unit_id") else province["units"][ref["unit_index"]])
+        units = queries.units_with_carrier_aircraft(province["units"])
+        unit = (next(unit for unit in units if unit.get("unit_id") == ref["unit_id"])
+                if ref.get("unit_id") else units[ref["unit_index"]])
         return province, unit
 
     def _apply_unit_order(self, country_id, command):
@@ -856,16 +857,16 @@ class PlayerActions:
             province = queries.province_for_order(context, command.get("province_id"))
         except ValueError as exc:
             raise PlayerActionError(str(exc)) from exc
+        units = queries.units_with_carrier_aircraft(province.get("units", []))
         index = command.get("unit_index")
         unit_id = command.get("unit_id")
         if unit_id is not None:
             if not isinstance(unit_id, str):
                 raise PlayerActionError("Invalid unit identity.")
-            index = next((i for i, unit in enumerate(province.get("units", []))
-                          if unit.get("unit_id") == unit_id), None)
-        if type(index) is not int or not 0 <= index < len(province.get("units", [])):
+            index = next((i for i, unit in enumerate(units) if unit.get("unit_id") == unit_id), None)
+        if type(index) is not int or not 0 <= index < len(units):
             raise PlayerActionError("Unknown unit in order.")
-        unit = province["units"][index]
+        unit = units[index]
         if not unit_actions.unit_permission(context, country_id, unit, authority="server"):
             raise PlayerActionError("You cannot command that unit.")
         try:
@@ -1071,7 +1072,7 @@ def collect_map_commands(context, country_id: str) -> list[dict[str, Any]]:
     queries.ensure_unit_ids(world_state.map_data)
     commands: list[dict[str, Any]] = queries.air_transport_commands(context, country_id)
     for province in world_state.map_data.values():
-        for index, unit in enumerate(province.get("units", [])):
+        for index, unit in enumerate(queries.units_with_carrier_aircraft(province.get("units", []))):
             if unit_actions.unit_permission(context, country_id, unit, authority="server"):
                 commands.append({"type": "unit_order", "province_id": province["id"],
                                  "unit_index": index, "unit_id": unit.get("unit_id"),
