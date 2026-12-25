@@ -46,7 +46,7 @@ class UnitProgressionTests(unittest.TestCase):
                 self.assertEqual(json.loads(Path(path).read_text(encoding='utf-8')), json.loads(builder()))
 
     def test_dated_unit_row_drives_stats_level_count_and_research(self):
-        row = (1900, "Fixture Ship", 123, 17, 4, 2, 41, 19, 7, 6, 11,
+        row = (1900, "Fixture Ship", 123, 17, 4, 2, 41, 19, 7, 6, 11, 3,
                (3, 4, {"health": 9, "attack": 5, "cost_materials": 3, "bombard_attack": 2}),
                {})
         with patch.object(recipes, "NAVAL_UNIT_RECIPES", [row]):
@@ -64,7 +64,7 @@ class UnitProgressionTests(unittest.TestCase):
             self.assertEqual(entry["metadata"]["tier_order"], level)
             self.assertEqual(entry["metadata"]["research"], {"tech": tech, "level": level})
             for field, value in (("defense", 4), ("speed", 2), ("cost_manpower", 19),
-                                 ("cost_fuel", 7), ("production_time", 6)):
+                                 ("cost_fuel", 7), ("production_time", 6), ("aircraft_capacity", 3)):
                 self.assertEqual(entry[field], value)
 
     def test_air_row_keeps_optional_stats_and_research_for_every_unit_tier(self):
@@ -96,6 +96,7 @@ class UnitProgressionTests(unittest.TestCase):
         entries = recipes.unit_family(row).entries()
         self.assertEqual([entry["speed"] for _, entry in entries], [2, 2, 5, 5])
         self.assertEqual([entry["attack"] for _, entry in entries], [13, 20, 27, 34])
+        self.assertTrue(all("aircraft_capacity" not in entry for _, entry in entries))
 
     def test_building_rows_share_dates_and_preserve_chained_requirements(self):
         stages = [

@@ -106,7 +106,7 @@ AIR_MISSION_ICONS = {mission: c.AIR_MISSION_ICONS[mission]
 
 class _AirMissionSelectScreen(ModalScreen):
     """One click selects an air mission; Back dismisses without changing it."""
-    PANEL_SIZE = (620, 522)
+    PANEL_SIZE = (620, 570)
     OPTION_TOP = 65
     OPTION_GAP = 48
     OPTION_INSET = 20
@@ -158,6 +158,8 @@ class UnitCommandControls:
         self.unit_row_icons = {}
         self.action_icons = {}
         self._row_order_summaries = {}
+        # Object IDs of the listed aircraft that are aboard a carrier.
+        self._aboard_unit_ids = frozenset()
         self._presentation_state = None
         self.battle_screen = None
         self.entered_from_combat_bubble = False
@@ -329,6 +331,18 @@ class UnitCommandControls:
         self.map_screen.show_feedback(f"{label} ordered for {count_label(count, 'selected unit')}.")
         self.refresh_ui()
 
+    @staticmethod
+    def _carrier_groups(records):
+        """List each unit once, with the aircraft aboard a carrier directly below their ship."""
+        grouped, listed = [], set()
+        for unit, province in records:
+            carrier = queries.aircraft_carrier_of(unit, province)
+            for member in queries.units_with_carrier_aircraft([unit if carrier is None else carrier]):
+                if id(member) not in listed:
+                    listed.add(id(member))
+                    grouped.append((member, province))
+        return grouped
+
     def _open_loaded_transport_menu(self, plane, province):
         if (not plane.get("air_cargo")
                 or "TRANSPORT" not in queries.available_air_missions(self.map_screen, plane, province)):
@@ -480,8 +494,8 @@ class UnitCommandControls:
         elif is_tactical and unit is self.map_screen.session.player_unit:
             add(ACTION_COL_DISBAND, "grey", "Disband: unavailable in tactical mode",
                 lambda: None, "Disbanding", enabled=False)
-        elif unit.get("air_cargo"):
-            add(ACTION_COL_DISBAND, "grey", "Disband: release cargo first",
+        elif error := unit_actions.disband_error(province, unit):
+            add(ACTION_COL_DISBAND, "grey", error,
                 lambda: None, "Disbanding", enabled=False)
         else:
             add(ACTION_COL_DISBAND, "red", "Disband unit",
@@ -602,7 +616,7 @@ class UnitCommandControls:
 
     def start_renaming(self, index, province=None, row_key=None):
         province = province or self.target_province
-        units = province.get("units", [])
+        units = queries.units_with_carrier_aircraft(province.get("units", []))
         if 0 <= index < len(units):
             if self._command_blocked(units[index]):
                 return
@@ -614,7 +628,7 @@ class UnitCommandControls:
 
     def save_unit_name(self, index, province=None):
         province = province or self.renaming_unit_province or self.target_province
-        units = province.get("units", [])
+        units = queries.units_with_carrier_aircraft(province.get("units", []))
         if 0 <= index < len(units):
             if self._command_blocked(units[index]):
                 return
@@ -639,7 +653,7 @@ class UnitCommandControls:
 
     def _apply_maintenance(self, index, province, order, feedback):
         province = province or self.target_province
-        units = province.get("units", [])
+        units = queries.units_with_carrier_aircraft(province.get("units", []))
         if not 0 <= index < len(units):
             return
         unit = units[index]
@@ -657,7 +671,7 @@ class UnitCommandControls:
     def start_bombard_targeting(self, index, province=None, row_key=None):
         """Arms a gun and waits for the player to click the tile it should shell."""
         province = province or self.target_province
-        units = province.get("units", [])
+        units = queries.units_with_carrier_aircraft(province.get("units", []))
         if not (0 <= index < len(units)): return
 
         if self._command_blocked(units[index]):
@@ -692,7 +706,7 @@ class UnitCommandControls:
             self.set_air_target(dest)
             return
         province = province or self.bombarding_unit_province or self.target_province
-        units = province.get("units", [])
+        units = queries.units_with_carrier_aircraft(province.get("units", []))
         if not (0 <= index < len(units)):
             self.cancel_bombard_targeting(refresh=False)
             return
@@ -730,13 +744,13 @@ class UnitCommandControls:
 
     def disband_unit(self, index, province=None):
         province = province or self.target_province
-        units = province.get("units", [])
+        units = queries.units_with_carrier_aircraft(province.get("units", []))
         if 0 <= index < len(units):
             unit = units[index]
             if self._command_blocked(unit):
                 return
-            if unit.get("air_cargo"):
-                self.map_screen.show_feedback("Release cargo before disbanding its carrier.")
+            if error := unit_actions.disband_error(province, unit):
+                self.map_screen.show_feedback(error)
                 return
             unit_actions.apply_action(self.map_screen, self.map_screen.session.player_country, province, unit, {"type": "DISBAND", "turns_left": 1})
             self._mark_draft_changed()
@@ -748,7 +762,7 @@ class UnitCommandControls:
                                 lambda order: f"Converting to {order['to']} ({count_label(order['turns_left'], 'turn')}).")
 
     def open_air_mission_select(self, index, province, row_key=None):
-        units = province.get("units", [])
+        units = queries.units_with_carrier_aircraft(province.get("units", []))
         if not 0 <= index < len(units):
             return
         unit = units[index]
@@ -768,7 +782,8 @@ class UnitCommandControls:
         if self.map_screen.world.id_to_province.get(province["id"]) is not province:
             return None
         index = (unit_indexes.get(id(unit)) if unit_indexes is not None else
-                 next((i for i, current in enumerate(province.get("units", [])) if current is unit), None))
+                 next((i for i, current in enumerate(queries.units_with_carrier_aircraft(province.get("units", [])))
+                      if current is unit), None))
         if index is None or not queries.is_air_unit(unit, context=self.map_screen) or self._command_blocked_silent(unit):
             return None
         return index
@@ -877,14 +892,39 @@ class UnitCommandControls:
         if not records:
             self.map_screen.show_feedback("No selected aircraft can perform that mission now.")
             return
+        if mission == "CARRIER":
+            # Aircraft aboard a docked carrier unload at once. Any others still need a target.
+            docked = [(unit, base) for unit, base in records
+                      if not queries.is_water_province(base) and queries.aircraft_carrier_of(unit, base) is not None]
+            if docked:
+                self._unload_aircraft(docked)
+                docked_ids = {id(unit) for unit, _base in docked}
+                records = [(unit, base) for unit, base in records if id(unit) not in docked_ids]
+                if not records:
+                    return
         self.cancel_bombard_targeting(refresh=False)
         self._air_target_records = records
         self._air_target_mission = mission
         self.bombarding_unit_index = "GROUP_AIR" if row_key is None else row_key
-        self.targeting_label = {"MOVE": "movement", "STRIKE": "strike", "AIR_DROP": "air drop"}[mission]
+        self.targeting_label = {"MOVE": "movement", "CARRIER": "carrier", "STRIKE": "strike", "AIR_DROP": "air drop"}[mission]
         self.map_screen.show_feedback(
             f"Select a {self.targeting_label} target. Existing orders stay until a valid target is chosen. Esc cancels targeting.")
         self.refresh_ui()
+
+    def _unload_aircraft(self, records):
+        """Order aircraft aboard docked carriers onto their port tile."""
+        unloaded = 0
+        for unit, base in records:
+            try:
+                order = queries.air_move_order(self.map_screen, unit, base, base, mission="CARRIER")
+            except ValueError as error:
+                self.map_screen.show_feedback(str(error))
+                continue
+            unit_actions.apply_action(self.map_screen, self.map_screen.session.player_country, base, unit, order)
+            unloaded += 1
+        if unloaded:
+            self.cancel_bombard_targeting(refresh=False)
+            self._finish_batch_command("Unload", unloaded)
 
     def set_air_target(self, destination):
         """Validate the captured selection before replacing any aircraft orders."""
@@ -898,7 +938,7 @@ class UnitCommandControls:
                 return
             try:
                 order = queries.air_move_order(self.map_screen, unit, base, destination,
-                                               mission=self._air_target_mission)
+                                               mission=self._air_target_mission, planned=planned)
             except ValueError as exc:
                 self.map_screen.show_feedback(str(exc))
                 return
@@ -910,7 +950,7 @@ class UnitCommandControls:
 
     def cancel_unit_order(self, index, province=None):
         province = province or self.target_province
-        units = province.get("units", [])
+        units = queries.units_with_carrier_aircraft(province.get("units", []))
         if 0 <= index < len(units):
             if self._command_blocked(units[index]):
                 return
@@ -1191,6 +1231,8 @@ class UnitCommandControls:
         if order_type in queries.AIR_ORDER_TYPES:
             radius = queries.air_order_radius(unit, order_type, context=self.map_screen)
             target_labels = {"AIR_ATTACK": "Strike", "AIR_REPOSITION": "Reposition", "AIR_DROP": "Air Drop"}
+            if order.get("carrier_id"):
+                target_labels["AIR_REPOSITION"] = "Land on carrier"
             label = (f"Defend area: {order.get('priority', queries.AIR_DEFAULT_PRIORITY).lower()} first"
                      if order_type == "AIR_PATROL" else
                      f"{target_labels[order_type]}: P{order.get('target_id', '?')}")
@@ -1313,7 +1355,7 @@ class UnitCommandControls:
                               if unit.get("volunteer_host") else "")
             if under_command:
                 summary = f"Under Your Command | {summary}"
-            location = f"P{province['id']} | "
+            location = f"P{province['id']} | " + ("Aboard | " if id(unit) in self._aboard_unit_ids else "")
             status = fit_text(f"{location}HP {int(hp_ratio * 100)}% | {summary}{volunteer_note}",
                               tiny_font, text_width)
             surface.blit(tiny_font.render(status, True, summary_color),
@@ -1454,7 +1496,7 @@ class UnitCommandControls:
 
     def draw_range_previews(self, surface):
         aiming_province = self.bombarding_unit_province or self.target_province
-        focused_units = aiming_province.get("units", [])
+        focused_units = queries.units_with_carrier_aircraft(aiming_province.get("units", []))
         aiming_index = self.bombarding_unit_actual_index
         targeting = (self.bombarding_unit_index is not None and isinstance(aiming_index, int)
                      and 0 <= aiming_index < len(focused_units))

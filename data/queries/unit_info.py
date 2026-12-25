@@ -670,7 +670,8 @@ def get_ordinal(n):
 # Air capabilities come from the current unit type, so a carried aircraft uses
 # Convoy rules until it is unpacked. These fields are unit-library tuning, not
 # duplicated frozen state in saves or network snapshots.
-AIR_TARGET_MISSION_TYPES = {"MOVE": "AIR_REPOSITION", "STRIKE": "AIR_ATTACK", "AIR_DROP": "AIR_DROP"}
+AIR_TARGET_MISSION_TYPES = {"MOVE": "AIR_REPOSITION", "CARRIER": "AIR_REPOSITION",
+                            "STRIKE": "AIR_ATTACK", "AIR_DROP": "AIR_DROP"}
 
 
 AIR_ORDER_TYPES = frozenset((*AIR_TARGET_MISSION_TYPES.values(), "AIR_PATROL"))
@@ -693,11 +694,30 @@ def is_air_unit(unit, *, context=None):
     return bool(air_unit_stats(unit, context=context).get("air_role"))
 
 
+# Units stored on another unit: a transport's cargo, and the aircraft aboard a carrier.
+CARRIED_UNIT_FIELDS = ("air_cargo", "carrier_aircraft")
+
+
 def units_with_air_cargo(units):
-    """Include cargo for identity, upkeep, persistence, and casualty records."""
+    """Include every carried unit for identity, upkeep, persistence, and casualty records."""
     for unit in units:
         yield unit
-        yield from unit.get("air_cargo", [])
+        for field in CARRIED_UNIT_FIELDS:
+            if unit.get(field):
+                yield from units_with_air_cargo(unit[field])
+
+
+def units_with_carrier_aircraft(units):
+    """List the units on a tile, then the aircraft aboard its carriers. Both can receive orders."""
+    return [*units, *(plane for ship in units for plane in ship.get("carrier_aircraft", ()))]
+
+
+def filter_carried_units(units, keep):
+    """Drop the carried units that `keep` rejects, including cargo of aircraft aboard a carrier."""
+    for unit in units_with_air_cargo(units):
+        for field in CARRIED_UNIT_FIELDS:
+            if isinstance(unit.get(field), list):
+                unit[field] = [carried for carried in unit[field] if keep(carried)]
 
 
 def unit_display_domain(unit, *, context=None):

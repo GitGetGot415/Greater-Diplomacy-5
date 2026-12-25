@@ -534,13 +534,16 @@ def _unit(unit, rename, path):
     # A level clamp can turn an upgrade into one to the unit's own type. Upgrades cost nothing to cancel.
     if upgrades_to_new_type and order.get("target_type") == unit.get("type"):
         unit["order"] = {"type": "MOVE", "path": []}
-    cargo = container(unit, "air_cargo", list, path, repair=True)
-    valid = [carried for carried in cargo if isinstance(carried, dict) and isinstance(carried.get("type"), str)]
-    if len(valid) != len(cargo):
-        cargo[:] = valid
-        repaired(path + ".air_cargo")
-    for cargo, cargo_path in records(unit, "air_cargo", path, repair=True):
-        _unit(cargo, rename, cargo_path)
+    # Local import: avoids a circular import with data.queries.
+    from data import queries
+    for field in queries.CARRIED_UNIT_FIELDS:
+        carried_units = container(unit, field, list, path, repair=True)
+        valid = [carried for carried in carried_units if isinstance(carried, dict) and isinstance(carried.get("type"), str)]
+        if len(valid) != len(carried_units):
+            carried_units[:] = valid
+            repaired(f"{path}.{field}")
+        for carried, carried_path in records(unit, field, path, repair=True):
+            _unit(carried, rename, carried_path)
 
 
 def _unit_order(order, rename, path, *, player_input=False):

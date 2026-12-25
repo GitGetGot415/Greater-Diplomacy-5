@@ -1313,13 +1313,16 @@ def _split_display_records(records, unit_index, include_missions=True):
     return groups.items()
 
 
-def _mission_icon(stack_key):
-    domain, mission = stack_key
-    return c.AIR_MISSION_ICONS[mission] if domain == "AIR" and mission != "NONE" else None
+def _stack_badge(unit_index, units):
+    """Name the icon beside a stack: its air mission, or the aircraft aboard its carriers."""
+    domain, mission = unit_index.stack_keys[id(units[0])]
+    if domain == "AIR":
+        return c.AIR_MISSION_ICONS[mission] if mission != "NONE" else None
+    return c.CARRIED_AIRCRAFT_ICON if any(unit.get("carrier_aircraft") for unit in units) else None
 
 
-def _draw_air_mission(surface, box_rect, icon_name, alpha=255):
-    """Draw a transparent mission image with the same size rule as army emblems."""
+def _draw_stack_badge(surface, box_rect, icon_name, alpha=255):
+    """Draw a transparent badge image with the same size rule as army emblems."""
     if icon_name is None:
         return
     size = _army_emblem_size(box_rect.height)
@@ -1329,7 +1332,7 @@ def _draw_air_mission(surface, box_rect, icon_name, alpha=255):
         if icon is not None:
             badge.blit(icon, icon.get_rect(center=badge.get_rect().center))
         return badge
-    badge = _cache_box(("air-mission", icon_name, size, icon), build)
+    badge = _cache_box(("stack-badge", icon_name, size, icon), build)
     if alpha < 255:
         badge = badge.copy()
         badge.set_alpha(alpha)
@@ -2189,7 +2192,7 @@ def draw_unit_icon(map_screen, surface, sx, sy, province, is_partial=False,
 
     gap = max(2, int(4 * display_scale)) # Spacing between stacked boxes
     row_height = max(scaled_h, _army_emblem_size(scaled_h)) if not compact and any(
-        _mission_icon(unit_index.stack_keys[id(members[0])])
+        _stack_badge(unit_index, members)
         for _owner, _army, members in unit_stacks) else scaled_h
 
     # 2. Calculate the vertical offset to perfectly center the entire stack over the province
@@ -2250,8 +2253,7 @@ def draw_unit_icon(map_screen, surface, sx, sy, province, is_partial=False,
             draw_army_emblem(surface, army, rect, indicator_left, scaled_h)
 
         if not compact:
-            _draw_air_mission(surface, rect,
-                              _mission_icon(unit_index.stack_keys[id(best_unit)]), alpha)
+            _draw_stack_badge(surface, rect, _stack_badge(unit_index, owner_units), alpha)
 
         # Only visible, rendered owner stacks publish a hitbox.  The event
         # layer additionally checks authority before selecting, but never

@@ -272,14 +272,17 @@ class OlderFormatTests(unittest.TestCase):
         def province():
             return {"units": [{"unit_id": "fixture", "type": "Fixture Unit", "health": 5,
                                "max_health": 10, "morale": 40.0, "custom_field": 7,
-                               "air_cargo": [{"type": "Fixture Cargo", "morale": 20.0}]}]}
+                               "air_cargo": [{"type": "Fixture Cargo", "morale": 20.0}],
+                               "carrier_aircraft": [{"type": "Fixture Plane", "morale": 30.0,
+                                                     "air_cargo": [{"type": "Fixture Cargo", "morale": 10.0}]}]}]}
         meta = {"provinces": {"P": province()}}
         history = {"4": {"provinces": {"P": province()}}}
         _meta, map_data, history = upgraded(meta, {"P": province()}, history)
         for record in (map_data["P"], meta["provinces"]["P"], history["4"]["provinces"]["P"]):
             unit = record["units"][0]
-            self.assertNotIn("morale", unit)
-            self.assertNotIn("morale", unit["air_cargo"][0])
+            members = list(queries.units_with_air_cargo([unit]))
+            self.assertEqual(len(members), 4)
+            self.assertTrue(all("morale" not in member for member in members))
             self.assertEqual((unit["health"], unit["max_health"], unit["custom_field"]), (5, 10, 7))
 
     def test_research_projects_gain_points_and_keep_current_points(self):
@@ -822,12 +825,13 @@ class LoadRepairTests(unittest.TestCase):
 
     def test_missing_and_duplicate_unit_ids_stay_stable_after_round_trip(self):
         units = [{"unit_id": "existing"}, {"unit_id": "existing"},
-                 {"air_cargo": [{"unit_id": ""}, {}]}]
+                 {"air_cargo": [{"unit_id": ""}, {}]},
+                 {"carrier_aircraft": [{"unit_id": "existing", "air_cargo": [{}]}]}]
         map_data = {"province": {"units": units}}
         added = queries.ensure_unit_ids(map_data)
         all_ids = [unit["unit_id"] for unit in queries.units_with_air_cargo(units)]
         self.assertEqual(units[0]["unit_id"], "existing")
-        self.assertEqual(len(added), 4)
+        self.assertEqual(len(added), 7)
         self.assertEqual(len(all_ids), len(set(all_ids)))
         restored = round_trip(map_data)
         self.assertEqual(queries.ensure_unit_ids(restored), [])

@@ -149,10 +149,13 @@ class Tactical_Orders_Screen(UnitCommandControls, Screen):
 
         target = self.target_province
         player_unit = self._player_record[0] if self._player_record else None
-        self._other_rows = [] if target is None else [
-            ((target["id"], index), unit, target, index)
-            for index, unit in enumerate(target.get("units", []))
-            if unit is not player_unit]
+        units = [] if target is None else queries.units_with_carrier_aircraft(target.get("units", []))
+        indexes = {id(unit): index for index, unit in enumerate(units)}
+        self._other_rows = [((target["id"], indexes[id(unit)]), unit, target, indexes[id(unit)])
+                            for unit, _province in self._carrier_groups([(unit, target) for unit in units])
+                            if unit is not player_unit]
+        self._aboard_unit_ids = frozenset(id(unit) for unit, index in ((row[1], row[3]) for row in self._other_rows)
+                                          if index >= len(target.get("units", [])))
         for row_key, unit, _province, _index in self._other_rows:
             self._cache_row_icon(row_key, unit)
             if unit.get("owner") == player_country:

@@ -341,7 +341,8 @@ def transfer_editor_units(context, units, country_id):
     save_editor_state(context)
     for unit in units:
         queries.set_unit_owner(unit, country_id, context=context)
-        unit["order"] = {}
+        for member in queries.units_with_carrier_aircraft([unit]):
+            member["order"] = {}
     queries.normalize_armies(world_state.nation_data, world_state.map_data)
     context.queue_editor_visual_refresh()
     return len(units)

@@ -146,7 +146,7 @@ def apply_action(context, country_id, province, unit, order, *, authority="playe
     """Recheck authority, state, and affordability before replacing an order."""
     if not unit_permission(context, country_id, unit, authority=authority):
         raise ValueError("You cannot command that unit.")
-    if not any(current is unit for current in province.get("units", [])):
+    if not any(current is unit for current in queries.units_with_carrier_aircraft(province.get("units", []))):
         raise ValueError("The unit is no longer in that province.")
     result = prepare_action(context, country_id, province, unit, order)
     account = world_for(context).nation_data[country_id] if result.cost or result.refund else {}
@@ -175,7 +175,7 @@ def apply_batch(context, country_id, choices, *, authority="player"):
     for unit, province, order in choices:
         if not unit_permission(context, country_id, unit, authority=authority):
             raise ValueError("You cannot command that unit.")
-        if not any(current is unit for current in province.get("units", [])):
+        if not any(current is unit for current in queries.units_with_carrier_aircraft(province.get("units", []))):
             raise ValueError("The selected unit moved.")
         prepared.append((unit, prepare_action(context, country_id, province, unit, order)))
     if not prepared:
@@ -229,9 +229,22 @@ def repair_site_error(context, country_id, province, *, combat_cache=None):
     return ""
 
 
+def disband_error(province, unit):
+    """Return the reason that a unit cannot disband, or an empty string."""
+    if unit.get("air_cargo"):
+        return "Disband: release cargo first"
+    if unit.get("carrier_aircraft"):
+        return "Disband: unload aircraft first"
+    if queries.aircraft_carrier_of(unit, province) is not None:
+        return "Disband: unload from carrier first"
+    return ""
+
+
 def maintenance_order(context, country_id, province, unit, kind, *, combat_cache=None):
     """Return the new repair, upgrade, or conversion order offered at this location."""
     world = world_for(context)
+    if queries.aircraft_carrier_of(unit, province) is not None:
+        raise ValueError(f"{kind.capitalize()}: unload from carrier first")
     if kind == "REPAIR":
         if unit.get("health", 0) >= unit.get("max_health", 1):
             raise ValueError("Repair: unit is at full HP")
@@ -256,6 +269,8 @@ def maintenance_order(context, country_id, province, unit, kind, *, combat_cache
 
     if kind != "CONVERT":
         raise ValueError("Unknown maintenance order.")
+    if unit.get("carrier_aircraft"):
+        raise ValueError("Convert: unload aircraft first")
     if in_combat:
         raise ValueError("Convert: unavailable in combat")
     water = queries.is_water_province(province)
@@ -324,8 +339,8 @@ def canonical_order(context, country_id, province, unit, order):
             raise ValueError("Bombardment target is out of range.")
         return {"type": "BOMBARD", "target_id": target["id"]}
     if kind == "DISBAND":
-        if unit.get("air_cargo"):
-            raise ValueError("Release cargo before disbanding its carrier.")
+        if error := disband_error(province, unit):
+            raise ValueError(error)
         return {"type": "DISBAND", "turns_left": 1}
     if kind in ("REPAIR", "UPGRADE", "CONVERT"):
         proposed = maintenance_order(context, country_id, province, unit, kind)

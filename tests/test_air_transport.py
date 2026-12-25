@@ -31,7 +31,7 @@ class TransportTests(TransportFixture, unittest.TestCase):
 
     def test_only_transport_aircraft_offer_transport_and_only_move_is_a_flight(self):
         self.assertEqual(queries.available_air_missions(self.game, self.plane, self.base),
-                         {"NONE", "MOVE", "TRANSPORT"})
+                         {"NONE", "MOVE", "CARRIER", "TRANSPORT"})
         combat = wing(self.base, "Monoplane Bomber I")
         self.assertNotIn("TRANSPORT", queries.available_air_missions(self.game, combat, self.base))
         for kind in ("AIR_ATTACK", "AIR_PATROL", "BOMBARD"):

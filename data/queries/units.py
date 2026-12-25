@@ -8,6 +8,7 @@ from data.queries.unit_info import (
     UNIT_GROUP_TANKS,
     air_unit_mission_icon,
     classify_unit_group,
+    filter_carried_units,
     get_base_unit_name,
     get_bombardment_range,
     get_formatted_division_name,
@@ -82,11 +83,8 @@ def find_units_of_families(map_data, families):
 
 
 def remove_units_of_families(province, families):
-    """Remove a province's units and carried aircraft whose settings family is in `families`."""
-    for unit in province.get("units", []):
-        cargo = unit.get("air_cargo")
-        if isinstance(cargo, list):
-            unit["air_cargo"] = [carried for carried in cargo if get_stored_unit_family(carried) not in families]
+    """Remove a province's units and carried units whose settings family is in `families`."""
+    filter_carried_units(province.get("units", []), lambda carried: get_stored_unit_family(carried) not in families)
     province["units"] = [unit for unit in province.get("units", []) if get_stored_unit_family(unit) not in families]
 
 

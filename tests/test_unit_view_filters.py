@@ -188,7 +188,7 @@ class UnitViewFilterTests(unittest.TestCase):
                 if domains == {"AIR"}:
                     self.assertEqual(group["units"], members[2:])
             self.game.unit_stack_hitboxes = []
-            with patch.object(overlay_renderer, "_draw_air_mission") as badges:
+            with patch.object(overlay_renderer, "_draw_stack_badge") as badges:
                 overlay_renderer.draw_compact_army_groups(self.game, pygame.Surface((400, 400)), groups)
             badges.assert_not_called()
 
@@ -247,7 +247,7 @@ class UnitViewFilterTests(unittest.TestCase):
         self.mission_units()
         self.game.camera.zoom = 0.2
         self.game.is_unit_selected = lambda _unit: True
-        with patch.object(overlay_renderer, "_draw_air_mission") as badges:
+        with patch.object(overlay_renderer, "_draw_stack_badge") as badges:
             overlay_renderer.draw_unit_icon(self.game, pygame.Surface((400, 400)),
                                             200, 200, self.province)
         badges.assert_not_called()
@@ -258,7 +258,7 @@ class UnitViewFilterTests(unittest.TestCase):
         self.game.camera.pos = pygame.Vector2()
         self.game.top_ui_height = 0
         plane = self.province["units"][-1]
-        with patch.object(overlay_renderer, "_draw_air_mission") as badges:
+        with patch.object(overlay_renderer, "_draw_stack_badge") as badges:
             overlay_renderer.draw_army_group_transition_units(
                 self.game, pygame.Surface((400, 400)),
                 [{"unit": plane, "province": self.province, "position": (100, 100)}])
@@ -267,7 +267,7 @@ class UnitViewFilterTests(unittest.TestCase):
     def test_foreign_or_fogged_orders_do_not_reveal_missions(self):
         planes = self.mission_units()
         self.game.session.player_country = "B"
-        with patch.object(overlay_renderer, "_draw_air_mission", wraps=overlay_renderer._draw_air_mission) as badges:
+        with patch.object(overlay_renderer, "_draw_stack_badge", wraps=overlay_renderer._draw_stack_badge) as badges:
             overlay_renderer.draw_unit_icon(self.game, pygame.Surface((400, 400)),
                                             200, 200, self.province)
         self.assertTrue(all(call.args[2] is None for call in badges.call_args_list))
@@ -276,7 +276,7 @@ class UnitViewFilterTests(unittest.TestCase):
             self.game.session.viewing_ai_moves = preview
             self.assertEqual(overlay_renderer._unit_render_index(self.game).stack_keys[id(planes[4])],
                              ("AIR", "STRIKE"))
-        with patch.object(overlay_renderer, "_draw_air_mission") as badges:
+        with patch.object(overlay_renderer, "_draw_stack_badge") as badges:
             overlay_renderer.draw_unit_icon(self.game, pygame.Surface((400, 400)),
                                             200, 200, self.province, is_partial=True)
         badges.assert_not_called()

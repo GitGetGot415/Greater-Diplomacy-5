@@ -1557,7 +1557,7 @@ class AirMissionSelectionTests(unittest.TestCase):
                 self.assertEqual(choices, [choice[0] for choice in c.AIR_MISSION_CHOICES])
                 expected = {"NONE", "MOVE", "STRIKE"}
                 if queries.air_unit_can_patrol(self.unit):
-                    expected.update(queries.AIR_INTERCEPTION_PRIORITIES)
+                    expected.update(("CARRIER", *queries.AIR_INTERCEPTION_PRIORITIES))
                 self.assertEqual(popup.call_args.kwargs["enabled_missions"], expected)
                 self.assertEqual(self.unit["order"], before)
                 if "WEAKEST" not in expected:
@@ -2334,7 +2334,7 @@ class AirAppSmokeTests(unittest.TestCase):
                     self.assertEqual(popup.choices, c.AIR_MISSION_CHOICES)
                     for index, (mission, _label, _icon) in enumerate(popup.choices):
                         button = popup.elements[index]
-                        unavailable = mission in ("TRANSPORT", "AIR_DROP") or mission in queries.AIR_INTERCEPTION_PRIORITIES or (
+                        unavailable = mission in ("CARRIER", "TRANSPORT", "AIR_DROP") or mission in queries.AIR_INTERCEPTION_PRIORITIES or (
                             invalid_base and mission in ("MOVE", "STRIKE"))
                         self.assertEqual(button.disabled, unavailable)
                         self.assertTrue(button.visible)

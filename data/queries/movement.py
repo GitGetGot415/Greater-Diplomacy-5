@@ -24,7 +24,9 @@ from data.queries.air import (
     air_unit_can_air_drop,
     air_unit_can_land,
     air_unit_can_move_on_ground,
+    aircraft_carrier_of,
     available_air_missions,
+    choose_landing_carrier,
 )
 from data import queries
 
@@ -43,7 +45,7 @@ def plan_unit_move_orders(context, records, destination, append=False):
         if is_aircraft and (not queries.air_unit_can_move_on_ground(unit, context=context)
                 or air_mission == "STRIKE"
                 or (air_mission != "MOVE" and queries.air_move_is_strike(context, unit, destination))):
-            choices.append((unit, origin, queries.air_move_order(context, unit, origin, destination)))
+            choices.append((unit, origin, queries.air_move_order(context, unit, origin, destination, planned=choices)))
             continue
         old_path = (list(order.get("path", [])) if append and isinstance(order, dict)
                     and order.get("type") == "MOVE" else [])
@@ -333,8 +335,13 @@ def find_retreat_routes(unit, province, id_to_province, nation_data, *, context=
     return routes
 
 
-def air_move_order(context, unit, base, destination, mission=None):
-    """Retarget flights; idle aircraft choose a mission from the visible destination."""
+def air_move_order(context, unit, base, destination, mission=None, *, planned=()):
+    """Retarget flights; idle aircraft choose a mission from the visible destination.
+
+    A move to a water tile lands on a carrier. The CARRIER mission also lands on a
+    docked carrier, and unloads an aircraft aboard one onto its port. `planned` holds
+    the group's earlier (unit, base, order) choices.
+    """
     world_state = world_for(context)
     if mission is None:
         current = air_unit_mission(unit)
@@ -343,9 +350,9 @@ def air_move_order(context, unit, base, destination, mission=None):
                 unit, destination, world_state.nation_data) else
             "STRIKE" if air_move_is_strike(context, unit, destination) else "MOVE")
     if mission not in AIR_TARGET_MISSION_TYPES:
-        raise ValueError("Choose Move, Strike, or Air Drop before selecting an air target.")
+        raise ValueError("Choose Move, Carrier, Strike, or Air Drop before selecting an air target.")
     if mission not in available_air_missions(context, unit, base):
-        raise ValueError("Air missions require a land base outside ground combat.")
+        raise ValueError("Air missions require a carrier or a land base outside ground combat.")
     if mission == "STRIKE" and not air_move_is_strike(context, unit, destination):
         raise ValueError("Air strikes require enemy territory or visible enemy units.")
     if mission == "MOVE" and air_unit_can_move_on_ground(unit, context=context):
@@ -355,6 +362,8 @@ def air_move_order(context, unit, base, destination, mission=None):
             raise ValueError("No legal ground route exists for this aircraft.")
         return canonical_unit_order(context, unit["owner"], base, unit,
                                     {"type": "MOVE", "path": path})
-    kind = AIR_TARGET_MISSION_TYPES[mission]
-    return queries.canonical_air_order(context, unit, base,
-                               {"type": kind, "target_id": destination["id"]})
+    order = {"type": AIR_TARGET_MISSION_TYPES[mission], "target_id": destination["id"]}
+    unloads = destination is base and not is_water_province(base) and aircraft_carrier_of(unit, base) is not None
+    if mission == "CARRIER" and not unloads or mission == "MOVE" and is_water_province(destination):
+        order["carrier_id"] = choose_landing_carrier(context, unit, base, destination, planned)["unit_id"]
+    return queries.canonical_air_order(context, unit, base, order)

@@ -70,6 +70,7 @@ class SpectatorCountryRemovalTests(unittest.TestCase):
         self.game.world.nation_data["Source"]["at_war_with"] = ["Target"]
         carrier = unit("Target", "carrier")
         carrier["air_cargo"] = [unit("Target", "cargo")]
+        carrier["carrier_aircraft"] = [unit("Target", "aboard")]
         abroad = unit("Target", "abroad")
         self.game.world.map_data["4"]["units"] = [carrier, abroad]
         self.assertTrue(self.remove("Source"))
@@ -102,6 +103,7 @@ class SpectatorCountryRemovalTests(unittest.TestCase):
     def test_delete_removes_country_land_cores_units_cargo_and_production(self):
         foreign = unit("Ally", "foreign")
         foreign["air_cargo"] = [unit("Target", "hidden_cargo")]
+        foreign["carrier_aircraft"] = [unit("Target", "hidden_aircraft")]
         self.game.world.map_data["4"]["units"] = [unit("Target", "abroad"), foreign]
         self.game.world.map_data["2"].update(units=[unit("Target", "home")],
                                        unit_queue=[{"type": "Fixture"}], building_queue=[{"type": "Fixture"}])

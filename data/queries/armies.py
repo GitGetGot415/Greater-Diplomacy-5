@@ -284,7 +284,7 @@ def get_unassigned_army(country_id, nation_data, map_data):
                 if army.get("id") != c.UNASSIGNED_ARMY_ID
                 for unit_id in army.get("unit_ids", [])}
     unit_ids = [unit["unit_id"] for province in (map_data or {}).values()
-                for unit in province.get("units", [])
+                for unit in queries.units_with_carrier_aircraft(province.get("units", []))
                 if queries.unit_command_country(unit, nation_data) == country_id and unit.get("unit_id") not in assigned]
     return {"id": c.UNASSIGNED_ARMY_ID, "name": "Unassigned", "unit_ids": unit_ids,
             "symbol": "", "custom_symbol": None,

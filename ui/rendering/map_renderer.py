@@ -258,9 +258,9 @@ def draw_map_screen(map_screen, surface):
         compacted_units = map_screen.compact_army_unit_object_ids
         unit_index = overlay_renderer._unit_render_index(map_screen)
         for province in unit_index.occupied_provinces:
-            for unit in unit_index.view_units_by_province[id(province)]:
-                if id(unit) in compacted_units:
-                    continue
+            detailed_units = [unit for unit in unit_index.view_units_by_province[id(province)]
+                              if id(unit) not in compacted_units]
+            for unit in queries.units_with_carrier_aircraft(detailed_units):
                 order = unit.get("order")
                 if not order:
                     continue
