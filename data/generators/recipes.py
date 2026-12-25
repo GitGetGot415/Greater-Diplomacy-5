@@ -468,7 +468,7 @@ AIR_UNIT_RECIPES = [
     (1965, 'ICBM',                1000, 10000, 0,   1,  24000, 0,    400, 10,  None, 'strike',    600, None,  True,   True,  True, None, (1, 1, {}),                                                                                                         {}),
     (1950, 'Jet Fighter',         4000, 1000,  100, 1,  5000,  500,  160, 4,   None, 'fighter',   200, 4,     None,   None,  None, None, (63, 4, {'health': 200, 'attack': 100, 'defense': 20, 'cost_materials': 200, 'cost_fuel': 10, 'air_range_px': 5}),  {}),
     (1955, 'Jet Bomber',          6000, 1600,  200, 1,  6000,  500,  160, 6,   None, 'bomber',    300, None,  None,   None,  True, None, (50, 5, {'health': 200, 'attack': 200, 'defense': 20, 'cost_materials': 500, 'cost_fuel': 20, 'air_range_px': 10}), {}),
-    (1955, 'Jet Transport',       2000, 0,     0,   1,  25000, 1000, 500, 6,   None, 'transport', 100, None,  None,   None,  None, 5,    (50, 5, {'health': 200, 'cost_materials': 1000, 'cost_fuel': 10, 'air_range_px': 20}),                              {}),
+    (1955, 'Jet Transport',       2000, 0,     0,   1,  15000, 1000, 300, 6,   None, 'transport', 100, None,  None,   None,  None, 3,    (50, 5, {'health': 200, 'cost_materials': 1000, 'cost_fuel': 10, 'air_range_px': 20}),                              {}),
 ]
 
 
