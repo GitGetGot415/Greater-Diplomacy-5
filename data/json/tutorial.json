@@ -12,7 +12,7 @@
                             "type": "steps",
                             "items": [
                                 {"icon": "terrain", "heading": "Look around", "text": "Use the map view buttons to see terrain, countries, and resources. See Map & Controls."},
-                                {"icon": "research", "heading": "Start research", "text": "Open R&D on the left bar and start a few technologies. See Research."},
+                                {"icon": "research", "heading": "Start research", "text": "Press the flask button at the top left and start a few technologies. See Research."},
                                 {"icon": "industry", "heading": "Build something", "text": "Click one of your provinces and press Production to queue buildings or units. See Production."},
                                 {"icon": "unit", "heading": "Move units", "text": "In Units view, left-click a unit stack, then right-click a tile to send it there. With Mobile controls, tap the stack, then hold and release on the destination. See Units & Orders."},
                                 {"icon": "clock", "heading": "End the turn", "text": "Press Next Turn. Every country's orders resolve at the same time."}
@@ -30,7 +30,7 @@
                                 {"icon": "economy(the_economy_of_a_country_to_be_unusually_specific)", "heading": "Resources", "text": "The bottom bar shows your Manpower, Materials, and Fuel. The number in brackets is how much each one changes next turn."},
                                 {"icon": "clock", "heading": "Date", "text": "The date is shown in the bottom bar. Each turn moves it forward."},
                                 {"icon": "political", "heading": "Country name", "text": "The top bar names your country, or the owner of the tile you selected."},
-                                {"icon": "settings", "heading": "Left bar", "text": "Opens your country's screens: Identity, Economy, R&D, Mail, Save, Settings, Music, Faction, Claims, Puppets, Automation, Politics, and Focus Trees. Focus Trees is available when enabled and your country has a tree."},
+                                {"icon": "settings", "heading": "Left bar", "text": "Opens your country's screens. See Left Bar in Map & Controls."},
                                 {"icon": "mail", "heading": "Unit Events", "text": "The yellow mail button beside the resource bar lists what happened to your units last turn."}
                             ]
                         }
@@ -46,7 +46,7 @@
                                 {"heading": "Next Turn", "text": "Press Next Turn in the bottom bar when your orders are ready. In real-time multiplayer the button reads Submit Turn, and in tournaments it reads Export Turn."},
                                 {"heading": "What happens", "text": "Unit orders such as conversions, disbanding, repairs, and upgrades advance first. Then production, air missions, bombardment, movement, and battles resolve. Income and research come last."},
                                 {"heading": "What if you exit while it's processing?", "text": "If you exit to the main menu while the turn is processing, the game stops the turn and discards unsaved progress."},
-                                {"icon": "save", "heading": "Save", "text": "Press Save on the left bar and choose a name. Load the game again from Load Game in the main menu."}
+                                {"icon": "save", "heading": "Save", "text": "Press the disk button at the top left and choose a name. Load the game again from Load Game in the main menu."}
                             ]
                         }
                     ]
@@ -104,6 +104,28 @@
                         {
                             "type": "text",
                             "text": "In Units view you will see 4 colored buttons in the bottom left corner, which are Naval [icon:naval:24], Land [icon:land:24], Air [icon:air:24], and All [icon:all:24]. These filter your view of the map so you only see units that belong in that category. Click Hide above the buttons to slide the strip down. Click Show to slide it up again. Your selected filter stays active. Switching away from Units view slides the strip closed. The Hide/Show button stays visible, disabled, and without text. Returning opens the strip unless you used Hide. All is selected whenever a game opens. "
+                        }
+                    ]
+                },
+                {
+                    "title": "Left Bar",
+                    "subtitle": "The six square buttons at the top left open these screens.",
+                    "blocks": [
+                        {
+                            "type": "steps",
+                            "columns": 3,
+                            "items": [
+                                {"icon": "brush", "heading": "Identity", "text": "Change your country's name, flag, leader portrait, and map color."},
+                                {"icon": "save", "heading": "Save", "text": "Save the game."},
+                                {"icon": "economy(the_economy_of_a_country_to_be_unusually_specific)", "heading": "Economy", "text": "See your income and costs."},
+                                {"icon": "settings", "heading": "Settings", "text": "Change the game settings."},
+                                {"icon": "research", "heading": "R&D", "text": "Research technologies."},
+                                {"icon": "music", "heading": "Music", "text": "Open the music player."}
+                            ]
+                        },
+                        {
+                            "type": "text",
+                            "text": "The buttons below them are Mail, Faction, Claims, Puppets, Automation, Politics, and Focus Trees. \nFocus Trees is available when enabled and your country has a tree."
                         }
                     ]
                 }
@@ -424,7 +446,7 @@
                 },
                 {
                     "title": "The Economy Tab",
-                    "subtitle": "Open Economy on the left bar to see where your income comes from.",
+                    "subtitle": "Press the dollar sign button at the top left to see where your income comes from.",
                     "blocks": [
                         {
                             "type": "steps",
@@ -446,7 +468,7 @@
             "topics": [
                 {
                     "title": "Researching Technology",
-                    "subtitle": "Open R&D on the left bar.",
+                    "subtitle": "Press the flask button at the top left.",
                     "blocks": [
                         {
                             "type": "steps",

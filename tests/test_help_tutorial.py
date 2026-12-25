@@ -47,7 +47,7 @@ class HelpContentTests(unittest.TestCase):
             ({"categories": [{"topics": []}]}, r"categories\[0\]\.title"),
             (artificial_content([{"type": "chart"}]), r"blocks\[0\]\.type"),
             (artificial_content([{"type": "text", "text": "A", "align": "right"}]), r"blocks\[0\]\.align"),
-            (artificial_content([{"type": "steps", "columns": 3, "items": [steps_item]}]), r"columns"),
+            (artificial_content([{"type": "steps", "columns": 4, "items": [steps_item]}]), r"columns"),
             (artificial_content([{"type": "steps", "items": [{"heading": "H"}]}]), r"items\[0\]\.text"),
             (artificial_content([{"type": "mouse_buttons",
                                   "items": [{"image": "L.png", "heading": "H", "lines": [3]}]}]),

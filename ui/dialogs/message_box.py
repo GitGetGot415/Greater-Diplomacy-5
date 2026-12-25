@@ -171,7 +171,7 @@ class _MessageModal(DialogScreen):
 TUTORIAL_PATH = "data/json/tutorial.json"
 _ICON_MARKER = re.compile(r"\[icon:([a-z_]+)(?::([1-9][0-9]*))?\]")
 _TEXT_BLOCK_ALIGNMENTS = ("left", "center")
-_STEP_COLUMN_COUNTS = (1, 2)
+_STEP_COLUMN_COUNTS = (1, 2, 3)
 _TUTORIAL_MODES = ("strategic", "tactical")
 
 
@@ -191,7 +191,7 @@ def _validate_tutorial_block(block, where):
             raise ValueError(f"{where}.align must be one of {', '.join(_TEXT_BLOCK_ALIGNMENTS)}.")
     elif kind == "steps":
         if block.get("columns", 1) not in _STEP_COLUMN_COUNTS:
-            raise ValueError(f"{where}.columns must be 1 or 2.")
+            raise ValueError(f"{where}.columns must be 1, 2, or 3.")
         for index, item in enumerate(_require(block.get("items"), list, f"{where}.items")):
             item_where = f"{where}.items[{index}]"
             _require(item, dict, item_where)
@@ -499,7 +499,7 @@ class _NavigationIntroPopup:
         surface.blit(icon, icon.get_rect(center=center))
 
     def _steps_block(self, block, width):
-        """Items fill each column top to bottom, so two columns read like two lists."""
+        """Items fill each column top to bottom, so each column reads like its own list."""
         items = block["items"]
         columns = block.get("columns", 1)
         rows = -(-len(items) // columns)
