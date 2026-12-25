@@ -61,11 +61,13 @@ LEFT_UI_BAR_BUTTON_SIZE = (c.SIZES["left_ui_button"][0], 28)
 LEFT_UI_BAR_ICON_HEIGHT = LEFT_UI_BAR_BUTTON_SIZE[1] - 2
 LEFT_UI_BAR_STEP_Y = LEFT_UI_BAR_BUTTON_SIZE[1] + 4
 LEFT_UI_BAR_START_Y = 110 - LEFT_UI_BAR_STEP_Y
-# Save, Settings, and Music share one row of icon-only squares across the bar's width.
-LEFT_UI_BAR_SQUARE_ROW = 5
+# Rows of three icon-only squares that fill the bar's width, left to right.
+LEFT_UI_BAR_SQUARE_ROWS = {
+    1: ("btn_gp_edit", "btn_gp_econ", "btn_gp_rd"),
+    3: ("btn_gp_save", "btn_gp_settings", "btn_gp_music"),
+}
 LEFT_UI_BAR_SQUARE_SIZE = (36, 36)
-LEFT_UI_BAR_SQUARE_COLUMNS = {"btn_gp_save": 0, "btn_gp_settings": 1, "btn_gp_music": 2}
-LEFT_UI_BAR_SQUARE_STEP_X = (LEFT_UI_BAR_BUTTON_SIZE[0] - LEFT_UI_BAR_SQUARE_SIZE[0]) // (len(LEFT_UI_BAR_SQUARE_COLUMNS) - 1)
+LEFT_UI_BAR_SQUARE_STEP_X = (LEFT_UI_BAR_BUTTON_SIZE[0] - LEFT_UI_BAR_SQUARE_SIZE[0]) // 2
 # The slider label starts 25 pixels above the track.
 CAMERA_TILT_SLIDER_GAP = 30
 CAMERA_TILT_SLIDER_WIDTH = 120
@@ -155,9 +157,10 @@ MP_HOST_KEYS_X = MP_HOST_EXPORT_X + MP_HOST_EXPORT_SIZE[0] + TOP_BAR_BUTTON_GAP
 
 
 def _left_bar_row_y(row):
-    """Top of a left bar row. Rows below the taller square row move down by its extra height."""
-    extra = LEFT_UI_BAR_SQUARE_SIZE[1] - LEFT_UI_BAR_BUTTON_SIZE[1] if row > LEFT_UI_BAR_SQUARE_ROW else 0
-    return LEFT_UI_BAR_START_Y + LEFT_UI_BAR_STEP_Y * row + extra
+    """Top of a left bar row. Each taller square row above it moves it down by the extra height."""
+    square_rows_above = sum(square_row < row for square_row in LEFT_UI_BAR_SQUARE_ROWS)
+    extra_height = LEFT_UI_BAR_SQUARE_SIZE[1] - LEFT_UI_BAR_BUTTON_SIZE[1]
+    return LEFT_UI_BAR_START_Y + LEFT_UI_BAR_STEP_Y * row + extra_height * square_rows_above
 
 
 def _sub_screen_opener(map_screen, module_path, class_name):
@@ -276,13 +279,13 @@ def _build_editor_buttons(map_screen):
     map_screen.btn_ed_brush = Button(EDITOR_SELECTION_TOOL_X, c.BOTTOM_BAR_UI_CENTER_Y, "small_square", "blue", "Brush", lambda: map_screen.set_editor_selection_tool("BRUSH"), image=icons.get("brush"), show_text=False)
     map_screen.btn_ed_paint = Button(EDITOR_SELECTION_TOOL_X + EDITOR_SELECTION_TOOL_STEP_X, c.BOTTOM_BAR_UI_CENTER_Y, "small_square", "blue", "Paint", lambda: map_screen.set_editor_selection_tool("PAINT"), image=icons.get("paint"), show_text=False)
 
-    map_screen.btn_ed_diplo = Button(LEFT_UI_BAR_X, _left_bar_row_y(6), LEFT_UI_BAR_BUTTON_SIZE, "red", "Diplomacy", lambda: editor_menus.open_diplomacy_editor(map_screen))
-    # Row 9, not 7: btn_gp_claims is row 7 and is also visible in the editor, so
+    map_screen.btn_ed_diplo = Button(LEFT_UI_BAR_X, _left_bar_row_y(4), LEFT_UI_BAR_BUTTON_SIZE, "red", "Diplomacy", lambda: editor_menus.open_diplomacy_editor(map_screen))
+    # Row 7, not 5: btn_gp_claims is row 5 and is also visible in the editor, so
     # this button spent its whole existence hidden underneath it, pixel for pixel,
     # with a click there firing both callbacks. test_editor_menu_layout keeps the
     # rows distinct now rather than trusting the next number picked by hand.
-    map_screen.btn_ed_personality = Button(LEFT_UI_BAR_X, _left_bar_row_y(9), LEFT_UI_BAR_BUTTON_SIZE, "purple", "AI Personality", lambda: editor_menus.open_personality_editor(map_screen), font_preset="normal")
-    map_screen.btn_ed_scripts = Button(LEFT_UI_BAR_X, _left_bar_row_y(8), LEFT_UI_BAR_BUTTON_SIZE, "red", "Scripted Events", lambda: scripted_events_editor.open_scripted_events_editor(map_screen), font_preset="normal")
+    map_screen.btn_ed_personality = Button(LEFT_UI_BAR_X, _left_bar_row_y(7), LEFT_UI_BAR_BUTTON_SIZE, "purple", "AI Personality", lambda: editor_menus.open_personality_editor(map_screen), font_preset="normal")
+    map_screen.btn_ed_scripts = Button(LEFT_UI_BAR_X, _left_bar_row_y(6), LEFT_UI_BAR_BUTTON_SIZE, "red", "Scripted Events", lambda: scripted_events_editor.open_scripted_events_editor(map_screen), font_preset="normal")
 
 
 def _submit_realtime_turn(map_screen):
@@ -486,28 +489,28 @@ def _build_left_bar_buttons(map_screen):
             map_screen.change_state("MESSAGES")
 
     # The left-hand bar: one column, one color, one row per entry,
-    # except for the squares that share LEFT_UI_BAR_SQUARE_ROW.
+    # except for the squares that share LEFT_UI_BAR_SQUARE_ROWS.
     # Claims and Puppets route everyone to the native Pygame screen so they can
     # see the map highlights.
     left_bar_buttons = (
         ("btn_gp_edit", 1, "Identity", "brush", open_edit_country_action),
-        ("btn_gp_econ", 2, "Economy",
+        ("btn_gp_econ", 1, "Economy",
          "economy(the_economy_of_a_country_to_be_unusually_specific)", econ_callback),
-        ("btn_gp_rd", 3, "R&D", "research", research_callback),
-        ("btn_gp_msgs", 4, "Metadata" if map_screen.session.is_editor else "Mail",
+        ("btn_gp_rd", 1, "R&D", "research", research_callback),
+        ("btn_gp_msgs", 2, "Metadata" if map_screen.session.is_editor else "Mail",
          "core" if map_screen.session.is_editor else "mail", msgs_callback),
-        ("btn_gp_save", LEFT_UI_BAR_SQUARE_ROW, "Save", "save", map_screen.save_map_data),
-        ("btn_gp_settings", LEFT_UI_BAR_SQUARE_ROW, "Settings", "settings", lambda: map_screen.change_state("SETTINGS")),
-        ("btn_gp_music", LEFT_UI_BAR_SQUARE_ROW, "Music", "music", lambda: map_screen.change_state("MUSIC_PLAYER")),
-        ("btn_gp_faction", 6, "Faction", "faction", lambda: map_screen.change_state("FACTION")),
-        ("btn_gp_claims", 7, "Claims", "paper",
+        ("btn_gp_save", 3, "Save", "save", map_screen.save_map_data),
+        ("btn_gp_settings", 3, "Settings", "settings", lambda: map_screen.change_state("SETTINGS")),
+        ("btn_gp_music", 3, "Music", "music", lambda: map_screen.change_state("MUSIC_PLAYER")),
+        ("btn_gp_faction", 4, "Faction", "faction", lambda: map_screen.change_state("FACTION")),
+        ("btn_gp_claims", 5, "Claims", "paper",
          lambda: player_diplomacy_actions.open_claims_menu(map_screen)),
-        ("btn_gp_puppets", 8, "Puppets", "puppet",
+        ("btn_gp_puppets", 6, "Puppets", "puppet",
          lambda: player_diplomacy_actions.open_puppets_menu(map_screen)),
-        ("btn_gp_automation", 9, "Automation", None,
+        ("btn_gp_automation", 7, "Automation", None,
          _sub_screen_opener(map_screen, "screens.game.automation_screen", "Automation_Screen")),
-        ("btn_gp_politics", 10, "Politics", "tophat", politics_callback),
-        ("btn_gp_focus", 11, "Focus Trees", None, lambda: open_focus_tree(map_screen)),
+        ("btn_gp_politics", 8, "Politics", "tophat", politics_callback),
+        ("btn_gp_focus", 9, "Focus Trees", None, lambda: open_focus_tree(map_screen)),
     )
     for attr, row, label, icon_name, action in left_bar_buttons:
         sound_kind = {"btn_gp_music": "open_music", "btn_gp_settings": "open_settings",
@@ -523,8 +526,9 @@ def _build_left_bar_buttons(map_screen):
         image = icons.get(icon_name) if icon_name else None
         if image is not None and image.get_height() > LEFT_UI_BAR_ICON_HEIGHT:
             image = pygame.transform.scale_by(image, LEFT_UI_BAR_ICON_HEIGHT / image.get_height())
-        is_square = attr in LEFT_UI_BAR_SQUARE_COLUMNS
-        x = LEFT_UI_BAR_X + LEFT_UI_BAR_SQUARE_STEP_X * LEFT_UI_BAR_SQUARE_COLUMNS.get(attr, 0)
+        is_square = row in LEFT_UI_BAR_SQUARE_ROWS
+        column = LEFT_UI_BAR_SQUARE_ROWS[row].index(attr) if is_square else 0
+        x = LEFT_UI_BAR_X + LEFT_UI_BAR_SQUARE_STEP_X * column
         setattr(map_screen, attr, Button(x, _left_bar_row_y(row),
                                    LEFT_UI_BAR_SQUARE_SIZE if is_square else LEFT_UI_BAR_BUTTON_SIZE, "pink", label, action,
                                    image=image, show_text=not is_square, sound_kind=sound_kind))
