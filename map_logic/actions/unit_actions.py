@@ -229,6 +229,17 @@ def repair_site_error(context, country_id, province, *, combat_cache=None):
     return ""
 
 
+def disband_error(province, unit):
+    """Return the reason that a unit cannot disband, or an empty string."""
+    if unit.get("air_cargo"):
+        return "Disband: release cargo first"
+    if unit.get("carrier_aircraft"):
+        return "Disband: unload aircraft first"
+    if queries.aircraft_carrier_of(unit, province) is not None:
+        return "Disband: unload from carrier first"
+    return ""
+
+
 def maintenance_order(context, country_id, province, unit, kind, *, combat_cache=None):
     """Return the new repair, upgrade, or conversion order offered at this location."""
     world = world_for(context)
@@ -328,12 +339,8 @@ def canonical_order(context, country_id, province, unit, order):
             raise ValueError("Bombardment target is out of range.")
         return {"type": "BOMBARD", "target_id": target["id"]}
     if kind == "DISBAND":
-        if unit.get("air_cargo"):
-            raise ValueError("Release cargo before disbanding its carrier.")
-        if unit.get("carrier_aircraft"):
-            raise ValueError("Unload the aircraft before disbanding their carrier.")
-        if queries.aircraft_carrier_of(unit, province) is not None:
-            raise ValueError("Unload this aircraft from its carrier first.")
+        if error := disband_error(province, unit):
+            raise ValueError(error)
         return {"type": "DISBAND", "turns_left": 1}
     if kind in ("REPAIR", "UPGRADE", "CONVERT"):
         proposed = maintenance_order(context, country_id, province, unit, kind)

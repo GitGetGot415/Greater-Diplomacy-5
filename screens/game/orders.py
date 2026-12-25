@@ -320,7 +320,7 @@ class Orders_Screen(UnitCommandControls, Screen):
             # Orders is map-wide: all means every commandable owned unit, not
             # merely the stack that opened this workspace.
             all_units = [unit for province in self.map_screen.world.map_data.values()
-                         for unit in province.get("units", [])
+                         for unit in queries.units_with_carrier_aircraft(province.get("units", []))
                          if self._has_unit_command(unit)]
             if all_units and all(self.map_screen.is_unit_selected(unit) for unit in all_units):
                 self.map_screen.deselect_map_units(all_units)
@@ -382,7 +382,7 @@ class Orders_Screen(UnitCommandControls, Screen):
                 continue
             province_key = id(province)
             if command == "DISBAND":
-                if not unit.get("air_cargo"):
+                if not unit_actions.disband_error(province, unit):
                     candidates.append((unit, province))
             elif command in ("REPAIR", "UPGRADE"):
                 try:
@@ -397,13 +397,15 @@ class Orders_Screen(UnitCommandControls, Screen):
                     continue
                 if province_key not in indexes_by_province:
                     indexes_by_province[province_key] = {
-                        id(current): index for index, current in enumerate(province.get("units", []))}
+                        id(current): index for index, current in enumerate(
+                            queries.units_with_carrier_aircraft(province.get("units", [])))}
                 if self._air_mission_unit_index(
                         unit, province, indexes_by_province[province_key]) is None:
                     continue
-                # Launch legality depends on the base and combat owner. Keep
-                # this result only for this snapshot; callbacks check again.
-                launch_key = (province_key, queries.get_unit_combat_owner(unit))
+                # Launch legality depends on the base, a carrier, and the combat owner.
+                # Keep this result only for this snapshot; callbacks check again.
+                launch_key = (province_key, queries.aircraft_carrier_of(unit, province) is not None,
+                              queries.get_unit_combat_owner(unit))
                 if queries.air_unit_has_mission(unit, context=self.map_screen):
                     candidates.append((unit, province))
                     continue
@@ -545,7 +547,7 @@ class Orders_Screen(UnitCommandControls, Screen):
                 records_by_id = {
                     unit.get("unit_id"): (unit, province)
                     for province in map_data.values()
-                    for unit in province.get("units", [])
+                    for unit in queries.units_with_carrier_aircraft(province.get("units", []))
                     if (self._has_unit_command(unit)
                         and isinstance(unit.get("unit_id"), str))
                 }
@@ -579,11 +581,12 @@ class Orders_Screen(UnitCommandControls, Screen):
                 visible_records = ordered_records
         rows = []
         indexes_by_province = {}
-        for unit, province in visible_records:
+        for unit, province in self._carrier_groups(visible_records):
             province_key = id(province)
             if province_key not in indexes_by_province:
                 indexes_by_province[province_key] = {
-                    id(current): index for index, current in enumerate(province.get("units", []))}
+                    id(current): index for index, current in enumerate(
+                        queries.units_with_carrier_aircraft(province.get("units", [])))}
             index = indexes_by_province[province_key].get(id(unit))
             if index is None:
                 continue
@@ -619,7 +622,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         player_units = [unit for _key, unit, _province, _index in rows
                         if self.map_screen.is_unit_selected(unit)]
         all_player_units = [unit for province in self.map_screen.world.map_data.values()
-                            for unit in province.get("units", [])
+                            for unit in queries.units_with_carrier_aircraft(province.get("units", []))
                             if self._has_unit_command(unit)]
         target_player_units = [unit for unit in self.target_province.get("units", [])
                                if self._has_unit_command(unit)]
@@ -635,6 +638,10 @@ class Orders_Screen(UnitCommandControls, Screen):
 
         # Build roster data at input and state changes. Frames draw these records.
         self._roster_rows = rows
+        self._aboard_unit_ids = frozenset(id(unit) for _key, unit, province, _index in rows
+                                          if queries.aircraft_carrier_of(unit, province) is not None)
+        self._command_unit_ids = frozenset(id(unit) for _key, unit, province, _index in rows
+                                           if self._shows_commands(unit, province))
         self._selected_display_records = selected_records
         self._selected_display_ids = frozenset(
             unit["unit_id"] for unit, _province in selected_records
@@ -820,11 +827,18 @@ class Orders_Screen(UnitCommandControls, Screen):
 
             # Army peers are intentionally visible but unselected.  Their
             # row remains a selection target, while individual orders and
-            # clear buttons remain exclusive to actively selected divisions.
-            if not self.map_screen.is_unit_selected(unit):
+            # clear buttons remain exclusive to actively selected divisions
+            # and to the aircraft aboard a selected carrier.
+            if id(unit) not in self._command_unit_ids:
                 continue
 
             self._build_unit_action_buttons(row_key, index, unit, province, row_y, row_guard)
+
+    def _shows_commands(self, unit, province):
+        """Aircraft aboard have no map box, so selecting their carrier also opens their commands."""
+        carrier = queries.aircraft_carrier_of(unit, province)
+        return self.map_screen.is_unit_selected(unit) or (
+            carrier is not None and self.map_screen.is_unit_selected(carrier))
 
     def clear_all_orders(self):
         """Cancels the displayed units' orders. Returns whether the cancel sound played."""
@@ -844,7 +858,8 @@ class Orders_Screen(UnitCommandControls, Screen):
             if self._has_unit_command(unit) and not self._command_blocked_silent(unit):
                 if "order" in unit:
                     province = next(province for province in self.map_screen.world.map_data.values()
-                                    if any(current is unit for current in province.get("units", [])))
+                                    if any(current is unit for current in
+                                           queries.units_with_carrier_aircraft(province.get("units", []))))
                     had_order = bool(unit["order"])
                     result = unit_actions.cancel_action(self.map_screen, self.map_screen.session.player_country, province, unit)
                     if had_order:
@@ -881,6 +896,8 @@ class Orders_Screen(UnitCommandControls, Screen):
         lines.extend(self._unit_portrait_stat_lines(unit, province, nations, library))
         if is_own and (order_summary := self._row_order_summaries.get(row_key)):
             lines.append(order_summary[0])
+        if capacity := queries.aircraft_capacity(unit, context=map_screen):
+            lines.append(f"Aircraft aboard: {len(unit.get('carrier_aircraft', ()))} / {capacity}")
         for member in unit.get("air_cargo", ()):
             kind = queries.get_unit_display_name(member["type"], library, context=map_screen)
             name = member.get("custom_name") or kind
@@ -1042,7 +1059,7 @@ class Orders_Screen(UnitCommandControls, Screen):
                         self._draw_unit_row(
                             surface, row_key, unit, province, unit_index, y_pos, display_index,
                             owner_color, small_font, tiny_font,
-                            self.map_screen.is_unit_selected(unit),
+                            id(unit) in self._command_unit_ids,
                             icon_overlay=self._row_icon_overlays.get(row_key))
 
         self.draw_list_scrollbar(

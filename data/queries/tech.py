@@ -85,6 +85,8 @@ def get_unit_unlock_index(context=None):
             index.setdefault(requirement, []).append(name)
         if stats.get("air_role"):
             index.setdefault(requirement, []).extend(get_air_unit_traits(name, context=context))
+        if capacity := queries.aircraft_capacity({"type": name}, context=context):
+            index.setdefault(requirement, []).append(f"Holds {capacity} aircraft, which sail with the ship.")
     return index
 
 

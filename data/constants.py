@@ -718,6 +718,7 @@ MAX_COMPACT_UNIT_MARKER_ZOOM = MAX_CAMERA_ZOOM - 0.1
 AIR_MISSION_CHOICES = (
     ("NONE", "No mission", "No Mission"),
     ("MOVE", "Move (select a destination)", "Air Move"),
+    ("CARRIER", "Carrier (land on one, or unload in port)", "Naval"),
     ("STRIKE", "Strike (select a target)", "Strike Selected"),
     ("TRANSPORT", "Transport (load or release ground units)", "Air Transport"),
     ("AIR_DROP", "Air Drop (select enemy land)", "Air Drop"),
@@ -726,6 +727,7 @@ AIR_MISSION_CHOICES = (
     ("RANDOM", "Defend area (random enemy mission targeted first)", "Random First"),
 )
 AIR_MISSION_ICONS = {mission: icon for mission, _label, icon in AIR_MISSION_CHOICES}
+CARRIED_AIRCRAFT_ICON = "Biplane Fighter" # Map badge of a carrier with aircraft aboard
 APPLY_TILT_TO_OVERLAYS = False # Whether the tilt compresses icons and text overlays
 
 # Water brightness stuff

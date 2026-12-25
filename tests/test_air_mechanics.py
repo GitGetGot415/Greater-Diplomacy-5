@@ -2334,7 +2334,7 @@ class AirAppSmokeTests(unittest.TestCase):
                     self.assertEqual(popup.choices, c.AIR_MISSION_CHOICES)
                     for index, (mission, _label, _icon) in enumerate(popup.choices):
                         button = popup.elements[index]
-                        unavailable = mission in ("TRANSPORT", "AIR_DROP") or mission in queries.AIR_INTERCEPTION_PRIORITIES or (
+                        unavailable = mission in ("CARRIER", "TRANSPORT", "AIR_DROP") or mission in queries.AIR_INTERCEPTION_PRIORITIES or (
                             invalid_base and mission in ("MOVE", "STRIKE"))
                         self.assertEqual(button.disabled, unavailable)
                         self.assertTrue(button.visible)

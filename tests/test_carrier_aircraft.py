@@ -13,9 +13,11 @@ from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError, 
 from data.session_state import MAP_EDITOR
 from map_logic.actions import unit_actions
 from map_logic.system32 import air_processor, combat_processor, combat_rules, movement_processor
-from tests.air_fixtures import TransportFixture, make_runtime_save, tile, wing
+from tests.air_fixtures import TransportFixture, make_runtime_save, runtime_map, tile, wing
 from tests.test_air_transport import move_intents
 from tests.tournament_fixtures import fast_tournament_crypto
+from ui.panels import sidebar_info
+from ui.rendering import map_renderer, overlay_renderer
 
 CARRIER = "Fixture Carrier I"
 CAPACITY = 2
@@ -413,6 +415,144 @@ class CarrierSaveTests(CarrierFixture, unittest.TestCase):
         plane, = restored["carrier_aircraft"]
         self.assertEqual((plane["unit_id"], plane["health"], plane["order"]),
                          (fighter["unit_id"], fighter["health"], fighter["order"]))
+
+
+class CarrierInterfaceTests(CarrierFixture, unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from tests import app_harness
+        _controller, cls.surface = app_harness.boot()
+
+    def setUp(self):
+        from screens.game.orders import Orders_Screen
+        self.set_up_transport()
+        add_carrier_type()
+        self.game = runtime_map()
+        self.game.session.selection_mode = False
+        self.port = self.game.world.id_to_province[1]
+        self.port["units"].clear()
+        self.sea = tile(self.game, 40, 40, water=True)
+        queries.build_air_geometry(self.game)
+        self.ship = wing(self.sea, CARRIER)
+        self.plane = self.aboard()
+        self.orders = Orders_Screen()
+
+    def open_orders(self, *selected, province=None):
+        self.game.select_map_units(selected)
+        self.orders.start_with_province(province or self.sea, self.game)
+
+    def dock(self):
+        self.sea["units"].remove(self.ship)
+        self.port["units"].append(self.ship)
+
+    def choose_mission(self, plane, base, mission):
+        """Use the real popup opened from the aircraft's own row."""
+        from ui.navigation import modal_stack
+        self.orders.open_air_mission_select(queries.units_with_carrier_aircraft(base["units"]).index(plane), base)
+        wrapper = modal_stack.active()
+        try:
+            index = next(i for i, choice in enumerate(wrapper.screen.choices) if choice[0] == mission)
+            button = wrapper.screen.elements[index]
+            self.assertFalse(button.disabled)
+            button.callback()
+            wrapper.update()
+        finally:
+            if modal_stack.active() is wrapper:
+                modal_stack.pop()
+
+    def test_selecting_a_carrier_lists_its_aircraft_below_it_with_commands(self):
+        escort = wing(self.sea, CARRIER)
+        self.open_orders(self.ship, escort)
+        self.assertEqual([row[1] for row in self.orders._roster_rows], [self.ship, self.plane, escort])
+        self.assertIn(id(self.plane), self.orders._command_unit_ids)
+        self.assertFalse(self.game.is_unit_selected(self.plane))
+        self.orders.draw(self.surface)
+
+    def test_menu_launches_an_aircraft_and_clear_all_orders_cancels_it(self):
+        self.open_orders(self.ship)
+        self.choose_mission(self.plane, self.sea, "MOVE")
+        self.orders.set_air_target(self.port)
+        self.assertEqual(self.plane["order"]["target_id"], self.port["id"])
+        self.open_orders(self.plane)
+        self.orders.clear_all_orders()
+        self.assertEqual(queries.air_unit_mission(self.plane), "NONE")
+
+    def test_carrier_mission_lands_an_aircraft_and_the_group_respects_the_capacity(self):
+        planes = [wing(self.port) for _ in range(CAPACITY)]
+        self.open_orders(*planes, province=self.port)
+        self.choose_mission(planes[0], self.port, "CARRIER")
+        self.assertEqual(self.orders._air_target_mission, "CARRIER")
+        self.orders.set_air_target(self.sea)
+        self.assertEqual(planes[0]["order"]["carrier_id"], self.ship["unit_id"])
+        self.choose_mission(planes[1], self.port, "CARRIER")
+        self.orders.set_air_target(self.sea)
+        self.assertEqual(queries.air_unit_mission(planes[1]), "NONE")
+
+    def test_carrier_mission_unloads_in_port_without_a_target(self):
+        self.dock()
+        self.open_orders(self.ship, province=self.port)
+        self.choose_mission(self.plane, self.port, "CARRIER")
+        self.assertIsNone(self.orders.bombarding_unit_index)
+        air_processor.process_air_orders(self.game)
+        self.assertIn(self.plane, self.port["units"])
+        self.assertFalse(self.ship.get("carrier_aircraft"))
+
+    def test_loaded_carrier_and_aircraft_aboard_cannot_be_disbanded(self):
+        self.dock()
+        self.open_orders(self.ship, province=self.port)
+        for index, unit in enumerate((self.ship, self.plane)):
+            with self.subTest(unit=unit["type"]):
+                self.orders.disband_unit(index, self.port)
+                self.assertNotEqual((unit.get("order") or {}).get("type"), "DISBAND")
+        self.assertEqual(self.orders._batch_command_candidates("DISBAND"), [])
+
+    def test_select_all_includes_aircraft_aboard(self):
+        self.open_orders(self.ship)
+        self.orders.select_unit("ALL")
+        self.assertTrue(self.game.is_unit_selected(self.plane))
+
+    def test_details_show_the_aircraft_aboard(self):
+        self.open_orders(self.ship)
+        key, unit, province, _index = self.orders._roster_rows[0]
+        self.assertIn(f"Aircraft aboard: 1 / {CAPACITY}",
+                      self.orders._unit_portrait_tooltip_lines(key, unit, province))
+        sidebar_info.prepare_unit_roster(self.game, self.sea)
+        _combat, _battle, rows = self.game._unit_roster_cache[self.sea["id"]]
+        self.assertEqual([kind for kind, _name, _health in rows[id(self.ship)]["carried"]], ["Aircraft"])
+
+    def test_research_describes_the_capacity(self):
+        requirement = queries.get_unit_research_requirement(CARRIER, context=self.game)
+        text = " ".join(queries.get_tech_unlocks(*requirement, context=self.game))
+        self.assertIn(f"Holds {CAPACITY} aircraft", text)
+
+    def test_map_marks_only_loaded_carriers(self):
+        self.game.camera.zoom = c.MAX_CAMERA_ZOOM
+        self.game.unit_stack_hitboxes = []
+        for aboard, expected in (([self.plane], c.CARRIED_AIRCRAFT_ICON), ([], None)):
+            self.ship["carrier_aircraft"] = aboard
+            self.game._presentation_cache_revision += 1
+            with self.subTest(expected=expected), \
+                    patch.object(overlay_renderer, "_draw_stack_badge", wraps=overlay_renderer._draw_stack_badge) as badge:
+                overlay_renderer.draw_unit_icon(self.game, self.surface, 200, 200, self.sea)
+                self.assertEqual([call.args[2] for call in badge.call_args_list], [expected])
+
+    def test_map_draws_the_flight_path_of_an_aircraft_aboard(self):
+        self.game.camera.zoom = c.MAX_CAMERA_ZOOM
+        self.fly(self.plane, self.sea, self.port)
+        self.game._presentation_cache_revision += 1
+        with patch.object(overlay_renderer, "draw_split_movement_path") as path:
+            map_renderer.draw_map_screen(self.game, self.surface)
+        self.assertEqual([(call.args[2], call.args[3]) for call in path.call_args_list],
+                         [(self.sea, [self.port["id"]])])
+
+    def test_tactical_orders_list_aircraft_below_their_carrier(self):
+        from screens.game.tactical_orders import Tactical_Orders_Screen
+        other = wing(self.sea, CARRIER)
+        self.game.session.tactical_mode = True
+        screen = Tactical_Orders_Screen()
+        screen.start_with_province(self.sea, self.game)
+        self.assertEqual([row[1] for row in screen._other_rows], [self.ship, self.plane, other])
+        screen.draw(self.surface)
 
 
 if __name__ == "__main__":

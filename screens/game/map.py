@@ -1294,7 +1294,7 @@ class Map(StateAccess, Screen):
         if not self.selected_unit_ids:
             return records
         for province in self.world.map_data.values():
-            for unit in province.get("units", []):
+            for unit in queries.units_with_carrier_aircraft(province.get("units", [])):
                 unit_id = unit.get("unit_id")
                 legacy_id = id(unit)
                 if unit_id in self.selected_unit_ids or legacy_id in self.selected_unit_ids:
@@ -1388,7 +1388,7 @@ class Map(StateAccess, Screen):
         records_by_id = {
             unit.get("unit_id"): (unit, province)
             for province in self.world.map_data.values()
-            for unit in province.get("units", [])
+            for unit in queries.units_with_carrier_aircraft(province.get("units", []))
             if unit_actions.unit_permission(self, self.session.player_country, unit)
         }
         records = [records_by_id[unit_id] for unit_id in army.get("unit_ids", [])

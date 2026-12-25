@@ -106,9 +106,11 @@ def prepare_unit_roster(map_screen, province):
         for unit in units:
             profile = battle.profiles.get(id(unit), unit)
             row = rows[id(unit)] = unit_roster_row(profile, province, map_screen.world.nation_data, is_combat, library=library)
-            if cargo := unit.get("air_cargo"):
-                row["cargo"] = [(member.get("custom_name") or queries.get_condensed_unit_name(member["type"], library, context=map_screen),
-                                 queries.format_health_percent(member)) for member in cargo]
+            if carried := list(queries.units_with_air_cargo([unit]))[1:]:
+                aboard = {id(plane) for plane in unit.get("carrier_aircraft", ())}
+                row["carried"] = [("Aircraft" if id(member) in aboard else "Cargo",
+                                   member.get("custom_name") or queries.get_condensed_unit_name(member["type"], library, context=map_screen),
+                                   queries.format_health_percent(member)) for member in carried]
             status = queries.unit_supply_status(supply, unit)
             row.update(unit_supply_shortage_details(unit, status, row["speed"], library, map_screen.world.nation_data))
     # Standalone UI fixtures may not have Map's presentation cache yet.
@@ -161,10 +163,10 @@ def draw_unit_roster(map_screen, surface, province, units, is_visible, x, y, wid
                 draw_icon_row(surface, font, f"{speed_change:+g} ", ((ICON_SPEED, ""),),
                               end_x, end_y, c.UI_TEXT_BRIGHT, icon_size=icon_size)
             end_y += height
-        for name, health in row.get("cargo", ()):
+        for kind, name, health in row.get("carried", ()):
             ui_bars.draw_translucent_panel(surface, pygame.Rect(highlight_x, end_y, highlight_width, height), CARGO_HIGHLIGHT_COLOR)
             name_width = highlight_width - 2 * DETAIL_HIGHLIGHT_PADDING - font.size(f" {health}")[0]
-            label = fit_text(f"Cargo: {name}", font, name_width)
+            label = fit_text(f"{kind}: {name}", font, name_width)
             surface.blit(font.render(f"{label} {health}", True, c.UI_TEXT_BRIGHT), (row_x, end_y))
             end_y += height
         return end_y - y
@@ -231,7 +233,7 @@ def draw_unit_roster(map_screen, surface, province, units, is_visible, x, y, wid
                 profile = row["profile"]
                 u_name = queries.get_condensed_unit_name(profile.get("type", "Unit"))
                 has_bombard = row["bombard"] is not None
-                detail_lines = sum(key in row for key in ("supply", "fuel")) + len(row.get("cargo", ()))
+                detail_lines = sum(key in row for key in ("supply", "fuel")) + len(row.get("carried", ()))
                 row_height = 20 + (18 if has_bombard else 0) + map_screen.small_font.get_height() * detail_lines
 
                 in_front = id(u) in engaged_ids

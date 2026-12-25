@@ -310,12 +310,13 @@
                         {
                             "type": "steps",
                             "items": [
-                                {"heading": "Missions", "text": "Choose Move, Strike, Transport, Air Drop, or defense from the mission button. Click a target for a flight mission. No mission cancels the order. Esc cancels target selection."},
+                                {"heading": "Missions", "text": "Choose Move, Carrier, Strike, Transport, Air Drop, or defense from the mission button. Click a target for a flight mission. No mission cancels the order. Esc cancels target selection."},
                                 {"heading": "Strike / defend", "text": "Click enemy territory or visible enemy units while giving movement orders to strike, including enemies on your land. Aircraft attack without landing. Defenders can fire back, and surviving aircraft return with losses. Enemy aircraft on defense missions may intercept several missions."},
                                 {"heading": "Reposition", "text": "With Move or Strike active, another order click changes the target but keeps the mission type. Use the mission selector to switch missions. Idle planes show green relocation range (except V1, V2, and ballistic missiles); defense and strikes show yellow."},
+                                {"heading": "Aircraft Carriers", "text": "Order aircraft to your carrier's sea tile, or choose Carrier, to land on it. Orders shows the aircraft below their ship. Aircraft move first, so they land where the carrier is now and then sail with it. They can launch while the carrier is in combat. Aircraft aboard take no damage, but are lost if the carrier sinks. In port, choose Carrier to board or unload. Missiles cannot board. Research shows how many aircraft a carrier holds."},
                                 {"heading": "V1 / V2 / Ballistic Missiles", "text": "V1, V2, SRBM, MRBM, IRBM, and ICBM air units die when their strike completes, and they relocate on land at ground speed, unlike other planes."},
                                 {"heading": "Aircraft details", "text": "Research shows current range and abilities. Unavailable missions are disabled. Use range outlines to choose targets. Air missions have no aircraft limit; larger allied stacks reduce attack efficiency."},
-                                {"heading": "Other Information", "text": "Tanks cannot damage aircraft in flight. Aircraft cannot land on enemy or unclaimed land. Aircraft caught in ground combat die immediately. Aircraft carriers cannot hold aircraft (yet)."}
+                                {"heading": "Other Information", "text": "Tanks cannot damage aircraft in flight. Aircraft cannot land on enemy or unclaimed land. Aircraft based on land die immediately when caught in ground combat."}
                             ]
                         }
                     ]

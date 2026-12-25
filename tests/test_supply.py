@@ -712,7 +712,7 @@ class SupplyTests(SupplyFixture):
         sidebar_info.prepare_unit_roster(world, tile)
 
         row = world._unit_roster_cache[tile["id"]][2][id(plane)]
-        self.assertEqual(row["cargo"][0][0], passenger["custom_name"])
+        self.assertEqual(row["carried"][0][1], passenger["custom_name"])
         screen = bare_orders_screen()
         screen.map_screen = world
         lines = screen._unit_portrait_tooltip_lines(0, plane, tile)
