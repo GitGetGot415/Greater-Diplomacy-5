@@ -530,6 +530,7 @@ OBSOLESCENCE_RULES = {
     "Dreadnought": ["battleship"],
     "Battleship": ["aircraft_carrier"],
     "V1 Flying Bomb": ["v2_rocket"],
+    "V2 Rocket": ["icbm"],
     "Zeppelin": ["biplane_bomber"],
     "Biplane Fighter": ["piston_fighter"],
     "Biplane Bomber": ["piston_bomber"],

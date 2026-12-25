@@ -78,6 +78,7 @@
         "piston_bomber": {"row": 3},
         "v1_flying_bomb": {"row": 4},
         "v2_rocket": {"row": 4},
+        "icbm": {"row": 4, "button_size": "tech_square_very_wide"},
         "monoplane_transport": {"row": 2},
         "jet_engine": {"row": 2},
         "jet_fighter": {"row": 1},
