@@ -1,4 +1,4 @@
-"""The national production table lists, filters, opens, and cancels queued orders."""
+"""The factory table lists every factory, and cancelling started production asks first."""
 
 import copy
 import unittest
@@ -51,93 +51,73 @@ class ProductionQueuesScreenTests(unittest.TestCase):
         screen.draw(pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT)))
         return screen
 
-    def click(self, screen, item, *, cancel):
-        from screens.game import production_queues
-        rect = next(rect for rect, row in screen.row_hitboxes if row["item"] is item)
-        x = rect.right - production_queues.CANCEL_WIDTH // 2 if cancel else rect.x + 1
-        for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
-            screen.handle_events([pygame.event.Event(kind, pos=(x, rect.centery), button=1)])
-
-    def test_filters_show_each_queue(self):
-        screen = self.open_screen()
-        items = lambda: {id(row["item"]) for row in screen.rows}
-        self.assertEqual(items(), {id(self.started), id(self.new), id(self.building)})
-        screen.set_view("unit_queue")
-        self.assertEqual(items(), {id(self.started), id(self.new)})
-        screen.set_view("building_queue")
-        self.assertEqual(items(), {id(self.building)})
-
-    def test_factories_view_lists_busy_and_idle_factories_and_opens_their_tile(self):
-        from screens.game.production_queues import FACTORIES_VIEW
-        owned = [province for province in self.game.world.map_data.values() if province.get("owner") == self.country]
-        self.assertGreater(len(owned), 1)
-        idle = next(province for province in owned if province is not self.province)
+    def set_factories(self, *provinces):
         for province in self.game.world.map_data.values():
-            province["buildings"] = ["Basic Factory"] if province in (self.province, idle) else []
+            province["buildings"] = ["Basic Factory"] if any(province is chosen for chosen in provinces) else []
+
+    def press(self, screen, position, drag=0):
+        x, y = position
+        for kind, pos in ((pygame.MOUSEBUTTONDOWN, (x, y)), (pygame.MOUSEBUTTONUP, (x, y + drag))):
+            screen.handle_events([pygame.event.Event(kind, pos=pos, button=1)])
+
+    def test_busy_and_idle_factories_are_listed_with_their_queues(self):
+        idle = next(province for province in self.game.world.map_data.values()
+                    if province.get("owner") == self.country and province is not self.province)
+        self.set_factories(self.province, idle)
         screen = self.open_screen()
-        screen.set_view(FACTORIES_VIEW)
-        screen.draw(pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT)))
         self.assertEqual([row["province"]["id"] for row in screen.rows], [idle["id"], self.province["id"]])
-        self.assertEqual((screen.rows[0]["unit_queue"], screen.rows[0]["building_queue"]), ([], []))
-        self.assertIs(screen.rows[1]["unit_queue"][0]["item"], self.started)
-        # The right edge holds the cancel box in the other views. Here it opens the tile.
-        rect = screen.row_hitboxes[0][0]
-        with mock.patch("screens.game.recruit_ui.cancel_order") as cancel:
-            screen.click_row((rect.right - 1, rect.centery))
-        cancel.assert_not_called()
+        empty, busy = screen.rows
+        self.assertEqual(empty["unit_queue"], empty["building_queue"])
+        self.assertIn(str(self.started["turns_remaining"]), busy["unit_queue"])
+        self.assertIn("+1", busy["unit_queue"])
+        self.assertIn(self.building_name, busy["building_queue"])
+        for column in screen.columns:
+            screen.sort_by(column)
+            screen.sort_by(column)
+
+    def test_a_row_click_selects_the_province_and_a_drag_does_not(self):
+        self.set_factories(self.province)
+        screen = self.open_screen()
+        position = screen.row_hitboxes[0][0].center
+        self.press(screen, position, drag=40)
+        self.assertFalse(screen.done)
+        self.press(screen, position)
         self.assertTrue(screen.done)
-        self.assertIs(self.game.selected_province, idle)
+        self.assertIs(self.game.selected_province, self.province)
+
+    def open_province_screen(self):
+        from screens.game.production import Production_Screen
+        screen = Production_Screen()
+        screen.start_with_province(self.province, self.game)
+        return screen
 
     def test_an_order_without_progress_is_cancelled_without_a_warning(self):
-        screen = self.open_screen()
         materials = self.game.world.nation_data[self.country]["materials"]
         with mock.patch("ui.dialogs.ask_yes_no") as ask:
-            self.click(screen, self.new, cancel=True)
+            self.open_province_screen().cancel_order(1, "unit")
         ask.assert_not_called()
         self.assertEqual(self.province["unit_queue"], [self.started])
         self.assertEqual(self.game.world.nation_data[self.country]["materials"],
                          materials + self.new["refund"]["cost_materials"])
-        self.assertFalse(any(row["item"] is self.new for row in screen.rows))
 
     def test_a_started_order_asks_before_it_is_cancelled(self):
-        screen = self.open_screen()
+        screen = self.open_province_screen()
         for confirmed in (False, True):
             with mock.patch("ui.dialogs.ask_yes_no") as ask:
-                self.click(screen, self.started, cancel=True)
+                screen.cancel_order(0, "unit")
             ask.assert_called_once()
             self.assertTrue(any(item is self.started for item in self.province["unit_queue"]))
             ask.call_args.args[2](confirmed)
             self.assertEqual(any(item is self.started for item in self.province["unit_queue"]), not confirmed)
 
-    def test_the_province_screen_gives_the_same_warning(self):
-        from screens.game.production import Production_Screen
-        screen = Production_Screen()
-        screen.start_with_province(self.province, self.game)
-        with mock.patch("ui.dialogs.ask_yes_no") as ask:
-            screen.cancel_order(1, "unit")
-            ask.assert_not_called()
-            screen.cancel_order(0, "unit")
-            ask.assert_called_once()
-        self.assertEqual(self.province["unit_queue"], [self.started])
-
     def test_a_submitted_realtime_turn_blocks_cancellation(self):
-        screen = self.open_screen()
+        screen = self.open_province_screen()
         with mock.patch.object(queries, "require_realtime_turn_open", return_value=False), \
                 mock.patch("ui.dialogs.ask_yes_no") as ask:
-            self.click(screen, self.new, cancel=True)
-            self.click(screen, self.started, cancel=True)
+            screen.cancel_order(1, "unit")
+            screen.cancel_order(0, "unit")
         ask.assert_not_called()
         self.assertEqual(self.province["unit_queue"], [self.started, self.new])
-
-    def test_a_row_click_selects_the_province_and_a_drag_does_not(self):
-        screen = self.open_screen()
-        rect = screen.row_hitboxes[0][0]
-        for kind, offset in ((pygame.MOUSEBUTTONDOWN, 0), (pygame.MOUSEBUTTONUP, 40)):
-            screen.handle_events([pygame.event.Event(kind, pos=(rect.x + 1, rect.centery + offset), button=1)])
-        self.assertFalse(screen.done)
-        self.click(screen, self.new, cancel=False)
-        self.assertTrue(screen.done)
-        self.assertIs(self.game.selected_province, self.province)
 
     def test_the_button_follows_the_viewer_and_mode(self):
         from screens.game.map_buttons import update_button_states

@@ -26,26 +26,6 @@ def get_nation_provinces_and_units(nation, map_data):
     return owned_provs, owned_units
 
 
-def get_queued_production(nation, map_data, nation_data):
-    """List every order in a nation's unit and building queues.
-
-    Only the first order in each queue makes progress each turn, so "turns" adds
-    the orders ahead of it. A battle in the province pauses both queues.
-    """
-    entries = []
-    for province in map_data.values():
-        if province.get("owner") != nation:
-            continue
-        paused = queries.is_province_in_active_combat(province, nation_data)
-        for queue in ("unit_queue", "building_queue"):
-            turns = 0
-            for position, item in enumerate(province.get(queue, ()), 1):
-                turns += max(1, item["turns_remaining"])
-                entries.append({"province": province, "queue": queue, "item": item, "position": position,
-                                "turns": turns, "paused": paused})
-    return entries
-
-
 def get_factories(nation, map_data):
     """List a nation's provinces with a finished factory, busy or idle."""
     factories = []
