@@ -245,7 +245,7 @@ EQUIPMENT_STAGES = {
         (1890, "Magazine Carbines",       600,  300, 0,  2,  800,  2000, 0,   3,   None, (5, 4, {'health': 20, 'cost_materials': 20})),
         (1910, "Supported Cavalry",       700,  300, 0,  2,  900,  2000, 0,   3,   None, (2, 4, {'health': 50, 'cost_materials': 50})),
         (1918, "Mounted Rifle Cavalry",   800,  300, 0,  2,  1000, 2000, 0,   3,   None, (3, 4, {'health': 50, 'cost_materials': 50})),
-        (1930, "Modern Cavalry",          1000, 300, 0,  2,  1200, 2000, 0,   3,   None, (6, 4, {'health': 100, 'cost_materials': 60})),
+        (1930, "Modern Cavalry",          1000, 300, 0,  2,  1200, 2000, 0,   3,   None, (10, 4, {'health': 100, 'cost_materials': 60})),
     ],
     "militia": [
         #YR    NAME                          HP    ATK  DEF SPD MAT  MAN   FUEL TIME BOMB  UPGRADES
