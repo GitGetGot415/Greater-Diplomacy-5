@@ -190,7 +190,13 @@ def canned_verdict_reply(nation_data, map_data, ai_nation, sender_nation, action
                                    action_type, custom_msg, world=world,
                                    scenario_settings=scenario_settings)
 
-    default = "AI_OFF_ACCEPT" if verdict.accepted else REFUSAL_RESPONSE_KEYS.get(action_type, "AI_OFF_REJECT")
+    if verdict.accepted:
+        default = "AI_OFF_ACCEPT"
+    elif action_type == "TRADE" and queries.are_at_war(ai_nation, sender_nation, nation_data):
+        # The war is the reason, however generous the offer.
+        default = "TRADE_AT_WAR"
+    else:
+        default = REFUSAL_RESPONSE_KEYS.get(action_type, "AI_OFF_REJECT")
     key = LITE_RESPONSE_KEYS.get(action_type, default)
     if action_type in ai_opinion.FACTION_PROPOSALS and not verdict.accepted and verdict.reason:
         return _reply(verdict.reason, accepted=False)

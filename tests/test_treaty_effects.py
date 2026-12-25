@@ -118,6 +118,11 @@ class TreatyEffectTests(unittest.TestCase):
                 self.assertFalse(reply["accepted"])
                 self.assertIn(reply["message"], lines_for(key))
 
+        human.set_war("A", "B")
+        reply = ai_evaluation.canned_verdict_reply(
+            human.world.nation_data, human.world.map_data, "B", "A", "TRADE", verdict=refused)
+        self.assertIn(reply["message"], lines_for("TRADE_AT_WAR"))
+
     def test_peace_blocked_at_resolution_does_not_announce_an_agreement(self):
         host = self.world()
         host.set_war("A", "B")
