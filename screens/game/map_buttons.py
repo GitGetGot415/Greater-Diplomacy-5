@@ -1028,6 +1028,8 @@ def _update_editor_buttons(map_screen, is_sel):
     for btn in ed_btns:
         btn.visible = True
     map_screen.btn_gp_focus.disabled = not queries.can_bulk_edit_map(map_screen)
+    # The Factories screen lists the player country, which the editor does not have.
+    map_screen.btn_gp_factories.apply_state(visible=True, enabled=False)
 
     # Use the cleaner 'is_selected' gold border instead of overriding raw RGB values
     for mode, btn in (("RESOURCE", map_screen.btn_ed_resource),
@@ -1146,14 +1148,14 @@ def _update_gameplay_buttons(map_screen, is_sel, is_thinking):
     for btn in (map_screen.btn_gp_edit, map_screen.btn_gp_econ, map_screen.btn_gp_rd,
                 map_screen.btn_gp_msgs, map_screen.btn_gp_save, map_screen.btn_gp_faction,
                 map_screen.btn_gp_claims, map_screen.btn_gp_puppets,
-                map_screen.btn_gp_automation, map_screen.btn_gp_politics):
+                map_screen.btn_gp_automation, map_screen.btn_gp_politics, map_screen.btn_gp_factories):
         btn.visible = country_visible
     country = map_screen.session.player_country
     map_screen.btn_gp_focus.visible = country_visible
     focus_progress = focus_trees.progress_for(map_screen.world, country)
     has_focus = "queued" in focus_progress or "active" in focus_progress
     map_screen.btn_gp_focus.image = ui_elements.UI_ICONS.get("strike" if has_focus else "no_mission")
-    map_screen.btn_gp_factories.visible = country_visible and queries.is_playable(country, map_screen.world.nation_data)
+    map_screen.btn_gp_factories.disabled = not queries.is_playable(country, map_screen.world.nation_data)
     map_screen.btn_gp_focus.disabled = (not focus_trees.enabled(map_screen.world)
                                         or not (focus_trees.has_trees(map_screen.world) if country == "Spectator"
                                                 else focus_trees.tree_for(map_screen.world, country)))

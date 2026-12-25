@@ -122,15 +122,14 @@ class FactoriesScreenTests(unittest.TestCase):
     def test_the_button_follows_the_viewer_and_mode(self):
         from screens.game.map_buttons import update_button_states
         self.addCleanup(update_button_states, self.game)
-        for player, tactical, visible, disabled in ((self.country, False, True, False), (self.country, True, True, True),
-                                                    ("Spectator", False, False, False)):
+        for player, tactical, disabled in ((self.country, False, False), (self.country, True, True),
+                                           ("Spectator", False, True)):
             with self.subTest(player=player, tactical=tactical), app_harness.patch_map(
                     self.game, player_country=player, tactical_mode=tactical, selection_mode=False,
                     ai_is_thinking=False, viewing_ai_moves=False):
                 update_button_states(self.game)
-                self.assertEqual(self.game.btn_gp_factories.visible, visible)
-                if visible:
-                    self.assertEqual(self.game.btn_gp_factories.disabled, disabled)
+                self.assertTrue(self.game.btn_gp_factories.visible)
+                self.assertEqual(self.game.btn_gp_factories.disabled, disabled)
 
 
 if __name__ == "__main__":
