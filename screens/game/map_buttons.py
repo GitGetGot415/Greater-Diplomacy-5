@@ -511,11 +511,13 @@ def _build_left_bar_buttons(map_screen):
          _sub_screen_opener(map_screen, "screens.game.automation_screen", "Automation_Screen")),
         ("btn_gp_politics", 8, "Politics", "tophat", politics_callback),
         ("btn_gp_focus", 9, "Focus Trees", None, lambda: open_focus_tree(map_screen)),
+        ("btn_gp_production", 10, "Production", None,
+         _sub_screen_opener(map_screen, "screens.game.production_queues", "Production_Queues_Screen")),
     )
     for attr, row, label, icon_name, action in left_bar_buttons:
         sound_kind = {"btn_gp_music": "open_music", "btn_gp_settings": "open_settings",
                       "btn_gp_rd": "research", "btn_gp_edit": "paper", "btn_gp_claims": "paper",
-                      "btn_gp_puppets": "puppets"}.get(attr, "click")
+                      "btn_gp_puppets": "puppets", "btn_gp_production": None}.get(attr, "click")
         if attr == "btn_gp_msgs":
             if map_screen.session.is_editor:
                 sound_kind = "paper"
@@ -533,7 +535,7 @@ def _build_left_bar_buttons(map_screen):
                                    LEFT_UI_BAR_SQUARE_SIZE if is_square else LEFT_UI_BAR_BUTTON_SIZE, "pink", label, action,
                                    image=image, show_text=not is_square, sound_kind=sound_kind))
 
-    slider_y = map_screen.btn_gp_focus.rect.bottom + CAMERA_TILT_SLIDER_GAP
+    slider_y = map_screen.btn_gp_production.rect.bottom + CAMERA_TILT_SLIDER_GAP
     map_screen.slider_camera_tilt = Slider(LEFT_UI_BAR_X, slider_y, CAMERA_TILT_SLIDER_WIDTH, "Camera Tilt", map_screen.camera_tilt_slider_val, map_screen.set_camera_tilt)
 
 
@@ -730,7 +732,7 @@ def render_buttons(map_screen):
         map_screen.btn_ed_core, map_screen.btn_ed_claim, map_screen.btn_ed_autocore, map_screen.btn_ed_resource, map_screen.btn_ed_building,
         map_screen.btn_ed_unit, map_screen.btn_ed_refresh, map_screen.btn_ed_edited, map_screen.btn_ed_date, map_screen.btn_ed_diplo, map_screen.btn_ed_personality, map_screen.btn_ed_scripts, map_screen.btn_ed_bulk,
         map_screen.btn_next_turn, map_screen.btn_import_turn, map_screen.btn_skip_ai, map_screen.btn_multi_turn, map_screen.btn_declare_indep, map_screen.btn_gp_edit, map_screen.btn_gp_econ, map_screen.btn_gp_rd, map_screen.btn_gp_msgs,
-        map_screen.btn_gp_save, map_screen.btn_gp_settings, map_screen.btn_gp_music, map_screen.btn_gp_faction, map_screen.btn_gp_claims, map_screen.btn_gp_puppets, map_screen.btn_gp_automation, map_screen.btn_gp_politics, map_screen.btn_gp_focus,
+        map_screen.btn_gp_save, map_screen.btn_gp_settings, map_screen.btn_gp_music, map_screen.btn_gp_faction, map_screen.btn_gp_claims, map_screen.btn_gp_puppets, map_screen.btn_gp_automation, map_screen.btn_gp_politics, map_screen.btn_gp_focus, map_screen.btn_gp_production,
         map_screen.btn_go_orders, map_screen.btn_go_battle, map_screen.btn_go_production,
         map_screen.btn_declare_war, map_screen.btn_join_wars, map_screen.btn_call_to_arms, map_screen.btn_fac_invite,
         map_screen.btn_fac_join_req, map_screen.btn_fac_kick, map_screen.btn_fac_create,
@@ -1143,6 +1145,7 @@ def _update_gameplay_buttons(map_screen, is_sel, is_thinking):
         btn.visible = country_visible
     country = map_screen.session.player_country
     map_screen.btn_gp_focus.visible = country_visible
+    map_screen.btn_gp_production.visible = country_visible and queries.is_playable(country, map_screen.world.nation_data)
     map_screen.btn_gp_focus.disabled = (not focus_trees.enabled(map_screen.world)
                                         or not (focus_trees.has_trees(map_screen.world) if country == "Spectator"
                                                 else focus_trees.tree_for(map_screen.world, country)))
@@ -1159,7 +1162,7 @@ def _update_gameplay_buttons(map_screen, is_sel, is_thinking):
     # --- TACTICAL MODE LOCKDOWNS ---
     if map_screen.session.tactical_mode:
         for btn in (map_screen.btn_gp_faction, map_screen.btn_gp_puppets, map_screen.btn_gp_edit,
-                    map_screen.btn_gp_econ, map_screen.btn_gp_automation):
+                    map_screen.btn_gp_econ, map_screen.btn_gp_automation, map_screen.btn_gp_production):
             btn.apply_state(enabled=False)
     else:
         if bool(my_faction):

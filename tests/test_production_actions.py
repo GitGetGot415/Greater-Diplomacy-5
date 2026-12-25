@@ -67,6 +67,31 @@ class ProductionActionTests(unittest.TestCase):
         self.assertEqual(self.context.world.nation_data["A"], before)
         self.assertEqual(self.province["unit_queue"], [])
 
+    def test_only_started_orders_lose_progress(self):
+        self.context.world.nation_data["A"]["materials"] = 2 * self.library["fixture model"]["cost_materials"]
+        for _ in range(2):
+            actions.submit_production(self.context, "A", self.province, "unit_queue", self.intent)
+        first, second = self.province["unit_queue"]
+        lost = lambda item: actions.lost_progress_turns(self.context, "A", self.province, "unit_queue", item)
+        self.assertEqual((lost(first), lost(second)), (0, 0))
+        economy_processor.process_queues(self.context)
+        self.assertEqual((lost(first), lost(second)), (1, 0))
+
+    def test_queued_production_waits_for_the_orders_ahead_of_it(self):
+        self.context.world.nation_data["A"]["materials"] = 2 * self.library["fixture model"]["cost_materials"]
+        for _ in range(2):
+            actions.submit_production(self.context, "A", self.province, "unit_queue", self.intent)
+        self.context.world.id_to_province[2]["owner"] = "B"
+        self.context.world.id_to_province[2]["unit_queue"] = copy.deepcopy(self.province["unit_queue"])
+        world = self.context.world
+        entries = queries.get_queued_production("A", world.map_data, world.nation_data)
+        self.assertEqual([entry["position"] for entry in entries], [1, 2])
+        self.assertTrue(all(entry["province"] is self.province for entry in entries))
+        for turn in range(1, entries[-1]["turns"] + 1):
+            economy_processor.process_queues(self.context)
+            finished = sum(turn >= entry["turns"] for entry in entries)
+            self.assertEqual(len(self.province["units"]), finished)
+
     def test_aggregate_budget_and_duplicate_projections_are_atomic(self):
         driver = MapRealtimeDriver(self.context)
         commands = [{"type": "province_queue", "province_id": number,

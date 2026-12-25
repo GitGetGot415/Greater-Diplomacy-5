@@ -1,6 +1,9 @@
 import pygame
 import data.constants as c
 from data import queries
+from data.number_utils import count_label
+from map_logic.actions import production_actions
+from ui import dialogs
 from ui.rendering.font_manager import fonts
 from ui.bars import ui_bars
 from ui.widgets import text_utils
@@ -68,6 +71,41 @@ def draw_cancel_box(surface, font, x, y):
     label = font.render("X", True, c.COLOR_WHITE)
     surface.blit(label, label.get_rect(center=rect.center))
     return rect
+
+
+def cancel_order(map_screen, province, queue, item, on_cancelled):
+    """Cancel and refund a queued order, asking first when it would lose progress."""
+    owner = province.get("owner")
+    if not queries.require_realtime_turn_open(map_screen, "production"):
+        return
+    if not production_actions.production_permission(map_screen, owner, province):
+        return
+
+    def cancel():
+        # A real-time turn can close while the warning is open.
+        if not queries.require_realtime_turn_open(map_screen, "production"):
+            return
+        index = next((i for i, queued in enumerate(province.get(queue, ())) if queued is item), None)
+        try:
+            production_actions.cancel_production(map_screen, owner, province, queue, index)
+        except ValueError as error:
+            map_screen.show_feedback(str(error))
+            return
+        map_screen.invalidate_map_presentation_cache()
+        map_screen.show_feedback("Order cancelled and refunded.")
+        on_cancelled()
+
+    lost_turns = production_actions.lost_progress_turns(map_screen, owner, province, queue, item)
+    if not lost_turns:
+        cancel()
+        return
+    name = queries.get_unit_display_name(item["unit_type"], context=map_screen) if queue == "unit_queue" else item["item_name"]
+    dialogs.ask_yes_no(
+        "Cancel Production",
+        f"{name} already has {count_label(lost_turns, 'turn')} of progress. "
+        "You will get back what you paid, but the progress will be lost.",
+        lambda confirmed: cancel() if confirmed else None,
+        yes_label="Cancel Order", no_label="Keep Order", destructive=True)
 
 
 def draw_recruitment_overlay(surface, target_province):

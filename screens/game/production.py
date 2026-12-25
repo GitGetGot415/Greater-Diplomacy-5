@@ -664,17 +664,9 @@ class Production_Screen(Screen):
             items, on_picked, confirm_label="Apply")
 
     def cancel_order(self, index, q_type):
-        if not self.can_edit_realtime():
-            return
         queue = "building_queue" if q_type == "building" else "unit_queue"
-        owner = self.target_province.get("owner", "Unclaimed")
-        try:
-            production_actions.cancel_production(self.map_screen, owner, self.target_province, queue, index)
-        except ValueError:
-            return
-        self._mark_draft_changed()
-        self.map_screen.show_feedback("Order cancelled and refunded.")
-        self.refresh_ui()
+        recruit_ui.cancel_order(self.map_screen, self.target_province, queue,
+                                self.target_province[queue][index], self.refresh_ui)
 
     def additional_events(self, event):
         if event.type == pygame.MOUSEWHEEL:

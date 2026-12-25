@@ -206,6 +206,12 @@ def advance_building(country_id, province, building, turns):
     return ""
 
 
+def lost_progress_turns(context, country_id, province, queue, item):
+    """Return the turns of progress that cancelling a queued order throws away."""
+    new_order = preview_production(context, country_id, province, queue, item).order
+    return max(0, new_order["turns_remaining"] - item["turns_remaining"])
+
+
 def cancel_production(context, country_id, province, queue, index, *, authority="player",
                       recorded_refund_only=False):
     if not production_permission(context, country_id, province, authority=authority):

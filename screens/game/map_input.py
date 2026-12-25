@@ -91,6 +91,18 @@ def _select_tactical_unit_stack(map_screen, position):
     return True
 
 
+def select_province(map_screen, province):
+    """Select a province and center the camera on it."""
+    map_screen.selected_province = province
+    sidebar_info.prepare_province_sidebar(map_screen, province)
+    ui_info_popup.prepare_relation_indicators(map_screen)
+    camera_handler.center_camera_on_province(
+        map_screen.camera, province["center"], c.SCREEN_WIDTH, c.SCREEN_HEIGHT,
+        map_screen.total_ui_h)
+    map_screen.mail_draft_text = queries.get_message_draft(
+        map_screen.session.player_country, province.get("owner"), map_screen.world.nation_data)
+
+
 def _select_map_province(map_screen, position, navigate=True):
     """Run the normal primary-click province selection after a box-select check."""
     if (map_screen.session.viewing_ai_moves
@@ -99,15 +111,7 @@ def _select_map_province(map_screen, position, navigate=True):
     province = queries.get_clicked_province(position, map_screen)
     if province is None or not _can_inspect_province(map_screen, province):
         return False
-    map_screen.selected_province = province
-    sidebar_info.prepare_province_sidebar(map_screen, province)
-    ui_info_popup.prepare_relation_indicators(map_screen)
-    camera_handler.center_camera_on_province(
-        map_screen.camera, province["center"], c.SCREEN_WIDTH, c.SCREEN_HEIGHT,
-        map_screen.total_ui_h)
-    owner = province.get("owner")
-    map_screen.mail_draft_text = queries.get_message_draft(
-        map_screen.session.player_country, owner, map_screen.world.nation_data)
+    select_province(map_screen, province)
     if navigate and c.MAP_NAVIGATION_MODE != "CLASSIC":
         navigate_view_mode(map_screen, map_screen.secondary_mode)
     sound_effects.play_ui_sound("click_province")

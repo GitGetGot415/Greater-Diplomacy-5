@@ -73,6 +73,7 @@ HIDDEN_IMPORTS = (
     "screens.game.focus_tree",
     "screens.editors.focus_tree_editor",
     "screens.game.unit_events_screen",
+    "screens.game.production_queues",
     "screens.game.country_summary",
     "screens.game.battle_editor",
     "screens.game.custom_battle",
