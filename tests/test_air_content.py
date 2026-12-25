@@ -8,6 +8,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+import pygame
+
 
 import data.constants as c
 from data import queries
@@ -609,6 +611,30 @@ class AirScreenTests(unittest.TestCase):
         self.research.draw(self.surface)
         self.research.set_category("COMPLETED")
         self.research.draw(self.surface)
+
+    def test_aircraft_rules_button_works_only_in_air_research(self):
+        self.research.start_research(self.map)
+        for category in self.research.categories:
+            with self.subTest(category=category), mock.patch("screens.game.research.dialogs.show_info") as show_info:
+                self.research.set_category(category)
+                button, = (el for el in self.research.elements if getattr(el, "text", None) == "?")
+                self.assertEqual(button.disabled, category != "AIR")
+                self.research.draw(self.surface)
+                for event_type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+                    self.research.handle_events([pygame.event.Event(event_type, button=1, pos=button.rect.center)])
+                self.assertEqual(show_info.call_count, category == "AIR")
+
+    def air_rules_text(self):
+        with mock.patch("screens.game.research.dialogs.show_info") as show_info:
+            self.research.show_air_rules()
+        return show_info.call_args.args[1]
+
+    def test_aircraft_rules_follow_the_efficiency_settings(self):
+        with mock.patch.object(c, "AIR_STACK_EFFICIENCY_PENALTY", 0.1), \
+                mock.patch.object(c, "AIR_STACK_MIN_ATTACK_EFFICIENCY", 0.33):
+            text = self.air_rules_text()
+        self.assertIn("2 aircraft 90%", text)
+        self.assertIn("33%", text)
 
     def test_air_details_use_current_traits_and_cached_unlocks(self):
         self.research.start_research(self.map)

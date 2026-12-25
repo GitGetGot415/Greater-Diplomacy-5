@@ -404,6 +404,21 @@ def get_air_unit_traits(unit_type, *, context=None):
     return traits
 
 
+def get_air_combat_rules():
+    """Rules shared by all aircraft, for the research screen. Traits describe single types."""
+    efficiency = ", ".join(f"{count} aircraft {air_stack_attack_efficiency(count):.0%}" for count in (2, 5, 10))
+    return ["Aircraft act before ground units and ships move.",
+            "Strikes hit without landing and do not capture land. Surviving aircraft return to their base.",
+            "Tanks, armored cars, and railroad guns cannot damage aircraft that attack them. Other units can fire back.",
+            "Aircraft that defend an area intercept enemy strikes and air drops in range. They do not stop aircraft that only move.",
+            "Fighters get their bonus damage only against other aircraft in the air.",
+            f"Combat width does not limit aircraft, but larger allied groups attack less efficiently: {efficiency}. "
+            f"The minimum is {c.AIR_STACK_MIN_ATTACK_EFFICIENCY:.0%}.",
+            "Aircraft based on land are destroyed immediately when caught in ground combat.",
+            "Aircraft aboard a carrier take no damage, but are lost if the carrier sinks.",
+            "Missiles are used up when they strike."]
+
+
 def build_air_geometry(context, id_surface=None):
     """Index exact province pixel rectangles once at a map geometry boundary.
 

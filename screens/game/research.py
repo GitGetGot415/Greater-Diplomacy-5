@@ -39,6 +39,7 @@ HEADER_HEIGHT = 70
 HEADER_TITLE_Y = 75
 HEADER_OUTPUT_Y = 85
 HEADER_OUTPUT_MARGIN_X = 30
+AIR_RULES_BTN_GAP = 10
 RESEARCH_BREAKDOWN_PADDING = 8
 RESEARCH_BREAKDOWN_GAP = 14
 RESEARCH_BREAKDOWN_LABELS = {
@@ -841,6 +842,12 @@ class Research_Screen(Screen):
                 (category_width, category_height), cat, self.current_category == cat,
                 lambda c=cat: self.set_category(c), sound_kind="select_category"))
 
+        if self.header_output_rect is not None:
+            air_rules = ui_elements.make_info_button(0, 0, self.show_air_rules)
+            air_rules.rect.midright = (self.header_output_rect.left - AIR_RULES_BTN_GAP, self.header_output_rect.centery)
+            air_rules.disabled = self.current_category != "AIR"
+            self.elements.append(air_rules)
+
         if self.current_category == "COMPLETED":
             self.cache_completed_text_list(res_levels)
         else:
@@ -851,6 +858,10 @@ class Research_Screen(Screen):
                 self.elements.append(ScreenLayer(self, "draw_hud_slots"))
             self.elements.append(ScreenLayer(self, "draw_timeline_scrollbar"))
             self._sync_tech_node_positions()
+
+    def show_air_rules(self):
+        """Explain the combat rules that every aircraft shares."""
+        dialogs.show_info("Aircraft Rules", "\n".join(f"- {rule}" for rule in queries.get_air_combat_rules()), align="left")
 
     def cache_header(self):
         """Prepare the country title, output, and editor instructions after changes."""
