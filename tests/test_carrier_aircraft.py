@@ -8,11 +8,14 @@ import tempfile
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
+import pygame
+
 from data import constants as c, queries
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError, collect_map_commands
 from data.session_state import MAP_EDITOR
 from map_logic.actions import unit_actions
 from map_logic.system32 import air_processor, combat_processor, combat_rules, movement_processor
+from screens.game import map_input
 from tests.air_fixtures import TransportFixture, make_runtime_save, runtime_map, tile, wing
 from tests.test_air_transport import move_intents
 from tests.tournament_fixtures import fast_tournament_crypto
@@ -559,7 +562,7 @@ class CarrierInterfaceTests(CarrierFixture, unittest.TestCase):
         fighter = self.aboard("Monoplane Fighter I")
         fighter["order"] = queries.canonical_air_order(self.game, fighter, self.sea, {"type": "AIR_PATROL"})
         boxes, missions, (ship, top, bottom) = self.drawn_aircraft()
-        self.assertEqual(boxes, [(self.plane["type"], 1), (fighter["type"], 1)])
+        self.assertEqual(boxes, [(self.plane["type"], None), (fighter["type"], None)])
         self.assertEqual(missions, [None, c.AIR_MISSION_ICONS[fighter["order"]["priority"]]])
         self.assertLessEqual(ship.right, min(top.left, bottom.left))
         self.assertLessEqual(top.bottom, bottom.top)
@@ -570,11 +573,46 @@ class CarrierInterfaceTests(CarrierFixture, unittest.TestCase):
         self.ship["carrier_aircraft"] = []
         self.assertEqual(self.drawn_aircraft()[:2], ([], []))
 
-    def test_map_combines_the_same_aircraft_of_a_fleet(self):
+    def test_map_gives_each_aircraft_of_a_fleet_its_own_box(self):
         other = wing(self.sea, CARRIER)
-        self.aboard(ship=other)
-        self.aboard("Monoplane Fighter I", other)
-        self.assertEqual(self.drawn_aircraft()[0], [(self.plane["type"], 2), ("Monoplane Fighter I", 1)])
+        aircraft = [self.plane, self.aboard(ship=other), self.aboard(ship=other)]
+        self.assertEqual(self.drawn_aircraft()[0], [(plane["type"], None) for plane in aircraft])
+        self.assertEqual([stack["units"] for stack in self.game.unit_stack_hitboxes if stack["units"][0] in aircraft],
+                         [[plane] for plane in aircraft])
+
+    def drag(self, handler, start, end):
+        """Send a real left-button press, move, and release to one map handler."""
+        for kind, position, button in ((pygame.MOUSEBUTTONDOWN, start, {"button": 1}), (pygame.MOUSEMOTION, end, {}),
+                                       (pygame.MOUSEBUTTONUP, end, {"button": 1})):
+            handler(pygame.event.Event(kind, pos=position, **button))
+
+    def test_clicking_an_aircraft_box_selects_only_that_aircraft(self):
+        other = self.aboard("Monoplane Fighter I")
+        self.game.secondary_mode = "UNITS"
+        self.enterContext(patch.object(self.game, "change_state"))
+        self.orders.start_with_province(self.sea, self.game)
+        for name, handler in (("map", lambda event: map_input._handle_map_unit_selection(self.game, event, False)),
+                              ("orders", lambda event: self.orders._handle_map_selection_event(event, False))):
+            for plane in (self.plane, other):
+                with self.subTest(screen=name, plane=plane["type"]):
+                    self.game.clear_map_unit_selection()
+                    self.drawn_aircraft()
+                    box = next(stack["rect"] for stack in self.game.unit_stack_hitboxes if stack["units"] == [plane])
+                    self.drag(handler, box.center, box.center)
+                    self.assertEqual(self.game.selected_unit_records(), [(plane, self.sea)])
+
+    def test_dragging_over_a_loaded_carrier_selects_a_group_that_can_sail(self):
+        self.game.secondary_mode = "UNITS"
+        self.enterContext(patch.object(self.game, "change_state"))
+        self.drawn_aircraft()
+        ship, plane = (next(stack["rect"] for stack in self.game.unit_stack_hitboxes if stack["units"] == [unit])
+                       for unit in (self.ship, self.plane))
+        everything = ship.union(plane).inflate(10, 10)
+        handler = lambda event: map_input._handle_map_unit_selection(self.game, event, False)
+        self.drag(handler, everything.topleft, everything.bottomright)
+        self.assertEqual(self.game.selected_unit_records(), [(self.ship, self.sea)])
+        self.drag(handler, (plane.left + 1, plane.top + 1), everything.bottomright)
+        self.assertEqual(self.game.selected_unit_records(), [(self.plane, self.sea)])
 
     def test_map_draws_the_flight_path_of_an_aircraft_aboard(self):
         self.game.camera.zoom = c.MAX_CAMERA_ZOOM

@@ -276,10 +276,7 @@ class Orders_Screen(UnitCommandControls, Screen):
                     self.inspect_province(stack["province"])
                 return True
             if drag["box_select_units"]:
-                selected = []
-                for stack in self.map_screen.unit_stack_hitboxes:
-                    if rect.colliderect(stack["rect"]):
-                        selected.extend(stack["units"])
+                selected, _province = map_input.units_in_selection_box(self.map_screen, rect)
                 self.map_screen.select_map_units(selected, additive=drag["additive"])
                 self.selected_unit_index = None
                 target = self.target_province

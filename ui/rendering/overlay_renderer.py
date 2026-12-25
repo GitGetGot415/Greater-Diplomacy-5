@@ -1,4 +1,3 @@
-from collections import Counter
 import pygame
 import math
 import numpy as np
@@ -40,6 +39,7 @@ OVERLAY_STATUS_ICON_ALPHA = 180  # 0 to 255 transparency scale
 BUILDING_ICON_SCALE = 1.0
 UNIT_BOX_WIDTH = 80
 UNIT_BOX_HEIGHT = 40
+UNCOUNTED_BOX_WIDTH = 64 # Width of a box that shows one unit without a number
 UNIT_BOX_BG_COLOR = (80, 80, 80, 200)
 UNIT_BOX_TEXT_COLOR = c.COLOR_WHITE
 
@@ -1323,46 +1323,41 @@ def _mission_icon(stack_key):
     return c.AIR_MISSION_ICONS[mission] if domain == "AIR" and mission != "NONE" else None
 
 
-def _aircraft_aboard(unit_index, units):
-    """Return the (symbol name, count, mission icon) of each aircraft box beside a stack.
-
-    One carrier's aircraft each get a box. A larger group combines the same
-    aircraft on the same mission, so that a fleet's boxes stay readable.
-    """
-    boxes = [(unit_symbol_name(plane), 1, _mission_icon(unit_index.stack_keys[id(plane)]))
-             for unit in units for plane in unit.get("carrier_aircraft", ())]
-    if len(boxes) <= CARRIED_AIRCRAFT_ROWS:
-        return boxes
-    counts = Counter((name, icon) for name, _count, icon in boxes)
-    return [(name, count, icon) for (name, icon), count in counts.items()]
-
-
 def _aircraft_box_size(box_size):
-    return tuple(max(8, round(length * CARRIED_AIRCRAFT_BOX_RATIO)) for length in box_size)
+    """Return the size of one carried aircraft's box beside a ship's box."""
+    width, height = (length * CARRIED_AIRCRAFT_BOX_RATIO for length in box_size)
+    return max(8, round(width * UNCOUNTED_BOX_WIDTH / UNIT_BOX_WIDTH)), max(8, round(height))
 
 
-def _aircraft_boxes_height(boxes, box_size):
+def _aircraft_boxes_height(planes, box_size):
     """Return the height of the aircraft beside one stack."""
-    rows = min(len(boxes), CARRIED_AIRCRAFT_ROWS)
+    rows = min(len(planes), CARRIED_AIRCRAFT_ROWS)
     height = _aircraft_box_size(box_size)[1]
     return rows * height + max(0, rows - 1) * CARRIED_AIRCRAFT_ROW_GAP
 
 
-def _draw_aircraft_aboard(surface, box_rect, boxes, color, owner, alpha=255):
-    """Draw carried aircraft right of their ship, each followed by its mission."""
+def _draw_aircraft_aboard(map_screen, surface, box_rect, planes, province, color, owner, display_scale, alpha=255):
+    """Draw each carried aircraft right of its ship, followed by its mission.
+
+    A box is a normal map hitbox, so clicking it selects only that aircraft.
+    """
+    stack_keys = _unit_render_index(map_screen).stack_keys
     size = _aircraft_box_size(box_rect.size)
     column_width = size[0] + _army_emblem_size(size[1]) + 2 * AIR_MISSION_GAP
-    for start in range(0, len(boxes), CARRIED_AIRCRAFT_ROWS):
-        column = boxes[start:start + CARRIED_AIRCRAFT_ROWS]
+    for start in range(0, len(planes), CARRIED_AIRCRAFT_ROWS):
+        column = planes[start:start + CARRIED_AIRCRAFT_ROWS]
         x = box_rect.right + AIR_MISSION_GAP + start // CARRIED_AIRCRAFT_ROWS * column_width
         y = box_rect.centery - _aircraft_boxes_height(column, box_rect.size) // 2
-        for name, count, icon in column:
-            box = unit_box(name, color, count, False, size, owner=owner)
+        for plane in column:
+            box = unit_box(unit_symbol_name(plane), color, None, False, size, owner=owner)
             if alpha < 255:
                 box = box.copy()
                 box.set_alpha(alpha)
-            surface.blit(box, (x, y))
-            _draw_stack_badge(surface, pygame.Rect((x, y), size), icon, alpha)
+            rect = pygame.Rect((x, y), size)
+            surface.blit(box, rect)
+            _draw_stack_badge(surface, rect, _mission_icon(stack_keys[id(plane)]), alpha)
+            if alpha == 255:
+                _publish_unit_stack_hitbox(map_screen, surface, rect, province, [plane], owner, display_scale)
             y += size[1] + CARRIED_AIRCRAFT_ROW_GAP
 
 
@@ -1446,13 +1441,13 @@ _BOX_TEMPLATES = {}
 _BOX_TEMPLATE_CACHE_LIMIT = 500
 
 
-def _get_box_template(symbol_name, border_color, inverted, owner=None):
-    key = (symbol_name, tuple(border_color), inverted, c.UNIT_ART_STYLE, owner)
+def _get_box_template(symbol_name, border_color, inverted, owner=None, counted=True):
+    key = (symbol_name, tuple(border_color), inverted, c.UNIT_ART_STYLE, owner, counted)
     cached = _BOX_TEMPLATES.get(key)
     if cached is not None:
         return cached
 
-    internal_w = UNIT_BOX_WIDTH
+    internal_w = UNIT_BOX_WIDTH if counted else UNCOUNTED_BOX_WIDTH
     internal_h = UNIT_BOX_HEIGHT
     box_surf = pygame.Surface((internal_w, internal_h), pygame.SRCALPHA)
 
@@ -1470,13 +1465,14 @@ def _get_box_template(symbol_name, border_color, inverted, owner=None):
     text_x = 10
     if symbol:
         # Constrain the symbol itself if it's too wide
-        max_sym_w = int(internal_w * 0.6) # Limit symbol to 60% of box width
+        max_sym_w = int(UNIT_BOX_WIDTH * 0.6) # Limit symbol to 60% of the full box width
         if symbol.get_width() > max_sym_w:
             ratio = max_sym_w / symbol.get_width()
             new_h = max(1, int(symbol.get_height() * ratio))
             symbol = pygame.transform.smoothscale(symbol, (max_sym_w, new_h))
 
-        sym_rect = symbol.get_rect(midleft=(8, internal_h // 2))
+        sym_rect = (symbol.get_rect(midleft=(8, internal_h // 2)) if counted
+                    else symbol.get_rect(center=box_surf.get_rect().center))
         box_surf.blit(symbol, sym_rect)
         text_x = sym_rect.right + 8
     if len(_BOX_TEMPLATES) >= _BOX_TEMPLATE_CACHE_LIMIT:
@@ -1489,6 +1485,8 @@ def _get_box_template(symbol_name, border_color, inverted, owner=None):
 def unit_box(symbol_name, border_color, count, inverted, size, owner=None):
     """One nation's box: its color, the unit it leads with, and how many.
 
+    A `count` of None draws a narrower box without a number, for a single unit.
+
     Drawn at UNIT_BOX_WIDTH x UNIT_BOX_HEIGHT and supersampled down to `size`,
     which is what keeps it crisp at any zoom. `inverted` is the tactical-mode
     player's own division, drawn black on white so they can find themselves.
@@ -1498,7 +1496,9 @@ def unit_box(symbol_name, border_color, count, inverted, size, owner=None):
     def build():
         internal_h = UNIT_BOX_HEIGHT
         internal_w = UNIT_BOX_WIDTH
-        template, text_x = _get_box_template(symbol_name, border_color, inverted, owner)
+        template, text_x = _get_box_template(symbol_name, border_color, inverted, owner, count is not None)
+        if count is None:
+            return pygame.transform.smoothscale(template, size)
         box_surf = template.copy()
 
         if inverted:
@@ -2255,15 +2255,15 @@ def draw_unit_icon(map_screen, surface, sx, sy, province, is_partial=False,
     sorted_stacks = sorted(unit_stacks, key=get_stack_sort_weight, reverse=True)
 
     # 2. Calculate the vertical offset to perfectly center the entire stack over the province
-    aircraft_boxes = [[] if compact else _aircraft_aboard(unit_index, members)
-                      for _owner, _army, members in sorted_stacks]
-    row_heights = [max(row_height, _aircraft_boxes_height(boxes, (scaled_w, scaled_h))) for boxes in aircraft_boxes]
+    aircraft_aboard = [[] if compact else [plane for unit in members for plane in unit.get("carrier_aircraft", ())]
+                       for _owner, _army, members in sorted_stacks]
+    row_heights = [max(row_height, _aircraft_boxes_height(planes, (scaled_w, scaled_h))) for planes in aircraft_aboard]
     total_stack_height = sum(row_heights) + gap * (len(row_heights) - 1)
 
     # Start drawing from the top of the stack and move down.
     row_top = sy - (total_stack_height // 2)
 
-    for (owner, army, owner_units), carried, height in zip(sorted_stacks, aircraft_boxes, row_heights):
+    for (owner, army, owner_units), carried, height in zip(sorted_stacks, aircraft_aboard, row_heights):
         current_sy = row_top + height // 2
         # Move the offset down for the next owner's box in the stack.
         row_top += height + gap
@@ -2304,7 +2304,7 @@ def draw_unit_icon(map_screen, surface, sx, sy, province, is_partial=False,
 
         if not compact:
             _draw_stack_badge(surface, rect, _mission_icon(unit_index.stack_keys[id(best_unit)]), alpha)
-            _draw_aircraft_aboard(surface, rect, carried, owner_color, owner, alpha)
+            _draw_aircraft_aboard(map_screen, surface, rect, carried, province, owner_color, owner, display_scale, alpha)
 
         # Only visible, rendered owner stacks publish a hitbox.  The event
         # layer additionally checks authority before selecting, but never

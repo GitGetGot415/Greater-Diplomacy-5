@@ -81,6 +81,19 @@ def _unit_stack_at(map_screen, position):
     return None
 
 
+def units_in_selection_box(map_screen, rect):
+    """Return the units a dragged box selects, and the first one's province.
+
+    Aircraft aboard a boxed ship are left out: they sail with it, and a sea
+    move cannot apply to both.
+    """
+    stacks = [stack for stack in map_screen.unit_stack_hitboxes if rect.colliderect(stack["rect"])]
+    units = [unit for stack in stacks for unit in stack["units"]]
+    aboard = {id(plane) for ship in units for plane in ship.get("carrier_aircraft", ())}
+    return ([unit for unit in units if id(unit) not in aboard],
+            stacks[0]["province"] if stacks else None)
+
+
 def _select_tactical_unit_stack(map_screen, position):
     """Select a tactical division through its rendered box, if one was clicked."""
     stack = _unit_stack_at(map_screen, position)
@@ -229,11 +242,7 @@ def _handle_map_unit_selection(map_screen, event, on_ui):
             return True
         if not drag["box_select_units"]:
             return True
-        selected, first_province = [], None
-        for stack in map_screen.unit_stack_hitboxes:
-            if rect.colliderect(stack["rect"]):
-                selected.extend(stack["units"])
-                first_province = first_province or stack["province"]
+        selected, first_province = units_in_selection_box(map_screen, rect)
         map_screen.select_map_units(selected, additive=drag["additive"])
         if selected and first_province:
             map_screen.open_orders_for_unit_stack(first_province, selected)
