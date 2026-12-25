@@ -1382,10 +1382,10 @@ def get_combat_stat_entries(atk, df, hp, spd, labeled=True, defense_bonus=0):
 
     if labeled:
         stats = [
-            (c.ICON_ATTACK, f"Attack: {queries.format_number(atk)}"),
-            (c.ICON_DEFENSE, f"Defense: {defense_text}"),
+            (c.ICON_ATTACK, f"ATK: {queries.format_number(atk)}"),
+            (c.ICON_DEFENSE, f"DEF: {defense_text}"),
             (c.ICON_HEALTH, f"HP: {queries.format_number(hp)}"),
-            (ICON_SPEED, f"Speed: {queries.format_number(spd)}"),
+            (ICON_SPEED, f"SPD: {queries.format_number(spd)}"),
         ]
     else:
         stats = [
@@ -1401,8 +1401,8 @@ def get_combat_stat_entries(atk, df, hp, spd, labeled=True, defense_bonus=0):
 def get_bombardment_stat_entries(dmg, rng, labeled=True):
     """Builds the entries used by ``draw_bombardment_stats``."""
     if labeled:
-        return [(c.ICON_BOMBARDMENT, f"Damage: {queries.format_number(dmg)}"),
-                (ICON_BOMBARD_RANGE, f"Range: {queries.format_number(rng)}")]
+        return [(c.ICON_BOMBARDMENT, f"DMG: {queries.format_number(dmg)}"),
+                (ICON_BOMBARD_RANGE, f"RNG: {queries.format_number(rng)}")]
     return [(c.ICON_BOMBARDMENT, queries.format_number(dmg)),
             (ICON_BOMBARD_RANGE, queries.format_number(rng))]
 
@@ -1448,7 +1448,7 @@ def draw_combat_stats(surface, font, base_text, atk, df, hp, spd, x, y, color,
     bonus are 0, the same way a free resource cost is hidden in
     draw_resource_string.  A tile bonus is shown separately as ``base + bonus``
     (for example ``0 + 50`` for infantry on a level-5 fort).
-    `labeled=False` drops the "Attack:"-style prefixes and shows bare numbers
+    `labeled=False` drops the "ATK:"-style prefixes and shows bare numbers
     next to each icon, for compact single-line layouts.
     """
     stats = get_combat_stat_entries(atk, df, hp, spd, labeled, defense_bonus)
