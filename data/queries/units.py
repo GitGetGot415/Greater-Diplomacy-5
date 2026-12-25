@@ -3,6 +3,7 @@
 
 import data.constants as c
 from data.state_access import world_for
+from data.queries.geometry import map_neighbors, tiles_in_reach
 from data.queries.unit_info import (
     UNIT_GROUP_TANKS,
     air_unit_mission_icon,
@@ -115,23 +116,7 @@ def get_bombardment_targets(province, id_to_province, max_range=None):
     if max_range is None:
         max_range = c.DEFAULT_BOMBARDMENT_RANGE
 
-    in_range = set()
-    visited = {province["id"]}
-    frontier = [province["id"]]
-
-    for _ in range(max(0, max_range)):
-        next_frontier = []
-        for pid in frontier:
-            prov = id_to_province.get(pid)
-            if not prov: continue
-            for n_id in prov.get("neighbors", []):
-                if n_id in visited: continue
-                visited.add(n_id)
-                next_frontier.append(n_id)
-                in_range.add(n_id)
-        frontier = next_frontier
-
-    return in_range
+    return {tile for tile, steps in tiles_in_reach([province["id"]], map_neighbors(id_to_province), max_range) if steps}
 
 
 def generate_unit_custom_name(unit, unit_counters, *, context=None):

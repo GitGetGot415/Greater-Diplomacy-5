@@ -547,33 +547,6 @@ def _paint_claim(map_screen, province, before_change):
     return False
 
 
-def _buildings_after_brush(current_buildings, brush_building):
-    """The province's building list once a building brush is applied to it."""
-    is_industrial = "Factory" in brush_building
-    is_recruitment = "Recruitment" in brush_building
-    is_fort = "Fort Lvl" in brush_building
-
-    new_list = []
-    for b in current_buildings:
-        # Keep existing building IF it's not the same type we are placing
-        # AND (if placing industrial) it's not also industrial
-        keep = True
-        if is_industrial and "Factory" in b:
-            keep = False
-        if "Refinery" in brush_building and "Refinery" in b:
-            keep = False
-        if is_recruitment and "Recruitment" in b:
-            keep = False
-        if is_fort and "Fort Lvl" in b:
-            keep = False
-
-        if keep: new_list.append(b)
-
-    if brush_building not in new_list:
-        new_list.append(brush_building)
-    return new_list
-
-
 def _paint_building(map_screen, province, before_change):
     current_buildings = province.get("buildings", [])
     if map_screen.brush_building == "None":
@@ -583,13 +556,13 @@ def _paint_building(map_screen, province, before_change):
             return True
         return False
 
-    # Stop Advanced Buildings on empty tiles
-    is_advanced = "Refinery" in map_screen.brush_building or "Recruitment" in map_screen.brush_building
-    if is_advanced and not queries.has_basic_factory(province):
+    building_library = queries.get_building_library(map_screen)
+    # The same requirement as queueing one: see production_actions.
+    if building_library.get(map_screen.brush_building, {}).get("group") == "recruitment" and not queries.has_basic_factory(province):
         map_screen.show_feedback("Requires a Basic Factory first.")
         return False
 
-    new_list = _buildings_after_brush(current_buildings, map_screen.brush_building)
+    new_list = queries.buildings_after_adding(current_buildings, map_screen.brush_building, building_library)
     if new_list != current_buildings:
         before_change()
         province["buildings"] = new_list

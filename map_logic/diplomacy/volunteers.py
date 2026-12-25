@@ -1,7 +1,6 @@
 """Volunteer division lifecycle and the rules shared by diplomacy and turns."""
 
 from data.state_access import world_for
-from collections import deque
 import math
 import copy
 
@@ -169,23 +168,9 @@ def travel_turns(context, donor, host):
     starts = [p["id"] for p in world_state.map_data.values() if p.get("owner") == donor]
     if not starts:
         return 2
-    queue = deque((pid, 0) for pid in starts)
-    seen = set(starts)
-    while queue:
-        province_id, distance = queue.popleft()
-        province = world_state.id_to_province.get(province_id)
-        if not province:
-            continue
-        for neighbor_id in province.get("neighbors", []):
-            if neighbor_id in seen:
-                continue
-            neighbor = world_state.id_to_province.get(neighbor_id)
-            if not neighbor:
-                continue
-            if neighbor.get("owner") == host:
-                return 0 if distance == 0 else (1 if distance + 1 <= 5 else 2)
-            seen.add(neighbor_id)
-            queue.append((neighbor_id, distance + 1))
+    for tile, steps in queries.tiles_in_reach(starts, queries.map_neighbors(world_state.id_to_province), 5):
+        if world_state.id_to_province.get(tile, {}).get("owner") == host:
+            return 0 if steps == 1 else 1
     return 2
 
 

@@ -26,6 +26,13 @@ def order_refund(unit):
     return dict(order.get("refund", {})) if isinstance(order, dict) else {}
 
 
+def clear_move_path(unit):
+    """Stop a unit's march, keeping its order. A stopped route costs and refunds nothing."""
+    order = unit.get("order")
+    if isinstance(order, dict) and "path" in order:
+        order["path"] = []
+
+
 def place_units(context, province, country, unit_type, quantity=1, *, before_change=None):
     """Place units directly for an editor brush or an authored scenario reward."""
     world = world_for(context)

@@ -712,6 +712,17 @@ class PlayerActions:
                 raise PlayerActionError(f"Invalid diplomacy {label}.")
             return value
 
+        def copy_terms(info: dict[str, Any], entry: dict[str, Any]) -> None:
+            if "parameters" not in info:
+                return
+            try:
+                encoded = json.dumps(info["parameters"], separators=(",", ":"))
+            except (TypeError, ValueError) as exc:
+                raise PlayerActionError("Invalid diplomacy terms.") from exc
+            if len(encoded) > 50_000:
+                raise PlayerActionError("Diplomacy terms are too large.")
+            entry["parameters"] = copy.deepcopy(info["parameters"])
+
         canonical_pending = {}
         for target, info in pending.items():
             if not isinstance(info, dict):
@@ -734,14 +745,7 @@ class PlayerActions:
             entry = {"action": action, "turns": 0,
                      "timer": timer,
                      "message": text(info.get("message", ""), "message")}
-            if "parameters" in info:
-                try:
-                    encoded = json.dumps(info["parameters"], separators=(",", ":"))
-                except (TypeError, ValueError) as exc:
-                    raise PlayerActionError("Invalid diplomacy terms.") from exc
-                if len(encoded) > 50_000:
-                    raise PlayerActionError("Diplomacy terms are too large.")
-                entry["parameters"] = copy.deepcopy(info["parameters"])
+            copy_terms(info, entry)
             if action in puppet_actions.PUPPET_ORDER_ACTIONS:
                 if self.session.tactical_mode or timer != 0:
                     raise PlayerActionError("Invalid puppet declaration.")
@@ -772,14 +776,7 @@ class PlayerActions:
                 raise PlayerActionError("Invalid diplomatic response.")
             entry = {"verdict": verdict, "action": action,
                      "message": text(info.get("message", ""), "response message")}
-            if "parameters" in info:
-                try:
-                    encoded = json.dumps(info["parameters"], separators=(",", ":"))
-                except (TypeError, ValueError) as exc:
-                    raise PlayerActionError("Invalid diplomacy terms.") from exc
-                if len(encoded) > 50_000:
-                    raise PlayerActionError("Diplomacy terms are too large.")
-                entry["parameters"] = copy.deepcopy(info["parameters"])
+            copy_terms(info, entry)
             try:
                 entry.update(lifecycle.canonical_response_reference(
                     self.world.nation_data, country_id, target, info))

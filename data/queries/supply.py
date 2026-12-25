@@ -10,6 +10,7 @@ from math import isclose
 import data.constants as c
 from data import queries
 from data.queries.combat_state import is_unit_visible_on_map
+from data.queries.geometry import tiles_in_reach
 from data.state_access import session_for, world_for
 
 
@@ -664,14 +665,8 @@ class SupplySnapshot:
             if start in province_area:
                 continue
             anchors.append(start)
-            province_area[start] = start
-            queue = deque([start])
-            while queue:
-                key = queue.popleft()
-                for neighbor in self.neighbors[key]:
-                    if neighbor in accessible and neighbor not in province_area:
-                        province_area[neighbor] = start
-                        queue.append(neighbor)
+            for tile, _steps in tiles_in_reach([start], self.neighbors.get, can_enter=accessible.__contains__):
+                province_area[tile] = start
         if len(self.topologies) >= _TOPOLOGY_LIMIT:
             del self.topologies[next(iter(self.topologies))]
         self.topologies[accessible] = province_area, anchors

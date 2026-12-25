@@ -2,11 +2,11 @@
 # Faction and agreement cleanup calls movement helpers. Keep those mutation imports local to avoid cycles.
 
 from data.state_access import world_for
-from collections import deque
 import copy
 
 import data.constants as c
 from data import queries
+from map_logic.actions import unit_actions
 from map_logic.system32 import combat_processor
 from map_logic.territory import ownership
 from map_logic.diplomacy import war_actions
@@ -443,7 +443,7 @@ def process_movement(context):
                 continue
             province = world_state.id_to_province[unit["_current_province_id"]]
             if queries.is_nation_in_combat_here(queries.get_unit_combat_owner(unit), province, world_state.nation_data):
-                unit["order"]["path"] = []
+                unit_actions.clear_move_path(unit)
                 unit["_skip_remaining_steps"] = True
             else:
                 released.add(id(unit))
@@ -460,7 +460,7 @@ def process_movement(context):
             if queries.is_nation_in_combat_here(
                     queries.get_unit_combat_owner(unit), province, world_state.nation_data):
                 if id(unit) in pinned:
-                    unit["order"]["path"] = []
+                    unit_actions.clear_move_path(unit)
                 unit["_skip_remaining_steps"] = True
 
     # Clean up the temporary tracking flag so it doesn't pollute the save files!
@@ -470,20 +470,10 @@ def process_movement(context):
 
 def nearest_owned_province(start_id, owner, id_to_province):
     """BFS over the province graph for the closest tile owned by `owner`, the start included."""
-    if start_id not in id_to_province:
-        return None
-    seen = {start_id}
-    queue = deque([start_id])
-    while queue:
-        province = id_to_province.get(queue.popleft())
-        if not province:
-            continue
-        if province.get("owner") == owner:
+    for tile, _steps in queries.tiles_in_reach([start_id], queries.map_neighbors(id_to_province)):
+        province = id_to_province.get(tile)
+        if province and province.get("owner") == owner:
             return province
-        for neighbor_id in province.get("neighbors", []):
-            if neighbor_id not in seen:
-                seen.add(neighbor_id)
-                queue.append(neighbor_id)
     return None
 
 def send_unit_home(context, province, unit):
@@ -502,9 +492,7 @@ def send_unit_home(context, province, unit):
     province["units"].remove(unit)
     unit["_current_province_id"] = home_prov["id"]
     unit["_previous_province_id"] = home_prov["id"]
-    order = unit.get("order")
-    if isinstance(order, dict):
-        order["path"] = []
+    unit_actions.clear_move_path(unit)
     home_prov.setdefault("units", []).append(unit)
     return True
 

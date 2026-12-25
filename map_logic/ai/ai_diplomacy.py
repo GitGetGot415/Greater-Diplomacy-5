@@ -579,29 +579,20 @@ def _seek_defensive_faction(bag, context, ai_name, pending, my_enemies, active_n
     if has_pending_faction_req:
         return
 
-    potential_leaders = []
-    for enemy in my_enemies:
-        # Find nations also at war with our enemy
-        enemy_wars = queries.get_enemies(enemy, world_state.nation_data)
-        for mutual_combatant in enemy_wars:
-            if mutual_combatant == ai_name or mutual_combatant not in active_nations:
-                continue
-            # Somebody we are ALSO at war with is not a co-belligerent, whatever
-            # else they are fighting. The sibling pass below has had this line
-            # since it was written (see _request_access_from_co_belligerents);
-            # without it here, a nation would ask to join the faction of a
-            # country it was currently fighting, and settle_with_faction would
-            # white-peace the war on the way in.
-            if mutual_combatant in my_enemies:
-                continue
-            # If they have a faction, we want to talk to the leader
-            fac = queries.get_country_faction(mutual_combatant, world_state.nation_data)
-            if fac:
-                fac_leader = queries.get_faction_leader(fac, world_state.nation_data)
-                if (fac_leader and fac_leader not in potential_leaders
-                        and fac_leader in active_nations
-                        and not ai_opinion.faction_alignment_refusal(world, ai_name, fac_leader)):
-                    potential_leaders.append(fac_leader)
+    nation_data = world_state.nation_data
+    # Somebody we are ALSO at war with is not a co-belligerent, whatever else
+    # they are fighting. Without that test, a nation would ask to join the
+    # faction of a country it was currently fighting, and settle_with_faction
+    # would white-peace the war on the way in.
+    co_belligerents = {other for enemy in my_enemies for other in queries.get_enemies(enemy, nation_data)
+                       if other != ai_name and other in active_nations and other not in my_enemies}
+    # In a faction, its leader is who we talk to. Outside one, they could found a faction with us.
+    potential_leaders, potential_partners = set(), set()
+    for other in co_belligerents:
+        faction = queries.get_country_faction(other, nation_data)
+        contact = queries.get_faction_leader(faction, nation_data) if faction else other
+        if contact in active_nations and not ai_opinion.faction_alignment_refusal(world, ai_name, contact):
+            (potential_leaders if faction else potential_partners).add(contact)
 
     if potential_leaders:
         # Ask whichever leader we would most like to stand with, rather than
@@ -624,20 +615,6 @@ def _seek_defensive_faction(bag, context, ai_name, pending, my_enemies, active_n
                                                  world_state.scenario_settings)),
                 "we are at war and alone, and they already fight our enemies"))
         return
-
-    # Find nations also at war with our enemy who aren't in a faction to form a new one with
-    potential_partners = []
-    for enemy in my_enemies:
-        enemy_wars = queries.get_enemies(enemy, world_state.nation_data)
-        for mutual_combatant in enemy_wars:
-            if mutual_combatant == ai_name or mutual_combatant not in active_nations:
-                continue
-            if mutual_combatant in my_enemies:
-                continue
-            fac = queries.get_country_faction(mutual_combatant, world_state.nation_data)
-            if (not fac and mutual_combatant not in potential_partners
-                    and not ai_opinion.faction_alignment_refusal(world, ai_name, mutual_combatant)):
-                potential_partners.append(mutual_combatant)
 
     if potential_partners:
         target_partner = max(potential_partners,

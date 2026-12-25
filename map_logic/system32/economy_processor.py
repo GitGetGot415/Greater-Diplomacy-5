@@ -37,6 +37,7 @@ def process_queues(context):
     session_state = session_for(context)
     # REPLACE DISK I/O WITH CACHED QUERIES
     unit_library = queries.get_unit_library(context)
+    building_library = queries.get_building_library(context)
 
     # --- NEW: Check if AI is disabled to freeze their queues ---
     ai_disabled = queries.get_scenario_flag("ai_disabled", c.DEFAULT_AI_DISABLED, world_state.scenario_settings)
@@ -186,30 +187,8 @@ def process_queues(context):
                 else:
                     b_name = item.get("item_name")
                     if b_name:
-                        # Ensure higher levels overwrite lower levels of the same type
-                        is_industrial = "Factory" in b_name
-                        is_refinery = "Refinery" in b_name
-                        is_recruitment = "Recruitment" in b_name
-                        is_fort = "Fort Lvl" in b_name
-                        
-                        new_buildings = []
-                        for b in province.get("buildings", []):
-                            keep = True
-                            if is_industrial and "Factory" in b:
-                                keep = False
-                            if is_refinery and "Refinery" in b:
-                                keep = False
-                            if is_recruitment and "Recruitment" in b:
-                                keep = False
-                            if is_fort and "Fort Lvl" in b:
-                                keep = False
-                            
-                            if keep:
-                                new_buildings.append(b)
-                                
-                        province["buildings"] = new_buildings
-                        province["buildings"].append(b_name)
-                        
+                        province["buildings"] = queries.buildings_after_adding(
+                            province.get("buildings", []), b_name, building_library)
                         if current_owner == session_state.player_country:
                             context.show_feedback(f"Constructed {b_name}.")
         

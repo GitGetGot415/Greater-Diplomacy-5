@@ -40,8 +40,6 @@ sent, so dropping Alsace-Lorraine from the deal before sending drops it from
 Stdlib and `data` only.
 """
 
-import collections
-
 import data.constants as c
 from data import queries
 
@@ -73,20 +71,17 @@ class Reachability:
     def _find_water_bodies(self):
         water = {pid for pid, prov in self._by_id.items()
                  if queries.is_water_province(prov)}
+
+        def neighbors_of(tile):
+            return map(int, self._by_id[tile].get("neighbors", ()))
+
         body = 0
         for start in water:
             if start in self._body_of:
                 continue
             body += 1
-            queue = collections.deque([start])
-            self._body_of[start] = body
-            while queue:
-                current = queue.popleft()
-                for n_id in self._by_id[current].get("neighbors", ()):
-                    n_id = int(n_id)
-                    if n_id in water and n_id not in self._body_of:
-                        self._body_of[n_id] = body
-                        queue.append(n_id)
+            for tile, _steps in queries.tiles_in_reach([start], neighbors_of, can_enter=water.__contains__):
+                self._body_of[tile] = body
 
     def _map_shores(self):
         for pid, prov in self._by_id.items():

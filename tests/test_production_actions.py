@@ -4,9 +4,11 @@ import copy
 import unittest
 from unittest.mock import patch
 
+from data import queries
 from data.state_access import BackendState
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError
 from map_logic.actions import production_actions as actions
+from map_logic.system32 import economy_processor
 from tests.research_fixtures import fixture_metadata
 
 
@@ -131,6 +133,17 @@ class ProductionActionTests(unittest.TestCase):
         draft = actions.reconstruct_queue(self.context, "A", self.province, "building_queue", [result.order])
         self.assertEqual(draft["items"], [result.order])
         self.assertEqual(draft["new_costs"], [])
+
+    def test_a_finished_building_replaces_only_its_own_group(self):
+        library = {"Old Mill": {"group": "industry"}, "New Mill": {"group": "industry"}, "Wall": {"group": "fortification"}}
+        self.province["buildings"] = ["Old Mill", "Wall"]
+        self.province["building_queue"] = [{"order_type": "BUILDING", "item_name": "New Mill", "turns_remaining": 1}]
+        with patch("data.queries.get_building_library", return_value=library):
+            economy_processor.process_queues(self.context)
+        self.assertCountEqual(self.province["buildings"], ["New Mill", "Wall"])
+        self.assertEqual(self.province["building_queue"], [])
+        # A building without a group replaces only a copy of itself.
+        self.assertEqual(queries.buildings_after_adding(["Shrine", "Wall"], "Shrine", library), ["Wall", "Shrine"])
 
     def test_ai_buildings_pay_manpower_and_wait_until_it_is_affordable(self):
         from map_logic.ai import ai_construction

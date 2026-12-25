@@ -50,6 +50,35 @@ def is_water_province(province):
     return province.get("terrain") in c.WATER_TERRAINS
 
 
+def tiles_in_reach(starts, neighbors_of, limit=None, can_enter=None):
+    """Yield (tile ID, steps) for every tile joined to `starts`, nearest first, with the starts at 0 steps.
+
+    `neighbors_of` returns a tile's neighbor IDs, or None. The search stops `limit` steps out
+    and, past the starts, enters only the tiles that `can_enter` allows.
+    """
+    edge = list(dict.fromkeys(starts))
+    seen = set(edge)
+    steps = 0
+    while edge:
+        for tile in edge:
+            yield tile, steps
+        if limit is not None and steps >= limit:
+            return
+        following = []
+        for here in edge:
+            for tile in neighbors_of(here) or ():
+                if tile not in seen and (can_enter is None or can_enter(tile)):
+                    seen.add(tile)
+                    following.append(tile)
+        edge = following
+        steps += 1
+
+
+def map_neighbors(id_to_province):
+    """The `neighbors_of` of a map's provinces for tiles_in_reach."""
+    return lambda tile: id_to_province.get(tile, {}).get("neighbors")
+
+
 def borders_ocean(province, id_to_province):
     """Returns True if the province borders at least one non-lake water tile."""
     for n_id in province.get("neighbors", []):

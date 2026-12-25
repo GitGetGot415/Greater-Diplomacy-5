@@ -56,8 +56,6 @@ def get_building_required_tech(b_name):
         return "basic_factory", 1
     if "Factory Lvl" in b_name:
         return "factory", int(b_name.split()[-1])
-    if "Synthetic Refinery" in b_name:
-        return "fuel_refining", int(b_name.split()[-1])
     if "Basic Recruitment" in b_name:
         return "basic_recruitment", 1
     if "Recruitment Building Lvl" in b_name:

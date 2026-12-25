@@ -9,7 +9,7 @@ import re
 import unicodedata
 
 from data.state_access import session_for, viewer_context, world_for
-from data.queries.geometry import is_water_province
+from data.queries.geometry import is_water_province, map_neighbors, tiles_in_reach
 from map_logic.diplomacy import faction_records
 from data import queries
 
@@ -223,25 +223,21 @@ def get_nearby_nations_across_water(map_data, id_to_province, max_water_tiles=No
             if neighbor and neighbor.get("terrain") in c.OCEAN_TERRAINS:
                 starting_waters[owner].add(neighbor_id)
 
+    def is_ocean(tile):
+        return id_to_province.get(tile, {}).get("terrain") in c.OCEAN_TERRAINS
+
+    neighbors_of = map_neighbors(id_to_province)
     nearby = {}
     for owner, water_ids in starting_waters.items():
         targets = collections.defaultdict(set)
-        queue = collections.deque((water_id, 1) for water_id in water_ids)
-        visited = set(water_ids)
-        while queue:
-            water_id, distance = queue.popleft()
-            for neighbor_id in id_to_province[water_id].get("neighbors", []):
+        for water_id, _steps in tiles_in_reach(water_ids, neighbors_of, max_water_tiles - 1, is_ocean):
+            for neighbor_id in neighbors_of(water_id):
                 neighbor = id_to_province.get(neighbor_id)
-                if not neighbor:
+                if not neighbor or is_water_province(neighbor):
                     continue
-                if neighbor.get("terrain") in c.OCEAN_TERRAINS:
-                    if distance < max_water_tiles and neighbor_id not in visited:
-                        visited.add(neighbor_id)
-                        queue.append((neighbor_id, distance + 1))
-                elif not is_water_province(neighbor):
-                    target = neighbor.get("owner")
-                    if target and target != owner and target not in c.UNPLAYABLE_NATIONS:
-                        targets[target].add(neighbor_id)
+                target = neighbor.get("owner")
+                if target and target != owner and target not in c.UNPLAYABLE_NATIONS:
+                    targets[target].add(neighbor_id)
         nearby[owner] = dict(targets)
     return nearby
 

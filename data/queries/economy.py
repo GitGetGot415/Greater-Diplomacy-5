@@ -774,6 +774,13 @@ def next_building_in_group(group_id, current_buildings, building_library):
     return target
 
 
+def buildings_after_adding(current_buildings, name, building_library):
+    """A province's buildings once `name` stands there: it replaces any other building of its group."""
+    group_id = building_library.get(name, {}).get("group")
+    return [b for b in current_buildings
+            if b != name and (not group_id or building_library.get(b, {}).get("group") != group_id)] + [name]
+
+
 def group_yields(province, target, research, building_library, *, context=None, factory_multiplier=1.0,
                  non_core_multiplier=None, modifiers=None):
     """(output with `target` built, output of the group today) for one province.

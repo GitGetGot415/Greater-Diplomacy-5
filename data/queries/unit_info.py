@@ -379,7 +379,6 @@ CONDENSED_BUILDING_NAME_WORDS = {
     "Recruitment": "Rcrt",
     "Factory": "Fac",
     "Center": "Ctr",
-    "Refinery": "Rfn",
 }
 
 

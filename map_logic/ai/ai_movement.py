@@ -1175,11 +1175,7 @@ def _threatened_coasts(context, ai_name, prov_ids, enemies):
                   or ((visible is None or tile in visible)
                       and any(unit.get("type", "").startswith("Convoy")
                               for unit in _visible_hostiles(context, ai_name, world_state.id_to_province[tile])))}
-    frontier = approaches
-    distances = dict.fromkeys(approaches, 0)
-    for distance in range(1, c.AI_NEARBY_SEA_TILES):
-        frontier = {near for tile in frontier for near in world.neighbor_ids.get(tile, ()) if near in world.water_ids} - distances.keys()
-        distances.update(dict.fromkeys(frontier, distance))
+    distances = dict(queries.tiles_in_reach(approaches, world.neighbor_ids.get, c.AI_NEARBY_SEA_TILES - 1, world.water_ids.__contains__))
     return {beach: entries for beach in prov_ids
             if (entries := {tile: distances[tile] for tile in world.neighbor_ids.get(beach, ()) if tile in distances})}
 
@@ -2013,17 +2009,8 @@ def _hostile_positions(context, ai_name, hostile):
 def _tiles_within(context, start, radius, allowed=None):
     """{tile: steps} for tiles within `radius` map steps of `start`, by adjacency alone or through `allowed` tiles only."""
     world = ai_world.for_screen(context)
-    distance = {start: 0}
-    pending = deque([start])
-    while pending:
-        here = pending.popleft()
-        if distance[here] >= radius:
-            continue
-        for tile in world.neighbor_ids.get(here, ()):
-            if tile not in distance and (allowed is None or tile in allowed):
-                distance[tile] = distance[here] + 1
-                pending.append(tile)
-    return distance
+    return dict(queries.tiles_in_reach([start], world.neighbor_ids.get, radius,
+                                       None if allowed is None else allowed.__contains__))
 
 
 def _next_turn_reach(context, tile, positions):
@@ -2536,16 +2523,9 @@ def _reserve_coastal_guards(context, ai_name, units_info, supply, warnings, thre
     while pending:
         start = min(pending, key=lambda tile: (-warning_risk.get(tile, 0), tile not in factories, tile))
         blind = bool(warning_risk.get(start, 0))
-        sector = {start}
-        frontier = list(sector)
+        alike = {tile for tile in pending if bool(warning_risk.get(tile, 0)) == blind}
+        sector = {tile for tile, _steps in queries.tiles_in_reach([start], queries.map_neighbors(provinces), can_enter=alike.__contains__)}
         pending.difference_update(sector)
-        while frontier:
-            tile = frontier.pop()
-            adjacent = {near for near in provinces[tile].get("neighbors", ()) if near in pending
-                        and bool(warning_risk.get(near, 0)) == blind}
-            sector.update(adjacent)
-            pending.difference_update(adjacent)
-            frontier.extend(adjacent)
         if not sector & threats.keys():
             guard(sector)
     return committed

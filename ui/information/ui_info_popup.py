@@ -156,6 +156,19 @@ def draw_relation_indicators(map_screen, surface):
         _draw_relation_breakdown(surface, font, opinions[hovered])
 
 
+def _draw_country_list(map_screen, surface, y_offset, label, color, countries):
+    """Draw one titled country list of the diplomatic panel, or nothing when empty. Returns the next line's position."""
+    if not countries:
+        return y_offset
+    surface.blit(map_screen.small_font.render(label, True, color), (dip_rect.x + 10, y_offset))
+    y_offset += 20
+    for country in countries:
+        name = queries.get_country_display_name(country, map_screen.world.nation_data)
+        surface.blit(map_screen.small_font.render(f" - {name}", True, c.UI_TEXT_LIGHT), (dip_rect.x + 10, y_offset))
+        y_offset += 20
+    return y_offset
+
+
 def draw_unit_info(map_screen, surface):
     map_screen.scroll_state("diplomatic").content_rect = None
     if not map_screen.selected_province:
@@ -188,39 +201,13 @@ def draw_unit_info(map_screen, surface):
         with ui_bars.clip_scroll_region(surface, body_rect):
             # Guarantees are the first diplomatic fact: they decide who joins
             # a new war before factions or access do.
-            protected = guarantees.guaranteed_targets(owner, map_screen.world.nation_data)
-            guarantors = guarantees.guarantors_of(owner, map_screen.world.nation_data)
-            for label, color, nations in (
-                    ("Guaranteeing:", c.COLOR_GOLD_HIGHLIGHT, protected),
-                    ("Guaranteed By:", (150, 200, 255), guarantors)):
-                if not nations:
-                    continue
-                surface.blit(map_screen.small_font.render(label, True, color),
-                             (dip_rect.x + 10, y_offset))
-                y_offset += 20
-                for nation in nations:
-                    display = map_screen.world.nation_data.get(nation, {}).get("name", nation)
-                    surface.blit(map_screen.small_font.render(f" - {display}", True,
-                                                              c.UI_TEXT_LIGHT),
-                                 (dip_rect.x + 10, y_offset))
-                    y_offset += 20
-
-            hosts = military_attaches.hosts_for(owner, map_screen.world.nation_data)
-            observers = military_attaches.attaches_from(owner, map_screen.world.nation_data)
-            for label, color, nations in (
-                    ("Military Attachés With:", (255, 180, 100), hosts),
-                    ("Hosts Attachés From:", (255, 210, 150), observers)):
-                if not nations:
-                    continue
-                surface.blit(map_screen.small_font.render(label, True, color),
-                             (dip_rect.x + 10, y_offset))
-                y_offset += 20
-                for nation in nations:
-                    display = map_screen.world.nation_data.get(nation, {}).get("name", nation)
-                    surface.blit(map_screen.small_font.render(f" - {display}", True,
-                                                              c.UI_TEXT_LIGHT),
-                                 (dip_rect.x + 10, y_offset))
-                    y_offset += 20
+            nation_data = map_screen.world.nation_data
+            for label, color, countries in (
+                    ("Guaranteeing:", c.COLOR_GOLD_HIGHLIGHT, guarantees.guaranteed_targets(owner, nation_data)),
+                    ("Guaranteed By:", (150, 200, 255), guarantees.guarantors_of(owner, nation_data)),
+                    ("Military Attachés With:", (255, 180, 100), military_attaches.hosts_for(owner, nation_data)),
+                    ("Hosts Attachés From:", (255, 210, 150), military_attaches.attaches_from(owner, nation_data))):
+                y_offset = _draw_country_list(map_screen, surface, y_offset, label, color, countries)
 
             faction_name = queries.get_country_faction(owner, map_screen.world.nation_data)
 
@@ -228,14 +215,8 @@ def draw_unit_info(map_screen, surface):
                 surface.blit(map_screen.small_font.render("No Faction", True, c.UI_TEXT_MUTED), (dip_rect.x + 10, y_offset))
                 y_offset += 30
             else:
-                surface.blit(map_screen.small_font.render(faction_name, True, c.COLOR_SUCCESS_GREEN), (dip_rect.x + 10, y_offset))
-                y_offset += 20
-
-                members = queries.get_faction_members(faction_name, map_screen.world.nation_data)
-                for m in members:
-                    m_display = map_screen.world.nation_data.get(m, {}).get("name", m)
-                    surface.blit(map_screen.small_font.render(f" - {m_display}", True, c.UI_TEXT_LIGHT), (dip_rect.x + 10, y_offset))
-                    y_offset += 20
+                y_offset = _draw_country_list(map_screen, surface, y_offset, faction_name, c.COLOR_SUCCESS_GREEN,
+                                              queries.get_faction_members(faction_name, nation_data))
 
             # --- MAP PUPPET HIERARCHY ---
             master = map_screen.world.nation_data.get(owner, {}).get("master", "")
@@ -244,24 +225,12 @@ def draw_unit_info(map_screen, surface):
                 surface.blit(map_screen.small_font.render(f"Master: {m_disp}", True, (255, 150, 150)), (dip_rect.x + 10, y_offset))
                 y_offset += 20
 
-            puppets = map_screen.world.nation_data.get(owner, {}).get("puppets", [])
-            if puppets:
-                surface.blit(map_screen.small_font.render("Puppets:", True, c.COLOR_GOLD_HIGHLIGHT), (dip_rect.x + 10, y_offset))
-                y_offset += 20
-                for p in puppets:
-                    p_disp = map_screen.world.nation_data.get(p, {}).get("name", p)
-                    surface.blit(map_screen.small_font.render(f" - {p_disp}", True, c.UI_TEXT_LIGHT), (dip_rect.x + 10, y_offset))
-                    y_offset += 20
+            y_offset = _draw_country_list(map_screen, surface, y_offset, "Puppets:", c.COLOR_GOLD_HIGHLIGHT,
+                                          nation_data.get(owner, {}).get("puppets", []))
 
             # Keep war info so players know who this nation is fighting
-            wars = queries.get_enemies(owner, map_screen.world.nation_data)
-            if wars:
-                surface.blit(map_screen.small_font.render("At War With:", True, (255, 100, 100)), (dip_rect.x + 10, y_offset))
-                y_offset += 20
-                for w in wars:
-                    w_disp = map_screen.world.nation_data.get(w, {}).get("name", w)
-                    surface.blit(map_screen.small_font.render(f" - {w_disp}", True, c.UI_TEXT_LIGHT), (dip_rect.x + 10, y_offset))
-                    y_offset += 20
+            y_offset = _draw_country_list(map_screen, surface, y_offset, "At War With:", (255, 100, 100),
+                                          queries.get_enemies(owner, nation_data))
 
             # Truces don't show up anywhere else, but they're the reason a
             # recent enemy can't be attacked again yet.
@@ -278,19 +247,12 @@ def draw_unit_info(map_screen, surface):
             # Access is one-way and stored only on the granting side, so the two
             # directions list actual grants. Passage from a faction or master
             # does not give the country a grant it can cancel or revoke.
-            for label, color, names in (
+            for label, color, countries in (
                     ("Grants Passage To:", c.COLOR_GOLD_HIGHLIGHT,
-                     queries.get_military_access_granted_by(owner, map_screen.world.nation_data)),
+                     queries.get_military_access_granted_by(owner, nation_data)),
                     ("Granted Passage Through:", (150, 200, 255),
-                     queries.get_military_access_granted_to(owner, map_screen.world.nation_data))):
-                if not names:
-                    continue
-                surface.blit(map_screen.small_font.render(label, True, color), (dip_rect.x + 10, y_offset))
-                y_offset += 20
-                for n in names:
-                    n_disp = map_screen.world.nation_data.get(n, {}).get("name", n)
-                    surface.blit(map_screen.small_font.render(f" - {n_disp}", True, c.UI_TEXT_LIGHT), (dip_rect.x + 10, y_offset))
-                    y_offset += 20
+                     queries.get_military_access_granted_to(owner, nation_data))):
+                y_offset = _draw_country_list(map_screen, surface, y_offset, label, color, countries)
 
         # Re-derive the scroll limit from what was actually drawn this frame.
         content_height = (y_offset + scroll_offset) - body_top

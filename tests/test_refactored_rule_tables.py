@@ -77,6 +77,17 @@ class FastUnitPathTests(unittest.TestCase):
         self.assertEqual(self.extend(3, lambda owner: True, can_step=False), [2])
 
 
+class TilesInReachTests(unittest.TestCase):
+    def test_counts_steps_and_respects_the_limit_and_the_closed_tiles(self):
+        # 1-2-3-4 with a shortcut 1-5-4. Tile 9 is a neighbor that the map does not hold.
+        neighbors = {1: [2, 5], 2: [1, 3], 3: [2, 4], 4: [3, 5, 9], 5: [1, 4]}.get
+        self.assertEqual(dict(queries.tiles_in_reach([1], neighbors)), {1: 0, 2: 1, 5: 1, 3: 2, 4: 2, 9: 3})
+        self.assertEqual(dict(queries.tiles_in_reach([1], neighbors, 1)), {1: 0, 2: 1, 5: 1})
+        self.assertEqual(dict(queries.tiles_in_reach([1], neighbors, 0)), {1: 0})
+        self.assertEqual(dict(queries.tiles_in_reach([1], neighbors, can_enter={2, 3, 4}.__contains__)), {1: 0, 2: 1, 3: 2, 4: 3})
+        self.assertEqual(dict(queries.tiles_in_reach([1, 4], neighbors, 1)), {1: 0, 4: 0, 2: 1, 5: 1, 3: 1, 9: 1})
+
+
 class RealtimeMapEntryTests(unittest.TestCase):
     def setUp(self):
         from tests import app_harness

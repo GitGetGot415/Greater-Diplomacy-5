@@ -1163,10 +1163,9 @@ def draw_overlay_content(map_screen, surface, draw_combat=True):
                             surface.blit(symbol, (draw_x, draw_y))
                         else:
                             # Fallback colored squares for different types
-                            color = (150, 150, 150) # Grey for workshop
+                            color = (150, 150, 150) # Grey for any other building
                             if "Factory" in b_name and not busy_factory:
                                 color = (100, 100, 200) # Blue-ish for an idle factory
-                            if "Refinery" in b_name: color = (200, 100, 100) # Red-ish for refinery
                             if "Fort" in b_name: color = (120, 120, 120) # Grey for fort
                             
                             w_scaled = int(12 * map_screen.camera.zoom)
@@ -1903,18 +1902,18 @@ def army_group_presentation(map_screen, desired_groups, combat_unit_ids):
     presented_groups, transition_units, suppressed_unit_ids = [], [], set()
     desired_unit_ids = {id(unit) for group in desired_groups for unit in group["units"]}
 
+    def start_compression(group, unit_ids):
+        return {"phase": "compress", "unit_ids": unit_ids,
+                "member_ids": unit_ids,
+                "starts": {unit_id: live_records[unit_id][1]["center"] for unit_id in unit_ids},
+                "center": group["center"], "icon": group["icon"],
+                "province": group["province"], "started_at": now}
+
     for army_id, group in desired_by_army.items():
         unit_ids = tuple(id(unit) for unit in group["units"])
         state = states.get(army_id)
         if state is None:
-            start_centers = {unit_id: live_records[unit_id][1]["center"]
-                             for unit_id in unit_ids}
-            state = {"phase": "compress", "unit_ids": unit_ids,
-                     "member_ids": unit_ids,
-                     "starts": start_centers,
-                     "center": group["center"], "icon": group["icon"],
-                     "province": group["province"], "started_at": now}
-            states[army_id] = state
+            state = states[army_id] = start_compression(group, unit_ids)
         elif state["unit_ids"] != unit_ids:
             if state["phase"] == "collapsed" and group.get("army") is not None:
                 # The state remembers all members it has collapsed.  That
@@ -1941,14 +1940,7 @@ def army_group_presentation(map_screen, desired_groups, combat_unit_ids):
                 state["icon"] = group["icon"]
                 state["province"] = group["province"]
             else:
-                start_centers = {unit_id: live_records[unit_id][1]["center"]
-                                 for unit_id in unit_ids}
-                state = {"phase": "compress", "unit_ids": unit_ids,
-                         "member_ids": unit_ids,
-                         "starts": start_centers,
-                         "center": group["center"], "icon": group["icon"],
-                         "province": group["province"], "started_at": now}
-                states[army_id] = state
+                state = states[army_id] = start_compression(group, unit_ids)
         state["stack_key"] = _compact_stack_key(unit_index.stack_keys[unit_ids[0]])
         state["screen_offset"] = group.get("screen_offset", (0, 0))
         suppressed_unit_ids.update(unit_ids)

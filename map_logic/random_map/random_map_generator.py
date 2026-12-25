@@ -34,19 +34,9 @@ def randomize_all_provinces(context, settings):
 
     for prov in land_provinces:
         if prov["id"] in visited: continue
-        comp = []
-        queue = [prov["id"]]
-        visited.add(prov["id"])
-
-        while queue:
-            curr_id = queue.pop(0)
-            curr_prov = world_state.id_to_province[curr_id]
-            comp.append(curr_prov)
-
-            for n_id in curr_prov.get("neighbors", []):
-                if n_id in land_ids and n_id not in visited:
-                    visited.add(n_id)
-                    queue.append(n_id)
+        comp = [world_state.id_to_province[tile] for tile, _steps in queries.tiles_in_reach(
+            [prov["id"]], queries.map_neighbors(world_state.id_to_province), can_enter=land_ids.__contains__)]
+        visited.update(p["id"] for p in comp)
 
         if len(comp) >= island_filter_size:
             valid_land_provinces.extend(comp)
@@ -181,6 +171,7 @@ def randomize_all_provinces(context, settings):
     best_factory = allowed_factories[-1] if allowed_factories else None
     best_recruitment = allowed_recruitment[-1] if allowed_recruitment else None
     min_factories_required = c.RANDOM_SCENARIO_MIN_FACTORIES
+    building_library = queries.get_building_library(context)
 
     for nation in active_nations:
         owned_provs = [p for p in valid_land_provinces if p["owner"] == nation]
@@ -231,8 +222,7 @@ def randomize_all_provinces(context, settings):
         if best_factory and not has_best_factory and factory_provs:
             # Upgrade an existing factory
             target_prov = random.choice(factory_provs)
-            target_prov["buildings"] = [b for b in target_prov.get("buildings", []) if "Factory" not in b]
-            target_prov["buildings"].append(best_factory)
+            target_prov["buildings"] = queries.buildings_after_adding(target_prov.get("buildings", []), best_factory, building_library)
 
         # 3. Guarantee Best Recruitment Center
         has_best_recruitment = any(best_recruitment in p.get("buildings", []) for p in recruitment_provs)
@@ -240,8 +230,7 @@ def randomize_all_provinces(context, settings):
             if factory_provs:
                 # Place it strictly on a factory province
                 target_prov = random.choice(factory_provs)
-                target_prov["buildings"] = [b for b in target_prov.get("buildings", []) if "Recruitment" not in b]
-                target_prov["buildings"].append(best_recruitment)
+                target_prov["buildings"] = queries.buildings_after_adding(target_prov.get("buildings", []), best_recruitment, building_library)
                 if target_prov not in recruitment_provs:
                     recruitment_provs.append(target_prov)
 

@@ -1,6 +1,7 @@
 from data.state_access import world_for, session_for
 import data.constants as c
 from data import queries
+from map_logic.actions import unit_actions
 from map_logic.system32 import combat_rules, unit_events
 from map_logic import tactical_campaign
 from map_logic.territory import ownership
@@ -485,9 +486,7 @@ def process_combat(context):
                         queries.revert_transport(unit, context=context)
                     if is_land and queries.is_warship(unit.get("type", ""), context=context):
                         unit["health"] = 0
-                    order = unit.get("order")
-                    if isinstance(order, dict) and "path" in order:
-                        order["path"] = []
+                    unit_actions.clear_move_path(unit)
             province["units"] = [unit for unit in units if unit.get("health", 0) > 0]
             continue
 
@@ -536,8 +535,7 @@ def process_combat(context):
                     continue
 
                 if queries.get_unit_combat_owner(u) in still_fighting:
-                    if "order" in u and "path" in u["order"]:
-                        u["order"]["path"] = []
+                    unit_actions.clear_move_path(u)
 
                 # Immediately destroy warships caught in land combat
                 if is_land and queries.is_warship(u.get("type", ""), context=context):
@@ -620,8 +618,7 @@ def check_for_post_combat_captures(context):
                             u["_current_province_id"] = prev_prov_id
                             if u not in prev_prov.get("units", []):
                                 prev_prov.setdefault("units", []).append(u)
-                            if "order" in u and "path" in u["order"]:
-                                u["order"]["path"] = []
+                            unit_actions.clear_move_path(u)
             else:
                 capturer = random.choice(top_nations)
 
