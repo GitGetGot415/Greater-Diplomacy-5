@@ -147,7 +147,9 @@ def prune(deal, context):
     # It is also the only place that can be right about it: a province within
     # reach when the offer was written can be a province on the far side of a
     # collapsed front by the time it lands, a turn later.
-    reachable = reach_mod.index(world_state.map_data)
+    # The index sweeps the whole map, and most treaties move no land.
+    moves_land = any(clause.get("type") == deal_mod.TILES for clause in deal_mod.clauses(deal))
+    reachable = reach_mod.index(world_state.map_data) if moves_land else None
     receiver_ids = deal_mod.receiver_ids_by_recipient(deal)
 
     kept, dropped = [], []

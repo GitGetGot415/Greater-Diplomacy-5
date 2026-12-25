@@ -819,7 +819,7 @@ class Controller:
         startup_music_pending = not IS_WEB
         while True:
             # --- THE MAGIC CPU FIX ---
-            self.clock.tick(self.target_fps)
+            self.clock.tick(min(self.target_fps, self.active_state.frame_rate_limit or self.target_fps))
 
             # --- SONG END CHECK ---
             music = self.music

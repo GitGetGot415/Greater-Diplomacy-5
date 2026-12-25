@@ -21,32 +21,47 @@ def minimap_rect(map_screen, screen_width, screen_height):
                        mini_w, mini_h)
 
 
+def _composite(source, fog, size, water_color):
+    """The miniature as it looks over one flat water color."""
+    # Composite the chroma-key source *before* smoothing. Smoothscale
+    # turns #ff00ff into near-pink edge/interior pixels (#fd00fd, etc.),
+    # which a colorkey applied afterwards cannot remove.
+    composite = pygame.Surface(source.get_size())
+    composite.fill(water_color)
+    composite.blit(source, (0, 0))
+    # The full-size renderer places this alpha-black layer immediately
+    # after the active map. Doing it before scaling gives the overview the
+    # same visibility information without revealing hidden provinces.
+    if fog is not None and fog.get_size() == source.get_size():
+        composite.blit(fog, (0, 0))
+    return pygame.transform.smoothscale(composite, size)
+
+
 def _map_image(map_screen, size, ocean_color):
-    """Return a cached miniaturized active map layer, refreshing on layer changes."""
+    """Return the miniaturized active map layer over the current ocean color.
+
+    The ocean color changes with every zoom step, but the layer does not. The
+    cache keeps the miniature over black water, and how much water shows in
+    each pixel: the difference between white and black water.
+    """
     source = map_screen.active_map
     if source is None:
         return None
     fog = map_screen.fog_map
     key = (id(source), source.get_size(), id(fog),
-           fog.get_size() if fog is not None else None,
-           tuple(size), tuple(ocean_color))
+           fog.get_size() if fog is not None else None, tuple(size))
     cached = map_screen._minimap_image_cache
     if not cached or cached[0] != key:
-        # Composite the chroma-key source *before* smoothing. Smoothscale
-        # turns #ff00ff into near-pink edge/interior pixels (#fd00fd, etc.),
-        # which a colorkey applied afterwards cannot remove.
-        composite = pygame.Surface(source.get_size())
-        composite.fill(ocean_color)
-        composite.blit(source, (0, 0))
-        # The full-size renderer places this alpha-black layer immediately
-        # after the active map. Doing it before scaling gives the overview the
-        # same visibility information without revealing hidden provinces.
-        if fog is not None and fog.get_size() == source.get_size():
-            composite.blit(fog, (0, 0))
-        image = pygame.transform.smoothscale(composite, size)
-        cached = (key, image)
+        land = _composite(source, fog, size, c.COLOR_BLACK)
+        water = _composite(source, fog, size, c.COLOR_WHITE)
+        water.blit(land, (0, 0), special_flags=pygame.BLEND_RGB_SUB)
+        cached = (key, land, water)
         map_screen._minimap_image_cache = cached
-    return cached[1]
+    _, land, water = cached
+    image = water.copy()
+    image.fill(ocean_color, special_flags=pygame.BLEND_RGB_MULT)
+    image.blit(land, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+    return image
 
 
 def draw_minimap(map_screen, surface, screen_width, screen_height):

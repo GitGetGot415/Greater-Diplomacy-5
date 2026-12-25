@@ -1498,6 +1498,26 @@ class UnassignedArmyPanelTests(unittest.TestCase):
 
 
 class MinimapTests(unittest.TestCase):
+    def test_an_ocean_color_change_recolors_the_water_without_rescaling_the_map(self):
+        water = (255, 0, 255)
+        source = pygame.Surface((40, 20))
+        source.fill(water)
+        source.fill((35, 140, 210), (0, 0, 13, 20))
+        source.set_colorkey(water)
+        fog = pygame.Surface((40, 20), pygame.SRCALPHA)
+        fog.fill((0, 0, 0, 180), (0, 0, 40, 7))
+        map_ref = map_double(active_map=source, fog_map=fog)
+        size = (9, 5)
+        minimap._map_image(map_ref, size, c.OCEAN_DARK_BLUE)
+        for ocean in ((10, 60, 120), (90, 160, 230)):
+            expected = minimap._composite(source, fog, size, ocean)
+            with patch.object(pygame.transform, "smoothscale", side_effect=AssertionError("rescaled")):
+                image = minimap._map_image(map_ref, size, ocean)
+            for x in range(size[0]):
+                for y in range(size[1]):
+                    for actual, wanted in zip(image.get_at((x, y))[:3], expected.get_at((x, y))[:3]):
+                        self.assertAlmostEqual(actual, wanted, delta=2)
+
     def test_minimap_composites_the_same_fog_layer_as_the_main_map(self):
         active_map = pygame.Surface((40, 20))
         active_map.fill((35, 140, 210))

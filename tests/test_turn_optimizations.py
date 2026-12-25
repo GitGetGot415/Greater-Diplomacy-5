@@ -12,7 +12,7 @@ import numpy as np
 import pygame
 
 from data import constants as c, queries
-from data.queries import relations
+from data.queries import movement, relations
 from map_logic import politics
 from map_logic.ai import ai_movement, ai_unit_eval, ai_tech_eval
 from map_logic.diplomacy import diplomacy_processor as dp, diplomacy_messages as messages, faction_records, treaty_effects
@@ -122,6 +122,24 @@ class PathSearchCacheTests(unittest.TestCase):
             self.assertEqual(self.route({}, targets=(3,), unit={"type": "ShipFixture", "owner": "A", "speed": 1}), [])
         self.assertEqual(self.route({}, targets=(3,), unit={"type": "Convoy", "owner": "A", "speed": 1}), [])
         self.assertEqual(len(self.cache), 5)
+
+    def test_units_with_the_same_entry_rule_ask_about_each_tile_once(self):
+        entries = {}
+        fast = {"type": "GroundFixture", "owner": "A", "speed": 2}
+        with mock.patch.object(movement, "can_land_units_enter", wraps=movement.can_land_units_enter) as enter:
+            first = self.route({}, targets=(2, 3, 4), entry_cache=entries)
+            asked = enter.call_count
+            self.route({}, targets=(2, 3, 4), unit=fast, entry_cache=entries)
+            self.assertEqual(enter.call_count, asked)
+            foreign = dict(fast, owner="B")
+            self.route({}, targets=(2, 3, 4), unit=foreign, entry_cache=entries)
+            self.assertGreater(enter.call_count, asked)
+        self.assertEqual(first, self.route({}, targets=(2, 3, 4), cache=False))
+
+    def test_convoy_entry_depends_on_the_tile_it_leaves_and_is_not_remembered(self):
+        entries = {}
+        self.route({}, unit={"type": "Convoy", "owner": "A", "speed": 1}, entry_cache=entries)
+        self.assertEqual(entries, {})
 
     def test_weighted_search_skips_a_neutral_target_and_uses_a_legal_route(self):
         self.provinces[2]["owner"] = "B"
@@ -668,6 +686,9 @@ class MapSurfaceCacheTests(unittest.TestCase):
         self.screen.terrain_map = self.screen.factions_map = self.screen.cores_map = self.screen.faction_territories_map = None
         self.screen.update_country_centers = mock.Mock()
         self.screen.show_feedback = mock.Mock()
+        self.screen.ON_DEMAND_LAYERS = Map.ON_DEMAND_LAYERS
+        self.screen.MAP_LAYER_REFRESHERS = Map.MAP_LAYER_REFRESHERS
+        self.screen.rebuild_on_demand_layer = lambda layer: Map.rebuild_on_demand_layer(self.screen, layer)
 
         Map.set_map_layer(self.screen, "POLITICAL")
         self.assertIs(self.screen.active_map, self.screen.political_map)
@@ -676,6 +697,24 @@ class MapSurfaceCacheTests(unittest.TestCase):
             Map.set_map_layer(self.screen, "RELATIONS")
         self.assertEqual(self.screen._relations_viewpoint, "B")
         self.assertEqual(self.screen._relations_scores["A"], queries.get_relation_score("B", "A", self.screen.world.nation_data))
+
+    def test_a_refresh_skips_on_demand_layers_until_their_view_opens(self):
+        rebuilt = []
+        self.screen.ON_DEMAND_LAYERS = Map.ON_DEMAND_LAYERS
+        self.screen.MAP_LAYER_REFRESHERS = {layer: lambda _screen, layer=layer: rebuilt.append(layer)
+                                            for layer in Map.ALL_MAP_LAYERS}
+        self.screen.shown_map_layers = lambda layers: Map.shown_map_layers(self.screen, layers)
+        self.assertEqual(Map.LOADED_MAP_LAYERS, ("political", "factions", "cores", "fog"))
+        for mode, expected in (("POLITICAL", list(Map.LOADED_MAP_LAYERS)),
+                               ("RELATIONS", ["political", "relations", "factions", "cores", "fog"])):
+            with self.subTest(mode=mode):
+                rebuilt.clear()
+                self.screen.map_mode = mode
+                Map.rebuild_map_layers(self.screen, *Map.ALL_MAP_LAYERS)
+                self.assertEqual(rebuilt, expected)
+        rebuilt.clear()
+        Map.rebuild_on_demand_layer(self.screen, "faction_territories")
+        self.assertEqual(rebuilt, ["faction_territories"])
 
     def test_refresh_uses_the_hovered_provinces_current_owner(self):
         self.show_relations()

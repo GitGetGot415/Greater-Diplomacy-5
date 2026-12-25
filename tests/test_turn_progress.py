@@ -1,7 +1,8 @@
 """Turn progress distinguishes pending, unused, and completed AI workloads."""
 
 import asyncio
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
+import gc
 import random
 import threading
 from types import SimpleNamespace
@@ -109,8 +110,9 @@ class ProgressValuesTests(unittest.TestCase):
 
 
 class TurnCounterTests(unittest.TestCase):
-    def trigger(self, *, disabled=False, mode="OFF", countries=("A", "B")):
-        context = BackendState()
+    def trigger(self, *, disabled=False, mode="OFF", countries=("A", "B"), map_mode="POLITICAL"):
+        context = Map.__new__(Map)
+        context.map_mode = map_mode
         context.world.scenario_settings = {"ai_disabled": disabled}
         context.draw = mock.Mock()
         for phase in ("letters", "proactive_tasks", "proactive_llm_tasks", "responsive_tasks", "movement_tasks"):
@@ -148,6 +150,23 @@ class TurnCounterTests(unittest.TestCase):
                 for phase in ("letters", "proactive_tasks", "proactive_llm_tasks", "responsive_tasks", "movement_tasks"):
                     self.assertEqual(context.session.progress[phase].total, 0)
                     self.assertEqual(context.session.progress[phase].completed, 0)
+
+    def test_refresh_work_counts_only_the_layers_that_a_turn_redraws(self):
+        # Three or four layers on screen, fog, and country labels.
+        for map_mode, expected in (("POLITICAL", 5), ("RELATIONS", 6)):
+            with self.subTest(map_mode=map_mode):
+                refresh = self.trigger(map_mode=map_mode).session.progress["refresh_tasks"]
+                self.assertEqual((refresh.completed, refresh.total), (0, expected))
+
+    def test_only_the_desktop_progress_display_lowers_the_frame_rate(self):
+        for thinking, web, model_work, expected in ((False, False, 0, None), (True, False, 0, turn_processor.c.TURN_PROGRESS_FPS),
+                                                    (True, True, 0, None), (True, False, 3, None)):
+            with self.subTest(thinking=thinking, web=web, model_work=model_work), \
+                    mock.patch("screens.game.map.IS_WEB", web):
+                game = Map.__new__(Map)
+                game.session.ai_is_thinking = thinking
+                game.session.progress["letters"].total = model_work
+                self.assertEqual(game.frame_rate_limit, expected)
 
     def test_multi_turn_setup_counts_ai_without_advancing_random_state(self):
         context = BackendState()
@@ -274,6 +293,26 @@ class TurnExitTests(unittest.IsolatedAsyncioTestCase):
 
             await asyncio.wait_for(wait_for_worker(), timeout=2)
         later_step.assert_not_called()
+
+
+class GarbageCollectionPauseTests(unittest.TestCase):
+    def test_collection_resumes_after_success_failure_and_cancellation(self):
+        self.assertTrue(gc.isenabled())
+        for phase, body in (("prepare_turn", "_prepare_turn"), ("resolve_turn_logic", "_resolve_turn_logic")):
+            for error in (None, ValueError("fixture error"), asyncio.CancelledError()):
+                with self.subTest(phase=phase, error=error):
+                    enabled = []
+
+                    async def work(_context):
+                        enabled.append(gc.isenabled())
+                        if error is not None:
+                            raise error
+
+                    with mock.patch.object(turn_processor, body, new=work):
+                        with self.assertRaises(type(error)) if error is not None else nullcontext():
+                            asyncio.run(getattr(turn_processor, phase)(BackendState()))
+                    self.assertEqual(enabled, [False])
+                    self.assertTrue(gc.isenabled())
 
 
 class MultiTurnProgressTests(unittest.TestCase):

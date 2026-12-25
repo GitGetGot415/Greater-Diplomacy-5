@@ -27,7 +27,7 @@ class StartupMusicTests(unittest.TestCase):
 
         trace = []
         state = SimpleNamespace(
-            listening_for=None, done=False, handle_events=Mock(), update=Mock(),
+            listening_for=None, done=False, frame_rate_limit=None, handle_events=Mock(), update=Mock(),
             draw=Mock(side_effect=lambda _surface: trace.append("draw")))
         controller = SimpleNamespace(
             clock=Mock(), target_fps=60, music=None,

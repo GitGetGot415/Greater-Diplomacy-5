@@ -1,5 +1,6 @@
 from data.state_access import world_for, session_for
 import asyncio
+from functools import partial
 import pygame
 from data.map import save_map
 from data.platform import run_background
@@ -11,6 +12,23 @@ from map_logic.actions.player_actions import PlayerActions, PlayerActionError, c
 import data.constants as c
 
 import traceback
+
+_LAYER_REFRESH_LABELS = {
+    "political": "Refreshing Political Map...",
+    "relations": "Refreshing Relations Map...",
+    "factions": "Refreshing Factions Map...",
+    "cores": "Refreshing Core Map...",
+    "faction_territories": "Refreshing Territories...",
+    "fog": "Refreshing Fog of War...",
+}
+
+
+def _refresh_steps(context):
+    """The (status text, callback) pairs that redraw the shown map layers after a turn."""
+    steps = [(_LAYER_REFRESH_LABELS[layer], partial(context.rebuild_map_layers, layer))
+             for layer in context.shown_map_layers(_LAYER_REFRESH_LABELS)]
+    return [*steps, ("Updating Map Labels...", context.update_country_centers)]
+
 
 def start_turn_worker(context, process, *args):
     session = session_for(context)
@@ -127,8 +145,7 @@ def trigger_ai_thread(context):
         
     turn_processor.initialize_ai_progress(context)
     
-    # Map Refresh always executes exactly 7 background render passes now
-    session_state.progress["refresh_tasks"].total = 7
+    session_state.progress["refresh_tasks"].total = len(_refresh_steps(context))
     session_state.progress["refresh_tasks"].completed = 0
 
     # Show the loading screen before turn preparation starts.
@@ -162,16 +179,7 @@ async def _resolve_turn_and_refresh(context):
 
         # 2. Define Refresh Tasks
         # Presentation is invalidated once below, before the first layer rebuild.
-        refresh_steps = [
-            ("Refreshing Political Map...", lambda: context.rebuild_map_layers("political")),
-            ("Refreshing Relations Map...", lambda: context.rebuild_map_layers("relations")),
-            ("Refreshing Factions Map...", lambda: context.rebuild_map_layers("factions")),
-            ("Refreshing Core Map...", lambda: context.rebuild_map_layers("cores")),
-            ("Refreshing Territories...", lambda: context.rebuild_map_layers("faction_territories")),
-            ("Refreshing Fog of War...", lambda: context.rebuild_map_layers("fog")),
-            ("Updating Map Labels...", context.update_country_centers)
-        ]
-
+        refresh_steps = _refresh_steps(context)
         session_state.progress["refresh_tasks"].total = len(refresh_steps)
         session_state.progress["refresh_tasks"].completed = 0
         if not is_multi or is_last_multi:

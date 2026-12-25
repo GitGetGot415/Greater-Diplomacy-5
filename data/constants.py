@@ -357,6 +357,8 @@ DEFAULT_AI_THREADS = get_starting_value("settings_config.json", "ai_threads")
 DEFAULT_AI_THREADS_LOCAL = get_starting_value("ai_defaults", "local_threads")
 
 TARGET_FPS = get_starting_value("settings_config.json", "target_fps")
+# Only the progress display changes while the AI thinks. Fewer frames leave more time for the turn.
+TURN_PROGRESS_FPS = 20
 
 # ==========================================
 # STARTING GAME RULES & TIMING

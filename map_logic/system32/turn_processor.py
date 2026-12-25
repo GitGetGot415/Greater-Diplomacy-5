@@ -1,5 +1,7 @@
 from data.state_access import world_for, session_for
 import asyncio
+import gc
+from contextlib import contextmanager
 from map_logic.diplomacy import diplomacy_processor, puppet_actions, treaty_effects
 from map_logic.ai import (ai_movement, ai_research, ai_construction, ai_diplomacy, ai_letters,
                           scripted_events, ai_handler, ai_llm_runner, ai_world, automation_logic)
@@ -46,6 +48,23 @@ async def turn_checkpoint(context):
         raise asyncio.CancelledError
 
 
+@contextmanager
+def _paused_garbage_collection():
+    """Skip cyclic garbage sweeps during one turn phase.
+
+    A phase allocates enough to start many sweeps over the whole world, and each
+    one finds almost nothing to free. Collection resumes after every phase, so a
+    batch of turns does not keep adding memory.
+    """
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        yield
+    finally:
+        if was_enabled:
+            gc.enable()
+
+
 async def prepare_turn(context):
     """Phase 1: Calculate diplomacy and generate AI movement paths.
 
@@ -55,6 +74,11 @@ async def prepare_turn(context):
     browser tab/audio scheduling alive instead of freezing for the whole
     turn; on desktop it's a no-op since this runs on its own thread/loop.
     """
+    with _paused_garbage_collection():
+        await _prepare_turn(context)
+
+
+async def _prepare_turn(context):
     world_state = world_for(context)
     session_state = session_for(context)
     session_state.releases_this_turn = {}
@@ -193,7 +217,7 @@ def snapshot_history(context):
     world_state.history[turn_idx] = snapshot
 
 async def resolve_turn_logic(context):
-    with unit_events.record_turn(context):
+    with _paused_garbage_collection(), unit_events.record_turn(context):
         await _resolve_turn_logic(context)
 
 

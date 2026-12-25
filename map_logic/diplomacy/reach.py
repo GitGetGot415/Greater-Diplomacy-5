@@ -51,7 +51,8 @@ class Reachability:
 
     Built once and reused: the two sweeps below are the expensive part and they
     do not depend on who is asking. AIWorld keeps one for the turn, the deal
-    screen keeps one for as long as it is open, and prune builds one per treaty.
+    screen keeps one for as long as it is open, and prune builds one per treaty
+    that moves land.
     """
 
     def __init__(self, map_data):

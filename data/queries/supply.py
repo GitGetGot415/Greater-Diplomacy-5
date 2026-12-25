@@ -16,6 +16,8 @@ from data.state_access import session_for, world_for
 _COMBAT_SUPPLY = ContextVar("combat_supply", default=None)
 _ATTRITION_RATE = 0.10
 _ROUTE_PROJECTION_LIMIT = 24
+# Forecasts test many blockades of the same few areas, and a topology is small.
+_TOPOLOGY_LIMIT = 512
 
 
 def _resources():
@@ -418,10 +420,19 @@ class SupplySnapshot:
                           if donor in self.allies[member]]
             if not recipients:
                 continue
+            own = network.province_area
+            # Countries with the same access share one area map. Tiles in the same
+            # areas of every map have the same recipients, so resolve those once.
+            maps = list({id(areas): areas for _, areas in recipients}.values())
+            totals = {}
             for tile, output in network.production_tiles.items():
-                reachable = tuple((member, areas[tile]) for member, areas in recipients if tile in areas)
-                if reachable:
-                    _add_resources(sources[donor, network.province_area[tile], reachable], output)
+                signature = (own[tile], *[areas.get(tile) for areas in maps])
+                if signature not in totals:
+                    reachable = tuple((member, areas[tile]) for member, areas in recipients if tile in areas)
+                    totals[signature] = sources[donor, own[tile], reachable] if reachable else None
+                total = totals[signature]
+                if total is not None:
+                    _add_resources(total, output)
         return sources
 
     def _allocate_allied_supply(self, networks, sources):
@@ -513,14 +524,39 @@ class SupplySnapshot:
             return self.for_country(country)
         key = members, tuple(changes.items()), tuple(sorted(recaptured.items()))
         if key not in self.route_projections:
-            networks = {member: self._domestic_network(member) for member in members}
-            for member, (removed, added) in changes.items():
-                networks[member] = self._build_network(member, (self._traversable(member) | added) - removed, recaptured=recaptured)
-            settled = self._settle_supply(networks, self._sharing_sources(networks))
+            settled = None if recaptured else self._unsplit_projection(country, members, changes)
+            if settled is None:
+                networks = {member: self._domestic_network(member) for member in members}
+                for member, (removed, added) in changes.items():
+                    networks[member] = self._build_network(member, (self._traversable(member) | added) - removed, recaptured=recaptured)
+                settled = self._settle_supply(networks, self._sharing_sources(networks))
             if len(self.route_projections) >= _ROUTE_PROJECTION_LIMIT:
                 del self.route_projections[next(iter(self.route_projections))]
             self.route_projections[key] = settled
         return self.route_projections[key][country]
+
+    def _unsplit_projection(self, country, members, changes):
+        """The settled networks without closed sea tiles that split no area, or None.
+
+        Sea tiles produce nothing. If the remaining tiles keep their areas and no
+        cut-off division chose its area through a closed tile, every division
+        receives the supply already settled.
+        """
+        province_areas = {}
+        for member, (removed, added) in changes.items():
+            if added or not removed <= self.sea:
+                return None
+            current = self._domestic_network(member).province_area
+            divisions = self.land_units.get(member, {})
+            if any(near in divisions and near not in current for tile in removed for near in self.neighbors[tile]):
+                return None
+            remaining, _ = self._province_areas(self._traversable(member) - removed)
+            if remaining != {tile: area for tile, area in current.items() if tile not in removed}:
+                return None
+            province_areas[member] = remaining
+        self.for_country(country)
+        return {member: (replace(self.networks[member], province_area=province_areas[member])
+                         if member in province_areas else self.networks[member]) for member in members}
 
     def _occupation_closures(self, country, tiles, occupier):
         return {member: tiles for member in self._sharing_members(country)
@@ -636,7 +672,7 @@ class SupplySnapshot:
                     if neighbor in accessible and neighbor not in province_area:
                         province_area[neighbor] = start
                         queue.append(neighbor)
-        if len(self.topologies) >= _ROUTE_PROJECTION_LIMIT:
+        if len(self.topologies) >= _TOPOLOGY_LIMIT:
             del self.topologies[next(iter(self.topologies))]
         self.topologies[accessible] = province_area, anchors
         return province_area, anchors

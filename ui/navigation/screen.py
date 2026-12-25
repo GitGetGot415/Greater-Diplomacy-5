@@ -171,6 +171,8 @@ class Screen(ScrollPaneOwner):
     # Truthy while a field must receive every key, BACK and FULLSCREEN included.
     # A screen sets it or overrides it with a property.
     listening_for = None
+    # A screen can lower the player's Max FPS setting with a property. None keeps the setting.
+    frame_rate_limit = None
     # Pixels per wheel notch: panels layered on the map, and full-screen menu lists.
     scroll_speed = 30
     list_scroll_speed = 40

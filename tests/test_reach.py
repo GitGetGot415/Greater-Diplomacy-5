@@ -17,6 +17,7 @@ the gate the AI and any scripted treaty go through as well.
 
 from data import queries
 import unittest
+from unittest import mock
 
 
 from map_logic.diplomacy import deal, deal_effects, reach
@@ -184,6 +185,12 @@ class TreatyTests(unittest.TestCase):
     def test_a_province_on_the_border_can_be_bought(self):
         self.trade(self.near["id"], "Seller")
         self.assertEqual(self.game.owner_of(self.near["id"]), "Buyer")
+
+    def test_a_treaty_without_land_does_not_sweep_the_map(self):
+        agreement = deal.new(deal.KIND_TRADE, ["Seller"], ["Buyer"],
+                             [{"type": deal.RESOURCES, "from": "Seller", "to": "Buyer", "resource": "materials", "amount": 0}])
+        with mock.patch.object(reach, "index", side_effect=AssertionError("swept the map")):
+            deal_effects.prune(agreement, self.game)
 
     def test_one_two_countries_away_cannot(self):
         notes = self.trade(self.far["id"], "Distant")

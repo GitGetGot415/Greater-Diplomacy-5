@@ -1,19 +1,19 @@
 """Read and write the turn history used by the timeline.
 
-Disk history uses compact JSON and compares two compressed representations.
-The writer stores full snapshots or snapshot changes, whichever is smaller.
+Disk history uses compact JSON. The writer stores the first snapshot and the
+changes for each later turn.
 A list change can carry an offset when entries were inserted at its front.
 Reading restores independent full snapshots for all existing callers.
-Legacy full snapshots remain supported in plain and compressed files.
+Files with full snapshots remain supported in plain and compressed files.
 Use read for history files. It prefers the compressed file.
 Use read_turn_dates for the menu. It does not retain full snapshots.
 Buffered text writes avoid json.dump's many small writes.
 """
 
-import copy
 import gzip
 import json
 import os
+import pickle
 import tempfile
 import zlib
 
@@ -236,7 +236,8 @@ def decode_history(payload, *, dates_only=False):
             previous = snapshot
         else:
             # Timeline edits or save migrations must not change another turn.
-            previous = history[turn] = copy.deepcopy(snapshot)
+            # Pickle copies this JSON data faster than deepcopy.
+            previous = history[turn] = pickle.loads(pickle.dumps(snapshot, pickle.HIGHEST_PROTOCOL))
     return history
 
 
@@ -268,7 +269,6 @@ class HistoryEncoder:
 
     def _restart(self):
         self._turns = []
-        self._full = _GzipText("{")
         self._deltas = _GzipText('{"_history_format":' + dump_compact_text(DELTA_FORMAT) + ',"turns":[')
 
     def _continues_with(self, turns):
@@ -277,11 +277,7 @@ class HistoryEncoder:
             for (old_turn, old_snapshot), (turn, snapshot) in zip(self._turns, turns))
 
     def encode(self, history):
-        """Return full snapshots or their changes, whichever compresses smaller.
-
-        Indented patches can expand large histories. Comparing actual compressed
-        sizes also handles histories with many changes.
-        """
+        """Return the first snapshot and the changes for each later turn, compressed."""
         turns = list(history.items())
         if not self._continues_with(turns):
             self._restart()
@@ -289,14 +285,13 @@ class HistoryEncoder:
             for turn, snapshot in turns[len(self._turns):]:
                 separator = "," if self._turns else ""
                 previous = self._turns[-1][1] if self._turns else None
-                self._full.write(separator + dump_compact_text(str(turn)) + ":" + dump_compact_text(snapshot))
                 self._deltas.write(separator + dump_compact_text([str(turn), _snapshot_delta(previous, snapshot)]))
                 self._turns.append((turn, snapshot))
         except BaseException:
-            # One stream can hold a turn that the other does not.
+            # The stream can hold part of a turn that is not in the list.
             self._restart()
             raise
-        return min(self._full.finished("}"), self._deltas.finished("]}"), key=len)
+        return self._deltas.finished("]}")
 
 
 def _write_compressed_history(save_path, history, encoder):

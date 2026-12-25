@@ -26,7 +26,7 @@ from ui.dialogs import file_exchange
 from data.state_access import StateAccess
 from data.session_state import LOCAL_PLAY, MAP_EDITOR
 from data.map import load_map, save_map
-from data.platform import LoadingSteps, run_background
+from data.platform import IS_WEB, LoadingSteps, run_background
 
 # Core Game State & Global UI Elements
 from ui.navigation.screen import Screen
@@ -36,7 +36,7 @@ from screens.game import map_buttons, map_input
 from ui.widgets import ui_elements
 from ui import sound_effects
 from ui.widgets.ui_elements import Button
-from ui.panels import diplomatic_popups, army_panel
+from ui.panels import diplomatic_popups, army_panel, turn_progress
 from screens.editors import menus as editor_menus
 from ui.camera.camera_handler import MapCamera
 from ui.camera import camera_handler
@@ -202,7 +202,7 @@ class Map(StateAccess, Screen):
         setup_stages = 5
         randomizing = bool(is_random and random_settings)
         asset_path = random_settings["map_path"] if randomizing else load_path
-        return (setup_stages + len(cls.ALL_MAP_LAYERS) + int(randomizing)
+        return (setup_stages + len(cls.LOADED_MAP_LAYERS) + int(randomizing)
                 + load_map.map_asset_loading_step_count(asset_path))
 
     def _load_steps(self, **settings):
@@ -233,9 +233,9 @@ class Map(StateAccess, Screen):
         self._init_ui_layout()
         self._init_selection_state()
 
-        self.relations_map = self.id_map.copy()
         self.factions_map = self.id_map.copy()
-        self.faction_territories_map = self.id_map.copy()
+        # Built when their views open. See ON_DEMAND_LAYERS.
+        self.relations_map = self.faction_territories_map = None
 
         # --- 3. RUN THE RANDOMIZER ---
         if is_random and random_settings:
@@ -243,7 +243,7 @@ class Map(StateAccess, Screen):
             random_map_generator.randomize_all_provinces(self, random_settings)
 
         # --- 4. REFRESH MAPS ---
-        for layer in self.ALL_MAP_LAYERS:
+        for layer in self.LOADED_MAP_LAYERS:
             yield f"Rendering {layer.replace('_', ' ').title()} Map..."
             self.refresh_map_layers(layer)
 
@@ -777,6 +777,18 @@ class Map(StateAccess, Screen):
             self.session.multi_turn_abort_requested = False
             self.session.multi_turn_processing_complete = not self.session.turn_exit_requested
 
+    @property
+    def frame_rate_limit(self):
+        """Slow the redraw while only turn progress is on screen.
+
+        The turn worker shares the processor with the frame loop on desktop. A
+        browser runs the turn between frames, so a slower loop would delay it.
+        The model threads panel scrolls, so it keeps the player's setting.
+        """
+        if IS_WEB or not self.session.ai_is_thinking or turn_progress.threads_panel_available(self):
+            return None
+        return c.TURN_PROGRESS_FPS
+
     def update_country_centers(self):
         """Calculates new label centers and text blobs for the map."""
         calc_country_centers(self)
@@ -787,6 +799,8 @@ class Map(StateAccess, Screen):
             self._relations_hovered_province = None
         self.base_layer = layer_name
         self.map_mode = layer_name
+        if layer_name.lower() in self.ON_DEMAND_LAYERS:
+            self.rebuild_on_demand_layer(layer_name.lower())
         layer_map = {
             "TERRAIN": self.terrain_map,
             "POLITICAL": self.political_map,
@@ -914,6 +928,10 @@ class Map(StateAccess, Screen):
         "fog": refresh_map.refresh_fog_map,
     }
     ALL_MAP_LAYERS = tuple(MAP_LAYER_REFRESHERS)
+    # Only its own view shows such a layer. Refreshes skip it while that view is
+    # closed, and opening the view rebuilds it. Its map mode is its name in capitals.
+    ON_DEMAND_LAYERS = frozenset({"relations", "faction_territories"})
+    LOADED_MAP_LAYERS = tuple(sorted(set(ALL_MAP_LAYERS) - ON_DEMAND_LAYERS, key=ALL_MAP_LAYERS.index))
 
     def invalidate_map_presentation_cache(self):
         """Discard state-derived map presentation after a player/world change.
@@ -981,16 +999,26 @@ class Map(StateAccess, Screen):
         supply, armies and the selected roster from game state, so running it
         once before the first step gives what running it before every step
         gave. Each step still drops the scaled pixels a frame may have cached
-        from the old image.
+        from the old image. On-demand layers wait until their view opens.
         """
         map_renderer.clear_viewport_scale_cache(self)
-        for layer in layers:
+        for layer in self.shown_map_layers(layers):
             try:
                 self.MAP_LAYER_REFRESHERS[layer](self)
             except KeyError as error:
                 raise ValueError(f"Unknown map layer: {layer!r}") from error
         if "fog" in layers and hasattr(self, "_tooltip_building_stamp"):
             tooltip.prepare_building_yields(self)
+
+    def shown_map_layers(self, layers):
+        """The given layers, without on-demand layers whose view is closed."""
+        return tuple(layer for layer in layers
+                     if layer not in self.ON_DEMAND_LAYERS or layer.upper() == self.map_mode)
+
+    def rebuild_on_demand_layer(self, layer):
+        """Rebuild a layer because its view opens now."""
+        map_renderer.clear_viewport_scale_cache(self)
+        self.MAP_LAYER_REFRESHERS[layer](self)
 
     def refresh_diplomacy_maps(self):
         """Unified helper to quickly refresh only diplomacy-related overlays."""
@@ -1266,6 +1294,9 @@ class Map(StateAccess, Screen):
     def selected_unit_records(self):
         """Return selected units with their current provinces, pruning stale IDs."""
         records, live_ids = [], set()
+        # Every idle frame asks, usually with nothing selected.
+        if not self.selected_unit_ids:
+            return records
         for province in self.world.map_data.values():
             for unit in province.get("units", []):
                 unit_id = unit.get("unit_id")

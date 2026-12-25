@@ -74,7 +74,7 @@ class HistoryIOTests(unittest.TestCase):
                 with self.subTest(filename=filename, delta="_history_format" in payload):
                     with opener(os.path.join(self.dir, filename), "wt", encoding="utf-8") as handle:
                         json.dump(payload, handle)
-                    with mock.patch.object(history_io.copy, "deepcopy", side_effect=AssertionError(
+                    with mock.patch.object(history_io.pickle, "dumps", side_effect=AssertionError(
                             "The history menu must not copy full snapshots")):
                         self.assertEqual(history_io.read_turn_dates(self.dir), expected)
                     self.assertEqual(history_io.read(self.dir), history)
@@ -279,20 +279,19 @@ class HistoryIOTests(unittest.TestCase):
                                  compresslevel=c.HISTORY_GZIP_LEVEL, mtime=0)
         self.assertLess(os.path.getsize(path), len(baseline))
 
-    def test_dense_changes_use_full_snapshots_when_patches_compress_worse(self):
+    def test_dense_changes_keep_every_snapshot(self):
         rng = random.Random(613)
         history = {str(turn): {"rows": [[rng.randrange(1000000) for _ in range(10)]
                                        for _ in range(100)]} for turn in range(10)}
-        full = gzip.compress(history_io.dump_compact_text(history).encode(),
-                             compresslevel=c.HISTORY_GZIP_LEVEL, mtime=0)
-        deltas = gzip.compress(history_io.dump_compact_text(history_io.encode_history(history)).encode(),
-                               compresslevel=c.HISTORY_GZIP_LEVEL, mtime=0)
-        self.assertLess(len(full), len(deltas))
-        path = history_io.write(self.dir, history)
-        self.assertLessEqual(os.path.getsize(path), len(full))
-        with gzip.open(path, "rt", encoding="utf-8") as handle:
-            self.assertEqual(json.load(handle), history)
+        history_io.write(self.dir, history)
         self.assertEqual(history_io.read(self.dir), history)
+
+    def test_a_restored_turn_can_change_without_changing_its_neighbors(self):
+        history = {str(turn): {"turn": turn, "nation_data": {"A": {"cores": [1, 2]}}} for turn in range(3)}
+        history_io.write(self.dir, history)
+        restored = history_io.read(self.dir)
+        restored["1"]["nation_data"]["A"]["cores"].append(3)
+        self.assertEqual((restored["0"], restored["2"]), (history["0"], history["2"]))
 
     def test_failed_compression_preserves_existing_history_and_removes_temporary_files(self):
         path = history_io.write(self.dir, sample_history())
@@ -307,8 +306,9 @@ class HistoryIOTests(unittest.TestCase):
         self.assertEqual(history_io.read(self.dir), sample_history())
 
     def test_rewriting_a_compressed_legacy_history_keeps_all_snapshots_and_does_not_expand_it(self):
+        # As in a real game, a turn changes a small part of the world.
         history = {str(turn): {"country": {"inbox": [{"message": i} for i in range(turn)]},
-                              "rows": [{"fixture": i, "value": turn + i} for i in range(200)]}
+                              "rows": [{"fixture": i, "value": i + (turn if i % 10 == 0 else 0)} for i in range(200)]}
                    for turn in range(20)}
         path = os.path.join(self.dir, history_io.GZ_NAME)
         with gzip.open(path, "wt", encoding="utf-8", compresslevel=c.HISTORY_GZIP_LEVEL) as handle:

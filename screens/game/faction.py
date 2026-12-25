@@ -345,7 +345,7 @@ class Faction_Territories_Screen(Screen):
 
     def start_view(self, map_ref):
         self.map_screen = map_ref
-        self.map_screen.refresh_map_layers("faction_territories")
+        self.map_screen.rebuild_on_demand_layer("faction_territories")
         self.refresh_ui()
 
     def refresh_ui(self):

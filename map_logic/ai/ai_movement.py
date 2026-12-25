@@ -884,8 +884,33 @@ def _tile_pressure(assignments, stacks, tile, capacity=None, factory_bonus=0):
 _PATH_SEARCH_CACHE_LIMIT = 128
 
 
+def _remembered_step_check(context, unit, nation_data, entry_cache):
+    """unit_move_step_check that asks once per destination for each combat owner.
+
+    Ground units and warships may enter a tile or not, whichever neighbor they
+    come from. Aircraft landings and convoys also depend on the unit or on the
+    tile it leaves, so they use the full check. Every tile pair must come from
+    the neighbor index, and no unit may be recovering from an air drop.
+    """
+    can_step = queries.unit_move_step_check(unit, nation_data, context=context)
+    unit_type = unit.get("type", "")
+    if (unit_type.startswith("Convoy") or queries.is_air_unit(unit, context=context)
+            or queries.is_air_transport(unit, context=context)):
+        return can_step
+    entries = entry_cache.setdefault(
+        (queries.get_unit_combat_owner(unit), queries.is_naval_unit(unit_type, context=context)), {})
+
+    def check(current, destination):
+        tile = destination["id"]
+        if tile not in entries:
+            entries[tile] = can_step(current, destination)
+        return entries[tile]
+
+    return check
+
+
 def _search_target_paths(context, unit, start_id, target_ids, allowed_prov_ids,
-                         is_ship, allow_embark, speed, water_ids, neighbor_ids):
+                         is_ship, allow_embark, speed, water_ids, neighbor_ids, entry_cache=None):
     """Discover candidate paths without consulting changing assignments."""
     world = world_for(context)
     provinces = world.id_to_province
@@ -893,7 +918,10 @@ def _search_target_paths(context, unit, start_id, target_ids, allowed_prov_ids,
     # A land force can plan a sea crossing before it has a conversion order.
     # Test those edges as a convoy. The order service still validates conversion
     # at the coast, and normal land movement stops before embarkation.
-    can_step = queries.unit_move_step_check(unit, nation_data, context=context)
+    if entry_cache is None:
+        can_step = queries.unit_move_step_check(unit, nation_data, context=context)
+    else:
+        can_step = _remembered_step_check(context, unit, nation_data, entry_cache)
     if allow_embark:
         embarked = unit.copy()
         queries.load_transport(embarked, "Convoy", context=context)
@@ -963,7 +991,7 @@ def _search_target_paths(context, unit, start_id, target_ids, allowed_prov_ids,
 
 def _bfs_nearest_target(context, unit, start_id, target_ids, allowed_prov_ids, target_assignments, *,
                         allow_embark=False, water_ids, neighbor_ids, target_stacks=None,
-                        target_capacity=None, path_cache=None, factory_bonuses=None):
+                        target_capacity=None, path_cache=None, entry_cache=None, factory_bonuses=None):
     """Use weighted paths to reach the target with the most room for another unit."""
     if queries.unit_is_air_drop_recovering(unit):
         return []
@@ -975,7 +1003,7 @@ def _bfs_nearest_target(context, unit, start_id, target_ids, allowed_prov_ids, t
     unit_type = unit.get("type", "")
     is_ship = _is_combat_ship(unit_type, context=context)
 
-    # This cache is scoped to one nation's order pass, where graph, entry
+    # Both caches are scoped to one nation's order pass, where graph, entry
     # permissions and waters are fixed. The complete target set matters: it
     # determines both which paths exist and where the depth cutoff starts.
     key = (start_id, frozenset(target_ids), unit_type, queries.get_base_unit_type(unit),
@@ -984,7 +1012,7 @@ def _bfs_nearest_target(context, unit, start_id, target_ids, allowed_prov_ids, t
     if valid_paths is None:
         valid_paths = _search_target_paths(
             context, unit, start_id, target_ids, allowed_prov_ids,
-            is_ship, allow_embark, speed, water_ids, neighbor_ids)
+            is_ship, allow_embark, speed, water_ids, neighbor_ids, entry_cache)
         if path_cache is not None:
             if len(path_cache) >= _PATH_SEARCH_CACHE_LIMIT:
                 path_cache.clear()
@@ -3461,6 +3489,7 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
     # hostile fleets on the way to a landing.
     ground_route_ids = allowed_prov_ids.difference(unsafe_waters, front.given_up if front is not None else ())
     path_cache = {}
+    entry_cache = {}
     survival_cache = {}
 
     def claim(tile, from_tile=None):
@@ -3512,6 +3541,7 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
             target_stacks=naval_stacks if is_ship else target_stacks,
             target_capacity=target_capacity,
             path_cache=path_cache,
+            entry_cache=entry_cache,
             factory_bonuses=None if is_ship else factory_bonuses,
         )
 
@@ -3892,6 +3922,7 @@ def _assign_maintenance_orders(context, ai_name, units_info, ctx,
     world = ai_world.for_screen(context)
     unit_library = queries.get_unit_library(context)
     path_cache = {}
+    entry_cache = {}
     tech_tree = queries.get_tech_tree(context)
     naval_repair_trip_cutoff = (ai_tuning.AI_REPAIR_HEALTH_FRACTION
                                 if queries.get_enemies(ai_name, world_state.nation_data)
@@ -3930,7 +3961,7 @@ def _assign_maintenance_orders(context, ai_name, units_info, ctx,
                     return best_path
         path = _bfs_nearest_target(
             context, unit, curr_id, set(targets), ship_trip_tiles if is_ship else trip_tiles, target_assignments,
-            water_ids=water_ids, neighbor_ids=neighbor_ids, path_cache=path_cache)
+            water_ids=water_ids, neighbor_ids=neighbor_ids, path_cache=path_cache, entry_cache=entry_cache)
         return path or None
 
     # Units already on a trip count against the cap, so a nation cannot send

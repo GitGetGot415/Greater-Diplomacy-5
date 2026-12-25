@@ -5,6 +5,7 @@
 
 import pickle
 from dataclasses import dataclass, field
+from functools import cache
 from data.world_nations import WorldNations
 
 
@@ -78,18 +79,23 @@ class RuntimeRules:
         self.revision += 1
 
 
+@cache
+def _state_access():
+    """Resolve the circular import once, because every stat lookup reads the world's rules."""
+    from data import state_access
+    return state_access
+
+
 def for_world(context):
     """Initialize world content lazily. A library carries the rules of the world it came from."""
-    # Local import: avoids a circular import with data.queries.
-    from data import queries
-    # Local import: avoids a circular import with data.state_access.
-    from data.state_access import world_for
-
     if isinstance(context, ActiveLibrary):
         return context.runtime_rules
-    world = world_for(context)
+    world = _state_access().world_for(context)
     runtime = world.runtime_rules
     if not runtime.libraries:
+        # Local import: avoids a circular import with data.queries.
+        from data import queries
+
         runtime.rebuild(world.scenario_settings, {
             name: queries._load_cached_json(name)
             for name in ('unit_library', 'building_library', 'tech_tree')}, map_editor=_is_map_editor(context))
@@ -107,28 +113,22 @@ def rebuild(context, *, reload_defaults=False):
     """Reconstruct one world's content after loading, editing, or snapshot replacement."""
     # Local import: avoids a circular import with data.queries.
     from data import queries
-    # Local import: avoids a circular import with data.state_access.
-    from data.state_access import world_for
 
     runtime = for_world(context)
     defaults = {name: queries._load_cached_json(name, reload=reload_defaults)
                 for name in ('unit_library', 'building_library', 'tech_tree')}
-    runtime.rebuild(world_for(context).scenario_settings, defaults, map_editor=_is_map_editor(context))
+    runtime.rebuild(_state_access().world_for(context).scenario_settings, defaults, map_editor=_is_map_editor(context))
     return runtime
 
 
 def flag(context, name, default=False):
     # Local import: avoids a circular import with data.queries.
     from data import queries
-    # Local import: avoids a circular import with data.state_access.
-    from data.state_access import world_for
-    return queries.get_scenario_flag(name, default, world_for(context).scenario_settings)
+    return queries.get_scenario_flag(name, default, _state_access().world_for(context).scenario_settings)
 
 
 def value(context, name, default, cast=float):
-    # Local import: avoids a circular import with data.state_access.
-    from data.state_access import world_for
-    raw = world_for(context).scenario_settings.get(name, default)
+    raw = _state_access().world_for(context).scenario_settings.get(name, default)
     try:
         return cast(raw)
     except (ValueError, TypeError):
