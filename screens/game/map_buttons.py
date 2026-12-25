@@ -68,6 +68,8 @@ LEFT_UI_BAR_SQUARE_ROWS = {
 }
 LEFT_UI_BAR_SQUARE_SIZE = (36, 36)
 LEFT_UI_BAR_SQUARE_STEP_X = (LEFT_UI_BAR_BUTTON_SIZE[0] - LEFT_UI_BAR_SQUARE_SIZE[0]) // 2
+# These labels need a smaller font to fit beside their icons.
+LEFT_UI_BAR_FONT_SIZES = {"btn_gp_automation": 14, "btn_gp_focus": 14, "btn_gp_factories": 18}
 # The slider label starts 25 pixels above the track.
 CAMERA_TILT_SLIDER_GAP = 30
 CAMERA_TILT_SLIDER_WIDTH = 120
@@ -507,10 +509,10 @@ def _build_left_bar_buttons(map_screen):
          lambda: player_diplomacy_actions.open_claims_menu(map_screen)),
         ("btn_gp_puppets", 6, "Puppets", "puppet",
          lambda: player_diplomacy_actions.open_puppets_menu(map_screen)),
-        ("btn_gp_automation", 7, "Automation", None,
+        ("btn_gp_automation", 7, "Automation", "lightbulb",
          _sub_screen_opener(map_screen, "screens.game.automation_screen", "Automation_Screen")),
         ("btn_gp_politics", 8, "Politics", "tophat", politics_callback),
-        ("btn_gp_focus", 9, "Focus Trees", None, lambda: open_focus_tree(map_screen)),
+        ("btn_gp_focus", 9, "Focus Trees", "no_mission", lambda: open_focus_tree(map_screen)),
         ("btn_gp_factories", 10, "Factories", "industry",
          _sub_screen_opener(map_screen, "screens.game.factories_screen", "Factories_Screen")),
     )
@@ -531,11 +533,10 @@ def _build_left_bar_buttons(map_screen):
         is_square = row in LEFT_UI_BAR_SQUARE_ROWS
         column = LEFT_UI_BAR_SQUARE_ROWS[row].index(attr) if is_square else 0
         x = LEFT_UI_BAR_X + LEFT_UI_BAR_SQUARE_STEP_X * column
-        # The factory symbol leaves too little room for its label at the standard size.
-        font_preset = "normal" if attr == "btn_gp_factories" else "button"
         setattr(map_screen, attr, Button(x, _left_bar_row_y(row),
                                    LEFT_UI_BAR_SQUARE_SIZE if is_square else LEFT_UI_BAR_BUTTON_SIZE, "pink", label, action,
-                                   image=image, show_text=not is_square, font_preset=font_preset, sound_kind=sound_kind))
+                                   image=image, show_text=not is_square,
+                                   font_size=LEFT_UI_BAR_FONT_SIZES.get(attr), sound_kind=sound_kind))
 
     slider_y = map_screen.btn_gp_factories.rect.bottom + CAMERA_TILT_SLIDER_GAP
     map_screen.slider_camera_tilt = Slider(LEFT_UI_BAR_X, slider_y, CAMERA_TILT_SLIDER_WIDTH, "Camera Tilt", map_screen.camera_tilt_slider_val, map_screen.set_camera_tilt)
@@ -1147,6 +1148,9 @@ def _update_gameplay_buttons(map_screen, is_sel, is_thinking):
         btn.visible = country_visible
     country = map_screen.session.player_country
     map_screen.btn_gp_focus.visible = country_visible
+    focus_progress = focus_trees.progress_for(map_screen.world, country)
+    has_focus = "queued" in focus_progress or "active" in focus_progress
+    map_screen.btn_gp_focus.image = ui_elements.UI_ICONS.get("strike" if has_focus else "no_mission")
     map_screen.btn_gp_factories.visible = country_visible and queries.is_playable(country, map_screen.world.nation_data)
     map_screen.btn_gp_focus.disabled = (not focus_trees.enabled(map_screen.world)
                                         or not (focus_trees.has_trees(map_screen.world) if country == "Spectator"
