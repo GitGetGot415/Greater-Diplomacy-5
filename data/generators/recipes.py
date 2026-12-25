@@ -453,19 +453,19 @@ NAVAL_UNIT_RECIPES = [
 ]
 
 AIR_UNIT_RECIPES = [
-    #YR    NAME                   HP    ATK   DEF  SPD MAT    MAN   FUEL TIME BOMB  ROLE         RNG  AAMULT CONSUME IMMUNE FORT  CARGO UPGRADES                                                                                                            OPTIONS
-    (1910, 'Biplane Fighter',     2000, 120,  0,   1,  1000,  500,  60,  2,   None, 'fighter',   60,  10,    None,   None,  None, None, (5, 4, {'health': 100, 'attack': 20, 'air_range_px': 5}),                                                           {}),
-    (1915, 'Biplane Bomber',      3000, 600,  0,   1,  2000,  500,  80,  3,   None, 'bomber',    80,  None,  None,   None,  True, None, (3, 5, {'health': 500, 'attack': 100, 'air_range_px': 10}),                                                         {}),
-    (1910, 'Zeppelin',            3000, 300,  0,   1,  2000,  500,  60,  4,   None, 'bomber',    120, None,  None,   None,  True, None, (1, 1, {}),                                                                                                         {}),
-    (1930, 'Monoplane Fighter',   3000, 250,  50,  1,  3000,  500,  100, 3,   None, 'fighter',   100, 8,     None,   None,  None, None, (5, 4, {'health': 200, 'attack': 50, 'defense': 10, 'air_range_px': 5}),                                            {}),
-    (1930, 'Monoplane Bomber',    5000, 1000, 120, 1,  4000,  500,  120, 4,   None, 'bomber',    120, None,  None,   None,  True, None, (5, 5, {'health': 200, 'attack': 100, 'defense': 20, 'cost_materials': 400, 'air_range_px': 20}),                   {}),
-    (1930, 'Monoplane Transport', 1000, 0,    0,   1,  9000,  1000, 200, 4,   None, 'transport', 60,  None,  None,   None,  None, 1,    (3, 5, {'cost_materials': 500, 'air_range_px': 10}),                                                                {}),
-    (1940, 'V1 Flying Bomb',      1000, 800,  0,   1,  1000,  0,    60,  2,   None, 'strike',    100, None,  True,   None,  True, None, (1, 1, {}),                                                                                                         {}),
-    (1945, 'V2 Rocket',           2000, 1200, 0,   1,  2000,  0,    80,  3,   None, 'strike',    150, None,  True,   True,  True, None, (1, 1, {}),                                                                                                         {}),
-    (1960, 'ICBM',                3000, 2000, 0,   1,  3000,  0,    120, 4,   None, 'strike',    600, None,  True,   True,  True, None, (1, 1, {}),                                                                                                         {}),
-    (1950, 'Jet Fighter',         4000, 1000, 100, 1,  5000,  500,  160, 4,   None, 'fighter',   200, 4,     None,   None,  None, None, (63, 4, {'health': 200, 'attack': 100, 'defense': 20, 'cost_materials': 200, 'cost_fuel': 10, 'air_range_px': 5}),  {}),
-    (1955, 'Jet Bomber',          6000, 1600, 200, 1,  6000,  500,  160, 6,   None, 'bomber',    300, None,  None,   None,  True, None, (50, 5, {'health': 200, 'attack': 200, 'defense': 20, 'cost_materials': 500, 'cost_fuel': 20, 'air_range_px': 10}), {}),
-    (1955, 'Jet Transport',       2000, 0,    0,   1,  25000, 1000, 500, 6,   None, 'transport', 100, None,  None,   None,  None, 2,    (50, 5, {'health': 200, 'cost_materials': 1000, 'air_range_px': 20}),                                               {}),
+    #YR    NAME                   HP    ATK    DEF  SPD MAT    MAN   FUEL TIME BOMB  ROLE         RNG  AAMULT CONSUME IMMUNE FORT  CARGO UPGRADES                                                                                                            OPTIONS
+    (1910, 'Biplane Fighter',     2000, 120,   0,   1,  1000,  500,  60,  2,   None, 'fighter',   60,  10,    None,   None,  None, None, (5, 4, {'health': 100, 'attack': 20, 'air_range_px': 5}),                                                           {}),
+    (1915, 'Biplane Bomber',      3000, 600,   0,   1,  2000,  500,  80,  3,   None, 'bomber',    80,  None,  None,   None,  True, None, (3, 5, {'health': 500, 'attack': 100, 'air_range_px': 10}),                                                         {}),
+    (1910, 'Zeppelin',            3000, 300,   0,   1,  2000,  500,  60,  4,   None, 'bomber',    120, None,  None,   None,  True, None, (1, 1, {}),                                                                                                         {}),
+    (1930, 'Monoplane Fighter',   3000, 250,   50,  1,  3000,  500,  100, 3,   None, 'fighter',   100, 8,     None,   None,  None, None, (5, 4, {'health': 200, 'attack': 50, 'defense': 10, 'air_range_px': 5}),                                            {}),
+    (1930, 'Monoplane Bomber',    5000, 1000,  120, 1,  4000,  500,  120, 4,   None, 'bomber',    120, None,  None,   None,  True, None, (5, 5, {'health': 200, 'attack': 100, 'defense': 20, 'cost_materials': 400, 'air_range_px': 20}),                   {}),
+    (1930, 'Monoplane Transport', 1000, 0,     0,   1,  9000,  1000, 200, 4,   None, 'transport', 60,  None,  None,   None,  None, 1,    (3, 5, {'cost_materials': 500, 'air_range_px': 10}),                                                                {}),
+    (1940, 'V1 Flying Bomb',      1000, 1200,  0,   1,  1000,  0,    60,  2,   None, 'strike',    100, None,  True,   None,  True, None, (1, 1, {}),                                                                                                         {}),
+    (1945, 'V2 Rocket',           1000, 2400,  0,   1,  2000,  0,    80,  3,   None, 'strike',    150, None,  True,   True,  True, None, (1, 1, {}),                                                                                                         {}),
+    (1960, 'ICBM',                1000, 10000, 0,   1,  20000, 0,    240, 10,  None, 'strike',    800, None,  True,   True,  True, None, (1, 1, {}),                                                                                                         {}),
+    (1950, 'Jet Fighter',         4000, 1000,  100, 1,  5000,  500,  160, 4,   None, 'fighter',   200, 4,     None,   None,  None, None, (63, 4, {'health': 200, 'attack': 100, 'defense': 20, 'cost_materials': 200, 'cost_fuel': 10, 'air_range_px': 5}),  {}),
+    (1955, 'Jet Bomber',          6000, 1600,  200, 1,  6000,  500,  160, 6,   None, 'bomber',    300, None,  None,   None,  True, None, (50, 5, {'health': 200, 'attack': 200, 'defense': 20, 'cost_materials': 500, 'cost_fuel': 20, 'air_range_px': 10}), {}),
+    (1955, 'Jet Transport',       2000, 0,     0,   1,  25000, 1000, 500, 6,   None, 'transport', 100, None,  None,   None,  None, 2,    (50, 5, {'health': 200, 'cost_materials': 1000, 'air_range_px': 20}),                                               {}),
 ]
 
 
@@ -743,7 +743,7 @@ RESEARCH_RECIPES = [
         (unit_years("Monoplane Transport"), 'monoplane_transport',     'AIR', 1800, {'biplane_bomber': 3},                  {"NAME": 'Monoplane Transport'}),
         (unit_years("V1 Flying Bomb"),      'v1_flying_bomb',          'AIR', 900,  {},                                     {"NAME": 'V1 Flying Bomb'}),
         (unit_years("V2 Rocket"),           'v2_rocket',               'AIR', 1200, {'v1_flying_bomb': 1},                  {"NAME": 'V2 Rocket'}),
-        (unit_years("ICBM"),                'icbm',                    'AIR', 1200, {'v2_rocket': 1},                       {"NAME": 'ICBM'}),
+        (unit_years("ICBM"),                'icbm',                    'AIR', 1800, {'v2_rocket': 1},                       {"NAME": 'ICBM'}),
         ([1945],                            'jet_engine',              'AIR', 2400, {},                                     {"NAME": 'Jet Engine'}),
         (unit_years("Jet Fighter"),         'jet_fighter',             'AIR', 1800, {'piston_fighter': 5, 'jet_engine': 1}, {"NAME": 'Jet Fighter'}),
         (unit_years("Jet Bomber"),          'jet_bomber',              'AIR', 2400, {'piston_bomber': 5, 'jet_fighter': 1}, {"NAME": 'Jet Bomber'}),
