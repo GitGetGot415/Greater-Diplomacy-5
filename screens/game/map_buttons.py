@@ -64,7 +64,7 @@ LEFT_UI_BAR_START_Y = 110 - LEFT_UI_BAR_STEP_Y
 # Rows of three icon-only squares that fill the bar's width, left to right.
 LEFT_UI_BAR_SQUARE_ROWS = {
     1: ("btn_gp_edit", "btn_gp_econ", "btn_gp_rd"),
-    3: ("btn_gp_save", "btn_gp_settings", "btn_gp_music"),
+    2: ("btn_gp_save", "btn_gp_settings", "btn_gp_music"),
 }
 LEFT_UI_BAR_SQUARE_SIZE = (36, 36)
 LEFT_UI_BAR_SQUARE_STEP_X = (LEFT_UI_BAR_BUTTON_SIZE[0] - LEFT_UI_BAR_SQUARE_SIZE[0]) // 2
@@ -497,11 +497,11 @@ def _build_left_bar_buttons(map_screen):
         ("btn_gp_econ", 1, "Economy",
          "economy(the_economy_of_a_country_to_be_unusually_specific)", econ_callback),
         ("btn_gp_rd", 1, "R&D", "research", research_callback),
-        ("btn_gp_msgs", 2, "Metadata" if map_screen.session.is_editor else "Mail",
+        ("btn_gp_save", 2, "Save", "save", map_screen.save_map_data),
+        ("btn_gp_settings", 2, "Settings", "settings", lambda: map_screen.change_state("SETTINGS")),
+        ("btn_gp_music", 2, "Music", "music", lambda: map_screen.change_state("MUSIC_PLAYER")),
+        ("btn_gp_msgs", 3, "Metadata" if map_screen.session.is_editor else "Mail",
          "core" if map_screen.session.is_editor else "mail", msgs_callback),
-        ("btn_gp_save", 3, "Save", "save", map_screen.save_map_data),
-        ("btn_gp_settings", 3, "Settings", "settings", lambda: map_screen.change_state("SETTINGS")),
-        ("btn_gp_music", 3, "Music", "music", lambda: map_screen.change_state("MUSIC_PLAYER")),
         ("btn_gp_faction", 4, "Faction", "faction", lambda: map_screen.change_state("FACTION")),
         ("btn_gp_claims", 5, "Claims", "paper",
          lambda: player_diplomacy_actions.open_claims_menu(map_screen)),
