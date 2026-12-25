@@ -245,7 +245,7 @@ EQUIPMENT_STAGES = {
         (1890, "Magazine Carbines",       600,  300, 0,  2,  800,  2000, 0,   3,   None, (5, 4, {'health': 20, 'cost_materials': 20})),
         (1910, "Supported Cavalry",       700,  300, 0,  2,  900,  2000, 0,   3,   None, (2, 4, {'health': 50, 'cost_materials': 50})),
         (1918, "Mounted Rifle Cavalry",   800,  300, 0,  2,  1000, 2000, 0,   3,   None, (3, 4, {'health': 50, 'cost_materials': 50})),
-        (1934, "Modern Cavalry",          1100, 300, 0,  2,  1260, 2000, 0,   3,   None, (10, 4, {'health': 100, 'cost_materials': 60})),
+        (1934, "Modern Cavalry",          1000, 300, 0,  2,  1200, 2000, 0,   3,   None, (10, 4, {'health': 100, 'cost_materials': 60})),
     ],
     "militia": [
         #YR    NAME                          HP    ATK  DEF SPD MAT  MAN   FUEL TIME BOMB  UPGRADES
@@ -660,7 +660,7 @@ RESEARCH_RECIPES = [
         #YEARS                             ID                            CAT         COST  REQ                                OPTIONS
         (equipment_years("infantry_type"), "infantry_type",              "INFANTRY", 900,  {},                                {}),
         (equipment_years("cavalry"),       "cavalry",                    "INFANTRY", 1200, {},                                {"GATES": CAVALRY_LEVEL_GATES}),
-        ([CAVALRY_TRAINING_YEAR],          "improved_cavalry_training",  "INFANTRY", 1200, CAV,                               {"NAME": "Improved Cavalry Training", "level_icons": {"1": "Clock"}, "unit_production_time": {"unit_families": ["Cavalry"], "turns": 2}}),
+        ([CAVALRY_TRAINING_YEAR],          "improved_cavalry_training",  "INFANTRY", 1200, CAV,                               {"NAME": "Improved Cavalry Training", "level_icons": {"1": "Clock"}, "unit_training": {"unit_families": ["Cavalry"], "turns": 2, "health": 100}}),
         (equipment_years("militia"),       "militia",                    "INFANTRY", 600,  {},                                {}),
         (equipment_years("artillery"),     "artillery",                  "INFANTRY", 900,  {},                                {}),
         ([1930],                           "trucks",                     "INFANTRY", 1800, {},                                {}),

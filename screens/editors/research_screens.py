@@ -186,6 +186,8 @@ class Research_List_Screen(NationListOverlayScreen):
             self.default_research = new_data.copy()
             for cid in self.active_countries:
                 self.map_screen.world.nation_data[cid].setdefault("research", {}).update(new_data)
+            queries.refresh_unit_stats(self.map_screen.world.map_data, self.map_screen.world.nation_data,
+                                       queries.get_unit_library(self.map_screen))
             self.map_screen.show_feedback("Research saved for all countries and set as the map default.")
 
         self._open_editor("ALL COUNTRIES", base_data, save)

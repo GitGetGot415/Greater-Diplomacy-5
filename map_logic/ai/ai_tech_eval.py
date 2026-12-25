@@ -23,7 +23,6 @@ is worth more when the enemy is armoured.
 strings like "+100 Base Fuel/Turn" for the research screen.
 """
 
-import collections
 
 import data.constants as c
 from map_logic.ai import ai_tuning
@@ -136,6 +135,20 @@ def _conversion_gain(level, prices, income):
     return prices["fuel"] * freed * c.FUEL_CONVERSION_RATIO - prices["materials"] * freed
 
 
+def _best_by_role(values):
+    """Return the highest unit score of each role."""
+    best = {}
+    for value in values:
+        best[value.role] = max(best.get(value.role, 0.0), value.score)
+    return best
+
+
+def _best_improvement(values, best_now):
+    """Return the largest score gain over the best current unit of the same role, or of any role when it has none."""
+    fallback = max(best_now.values(), default=0.0)
+    return max((value.score - (best_now.get(value.role) or fallback) for value in values), default=0.0)
+
+
 class UnitGains:
     """Per-tech unit value, scored in one pass over every reachable unit.
 
@@ -158,19 +171,25 @@ class UnitGains:
         self._values = ai_unit_eval.evaluate(sorted(reachable), unit_library, ctx)
         self._current = set(current_names)
 
-        self._best_now = collections.defaultdict(float)
-        for name, value in self._values.items():
-            if name in self._current:
-                self._best_now[value.role] = max(self._best_now[value.role], value.score)
+        self._best_now = _best_by_role(value for name, value in self._values.items() if name in self._current)
 
-        # A new production time unlocks no unit, so value the units that the nation already builds.
-        self._trained = {}
         tree = queries.get_tech_tree(unit_library)
-        for tech in tech_keys:
-            if "unit_production_time" in tree.get(tech, {}):
-                turns = queries.get_trained_production_turns({**research, tech: 1}, context=unit_library)
-                self._trained[tech] = list(ai_unit_eval.evaluate(
-                    sorted(self._current), unit_library, ctx._replace(trained_turns=turns)).values())
+        self._training_gains = {
+            tech: self._training_gain(queries.get_unit_training({**research, tech: 1}, context=unit_library), unit_library, ctx)
+            for tech in tech_keys if "unit_training" in tree.get(tech, {})}
+
+    def _training_gain(self, training, unit_library, ctx):
+        """Compare trained units with the units that the nation builds now.
+
+        Scores are relative to the average of the scored set, so both versions share one set.
+        """
+        current = {name: queries.get_trained_unit_stats(name, unit_library, ctx.training) for name in sorted(self._current)}
+        trained = {f"{name} (Trained)": stats for name in current
+                   if (stats := queries.get_trained_unit_stats(name, unit_library, training)) != current[name]}
+        library = {**current, **trained}
+        values = ai_unit_eval.evaluate(library, library, ctx._replace(training=None))
+        return _best_improvement((value for name, value in values.items() if name in trained),
+                                 _best_by_role(value for name, value in values.items() if name in current))
 
     def best_score(self):
         """Combat per unit of resource pain from the best thing we can build.
@@ -182,7 +201,7 @@ class UnitGains:
                    default=0.0)
 
     def gain(self, tech_key):
-        """How much better the best unit this tech unlocks or speeds up is than what we field.
+        """How much better the best unit this tech unlocks or improves is than what we field.
 
         Compared within the unit's own role, because a better tank does not make
         a better body redundant -- only a better tank does.
@@ -193,14 +212,8 @@ class UnitGains:
         one-attack, ten-health unit that costs a fortune counted as progress
         purely because it was the only thing in its column.
         """
-        best = 0.0
-        unlocked = [self._values.get(name) for name in self._unlocks.get(tech_key, ())]
-        for value in unlocked + self._trained.get(tech_key, []):
-            if not value:
-                continue
-            baseline = self._best_now.get(value.role) or self.best_score()
-            best = max(best, value.score - baseline)
-        return max(0.0, best)
+        unlocked = [self._values[name] for name in self._unlocks.get(tech_key, ()) if name in self._values]
+        return max(0.0, _best_improvement(unlocked, self._best_now), self._training_gains.get(tech_key, 0.0))
 
 
 def built_levels(provinces, building_library):

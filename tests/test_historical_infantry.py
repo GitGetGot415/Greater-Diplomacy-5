@@ -110,7 +110,7 @@ class HistoricalInfantryTests(unittest.TestCase):
                 self.assertTrue(queries.is_unit_unlocked(name, self.country["research"], self.library))
 
     def test_paid_local_recruitment_reads_historical_unit_data(self):
-        trained = queries.get_trained_production_turns(self.final_research)
+        trained = queries.get_unit_training(self.final_research)
         for name in self.production_units:
             stats = queries.get_trained_unit_stats(name, self.production_units, trained)
             self.country["research"] = self.final_research.copy()

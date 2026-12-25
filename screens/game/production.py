@@ -363,7 +363,7 @@ class Production_Screen(Screen):
                                 queries.get_condensed_unit_name(unit_name, self.unit_library),
                                 (lambda: self.buy_unit(unit_name)) if can_activate else _no_action)
 
-        stats = {**self.unit_library[unit_name], **quote.cost, "production_time": quote.order["turns_remaining"]}
+        stats = {**self._trained_stats(unit_name), **quote.cost, "production_time": quote.order["turns_remaining"]}
         if stats.get("air_role") == "fighter" and id(stats) not in self.air_damage_labels:
             text = f"(Air Dmg x{stats.get('air_attack_multiplier', 1.0):g})"
             self.air_damage_labels[id(stats)] = fonts.get("small").render(text, True, c.COLOR_SUCCESS_GREEN)
@@ -457,11 +457,14 @@ class Production_Screen(Screen):
                     highest_lvl, highest_unlocked = lvl, name
         return highest_unlocked
 
+    def _trained_stats(self, unit_name):
+        training = queries.get_unit_training(self._owner_research(), context=self.map_screen)
+        return queries.get_trained_unit_stats(unit_name, self.unit_library, training, context=self.map_screen)
+
     def _unit_speed_sort_key(self, unit_name):
         # Fastest-to-build units float to the top of their category;
         # materials cost is the tiebreaker when build time is equal.
-        trained = queries.get_trained_production_turns(self._owner_research(), context=self.map_screen)
-        stats = queries.get_trained_unit_stats(unit_name, self.unit_library, trained, context=self.map_screen)
+        stats = self._trained_stats(unit_name)
         return (stats.get('production_time', 0), stats.get('cost_materials', 0))
 
     def _add_unit_group_rows(self, groups, btn_color):

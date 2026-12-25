@@ -244,7 +244,7 @@ def randomize_all_provinces(context, settings):
 
         # Helper to generate a fresh unit dictionary so pointers aren't shared across provinces
         def generate_unit(nation, u_name):
-            return queries.create_unit_dict(u_name, nation, unit_library)
+            return queries.create_unit_dict(u_name, nation, unit_library, world_state.nation_data)
 
         for nation in active_nations:
             owned_provs = [p for p in valid_land_provinces if p["owner"] == nation]

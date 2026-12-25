@@ -52,8 +52,8 @@ class RuntimeRules:
                 if family in settings.get(key, {}):
                     stats[time_key] = settings[key][family]
         for key, turns in settings.get('unit_research_turn_overrides', {}).items():
-            if 'unit_production_time' in tree.get(key, {}):
-                tree[key]['unit_production_time']['turns'] = turns
+            if 'unit_training' in tree.get(key, {}):
+                tree[key]['unit_training']['turns'] = turns
         disabled = set()
         for library, key in ((units, 'unit_disabled'), (buildings, 'building_disabled')):
             for name in list(library):
@@ -65,8 +65,8 @@ class RuntimeRules:
                     disabled.add(tech)
                 del library[name]
         # Training for disabled families only would have no effect.
-        disabled.update(key for key, stats in tree.items() if 'unit_production_time' in stats
-                        and set(stats['unit_production_time']['unit_families']) <= set(settings.get('unit_disabled', [])))
+        disabled.update(key for key, stats in tree.items() if 'unit_training' in stats
+                        and set(stats['unit_training']['unit_families']) <= set(settings.get('unit_disabled', [])))
         for key in disabled:
             tree.pop(key, None)
         if disabled:

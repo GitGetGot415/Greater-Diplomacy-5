@@ -30,7 +30,7 @@ def process_national_research(context, *, economies=None):
             project["points_remaining"] -= bonus.get(tech_key, 0)
 
             if project["points_remaining"] <= 0:
-                _finish_research_level(country_data, tech_key)
+                _finish_research_level(context, country_name, tech_key)
                 
                 if country_name == session_state.player_country:
                     context.show_feedback(f"Research complete: {queries.get_tech_display_name(tech_key, context=context)}.")
@@ -39,10 +39,13 @@ def process_national_research(context, *, economies=None):
                 queue.pop(i)
 
 
-def _finish_research_level(country, tech_key):
+def _finish_research_level(context, country_id, tech_key):
+    country = world_for(context).nation_data[country_id]
     research = country.setdefault("research", {})
+    training = queries.get_unit_training(research, context=context)
     research[tech_key] = research.get(tech_key, 0) + 1
     country.get("research_progress", {}).pop(tech_key, None)
+    queries.refresh_trained_unit_stats(context, country_id, training)
 
 
 def grant_research(context, country_id, tech_key, target_level, points=None):
@@ -62,7 +65,7 @@ def grant_research(context, country_id, tech_key, target_level, points=None):
     project = next((entry for entry in queue if entry["tech_name"] == tech_key), None)
     remaining = project["points_remaining"] if project is not None else country.get("research_progress", {}).get(tech_key, tech["cost"])
     if points is None or points >= remaining:
-        _finish_research_level(country, tech_key)
+        _finish_research_level(context, country_id, tech_key)
         if project is not None:
             queue.remove(project)
     elif project is not None:

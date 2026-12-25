@@ -188,7 +188,8 @@ def set_unit_owner(unit, country_id, *, context=None):
             member.pop("puppet_commander", None)
         if context is not None and country_id != old_owner:
             nation_data = world_for(context).nation_data
-            if politics.unit_stat_policies(nation_data, old_owner) or politics.unit_stat_policies(nation_data, country_id):
+            if (politics.unit_stat_policies(nation_data, old_owner) or politics.unit_stat_policies(nation_data, country_id)
+                    or owner_training(nation_data, old_owner) != owner_training(nation_data, country_id)):
                 apply_library_stats(member, queries.get_unit_library(context), nation_data)
 
 
@@ -297,6 +298,19 @@ def refresh_policy_unit_stats(context, owner, previous):
         refresh_unit_stats(world.map_data, world.nation_data, queries.get_unit_library(context), owners={owner})
 
 
+def refresh_trained_unit_stats(context, owner, previous):
+    """Refresh stored stats when a research change alters the owner's unit training."""
+    world = world_for(context)
+    if previous != queries.get_unit_training(world.nation_data[owner].get("research", {}), context=context):
+        refresh_unit_stats(world.map_data, world.nation_data, queries.get_unit_library(context), owners={owner})
+
+
+def owner_training(nation_data, owner):
+    """Return the unit training of one country. Units without country records have none."""
+    research = (nation_data or {}).get(owner, {}).get("research")
+    return queries.get_unit_training(research, context=nation_data) if research else {}
+
+
 def library_unit_stats(stats, health_multiplier=1.0):
     """Return the combat fields a unit record copies from its library entry."""
     health = stats.get("health", c.DEFAULT_UNIT_HP)
@@ -312,7 +326,7 @@ def max_health_multiplier(nation_data, owner):
 
 
 def country_unit_stats(stats, nation_data, owner, *, transport=False):
-    """Derive effective record stats from the library or a transport's own base stats."""
+    """Derive effective record stats from trained library stats or a transport's own base stats."""
     land = not (stats.get("naval_unit") or stats.get("air_role"))
     multiplier = (politics.effect_multiplier(nation_data, owner, "max_health") if transport
                   else max_health_multiplier(nation_data, owner))
@@ -338,18 +352,19 @@ def apply_library_stats(unit, unit_library, nation_data=None):
 
     Library entries supply the base stats. Unit records hold the effective
     values and refresh on load, type changes, and relevant politics changes.
-    With ``nation_data``, Quality and active policies modify the combat stats.
+    With ``nation_data``, unit training, Quality, and active policies modify the combat stats.
     A Convoy or Truck takes its own stats from the shared constants and keeps
     the carried unit's library stats in its original_* fields.
     Return False for a type that is not in the library, and leave the unit unchanged.
     """
     unit_type = unit.get("type", "")
     carrier = next((name for name in ("Convoy", "Truck") if unit_type.startswith(name + " (")), None)
-    stats = unit_library.get(unit.get("original_type") if carrier else unit_type)
-    if stats is None:
+    name = unit.get("original_type") if carrier else unit_type
+    if name not in unit_library:
         return False
     old_max = unit.get("max_health")
     owner = unit.get("owner")
+    stats = queries.get_trained_unit_stats(name, unit_library, owner_training(nation_data, owner))
     values = country_unit_stats(stats, nation_data, owner)
     if carrier:
         unit.update({"original_" + field: value for field, value in values.items()})

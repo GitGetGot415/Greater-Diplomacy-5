@@ -24,9 +24,10 @@ _UNCHANGED_GENERAL = object()
 def create_unit_dict(unit_type, owner, unit_library, nation_data=None):
     """Generates a standard base unit dictionary to avoid redundant stat parsing.
 
-    Pass ``nation_data`` to apply the owner's Quality and policies.
+    Pass ``nation_data`` to apply the owner's unit training, Quality, and policies.
     """
-    stats = unit_library.get(unit_type, {})
+    stats = (queries.get_trained_unit_stats(unit_type, unit_library, queries.owner_training(nation_data, owner))
+             if unit_type in unit_library else {})
     combat = country_unit_stats(stats, nation_data, owner)
     return {
         # Unlike Python's ``id()``, this survives save/load, tournament files,

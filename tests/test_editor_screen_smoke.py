@@ -684,7 +684,7 @@ class EditorScreenSmokeTests(unittest.TestCase):
         from data import queries
         from ui.widgets.ui_elements import TextField
         tree = {"fixture_training": {"max_lvl": 1, "display_name": "Fixture Training", "level_icons": {"1": "Clock"},
-                                     "unit_production_time": {"unit_families": ["Fixture"], "turns": 4}}}
+                                     "unit_training": {"unit_families": ["Fixture"], "turns": 4, "health": 0}}}
         self.enterContext(mock.patch.object(queries, "get_tech_tree", return_value=tree))
         settings = {}
         screen = UnitStatsEditorScreen(settings=settings, persist=False)

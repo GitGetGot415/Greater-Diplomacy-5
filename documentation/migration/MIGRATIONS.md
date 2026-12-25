@@ -211,7 +211,8 @@ A scenario can select different libraries. This conversion uses the libraries th
   Older saves have technologies whose prerequisites were added later.
   Without them a country cannot research further levels of what it owns.
   The grant uses the active research tree for live countries and default research.
-  Equipment tracks are not changed, and no prerequisite uses them.
+  It also covers a prerequisite between two levels of an equipment track. The equipment track keeps its level.
+  Example: a country with a Modern Cavalry level receives Improved Cavalry Training.
 - `queries.refresh_unit_stats` copies unit statistics from the active unit library.
 
 `clamp_research_levels` and `grant_research_prerequisites` change only live state.
@@ -219,6 +220,7 @@ They run after a selected history turn becomes live state.
 
 Unit statistics are an example.
 Each load copies attack, defense, speed, and maximum health from the active unit library.
+Unit training, Quality, and active policies of the unit's owner then change these values.
 Health keeps its fraction of maximum health.
 Example: a unit has 50 of 100 health. The library now gives 120 maximum health. The unit gets 60 health.
 

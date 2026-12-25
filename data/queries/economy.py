@@ -576,30 +576,33 @@ def _research_effect_levels(research, tree, effect):
                  if level > 0 and tech in tree and tree[tech].get(effect))
 
 
-def get_trained_production_turns(research, *, context=None):
-    """Return the production turns that completed research sets, by unit settings family."""
+def get_unit_training(research, *, context=None):
+    """Return the completed training that changes each unit settings family."""
     tree = queries.get_tech_tree(context)
-    return {family: tree[tech]["unit_production_time"]["turns"]
-            for tech, _level in _research_effect_levels(research, tree, "unit_production_time")
-            for family in tree[tech]["unit_production_time"]["unit_families"]}
+    return {family: tree[tech]["unit_training"]
+            for tech, _level in _research_effect_levels(research, tree, "unit_training")
+            for family in tree[tech]["unit_training"]["unit_families"]}
 
 
-def get_trained_unit_stats(name, unit_library, trained_turns, *, context=None):
-    """Return a unit's library stats with the production time of one country's research.
+def get_trained_unit_stats(name, unit_library, training, *, context=None):
+    """Return a unit's library stats with the production time and added health of one country's training.
 
-    `trained_turns` is that country's get_trained_production_turns result.
+    `training` is that country's get_unit_training result.
     """
     stats = unit_library[name]
-    if not trained_turns:
+    if not training:
         return stats
-    turns = trained_turns.get(get_base_item_name(name, context=unit_library if context is None else context))
-    return stats if turns is None else {**stats, "production_time": turns}
+    effect = training.get(get_base_item_name(name, context=unit_library if context is None else context))
+    if effect is None:
+        return stats
+    return {**stats, "production_time": effect["turns"],
+            "health": stats.get("health", c.DEFAULT_UNIT_HP) + effect["health"]}
 
 
 def get_unit_research_turn_library():
     """Supply editor rows for each technology that sets a production time."""
-    return {tech: {"time": data["unit_production_time"]["turns"]}
-            for tech, data in queries.get_tech_tree().items() if "unit_production_time" in data}
+    return {tech: {"time": data["unit_training"]["turns"]}
+            for tech, data in queries.get_tech_tree().items() if "unit_training" in data}
 
 
 def get_building_output_modifiers(research, building_library=None, *, context=None, cache=None):

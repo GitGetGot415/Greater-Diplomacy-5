@@ -1,6 +1,7 @@
 """Compare production adapters and reject drafts without partial payment."""
 
 import copy
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -8,7 +9,7 @@ from data import queries
 from data.state_access import BackendState
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError
 from map_logic.actions import production_actions as actions
-from map_logic.system32 import economy_processor
+from map_logic.system32 import economy_processor, research_processor
 from tests.research_fixtures import fixture_metadata
 
 
@@ -50,8 +51,8 @@ class ProductionActionTests(unittest.TestCase):
         family = queries.get_base_item_name("fixture model")
         for turns in (normal - 1, normal + 1):
             tree = {"cavalry": {"max_lvl": 2, "level_names": {"2": "Fixture Stage"}, "level_reqs": {"2": {"training": 1}}},
-                    "training": {"max_lvl": 1, "unit_production_time": {"unit_families": [family], "turns": turns}},
-                    "other": {"max_lvl": 1, "unit_production_time": {"unit_families": ["Other"], "turns": turns + 1}}}
+                    "training": {"max_lvl": 1, "unit_training": {"unit_families": [family], "turns": turns, "health": 7}},
+                    "other": {"max_lvl": 1, "unit_training": {"unit_families": ["Other"], "turns": turns + 1, "health": 9}}}
             with self.subTest(turns=turns), patch("data.queries.get_tech_tree", return_value=tree):
                 country["research"] = {"other": 1}
                 old = actions.preview_production(self.context, "A", self.province, "unit_queue", self.intent)
@@ -71,6 +72,43 @@ class ProductionActionTests(unittest.TestCase):
                                     for line in queries.get_tech_unlocks("training", 1)))
                 self.assertTrue(any("Fixture Stage" in line for line in queries.get_tech_unlocks("training", 1)))
         self.assertEqual(self.library["fixture model"]["production_time"], normal)
+
+    def test_training_adds_health_to_new_carried_and_existing_units_of_its_country(self):
+        world = self.context.world
+        world.nation_data["B"] = {"research": {}, "at_war_with": []}
+        world.time_manager = SimpleNamespace(year=1900, month_index=0, day=1)
+        self.library["fixture model"].update(health=40, attack=1, defense=0, speed=1)
+        self.library["other model"] = {**self.library["fixture model"], "metadata": fixture_metadata(family="Other")}
+        family = queries.get_base_item_name("fixture model")
+        tree = {"training": {"category": "INFANTRY", "max_lvl": 1, "cost": 5, "req": {}, "years": [1900],
+                             "unit_training": {"unit_families": [family], "turns": 1, "health": 60}}}
+        self.enterContext(patch("data.queries.get_tech_tree", return_value=tree))
+        create = lambda name, owner: queries.create_unit_dict(name, owner, self.library, world.nation_data)
+        ours, carried, other, foreign = (create("fixture model", "A"), create("fixture model", "A"),
+                                         create("other model", "A"), create("fixture model", "B"))
+        ours["health"] /= 2
+        queries.load_transport(carried, "Convoy", context=self.context)
+        convoy_health = carried["max_health"]
+        self.province["units"] = [ours, carried, other, foreign]
+
+        world.nation_data["A"]["research_queue"] = [queries.build_research_project("training", 0)]
+        research_processor.process_national_research(self.context)
+        for _ in range(2):  # Repeated refreshes, as on load, must not add the health again.
+            self.assertEqual((ours["max_health"], ours["health"]), (100, 50))
+            self.assertEqual((carried["max_health"], carried["original_max_health"]), (convoy_health, 100))
+            self.assertEqual((other["max_health"], foreign["max_health"]), (40, 40))
+            queries.refresh_unit_stats(world.map_data, world.nation_data, self.library)
+        self.assertEqual(create("fixture model", "A")["health"], 100)
+        self.assertEqual(create("fixture model", "B")["health"], 40)
+        self.assertEqual(self.library["fixture model"]["health"], 40)
+
+        queries.set_unit_owner(foreign, "A", context=self.context)
+        self.assertEqual(foreign["max_health"], 100)
+        queries.set_unit_owner(foreign, "B", context=self.context)
+        self.assertEqual(foreign["max_health"], 40)
+        with patch("data.queries.tech.can_edit_country_research", return_value=True):
+            queries.toggle_country_research(self.context, "A", "training", 1)
+        self.assertEqual((ours["max_health"], ours["health"]), (40, 20))
 
     def test_affordability_rejection_and_stale_permissions_leave_state_unchanged(self):
         for change in ({"tactical_mode": True}, {"player_country": "B"}):

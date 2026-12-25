@@ -29,6 +29,7 @@ def apply_time_appropriate_research_to_map(context, year):
     world_state.default_research = time_app_res.copy()
     for cid in queries.get_living_nations(world_state.map_data):
         world_state.nation_data[cid]["research"] = time_app_res.copy()
+    queries.refresh_unit_stats(world_state.map_data, world_state.nation_data, queries.get_unit_library(context))
     return time_app_res
 
 
@@ -114,10 +115,11 @@ def get_tech_unlocks(tech_key, level, *, context=None, unit_unlocks=None):
     for modifier in tech.get("building_cost_modifiers", []):
         increase = modifier["increase"] * level * 100
         unlocks.append(f"{increase:+g}% Construction Cost for {', '.join(modifier['building_families'])}")
-    if "unit_production_time" in tech:
-        effect = tech["unit_production_time"]
+    if "unit_training" in tech:
+        effect = tech["unit_training"]
         families = ", ".join(effect["unit_families"])
         unlocks.append(f"{families} Production Time: {count_label(effect['turns'], 'turn')}")
+        unlocks.append(f"+{effect['health']} Max HP: {families}")
     bldg_lib = queries.get_building_library(context)
     for b_name in bldg_lib.keys():
         req_tech, req_lvl = queries.get_building_required_tech(b_name)
@@ -468,7 +470,7 @@ def toggle_country_research(context, country_id, tech_key, level):
     country = world_state.nation_data[country_id]
     state, _ = preview_country_research_edit(country, tech_key, level, context=context)
     changed = {key for key, value in state["research"].items() if value != country.get("research", {}).get(key, 0)}
-    _apply_country_research_state(country, state)
+    _apply_country_research_state(context, country_id, state)
     return changed
 
 
@@ -510,8 +512,10 @@ def preview_country_research_edit(country, tech_key, level, *, context=None):
     return country, invalidated & pending
 
 
-def _apply_country_research_state(country, state):
+def _apply_country_research_state(context, country_id, state):
     """Apply research fields while preserving existing dictionary and list references."""
+    country = world_for(context).nation_data[country_id]
+    training = queries.get_unit_training(country.get("research", {}), context=context)
     for key in RESEARCH_EDIT_FIELDS:
         if key not in state:
             continue
@@ -524,6 +528,7 @@ def _apply_country_research_state(country, state):
             current[:] = value
         else:
             country[key] = value
+    queries.refresh_trained_unit_stats(context, country_id, training)
 
 
 def confirm_country_research_edit(context, country_id, original, draft):
@@ -537,7 +542,7 @@ def confirm_country_research_edit(context, country_id, original, draft):
     country = world_state.nation_data[country_id]
     if country_research_edit_state(country) != original:
         raise ValueError("Country research changed while editing. Cancel and reopen this country's research.")
-    _apply_country_research_state(country, draft)
+    _apply_country_research_state(context, country_id, draft)
 
 
 def walk_tech_requirements(reqs):
