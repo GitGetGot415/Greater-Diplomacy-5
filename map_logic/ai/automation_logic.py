@@ -1,6 +1,8 @@
 from data.state_access import world_for, session_for
 import data.queries as queries
+from map_logic.actions import production_actions, unit_actions
 from map_logic.ai import ai_construction, ai_movement, ai_research
+from map_logic.system32 import research_processor
 
 # --- AUTOMATE THIS TURN ---
 
@@ -27,42 +29,33 @@ def run_enabled_automation(context, automation):
 # --- CLEAR ---
 
 def clear_player_construction(context):
-    """Empties the player's build and recruit queues, refunding what was paid.
-
-    Both queues go through the same refund rule the Production screen's Cancel
-    button uses, which honours the "refund" each entry recorded at purchase.
-    """
-    world_state = world_for(context)
-    session_state = session_for(context)
-    player = session_state.player_country
-    player_data = world_state.nation_data[player]
-
-    for prov in world_state.map_data.values():
-        if prov.get("owner") != player:
+    """Cancel construction and recruitment through the production refund rule."""
+    player = session_for(context).player_country
+    for province in world_for(context).map_data.values():
+        if not production_actions.production_permission(context, player, province):
             continue
-        for queue_key in ("building_queue", "unit_queue"):
-            for item in prov.get(queue_key, []):
-                queries.refund_queue_item(player_data, item, player, world_state.map_data, context=context)
-            prov[queue_key] = []
+        for queue in ("building_queue", "unit_queue"):
+            while province.get(queue):
+                production_actions.cancel_production(context, player, province, queue, len(province[queue]) - 1)
+
 
 def clear_player_movement(context):
-    world_state = world_for(context)
-    session_state = session_for(context)
-    player = session_state.player_country
-    for prov in world_state.map_data.values():
-        for unit in queries.units_with_carrier_aircraft(prov.get("units", [])):
-            if unit.get("owner") == player:
-                unit["order"] = {}
+    """Stop commanded marches and return whether any route changed."""
+    player = session_for(context).player_country
+    changed = False
+    for province in world_for(context).map_data.values():
+        for unit in queries.units_with_carrier_aircraft(province.get("units", [])):
+            order = unit.get("order") or {}
+            if (order.get("type") == "MOVE" and order.get("path")
+                    and unit_actions.unit_permission(context, player, unit)):
+                unit_actions.clear_move_path(unit)
+                changed = True
+    return changed
+
 
 def clear_player_research(context):
-    world_state = world_for(context)
-    session_state = session_for(context)
-    player = session_state.player_country
-    player_data = world_state.nation_data.get(player, {})
-    queue = player_data.get("research_queue", [])
-    progress_cache = player_data.setdefault("research_progress", {})
-    for project in queue:
-        tech_name = project.get("tech_name")
-        if tech_name:
-            progress_cache[tech_name] = project.get("points_remaining", 0)
-    player_data["research_queue"] = []
+    """Pause each queued project and keep its remaining points."""
+    world = world_for(context)
+    player = session_for(context).player_country
+    if player in world.nation_data:
+        research_processor.select_research(world.nation_data[player], [], queries.get_tech_tree(context))

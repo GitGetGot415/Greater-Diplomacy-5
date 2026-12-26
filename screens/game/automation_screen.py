@@ -16,13 +16,13 @@ from map_logic.ai.automation_logic import (
 from ui.dialogs import ask_yes_no
 
 
-#: label, automation-state key, "do it now" action, "undo it" action.
+#: Label, automation key, run and clear actions, and the clear confirmation.
 #: One list: the drawing pass used to carry its own copy of just the labels,
 #: which is how a row could be renamed in one place and not the other.
 AUTOMATION_OPTIONS = (
-    ("Construction", "construction", automate_player_construction, clear_player_construction),
-    ("Troop Movement", "movement", automate_player_movement, clear_player_movement),
-    ("Research", "research", automate_player_research, clear_player_research),
+    ("Construction", "construction", automate_player_construction, clear_player_construction, "Cancel construction and recruitment? Paid resources are refunded and progress is lost."),
+    ("Troop Movement", "movement", automate_player_movement, clear_player_movement, "Clear troop movement routes? Other orders stay queued."),
+    ("Research", "research", automate_player_research, clear_player_research, "Pause all research projects? Project progress is saved."),
 )
 
 ROW_SPACING = 150
@@ -60,12 +60,12 @@ class Automation_Screen(Screen):
             return
 
         y_pos = self.panel_rect.y + 100
-        for name, key, auto_func, clear_func in AUTOMATION_OPTIONS:
+        for _name, key, auto_func, clear_func, clear_question in AUTOMATION_OPTIONS:
             is_checked = self.map_screen.world.nation_data[self.player]["automation"].get(key, False)
             chk_col = "green" if is_checked else "grey"
             btn_chk = Button(self.panel_rect.x + 50, y_pos, "automation_option", chk_col, "Automate Next Turn", lambda k=key: self.toggle_automation(k), font_preset="normal")
 
-            btn_clr = Button(self.panel_rect.x + 300, y_pos, "automation_option", "orange", "Clear", lambda f=clear_func: self.confirm_then(f, "Clear moves? This will refund/pause everything."), font_preset="normal")
+            btn_clr = Button(self.panel_rect.x + 300, y_pos, "automation_option", "orange", "Clear", lambda f=clear_func, q=clear_question: self.confirm_then(f, q), font_preset="normal")
 
             btn_run = Button(self.panel_rect.x + 550, y_pos, "automation_option", "blue", "Automate This Turn", lambda f=auto_func: self.confirm_then(f, "Automate this turn? May overwrite your current queue/moves."), font_preset="normal")
 
@@ -97,16 +97,12 @@ class Automation_Screen(Screen):
 
         def answered(confirmed):
             if confirmed and self.can_edit_realtime():
-                clearing_orders = action is clear_player_movement and any(
-                    unit.get("owner") == self.player and unit.get("order")
-                    for province in self.map_screen.world.map_data.values()
-                    for unit in province.get("units", []))
-                action(self.map_screen)
+                changed = action(self.map_screen)
                 if action in (clear_player_construction, automate_player_construction):
                     # Rebuild cached training markers after construction queue changes.
                     self.map_screen.invalidate_map_presentation_cache()
                 # Without a popup, the Clear button already played its sound.
-                if clearing_orders and not c.DISABLE_POPUP_CONFIRMATIONS:
+                if action is clear_player_movement and changed and not c.DISABLE_POPUP_CONFIRMATIONS:
                     sound_effects.play_ui_sound("cancel_orders")
             self.refresh_ui()
 
@@ -126,7 +122,7 @@ class Automation_Screen(Screen):
 
         normal_font = fonts.get("normal")
         y_pos = self.panel_rect.y + 70
-        for name, _key, _auto, _clear in AUTOMATION_OPTIONS:
+        for name, _key, _auto, _clear, _question in AUTOMATION_OPTIONS:
             lbl_surf = normal_font.render(name, True, c.UI_TEXT_LIGHT)
             surface.blit(lbl_surf, (self.panel_rect.centerx - lbl_surf.get_width()//2, y_pos))
             y_pos += ROW_SPACING
