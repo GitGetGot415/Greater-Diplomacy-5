@@ -341,10 +341,9 @@ def _move_step(context, moving_units, step, active_ids):
             # --- INSTANT CONVERT FOR CONVOYS UPON LANDING ---
             if is_convoy and not dest_is_water:
                 queries.revert_transport(unit, context=context)
-                if queries.is_air_unit(unit, context=context):
-                    # Aircraft unload at the landing boundary, then must use
-                    # flight orders (or a new ground route for missiles).
-                    order["path"] = []
+                # Landing ends the route. The unloaded unit cannot follow the
+                # rest of a sea route, and aircraft must use flight orders.
+                order["path"] = []
             # ------------------------------------------------------------
 
             # Only conquer if there are NO defenders from an enemy nation

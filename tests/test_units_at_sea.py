@@ -66,6 +66,57 @@ def shoreline_swap():
     return screen, sea, land, afloat, ashore
 
 
+class ConvoyLandingRouteTests(unittest.TestCase):
+    """A convoy unloads on the first land it enters, so its route ends there."""
+
+    def isthmus(self, *, detour):
+        """Sea 1 and sea 3 on the two sides of land 2, with an optional way around through sea 4 and sea 5."""
+        screen = StubBattleMap(terrain="plains")
+        screen.add_nation("A")
+        self.afloat = convoy("A")
+        self.west = screen.add_province(1, "Ocean", units=[self.afloat], terrain="coastal_sea",
+                                        neighbors=[2, 4] if detour else [2])
+        self.land = screen.add_province(2, "A", neighbors=[1, 3])
+        screen.add_province(3, "Ocean", terrain="coastal_sea", neighbors=[2, 5] if detour else [2])
+        if detour:
+            screen.add_province(4, "Ocean", terrain="ocean", neighbors=[1, 5])
+            screen.add_province(5, "Ocean", terrain="ocean", neighbors=[4, 3])
+        return screen
+
+    def route(self, screen, start, destination):
+        return queries.find_unit_move_path(self.afloat, start, destination, screen.world.id_to_province,
+                                           screen.world.nation_data, context=screen)
+
+    def test_a_sea_route_goes_around_land(self):
+        screen = self.isthmus(detour=True)
+        self.assertEqual(self.route(screen, self.west, 3), [4, 5, 3])
+
+    def test_a_route_can_end_on_land_or_leave_a_port_but_not_cross_land(self):
+        screen = self.isthmus(detour=False)
+        self.assertEqual(self.route(screen, self.west, 2), [2])
+        self.assertEqual(self.route(screen, self.land, 3), [3])
+        self.assertIsNone(self.route(screen, self.west, 3))
+
+    def test_a_queued_route_cannot_continue_after_a_landing(self):
+        screen = self.isthmus(detour=False)
+        self.afloat["order"] = {"type": "MOVE", "path": [2]}
+        with self.assertRaises(ValueError):
+            queries.plan_unit_move_orders(screen, [(self.afloat, self.west)],
+                                          screen.world.id_to_province[3], append=True)
+
+    def test_an_older_order_across_land_stops_at_the_landing(self):
+        screen = self.isthmus(detour=False)
+        self.afloat["order"] = {"type": "MOVE", "path": [2, 3]}
+        self.assertEqual(queries.canonical_unit_order(screen, "A", self.west, self.afloat, self.afloat["order"]),
+                         {"type": "MOVE", "path": [2]})
+
+        movement_processor.process_movement(screen)
+
+        self.assertEqual(self.land["units"], [self.afloat])
+        self.assertFalse(self.afloat["type"].startswith("Convoy"))
+        self.assertEqual(self.afloat["order"], {"type": "MOVE", "path": []})
+
+
 class MeetingEngagementUnpackingTests(unittest.TestCase):
     def test_a_convoy_fighting_from_the_sea_stays_loaded(self):
         screen, sea, land, afloat, ashore = shoreline_swap()

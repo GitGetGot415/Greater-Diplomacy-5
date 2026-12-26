@@ -5,6 +5,7 @@ import pygame
 from data.map import save_map
 from data.platform import run_background
 from map_logic.system32 import turn_processor
+from ui import dialogs, sound_effects
 from ui.panels import diplomatic_popups
 from map_logic.ai import ai_handler
 from data.session_state import LOCAL_PLAY
@@ -127,7 +128,19 @@ def local_orders_are_valid(context):
     try:
         PlayerActions(context).validate_draft(country, collect_map_commands(context, country))
     except PlayerActionError as error:
-        context.show_feedback(f"Order update rejected: {error}")
+        province = world_for(context).id_to_province.get(error.province_id)
+
+        def go_to_province(chosen):
+            if chosen:
+                # map_input reaches turn_manager through map_buttons. Load it after both modules initialize.
+                from screens.game import map_input
+                map_input.select_province(context, province)
+                sound_effects.play_ui_sound("click_province")
+
+        if province is None:
+            dialogs.show_error("Order Update Rejected", str(error))
+        else:
+            dialogs.show_error("Order Update Rejected", str(error), go_to_province, action_label="Go to")
         return False
     return True
 

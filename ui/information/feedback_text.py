@@ -15,4 +15,6 @@ def draw_feedback(map_screen, surface):
     # this is the green text stuff
     if map_screen.feedback_text and pygame.time.get_ticks() - map_screen.feedback_timer < FEEDBACK_TEXT_DURATION_MS:
         tsurf = map_screen.font.render(map_screen.feedback_text, True, FEEDBACK_TEXT_COLOR)
-        surface.blit(tsurf, (surface.get_width() - tsurf.get_width() - FEEDBACK_TEXT_OFFSET_X, FEEDBACK_TEXT_Y))
+        # Keep the start of a long message on the screen.
+        x = max(0, surface.get_width() - tsurf.get_width() - FEEDBACK_TEXT_OFFSET_X)
+        surface.blit(tsurf, (x, FEEDBACK_TEXT_Y))

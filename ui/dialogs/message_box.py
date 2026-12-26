@@ -47,9 +47,10 @@ class _MessageModal(DialogScreen):
     VIEWPORT_MARGIN = 20
     SCROLLBAR_WIDTH = 15
     SCROLLBAR_GAP = 12
+    ACTION_BUTTON_GAP = 40
 
     def __init__(self, surface, title, message, kind, inline_parts=None, extra_h=0, *, align=None, opening_sound=None,
-                 fit_width=False):
+                 fit_width=False, action_label=None):
         if align is not None:
             self.BODY_ALIGN = align
         if fit_width:
@@ -69,6 +70,14 @@ class _MessageModal(DialogScreen):
         self.panel_rect.centery = surface.get_height() // 2
         self.PANEL_BORDER = self.accent
         self.ok_rect = pygame.Rect(self.panel_rect.centerx - 60, self.panel_rect.bottom - 55, 120, 40)
+        if action_label is not None:
+            self.PASSES_RESULT = True
+            self.action_rect = self.ok_rect.copy()
+            shift = (self.ok_rect.width + self.ACTION_BUTTON_GAP) // 2
+            self.action_rect.x -= shift
+            self.ok_rect.x += shift
+            # The action owns its sound.
+            self.add_button(self.action_rect, action_label, (0, 100, 150), (0, 140, 190), lambda: self.answer(True))
         self.ok_button = self.add_button(self.ok_rect, "OK", self.accent, _lighten(self.accent), self.answer,
                                          sound_kind="back" if self.is_info else "click")
 
@@ -899,7 +908,7 @@ class _NavigationIntroPopup:
 
 
 def show_message(title, message, kind="info", on_result=None, *, inline_parts=None, align=None, opening_sound=None,
-                 fit_width=False):
+                 fit_width=False, action_label=None):
     """Drop-in replacement for messagebox.showinfo / showwarning / showerror.
 
     `kind` picks the accent color: "info", "success", "warning", or "error".
@@ -907,9 +916,10 @@ def show_message(title, message, kind="info", on_result=None, *, inline_parts=No
     `opening_sound` selects a UI sound for the dialog to play when it opens.
     `fit_width` widens the box to keep each line of `message` unwrapped, up to the window width.
     on_result, if given, is called (with no arguments) once the user dismisses it.
+    `action_label` adds a button beside OK. on_result then receives True for that button and None otherwise.
     """
     open_dialog(lambda surface: _MessageModal(surface, title, message, kind, inline_parts, align=align, opening_sound=opening_sound,
-                                              fit_width=fit_width),
+                                              fit_width=fit_width, action_label=action_label),
                 on_result)
 
 
@@ -926,8 +936,8 @@ def show_warning(title, message, on_result=None, *, opening_sound=None):
     show_message(title, message, kind="warning", on_result=on_result, opening_sound=opening_sound)
 
 
-def show_error(title, message, on_result=None):
-    show_message(title, message, kind="error", on_result=on_result)
+def show_error(title, message, on_result=None, *, action_label=None):
+    show_message(title, message, kind="error", on_result=on_result, action_label=action_label)
 
 
 def show_navigation_intro(map_screen, *, resume=False):

@@ -29,6 +29,8 @@ from map_logic.system32.research_processor import apply_research_selection
 
 class PlayerActionError(ValueError):
     """A player choice cannot be applied to the current world."""
+    #: The ID of the province that holds the refused order or queue, if there is one.
+    province_id = None
 
 
 class PlayerActions:
@@ -58,6 +60,7 @@ class PlayerActions:
         seen = set()
         seen_units = set()
         seen_queues = set()
+        illegal_routes = []
         for command in commands:
             if not isinstance(command, dict):
                 raise PlayerActionError("Invalid order command.")
@@ -69,7 +72,14 @@ class PlayerActions:
             if definition and kind in seen:
                 raise PlayerActionError("Only one command is allowed for that game action.")
             if kind == "unit_order":
-                validated = self._validate_unit_order(country_id, command, context=transport_view)
+                try:
+                    validated = self._validate_unit_order(country_id, command, context=transport_view)
+                except PlayerActionError as error:
+                    if not isinstance(error.__cause__, unit_actions.IllegalRouteError):
+                        error.province_id = command.get("province_id")
+                        raise
+                    illegal_routes.append(error.__cause__)
+                    continue
                 identity = (validated["province_id"], validated["unit_index"])
                 if identity in seen_units:
                     raise PlayerActionError("Only one order is allowed per unit.")
@@ -78,7 +88,11 @@ class PlayerActions:
             elif kind == "air_transport":
                 continue  # The complete cargo projection was validated above.
             elif kind == "province_queue":
-                entry = self._validate_queue(country_id, command)
+                try:
+                    entry = self._validate_queue(country_id, command)
+                except PlayerActionError as error:
+                    error.province_id = command.get("province_id")
+                    raise
                 key = (entry["province_id"], entry["queue"])
                 if key in seen_queues:
                     raise PlayerActionError("Only one projection is allowed per province queue.")
@@ -93,6 +107,13 @@ class PlayerActions:
             else:
                 raise PlayerActionError("That order type is not supported by the server.")
             seen.add(kind)
+        if illegal_routes:
+            # Report the first province's units together. They usually share one order.
+            province = illegal_routes[0].province
+            units = [unit for error in illegal_routes if error.province is province for unit in error.units]
+            error = PlayerActionError(str(unit_actions.IllegalRouteError(units, province)))
+            error.province_id = province["id"]
+            raise error
         self._validate_queue_budget(country_id, canonical)
         self._validate_volunteer_commands(country_id, canonical, context=planning_view)
         return canonical

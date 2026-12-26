@@ -52,6 +52,8 @@ def plan_unit_move_orders(context, records, destination, append=False):
         start = context.world.id_to_province.get(old_path[-1]) if old_path else origin
         if start is None:
             raise ValueError("A selected unit has an invalid queued route.")
+        if old_path and convoy_lands_at(unit, start) and destination["id"] != start["id"]:
+            raise ValueError("No legal route exists for every selected unit.")
         segment = queries.find_unit_move_path(
             unit, start, destination["id"], context.world.id_to_province, context.world.nation_data, context=context)
         if segment is None:
@@ -59,6 +61,11 @@ def plan_unit_move_orders(context, records, destination, append=False):
         path = old_path + segment
         choices.append((unit, origin, {"type": "MOVE", "path": path} if path else None))
     return choices
+
+
+def convoy_lands_at(unit, province):
+    """Whether entering ``province`` unloads this convoy, which ends its route."""
+    return unit.get("type", "").startswith("Convoy") and not is_water_province(province)
 
 
 def can_unit_move_step(unit, current_province, destination, nation_data, *, context=None):
@@ -287,6 +294,9 @@ def find_unit_move_paths_to_destinations(unit, start_province, destination_ids,
             continue
         current = id_to_province.get(current_id)
         if not current:
+            continue
+        # A convoy can leave a port, but it cannot sail on after it lands.
+        if current_id != start_id and convoy_lands_at(unit, current):
             continue
         for neighbor_id in sorted(current.get("neighbors", []), key=str):
             if neighbor_id in previous:

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import data.constants as c
 from data import queries
 from data.state_access import world_for, session_for
-from map_logic.system32 import combat_rules
+from map_logic.system32 import combat_rules, unit_events
 
 COST_KEYS = tuple("cost_" + resource for resource in c.ECON_RESOURCE_KEYS)
 # Only local commands can ask the server-side rule to choose the conversion target.
@@ -19,6 +19,20 @@ class UnitActionResult:
     cost: dict
     refund: dict
     changed: bool
+
+
+class IllegalRouteError(ValueError):
+    """Units in one province have a path with a step that they cannot take."""
+
+    def __init__(self, units, province):
+        self.units = units
+        self.province = province
+        others = len(units) - 1
+        subject = unit_events.unit_name(units[0])
+        if others:
+            subject += f" and {others} other unit{'s' if others > 1 else ''}"
+        super().__init__(f"{subject} in Province {province['id']} cannot enter a province in "
+                         f"{'their paths' if others else 'its path'}.")
 
 
 def order_refund(unit):
@@ -318,13 +332,18 @@ def canonical_order(context, country_id, province, unit, order):
                        for province_id in path)):
             raise ValueError("Invalid movement path.")
         previous = province
+        route = []
         for province_id in path:
             destination = queries.province_for_order(context, province_id)
             if not queries.can_unit_move_step(
                     unit, previous, destination, world_state.nation_data, context=context):
-                raise ValueError("That unit cannot enter a province in this path.")
+                raise IllegalRouteError([unit], province)
+            route.append(province_id)
+            if queries.convoy_lands_at(unit, destination):
+                # Older saves and moves can hold steps after the landing.
+                break
             previous = destination
-        return {"type": "MOVE", "path": list(path)}
+        return {"type": "MOVE", "path": route}
     if kind == "BOMBARD":
         if queries.is_air_unit(unit, context=context):
             raise ValueError("Aircraft must use a supported air mission.")

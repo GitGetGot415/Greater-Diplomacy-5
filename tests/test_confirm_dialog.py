@@ -336,6 +336,22 @@ class DialogTests(unittest.TestCase):
         self.settle()
         self.assertTrue(modal_stack.active() is None)
 
+    def test_a_message_action_button_reports_its_choice_after_the_popup_closes(self):
+        for choose, expected in (
+                (lambda modal: [click(modal.action_rect.center), release(modal.action_rect.center)], True),
+                (lambda modal: [click(modal.ok_rect.center), release(modal.ok_rect.center)], None),
+                (lambda modal: [key(pygame.K_RETURN)], None),
+                (lambda modal: [key(pygame.K_ESCAPE)], None)):
+            with self.subTest(expected=expected):
+                results = []
+                dialogs.show_error("T", "Body.", lambda chosen: results.append((chosen, modal_stack.active())),
+                                   action_label="Fixture")
+                modal = self.dialog()
+                modal.handle_events(choose(modal))
+                self.assertEqual(results, [])
+                self.settle()
+                self.assertEqual(results, [(expected, None)])
+
     def test_info_button_leaves_the_help_sound_to_the_popup(self):
         from ui.widgets.ui_elements import make_info_button
         with mock.patch.object(sound_effects, "play_ui_sound") as sound:

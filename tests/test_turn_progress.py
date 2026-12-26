@@ -15,6 +15,7 @@ from data.state_access import BackendState
 from map_logic.actions.player_actions import PlayerActionError
 from map_logic.ai import ai_letters, ai_movement
 from map_logic.system32 import turn_manager, turn_processor
+from screens.game import map_input
 from screens.game.map import Map
 from ui.panels import turn_progress
 
@@ -23,8 +24,10 @@ class LocalEndTurnCheckTests(unittest.TestCase):
     """Ending a local turn uses the draft validator that multiplayer submissions use."""
 
     def context(self, **session):
-        feedback = []
-        context = BackendState(feedback=feedback.append)
+        errors = []
+        self.enterContext(mock.patch.object(turn_manager.dialogs, "show_error",
+                                            side_effect=lambda _title, message, *_args, **_kwargs: errors.append(message)))
+        context = BackendState()
         context.world.nation_data["A"] = {"materials": 0, "manpower": 0, "fuel": 0, "research": {}, "at_war_with": []}
         context.world.nation_data["The Rot"] = dict(context.world.nation_data["A"])
         province = {"id": 1, "json_key": "1", "owner": "A", "cores": ["A"], "neighbors": [],
@@ -34,7 +37,7 @@ class LocalEndTurnCheckTests(unittest.TestCase):
         context.session.player_country = "A"
         for name, value in session.items():
             setattr(context.session, name, value)
-        return context, feedback
+        return context, errors
 
     def end_turn(self, context, *, rejection=None):
         validate = mock.patch.object(turn_manager.PlayerActions, "validate_draft",
@@ -44,21 +47,21 @@ class LocalEndTurnCheckTests(unittest.TestCase):
         return check, trigger
 
     def test_a_rejected_local_draft_keeps_the_turn_open(self):
-        context, feedback = self.context()
+        context, errors = self.context()
         check, trigger = self.end_turn(context, rejection=PlayerActionError("Fixture refusal."))
         check.assert_called_once()
         trigger.assert_not_called()
-        self.assertEqual(feedback, ["Order update rejected: Fixture refusal."])
+        self.assertEqual(errors, ["Fixture refusal."])
 
     def test_a_valid_local_draft_ends_the_turn(self):
-        context, feedback = self.context()
+        context, errors = self.context()
         with mock.patch.object(turn_manager, "trigger_ai_thread") as trigger:
             turn_manager.advance_time(context)
         trigger.assert_called_once_with(context)
-        self.assertEqual(feedback, [])
+        self.assertEqual(errors, [])
 
     def test_an_idle_unit_with_an_empty_order_does_not_block_a_move(self):
-        context, feedback = self.context()
+        context, errors = self.context()
         origin = context.world.id_to_province[1]
         destination = dict(origin, id=2, json_key="2", neighbors=[1], units=[])
         context.world.map_data["2"] = destination
@@ -72,13 +75,61 @@ class LocalEndTurnCheckTests(unittest.TestCase):
             turn_manager.advance_time(context)
 
         trigger.assert_called_once_with(context)
-        self.assertEqual(feedback, [])
+        self.assertEqual(errors, [])
         self.assertEqual(moving["order"], {"type": "MOVE", "path": [2]})
+
+    def test_an_illegal_route_names_its_units_and_province(self):
+        for names, subject, ending in (
+                (["1st Fixture"], "1st Fixture", "its path."),
+                (["1st Fixture", "2nd Fixture"], "1st Fixture and 1 other unit", "their paths."),
+                (["1st Fixture", "2nd Fixture", "3rd Fixture"], "1st Fixture and 2 other units", "their paths.")):
+            with self.subTest(names=names):
+                context, errors = self.context()
+                origin = context.world.id_to_province[1]
+                unreachable = dict(origin, id=2, json_key="2", units=[])
+                context.world.map_data["2"] = unreachable
+                context.world.id_to_province[2] = unreachable
+                origin["units"] = [
+                    {"unit_id": name, "custom_name": name, "owner": "A", "type": "Fixture Infantry",
+                     "order": {"type": "MOVE", "path": [2]}} for name in names]
+
+                with mock.patch.object(turn_manager, "trigger_ai_thread") as trigger:
+                    turn_manager.advance_time(context)
+
+                trigger.assert_not_called()
+                self.assertEqual(len(errors), 1)
+                self.assertIn(f"{subject} in Province 1 ", errors[0])
+                self.assertTrue(errors[0].endswith(ending))
+
+    def test_a_refused_province_order_offers_to_go_to_its_province(self):
+        refused_unit = {"unit_id": "invalid", "owner": "A", "type": "Fixture Infantry", "order": {"type": "Fixture"}}
+        for change in ({"units": [refused_unit]}, {"building_queue": ["invalid"]}):
+            with self.subTest(change=change):
+                context, _errors = self.context()
+                province = context.world.id_to_province[1]
+                province.update(change)
+                self.assertFalse(turn_manager.local_orders_are_valid(context))
+                args, kwargs = turn_manager.dialogs.show_error.call_args
+                self.assertTrue(kwargs["action_label"])
+                on_result = args[2]
+                with (mock.patch.object(map_input, "select_province") as select,
+                      mock.patch.object(turn_manager.sound_effects, "play_ui_sound") as sound):
+                    on_result(None)
+                    select.assert_not_called()
+                    sound.assert_not_called()
+                    on_result(True)
+                    select.assert_called_once_with(context, province)
+                    sound.assert_called_once()
+
+    def test_a_refusal_without_a_province_has_no_go_to_button(self):
+        context, _errors = self.context()
+        self.end_turn(context, rejection=PlayerActionError("Fixture refusal."))
+        self.assertNotIn("action_label", turn_manager.dialogs.show_error.call_args.kwargs)
 
     def test_a_nonempty_order_still_requires_a_valid_type(self):
         for order in ({"path": [2]}, {"type": []}):
             with self.subTest(order=order):
-                context, feedback = self.context()
+                context, errors = self.context()
                 context.world.id_to_province[1]["units"] = [
                     {"unit_id": "invalid", "owner": "A", "type": "Fixture Infantry", "order": order}]
 
@@ -86,13 +137,13 @@ class LocalEndTurnCheckTests(unittest.TestCase):
                     turn_manager.advance_time(context)
 
                 trigger.assert_not_called()
-                self.assertTrue(feedback)
+                self.assertTrue(errors)
 
     def test_networked_tactical_and_countryless_turns_skip_the_local_check(self):
         for session in ({"mode": TOURNAMENT}, {"mode": REALTIME}, {"tactical_mode": True},
                         {"player_country": "Spectator"}, {"player_country": "The Rot"}):
             with self.subTest(session=session):
-                context, _feedback = self.context(**session)
+                context, _errors = self.context(**session)
                 check, trigger = self.end_turn(context, rejection=PlayerActionError("Fixture refusal."))
                 check.assert_not_called()
                 trigger.assert_called_once_with(context)
