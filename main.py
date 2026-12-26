@@ -104,7 +104,7 @@ def _import_project_modules():
     global Country_Select_Screen
     global Faction_Screen, Faction_Territories_Screen, Puppets_Screen
     global Map_Editor_Menu, Select_Base_Map, Random_Setup, Scenario_Settings
-    global Multiplayer_Menu, Real_Time_Multiplayer
+    global Multiplayer_Menu, Real_Time_Multiplayer, Crossplay_Join
     global Multiplayer_Hub, Multiplayer_Host, Multiplayer_Join, Multiplayer_New
     global Realtime_Host_Setup, Realtime_Scenario_Select, Realtime_Lobby, Realtime_Join, Realtime_Lan_Browser, Realtime_Remote_Lobby
     global Realtime_Relay_Setup, Realtime_Relay_Provision
@@ -196,6 +196,7 @@ def _import_project_modules():
     from screens.setup.random_setup import Random_Setup
     from screens.setup.scenario_settings import Scenario_Settings
     from screens.multiplayer.multiplayer_menu import Multiplayer_Menu, Real_Time_Multiplayer
+    from screens.multiplayer.crossplay import Crossplay_Join
     from screens.multiplayer.multiplayer_hub import Multiplayer_Hub
     from screens.multiplayer.multiplayer_host import Multiplayer_Host
     from screens.multiplayer.multiplayer_join import Multiplayer_Join
@@ -451,6 +452,7 @@ class Controller:
             "REALTIME_JOIN": Realtime_Join(),
             "REALTIME_LAN_BROWSER": Realtime_Lan_Browser(),
             "REALTIME_REMOTE_LOBBY": Realtime_Remote_Lobby(),
+            "CROSSPLAY": Crossplay_Join(),
         }
         if not standalone_game.IS_STANDALONE:
             self.states.update({
