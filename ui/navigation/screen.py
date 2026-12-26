@@ -331,14 +331,15 @@ class Screen(ScrollPaneOwner):
         for scroll in self.scrolls.values():
             scroll.cancel()
 
-    def scroll_by(self, event, scroll=None, speed=None):
+    def scroll_by(self, event, scroll=None, speed=None, *, refresh=True):
         """Applies a wheel event to a pane and clamps it."""
         scroll = scroll or self.scroll
         delta = -event.x if scroll.axis == "x" and event.x else event.y
         scroll.scroll_by(delta * (self.scroll_speed if speed is None else speed))
-        self.refresh_ui()
+        if refresh:
+            self.refresh_ui()
 
-    def handle_list_scroll(self, event, scroll=None, speed=None, content=False):
+    def handle_list_scroll(self, event, scroll=None, speed=None, content=False, *, refresh=True):
         """Drives a scrollable pane: wheel, scrollbar grab, drag and release.
 
         Track geometry is read off the rects the pane kept when it drew its
@@ -346,11 +347,11 @@ class Screen(ScrollPaneOwner):
         when the event was consumed, so callers can skip their own handling.
 
         Pass `content=True` to also let the user grab the pane's content_rect
-        itself and drag it -- see handle_content_drag.
+        itself and drag it. Pass refresh=False when the caller moves its elements.
         """
         scroll = scroll or self.scroll
         if event.type == pygame.MOUSEWHEEL:
-            self.scroll_by(event, scroll, self.list_scroll_speed if speed is None else speed)
+            self.scroll_by(event, scroll, self.list_scroll_speed if speed is None else speed, refresh=refresh)
             return True
 
         if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
@@ -377,7 +378,7 @@ class Screen(ScrollPaneOwner):
         # the same motion events.
         if grabbing_scrollbar or scroll.bar_drag:
             scroll.content_drag = None
-        elif content and self.handle_content_drag(event, scroll):
+        elif content and self.handle_content_drag(event, scroll, refresh=refresh):
             return True
 
         if not track:
@@ -386,12 +387,13 @@ class Screen(ScrollPaneOwner):
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             before = scroll.value
             if scroll.press_scrollbar(event.pos):
-                if scroll.value != before:
+                if refresh and scroll.value != before:
                     self.refresh_ui()
                 return True
         elif event.type == pygame.MOUSEMOTION and scroll.bar_drag:
             scroll.snap(event.pos)
-            self.refresh_ui()
+            if refresh:
+                self.refresh_ui()
             return True
 
         return False
@@ -413,8 +415,7 @@ class Screen(ScrollPaneOwner):
         button inside the list still registers normally. Dragging down pulls
         content down. Dragging right pulls horizontal content right.
 
-        `lo`/`hi` bound the resulting value; by default `hi` is 0 and `lo` is
-        the pane's own limit (the usual negative-range convention where the
+        `lo`/`hi` bound the resulting value. By default they use the pane's limits (the usual negative-range convention where the
         offset is added to a row's position). Pass explicit bounds for screens
         using a 0..max convention instead -- and if that convention *subtracts*
         the offset from content's position (as the map HUD panels do), pass
@@ -446,7 +447,7 @@ class Screen(ScrollPaneOwner):
                 armed = state[1] = True
                 self._cancel_pressed_elements()
             low = scroll.limit if lo is None else lo
-            high = 0 if hi is None else hi
+            high = scroll.upper_limit if hi is None else hi
             delta = -event.rel[idx] if invert else event.rel[idx]
             scroll.value = max(low, min(high, scroll.value + delta))
             if refresh:

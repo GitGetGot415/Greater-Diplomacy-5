@@ -622,18 +622,10 @@ class Research_Screen(Screen):
     def additional_events(self, event):
         if self.current_category in self.nodes:
             if event.type == pygame.MOUSEWHEEL:
-                self.timeline_scroll.value += event.y * SCROLL_WHEEL_STEP
-
-            # A grab on the scrollbar itself takes priority over dragging the
-            # timeline content -- otherwise a mouse-down on the bar would arm
-            # both gestures and fight over the same motion events.
-            if not self.handle_timeline_scrollbar(event):
-                # Content-drag moves the timeline target, same as the wheel, and lets
-                # update()'s existing lerp ease scroll_x the rest of the way -- matches
-                # every other scrollable list instead of this being the one screen
-                # dragged with the right mouse button.
-                self.handle_content_drag(event, self.timeline_scroll, lo=self.min_scroll_x,
-                                         hi=self.max_scroll_x, refresh=False)
+                self.timeline_scroll.scroll_by(event.y * SCROLL_WHEEL_STEP)
+            elif self.handle_list_scroll(event, self.timeline_scroll, content=True, refresh=False):
+                if event.type == pygame.MOUSEBUTTONDOWN:
+                    self._cancel_pressed_elements()
 
             # --- Clamp user input immediately ---
             self.enforce_scroll_bounds()
@@ -644,58 +636,6 @@ class Research_Screen(Screen):
     def timeline_scroll(self):
         """The timeline pane. Its value is the target offset on scroll_x's signed range."""
         return self.scroll_state("timeline", "x")
-
-    def handle_timeline_scrollbar(self, event):
-        """Drag-to-scroll on the horizontal scrollbar track/handle at the
-        bottom of the screen. Mirrors Screen.handle_list_scroll's
-        grab/drag/snap pattern, but against scroll_x's own signed min/max-year
-        range instead of the standard 0..negative-limit convention -- so it
-        snaps the timeline pane itself rather than going through that helper.
-        Returns True when the event was consumed.
-        """
-        scroll = self.timeline_scroll
-        if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
-            was_dragging = scroll.bar_drag
-            scroll.bar_drag = False
-            if was_dragging:
-                return True
-
-        track, handle = scroll.track, scroll.handle
-
-        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and track:
-            if handle and handle.collidepoint(event.pos):
-                # Keep the grab point so the first motion does not jump.
-                scroll.bar_drag = True
-                scroll.grab_offset = event.pos[0] - handle.centerx
-                self._cancel_pressed_elements()
-                return True
-            if track.collidepoint(event.pos):
-                scroll.bar_drag = True  # Clicking the bare track jumps to that spot
-                scroll.grab_offset = 0
-                self._cancel_pressed_elements()
-                self.snap_timeline_scroll(event.pos[0])
-                return True
-        elif event.type == pygame.MOUSEMOTION and scroll.bar_drag:
-            self.snap_timeline_scroll(event.pos[0] - scroll.grab_offset)
-            return True
-
-        return False
-
-    def snap_timeline_scroll(self, mouse_x):
-        """Jumps the timeline target to wherever the scrollbar handle was dragged.
-
-        year_to_x's scroll_x convention runs backwards from a left-to-right
-        scrollbar (scroll_x is most positive at the timeline's START_YEAR end
-        and most negative at its END_YEAR end -- see year_to_x), so the
-        min/max passed to the generic horizontal-scrollbar math are negated
-        and swapped to land the handle at the correct end.
-        """
-        track = self.timeline_scroll.track
-        if not track:
-            return
-        value = ui_bars.calculate_scroll_snap_horizontal(
-            mouse_x, -self.max_scroll_x, -self.min_scroll_x, track.x, track.width)
-        self.timeline_scroll.value = -value
 
     def tech_year(self, tech_key, lvl):
         """The year a year-tiered tech reaches this level."""
@@ -1242,10 +1182,8 @@ class Research_Screen(Screen):
         track_y = c.SCREEN_HEIGHT - HSCROLLBAR_MARGIN_BOTTOM - HSCROLLBAR_HEIGHT
         track_w = c.SCREEN_WIDTH - (2 * HSCROLLBAR_MARGIN_X)
 
-        # See snap_timeline_scroll for why this is negated/swapped.
-        self.timeline_scroll.track, self.timeline_scroll.handle = ui_bars.draw_standard_scrollbar_horizontal(
-            surface, -self.scroll_x, -self.max_scroll_x, -self.min_scroll_x,
-            track_x, track_y, track_w, HSCROLLBAR_HEIGHT)
+        self.timeline_scroll.draw_scrollbar(surface, track_x, track_y, track_w, HSCROLLBAR_HEIGHT,
+                                            displayed_value=self.scroll_x)
 
     def cache_completed_text_list(self, res_levels):
         """Lay out the completed overview at the input/state boundary."""
@@ -1308,7 +1246,9 @@ class Research_Screen(Screen):
             self.min_scroll_x = -((c.END_YEAR - current_year) * self.pixels_per_year)
             self.max_scroll_x = -((c.START_YEAR - current_year) * self.pixels_per_year)
 
-            self.timeline_scroll.value = max(self.min_scroll_x, min(self.timeline_scroll.value, self.max_scroll_x))
+            self.timeline_scroll.limit = self.min_scroll_x
+            self.timeline_scroll.upper_limit = self.max_scroll_x
+            self.timeline_scroll.scroll_by(0)
             self.scroll_x = max(self.min_scroll_x, min(self.scroll_x, self.max_scroll_x))
 
     def additional_draw(self, surface):

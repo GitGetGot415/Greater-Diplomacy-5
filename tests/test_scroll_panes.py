@@ -201,6 +201,17 @@ class HorizontalPaneTests(unittest.TestCase):
         self.assertFalse(self.screen.pane("left").bar_drag)
         self.assertEqual(self.screen.pane_scroll("right"), 0)
 
+    def test_horizontal_scrollbar_handles_positive_and_negative_offsets(self):
+        scroll = self.screen.pane("left")
+        scroll.upper_limit = 200
+        track, _handle = self.screen.draw_pane_scrollbar(pygame.Surface((400, 400)), "left", 0, 285, 200)
+        for x, expected in ((track.left, 200), (track.right - 1, -300)):
+            pos = (x, track.centery)
+            self.screen.handle_list_scroll(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=pos, button=1), scroll, refresh=False)
+            self.screen.handle_list_scroll(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=pos, button=1), scroll, refresh=False)
+            self.assertEqual(scroll.value, expected)
+            self.assertFalse(scroll.bar_drag)
+
     def test_horizontal_content_drag_follows_the_pointer(self):
         self.screen.pane("left").value = -150
         self.screen.route_pane_scroll(pygame.event.Event(
