@@ -666,3 +666,11 @@ AI_BUILDING_PAYBACK_TURNS = 60.0
 # research further ahead than this buys nothing it can act on for many turns.
 # One spare level keeps the pipeline full without letting it run away.
 AI_MAX_BUILDING_RESEARCH_LEAD = 1
+
+# Worker processes for unit orders (ai_order_workers). They change how long a turn
+# takes, never what the AI decides. Below AI_ORDER_WORKER_MIN_UNITS AI units, one
+# process is about as fast. AI_ORDER_WORKER_MEMORY is the free memory that each new
+# worker needs, in bytes.
+AI_ORDER_WORKER_LIMIT = 8
+AI_ORDER_WORKER_MIN_UNITS = 500
+AI_ORDER_WORKER_MEMORY = 350_000_000

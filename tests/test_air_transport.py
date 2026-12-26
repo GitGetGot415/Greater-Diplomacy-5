@@ -13,7 +13,7 @@ from data import constants as c
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError, collect_map_commands
 from map_logic.ai import ai_movement
 from map_logic.ai import ai_unit_eval
-from map_logic.system32 import air_processor, combat_processor, movement_processor, unit_events
+from map_logic.system32 import air_processor, combat_forecast, combat_processor, movement_processor, unit_events
 from screens.game.orders import Orders_Screen, _AirMissionSelectScreen
 from tests.air_fixtures import TransportFixture, install_transport_library, make_runtime_save, tile, wing
 from tests.tournament_fixtures import fast_tournament_crypto
@@ -557,6 +557,12 @@ class TransportTests(TransportFixture, unittest.TestCase):
         self.assertEqual(self.cargo["health"], 0)
         self.assertEqual(self.plane["health"], 0)
         self.assertTrue(any(row["unit_id"] == self.cargo["unit_id"] for row in self.game.world.unit_event_log["events"]))
+
+    def test_a_battle_forecast_does_not_hurt_real_cargo(self):
+        self.load()
+        wing(self.base, "Infantry Type 1910", "B")
+        combat_forecast.estimated_combat_outcome([self.base["units"]], self.game.world.nation_data, province=self.base)
+        self.assertEqual(self.cargo["health"], self.cargo["max_health"])
 
     def test_upkeep_ids_army_membership_and_migration_include_cargo(self):
         army = queries.create_army("A", [self.cargo["unit_id"]], self.game.world.nation_data, self.game.world.map_data)

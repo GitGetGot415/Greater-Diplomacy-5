@@ -52,6 +52,11 @@ def _relaunch_with_project_venv():
 
 
 if __name__ == "__main__":
+    if getattr(sys, "frozen", False):
+        # A packaged game starts its own program again for each AI order worker.
+        # freeze_support runs the worker there instead of a second game.
+        import multiprocessing
+        multiprocessing.freeze_support()
     _relaunch_with_project_venv()
 
 # Only the module object, not install() -- see _import_project_modules()
@@ -972,6 +977,8 @@ async def _run_game():
         await restore_persisted_dir(c.MUSIC_DIR)
         from ui.dialogs.character_select_screen import CHARACTERS_DIR, CUSTOM_SUBDIR
         await restore_persisted_dir(os.path.join(CHARACTERS_DIR, CUSTOM_SUBDIR))
+    from map_logic.ai import ai_order_workers
+    ai_order_workers.enable()
     game = Controller()
     await game.run()
 

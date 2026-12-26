@@ -110,6 +110,25 @@ def downloads_dir():
     return str(Path.home() / "Downloads")
 
 
+def available_memory():
+    """Free physical memory in bytes, or None where the system does not report it."""
+    if sys.platform == "win32":
+        # Windows only: other systems have no kernel32.
+        import ctypes
+
+        class MemoryStatus(ctypes.Structure):
+            _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong),
+                        *((name, ctypes.c_ulonglong) for name in (
+                            "total", "available", "total_page", "available_page",
+                            "total_virtual", "available_virtual", "available_extended"))]
+
+        status = MemoryStatus(length=ctypes.sizeof(MemoryStatus))
+        return status.available if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)) else None
+    if "SC_AVPHYS_PAGES" in getattr(os, "sysconf_names", ()):
+        return os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    return None
+
+
 def verified_https_context():
     """SSL context for desktop HTTPS requests that verifies servers with certifi's
     root certificates, which work even where Python has none installed, as on macOS."""

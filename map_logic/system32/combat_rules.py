@@ -335,6 +335,11 @@ def rotation_reserves(battle, nation, units):
     return wounded[:spare]
 
 
+#: Called with the sides of each battle before build_battle seats it. Only an AI
+#: order worker sets this, to update the RESERVE stances that other workers chose.
+before_battle = None
+
+
 def _availability(columns, profiles=None):
     """{column: units, in the order that column would rather field them}.
 
@@ -578,6 +583,8 @@ def build_battle(sides, nation_data, width=None, full_rank_for=None, terrain=Non
     width limits. Each coalition's engaged aircraft share one attack efficiency.
     Garrison units retain terrain width. Profiles hold temporary attack values.
     """
+    if before_battle is not None:
+        before_battle(sides)
     hostile = _hostile(nation_data)
     if air_mission_sides is None:
         air_mission_sides = set(range(len(sides))) if air_combat else set()

@@ -8,7 +8,7 @@ import data.constants as c
 from map_logic.ai import ai_tuning
 from data import queries
 from map_logic.actions import unit_actions
-from map_logic.ai import ai_supply, ai_unit_eval, ai_world
+from map_logic.ai import ai_order_workers, ai_supply, ai_unit_eval, ai_world
 from map_logic.diplomacy import deal as deal_mod
 from map_logic.system32 import combat_forecast, combat_processor, combat_rules
 from map_logic.territory import ownership
@@ -1286,6 +1286,7 @@ class _FrontGuard:
         self.tiles = ctx["war_borders"] - self.closed
         self.engaged = set(ctx["active_battles"])
         self.friendly_nations = ctx["friendly_nations"]
+        self.earlier = ctx.get("earlier")
         self.stationed = defaultdict(list)
         self.threats = defaultdict(list)
         self.given_up = set()
@@ -1390,6 +1391,8 @@ class _FrontGuard:
     def _forces_near(self):
         """({tile: ours and friends'}, {tile: enemies}): the units that could fight for each tile within AI_RETREAT_NEARBY_TURNS."""
         world = ai_world.for_screen(self.context)
+        if self.earlier is not None:
+            self.earlier.wait_for_orders(self.friendly_nations)
         friends = [(unit, prov["id"]) for owner in sorted({self.ai_name, *self.friendly_nations}) for unit, prov in world.units_by_owner.get(owner, ())
                    if unit.get("health", 0) > 0 and _holds_land(self.context, unit) and not (unit.get("order") or {}).get("path")]
         sides = []
@@ -2626,7 +2629,9 @@ def _discover_borders_and_targets(context, ai_name, my_provs, enemies, friendly_
 
         # 2. Reinforce allied borders touching mutual enemies.  The owner
         # index narrows this to provinces actually held by an enemy nation.
-        for enemy in enemies:
+        # Sorted, because the order decides ties later and each worker process
+        # would otherwise go through these names in its own order.
+        for enemy in sorted(enemies):
             for prov in world.provs_by_owner.get(enemy, ()):
                 for n_id in prov.get("neighbors", []):
                     n_prov = world_state.id_to_province.get(n_id)
@@ -4591,169 +4596,209 @@ def _cancel_opposing_transitions(ai_nations, nation_units, contested=None):
             processed.add((dest, src))
 
 
-def _generate_unit_orders(context, *, countries=None):
+class _OrderPass:
+    """What every country's plan shares in one turn's order pass.
+
+    `earlier` is ai_order_workers' link to the countries planned in other
+    processes. None means this process plans every country in turn order.
+    """
+
+    def __init__(self, context, ai_nations, earlier=None):
+        self.earlier = earlier
+        self.world = ai_world.for_screen(context)
+        # --- NEW: Pre-calculate allowed pathing IDs to include water for convoys ---
+        # Doubles as the water lookup the pathfinder uses per tile.
+        self.allowed_prov_ids, self.water_ids, self.neighbor_ids = _build_shared_pathing_caches(context)
+        self.convoy_goals = _convoy_goals(context, ai_nations)
+        self.nation_units, self.nation_provs = _reset_orders_and_collect_units(context, ai_nations)
+        self.actual_supply = queries.SupplySnapshot(context)
+
+    def refresh_supply(self, context):
+        """Read the map again after air cargo moved."""
+        self.actual_supply = queries.SupplySnapshot(context, source=self.actual_supply)
+
+
+def begin_order_pass(context, ai_nations, *, earlier=None):
+    """Clear the last orders and build what the countries' plans share. Worker processes use this too."""
+    return _OrderPass(context, ai_nations, earlier)
+
+
+def plan_country_orders(context, ai_name, order_pass):
+    """Plan one country's units. Returns the tiles it fights over. Worker processes use this too."""
     world_state = world_for(context)
+    world = order_pass.world
+    water_ids = order_pass.water_ids
+    neighbor_ids = order_pass.neighbor_ids
+    actual_supply = order_pass.actual_supply
+    units_info = order_pass.nation_units[ai_name]
+    if not units_info:
+        return set()
+
+    visible = world.visible_provinces(ai_name)
+    factories = _factory_objectives(context, ai_name, visible, world.provs_by_owner)
+    best_factory = max((value for value, _ in factories.values()), default=1)
+    known_supply = queries.SupplySnapshot(context, visible_to=ai_name, visible_provinces=visible, source=actual_supply)
+    with queries.combat_supply(known_supply if visible is None else None):
+        cargo_changed = _assign_air_orders(context, ai_name, units_info, factories=factories,
+                                          known_supply=known_supply, actual_supply=actual_supply)
+        struck_health = _health_after_strikes(context, ai_name, units_info)
+    if order_pass.earlier is not None:
+        order_pass.earlier.confirm_air_cargo(cargo_changed)
+    if cargo_changed:
+        order_pass.refresh_supply(context)
+        actual_supply = order_pass.actual_supply
+        known_supply = queries.SupplySnapshot(context, visible_to=ai_name, visible_provinces=visible, source=actual_supply)
+    units_info = [(unit, base) for unit, base in units_info
+                  if not queries.is_air_unit(unit, context=context) and not queries.is_air_transport(unit, context=context)
+                  and any(current is unit for current in base.get("units", []))]
+    if not units_info:
+        return set()
+
+    my_provs = order_pass.nation_provs[ai_name]
+
+    supply = ai_supply.SupplyPlanner(actual_supply, known_supply, ai_name)
+    with queries.combat_supply(supply):
+        # Combine land and water IDs so BFS can route overseas
+        # Include ALL legally passable tiles so the AI isn't blind!
+        allowed_prov_ids = set(order_pass.allowed_prov_ids)
+        allowed_prov_ids.update(world.land_entry_ids(ai_name))
+
+        enemies = _gather_enemies(context, ai_name)
+
+        # --- NEW: IDENTIFY UNSAFE WATERS FOR NAVAL SURVIVAL ---
+        unsafe_waters = _compute_unsafe_waters(context, ai_name)
+
+        # --- Identify Friendly Nations for Expedition Logic ---
+        friendly_nations = queries.get_all_friendly_nations(ai_name, world_state.nation_data)
+
+        borders = _discover_borders_and_targets(context, ai_name, my_provs, enemies, friendly_nations)
+
+        at_war = len(enemies) > 0 and (len(borders["enemy_targets"]) > 0 or len(borders["all_enemy_coasts"]) > 0 or len(borders["expedition_targets"]) > 0)
+
+        # Factory tiles this nation could repair on. Retreats prefer them, so
+        # they are known before the battles are read.
+        havens = _repair_havens(context, ai_name, my_provs)
+
+        # Player orders known in advance under Predictive AI; all empty otherwise.
+        predicted = _predicted_board(context, ai_name)
+        expected_health = {**predicted["predicted_health"], **struck_health}
+
+        # --- FIND ACTIVE BATTLES, RETREATS & CONVOY STATUS ---
+        battles = _track_battles_and_convoys(context, ai_name, units_info, friendly_nations,
+                                             unsafe_waters, borders["all_enemy_coasts"],
+                                             borders["enemy_coastal_waters"], havens, supply,
+                                             predicted["predicted_attacks"], predicted["predicted_occupied"],
+                                             expected_health)
+
+        if order_pass.earlier is not None:
+            # The stances wait until this plan ends, but later countries' forecasts can use them now.
+            order_pass.earlier.publish_reserves(lambda: _rotate_damaged_units(context, ai_name, battles["active_battles"]))
+
+        # What each destination's fight can actually seat for us, asked of the
+        # combat rules rather than restated here. A tile splitting three ways
+        # gives us fewer slots than one where we face a single enemy.
+        capacity = {
+            t_id: combat_rules.nation_front_capacity(
+                ai_name, world_state.id_to_province[t_id], world_state.nation_data)
+            for t_id in battles["active_battles"]
+            if t_id in world_state.id_to_province
+        }
+
+        assignments = _build_target_assignments(units_info, borders, battles, at_war, capacity, water_ids=water_ids, context=context)
+
+        relief = supply.relief_targets(borders["enemy_targets"] | borders["unclaimed_targets"])
+        for tile in supply.critical | relief:
+            if tile not in assignments["target_destinations"]:
+                assignments["target_destinations"].append(tile)
+            counts = assignments["target_assignments"]
+            stacks = assignments["target_stacks"]
+            stacks.setdefault(tile, sum(1 for unit, province in units_info if province["id"] == tile))
+            counts.setdefault(tile, stacks[tile])
+            if not stacks[tile]:
+                counts[tile] -= ai_tuning.AI_REINFORCE_COMBAT_WEIGHT
+
+        ctx = {
+            "supply": supply,
+            "factory_bonuses": {tile: value / best_factory for tile, (value, _) in factories.items()},
+            "relief_targets": relief,
+            "unsafe_waters": unsafe_waters,
+            "friendly_nations": friendly_nations,
+            "at_war": at_war,
+            "expected_health": expected_health,
+            **borders,
+            **battles,
+            **assignments,
+            **predicted,
+        }
+        ctx["repair_havens"] = havens
+        ctx["convoy_goals"] = order_pass.convoy_goals
+        ctx["earlier"] = order_pass.earlier
+        ctx["crossings"] = _Crossings(context, ai_name, ctx, allowed_prov_ids.difference(unsafe_waters), water_ids, neighbor_ids)
+        beaches = {province["id"] for province in my_provs if province.get("is_coastal")}
+        coastal_factories = {tile for tile in beaches if queries.has_basic_factory(world_state.id_to_province[tile])}
+        reserved, threats, convoy_sites, covered = _reserve_naval_orders(
+            context, ai_name, units_info, supply, beaches, borders["naval_approaches"], coastal_factories)
+        for unit, origin in units_info:
+            if id(unit) not in reserved or not (path := unit["order"]["path"]):
+                continue
+            for tile, delta in ((origin["id"], -1), (path[-1], 1)):
+                if tile in assignments["naval_assignments"]:
+                    assignments["naval_assignments"][tile] += delta
+                    assignments["naval_stacks"][tile] += delta
+        warnings = {beach: unguarded for beach, approaches in borders["coastal_approaches"].items()
+                    if beach not in convoy_sites and (unguarded := approaches.keys() - covered)}
+        if warnings or threats:
+            reserved.update(_reserve_coastal_guards(context, ai_name, units_info, supply, warnings, threats, coastal_factories, ctx))
+        ctx["reserved_units"] = reserved
+
+        _assign_maintenance_orders(context, ai_name, units_info, ctx,
+                                   allowed_prov_ids, water_ids, neighbor_ids)
+        ctx["front"] = _FrontGuard(context, ai_name, units_info, ctx, neighbor_ids.keys() - water_ids)
+        _reserve_land_supply_orders(context, ai_name, units_info, supply, ctx, reserved)
+        _reserve_predicted_captures(context, ai_name, units_info, ctx, reserved, allowed_prov_ids - water_ids)
+        _reserve_predicted_encirclements(context, ai_name, units_info, ctx, reserved, allowed_prov_ids - water_ids)
+        _reserve_strike_orders(context, ai_name, units_info, ctx, reserved, allowed_prov_ids - water_ids)
+        _fall_back(context, ai_name, units_info, ctx, reserved)
+        _request_front_guards(context, ctx)
+        ctx["redeployment"] = _Redeployment(context, ai_name, units_info, ctx, reserved, water_ids, neighbor_ids)
+        ctx["redeployment"].fill_fronts()
+        ctx["redeployment"].send_spares()
+        _reserve_convoy_orders(context, ai_name, units_info, ctx, reserved, water_ids)
+
+        # Units can need to retreat or restore supply without an offensive target.
+        if not (assignments["target_destinations"] or assignments["naval_destinations"] or battles["lost_battles"]
+                or ai_name in known_supply.land_units):
+            return set()
+
+        _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, water_ids, neighbor_ids)
+        ctx["redeployment"].recall_stranded()
+        _rotate_damaged_units(context, ai_name, battles["active_battles"])
+
+        return set(battles["active_battles"]) | set(battles["lost_battles"])
+
+
+def _generate_unit_orders(context, *, countries=None):
     session_state = session_for(context)
     ai_nations = queries.get_active_ai_nations(context) if countries is None else countries
     session_state.progress["movement_tasks"].total = len(ai_nations)
     session_state.progress["movement_tasks"].completed = 0
-    world = ai_world.for_screen(context)
 
-    # --- NEW: Pre-calculate allowed pathing IDs to include water for convoys ---
-    # Doubles as the water lookup the pathfinder uses per tile.
-    allowed_prov_ids_cache, water_ids, neighbor_ids = _build_shared_pathing_caches(context)
-
-    convoy_goals = _convoy_goals(context, ai_nations)
-    nation_units, nation_provs = _reset_orders_and_collect_units(context, ai_nations)
-    actual_supply = queries.SupplySnapshot(context)
+    # Workers read the state before begin_order_pass clears the last orders.
+    plans = ai_order_workers.plan_countries(context, ai_nations) if countries is None else None
+    order_pass = begin_order_pass(context, ai_nations)
 
     # Every tile somebody is fighting over this turn, pooled across nations so
     # the anti-swap pass at the end can leave relief traffic alone.
     contested = set()
-
-    for completed, ai_name in enumerate(ai_nations):
-        # The previous country's pass finished, including any no-order early exit.
-        session_state.progress["movement_tasks"].completed = completed
-        units_info = nation_units[ai_name]
-        if not units_info:
-            continue
-
-        visible = world.visible_provinces(ai_name)
-        factories = _factory_objectives(context, ai_name, visible, world.provs_by_owner)
-        best_factory = max((value for value, _ in factories.values()), default=1)
-        known_supply = queries.SupplySnapshot(context, visible_to=ai_name, visible_provinces=visible, source=actual_supply)
-        with queries.combat_supply(known_supply if visible is None else None):
-            cargo_changed = _assign_air_orders(context, ai_name, units_info, factories=factories,
-                                              known_supply=known_supply, actual_supply=actual_supply)
-            struck_health = _health_after_strikes(context, ai_name, units_info)
-        if cargo_changed:
-            actual_supply = queries.SupplySnapshot(context, source=actual_supply)
-            known_supply = queries.SupplySnapshot(context, visible_to=ai_name, visible_provinces=visible, source=actual_supply)
-        units_info = [(unit, base) for unit, base in units_info
-                      if not queries.is_air_unit(unit, context=context) and not queries.is_air_transport(unit, context=context)
-                      and any(current is unit for current in base.get("units", []))]
-        if not units_info:
-            continue
-
-        my_provs = nation_provs[ai_name]
-
-        supply = ai_supply.SupplyPlanner(actual_supply, known_supply, ai_name)
-        with queries.combat_supply(supply):
-            # Combine land and water IDs so BFS can route overseas
-            # Include ALL legally passable tiles so the AI isn't blind!
-            allowed_prov_ids = set(allowed_prov_ids_cache)
-            allowed_prov_ids.update(world.land_entry_ids(ai_name))
-
-            enemies = _gather_enemies(context, ai_name)
-
-            # --- NEW: IDENTIFY UNSAFE WATERS FOR NAVAL SURVIVAL ---
-            unsafe_waters = _compute_unsafe_waters(context, ai_name)
-
-            # --- Identify Friendly Nations for Expedition Logic ---
-            friendly_nations = queries.get_all_friendly_nations(ai_name, world_state.nation_data)
-
-            borders = _discover_borders_and_targets(context, ai_name, my_provs, enemies, friendly_nations)
-
-            at_war = len(enemies) > 0 and (len(borders["enemy_targets"]) > 0 or len(borders["all_enemy_coasts"]) > 0 or len(borders["expedition_targets"]) > 0)
-
-            # Factory tiles this nation could repair on. Retreats prefer them, so
-            # they are known before the battles are read.
-            havens = _repair_havens(context, ai_name, my_provs)
-
-            # Player orders known in advance under Predictive AI; all empty otherwise.
-            predicted = _predicted_board(context, ai_name)
-            expected_health = {**predicted["predicted_health"], **struck_health}
-
-            # --- FIND ACTIVE BATTLES, RETREATS & CONVOY STATUS ---
-            battles = _track_battles_and_convoys(context, ai_name, units_info, friendly_nations,
-                                                 unsafe_waters, borders["all_enemy_coasts"],
-                                                 borders["enemy_coastal_waters"], havens, supply,
-                                                 predicted["predicted_attacks"], predicted["predicted_occupied"],
-                                                 expected_health)
-
-            # What each destination's fight can actually seat for us, asked of the
-            # combat rules rather than restated here. A tile splitting three ways
-            # gives us fewer slots than one where we face a single enemy.
-            capacity = {
-                t_id: combat_rules.nation_front_capacity(
-                    ai_name, world_state.id_to_province[t_id], world_state.nation_data)
-                for t_id in battles["active_battles"]
-                if t_id in world_state.id_to_province
-            }
-
-            assignments = _build_target_assignments(units_info, borders, battles, at_war, capacity, water_ids=water_ids, context=context)
-
-            relief = supply.relief_targets(borders["enemy_targets"] | borders["unclaimed_targets"])
-            for tile in supply.critical | relief:
-                if tile not in assignments["target_destinations"]:
-                    assignments["target_destinations"].append(tile)
-                counts = assignments["target_assignments"]
-                stacks = assignments["target_stacks"]
-                stacks.setdefault(tile, sum(1 for unit, province in units_info if province["id"] == tile))
-                counts.setdefault(tile, stacks[tile])
-                if not stacks[tile]:
-                    counts[tile] -= ai_tuning.AI_REINFORCE_COMBAT_WEIGHT
-
-            ctx = {
-                "supply": supply,
-                "factory_bonuses": {tile: value / best_factory for tile, (value, _) in factories.items()},
-                "relief_targets": relief,
-                "unsafe_waters": unsafe_waters,
-                "friendly_nations": friendly_nations,
-                "at_war": at_war,
-                "expected_health": expected_health,
-                **borders,
-                **battles,
-                **assignments,
-                **predicted,
-            }
-            ctx["repair_havens"] = havens
-            ctx["convoy_goals"] = convoy_goals
-            ctx["crossings"] = _Crossings(context, ai_name, ctx, allowed_prov_ids.difference(unsafe_waters), water_ids, neighbor_ids)
-            beaches = {province["id"] for province in my_provs if province.get("is_coastal")}
-            coastal_factories = {tile for tile in beaches if queries.has_basic_factory(world_state.id_to_province[tile])}
-            reserved, threats, convoy_sites, covered = _reserve_naval_orders(
-                context, ai_name, units_info, supply, beaches, borders["naval_approaches"], coastal_factories)
-            for unit, origin in units_info:
-                if id(unit) not in reserved or not (path := unit["order"]["path"]):
-                    continue
-                for tile, delta in ((origin["id"], -1), (path[-1], 1)):
-                    if tile in assignments["naval_assignments"]:
-                        assignments["naval_assignments"][tile] += delta
-                        assignments["naval_stacks"][tile] += delta
-            warnings = {beach: unguarded for beach, approaches in borders["coastal_approaches"].items()
-                        if beach not in convoy_sites and (unguarded := approaches.keys() - covered)}
-            if warnings or threats:
-                reserved.update(_reserve_coastal_guards(context, ai_name, units_info, supply, warnings, threats, coastal_factories, ctx))
-            ctx["reserved_units"] = reserved
-
-            _assign_maintenance_orders(context, ai_name, units_info, ctx,
-                                       allowed_prov_ids, water_ids, neighbor_ids)
-            ctx["front"] = _FrontGuard(context, ai_name, units_info, ctx, neighbor_ids.keys() - water_ids)
-            _reserve_land_supply_orders(context, ai_name, units_info, supply, ctx, reserved)
-            _reserve_predicted_captures(context, ai_name, units_info, ctx, reserved, allowed_prov_ids - water_ids)
-            _reserve_predicted_encirclements(context, ai_name, units_info, ctx, reserved, allowed_prov_ids - water_ids)
-            _reserve_strike_orders(context, ai_name, units_info, ctx, reserved, allowed_prov_ids - water_ids)
-            _fall_back(context, ai_name, units_info, ctx, reserved)
-            _request_front_guards(context, ctx)
-            ctx["redeployment"] = _Redeployment(context, ai_name, units_info, ctx, reserved, water_ids, neighbor_ids)
-            ctx["redeployment"].fill_fronts()
-            ctx["redeployment"].send_spares()
-            _reserve_convoy_orders(context, ai_name, units_info, ctx, reserved, water_ids)
-
-            # Units can need to retreat or restore supply without an offensive target.
-            if not (assignments["target_destinations"] or assignments["naval_destinations"] or battles["lost_battles"]
-                    or ai_name in known_supply.land_units):
-                continue
-
-            _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, water_ids, neighbor_ids)
-            ctx["redeployment"].recall_stranded()
-            _rotate_damaged_units(context, ai_name, battles["active_battles"])
-
-            contested |= set(battles["active_battles"])
-            contested |= set(battles["lost_battles"])
+    if plans is not None:
+        contested = ai_order_workers.apply_plans(context, plans, order_pass.nation_units)
+    else:
+        for completed, ai_name in enumerate(ai_nations):
+            # The previous country's pass finished, including any no-order early exit.
+            session_state.progress["movement_tasks"].completed = completed
+            contested |= plan_country_orders(context, ai_name, order_pass)
 
     # --- Anti-Swap Cleanup ---
-    _cancel_opposing_transitions(ai_nations, nation_units, contested)
+    _cancel_opposing_transitions(ai_nations, order_pass.nation_units, contested)
     # Keep the final country pending until shared order cleanup also finishes.
     session_state.progress["movement_tasks"].completed = session_state.progress["movement_tasks"].total

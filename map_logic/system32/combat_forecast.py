@@ -55,10 +55,18 @@ def estimated_combat_outcome(sides, nation_data, province=None, max_turns=100, g
         if key != "sides"}
 
 
+def _forecast_copy(unit):
+    """Copy a unit with its loaded units, because damage to a transport also damages its cargo."""
+    profile = queries.supply_combat_profile(unit)
+    if "air_cargo" in profile:
+        profile["air_cargo"] = copy.deepcopy(profile["air_cargo"])
+    return profile
+
+
 def simulate_combat(sides, nation_data, province=None, max_turns=100, grounded_sides=None):
     """Run the non-mutating combat estimate and retain its survivors."""
     simulated_sides = [
-        [queries.supply_combat_profile(unit) for unit in side if unit.get("health", 0) > 0]
+        [_forecast_copy(unit) for unit in side if unit.get("health", 0) > 0]
         for side in sides
     ]
     if grounded_sides is None:

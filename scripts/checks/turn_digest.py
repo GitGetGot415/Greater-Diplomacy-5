@@ -3,6 +3,7 @@
 Usage:
     python scripts/checks/turn_digest.py --output before.json
     python scripts/checks/turn_digest.py --compare before.json
+Add --order-workers to either command to plan AI unit orders in worker processes. The digests must stay the same.
 
 Run both commands on the same unit, building, and research data. A tuning edit changes the digests.
 The check covers headless AI turns only. It does not cover UI, multiplayer, or LLM paths.
@@ -38,7 +39,7 @@ def canonical(value):
     return repr(type(value))
 
 
-def play_scenario(scenario, turns, output):
+def play_scenario(scenario, turns, output, order_workers=False):
     """Play one scenario. New unit and message IDs use a seeded generator so runs can match."""
     os.chdir(ROOT)
     sys.path.insert(0, ROOT)
@@ -46,11 +47,32 @@ def play_scenario(scenario, turns, output):
     uuid.uuid4 = lambda: uuid.UUID(int=id_source.getrandbits(128), version=4)
     # Local imports: the seeded uuid4 must be installed before game modules load.
     from data import queries
+    from map_logic.ai import ai_movement, ai_order_workers, ai_tuning
     from map_logic.system32 import turn_processor
     from tests import app_harness
     import main
 
     app_harness.boot()
+    if order_workers:
+        ai_order_workers.enable()
+        # The default scenarios are too small to use workers in the game.
+        ai_tuning.AI_ORDER_WORKER_MIN_UNITS = 0
+        # Workers get random hash seeds, as in the real game.
+        del os.environ["PYTHONHASHSEED"]
+    # The planner gives IDs to temporary units that never reach the map. They
+    # use a separate sequence, so planning in workers does not change saved IDs.
+    process_orders = ai_movement.process_ai_unit_orders
+    game_ids = uuid.uuid4
+    planning_ids = random.Random(SEED + 1)
+
+    def process_orders_with_own_ids(context, **options):
+        uuid.uuid4 = lambda: uuid.UUID(int=planning_ids.getrandbits(128), version=4)
+        try:
+            process_orders(context, **options)
+        finally:
+            uuid.uuid4 = game_ids
+
+    ai_movement.process_ai_unit_orders = process_orders_with_own_ids
     # The check must not call a model or depend on the local LLM setting.
     queries.get_settings()["ai_mode"] = "OFF"
     game = main.Map(load_path=scenario, is_scenario=True)
@@ -74,7 +96,7 @@ def play_scenario(scenario, turns, output):
         json.dump(digests, handle)
 
 
-def collect(scenarios, turns):
+def collect(scenarios, turns, order_workers=False):
     """Run each scenario in a new process with a fixed string hash seed."""
     results = {}
     environment = dict(os.environ, PYTHONHASHSEED="0", SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
@@ -82,7 +104,8 @@ def collect(scenarios, turns):
         for index, scenario in enumerate(scenarios):
             path = os.path.join(directory, f"{index}.json")
             completed = subprocess.run(
-                [sys.executable, os.path.abspath(__file__), "--child", scenario, "--turns", str(turns), "--output", path],
+                [sys.executable, os.path.abspath(__file__), "--child", scenario, "--turns", str(turns), "--output", path,
+                 *(["--order-workers"] if order_workers else [])],
                 env=environment, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                 text=True, errors="replace", check=False)
             if completed.returncode:
@@ -114,10 +137,11 @@ def main():
     parser.add_argument("--compare", help="Compare new digests to this JSON file.")
     parser.add_argument("--turns", type=int, default=DEFAULT_TURNS)
     parser.add_argument("--scenario", action="append", help="Scenario path. Repeat for more than one.")
+    parser.add_argument("--order-workers", action="store_true", help="Plan AI unit orders in worker processes.")
     parser.add_argument("--child", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.child:
-        play_scenario(args.child, args.turns, args.output)
+        play_scenario(args.child, args.turns, args.output, args.order_workers)
         return 0
     if not args.output and not args.compare:
         parser.error("Give --output or --compare.")
@@ -125,8 +149,8 @@ def main():
         with open(args.compare, encoding="utf-8") as handle:
             expected = json.load(handle)
         turns = len(next(iter(expected.values())))
-        return 1 if compare(expected, collect(tuple(expected), turns)) else 0
-    results = collect(tuple(args.scenario or DEFAULT_SCENARIOS), args.turns)
+        return 1 if compare(expected, collect(tuple(expected), turns, args.order_workers)) else 0
+    results = collect(tuple(args.scenario or DEFAULT_SCENARIOS), args.turns, args.order_workers)
     with open(args.output, "w", encoding="utf-8") as handle:
         json.dump(results, handle, indent=1)
     return 0
