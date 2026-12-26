@@ -25,6 +25,7 @@ from map_logic.ai import ai_opinion, ai_prompts, ai_world
 from map_logic.diplomacy import deal as deal_mod
 from map_logic.diplomacy import war_actions, war_calls
 
+import data.constants as c
 from data import queries
 from data.state_access import session_for
 from map_logic.diplomacy import peace_scope, deal_effects, global_rules, ratification, military_attaches, restrictions, volunteers
@@ -200,6 +201,23 @@ def _accept_peace(host, action, proposer, accepter, params, escrow, *, chosen_de
     return TreatyOutcome("awaiting_ratification", canned=_AWAITING_RATIFICATION)
 
 
+def _add_trade_goodwill(host, agreement, proposer, accepter):
+    """Raise each party's opinion of the other by what the trade is worth to it.
+
+    Called before the deal executes, while land, stockpiles, and both countries
+    are as they were. Only terms that can still be delivered count.
+    """
+    nation_data = host.world.nation_data
+    deliverable, _dropped = deal_effects.prune(agreement, host)
+    economies = deal_effects.economies_for(host)
+    for country, partner in ((proposer, accepter), (accepter, proposer)):
+        points = ai_opinion.trade_goodwill(country, deliverable, economies, nation_data)
+        if points:
+            current = nation_data[country].get("temp_modifiers", {}).get(partner, {}).get("recent_trade", 0)
+            total = min(c.REL_MOD_MAX_TRADE_GAIN, queries.modifier_value(current) + points)
+            queries.add_temporary_modifier(country, partner, "recent_trade", total, nation_data)
+
+
 def _accept_trade(host, action, proposer, accepter, params, escrow):
     # Players may trade with enemies. AI recipients refuse, including scripted
     # acceptances or offers whose countries went to war while waiting, unless
@@ -212,6 +230,7 @@ def _accept_trade(host, action, proposer, accepter, params, escrow):
             deal_effects.release_escrow(host.world.nation_data, escrow, proposer)
         return _blocked("TRADE_AT_WAR")
     agreement = deal_mod.coerce(params, proposer, accepter, kind=deal_mod.KIND_TRADE)
+    _add_trade_goodwill(host, agreement, proposer, accepter)
     dropped = deal_effects.execute(host, agreement, escrowed=_escrow_pool(proposer, escrow))
     # Peace notes go to the global log (deal_effects.announce). A trade concerns
     # only its two parties, so they are told directly what could not be delivered.

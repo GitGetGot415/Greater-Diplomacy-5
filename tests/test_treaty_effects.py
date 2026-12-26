@@ -7,6 +7,7 @@ side accepted, and cover the three divergences that were fixed rather than
 preserved.
 """
 
+import data.constants as c
 from data import queries
 import unittest
 
@@ -54,6 +55,72 @@ class TreatyEffectTests(unittest.TestCase):
         outcome = self.apply(host, "PEACE_TREATY")
         self.assertTrue(outcome.canned, "peace acceptance produced an empty message")
         self.assertIn("ACCEPT_PEACE", ai_prompts.AI_FALLBACK_RESPONSES)
+
+    # -- goodwill from trades ---------------------------------------------
+
+    def trading_world(self, income=1000):
+        """Two countries with equal income, so a trade is a share of one turn's output."""
+        host = self.world()
+        host.economies = {name: {"total_inc": {"materials": income, "fuel": income}, "upkeep": {}} for name in ("A", "B")}
+        for name in ("A", "B"):
+            host.world.nation_data[name].update(materials=0, fuel=0)
+        return host
+
+    def goodwill(self, host, country, partner):
+        mods = host.world.nation_data[country].get("temp_modifiers", {}).get(partner, {})
+        return queries.modifier_value(mods.get("recent_trade", 0))
+
+    def test_a_gift_improves_only_the_receivers_opinion(self):
+        host = self.trading_world()
+        before = queries.get_relation_score("B", "A", host.world.nation_data)
+        self.apply(host, "TRADE", params={"give_materials": 1000, "give_fuel": 1000})
+        self.assertEqual(self.goodwill(host, "B", "A"), c.REL_MOD_TRADE_GAIN)
+        self.assertEqual(self.goodwill(host, "A", "B"), 0)
+        self.assertEqual(queries.get_relation_score("B", "A", host.world.nation_data), before + c.REL_MOD_TRADE_GAIN)
+
+    def test_a_trade_that_suits_both_sides_improves_both_opinions(self):
+        host = self.trading_world()
+        host.economies["A"]["upkeep"] = {"fuel": 1000}
+        host.economies["B"]["upkeep"] = {"materials": 1000}
+        self.apply(host, "TRADE", params={"give_materials": 1000, "take_fuel": 1000})
+        self.assertGreater(self.goodwill(host, "A", "B"), 0)
+        self.assertGreater(self.goodwill(host, "B", "A"), 0)
+
+    def test_a_tiny_gift_earns_no_goodwill(self):
+        host = self.trading_world(income=1000000)
+        self.apply(host, "TRADE", params={"give_materials": 1})
+        self.assertEqual(self.goodwill(host, "B", "A"), 0)
+
+    def test_trade_goodwill_stacks_to_its_limit_and_fades(self):
+        host = self.trading_world()
+        for _ in range(c.REL_MOD_MAX_TRADE_GAIN // c.REL_MOD_TRADE_GAIN + 1):
+            self.apply(host, "TRADE", params={"give_materials": 1000, "give_fuel": 1000})
+        self.assertEqual(self.goodwill(host, "B", "A"), c.REL_MOD_MAX_TRADE_GAIN)
+        diplomacy_processor._decay_modifiers_and_truces(host)
+        self.assertEqual(self.goodwill(host, "B", "A"), c.REL_MOD_MAX_TRADE_GAIN - 1)
+
+    def test_goodwill_counts_only_what_can_be_delivered(self):
+        host = self.trading_world()
+        host.economies["A"]["total_inc"] = {"materials": 0, "fuel": 0}
+        self.apply(host, "TRADE", params={"give_materials": 1000, "give_fuel": 1000})
+        self.assertEqual(self.goodwill(host, "B", "A"), 0)
+
+    def test_goodwill_does_not_depend_on_the_current_opinion(self):
+        host = self.trading_world()
+        host.economies["B"]["upkeep"] = {"materials": 1000}
+        queries.add_temporary_modifier("B", "A", "general", 150, host.world.nation_data)
+        neutral = self.trading_world()
+        neutral.economies["B"]["upkeep"] = {"materials": 1000}
+        for game in (host, neutral):
+            self.apply(game, "TRADE", params={"give_materials": 1000, "take_fuel": 1000})
+        self.assertGreater(self.goodwill(host, "B", "A"), 0)
+        self.assertEqual(self.goodwill(host, "B", "A"), self.goodwill(neutral, "B", "A"))
+
+    def test_a_blocked_trade_earns_no_goodwill(self):
+        host = self.trading_world()
+        host.set_war("A", "B")
+        self.apply(host, "TRADE", params={"give_materials": 1000})
+        self.assertEqual(self.goodwill(host, "B", "A"), 0)
 
     def test_a_wartime_trade_accepted_by_ai_is_blocked_and_its_escrow_returned(self):
         """Even a scripted AI acceptance cannot execute an enemy's trade."""

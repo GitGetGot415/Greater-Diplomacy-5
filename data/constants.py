@@ -1209,6 +1209,12 @@ REL_MOD_DEPOSED = -40
 REL_MOD_PER_CLAIM = -5
 REL_MOD_MAX_CLAIM_PENALTY = -50
 
+# Goodwill from a completed trade. A country that gains a full turn of its own
+# materials and fuel income gets the first value, and smaller gains get a share
+# of it. Trades stack up to the second value.
+REL_MOD_TRADE_GAIN = 20
+REL_MOD_MAX_TRADE_GAIN = 30
+
 REL_MOD_REMOVE_CORE = -30
 REL_MOD_MAX_REMOVE_CORE_PENALTY = -150
 

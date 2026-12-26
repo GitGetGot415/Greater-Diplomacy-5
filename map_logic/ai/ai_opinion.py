@@ -489,6 +489,10 @@ def ratifies(world, member, deal, map_data, scenario_settings=None):
     return appetite >= loss * ai_tuning.AI_RATIFY_STRICTNESS
 
 
+def _goods_worth(goods, prices):
+    return sum(prices.get(res, 1.0) * float(amount) for res, amount in goods.items())
+
+
 def _goods_flow(world, nation, sender, receive, give, prices, scenario_settings=None):
     """(what the goods on the table are worth to us, what ours are worth), gross.
 
@@ -499,8 +503,8 @@ def _goods_flow(world, nation, sender, receive, give, prices, scenario_settings=
     exists to remove.
     """
     person = traits(world, nation, scenario_settings)
-    gained = sum(prices.get(res, 1.0) * float(amount) for res, amount in receive.items())
-    lost = sum(prices.get(res, 1.0) * float(amount) for res, amount in give.items())
+    gained = _goods_worth(receive, prices)
+    lost = _goods_worth(give, prices)
 
     goodwill = (world.relation(nation, sender) / 200.0) * person.get("trust", 0.5)
     return gained, lost * (1.0 - ai_tuning.AI_TRADE_GOODWILL_DISCOUNT * goodwill)
@@ -559,6 +563,24 @@ def trade_balance(world, nation, sender, agreement, scenario_settings=None,
     lost += _as_goods(book["given_land"], prices)
 
     return max(0.0, gained), max(0.0, lost)
+
+
+def trade_goodwill(nation, agreement, economies, nation_data):
+    """How much a completed trade improves this nation's opinion of its partner, 0 or more.
+
+    The net materials and fuel gained, at this nation's own scarcity prices, as
+    a share of one turn of its income. Land and subjects are not counted. The
+    goodwill discount in _goods_flow is left out, or a good opinion would make
+    every later trade raise the opinion further.
+    """
+    if not economies:
+        return 0
+    econ = economies.get(nation, {})
+    prices = ai_unit_eval.resource_prices(econ, nation_data.get(nation, {}))
+    receive, give = deal_mod.resource_flows(agreement, nation)
+    net = _goods_worth(receive, prices) - _goods_worth(give, prices)
+    income = _goods_worth({res: econ.get("total_inc", {}).get(res, 0) for res in c.TRADE_RESOURCE_KEYS}, prices)
+    return round(c.REL_MOD_TRADE_GAIN * clamp01(net / max(1.0, income)))
 
 
 def _trade_reason(gained, lost, home_ground):

@@ -44,6 +44,7 @@ RELATION_FACTORS = {
 TEMPORARY_RELATION_FACTORS = {
     "recent_war": "Recent war",
     "recent_faction": "Recent faction departure",
+    "recent_trade": "Recent trade",
     "deposed": "Deposed as faction leader",
     "removed_cores": "Removed cores",
     "general": "General opinion",
