@@ -9,7 +9,7 @@ from map_logic import politics
 from data.queries.combat_state import is_province_in_active_combat
 from data.queries.content import get_category_setting
 from data.queries.geometry import is_water_province
-from data.queries.tech import get_base_research_rates, get_exact_year, get_normal_research_progress, get_unmodified_research_points
+from data.queries.tech import get_base_research_rates, get_normal_research_progress, get_unmodified_research_points, next_research_turn_year
 from data.queries.unit_info import (base_item_name_from_text, get_base_item_name, is_naval_unit,
                                    units_with_air_cargo)
 from data import queries
@@ -1174,7 +1174,7 @@ def get_projected_research_funding_awards(context, country_id):
     if not economy:
         return {}
     days = queries.get_days_per_turn(world.scenario_settings)
-    next_year = get_exact_year(world.time_manager) + days / 360.0
+    next_year = next_research_turn_year(world.time_manager, days)
     normal_progress = get_normal_research_progress(world.nation_data, country_id, queries.get_tech_tree(context), days, next_year)
     return get_research_funding_awards(country, get_research_funding_spent(economy["breakdown"]), normal_progress, days_per_turn=days)
 

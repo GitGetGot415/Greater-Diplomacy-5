@@ -16,7 +16,7 @@ import data.constants as c
 from data import queries
 from map_logic.ai import ai_tuning
 from tests.stub_map_screen import MapDouble, fill_state_defaults
-from map_logic.ai import ai_movement, ai_world
+from map_logic.ai import ai_air_orders, ai_movement, ai_world
 from map_logic.system32 import combat_forecast
 
 
@@ -1048,7 +1048,7 @@ class FactoryObjectiveTests(unittest.TestCase):
         if defended:
             for tile in (2, 3):
                 self.screen.place(tile, fixture_unit("Bruland", attack=0, health=100))
-        factories = ai_movement._factory_objectives(self.screen, "Avaria", {2, 3}, {"Bruland": [self.tiles[2], self.tiles[3]]})
+        factories = ai_air_orders.factory_objectives(self.screen, "Avaria", {2, 3}, {"Bruland": [self.tiles[2], self.tiles[3]]})
         best = max(value for value, _ in factories.values())
         ctx = empty_ctx(enemy_targets={2, 3}, target_destinations=[2, 3], target_assignments={2: 0, 3: 0},
                         target_stacks={2: 0, 3: 0}, expedition_targets=set(),
@@ -1073,7 +1073,7 @@ class FactoryObjectiveTests(unittest.TestCase):
     def test_hidden_and_unfinished_factories_are_excluded(self):
         self.tiles[2]["building_queue"] = [{"item_name": "Basic Factory"}]
         self.tiles[3]["buildings"] = ["Factory Lvl 1"]
-        self.assertEqual(ai_movement._factory_objectives(self.screen, "Avaria", {2},
+        self.assertEqual(ai_air_orders.factory_objectives(self.screen, "Avaria", {2},
                          {"Bruland": [self.tiles[2], self.tiles[3]]}), {})
 
 

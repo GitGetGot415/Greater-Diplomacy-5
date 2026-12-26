@@ -5,12 +5,6 @@ import data.constants as c
 from data.queries.geometry import is_water_province
 from data.queries.diplomacy import are_at_war, get_enemies
 from data.queries.factions import are_in_same_faction, get_faction_members
-from data.queries.strength import (
-    get_alliance_military_strength,
-    get_border_strength,
-    get_combined_enemy_strength,
-    get_economic_power,
-)
 from data import queries
 from map_logic import politics
 
@@ -346,51 +340,3 @@ def has_wargoal(nation, target_nation, nation_data, map_data=None):
             if prov.get("owner") == target_nation and (prov["id"] in claims or nation in prov.get("cores", [])):
                 return True
     return target_nation in nation_data.get(nation, {}).get("wargoals", {})
-
-
-def power_ratio(ai_nation, target_nation, map_data, nation_data, id_to_province=None):
-    """(border_ratio, global_ratio) between two nations.
-
-    The two quantities compared against AI_WAR_STRENGTH_THRESHOLD and
-    AI_GLOBAL_STRENGTH_THRESHOLD, exposed as numbers so a caller can reason in
-    degrees instead of a yes/no -- which is what lets a bold nation gamble on
-    odds a careful one turns down.
-    """
-    if not id_to_province:
-        id_to_province = {prov["id"]: prov for prov in map_data.values()}
-
-    my_border_str, target_border_str = get_border_strength(ai_nation, target_nation, map_data, id_to_province, nation_data)
-
-    # Prevent division by zero if they have literally no troops on the border
-    target_border_str = max(1, target_border_str)
-
-    # Consider total alliance strength, economy, and distractions
-    my_alliance_str = get_alliance_military_strength(ai_nation, map_data, nation_data)
-    target_alliance_str = get_alliance_military_strength(target_nation, map_data, nation_data)
-
-    economies = queries.calculate_all_economies(map_data, nation_data)
-    my_econ_power = get_economic_power(ai_nation, economies) / c.ECONOMY_POWER_DIVISOR
-    target_econ_power = get_economic_power(target_nation, economies) / c.ECONOMY_POWER_DIVISOR
-
-    # Factor in how distracted the target is by their existing wars
-    target_distraction_str = get_combined_enemy_strength(target_nation, map_data, nation_data) * (c.AI_ENEMY_DISTRACTION_WEIGHT)
-
-    # Add the target's distraction to our perceived power
-    my_total_power = my_alliance_str + my_econ_power + target_distraction_str
-    target_total_power = max(1.0, target_alliance_str + target_econ_power)
-
-    return my_border_str / target_border_str, my_total_power / target_total_power
-
-
-def is_weaker_neighbor(ai_nation, target_nation, map_data, nation_data):
-    """Returns True if the target nation's total power is significantly lower than the AI's."""
-    economies = queries.calculate_all_economies(map_data, nation_data)
-    my_alliance_str = get_alliance_military_strength(ai_nation, map_data, nation_data)
-    my_econ_power = get_economic_power(ai_nation, economies) / c.ECONOMY_POWER_DIVISOR
-    my_total_power = my_alliance_str + my_econ_power
-    
-    target_alliance_str = get_alliance_military_strength(target_nation, map_data, nation_data)
-    target_econ_power = get_economic_power(target_nation, economies) / c.ECONOMY_POWER_DIVISOR
-    target_total_power = max(1.0, target_alliance_str + target_econ_power)
-    
-    return target_total_power < (my_total_power * c.AI_WEAK_NEIGHBOR_STRENGTH_RATIO)

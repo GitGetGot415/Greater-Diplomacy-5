@@ -50,6 +50,20 @@ def is_water_province(province):
     return province.get("terrain") in c.WATER_TERRAINS
 
 
+def parse_province_ids(text, *, digits_only=False):
+    """Read the valid province IDs in a comma-separated scenario field."""
+    ids = []
+    for value in str(text).split(","):
+        token = value.strip()
+        if digits_only and not token.isdecimal():
+            continue
+        try:
+            ids.append(int(token))
+        except ValueError:
+            continue
+    return tuple(ids)
+
+
 def tiles_in_reach(starts, neighbors_of, limit=None, can_enter=None):
     """Yield (tile ID, steps) for every tile joined to `starts`, nearest first, with the starts at 0 steps.
 

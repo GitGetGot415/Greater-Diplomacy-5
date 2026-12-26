@@ -2,8 +2,16 @@
 
 import data.constants as c
 import itertools
+from data.state_access import world_for
 from data.queries.diplomacy import are_at_war, get_enemies
 from data import queries
+
+
+def visible_hostile_units(context, viewer, province):
+    """Living units visible to a country that is at war with them."""
+    nation_data = world_for(context).nation_data
+    return [unit for unit in filter_visible_units(province.get("units", ()), viewer, province, nation_data)
+            if unit.get("health", 0) > 0 and are_at_war(viewer, get_unit_combat_owner(unit), nation_data)]
 
 
 def get_unit_combat_owner(unit):

@@ -22,6 +22,10 @@ from data import queries
 from map_logic import politics
 
 
+def unit_health_fraction(unit):
+    return unit.get("health", 0) / max(1.0, unit.get("max_health", 1))
+
+
 def is_in_transport(unit):
     """Return True if this unit is currently converted into a Convoy or Truck."""
     if not isinstance(unit, dict):

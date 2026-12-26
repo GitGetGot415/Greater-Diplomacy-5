@@ -59,6 +59,17 @@ def asset_folders(root):
     return folders
 
 
+def package_files(root, directory):
+    """Yield files under a directory with paths relative to the game root."""
+    root = Path(root)
+    for parent, directories, filenames in os.walk(root / directory):
+        directories[:] = [name for name in directories if name != "__pycache__"]
+        parent = Path(parent)
+        relative = parent.relative_to(root)
+        for name in filenames:
+            yield parent / name, relative / name
+
+
 def asset_files(root):
     """Yield source files and their paths under assets/ in a distribution."""
     assets = Path(ASSETS_ROOT_DIR)
@@ -70,8 +81,5 @@ def asset_files(root):
     for name, base in asset_folders(root).items():
         if name == "__pycache__":
             continue
-        for directory, folders, filenames in os.walk(base):
-            parent = Path(directory)
-            folders[:] = [folder for folder in folders if folder != "__pycache__"]
-            for filename in filenames:
-                yield parent / filename, assets / name / parent.relative_to(base) / filename
+        for source, relative in package_files(base, "."):
+            yield source, assets / name / relative

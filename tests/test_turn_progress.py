@@ -13,7 +13,7 @@ from data import platform
 from data.session_state import REALTIME, TOURNAMENT
 from data.state_access import BackendState
 from map_logic.actions.player_actions import PlayerActionError
-from map_logic.ai import ai_letters, ai_movement
+from map_logic.ai import ai_air_orders, ai_letters, ai_movement
 from map_logic.system32 import turn_manager, turn_processor
 from screens.game import map_input
 from screens.game.map import Map
@@ -442,7 +442,7 @@ class MovementCounterTests(unittest.TestCase):
         with ExitStack() as patches:
             for name, value in replacements.items():
                 patches.enter_context(mock.patch.object(ai_movement, name, return_value=value))
-            patches.enter_context(mock.patch.object(ai_movement, "_assign_air_orders", side_effect=assign_air))
+            patches.enter_context(mock.patch.object(ai_air_orders, "assign_air_orders", side_effect=assign_air))
             for step in ("_assign_maintenance_orders", "_FrontGuard", "_fall_back", "_request_front_guards", "_Crossings", "_Redeployment"):
                 patches.enter_context(mock.patch.object(ai_movement, step))
             patches.enter_context(mock.patch.object(ai_movement, "_cancel_opposing_transitions",

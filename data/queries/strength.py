@@ -2,7 +2,7 @@
 
 import data.constants as c
 from data.state_access import world_for, session_for
-from data.queries.diplomacy import are_at_war, get_enemies
+from data.queries.diplomacy import are_at_war
 from data.queries.unit_info import is_air_unit, units_with_air_cargo
 from data.queries.combat_state import get_unit_combat_owner
 from data.queries.air import air_unit_can_move_on_ground
@@ -60,16 +60,6 @@ def _top_total_owners(totals):
     return [owner for owner, total in totals.items() if total == highest]
 
 
-def get_combined_enemy_strength(target_nation, map_data, nation_data):
-    """Calculates the total military strength of everyone actively fighting the target."""
-    total_str = 0
-    enemies = get_enemies(target_nation, nation_data)
-    for enemy in enemies:
-        if enemy in nation_data and enemy not in c.UNPLAYABLE_NATIONS:
-            total_str += get_military_strength(enemy, map_data)
-    return total_str
-
-
 def get_economic_power(nation, economies):
     """Estimates a nation's economic power from its income per turn.
 
@@ -94,11 +84,6 @@ def get_economic_power_breakdown(nation, economies):
     return parts
 
 
-def get_alliance_military_strength(nation, map_data, nation_data):
-    """Calculate combined military strength for a nation, its faction, and its imperial family."""
-    return sum(get_military_strength(member, map_data) for member in queries.get_all_friendly_nations(nation, nation_data))
-
-
 def get_military_strength(nation, map_data):
     """Calculates rough military strength of a nation based on unit stats."""
     return get_military_strength_breakdown(nation, map_data)["total"]
@@ -119,60 +104,6 @@ def get_military_strength_breakdown(nation, map_data):
                 parts["total"] += calculate_unit_strength(u)
     parts["health_value"] = parts["health"] / MILITARY_STRENGTH_HEALTH_DIVISOR
     return parts
-
-
-def get_border_strength(nation_a, nation_b, map_data, id_to_province, nation_data):
-    """Calculates the military strength of both nations localized to their shared border zone."""
-    combined_border_provs = set()
-    
-    # Build a single "Front Line" zone that includes BOTH sides of the border
-    for prov in map_data.values():
-        owner = prov.get("owner")
-        if owner == nation_a:
-            for n_id in prov.get("neighbors", []):
-                n_prov = id_to_province.get(n_id)
-                if n_prov and n_prov.get("owner") == nation_b:
-                    combined_border_provs.add(prov["id"])
-                    combined_border_provs.add(n_id)
-                    
-    def calc_strength(prov_ids, evaluating_nation, opposing_nation):
-        strength = 0
-        
-        # Include the imperial family and faction members defending the border.
-        friendly_nations = queries.get_all_friendly_nations(evaluating_nation, nation_data)
-        
-        for prov_id in prov_ids:
-            prov = id_to_province.get(prov_id)
-            if prov:
-                # Gather all friendly units on this tile
-                friendly_units = [u for u in prov.get("units", []) if u.get("owner") in friendly_nations]
-                
-                # What this tile can actually bring to bear: a lane's front rank
-                # and the relief wave behind it, best units first.
-                top_units = get_front_and_relief(
-                    friendly_units, terrain=prov.get("terrain"))
-                
-                tile_strength = 0
-                for u in top_units:
-                    base_str = calculate_unit_strength(u)
-                    
-                    # Reduce strength if this unit is actively fighting someone else on this tile
-                    in_combat_with_third_party = False
-                    for other_u in prov.get("units", []):
-                        other_owner = other_u.get("owner")
-                        if other_owner != opposing_nation and are_at_war(u.get("owner"), other_owner, nation_data):
-                            in_combat_with_third_party = True
-                            break
-                            
-                    if in_combat_with_third_party:
-                        base_str *= c.AI_BORDER_DISTRACTION_MULTIPLIER
-                        
-                    tile_strength += base_str
-                strength += tile_strength
-        return strength
-
-    # Both nations now look at the exact same cluster of frontline tiles
-    return calc_strength(combined_border_provs, nation_a, nation_b), calc_strength(combined_border_provs, nation_b, nation_a)
 
 
 def calculate_unit_strength(unit):

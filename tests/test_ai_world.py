@@ -1,18 +1,7 @@
-"""Parity between AIWorld's cached answers and the queries they stand in for.
-
-AIWorld exists to make the strategy AI affordable, not to make it different.
-Every method here has a counterpart in data/queries/ that the UI still calls,
-and the two must agree exactly -- a cache that quietly rounds differently would
-show up as the AI and the tooltip disagreeing about who is winning.
-
-So this file is deliberately not a test of good answers. It builds one map with
-every awkward case on it (a three-way border, a shared front with a third party
-fighting on it, water separating two continents, cross-claims, a puppet, a
-faction, an unplayable owner) and asserts method-by-method that the cached
-answer is the uncached one.
-"""
+"""Check AIWorld strength rules and agreement with shared queries."""
 
 import unittest
+from unittest import mock
 
 
 import data.constants as c
@@ -67,7 +56,7 @@ def build_world():
     nation_data = {
         # Avaria and Borland are at war, and Carrow has a unit sitting on the
         # Borland tile fighting Borland too -- that is the third-party
-        # distraction discount get_border_strength applies.
+        # distraction discount applied to the shared front.
         "Avaria": nation(at_war_with=["Borland"], claims=[5],
                          faction="Entente", is_faction_leader=True,
                          puppets=["Dunmar"],
@@ -117,27 +106,20 @@ class AIWorldParityTests(unittest.TestCase):
             self.assertEqual(self.world.military(absent),
                              queries.get_military_strength(absent, self.map_data), absent)
 
-    def test_alliance_strength_matches(self):
-        for n in NATIONS:
-            self.assertEqual(self.world.alliance_strength(n),
-                             queries.get_alliance_military_strength(n, self.map_data, self.nation_data), n)
+    def test_alliance_strength_includes_faction_members_and_subjects(self):
+        expected = sum(self.world.military(country) for country in ("Avaria", "Carrow", "Dunmar"))
+        self.assertEqual(self.world.alliance_strength("Avaria"), expected)
+        self.assertEqual(self.world.alliance_strength("Borland"), self.world.military("Borland"))
 
     def test_economic_power_matches(self):
         for n in NATIONS:
             self.assertEqual(self.world.econ_power(n), queries.get_economic_power(
                 n, queries.calculate_all_economies(self.map_data, self.nation_data)), n)
 
-    def test_enemy_distraction_matches(self):
-        for n in NATIONS:
-            self.assertEqual(self.world.enemy_distraction(n),
-                             queries.get_combined_enemy_strength(n, self.map_data, self.nation_data), n)
-
-    def test_border_strength_matches_both_ways(self):
-        for a, b in self.pairs():
-            self.assertEqual(
-                self.world.border_strength(a, b),
-                queries.get_border_strength(a, b, self.map_data, self.id_to_province, self.nation_data),
-                f"{a} vs {b}")
+    def test_enemy_distraction_counts_each_active_enemy(self):
+        expected = self.world.military("Avaria") + self.world.military("Carrow")
+        self.assertEqual(self.world.enemy_distraction("Borland"), expected)
+        self.assertEqual(self.world.enemy_distraction("Dunmar"), 0)
 
     def test_border_strength_caps_front_and_relief_by_each_tiles_terrain(self):
         from map_logic.system32 import combat_rules
@@ -158,9 +140,6 @@ class AIWorldParityTests(unittest.TestCase):
                     self.map_data, self.nation_data, self.id_to_province)
                 self.assertEqual(world.border_strength("Avaria", "Borland"),
                                  (expected, 0))
-                self.assertEqual(queries.get_border_strength(
-                    "Avaria", "Borland", self.map_data,
-                    self.id_to_province, self.nation_data), (expected, 0))
 
     def test_border_strength_is_symmetric_when_swapped(self):
         """The cache fills both orderings from one computation; they must agree."""
@@ -174,16 +153,15 @@ class AIWorldParityTests(unittest.TestCase):
         undiscounted = sum(queries.calculate_unit_strength(u)
                            for u in self.id_to_province[4]["units"] if u["owner"] == "Borland")
         _, borland_front = self.world.border_strength("Avaria", "Borland")
-        self.assertLess(borland_front, undiscounted + self.world.military("Borland"))
-        self.assertGreater(borland_front, 0)
+        self.assertAlmostEqual(borland_front, undiscounted * c.AI_BORDER_DISTRACTION_MULTIPLIER)
 
-    # --- derived decisions ---------------------------------------------
-
-    def test_is_weaker_neighbor_matches(self):
-        for a, b in self.pairs():
-            self.assertEqual(self.world.is_weaker_neighbor(a, b),
-                             queries.is_weaker_neighbor(a, b, self.map_data, self.nation_data),
-                             f"{a} vs {b}")
+    def test_is_weaker_neighbor_compares_combined_military_and_economic_power(self):
+        with (mock.patch.object(c, "AI_WEAK_NEIGHBOR_STRENGTH_RATIO", 0.5),
+              mock.patch.object(self.world, "alliance_strength", return_value=100),
+              mock.patch.object(self.world, "econ_power", side_effect={
+                  "Avaria": 200 * c.ECONOMY_POWER_DIVISOR, "Borland": 0}.get)):
+            self.assertTrue(self.world.is_weaker_neighbor("Avaria", "Borland"))
+            self.assertFalse(self.world.is_weaker_neighbor("Borland", "Avaria"))
 
     # --- diplomacy -----------------------------------------------------
 
@@ -268,16 +246,7 @@ class AIWorldParityTests(unittest.TestCase):
         self.assertEqual(front, {2, 3, 4})
 
     def test_fixture_neighbour_lists_are_symmetric(self):
-        """The invariant border_tiles leans on.
-
-        AIWorld builds each front by sweeping every province once, so it reaches
-        both sides of an adjacency from their own tiles. get_border_strength
-        instead sweeps only the first nation's tiles and reaches across. The two
-        agree exactly while neighbour lists are symmetric, which is a property of
-        the map format -- build_national_border_graph assumes it too. If a map
-        ever violates it the two would disagree about that one front, so the
-        assumption is asserted here rather than left implicit.
-        """
+        """The fixture has reciprocal neighbors, as the map format expects."""
         for prov in self.map_data.values():
             for n_id in prov["neighbors"]:
                 self.assertIn(prov["id"], self.id_to_province[n_id]["neighbors"],

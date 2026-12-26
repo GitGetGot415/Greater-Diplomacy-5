@@ -1632,24 +1632,22 @@ class OrdersScreenRegressionTests(BattleScreenTestCase):
 class ButtonSwapTests(BattleScreenTestCase):
     """Orders remains the map entry point, including while the tile fights."""
 
-    def visible_pair(self):
+    def orders_button_available(self, has_player_units=True):
         from screens.game import map_buttons
 
-        shown = {}
-
-        def set_btn(btn, visible, enabled, text, color="green"):
-            shown[id(btn)] = visible
-
-        map_buttons.set_orders_or_battle(self.map, set_btn, True)
-        return shown[id(self.map.btn_go_orders)], shown[id(self.map.btn_go_battle)]
+        set_button = mock.Mock()
+        map_buttons.set_province_orders_button(self.map, set_button, has_player_units)
+        button, visible, enabled, *_ = set_button.call_args.args
+        self.assertIs(button, self.map.btn_go_orders)
+        return visible and enabled
 
     def test_a_fighting_tile_still_shows_the_orders_button(self):
-        self.assertEqual(self.visible_pair(), (True, False))
+        self.assertTrue(self.orders_button_available())
 
     def test_a_quiet_tile_shows_give_orders(self):
         self.province["units"] = [
             queries.create_unit_dict("Infantry", self.a, queries.get_unit_library())]
-        self.assertEqual(self.visible_pair(), (True, False))
+        self.assertTrue(self.orders_button_available())
 
     def test_a_battle_you_are_not_in_still_offers_orders(self):
         """Reading somebody else's front is available through Orders too."""
@@ -1657,17 +1655,7 @@ class ButtonSwapTests(BattleScreenTestCase):
             n for n in self.map.world.nation_data
             if queries.is_playable(n, self.map.world.nation_data)
             and n not in (self.a, self.b, self.x, self.y))
-
-        from screens.game import map_buttons
-
-        enabled = {}
-
-        def set_btn(btn, visible, is_enabled, text, color="green"):
-            enabled[id(btn)] = (visible, is_enabled)
-
-        map_buttons.set_orders_or_battle(self.map, set_btn, False)
-        self.assertEqual(enabled[id(self.map.btn_go_orders)], (True, True))
-        self.assertEqual(enabled[id(self.map.btn_go_battle)], (False, False))
+        self.assertTrue(self.orders_button_available(has_player_units=False))
 
     def test_orders_screen_offers_battle_button_for_a_fighting_tile(self):
         from screens.game.orders import Orders_Screen

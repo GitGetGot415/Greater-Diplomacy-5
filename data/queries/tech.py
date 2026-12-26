@@ -641,6 +641,52 @@ def get_project_research_rate(base_points, nation_data, country_id, tech_name, l
     return base_points * (1.0 + queries.get_faction_research_bonus(country_id, tech_name, level, nation_data))
 
 
+def next_research_turn_year(time_manager, days_per_turn):
+    """The first research tick uses the date after the turn advances."""
+    return get_exact_year(time_manager) + days_per_turn / 360.0
+
+
+MAX_RESEARCH_ESTIMATE_TURNS = 5000
+
+
+def estimate_normal_research(context, country_id, tech_name, level, target_year, cost, *, use_saved_progress=False):
+    """Estimate regular progress at the current rate and retain any saved project progress."""
+    world = world_for(context)
+    nation_data = world.nation_data
+    # Scenario pickers can show a technology without a selected country.
+    country = nation_data.get(country_id, {})
+    saved = None
+    if use_saved_progress and level == country.get("research", {}).get(tech_name, 0) + 1:
+        saved = country.get("research_progress", {}).get(tech_name)
+        for project in country.get("research_queue", []):
+            if project["tech_name"] == tech_name:
+                saved = project["points_remaining"]
+                break
+
+    remaining = cost if saved is None else saved
+    days = queries.get_days_per_turn(world.scenario_settings)
+    starting_year = next_research_turn_year(world.time_manager, days)
+    initial_year = get_research_year(nation_data, country_id, starting_year)
+    base = get_base_research_points(nation_data, country_id, days)
+    rate = queries.get_project_research_rate(base, nation_data, country_id, tech_name, level)
+    sharing = queries.get_faction_research_bonus(country_id, tech_name, level, nation_data)
+    if rate <= 0:
+        return None, None, sharing, saved is not None
+
+    points = on_time_points = 0
+    on_time_turns = 0
+    for elapsed in range(MAX_RESEARCH_ESTIMATE_TURNS):
+        if points >= remaining:
+            return elapsed, on_time_turns, sharing, saved is not None
+        year = initial_year + elapsed * days / 360.0
+        points += rate * queries.get_research_multiplier(year, target_year)
+        if on_time_points < remaining:
+            on_time_turns += 1
+            on_time_points += rate
+    turns = MAX_RESEARCH_ESTIMATE_TURNS if points >= remaining else None
+    return turns, on_time_turns, sharing, saved is not None
+
+
 def get_normal_research_progress(nation_data, country_id, tech_tree, days_per_turn, current_year):
     """Calculate each queued project's regular progress for the turn."""
     country = nation_data[country_id]
@@ -653,8 +699,8 @@ def get_normal_research_progress(nation_data, country_id, tech_tree, days_per_tu
         level = levels.get(tech_name, 0)
         years = tech_tree.get(tech_name, {}).get("years", [1850])
         target_year = years[min(level, len(years) - 1)]
-        rate = get_project_research_rate(base_points, nation_data, country_id, tech_name, level + 1)
-        progress[tech_name] = rate * get_research_multiplier(research_year, target_year)
+        rate = queries.get_project_research_rate(base_points, nation_data, country_id, tech_name, level + 1)
+        progress[tech_name] = rate * queries.get_research_multiplier(research_year, target_year)
     return progress
 
 

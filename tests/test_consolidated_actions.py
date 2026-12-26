@@ -55,6 +55,30 @@ def game():
 
 
 class PlayerAutomationTests(unittest.TestCase):
+    def test_clear_movement_stops_only_commanded_routes(self):
+        context = game()
+        march = {"owner": "A", "order": {"type": "MOVE", "path": [2]}}
+        repair = {"owner": "A", "order": {"type": "REPAIR", "refund": {"cost_materials": 12}}}
+        foreign = {"owner": "B", "order": {"type": "MOVE", "path": [2]}}
+        context.world.id_to_province[1]["units"] = [march, repair, foreign]
+
+        self.assertTrue(automation_logic.clear_player_movement(context))
+        self.assertEqual(march["order"], {"type": "MOVE", "path": []})
+        self.assertEqual(repair["order"], {"type": "REPAIR", "refund": {"cost_materials": 12}})
+        self.assertEqual(foreign["order"]["path"], [2])
+        self.assertFalse(automation_logic.clear_player_movement(context))
+
+    def test_clear_research_keeps_running_and_previously_paused_progress(self):
+        context = game()
+        country = context.world.nation_data["A"]
+        country["research_queue"] = [{"tech_name": "active_project", "points_remaining": 15}]
+        country["research_progress"] = {"paused_project": 30}
+
+        automation_logic.clear_player_research(context)
+
+        self.assertEqual(country["research_queue"], [])
+        self.assertEqual(country["research_progress"], {"active_project": 15, "paused_project": 30})
+
     def test_offline_and_realtime_automate_only_enabled_countries_after_resolution(self):
         offline = BackendState()
         offline.session.player_country = "A"

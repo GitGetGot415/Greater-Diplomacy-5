@@ -9,6 +9,7 @@ import data.constants as c
 from data import queries
 from data.state_access import world_for, session_for
 from map_logic import scenario_options, scenario_rules
+from map_logic.actions import unit_actions
 from map_logic.ai import ai_evaluation, ai_handler, ai_llm_runner, ai_opinion, ai_prompts
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
 from map_logic.diplomacy import diplomacy_messages, global_rules, volunteers
@@ -234,7 +235,7 @@ def _action_targets(act):
 
 
 def _message_province_ids(act):
-    return [int(part.strip()) for part in str(act.get("message", "")).split(",") if part.strip().isdigit()]
+    return queries.parse_province_ids(act.get("message", ""), digits_only=True)
 
 
 def _edit_field(_run, _nation, data, _pending, act, *, field):
@@ -284,14 +285,12 @@ def _revoke_all_claims(run, _nation, _data, _pending, act):
 
 def _target_provinces(run, act):
     """Yield each living target with each listed province that exists."""
-    tiles = [tile.strip() for tile in str(act.get("message", "")).split(",") if tile.strip()]
+    tiles = _message_province_ids(act)
     for target in _action_targets(act):
         if target not in run.active_nations:
             continue
         for tile in tiles:
-            if not tile.isdigit():
-                continue
-            province = run.world.id_to_province.get(int(tile))
+            province = run.world.id_to_province.get(tile)
             if province:
                 yield target, province
 
@@ -309,8 +308,10 @@ def _spawn_unit(run, nation, _data, _pending, act):
     for target, province in _target_provinces(run, act):
         if act.get("ai_generate", False) and province.get("owner") != nation:
             continue
-        province.setdefault("units", []).append(
-            queries.create_unit_dict(unit_type, target, library, world_for(run.context).nation_data))
+        try:
+            unit_actions.place_units(run.context, province, target, unit_type)
+        except ValueError as error:
+            print(f"[SCRIPTED EVENT] Skipping Spawn Unit for {target}: {error}")
 
 
 def _set_variable(run, _nation, _data, _pending, act):

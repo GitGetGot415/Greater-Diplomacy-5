@@ -16,7 +16,7 @@ from map_logic.system32 import combat_processor
 from tests.stub_map_screen import StubMapScreen
 from tests.test_supply import SupplyFixture, division, game, province
 from tests.air_fixtures import controlled_air_library, tile as air_tile, wing, world as air_world
-from map_logic.ai import ai_movement, ai_world
+from map_logic.ai import ai_air_orders, ai_movement, ai_world
 
 
 def fixture_unit(owner, unit_id, path=None, speed=1):
@@ -393,9 +393,9 @@ class AirThreatTests(unittest.TestCase):
         self.base["neighbors"] = [self.enemy["id"]]
         self.elsewhere["neighbors"] = [self.enemy["id"]]
         infantry["order"] = {"type": "MOVE", "path": [self.elsewhere["id"]]}
-        self.assertNotIn(self.base["id"], ai_movement._air_base_threats(self.game, "A", None))
+        self.assertNotIn(self.base["id"], ai_air_orders._air_base_threats(self.game, "A", None))
         infantry["order"]["path"] = [self.base["id"]]
-        self.assertIn(self.base["id"], ai_movement._air_base_threats(self.game, "A", None))
+        self.assertIn(self.base["id"], ai_air_orders._air_base_threats(self.game, "A", None))
 
 
 class FleetRouteTests(PredictiveFixture):

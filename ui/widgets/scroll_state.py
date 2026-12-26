@@ -6,7 +6,7 @@ from ui.bars import ui_bars
 class ScrollState:
     """One scrolling pane on a screen.
 
-    `value` runs from `limit` (zero or negative) up to 0 and is added to the
+    `value` runs from `limit` up to `upper_limit` (zero by default) and is added to the
     content's position, so the content moves up as the value falls. `axis` is
     "y" for a vertical pane and "x" for a horizontal one. `track` and `handle`
     are the scrollbar rects from the last draw. `bar_drag` and `grab_offset`
@@ -14,14 +14,14 @@ class ScrollState:
     drag on the content itself. `content_rect` is where that content drag starts,
     and `guard` is the click guard for rows cropped by the pane's edge.
 
-    A pane with its own range, such as a list measured up from its newest row,
-    keeps `value` on that range and passes its bounds to the drag helpers.
+    Horizontal panes can set upper_limit when content can scroll in both directions.
     """
 
     def __init__(self, axis="y"):
         self.axis = axis
         self.value = 0
         self.limit = 0
+        self.upper_limit = 0
         self.track = None
         self.handle = None
         self.content_rect = None
@@ -37,7 +37,7 @@ class ScrollState:
 
     def scroll_by(self, delta):
         """Move the offset and keep it inside the pane's range."""
-        self.value = max(self.limit, min(0, self.value + delta))
+        self.value = max(self.limit, min(self.upper_limit, self.value + delta))
 
     def ensure_row_visible(self, row, row_height, view_height):
         """Scroll the minimum amount needed to keep ``row`` inside ``view_height``."""
@@ -59,7 +59,7 @@ class ScrollState:
         point = position[self.index] - self.grab_offset
         if self.axis == "x":
             self.value = -ui_bars.calculate_scroll_snap_horizontal(
-                point, 0, -self.limit, self.track.left, self.track.width)
+                point, -self.upper_limit, -self.limit, self.track.left, self.track.width)
         else:
             self.value = ui_bars.calculate_scroll_snap(point, self.limit, self.track.top, self.track.height)
 
@@ -82,14 +82,15 @@ class ScrollState:
             return True
         return False
 
-    def draw_scrollbar(self, surface, x, y, length, width=15):
+    def draw_scrollbar(self, surface, x, y, length, width=15, *, displayed_value=None):
         """Draw the scrollbar and keep its rects for input. Returns (track, handle)."""
+        value = self.value if displayed_value is None else displayed_value
         if self.axis == "x":
             self.track, self.handle = ui_bars.draw_standard_scrollbar_horizontal(
-                surface, -self.value, 0, -self.limit, x, y, length, width)
+                surface, -value, -self.upper_limit, -self.limit, x, y, length, width)
         else:
             self.track, self.handle = ui_bars.draw_standard_scrollbar(
-                surface, self.value, self.limit, x, y, length, width)
+                surface, value, self.limit, x, y, length, width)
         return self.track, self.handle
 
 

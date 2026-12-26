@@ -21,7 +21,6 @@ from map_logic.system32.research_processor import select_research
 from data.number_utils import count_label
 
 ICON_WARNING = "Warning"
-MAX_RESEARCH_TURN_SIMULATION = 5000
 
 
 # ==========================================
@@ -251,10 +250,10 @@ class ResearchDetailsScreen(ModalScreen):
         cost = self.node["cost"]
         subject = self.research.subject
         tech_key, level = self.node["tech_key"], self.node["level"]
-        days_per_turn = queries.get_days_per_turn(map_screen.world.scenario_settings)
-        base_points = queries.get_base_research_points(map_screen.world.nation_data, subject, days_per_turn)
-        faction_bonus = queries.get_faction_research_bonus(subject, tech_key, level, map_screen.world.nation_data)
-        pts_per_turn = queries.get_project_research_rate(base_points, map_screen.world.nation_data, subject, tech_key, level)
+        target_year = self.node.get("target_year", self.research.tech_year(tech_key, level))
+        use_progress = self.node["status"] in ("AVAILABLE", "RESEARCHING") and not self.research.editing_research_levels
+        turns, on_time_turns, faction_bonus, has_progress = queries.estimate_normal_research(
+            map_screen, subject, tech_key, level, target_year, cost, use_saved_progress=use_progress)
 
         self.funding_surface = None
         if self.node["status"] == "RESEARCHING" and not self.research.editing_research_levels:
@@ -264,44 +263,22 @@ class ResearchDetailsScreen(ModalScreen):
                 self.funding_surface = fonts.get("normal").render(
                     f"Next turn research funding +{bonus:,.2f} pts", True, c.COLOR_GOLD_HIGHLIGHT)
 
-        # --- AHEAD OF TIME SIMULATION ---
-        target_year = self.node.get("target_year", 1900)
-        actual_turns = on_time_turns = 0
-        sim_year = queries.get_research_year(map_screen.world.nation_data, subject,
-                                             queries.get_exact_year(map_screen.world.time_manager))
-        pts_accumulated = on_time_pts = 0
-        year_inc = days_per_turn / 360.0
-
-        # Simulate the research progress turn-by-turn using the central math query.
-        # A project finishes in the first turn its points reach the cost, so both
-        # counts are whole turns. The on-time count uses the same sums without the
-        # penalty, which keeps an on-time project's two counts identical.
-        while pts_per_turn > 0 and pts_accumulated < cost and actual_turns < MAX_RESEARCH_TURN_SIMULATION:
-            mult = queries.get_research_multiplier(sim_year, target_year)
-            pts_accumulated += (pts_per_turn * mult)
-            sim_year += year_inc
-            actual_turns += 1
-            if on_time_pts < cost:
-                on_time_pts += pts_per_turn
-                on_time_turns += 1
-
-        # This estimate covers normal research. The next turn's funding is
-        # shown separately because income and the queue can change each turn.
-        time_txt = count_label(max(1, on_time_turns), "turn") if pts_per_turn > 0 else "normal research halted"
-        sharing_text = (f"; faction sharing +{int(faction_bonus * 100)}%"
-                        if faction_bonus else "")
+        sharing_text = f" (faction sharing +{int(faction_bonus * 100)}%)" if faction_bonus else ""
         self.cost_surface = fonts.get("heading2").render(
-            f"Research Cost: {queries.format_number(cost)} pts ({time_txt}{sharing_text})",
-            True, c.COLOR_GOLD_HIGHLIGHT)
+            f"Research Cost: {queries.format_number(cost)} pts{sharing_text}", True, c.COLOR_GOLD_HIGHLIGHT)
 
-        warning = None
-        if pts_per_turn <= 0:
-            warning = "Normal research is halted at full Authoritarian."
-        elif pts_accumulated < cost:
-            warning = f"Estimated Actual Time: >{MAX_RESEARCH_TURN_SIMULATION} turns"
-        elif actual_turns > on_time_turns:
-            warning = f"Ahead of Time Penalty! Estimated Actual Time: ~{actual_turns} turns"
-        self.warning_surface = fonts.get("normal").render(warning, True, (255, 100, 100)) if warning else None
+        label = "Estimated Turns Remaining" if has_progress else "Estimated Time"
+        warning = on_time_turns is None or turns is None or turns > on_time_turns
+        if on_time_turns is None:
+            estimate = "Normal research is halted."
+        elif turns is None:
+            estimate = f"{label}: >{queries.MAX_RESEARCH_ESTIMATE_TURNS:,} turns"
+        else:
+            estimate = f"{label}: {count_label(turns, 'turn')}"
+            if warning:
+                estimate += " (Ahead of time)"
+        self.estimate_surface = fonts.get("normal").render(
+            estimate, True, (255, 100, 100) if warning else c.UI_TEXT_LIGHT)
         self.warning_icon_size = max(16, fonts.get("normal").get_height())
         self.warning_icon = ui_elements.scale_icon(ICON_WARNING, self.warning_icon_size) if warning else None
 
@@ -398,16 +375,15 @@ class ResearchDetailsScreen(ModalScreen):
         text_x = panel_rect.x + MODAL_TEXT_X
         surface.blit(self.cost_surface, (text_x, panel_rect.y + MODAL_COST_Y))
 
-        if self.warning_surface:
-            warn_x = text_x
-            if self.warning_icon:
-                surface.blit(self.warning_icon, (warn_x, panel_rect.y + MODAL_WARNING_Y + 2))
-                warn_x += self.warning_icon_size + 5
-            surface.blit(self.warning_surface, (warn_x, panel_rect.y + MODAL_WARNING_Y))
+        estimate_x = text_x
+        if self.warning_icon:
+            surface.blit(self.warning_icon, (estimate_x, panel_rect.y + MODAL_WARNING_Y + 2))
+            estimate_x += self.warning_icon_size + 5
+        surface.blit(self.estimate_surface, (estimate_x, panel_rect.y + MODAL_WARNING_Y))
         if self.funding_surface:
             surface.blit(self.funding_surface, (text_x, panel_rect.y + MODAL_FUNDING_Y))
 
-        y_off = panel_rect.y + MODAL_BODY_START_Y # Shifted down to make room for the warning text
+        y_off = panel_rect.y + MODAL_BODY_START_Y
 
         # Show what this tech unlocks - one per line so a long bonus string
         # doesn't get crammed alongside others and run off the edge of the modal.
@@ -647,18 +623,10 @@ class Research_Screen(Screen):
     def additional_events(self, event):
         if self.current_category in self.nodes:
             if event.type == pygame.MOUSEWHEEL:
-                self.timeline_scroll.value += event.y * SCROLL_WHEEL_STEP
-
-            # A grab on the scrollbar itself takes priority over dragging the
-            # timeline content -- otherwise a mouse-down on the bar would arm
-            # both gestures and fight over the same motion events.
-            if not self.handle_timeline_scrollbar(event):
-                # Content-drag moves the timeline target, same as the wheel, and lets
-                # update()'s existing lerp ease scroll_x the rest of the way -- matches
-                # every other scrollable list instead of this being the one screen
-                # dragged with the right mouse button.
-                self.handle_content_drag(event, self.timeline_scroll, lo=self.min_scroll_x,
-                                         hi=self.max_scroll_x, refresh=False)
+                self.timeline_scroll.scroll_by(event.y * SCROLL_WHEEL_STEP)
+            elif self.handle_list_scroll(event, self.timeline_scroll, content=True, refresh=False):
+                if event.type == pygame.MOUSEBUTTONDOWN:
+                    self._cancel_pressed_elements()
 
             # --- Clamp user input immediately ---
             self.enforce_scroll_bounds()
@@ -669,58 +637,6 @@ class Research_Screen(Screen):
     def timeline_scroll(self):
         """The timeline pane. Its value is the target offset on scroll_x's signed range."""
         return self.scroll_state("timeline", "x")
-
-    def handle_timeline_scrollbar(self, event):
-        """Drag-to-scroll on the horizontal scrollbar track/handle at the
-        bottom of the screen. Mirrors Screen.handle_list_scroll's
-        grab/drag/snap pattern, but against scroll_x's own signed min/max-year
-        range instead of the standard 0..negative-limit convention -- so it
-        snaps the timeline pane itself rather than going through that helper.
-        Returns True when the event was consumed.
-        """
-        scroll = self.timeline_scroll
-        if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
-            was_dragging = scroll.bar_drag
-            scroll.bar_drag = False
-            if was_dragging:
-                return True
-
-        track, handle = scroll.track, scroll.handle
-
-        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and track:
-            if handle and handle.collidepoint(event.pos):
-                # Keep the grab point so the first motion does not jump.
-                scroll.bar_drag = True
-                scroll.grab_offset = event.pos[0] - handle.centerx
-                self._cancel_pressed_elements()
-                return True
-            if track.collidepoint(event.pos):
-                scroll.bar_drag = True  # Clicking the bare track jumps to that spot
-                scroll.grab_offset = 0
-                self._cancel_pressed_elements()
-                self.snap_timeline_scroll(event.pos[0])
-                return True
-        elif event.type == pygame.MOUSEMOTION and scroll.bar_drag:
-            self.snap_timeline_scroll(event.pos[0] - scroll.grab_offset)
-            return True
-
-        return False
-
-    def snap_timeline_scroll(self, mouse_x):
-        """Jumps the timeline target to wherever the scrollbar handle was dragged.
-
-        year_to_x's scroll_x convention runs backwards from a left-to-right
-        scrollbar (scroll_x is most positive at the timeline's START_YEAR end
-        and most negative at its END_YEAR end -- see year_to_x), so the
-        min/max passed to the generic horizontal-scrollbar math are negated
-        and swapped to land the handle at the correct end.
-        """
-        track = self.timeline_scroll.track
-        if not track:
-            return
-        value = ui_bars.calculate_scroll_snap_horizontal(
-            mouse_x, -self.max_scroll_x, -self.min_scroll_x, track.x, track.width)
-        self.timeline_scroll.value = -value
 
     def tech_year(self, tech_key, lvl):
         """The year a year-tiered tech reaches this level."""
@@ -1267,10 +1183,8 @@ class Research_Screen(Screen):
         track_y = c.SCREEN_HEIGHT - HSCROLLBAR_MARGIN_BOTTOM - HSCROLLBAR_HEIGHT
         track_w = c.SCREEN_WIDTH - (2 * HSCROLLBAR_MARGIN_X)
 
-        # See snap_timeline_scroll for why this is negated/swapped.
-        self.timeline_scroll.track, self.timeline_scroll.handle = ui_bars.draw_standard_scrollbar_horizontal(
-            surface, -self.scroll_x, -self.max_scroll_x, -self.min_scroll_x,
-            track_x, track_y, track_w, HSCROLLBAR_HEIGHT)
+        self.timeline_scroll.draw_scrollbar(surface, track_x, track_y, track_w, HSCROLLBAR_HEIGHT,
+                                            displayed_value=self.scroll_x)
 
     def cache_completed_text_list(self, res_levels):
         """Lay out the completed overview at the input/state boundary."""
@@ -1333,7 +1247,9 @@ class Research_Screen(Screen):
             self.min_scroll_x = -((c.END_YEAR - current_year) * self.pixels_per_year)
             self.max_scroll_x = -((c.START_YEAR - current_year) * self.pixels_per_year)
 
-            self.timeline_scroll.value = max(self.min_scroll_x, min(self.timeline_scroll.value, self.max_scroll_x))
+            self.timeline_scroll.limit = self.min_scroll_x
+            self.timeline_scroll.upper_limit = self.max_scroll_x
+            self.timeline_scroll.scroll_by(0)
             self.scroll_x = max(self.min_scroll_x, min(self.scroll_x, self.max_scroll_x))
 
     def additional_draw(self, surface):

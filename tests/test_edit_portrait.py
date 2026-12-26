@@ -4,6 +4,7 @@ from unittest import mock
 import pygame
 
 import data.constants as c
+from data.io import starting_defaults
 from tests import app_harness
 
 
@@ -33,20 +34,21 @@ class EditPortraitTests(unittest.TestCase):
     def test_reset_restores_and_saves_all_defaults(self):
         from data import queries
 
-        self.menu.hildehrand_gradient = not c.HILDEHRAND_GRADIENT_DEFAULT_ENABLED
+        defaults = starting_defaults.get_starting_default("hildehrand_choice.json")
+        self.menu.hildehrand_gradient = not defaults["gradient"]
         self.menu.hildehrand_gradient_strength = 0
-        self.menu.hildehrand_gradient_stepped = not c.HILDEHRAND_GRADIENT_DEFAULT_STEPPED
+        self.menu.hildehrand_gradient_stepped = not defaults["gradient_stepped"]
         self.menu.hildehrand_gradient_bands = c.HILDEHRAND_GRADIENT_MIN_BANDS
-        self.menu.hildehrand_gradient_dithering = not queries.DEFAULT_PORTRAIT_DITHERING
+        self.menu.hildehrand_gradient_dithering = not defaults["gradient_dithering"]
         button = next(e for e in self.screen.elements if getattr(e, "text", "") == "Reset to Defaults")
         button.callback()
         self.save.assert_called_once_with(
-            queries.DEFAULT_PORTRAIT, c.HILDEHRAND_GRADIENT_DEFAULT_ENABLED,
-            c.HILDEHRAND_GRADIENT_DEFAULT_STRENGTH, c.HILDEHRAND_GRADIENT_DEFAULT_STEPPED,
-            c.HILDEHRAND_GRADIENT_DEFAULT_BANDS,
-            gradient_dithering=queries.DEFAULT_PORTRAIT_DITHERING)
-        self.assertEqual(self.screen.strength_slider.value, c.HILDEHRAND_GRADIENT_DEFAULT_STRENGTH)
-        self.assertEqual(self.screen.bands_slider.value, c.HILDEHRAND_GRADIENT_DEFAULT_BANDS)
+            queries.DEFAULT_PORTRAIT, defaults["gradient"],
+            defaults["gradient_strength"], defaults["gradient_stepped"],
+            defaults["gradient_bands"],
+            gradient_dithering=defaults["gradient_dithering"])
+        self.assertEqual(self.screen.strength_slider.value, defaults["gradient_strength"])
+        self.assertEqual(self.screen.bands_slider.value, defaults["gradient_bands"])
 
     def test_menu_and_portrait_forward_independent_dithering_options(self):
         from screens.menus import menu as menu_module
@@ -216,17 +218,19 @@ class EditPortraitTests(unittest.TestCase):
 
     def test_saved_settings_load_with_safe_defaults(self):
         from data import queries
+
+        defaults = starting_defaults.get_starting_default("hildehrand_choice.json")
         with mock.patch.dict(queries._JSON_CACHE["hildehrand_choice"], {"data": {"variant": "x"}}):
             self.assertEqual(queries.get_hildehrand_gradient(),
-                             (c.HILDEHRAND_GRADIENT_DEFAULT_ENABLED, c.HILDEHRAND_GRADIENT_DEFAULT_STRENGTH,
-                              c.HILDEHRAND_GRADIENT_DEFAULT_STEPPED,
-                              c.HILDEHRAND_GRADIENT_DEFAULT_BANDS))
+                             (defaults["gradient"], defaults["gradient_strength"],
+                              defaults["gradient_stepped"],
+                              defaults["gradient_bands"]))
         with mock.patch.dict(queries._JSON_CACHE["hildehrand_choice"],
                              {"data": {"gradient": True, "gradient_strength": 99,
                                        "gradient_bands": 999}}):
             self.assertEqual(queries.get_hildehrand_gradient(),
                              (True, c.HILDEHRAND_GRADIENT_MAX_STRENGTH,
-                              c.HILDEHRAND_GRADIENT_DEFAULT_STEPPED,
+                              defaults["gradient_stepped"],
                               c.HILDEHRAND_GRADIENT_MAX_BANDS))
 
     def test_gradient_enabled_default_and_saved_choice(self):

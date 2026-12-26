@@ -9,6 +9,7 @@ from data.number_utils import count_label
 from map_logic import politics, scenario_rules
 from map_logic.actions import production_actions, unit_actions
 from map_logic.diplomacy import diplomacy_processor, guarantees, military_attaches, volunteers
+from map_logic.diplomacy.action_definitions import action_display_name
 from map_logic.system32 import research_processor
 from map_logic.system32.time_handler import DAYS_PER_MONTH, MONTHS_PER_YEAR
 from map_logic.territory import ownership
@@ -36,12 +37,10 @@ FIELD_LABELS = {
 }
 NUMBER_MINIMUMS = {"level": 1, "points": 1, "turns": 1, "amount": 0, "position": c.POLITICS_MIN,
                    "turn": 0, "quantity": 1}
-DIPLOMATIC_ACTIONS = {
-    "WAR_DECLARATION": "Declare War", "CEASEFIRE": "Send Ceasefire",
-    "CREATE_FACTION": "Create Faction", "JOIN_FACTION_REQ": "Request to Join Faction",
-    "FACTION_INVITE": "Invite to Faction", "GUARANTEE": "Guarantee Independence",
-    "REQ_MILITARY_ACCESS": "Request Military Access", "SEND_MILITARY_ATTACHE": "Send Military Attaché",
-}
+DIPLOMATIC_ACTIONS = {action: action_display_name(action) for action in (
+    "WAR_DECLARATION", "CEASEFIRE", "CREATE_FACTION", "JOIN_FACTION_REQ", "FACTION_INVITE",
+    "GUARANTEE", "REQ_MILITARY_ACCESS", "SEND_MILITARY_ATTACHE",
+)}
 
 
 def _research_level(world, country, technology, level, operator):

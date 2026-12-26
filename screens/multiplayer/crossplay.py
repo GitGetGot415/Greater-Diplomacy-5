@@ -20,7 +20,6 @@ from ui.widgets.ui_elements import Button, make_back_button
 PHASE_COLORS = {manager.FAILED: (240, 130, 130), manager.PREPARING: (240, 200, 90),
                 manager.STARTING: (240, 200, 90)}
 READY_COLOR = (120, 220, 150)
-VALUE_CHARS = 26
 
 
 class Crossplay_Join(Screen):

@@ -16,7 +16,7 @@ from ui.dialogs import pickers
 from ui.background_styles import MESSAGE_PANEL_STYLES
 
 from map_logic.diplomacy import peace_scope, player_diplomacy_actions, ratification, restrictions, war_calls
-from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, TRADE_DEAL_TITLE, action_display_name, availability
+from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, action_display_name, availability
 from screens.game.peace_screen import open_view_peace_treaty_menu, open_view_trade_deal_menu
 from screens.game.deal_screen import open_trade_menu
 
@@ -904,7 +904,7 @@ class Messages_Screen(Screen):
             name = action_display_name(action)
             is_peace = action in ("PEACE_TREATY", "CEASEFIRE")
             is_trade = action == "TRADE"
-            view_label = "View Peace Treaty" if is_peace else f"View {TRADE_DEAL_TITLE}" if is_trade else "View Offer"
+            view_label = "View Peace Treaty" if is_peace else f"View {name}" if is_trade else "View Offer"
             view = self.view_peace_treaty if is_peace else self.view_trade_deal
             request = diplomacy_messages.get_pending(nation_data, target, player)
             fallback = c.PEACE_WHITE_PEACE if is_peace else {}

@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 from compilation_scripts import android_runtime, build_manifest as manifest
-from data.io.game_files import LOCAL_ASSETS_DIR, asset_files, asset_source_root
+from data.io.game_files import LOCAL_ASSETS_DIR, asset_files, asset_source_root, package_files
 from data.io.starting_defaults import write_preference_defaults
 
 
@@ -98,11 +98,7 @@ def distributed_files(root, platform):
             ignored = git_ignored_paths(root, [entry for path, _ in candidates for entry in (path, path.with_suffix(".json"))])
             ignore_check = lambda path: Path(path).resolve() in ignored
         else:
-            candidates = []
-            for parent, directories, filenames in os.walk(root / directory):
-                directories[:] = [name for name in directories if name != "__pycache__"]
-                relative = Path(parent).relative_to(root)
-                candidates.extend((root / relative / name, relative / name) for name in filenames)
+            candidates = package_files(root, directory)
         for path, relative in candidates:
             if include_file(path, relative, platform, ignore_check=ignore_check):
                 yield path, relative

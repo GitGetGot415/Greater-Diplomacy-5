@@ -55,19 +55,6 @@ CONDITION_FIELDS = {
 }
 
 
-def _province_ids(text, *, condition=False):
-    """Read the IDs that the condition or action will use from its saved field."""
-    ids = []
-    for part in text.split(","):
-        part = part.strip()
-        if condition or part.isdigit():
-            try:
-                ids.append(int(part))
-            except ValueError:
-                continue
-    return tuple(ids)
-
-
 def _province_count(ids):
     count = len(set(ids))
     return f"{count} {'province' if count == 1 else 'provinces'}"
@@ -748,7 +735,7 @@ class _EventEditScreen(_ModalScreen):
             lambda parameters: self._set(row, "parameters", parameters), redraw, choose=choose, redraw=redraw)
 
     def _province_button(self, row, x, y, width, *, include_water=False, condition=False):
-        initial = _province_ids(row.field.text, condition=condition)
+        initial = queries.parse_province_ids(row.field.text, digits_only=not condition)
         label = f"Pick on Map ({len(set(initial))})" if initial else "Pick on Map"
 
         def picked(ids):
@@ -1163,7 +1150,7 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
                 cond_strs.append(f"{prefix}Var {c_dict.get('variable', '')} "
                                  f"{c_dict.get('operator', '==')} {c_dict.get('value')}")
             elif definition and definition.field == "compare_tiles":
-                cond_strs.append(f"{prefix}{c_dict['type']} ({_province_count(_province_ids(str(c_dict.get('value', '')), condition=True))})")
+                cond_strs.append(f"{prefix}{c_dict['type']} ({_province_count(queries.parse_province_ids(c_dict.get('value', '')))})")
             else:
                 cond_strs.append(f"{prefix}{c_dict.get('type')} {c_dict.get('value')}")
 
@@ -1182,7 +1169,7 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
             elif a_type in ACTIONS and ACTIONS[a_type].edits_identity:
                 act_strs.append(f"{a_type}: '{a.get('message')}'")
             elif definition and definition.field == "provinces":
-                act_strs.append(f"{a_type} ({_province_count(_province_ids(str(a.get('message', ''))))})")
+                act_strs.append(f"{a_type} ({_province_count(queries.parse_province_ids(a.get('message', ''), digits_only=True))})")
             elif a_type == "Revoke All Claims":
                 act_strs.append(f"Revoke All Claims for '{a.get('target')}'")
             elif a_type == "Give Territory":
