@@ -454,6 +454,23 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         self.assertEqual(self.game.world.nation_data["A"]["pending_diplomacy"], {})
 
 
+    def test_scripted_spawn_uses_active_library_and_land_base_rules(self):
+        home = self.game.home_of("A")
+        water = self.game.add_province("A", terrain="ocean")
+        aircraft = "Fixture Aircraft I"
+        stats = {"air_role": "fighter", "health": 100, "attack": 10, "defense": 5, "speed": 1}
+        self.game.world.nation_data["A"]["scripted_events"] = [
+            event("Spawn Unit", "A", f"{water['id']},{home['id']}", unit_type=aircraft),
+            event("Spawn Unit", "A", str(home["id"]), unit_type="Disabled Fixture I"),
+        ]
+
+        with patch.object(queries, "get_unit_library", return_value={aircraft: stats}):
+            process_scripted_events(self.game)
+
+        self.assertEqual([unit["type"] for unit in home["units"]], [aircraft])
+        self.assertEqual(water["units"], [])
+
+
 class ScriptedMessageWritingTests(unittest.TestCase):
     """An "AI generate" request waits in the event pass, and one model batch
     writes its message after the pass."""

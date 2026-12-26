@@ -9,6 +9,7 @@ import data.constants as c
 from data import queries
 from data.state_access import world_for, session_for
 from map_logic import scenario_options, scenario_rules
+from map_logic.actions import unit_actions
 from map_logic.ai import ai_evaluation, ai_handler, ai_llm_runner, ai_opinion, ai_prompts
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
 from map_logic.diplomacy import diplomacy_messages, global_rules, volunteers
@@ -309,8 +310,10 @@ def _spawn_unit(run, nation, _data, _pending, act):
     for target, province in _target_provinces(run, act):
         if act.get("ai_generate", False) and province.get("owner") != nation:
             continue
-        province.setdefault("units", []).append(
-            queries.create_unit_dict(unit_type, target, library, world_for(run.context).nation_data))
+        try:
+            unit_actions.place_units(run.context, province, target, unit_type)
+        except ValueError as error:
+            print(f"[SCRIPTED EVENT] Skipping Spawn Unit for {target}: {error}")
 
 
 def _set_variable(run, _nation, _data, _pending, act):
