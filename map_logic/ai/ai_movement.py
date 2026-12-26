@@ -3356,6 +3356,18 @@ class _Front:
         self.missing -= strength
 
 
+class _QuietBorder:
+    """This nation's border with one neighbor that could attack it, and the strength on both sides."""
+
+    def __init__(self, tiles, ours, theirs, ratio):
+        self.tiles = tiles
+        self.ours, self.theirs, self.ratio = ours, theirs, ratio
+
+    def threatened(self, leaving=0.0):
+        """Whether the neighbor is a threat once units of `leaving` strength have left."""
+        return self.theirs > self.ratio * max(0.0, self.ours - leaving)
+
+
 class _Redeployment:
     """Which fronts are short of units, and the units elsewhere that can go there.
 
@@ -3365,6 +3377,10 @@ class _Redeployment:
 
     _FrontGuard answers the same question for each tile and the next turn. This
     looks further, so units leave for a front many turns away in time.
+
+    A quiet border keeps its guards only against neighbors that are a threat
+    (_QuietBorder): those that could declare war (_may_attack) and are strong
+    enough at the border. That uses only what a player could see.
     """
 
     def __init__(self, context, ai_name, units_info, ctx, reserved, water_ids, neighbor_ids):
@@ -3375,8 +3391,10 @@ class _Redeployment:
         self.land_ids = neighbor_ids.keys() - water_ids
         self.crossings = ctx["crossings"]
         self.fronts = self._find_fronts()
+        self.borders = []
         if self.fronts:
             self._measure()
+            self.borders = self._quiet_borders()
 
     def _find_fronts(self):
         guard = self.ctx["front"]
@@ -3418,8 +3436,38 @@ class _Redeployment:
                              if reach.get(tile, inf) <= queries.unit_movement_speed(unit) * turns)
             front.missing = max(0.0, threat * ai_tuning.AI_FRONT_STRENGTH_MARGIN - front.held)
 
+    def _may_attack(self, neighbor):
+        """Whether `neighbor` could declare war on this nation. A puppet's wars are its master's."""
+        world, nations = ai_world.for_screen(self.context), self.world.nation_data
+        rival = nations.get(neighbor, {}).get("master") or neighbor
+        if rival in self.crossings.friends or rival not in nations or queries.has_active_truce(rival, self.ai_name, nations):
+            return False
+        if not queries.get_scenario_flag("casus_belli_required", c.DEFAULT_CASUS_BELLI, self.world.scenario_settings):
+            return True
+        return (world.claim_pressure[(self.ai_name, rival)] > 0
+                or any(queries.are_in_same_faction(rival, enemy, nations) for enemy in queries.get_enemies(self.ai_name, nations)))
+
+    def _quiet_borders(self):
+        world, nations = ai_world.for_screen(self.context), self.world.nation_data
+        borders = []
+        for neighbor in sorted(world.neighbors[self.ai_name]):
+            if queries.are_at_war(self.ai_name, neighbor, nations) or not self._may_attack(neighbor):
+                continue
+            ours, theirs = world.perceived_border_strength(self.ai_name, neighbor)
+            hostile = (world.claim_pressure[(self.ai_name, neighbor)] > 0
+                       or world.relation(neighbor, self.ai_name) <= ai_tuning.AI_THREAT_BAD_RELATION)
+            tiles = {tile for tile in world.border_tiles[frozenset((self.ai_name, neighbor))]
+                     if self.world.id_to_province[tile].get("owner") == self.ai_name}
+            borders.append(_QuietBorder(tiles, ours, theirs, ai_tuning.AI_THREAT_HOSTILE_RATIO if hostile else c.AI_WAR_STRENGTH_THRESHOLD))
+        return borders
+
     def short(self):
         return [front for front in self.fronts if front.missing > 0]
+
+    def _near(self, unit, tile):
+        """Whether `unit` on `tile` already counts as held by a front."""
+        reach = queries.unit_movement_speed(unit) * ai_tuning.AI_FRONT_REACH_TURNS
+        return any(front.marches.get(tile, inf) <= reach for front in self.fronts)
 
     def _free(self, unit, prov):
         """Whether no fight, order, wound or supply route keeps `unit` where it is."""
@@ -3447,6 +3495,42 @@ class _Redeployment:
         self.reserved.add(id(unit))
         _book_reserved_land_order(self.ctx.get("supply"), self.ctx, unit, prov, path)
         return True
+
+    def fill_fronts(self):
+        """Sends units from the rear and from quiet borders to the fronts that are short, the soonest there first.
+
+        A guard goes only if no neighbor becomes a threat without it. A quiet
+        border that nobody could attack then stops drawing new guards.
+        """
+        short = self.short()
+        if not short:
+            return
+        quiet = self.ctx["peace_borders"] - self.ctx["war_borders"]
+        options = []
+        for index, (unit, prov) in enumerate(self.units_info):
+            tile = prov["id"]
+            if not self._free(unit, prov) or self._near(unit, tile):
+                continue
+            for order, front in enumerate(short):
+                if tile in front.marches:
+                    options.append((ceil(front.marches[tile] / queries.unit_movement_speed(unit)), index, order))
+        for _, index, order in sorted(options):
+            front = short[order]
+            unit, prov = self.units_info[index]
+            if front.missing <= 0 or id(unit) in self.reserved:
+                continue
+            strength = queries.calculate_unit_strength(unit)
+            guarded = [border for border in self.borders if prov["id"] in border.tiles]
+            if any(border.threatened(strength) for border in guarded):
+                continue
+            if self._march(unit, prov, front.marches):
+                front.missing -= strength
+                for border in guarded:
+                    border.ours -= strength
+        exposed = {tile for border in self.borders if border.theirs > 0 for tile in border.tiles}
+        dropped = quiet - exposed
+        self.ctx["target_destinations"][:] = [tile for tile in self.ctx["target_destinations"] if tile not in dropped]
+        self.crossings.tiles -= dropped
 
     def way_home(self, unit, start):
         """(front, landing tile, path) to the front that is short and soonest reached by sea, or None.
@@ -4499,6 +4583,7 @@ def _generate_unit_orders(context, *, countries=None):
             _fall_back(context, ai_name, units_info, ctx, reserved)
             _request_front_guards(context, ctx)
             ctx["redeployment"] = _Redeployment(context, ai_name, units_info, ctx, reserved, water_ids, neighbor_ids)
+            ctx["redeployment"].fill_fronts()
             _reserve_convoy_orders(context, ai_name, units_info, ctx, reserved, water_ids)
 
             # Units can need to retreat or restore supply without an offensive target.

@@ -483,6 +483,11 @@ class AIWorld:
             self._perceived_econ[key] = cached
         return cached
 
+    def perceived_border_strength(self, viewer, other):
+        """(viewer's strength, other's strength) on their shared border, counting only the other's units the viewer can see."""
+        tiles = self.border_tiles.get(frozenset((viewer, other)), ())
+        return self.border_strength(viewer, other)[0], self._front_strength(tiles, other, viewer, viewer=viewer)
+
     def perceived_power_ratio(self, viewer, enemy):
         """power_ratio as `viewer` sees it: (border_ratio, global_ratio).
 
@@ -496,9 +501,8 @@ class AIWorld:
         if cached is not None:
             return cached
 
-        tiles = self.border_tiles.get(frozenset((viewer, enemy)), ())
-        my_border = self.border_strength(viewer, enemy)[0]
-        target_border = max(1, self._front_strength(tiles, enemy, viewer, viewer=viewer))
+        my_border, target_border = self.perceived_border_strength(viewer, enemy)
+        target_border = max(1, target_border)
 
         enemy_side = queries.get_all_friendly_nations(enemy, self.nation_data)
         enemy_distraction = sum(self.perceived_military(viewer, other)

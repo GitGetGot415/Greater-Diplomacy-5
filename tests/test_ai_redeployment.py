@@ -52,6 +52,61 @@ class RedeploymentTests(unittest.TestCase):
         self.place(2, attack=100, health=1000)
 
 
+class QuietBorderTests(RedeploymentTests):
+    OWNERS = ("Bruland", *["Avaria"] * 6, "Cirenia")
+
+    def test_a_guard_leaves_for_a_short_front_when_nobody_could_attack(self):
+        self.board(*self.OWNERS)
+        self.short_front()
+        guard = self.place(7)
+        self.place(8, "Cirenia", attack=1000)
+        self.plan()
+        self.assertEqual(guard["order"]["path"], [6], "Cirenia has no claim, so it cannot declare war")
+
+    def test_a_guard_stays_against_a_neighbor_that_could_attack(self):
+        self.board(*self.OWNERS)
+        self.short_front()
+        self.claim("Cirenia", 7)
+        guard = self.place(7)
+        self.place(8, "Cirenia", attack=1000)
+        self.plan()
+        self.assertEqual(guard["order"]["path"], [])
+
+    def test_a_truce_makes_a_neighbor_harmless(self):
+        self.board(*self.OWNERS)
+        self.short_front()
+        self.claim("Cirenia", 7)
+        guard = self.place(7)
+        self.place(8, "Cirenia", attack=1000)
+        with patch.object(ai_movement.queries, "has_active_truce", return_value=True):
+            self.plan()
+        self.assertEqual(guard["order"]["path"], [6])
+
+    def test_without_the_casus_belli_rule_any_neighbor_could_attack(self):
+        self.board(*self.OWNERS, casus_belli_required=False)
+        self.short_front()
+        guard = self.place(7)
+        self.place(8, "Cirenia", attack=1000)
+        self.plan()
+        self.assertEqual(guard["order"]["path"], [])
+
+    def test_a_guard_stays_while_no_front_is_short(self):
+        self.board(*self.OWNERS)
+        self.place(2, attack=100, health=1000)
+        guard = self.place(7)
+        self.plan()
+        self.assertEqual(guard["order"]["path"], [])
+
+    def test_a_front_takes_only_what_it_lacks(self):
+        self.board(*self.OWNERS)
+        self.place(1, "Bruland")
+        self.place(2)
+        near, far = self.place(6), self.place(7)
+        with patch.object(ai_tuning, "AI_FRONT_STRENGTH_MARGIN", 1.5):
+            self.plan()
+        self.assertEqual((near["order"]["path"], far["order"]["path"]), ([5], []))
+
+
 class StrandedUnitTests(RedeploymentTests):
     # An island (8), two sea tiles, then a mainland with the front.
     OWNERS = ("Bruland", "Avaria", "Avaria", "Avaria", "Avaria", WATER, WATER, "Avaria")
