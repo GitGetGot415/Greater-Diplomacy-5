@@ -38,6 +38,29 @@ def apply_group_damage(total_atk, target_units, defense_bonus_fn=None, *, source
 
         queries.apply_unit_health_loss(u, actual_dmg, sources=sources, tile=tile)
 
+def apply_battle_volley(battle, nation_data, province=None, *, record_events=False):
+    """Measure every shot before applying any damage. Return whether any shots fired."""
+    defense_bonus = None
+    if province is not None:
+        def defense_bonus(unit):
+            return queries.get_fort_defense_bonus(province, unit, nation_data, combat_active=True)
+
+    shots = combat_rules.exchange(battle, nation_data, with_sources=record_events)
+    tile = province["id"] if province is not None and record_events else None
+    for targets, attack, *attribution in shots:
+        sources = attribution[0] if attribution else None
+        apply_group_damage(attack, targets, defense_bonus, sources=sources, tile=tile, nation_data=nation_data)
+    return bool(shots)
+
+
+def prepare_battle_aircraft(sides, nation_data, grounded_sides, *, context=None):
+    """Apply ground exposure to the sides standing on land."""
+    for index, units in enumerate(sides):
+        opponents = None if len(sides) == 1 else [
+            unit for other, side in enumerate(sides) if other != index for unit in side]
+        queries.prepare_aircraft_for_ground_combat(units, nation_data, opponents, on_land=index in grounded_sides, context=context)
+
+
 def fire_barrage(target_prov, guns, targets, nation_data):
     """One owner's guns shelling `targets` on `target_prov`.
 
@@ -375,16 +398,12 @@ def resolve_meeting_engagement(prov1, prov2, units1, units2, nation_data):
 
 def resolve_meeting_volley(prov1, prov2, units1, units2, nation_data):
     """Apply a single simultaneous crossing volley to the supplied units."""
-    queries.prepare_aircraft_for_ground_combat(units1, nation_data, units2,
-                                             on_land=not queries.is_water_province(prov1), context=nation_data)
-    queries.prepare_aircraft_for_ground_combat(units2, nation_data, units1,
-                                             on_land=not queries.is_water_province(prov2), context=nation_data)
+    sides = [units1, units2]
+    grounded = {index for index, province in enumerate((prov1, prov2)) if not queries.is_water_province(province)}
+    prepare_battle_aircraft(sides, nation_data, grounded, context=nation_data)
     # The narrower endpoint limits the fight, regardless of travel direction.
     battle = combat_rules.build_battle(
-        [units1, units2], nation_data,
-        width=combat_rules.meeting_combat_width(prov1, prov2),
-        grounded_sides={index for index, province in enumerate((prov1, prov2))
-                        if not queries.is_water_province(province)},
+        sides, nation_data, width=combat_rules.meeting_combat_width(prov1, prov2), grounded_sides=grounded,
         # Each side is still in its own province, so that is where it fights.
         tiles=(prov1, prov2))
 
@@ -411,9 +430,7 @@ def resolve_meeting_volley(prov1, prov2, units1, units2, nation_data):
             if id(u) in fought and u.get("type", "").startswith("Convoy"):
                 queries.revert_transport(u, context=nation_data)
 
-    # Measured before any of it lands, so the exchange is simultaneous.
-    for targets, total_atk, sources in combat_rules.exchange(battle, nation_data, with_sources=True):
-        apply_group_damage(total_atk, targets, sources=sources, nation_data=nation_data)
+    apply_battle_volley(battle, nation_data, record_events=True)
 
     surviving_units1 = [u for u in units1 if u.get("health", 0) > 0]
     surviving_units2 = [u for u in units2 if u.get("health", 0) > 0]
@@ -502,18 +519,7 @@ def process_combat(context):
                 if queries.get_unit_combat_owner(u) in fighters and u.get("type", "").startswith("Convoy"):
                     queries.revert_transport(u, context=context)
 
-        # Every volley is measured before any of it lands, so the fight is
-        # simultaneous: a nation wiped out this turn still fires this turn, and
-        # nobody's share depends on who happened to be resolved first.
-        for targets, total_atk, sources in combat_rules.exchange(
-                battle, world_state.nation_data, with_sources=True):
-            apply_group_damage(
-                total_atk,
-                targets,
-                lambda unit, province=province: queries.get_fort_defense_bonus(
-                    province, unit, world_state.nation_data, combat_active=True),
-                sources=sources, tile=province["id"],
-                nation_data=world_state.nation_data)
+        apply_battle_volley(battle, world_state.nation_data, province, record_events=True)
 
         # Remove dead units (HP <= 0) BEFORE checking if we should wipe paths
         surviving_units = [u for u in units if u.get("health", 0) > 0]

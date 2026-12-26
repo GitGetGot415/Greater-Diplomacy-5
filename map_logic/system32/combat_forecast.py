@@ -77,12 +77,7 @@ def simulate_combat(sides, nation_data, province=None, max_turns=100, grounded_s
         simulated_sides, nation_data,
         terrain=province.get("terrain") if province is not None else None,
         grounded_sides=grounded_sides, convert_aircraft=False).engaged)
-    for index, side in enumerate(simulated_sides):
-        enemies = (side if len(simulated_sides) == 1 else
-                   [unit for other_index, other_side in enumerate(simulated_sides)
-                    if index != other_index for unit in other_side])
-        queries.prepare_aircraft_for_ground_combat(side, nation_data, enemies,
-            on_land=index in grounded_sides, context=nation_data)
+    combat_processor.prepare_battle_aircraft(simulated_sides, nation_data, grounded_sides, context=nation_data)
     simulated_sides = [[unit for unit in side if unit.get("health", 0) > 0]
                        for side in simulated_sides]
 
@@ -93,12 +88,6 @@ def simulate_combat(sides, nation_data, province=None, max_turns=100, grounded_s
             if turns is not None else None)
         return {"winner_side": winner_side, "winner_nation": winner_nation,
                 "turns": turns, "sides": simulated_sides}
-
-    def defense_bonus(unit):
-        if province is None:
-            return 0
-        return queries.get_fort_defense_bonus(
-            province, unit, nation_data, combat_active=True)
 
     for turns in range(max_turns + 1):
         battle = combat_rules.build_battle(
@@ -114,17 +103,12 @@ def simulate_combat(sides, nation_data, province=None, max_turns=100, grounded_s
                            if len(live_side_indexes) == 1 else None)
             return result(winner_side, turns)
 
-        exchanges = list(combat_rules.exchange(battle, nation_data))
-        if not exchanges:
-            return result(None, None)
-
         health_before = sum(
             max(0, float(unit.get("health", 0)))
             for side in simulated_sides for unit in side
         )
-        for targets, total_attack in exchanges:
-            combat_processor.apply_group_damage(
-                total_attack, targets, defense_bonus, nation_data=nation_data)
+        if not combat_processor.apply_battle_volley(battle, nation_data, province):
+            return result(None, None)
 
         for index, side in enumerate(simulated_sides):
             simulated_sides[index] = [
