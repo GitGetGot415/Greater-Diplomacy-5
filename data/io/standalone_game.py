@@ -16,7 +16,7 @@ import data.constants as c
 from data import queries
 from data.map import load_map
 from data.io.game_files import (ASSETS_ROOT_DIR, DESKTOP_SOURCE_FILES, EXPORTS_DIR, LICENSE_FILE, MUSIC_ASSET_DIR,
-                                NATIVE_BINARIES, SOURCE_PACKAGES, asset_files, distribution_asset_path)
+                                NATIVE_BINARIES, SOURCE_PACKAGES, asset_files, distribution_asset_path, package_files)
 from data.io.starting_defaults import write_preference_defaults
 from data.io import standalone_music
 from data.platform import CHARACTERS_DIR, LoadingSteps
@@ -24,7 +24,6 @@ from data.platform import CHARACTERS_DIR, LoadingSteps
 GAME_FILE = "game.json"
 # Packages keep only Python source, except data/, which also keeps its JSON libraries.
 DATA_PACKAGE = "data"
-SKIPPED_DIRS = ("__pycache__",)
 # Tactical mode is not exported. Turn processing still imports map_logic/tactical_campaign.py, which loads the
 # tactical rules and map_logic/battle_terrain.py.
 EXCLUDED_SOURCE_FILES = ("screens/game/custom_battle.py", "screens/game/custom_battle_camera.py",
@@ -103,15 +102,8 @@ def clear_export_dir(name):
             os.remove(entry.path)
 
 
-def _walk_files(root):
-    for parent, directories, filenames in os.walk(root):
-        directories[:] = [name for name in directories if name not in SKIPPED_DIRS]
-        for filename in filenames:
-            yield os.path.join(parent, filename)
-
-
 def _wanted_package_file(path, package):
-    if path.replace(os.sep, "/") in EXCLUDED_SOURCE_FILES:
+    if path in EXCLUDED_SOURCE_FILES:
         return False
     extension = os.path.splitext(path)[1]
     return extension == ".py" or (package == DATA_PACKAGE and extension == ".json")
@@ -148,13 +140,13 @@ def _export_copies(scenario_dir, destination, scenario_target):
     copies = [(name, os.path.join(destination, name))
               for name in DESKTOP_SOURCE_FILES + NATIVE_BINARIES + (LICENSE_FILE,) if os.path.isfile(name)]
     for package in SOURCE_PACKAGES:
-        copies.extend((path, os.path.join(destination, path)) for path in _walk_files(package)
-                      if _wanted_package_file(path, package))
+        copies.extend((path, os.path.join(destination, relative)) for path, relative in package_files(".", package)
+                      if _wanted_package_file(relative.as_posix(), package))
     flags = _scenario_flags(scenario_dir)
     copies.extend((source, os.path.join(destination, target)) for source, target in asset_files(".")
                   if _wanted_asset(target.as_posix(), flags))
-    copies.extend((path, os.path.join(scenario_target, os.path.relpath(path, scenario_dir)))
-                  for path in _walk_files(scenario_dir))
+    copies.extend((path, os.path.join(scenario_target, relative))
+                  for path, relative in package_files(scenario_dir, "."))
     return copies
 
 
