@@ -859,7 +859,7 @@ def damage_shots(units, targets, shares=None, nation_data=None, attack_field="at
                  air_to_air=False, *, with_sources=False, scale_health=True, health_floor=None, province=None):
     """Pool equally affected targets while preserving the shared damage divisor.
 
-    Tank immunity and fighter bonuses require source/target attribution. A mixed
+    Aircraft immunity, ship penalties, and fighter bonuses require source/target attribution. A mixed
     stack still divides its volley across the original front, even when one
     target is immune; that damage is not redirected to its neighbors.
     Tactical sub-units supply their own health floor while keeping these target rules.

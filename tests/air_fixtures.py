@@ -29,13 +29,13 @@ def controlled_air_library():
              for base in roles if base not in ("Zeppelin", "V1 Flying Bomb", "V2 Rocket")
              for level in (1, 2)]
     names.extend(("Zeppelin I", "V1 Flying Bomb I", "V2 Rocket I", "Infantry", "Infantry Type 1910",
-                  "WW1 Tank I", "WW1 Railroad Gun I", "Artillery VII", "Battleship I", "Convoy", "Truck"))
+                  "WW1 Tank I", "WW1 Railroad Gun I", "Artillery VII", "Battleship I", "Submarine I", "Convoy", "Truck"))
     library = {}
     for name in names:
         base = queries.get_base_unit_name(name)
         stats = {"attack": 80, "defense": 0, "health": 1000, "speed": 1,
                  "cost_materials": 1000, "cost_manpower": 100, "cost_fuel": 0,
-                 "production_time": 2, "naval_unit": name in ("Battleship I", "Convoy")}
+                 "production_time": 2, "naval_unit": name in ("Battleship I", "Submarine I", "Convoy")}
         role = roles.get(base)
         if role:
             consumable = base in ("V1 Flying Bomb", "V2 Rocket")

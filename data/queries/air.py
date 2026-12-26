@@ -412,7 +412,8 @@ def get_air_combat_rules():
     indent = "\u00a0" * 6  # Text wrapping removes ordinary leading spaces.
     return ["Aircraft act before ground units and ships move.",
             "Strikes hit without landing and do not capture land. Surviving aircraft return to their base.",
-            "Tanks, armored cars, and railroad guns cannot damage aircraft that attack them. Other units can fire back.",
+            "Tanks, armored cars, railroad guns, and submarines cannot damage aircraft that attack them. Other units can fire back.",
+            f"Ships deal only {c.SHIP_DAMAGE_TO_AIRCRAFT * 100:g}% of their damage to aircraft.",
             "Aircraft that defend an area intercept enemy strikes and air drops in range. They do not stop aircraft that only move.",
             "Fighters get their bonus damage only against other aircraft in the air.",
             "Combat width does not limit aircraft.",
