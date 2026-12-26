@@ -10,6 +10,7 @@ is already saturated stops winning.
 
 import os
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 
@@ -226,6 +227,31 @@ class AircraftValuationTests(unittest.TestCase):
         ctx = context(enemy_def=200)._replace(air_pressure=1.0, air_enemy_def=200)
         values = scores(ctx, self.library)
         self.assertGreater(values["Aster"].combat, values["Dahlia"].combat)
+
+    def test_return_fire_leaves_out_the_tanks_in_the_front_rank(self):
+        library = dict(self.library, **{"Light Tank I": dict(LIBRARY["Rifles"]), "Rifles": LIBRARY["Rifles"]})
+
+        def fire(*names):
+            province = {"id": 1, "owner": "B", "units": [
+                dict(library[name], type=name, owner="B") for name in names]}
+            world = SimpleNamespace(
+                nation_data={"A": {"at_war_with": ["B"]}, "B": {"at_war_with": ["A"]}},
+                border_tiles={frozenset(("A", "B")): [1]}, id_to_province={1: province})
+            return ue.air_return_fire(world, "A", library)
+
+        self.assertEqual(fire("Light Tank I"), 0)
+        self.assertEqual(fire("Light Tank I", "Rifles"), fire("Rifles"))
+        self.assertGreater(fire("Rifles"), 0)
+        self.assertIsNone(fire())
+
+    def test_only_fire_that_reaches_aircraft_wears_them_down(self):
+        """A front of tanks cannot shoot back at a strike, however hard it hits ground units."""
+        library = dict(self.library, Rifles=LIBRARY["Rifles"])
+        exposed = scores(context(), library)
+        safe = scores(context()._replace(air_volley=0.0), library)
+        self.assertGreater(safe["Dahlia"].durability, exposed["Dahlia"].durability)
+        self.assertEqual(safe["Rifles"].durability, exposed["Rifles"].durability)
+        self.assertEqual(scores(context()._replace(air_volley=context().volley), library), exposed)
 
     def threat_world(self, fog_of_war):
         """A real turn snapshot: the profile reads its cached fog view.
@@ -526,7 +552,6 @@ class EffectiveAttackTests(unittest.TestCase):
 
 class ThreatProfileTests(unittest.TestCase):
     def test_enemy_front_and_volley_use_border_terrain(self):
-        from types import SimpleNamespace
         from map_logic.system32 import combat_rules
         from tests.combat_fixtures import StubBattleMap, unit
 
