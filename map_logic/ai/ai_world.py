@@ -460,12 +460,17 @@ class AIWorld:
                        if prov["id"] in visible
                        and queries.is_unit_visible_to(unit, viewer, prov, self.nation_data)
                        for member in queries.units_with_air_cargo([unit]))
-            per_land = self.military(viewer) / max(1.0, self.land_value(viewer))
-            guess = (self.land_value(nation) * per_land * self._guess_scale(viewer)
-                     * self._hidden_land_share(viewer, nation))
-            cached = seen + guess
+            cached = seen + self.unseen_military(viewer, nation)
             self._perceived_military[key] = cached
         return cached
+
+    def unseen_military(self, viewer, nation):
+        """The guess in perceived_military: what `viewer` thinks `nation` has on land it cannot see."""
+        if self._knows_exactly(viewer, nation):
+            return 0.0
+        per_land = self.military(viewer) / max(1.0, self.land_value(viewer))
+        return (self.land_value(nation) * per_land * self._guess_scale(viewer)
+                * self._hidden_land_share(viewer, nation))
 
     def perceived_econ(self, viewer, nation):
         """`viewer`'s estimate of `nation`'s economic power. Income is private.
@@ -483,6 +488,11 @@ class AIWorld:
             self._perceived_econ[key] = cached
         return cached
 
+    def perceived_border_strength(self, viewer, other):
+        """(viewer's strength, other's strength) on their shared border, counting only the other's units the viewer can see."""
+        tiles = self.border_tiles.get(frozenset((viewer, other)), ())
+        return self.border_strength(viewer, other)[0], self._front_strength(tiles, other, viewer, viewer=viewer)
+
     def perceived_power_ratio(self, viewer, enemy):
         """power_ratio as `viewer` sees it: (border_ratio, global_ratio).
 
@@ -496,9 +506,8 @@ class AIWorld:
         if cached is not None:
             return cached
 
-        tiles = self.border_tiles.get(frozenset((viewer, enemy)), ())
-        my_border = self.border_strength(viewer, enemy)[0]
-        target_border = max(1, self._front_strength(tiles, enemy, viewer, viewer=viewer))
+        my_border, target_border = self.perceived_border_strength(viewer, enemy)
+        target_border = max(1, target_border)
 
         enemy_side = queries.get_all_friendly_nations(enemy, self.nation_data)
         enemy_distraction = sum(self.perceived_military(viewer, other)
