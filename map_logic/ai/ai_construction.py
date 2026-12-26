@@ -1075,7 +1075,7 @@ def process_ai_economy_decisions(context, *, countries=None, prioritize_naval_re
         # How much of its role each unit fills. One per unit, except assault,
         # which counts firepower; see ai_unit_eval._apply_slot_quality.
         weights = {name: value.weight for name, value in all_values.items()}
-        buildable_values = {n: v for n, v in all_values.items() if n in set(candidates)}
+        buildable_values = ai_unit_eval.purchasable({n: v for n, v in all_values.items() if n in set(candidates)})
 
         # Sliders no longer have a tank quota to save up for; they key off the
         # same upkeep ratios they always did.

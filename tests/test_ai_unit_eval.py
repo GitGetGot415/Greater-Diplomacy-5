@@ -280,6 +280,13 @@ class RoleTests(unittest.TestCase):
         self.assertEqual(values["Tanks"].role, ue.ROLE_ASSAULT)
         self.assertEqual(values["Bunkers"].role, ue.ROLE_LINE)
 
+    def test_transports_are_valued_but_never_purchasable(self):
+        """Owned transports still need a role, so only the shopping list drops them."""
+        library = {**LIBRARY, "Hauler": unit(attack=0, air_role="transport", air_range_px=100, air_transport_capacity=3)}
+        values = ue.evaluate(list(library), library, context())
+        self.assertEqual(values["Hauler"].role, ue.ROLE_TRANSPORT)
+        self.assertEqual(ue.purchasable(values).keys(), LIBRARY.keys())
+
     def test_renaming_a_unit_does_not_change_its_role(self):
         """A role comes from unit data; nothing here reads the name."""
         library = {"Daffodil": LIBRARY["Tanks"], "Panzer VIII": LIBRARY["Bunkers"]}

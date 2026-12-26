@@ -442,6 +442,16 @@ def _apply_slot_quality(values):
     return out
 
 
+def purchasable(values):
+    """The valued units the AI may buy, or research a tech for.
+
+    Transport aircraft are left out. The AI seldom finds a safe air drop, so
+    one mostly stands idle. Transports it already owns still fly
+    (ai_movement._assign_air_transport).
+    """
+    return {name: value for name, value in values.items() if value.role != ROLE_TRANSPORT}
+
+
 # ----------------------------------------------------------------------------
 # Composition
 # ----------------------------------------------------------------------------
@@ -521,7 +531,6 @@ def role_targets(ctx, naval_need, values=None, owned_pain=0.0):
             ROLE_BOMBARD: max(ai_tuning.AI_MIN_ROLE_TARGET, width_cap * ai_tuning.AI_BOMBARD_SPEND_RATIO),
             ROLE_NAVAL: max(0.0, naval_need),
             ROLE_AIR: max(ai_tuning.AI_MIN_ROLE_TARGET, width_cap * ai_tuning.AI_AIR_SPEND_RATIO),
-            ROLE_TRANSPORT: max(ai_tuning.AI_MIN_ROLE_TARGET, frontline * ai_tuning.AI_TRANSPORT_SPEND_RATIO),
         }
 
     shares = {
@@ -531,9 +540,6 @@ def role_targets(ctx, naval_need, values=None, owned_pain=0.0):
         ROLE_AIR: ai_tuning.AI_AIR_SPEND_RATIO,
     }
     total_share = sum(shares.values())
-    if any(value.role == ROLE_TRANSPORT for value in values.values()):
-        shares[ROLE_TRANSPORT] = ai_tuning.AI_TRANSPORT_SPEND_RATIO
-        total_share = sum(shares.values())
 
     targets = {}
     for role, share in shares.items():
