@@ -276,6 +276,15 @@ class UnitGainTests(unittest.TestCase):
         gains._unlocks = {"musket": ("Musket II",)}
         self.assertEqual(gains.gain("musket"), 0.0)
 
+    def test_a_tech_that_only_unlocks_a_transport_is_worth_nothing(self):
+        """The AI buys no transports, so it must not research them either."""
+        hauler = {**self.LIBRARY["Musket II"], "air_role": "transport", "air_range_px": 1000}
+        for capacity, positive in ((0, True), (100, False)):
+            library = {**self.LIBRARY, "Hauler": {**hauler, "air_transport_capacity": capacity}}
+            with self.subTest(capacity=capacity), patch.object(te, "units_unlocked_by", return_value=("Hauler",)):
+                gains = te.UnitGains(["hauling"], {}, library, ctx(), {"Musket I"})
+                self.assertEqual(gains.gain("hauling") > 0.0, positive)
+
     def test_training_is_valued_for_units_that_the_nation_builds(self):
         normal = self.LIBRARY["Musket I"]["production_time"]
         for family, turns, health, positive in (("Musket", normal - 1, 0, True), ("Musket", normal, 500, True),

@@ -138,7 +138,8 @@ def _rank_for_nation(available_techs, ai_name, data, econ, world,
         air_pressure=air_pressure, air_enemy_def=air_enemy_def, air_enemy_stack=air_enemy_stack,
         coast=len(world.coast_tiles.get(ai_name, ())) if world else 0,
         budget=ai_unit_eval.spending_budget(econ, data, prices),
-        training=queries.get_unit_training(research, context=unit_library))
+        training=queries.get_unit_training(research, context=unit_library),
+        air_volley=ai_unit_eval.air_return_fire(world, ai_name, unit_library))
 
     provinces = world.provs_by_owner.get(ai_name, ()) if world else ()
     built = ai_tech_eval.built_levels(provinces, building_library)

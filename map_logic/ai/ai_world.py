@@ -44,7 +44,7 @@ import data.constants as c
 from map_logic.ai import ai_tuning
 from data import queries
 from data.queries import supply
-from map_logic.system32 import movement_processor
+from map_logic.system32 import movement_processor, unit_events
 from map_logic.ai import ai_personality
 from map_logic.diplomacy import deal as deal_mod
 
@@ -135,6 +135,11 @@ class AIWorld:
         self._visible = {}
         self._player_orders = None
         self._predicted_orders = {}
+        self._aircraft_bases = None
+        self._air_threats = {}
+        self._air_ranges = {}
+        self._hidden_raiders = None
+        self._unit_types_by_name = None
         self._land_value = {}
         self._perceived_military = {}
         self._perceived_econ = {}
@@ -397,6 +402,104 @@ class AIWorld:
                               if queries.order_forecast_is_known(forecast, visible))
             self._predicted_orders[viewer] = known
         return self._predicted_orders[viewer]
+
+    def air_threats(self, nation, *, allies=False):
+        """{tile: [aircraft]}: enemy aircraft that could strike this nation's land or troops.
+
+        With `allies`, also the ones it sees that could strike an ally's land.
+
+        A patrol could meet every one of them. They are the ones it sees, plus
+        those from hidden bases that struck it last turn (_returning_raiders).
+        Enemy orders are not read, except those Predictive AI reveals: an
+        aircraft whose order is known threatens only the target of its strike or
+        air drop, and nothing at all under any other order.
+        """
+        key = (nation, allies)
+        if key in self._air_threats:
+            return self._air_threats[key]
+        threats = self._air_threats[key] = {}
+        if self.context is None or not queries.get_enemies(nation, self.nation_data):
+            return threats
+        if self._aircraft_bases is None:
+            self._aircraft_bases = [province for province in self.all_provinces if any(
+                queries.is_air_unit(unit, context=self.context) for unit in province.get("units", ()))]
+        visible = self.visible_provinces(nation)
+        known = {id(forecast.unit): forecast for forecast in self.predicted_orders(nation)}
+        protected = {province["id"] for province in self.all_provinces
+                     if province.get("owner") == nation or any(
+                         queries.get_unit_combat_owner(unit) == nation and unit.get("health", 0) > 0
+                         for unit in province.get("units", ()))}
+        friends = queries.get_all_friendly_nations(nation, self.nation_data) - {nation} if allies else ()
+        guarded = {}  # {enemy: the tiles to guard against it}; it cannot strike an ally it is not at war with
+        seen = set()
+        for base in self._aircraft_bases:
+            if visible is not None and base["id"] not in visible:
+                continue
+            for unit in queries.filter_visible_units(base.get("units", ()), nation, base, self.nation_data):
+                if (unit.get("health", 0) <= 0 or not queries.is_air_unit(unit, context=self.context)
+                        or queries.air_unit_stats(unit, context=self.context).get("air_interception_immune")
+                        or not queries.are_at_war(nation, queries.get_unit_combat_owner(unit), self.nation_data)
+                        or not queries.air_unit_can_launch(self.context, unit, base)):
+                    continue
+                seen.add((unit.get("owner"), unit_events.unit_name(unit)))
+                if id(unit) in known:
+                    order = known[id(unit)].unit.get("order") or {}
+                    if order.get("type") in ("AIR_ATTACK", "AIR_DROP") and order.get("target_id") in protected:
+                        threats.setdefault(order["target_id"], []).append(unit)
+                    continue
+                enemy = queries.get_unit_combat_owner(unit)
+                if enemy not in guarded:
+                    guarded[enemy] = protected.union(
+                        province["id"] for friend in friends if queries.are_at_war(friend, enemy, self.nation_data)
+                        for province in self.provs_by_owner.get(friend, ()))
+                for target_id in guarded[enemy].intersection(
+                        queries.get_air_targets(self.context, unit, base, "AIR_ATTACK", cache=self._air_ranges)):
+                    threats.setdefault(target_id, []).append(unit)
+        for tile, raiders in self._returning_raiders(nation, seen).items():
+            if tile in protected:
+                threats.setdefault(tile, []).extend(raiders)
+        return threats
+
+    def _returning_raiders(self, nation, seen):
+        """{tile: [aircraft]}: raiders from hidden bases, expected back over the tiles they struck last turn.
+
+        The nation's own report names them (unit_events.hidden_raiders), and a
+        name tells the type. A name that a player made up counts as a middling
+        aircraft. Each is a fresh unit of its type: its real health and place
+        stay unknown. `seen` holds the (owner, name) of the aircraft this nation
+        already sees.
+        """
+        if self._hidden_raiders is None:
+            self._hidden_raiders = unit_events.hidden_raiders(self.context)
+        library = queries.get_unit_library(self.context)
+        returning = {}
+        for tile, raiders in self._hidden_raiders.get(nation, {}).items():
+            for owner, name in sorted(raiders - seen):
+                if not queries.are_at_war(nation, owner, self.nation_data):
+                    continue
+                kind = self._unit_type_named(name)
+                stats = library.get(kind, {})
+                # A one-use weapon does not come back, and a patrol cannot meet an immune one.
+                if (stats.get("air_role") and not stats.get("air_consumable")
+                        and not stats.get("air_interception_immune")):
+                    returning.setdefault(tile, []).append(queries.create_unit_dict(kind, owner, library, self.nation_data))
+        return returning
+
+    def _unit_type_named(self, name):
+        """The unit type behind a report's unit name, or a middling reusable aircraft for a name a player chose."""
+        if self._unit_types_by_name is None:
+            library = queries.get_unit_library(self.context)
+            self._unit_types_by_name = {
+                queries.generate_unit_custom_name({"type": kind}, {}, context=self.context).partition(" ")[2]: kind
+                for kind in library}
+            self._unit_types_by_name.update(
+                (queries.get_unit_display_name(kind, library, context=self.context), kind) for kind in library)
+            aircraft = sorted((stats.get("attack", 0), kind) for kind, stats in library.items()
+                              if stats.get("air_role") and stats.get("attack", 0) > 0 and not stats.get("air_consumable"))
+            self._unit_types_by_name[None] = aircraft[len(aircraft) // 2][1] if aircraft else None
+        types = self._unit_types_by_name
+        # Automatic names start with a number, as in "3rd Monoplane Bomber Division (II)".
+        return types.get(name) or types.get(name.partition(" ")[2]) or types[None]
 
     def _after_maintenance(self, forecast):
         """The forecast with this turn's maintenance step applied, which runs before anything moves."""

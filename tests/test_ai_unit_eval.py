@@ -10,13 +10,13 @@ is already saturated stops winning.
 
 import os
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 
 import data.constants as c
 from map_logic.ai import ai_tuning
 from map_logic.ai import ai_unit_eval as ue
-from map_logic.ai import ai_world
 
 
 def unit(attack=100, defense=0, health=1000, speed=1, mat=500, man=1000, fuel=0,
@@ -227,49 +227,30 @@ class AircraftValuationTests(unittest.TestCase):
         values = scores(ctx, self.library)
         self.assertGreater(values["Aster"].combat, values["Dahlia"].combat)
 
-    def threat_world(self, fog_of_war):
-        """A real turn snapshot: the profile reads its cached fog view.
+    def test_return_fire_leaves_out_the_tanks_in_the_front_rank(self):
+        library = dict(self.library, **{"Light Tank I": dict(LIBRARY["Rifles"]), "Rifles": LIBRARY["Rifles"]})
 
-        The view is cached for the whole turn, as in play, so each fog setting
-        needs its own world.
-        """
-        nations = {"A": {"at_war_with": ["B"]}, "B": {"at_war_with": ["A"]},
-                   "C": {"at_war_with": []}}
-        province = {"id": 1, "owner": "B", "neighbors": [], "units": [
-            dict(self.library["Dahlia"], type="Dahlia", owner="B")]}
-        return ai_world.AIWorld({1: province}, nations, {1: province},
-                                scenario_settings={"fog_of_war": fog_of_war})
+        def fire(*names):
+            province = {"id": 1, "owner": "B", "units": [
+                dict(library[name], type=name, owner="B") for name in names]}
+            world = SimpleNamespace(
+                nation_data={"A": {"at_war_with": ["B"]}, "B": {"at_war_with": ["A"]}},
+                border_tiles={frozenset(("A", "B")): [1]}, id_to_province={1: province})
+            return ue.air_return_fire(world, "A", library)
 
-    def test_visible_air_threat_falls_as_owned_and_queued_cover_increases(self):
-        world = self.threat_world(fog_of_war=False)
-        before = ue.air_threat_profile(world, "A", self.library)[0]
-        home = {"id": 2, "owner": "A", "neighbors": [], "units": [
-            dict(self.library["Aster"], type="Aster", owner="A")]}
-        world.map_data[2] = world.id_to_province[2] = home
-        standing = ue.air_threat_profile(world, "A", self.library)[0]
-        home["unit_queue"] = [{"unit_type": "Aster"}]
-        queued = ue.air_threat_profile(world, "A", self.library)[0]
-        self.assertGreater(before, standing)
-        self.assertGreater(standing, queued)
+        self.assertEqual(fire("Light Tank I"), 0)
+        self.assertEqual(fire("Light Tank I", "Rifles"), fire("Rifles"))
+        self.assertGreater(fire("Rifles"), 0)
+        self.assertIsNone(fire())
 
-    def test_hidden_neutral_and_immune_aircraft_do_not_create_interception_demand(self):
-        from data import queries
-        fogged = self.threat_world(fog_of_war=True)
-        with patch.object(queries, "get_visible_provinces", return_value=(set(), set())):
-            self.assertEqual(ue.air_threat_profile(fogged, "A", self.library)[0], 0)
-        world = self.threat_world(fog_of_war=False)
-        self.assertGreater(ue.air_threat_profile(world, "A", self.library)[0], 0)
-        world.map_data[1]["units"][0]["owner"] = "C"
-        self.assertEqual(ue.air_threat_profile(world, "A", self.library)[0], 0)
-        world.map_data[1]["units"][0]["owner"] = "B"
-        library = dict(self.library, Dahlia=dict(self.library["Dahlia"], air_interception_immune=True))
-        self.assertEqual(ue.air_threat_profile(world, "A", library)[0], 0)
-
-    def test_air_threat_reads_the_turn_snapshot_fog_view(self):
-        world = self.threat_world(fog_of_war=True)
-        with patch.object(world, "visible_provinces", return_value={1}) as view:
-            self.assertGreater(ue.air_threat_profile(world, "A", self.library)[0], 0)
-        view.assert_called_once_with("A")
+    def test_only_fire_that_reaches_aircraft_wears_them_down(self):
+        """A front of tanks cannot shoot back at a strike, however hard it hits ground units."""
+        library = dict(self.library, Rifles=LIBRARY["Rifles"])
+        exposed = scores(context(), library)
+        safe = scores(context()._replace(air_volley=0.0), library)
+        self.assertGreater(safe["Dahlia"].durability, exposed["Dahlia"].durability)
+        self.assertEqual(safe["Rifles"].durability, exposed["Rifles"].durability)
+        self.assertEqual(scores(context()._replace(air_volley=context().volley), library), exposed)
 
 
 class RoleTests(unittest.TestCase):
@@ -279,6 +260,27 @@ class RoleTests(unittest.TestCase):
         self.assertEqual(values["Ships"].role, ue.ROLE_NAVAL)
         self.assertEqual(values["Tanks"].role, ue.ROLE_ASSAULT)
         self.assertEqual(values["Bunkers"].role, ue.ROLE_LINE)
+
+    def test_missiles_fill_their_own_role_and_not_the_plane_target(self):
+        """A stock of one-use weapons must not read as an air force already in service."""
+        library = {**LIBRARY, "Bomber": unit(attack=600, air_role="bomber"),
+                   "Rocket": unit(attack=600, air_role="strike", air_consumable=True)}
+        ctx = context()
+        values = ue.evaluate(list(library), library, ctx)
+        self.assertEqual(values["Bomber"].role, ue.ROLE_AIR)
+        self.assertEqual(values["Rocket"].role, ue.ROLE_MISSILE)
+        targets = ue.role_targets(ctx, 0, values)
+        self.assertGreater(targets[ue.ROLE_MISSILE], 0)
+        have = {values["Rocket"].role: 10 * targets[ue.ROLE_MISSILE]}
+        self.assertEqual(ue.marginal_score(values["Bomber"], have, targets), ue.marginal_score(values["Bomber"], {}, targets))
+        self.assertLess(ue.marginal_score(values["Rocket"], have, targets), ue.marginal_score(values["Rocket"], {}, targets))
+
+    def test_transports_are_valued_but_never_purchasable(self):
+        """Owned transports still need a role, so only the shopping list drops them."""
+        library = {**LIBRARY, "Hauler": unit(attack=0, air_role="transport", air_range_px=100, air_transport_capacity=3)}
+        values = ue.evaluate(list(library), library, context())
+        self.assertEqual(values["Hauler"].role, ue.ROLE_TRANSPORT)
+        self.assertEqual(ue.purchasable(values).keys(), LIBRARY.keys())
 
     def test_renaming_a_unit_does_not_change_its_role(self):
         """A role comes from unit data; nothing here reads the name."""
@@ -505,7 +507,6 @@ class EffectiveAttackTests(unittest.TestCase):
 
 class ThreatProfileTests(unittest.TestCase):
     def test_enemy_front_and_volley_use_border_terrain(self):
-        from types import SimpleNamespace
         from map_logic.system32 import combat_rules
         from tests.combat_fixtures import StubBattleMap, unit
 

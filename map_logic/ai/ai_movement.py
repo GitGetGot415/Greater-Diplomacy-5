@@ -52,6 +52,11 @@ def _visible_hostiles(context, ai_name, prov):
             and queries.are_at_war(ai_name, queries.get_unit_combat_owner(unit), nation_data)]
 
 
+def _at_health(units, health):
+    """`units`, with a copy at its expected health for each one `health` ({id(unit): health}) lists."""
+    return [dict(unit, health=health[id(unit)]) if id(unit) in health else unit for unit in units]
+
+
 def _factory_objectives(context, country, visible, provinces_by_owner):
     """Visible completed factories, scored by lost and gained industrial output."""
     nations = world_for(context).nation_data
@@ -180,11 +185,9 @@ def _air_base_threats(context, country, visible):
     return set(_air_base_arrivals(context, country, visible, 1))
 
 
-def _air_exchange_value(context, wings, opponents, *, air_combat=False, target=None):
-    """Compare projected equipment losses through the shared combat rules."""
+def _projected_air_damage(context, wings, opponents, *, air_combat=False, target=None):
+    """{id(unit): damage} from an air battle, or from a strike on `target`, by the shared combat rules."""
     world_state = world_for(context)
-    if not wings:
-        return 0.0
     sides = [wings + opponents] if air_combat else [wings, opponents]
     battle = combat_rules.build_battle(sides, world_state.nation_data,
         air_combat=air_combat, convert_aircraft=False,
@@ -196,7 +199,15 @@ def _air_exchange_value(context, wings, opponents, *, air_combat=False, target=N
     def fort_bonus(unit):
         return (queries.get_fort_defense_bonus(target, unit, world_state.nation_data, combat_active=True)
                 if target and id(unit) in opponent_ids else 0)
-    damage = combat_rules.projected_incoming_damage(battle, world_state.nation_data, fort_bonus)
+    return combat_rules.projected_incoming_damage(battle, world_state.nation_data, fort_bonus)
+
+
+def _air_exchange_value(context, wings, opponents, *, air_combat=False, target=None):
+    """Compare projected equipment losses through the shared combat rules."""
+    world_state = world_for(context)
+    if not wings:
+        return 0.0
+    damage = _projected_air_damage(context, wings, opponents, air_combat=air_combat, target=target)
     prices = dict.fromkeys(ai_unit_eval.RESOURCES, 1.0)
 
     def losses(units):
@@ -216,39 +227,6 @@ def _air_exchange_value(context, wings, opponents, *, air_combat=False, target=N
     return value
 
 
-def _air_patrol_threats(context, country, visible, *, range_cache=None):
-    """Possible strikes on our land or troops, without reading enemy orders.
-
-    Except the orders Predictive AI reveals: an aircraft whose order is known
-    threatens only the target of its strike or air drop, and nothing at all
-    under any other order.
-    """
-    world_state = world_for(context)
-    known = _known_orders(context, country)
-    protected = {province["id"] for province in world_state.map_data.values()
-                 if province.get("owner") == country or any(
-                     queries.get_unit_combat_owner(unit) == country and unit.get("health", 0) > 0
-                     for unit in province.get("units", []))}
-    threats = {}
-    for base in world_state.map_data.values():
-        if visible is not None and base["id"] not in visible:
-            continue
-        for unit in queries.filter_visible_units(base.get("units", []), country, base, world_state.nation_data):
-            if (unit.get("health", 0) <= 0 or not queries.is_air_unit(unit, context=context)
-                    or queries.air_unit_stats(unit, context=context).get("air_interception_immune")
-                    or not queries.are_at_war(country, queries.get_unit_combat_owner(unit), world_state.nation_data)
-                    or not queries.air_unit_can_launch(context, unit, base)):
-                continue
-            if id(unit) in known:
-                order = known[id(unit)].unit.get("order") or {}
-                if order.get("type") in ("AIR_ATTACK", "AIR_DROP") and order.get("target_id") in protected:
-                    threats.setdefault(order["target_id"], []).append(unit)
-                continue
-            for target_id in protected.intersection(queries.get_air_targets(context, unit, base, "AIR_ATTACK", cache=range_cache)):
-                threats.setdefault(target_id, []).append(unit)
-    return threats
-
-
 def _after_interception(context, wings, threats):
     """Copies of `threats` with the damage `wings` would deal them when intercepting."""
     world_state = world_for(context)
@@ -263,6 +241,46 @@ def _after_interception(context, wings, threats):
         if health > 0:
             survivors.append(dict(unit, health=health))
     return survivors
+
+
+def _health_after_strikes(context, country, units_info):
+    """{id(unit): health}: visible hostile units our ordered strikes hit, at the health we expect afterward.
+
+    Aircraft strike before anything on the ground moves or fights, so the ground
+    planner can count on the damage. Visible enemy interceptors in range are
+    taken to meet the strike first. A unit that should die keeps one health:
+    the forecast can be wrong, so its tile never reads as empty.
+    """
+    strikes = defaultdict(list)
+    for unit, _base in units_info:
+        order = unit.get("order") or {}
+        if order.get("type") == "AIR_ATTACK":
+            strikes[order["target_id"]].append(unit)
+    if not strikes:
+        return {}
+    world_state = world_for(context)
+    visible = ai_world.for_screen(context).visible_provinces(country)
+    interceptors = defaultdict(list)
+    range_cache = {}
+    for base in world_state.map_data.values():
+        if visible is not None and base["id"] not in visible:
+            continue
+        for unit in _visible_hostiles(context, country, base):
+            if (queries.air_unit_can_patrol(unit, context=context)
+                    and queries.unit_target_damage_multiplier(unit, unit, air_to_air=True, context=context) > 1):
+                for tile in queries.get_air_targets(context, unit, base, "AIR_PATROL", cache=range_cache,
+                                                    candidate_ids=strikes.keys()):
+                    interceptors[tile].append(unit)
+    health = {}
+    for tile, wings in strikes.items():
+        target = world_state.id_to_province[tile]
+        wings = _after_interception(context, interceptors[tile], wings)
+        hostiles = _visible_hostiles(context, country, target)
+        if wings and hostiles:
+            damage = _projected_air_damage(context, wings, hostiles, target=target)
+            health.update((id(unit), max(1, unit["health"] - damage[id(unit)]))
+                          for unit in hostiles if damage.get(id(unit), 0) > 0)
+    return health
 
 
 def _patrol_protection_value(context, country, wings, threats, tile):
@@ -365,12 +383,14 @@ def _assign_air_orders(context, country, units_info, *, factories=None, known_su
        upgrade the rest at a factory.
     2. Patrols, strongest air-to-air first: an aircraft patrols when the
        protection it adds over a threatened tile (_patrol_protection_value)
-       beats what it adds to the strike group it would otherwise join.
+       beats what it adds to the strike group it would otherwise join. An
+       interceptor patrols whenever it adds any protection.
     3. Strikes, planned target-first in groups: for every reachable target the
        best group of in-range aircraft is found by projected exchange value,
        the best group overall flies, and the rest are planned again. A strike
        that would cost more than it destroys is never flown, so a warship that
-       out-trades its attackers is left alone while a convoy is not.
+       out-trades its attackers is left alone while a convoy is not. Targets
+       within reach of our ground units go first (AI_STRIKE_SUPPORT_WEIGHT).
 
     Aircraft left over move to a better base (_best_air_base), or patrol.
     """
@@ -395,9 +415,13 @@ def _assign_air_orders(context, country, units_info, *, factories=None, known_su
     unit_library = queries.get_unit_library(context)
     tech_tree = queries.get_tech_tree(context)
     range_cache = {}
-    patrol_threats = _air_patrol_threats(context, country, visible, range_cache=range_cache)
+    patrol_threats = world.air_threats(country, allies=True)
     patrol_cover = {}
     strike_cover = {}
+    # Land our ground units hold, fight on or can attack: a strike there helps them.
+    supported = {tile for unit, base in all_units_info
+                 if not queries.is_air_unit(unit, context=context) and not queries.is_water_province(base)
+                 for tile in (base["id"], *base.get("neighbors", ()))}
     protection_scores = {}
     strike_scores = {}
     for unit, base in units_info:
@@ -453,11 +477,14 @@ def _assign_air_orders(context, country, units_info, *, factories=None, known_su
         return (unit.get("attack", 0)
                 * combat_rules.effective_damage_multiplier(unit, world_state.nation_data))
 
+    def interception_bonus(unit):
+        """How much harder this aircraft hits other aircraft than the ground; above 0 it is an interceptor."""
+        return queries.unit_target_damage_multiplier(unit, unit, air_to_air=True, context=context) - 1
+
     # Plan stronger interceptors first. Unit names do not define the preference.
     units_info.sort(key=lambda item: item[0].get("attack", 0)
                     * combat_rules.effective_damage_multiplier(item[0], world_state.nation_data)
-                    * (queries.unit_target_damage_multiplier(item[0], item[0], air_to_air=True, context=context) - 1),
-                    reverse=True)
+                    * interception_bonus(item[0]), reverse=True)
 
     # --- 1. Housekeeping ----------------------------------------------------
     pool = []  # (unit, base, candidates) free for a mission
@@ -544,21 +571,27 @@ def _assign_air_orders(context, country, units_info, *, factories=None, known_su
             if not patrol:
                 continue
             coverage = queries.get_air_targets(context, unit, base, "AIR_PATROL", cache=range_cache)
-            defense_value = max((protection(patrol_cover.get(target_id, []) + [unit], target_id)
-                                 - protection(patrol_cover.get(target_id, []), target_id)
-                                 for target_id in coverage.intersection(patrol_threats)), default=0.0)
-            if defense_value <= 0:
-                continue
-            # What this aircraft adds to the full group that could strike each
-            # of its targets. A lone plane can be worthless against a target a
-            # group would break, so its solo value would undersell the strike.
-            attack_value = 0.0
-            for target_id in reaches[id(unit)]:
-                group = [other for other, _b, _c in striking if target_id in reaches[id(other)]]
-                without = [other for other in group if other is not unit]
-                attack_value = max(attack_value, strike_value(group, target_id)
-                                   - strike_value(without, target_id))
-            if defense_value > attack_value:
+            gains = (protection(patrol_cover.get(target_id, []) + [unit], target_id)
+                     - protection(patrol_cover.get(target_id, []), target_id)
+                     for target_id in coverage.intersection(patrol_threats))
+            if interception_bonus(unit) > 0:
+                # An interceptor guards first, wherever it adds any protection.
+                patrols = any(gain > 0 for gain in gains)
+            else:
+                defense_value = max(gains, default=0.0)
+                if defense_value <= 0:
+                    continue
+                # What this aircraft adds to the full group that could strike each
+                # of its targets. A lone plane can be worthless against a target a
+                # group would break, so its solo value would undersell the strike.
+                attack_value = 0.0
+                for target_id in reaches[id(unit)]:
+                    group = [other for other, _b, _c in striking if target_id in reaches[id(other)]]
+                    without = [other for other in group if other is not unit]
+                    attack_value = max(attack_value, strike_value(group, target_id)
+                                       - strike_value(without, target_id))
+                patrols = defense_value > attack_value
+            if patrols:
                 unit_actions.apply_action(context, country, base, unit, patrol, authority="ai")
                 for target_id in coverage:
                     patrol_cover.setdefault(target_id, []).append(unit)
@@ -582,7 +615,8 @@ def _assign_air_orders(context, country, units_info, *, factories=None, known_su
         for target_id in sorted({t for entry in striking for t in reaches[id(entry[0])]}):
             group, gain = best_group(target_id, striking)
             if group:
-                choices.append((gain, gain / len(group), -target_id, target_id, group))
+                weight = ai_tuning.AI_STRIKE_SUPPORT_WEIGHT if target_id in supported else 1
+                choices.append((gain * weight, gain / len(group), -target_id, target_id, group))
         if not choices:
             break
         _gain, _per_plane, _tie, target_id, group = max(choices, key=lambda choice: choice[:3])
@@ -1680,7 +1714,7 @@ def _reserve_land_supply_orders(context, ai_name, units_info, supply, ctx, reser
 
 
 def _new_fights(context, ai_name, ctx):
-    """{tile: visible hostiles} for each enemy tile a fight would start on.
+    """{tile: visible hostiles} for each enemy tile a fight would start on, after our own air strikes.
 
     Enemy or expedition destinations holding visible hostiles that this nation
     is not already fighting on. Only _reserve_strike_orders starts these; a
@@ -1697,7 +1731,7 @@ def _new_fights(context, ai_name, ctx):
         prov = world_state.id_to_province.get(tile)
         hostiles = _visible_hostiles(context, ai_name, prov) if prov else []
         if hostiles:
-            fights[tile] = hostiles
+            fights[tile] = _at_health(hostiles, ctx.get("expected_health", {}))
     return fights
 
 
@@ -2666,19 +2700,19 @@ def tile_is_lost(context, ai_name, prov, friendly_nations, reinforcements=(), in
     battle, and the normal reinforcement pull sends them in.
 
     `incoming` are hostiles that player orders known in advance will bring onto
-    the tile this turn (Predictive AI, _predicted_attacks). `health` gives our
-    units' health once known bombardments have landed (_predicted_shelling).
+    the tile this turn (Predictive AI, _predicted_attacks). `health` gives the
+    expected health of units hit before the fight: ours by known bombardments
+    (_predicted_shelling), theirs by our air strikes (_health_after_strikes).
 
     Only friendly units, visible hostile units, and `incoming` are counted.
     """
     world_state = world_for(context)
     nation_data = world_state.nation_data
     health = health or {}
-    ours = [dict(unit, health=health[id(unit)]) if id(unit) in health else unit
-            for unit in prov.get("units", ())
-            if queries.get_unit_combat_owner(unit) in friendly_nations]
+    ours = _at_health((unit for unit in prov.get("units", ())
+                       if queries.get_unit_combat_owner(unit) in friendly_nations), health)
     ours = [unit for unit in ours if unit.get("health", 0) > 0]
-    theirs = _visible_hostiles(context, ai_name, prov) + list(incoming)
+    theirs = _at_health(_visible_hostiles(context, ai_name, prov), health) + list(incoming)
     if not ours or not theirs:
         return False
 
@@ -2848,7 +2882,7 @@ def _track_battles_and_convoys(context, ai_name, units_info, friendly_nations, u
     (_predicted_attacks). Such a tile is judged as a battle already: its units
     withdraw before a fight they would lose, or hold and draw reinforcements.
     `avoid` keeps retreats off the tiles known player orders reach. `health`
-    is our units' health after known bombardments (_predicted_shelling).
+    is the expected health of units hit before the fight (see tile_is_lost).
     """
     attacks = attacks or {}
     world_state = world_for(context)
@@ -4591,6 +4625,7 @@ def _generate_unit_orders(context, *, countries=None):
         with queries.combat_supply(known_supply if visible is None else None):
             cargo_changed = _assign_air_orders(context, ai_name, units_info, factories=factories,
                                               known_supply=known_supply, actual_supply=actual_supply)
+            struck_health = _health_after_strikes(context, ai_name, units_info)
         if cargo_changed:
             actual_supply = queries.SupplySnapshot(context, source=actual_supply)
             known_supply = queries.SupplySnapshot(context, visible_to=ai_name, visible_provinces=visible, source=actual_supply)
@@ -4627,13 +4662,14 @@ def _generate_unit_orders(context, *, countries=None):
 
             # Player orders known in advance under Predictive AI; all empty otherwise.
             predicted = _predicted_board(context, ai_name)
+            expected_health = {**predicted["predicted_health"], **struck_health}
 
             # --- FIND ACTIVE BATTLES, RETREATS & CONVOY STATUS ---
             battles = _track_battles_and_convoys(context, ai_name, units_info, friendly_nations,
                                                  unsafe_waters, borders["all_enemy_coasts"],
                                                  borders["enemy_coastal_waters"], havens, supply,
                                                  predicted["predicted_attacks"], predicted["predicted_occupied"],
-                                                 predicted["predicted_health"])
+                                                 expected_health)
 
             # What each destination's fight can actually seat for us, asked of the
             # combat rules rather than restated here. A tile splitting three ways
@@ -4665,6 +4701,7 @@ def _generate_unit_orders(context, *, countries=None):
                 "unsafe_waters": unsafe_waters,
                 "friendly_nations": friendly_nations,
                 "at_war": at_war,
+                "expected_health": expected_health,
                 **borders,
                 **battles,
                 **assignments,

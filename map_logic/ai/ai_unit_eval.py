@@ -51,7 +51,8 @@ ROLE_ASSAULT = "ASSAULT"    # holds a front slot and does the killing
 ROLE_LINE = "LINE"          # the relief rank: holds the tile, rotates into the front as it dies
 ROLE_BOMBARD = "BOMBARD"    # shells from outside every lane, the only thing that reaches a reserve
 ROLE_NAVAL = "NAVAL"
-ROLE_AIR = "AIR"
+ROLE_AIR = "AIR"            # reusable combat aircraft
+ROLE_MISSILE = "MISSILE"    # one-use weapons, which leave the plane count alone
 ROLE_TRANSPORT = "TRANSPORT"
 
 LAND_ROLES = (ROLE_ASSAULT, ROLE_LINE, ROLE_BOMBARD)
@@ -77,66 +78,54 @@ UnitValue = collections.namedtuple(
 #: coast       -- coastal tiles, which sets the naval target
 #: budget      -- total pain this nation can still commit to new units, which the
 #:                role targets divide up together with the army it already has
+#: air_pressure -- how much of the interception it needs is missing, 0 to 1
 #: training    -- completed unit training, from queries.get_unit_training()
+#: air_volley  -- the part of `volley` that can hit aircraft; None reads as all of it
 Context = collections.namedtuple(
     "Context", "prices volley stack enemy_def enemy_stack frontline coast budget "
-    "air_pressure air_enemy_def air_enemy_stack training", defaults=(0.0, 0.0, 1.0, None))
+    "air_pressure air_enemy_def air_enemy_stack training air_volley", defaults=(0.0, 0.0, 1.0, None, None))
 
 
 def context(prices, volley=1.0, stack=5.0, enemy_def=0.0, enemy_stack=5.0,
             frontline=1.0, coast=0.0, budget=0.0,
-            air_pressure=0.0, air_enemy_def=0.0, air_enemy_stack=1.0, training=None):
+            air_pressure=0.0, air_enemy_def=0.0, air_enemy_stack=1.0, training=None, air_volley=None):
     """Context with defaults, so callers only name what they know."""
     return Context(prices=prices, volley=float(volley), stack=float(stack),
                    enemy_def=float(enemy_def), enemy_stack=float(enemy_stack),
                    frontline=float(frontline), coast=float(coast),
                    budget=float(budget), air_pressure=float(air_pressure),
                    air_enemy_def=float(air_enemy_def), air_enemy_stack=float(air_enemy_stack),
-                   training=training)
+                   training=training, air_volley=air_volley)
 
 
 def air_threat_profile(world, nation, unit_library):
-    """Value interception against visible aircraft, reduced by existing air cover."""
-    if world is None:
+    """The enemy aircraft this nation must intercept: (need, defense, stack).
+
+    `need` is 1 with no cover and falls to 0 once our interceptors, standing and
+    on order, bring AI_AIR_COVER_MARGIN times the attack of the aircraft that
+    could strike us (AIWorld.air_threats). Bombers can patrol too, but they are
+    not counted as cover: they are bought to strike.
+    """
+    threats = world.air_threats(nation) if world is not None else {}
+    raiders = list({id(unit): unit for units in threats.values() for unit in units}.values())
+    threat = sum(float(unit.get("attack", 0)) for unit in raiders)
+    if threat <= 0:
         return 0.0, 0.0, 1.0
-    # The turn's cached fog view: None when fog is off, which skips the filter below.
-    visible = world.visible_provinces(nation)
-    ground_attack, air_attack, cover = 0.0, 0.0, 0.0
-    defenses, counts = [], []
-    for province in world.map_data.values():
-        if visible is not None and province["id"] not in visible:
-            continue
-        aircraft = []
-        for unit in queries.filter_visible_units(province.get("units", []), nation,
-                                                  province, world.nation_data):
-            if unit.get("health", 0) <= 0:
-                continue
-            stats = unit_library.get(unit.get("type", ""), {})
-            owner = queries.get_unit_combat_owner(unit)
-            attack = float(unit.get("attack", stats.get("attack", 0)))
-            if owner == nation and stats.get("air_role") and not stats.get("air_consumable"):
-                cover += attack * queries.unit_target_damage_multiplier(
-                    unit, unit, air_to_air=True, unit_library=unit_library)
-            elif queries.are_at_war(nation, owner, world.nation_data):
-                if stats.get("air_role"):
-                    if not stats.get("air_interception_immune"):
-                        air_attack += attack
-                        aircraft.append(unit)
-                else:
-                    ground_attack += attack
-        if aircraft:
-            defenses.extend(float(unit.get("defense", 0)) for unit in aircraft)
-            counts.append(min(len(aircraft), c.LANE_SLOTS_TYPICAL))
-        if province.get("owner") == nation:
-            for item in province.get("unit_queue", []):
-                name = item.get("unit_type", "")
-                stats = unit_library.get(name, {})
-                if stats.get("air_role") and not stats.get("air_consumable"):
-                    cover += stats.get("attack", 0) * queries.unit_target_damage_multiplier(
-                        {"type": name}, {"type": name}, air_to_air=True, unit_library=unit_library)
-    total = ground_attack + air_attack + cover
-    return (air_attack / total if total > 0 else 0.0,
-            _mean(defenses), max(1.0, _mean(counts)))
+    ours = [(unit["type"], float(unit.get("attack", 0))) for unit, _ in world.units_by_owner.get(nation, ())
+            if unit.get("health", 0) > 0]
+    ours += [(name, float(unit_library.get(name, {}).get("attack", 0)))
+             for province in world.provs_by_owner.get(nation, ()) for item in province.get("unit_queue", ())
+             if (name := item.get("unit_type", ""))]
+    cover = 0.0
+    for name, attack in ours:
+        if unit_library.get(name, {}).get("air_role"):
+            bonus = queries.unit_target_damage_multiplier(
+                {"type": name}, {"type": name}, air_to_air=True, unit_library=unit_library)
+            if bonus > 1:
+                cover += attack * bonus
+    return (max(0.0, 1.0 - cover / (threat * ai_tuning.AI_AIR_COVER_MARGIN)),
+            _mean(float(unit.get("defense", 0)) for unit in raiders),
+            max(1.0, _mean(min(len(units), c.LANE_SLOTS_TYPICAL) for units in threats.values())))
 
 
 def spending_budget(econ, stockpile, prices):
@@ -317,6 +306,9 @@ def evaluate(names, unit_library, ctx):
     # One incoming hit's worth per defender. Depends only on the context, not on
     # the unit, so it is the same for every candidate.
     share = ctx.volley / max(1.0, ctx.stack)
+    air_share = share if ctx.air_volley is None else ctx.air_volley / max(1.0, ctx.stack)
+    # Aircraft on one mission share an attack efficiency, so a wing hits below its listed attack.
+    wing_efficiency = queries.air_stack_attack_efficiency(c.LANE_SLOTS_TYPICAL)
 
     raw = {}
     for name in names:
@@ -324,14 +316,16 @@ def evaluate(names, unit_library, ctx):
             continue
         stats = queries.get_trained_unit_stats(name, unit_library, ctx.training)
 
-        attack = effective_attack(float(stats.get("attack", 0)), ctx)
+        flies = bool(stats.get("air_role"))
+        attack = effective_attack(float(stats.get("attack", 0)) * (wing_efficiency if flies else 1.0), ctx)
         health = float(stats.get("health", 0))
         defense = float(stats.get("defense", 0))
 
         # apply_group_damage: each defender eats max(0, volley/N - defense).
         # The floor keeps a unit whose defense exceeds its share from scoring
         # infinitely -- strong returns on defense, not unbounded ones.
-        bite = max(share * ai_tuning.AI_MIN_DAMAGE_FRACTION, share - defense)
+        # Aircraft face only the fire that can reach them, over the same floor.
+        bite = max(share * ai_tuning.AI_MIN_DAMAGE_FRACTION, (air_share if flies else share) - defense)
         durability = health / bite if bite > 0 else 0.0
 
         raw[name] = (stats, attack, durability, health, defense)
@@ -375,7 +369,7 @@ def evaluate(names, unit_library, ctx):
             air_bonus = queries.unit_target_damage_multiplier(
                 {"type": name}, {"type": name}, air_to_air=True, unit_library=unit_library)
             air_ctx = ctx._replace(enemy_def=ctx.air_enemy_def, enemy_stack=ctx.air_enemy_stack)
-            interception = effective_attack(float(stats.get("attack", 0)) * air_bonus, air_ctx)
+            interception = effective_attack(float(stats.get("attack", 0)) * wing_efficiency * air_bonus, air_ctx)
             combat += ctx.air_pressure * (interception - attack) / mean_attack
 
         bomb_range = bombard_range(name, stats)
@@ -389,6 +383,8 @@ def evaluate(names, unit_library, ctx):
         naval = bool(stats.get("naval_unit", False))
         if stats.get("air_transport_capacity", 0) > 0:
             role = ROLE_TRANSPORT
+        elif stats.get("air_consumable"):
+            role = ROLE_MISSILE
         elif stats.get("air_role"):
             role = ROLE_AIR
         elif bomb_range and not naval:
@@ -440,6 +436,16 @@ def _apply_slot_quality(values):
         quality = relative ** ai_tuning.AI_SLOT_QUALITY_EXPONENT
         out[name] = value._replace(score=value.score * quality, quality=quality, weight=relative)
     return out
+
+
+def purchasable(values):
+    """The valued units the AI may buy, or research a tech for.
+
+    Transport aircraft are left out. The AI seldom finds a safe air drop, so
+    one mostly stands idle. Transports it already owns still fly
+    (ai_movement._assign_air_transport).
+    """
+    return {name: value for name, value in values.items() if value.role != ROLE_TRANSPORT}
 
 
 # ----------------------------------------------------------------------------
@@ -521,7 +527,7 @@ def role_targets(ctx, naval_need, values=None, owned_pain=0.0):
             ROLE_BOMBARD: max(ai_tuning.AI_MIN_ROLE_TARGET, width_cap * ai_tuning.AI_BOMBARD_SPEND_RATIO),
             ROLE_NAVAL: max(0.0, naval_need),
             ROLE_AIR: max(ai_tuning.AI_MIN_ROLE_TARGET, width_cap * ai_tuning.AI_AIR_SPEND_RATIO),
-            ROLE_TRANSPORT: max(ai_tuning.AI_MIN_ROLE_TARGET, frontline * ai_tuning.AI_TRANSPORT_SPEND_RATIO),
+            ROLE_MISSILE: max(ai_tuning.AI_MIN_ROLE_TARGET, width_cap * ai_tuning.AI_MISSILE_SPEND_RATIO),
         }
 
     shares = {
@@ -530,10 +536,9 @@ def role_targets(ctx, naval_need, values=None, owned_pain=0.0):
         ROLE_BOMBARD: ai_tuning.AI_BOMBARD_SPEND_RATIO,
         ROLE_AIR: ai_tuning.AI_AIR_SPEND_RATIO,
     }
+    if any(value.role == ROLE_MISSILE for value in values.values()):
+        shares[ROLE_MISSILE] = ai_tuning.AI_MISSILE_SPEND_RATIO
     total_share = sum(shares.values())
-    if any(value.role == ROLE_TRANSPORT for value in values.values()):
-        shares[ROLE_TRANSPORT] = ai_tuning.AI_TRANSPORT_SPEND_RATIO
-        total_share = sum(shares.values())
 
     targets = {}
     for role, share in shares.items():
@@ -589,6 +594,37 @@ def best_by_role(values, role):
     return max(candidates, key=lambda v: (v.score, v.name)).name
 
 
+def _enemy_fronts(world, nation):
+    """(visible hostile units, lane slots) for each enemy garrison on this nation's fronts."""
+    if world is None:
+        return
+    for enemy in queries.get_enemies(nation, world.nation_data):
+        for prov_id in world.border_tiles.get(frozenset((nation, enemy)), ()):
+            prov = world.id_to_province.get(prov_id)
+            if not prov:
+                continue
+            visible_units = queries.filter_visible_units(prov.get("units", []), nation, prov, world.nation_data)
+            hostile = [u for u in visible_units if u.get("owner") == enemy]
+            if hostile:
+                yield hostile, combat_rules.lane_slots(
+                    1, combat_rules.combat_width_for_terrain(prov.get("terrain")))
+
+
+def air_return_fire(world, nation, unit_library):
+    """The attack the front ranks this nation faces can aim at aircraft, or None with no front to read.
+
+    Tanks and submarines cannot hit aircraft (queries.unit_target_damage_multiplier)
+    but still take their place in the front rank.
+    """
+    aircraft = next(({"type": name} for name, stats in unit_library.items() if stats.get("air_role")), None)
+    if aircraft is None:
+        return None
+    volleys = [sum(float(unit.get("attack", 0)) * queries.unit_target_damage_multiplier(unit, aircraft, unit_library=unit_library)
+                   for unit in queries.get_top_attackers(hostile, slots))
+               for hostile, slots in _enemy_fronts(world, nation)]
+    return _mean(volleys) if volleys else None
+
+
 def threat_profile(world, nation, unit_library, candidates):
     """What this nation is up against: (volley, enemy_defense, enemy_stack).
 
@@ -602,26 +638,15 @@ def threat_profile(world, nation, unit_library, candidates):
 
     volleys, defenses, stacks = [], [], []
 
-    if world is not None:
-        for enemy in queries.get_enemies(nation, world.nation_data):
-            for prov_id in world.border_tiles.get(frozenset((nation, enemy)), ()):
-                prov = world.id_to_province.get(prov_id)
-                if not prov:
-                    continue
-                visible_units = queries.filter_visible_units(prov.get("units", []), nation, prov, world.nation_data)
-                hostile = [u for u in visible_units if u.get("owner") == enemy]
-                if not hostile:
-                    continue
-                slots = combat_rules.lane_slots(
-                    1, combat_rules.combat_width_for_terrain(prov.get("terrain")))
-                volleys.append(queries.get_group_attack_sum(hostile, count=slots))
-                defenses.append(_mean(float(u.get("defense", 0)) for u in hostile))
-                # A FRONT size, not a headcount: the volley is divided across
-                # the enemy's front rank in one lane, and everything behind it
-                # is out of reach. Handing the whole stack over reported each
-                # body eating a share the lane never divides that far, which
-                # made deep enemy stacks look safe to walk into.
-                stacks.append(min(len(hostile), slots))
+    for hostile, slots in _enemy_fronts(world, nation):
+        volleys.append(queries.get_group_attack_sum(hostile, count=slots))
+        defenses.append(_mean(float(u.get("defense", 0)) for u in hostile))
+        # A FRONT size, not a headcount: the volley is divided across
+        # the enemy's front rank in one lane, and everything behind it
+        # is out of reach. Handing the whole stack over reported each
+        # body eating a share the lane never divides that far, which
+        # made deep enemy stacks look safe to walk into.
+        stacks.append(min(len(hostile), slots))
 
     if volleys:
         return (max(1.0, _mean(volleys)), max(0.0, _mean(defenses)), max(1.0, _mean(stacks)))

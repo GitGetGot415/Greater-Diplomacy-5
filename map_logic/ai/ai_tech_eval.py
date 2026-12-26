@@ -168,7 +168,7 @@ class UnitGains:
         for names in self._unlocks.values():
             reachable.update(names)
 
-        self._values = ai_unit_eval.evaluate(sorted(reachable), unit_library, ctx)
+        self._values = ai_unit_eval.purchasable(ai_unit_eval.evaluate(sorted(reachable), unit_library, ctx))
         self._current = set(current_names)
 
         self._best_now = _best_by_role(value for name, value in self._values.items() if name in self._current)

@@ -439,6 +439,15 @@ AI_THREAT_BAD_RELATION = -50
 AI_AIR_BASE_SAFE_TURNS = 2
 AI_AIR_BASE_LASTING_TURNS = 3
 
+# How much more a strike is worth on a tile our ground units fight on or can
+# attack this turn, when aircraft choose their targets.
+AI_STRIKE_SUPPORT_WEIGHT = 4.0
+
+# How much interceptor attack a nation wants over the attack of the enemy aircraft
+# that could strike it, both as they fight in the air (ai_unit_eval.air_threat_profile).
+# At 1 an interception about trades evenly, so this stays above it.
+AI_AIR_COVER_MARGIN = 1.5
+
 # What a unit contributes, given how combat actually resolves:
 #  - only a lane's front rank deals damage -- LANE_SLOTS_TYPICAL of them in an
 #    ordinary one-enemy fight -- so offence is raw attack
@@ -507,8 +516,10 @@ AI_LINE_SPEND_RATIO = 1.0
 # Guns went from support to the only thing that reaches a reserve, and deep
 # reserve stacks are the formation the lane model encourages.
 AI_BOMBARD_SPEND_RATIO = 0.25
-AI_AIR_SPEND_RATIO = 0.25
-AI_TRANSPORT_SPEND_RATIO = 0.05
+# Reusable planes only. At 0.25 the AI built far fewer of them once missiles, which
+# are cheap and had set the price of this role, got a share of their own.
+AI_AIR_SPEND_RATIO = 0.5
+AI_MISSILE_SPEND_RATIO = 0.05
 AI_MIN_ROLE_TARGET = 2.0    # even a landlocked one-province nation wants a couple of each
 
 # A unit is ASSAULT when this much of its combat value comes from attack rather

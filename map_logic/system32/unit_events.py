@@ -16,6 +16,9 @@ EVENT_LABELS = {
     "MOVED": "Moved", "REPAIRED": "Repaired", "CONVERTED": "Converted",
     "UPGRADED": "Upgraded", "EXPENDED": "Weapon expended",
 }
+HIDDEN_TILE = "???"
+# The report phases in which only an aircraft's attack damages the units below it.
+AIR_PHASES = ("Air missions", "Interception")
 
 
 def unit_name(unit):
@@ -111,6 +114,25 @@ def entries_for(context):
     return rows
 
 
+def hidden_raiders(context):
+    """{viewer: {tile: {(owner, unit name)}}}: who struck each country from the air last turn from a base it cannot see.
+
+    Each entry comes from that country's own report, so it holds what a player
+    reads there. An air mission also reports the fire a country's own aircraft
+    took over their target, so the caller keeps only the tiles the enemy came to.
+    """
+    hidden = f" (tile {HIDDEN_TILE})"
+    raiders = {}
+    for row in saved_log(context)["events"]:
+        if row["event"] == "DAMAGE_RECEIVED" and row["details"].startswith(AIR_PHASES):
+            viewer = row["owner"]
+            names = {(part["owner"], part["text"].removesuffix(hidden)) for part in row.get("detail_parts", ())
+                     if part.get("owner", viewer) != viewer and part["text"].endswith(hidden)}
+            if names:
+                raiders.setdefault(viewer, {}).setdefault(row["tile_id"], set()).update(names)
+    return raiders
+
+
 def refresh_presentation(context):
     """Prepare the badge at a state or viewer boundary, never in a frame loop."""
     world_state = world_for(context)
@@ -192,7 +214,7 @@ class _TurnRecorder:
             province = self.context.world.id_to_province.get(tile)
             if (province is None or visible is not None and tile not in visible
                     or not queries.is_unit_visible_to(unit, viewer, province, self.context.world.nation_data)):
-                tile = "???"
+                tile = HIDDEN_TILE
         return {"text": f"{unit_name(unit)} (tile {tile})", "owner": unit["owner"]}
 
     def damage_details(self, viewer, units):
