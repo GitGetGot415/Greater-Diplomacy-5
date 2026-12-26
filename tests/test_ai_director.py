@@ -414,6 +414,22 @@ class RetaliationTests(unittest.TestCase):
         self.assertEqual(delayed, [], "declared war on the spot, skipping every prerequisite")
         self.assertEqual(game.world.nation_data["A"]["ai_requests"][0]["target"], "B")
 
+    def test_a_follow_up_war_is_filed_rather_than_queued(self):
+        """A queued follow-up skipped the border, wargoal and waiting period checks."""
+        from map_logic.diplomacy import diplomacy_processor
+
+        game = StubMapScreen(["A", "B"], human_players=[])
+        delayed = []
+        diplomacy_processor._process_ai_retaliation(
+            game, ["A", "B"], delayed, "A",
+            {"action": "NONE", "action_target": "NONE", "message": "they insult us",
+             "follow_up_action": "WAR_DECLARATION", "follow_up_target": "B"})
+
+        self.assertEqual(delayed, [])
+        self.assertFalse(game.world.nation_data["A"].get("queued_ai_actions"))
+        self.assertEqual([(request["action"], request["target"]) for request in game.world.nation_data["A"]["ai_requests"]],
+                         [("WAR_DECLARATION", "B")])
+
     def test_an_illegal_filed_war_never_becomes_one(self):
         """No border, no wargoal, and inside the opening waiting period."""
         from map_logic.ai import ai_diplomacy

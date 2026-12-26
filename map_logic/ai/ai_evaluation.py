@@ -94,7 +94,7 @@ def _model_reply(result, mode, canned, nation, nation_data, accepted=None, recip
             if accepted is not None and states_verdict:
                 verdict = f" The final decision is {'accept' if accepted else 'reject'}."
             system = (f"You are the leader of {nation}. Rewrite only the diplomatic message to {recipient}."
-                      f"{verdict} Correct this problem: {reason}\n" + voice + ai_prompts.CONDUCT_RULE
+                      f"{verdict} Correct this problem: {reason}\n" + voice + ai_prompts.CONDUCT_RULE + ai_prompts.quoted_text_rule()
                       + 'Reply with a JSON object containing only the "message" string.')
             revised = await ai_handler._run_provider(mode, system, user_prompt, turn_id, None, raw=True,
                                                     schema=ai_prompts.MESSAGE_SCHEMA)
@@ -271,12 +271,12 @@ def get_world_context(nation_data, active_nations, ai_nation, target_nation=None
                     f"forwarded by {forwarded['forwarded_by']} on "
                     f"{forwarded['forwarded_at']}]"
                 )
-                thread.append(f"{speaker} {provenance}: '{msg.get('content')}'")
+                thread.append(f"{speaker} {provenance}: {ai_prompts.quoted_text(msg.get('content'))}")
             else:
                 if diplomacy_messages.is_system_notice(msg):
                     speaker = diplomacy_messages.message_author_name(msg, nation_data)
                 content = diplomacy_messages.conversation_message_text(msg, ai_nation, nation_data)
-                thread.append(f"{speaker}: '{content}'")
+                thread.append(f"{speaker}: {ai_prompts.quoted_text(content)}")
 
         if thread:
             target_context_str = "\n".join(thread) + "\n"
@@ -693,7 +693,12 @@ async def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai
     # --- Split logic between Proposals and Unilateral Declarations ---
     if action_type in UNILATERAL_ACTIONS:
         action_context = ai_prompts.get_unilateral_receive_context(action_type, sender_nation, custom_msg)
-        system_prompt = ai_prompts.get_unilateral_system_prompt(action_context, custom_voice=custom_voice)
+        # With protection on, the sender's words stay out of the instructions.
+        # The LLM still reads them in the user half.
+        instruction_context = action_context
+        if ai_settings.get_prompt_injection_protection():
+            instruction_context = ai_prompts.get_unilateral_receive_context(action_type, sender_nation)
+        system_prompt = ai_prompts.get_unilateral_system_prompt(instruction_context, custom_voice=custom_voice)
         user_prompt = f"{context}\n{action_context} Provide your reaction."
         allow_override = False
     else:
@@ -747,7 +752,7 @@ async def process_custom_message(nation_data, active_nations, ai_nation, sender_
                                 current_date, world=world)
     system_prompt = ai_prompts.get_custom_message_system_prompt(
         custom_voice=bool(ai_personality.llm_behavior(nation_data, ai_nation)))
-    user_prompt = f"{context}\nMessage from {sender_nation}: '{message_content}'"
+    user_prompt = f"{context}\nMessage from {sender_nation}: {ai_prompts.quoted_text(message_content)}"
 
     result = await ai_handler._run_provider(mode, system_prompt, user_prompt, turn_id, None, raw=True,
                                             schema=ai_prompts.reply_schema(active_nations))

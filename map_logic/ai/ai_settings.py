@@ -46,6 +46,10 @@ def get_ai_immersion_level():
     """Reads the settings config to see which immersion level is active."""
     return _setting("ai_immersion_level")
 
+def get_prompt_injection_protection():
+    """Whether prompts mark other countries' words as text the LLM must not obey."""
+    return _setting("prompt_injection_protection")
+
 # --- MODEL / URL GETTERS ---
 
 def get_gemini_model():

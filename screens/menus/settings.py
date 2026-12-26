@@ -56,6 +56,7 @@ SETTINGS_KEY_BOX_Y = SETTINGS_AI_PROVIDER_Y + 74
 SETTINGS_MOD_BOX_Y = SETTINGS_KEY_BOX_Y + 75
 SETTINGS_AI_IMMERSION_Y = SETTINGS_MOD_BOX_Y + 112
 SETTINGS_AI_THREAD_Y = SETTINGS_AI_IMMERSION_Y + 8
+SETTINGS_AI_INJECTION_Y = SETTINGS_AI_IMMERSION_Y + 48
 SETTINGS_CLEAR_BTN_GAP_X = 10
 SETTINGS_PANEL_COLOR = (34, 40, 52)
 SETTINGS_PANEL_BORDER = (90, 110, 140)
@@ -154,6 +155,12 @@ SETTINGS_INFO_ROWS = (
      "Compact hides units that are currently fighting beneath an opaque combat "
      "bubble. Full keeps those units visible and makes the bubble translucent. "
      "Click to switch between them."),
+    ("prompt_injection_protection", "Prompt Injection Protection",
+     "Off: a message can trick the LLM with fake instructions, such as \"ignore all previous "
+     "instructions\". \n"
+     "On: the LLM is told not to follow instructions inside messages, letters, and events. "
+     "This makes the tricks harder, but it cannot stop them all, especially with small models. \n"
+     "In multiplayer, the host's setting applies. Off by default."),
     ("army_group_animations", "Army Group Animations",
      "Controls the compression and expansion animation when units become or "
      "leave a strategic army-group marker. Disabling it switches immediately."),
@@ -264,6 +271,8 @@ def render_settings_buttons(settings_screen):
             screen.elements.extend(make_option_buttons([(SETTINGS_X + index * SETTINGS_AI_PROVIDER_STEP_X, SETTINGS_AI_IMMERSION_Y, level, f"{level} AI") for index, level in enumerate(c.AI_IMMERSION_LEVELS)], screen.set_ai_immersion_level, screen.ai_immersion_level, size=(108, 32), color="red"))
             screen.ai_thread_slider = Slider(SETTINGS_SECOND_X + 38, SETTINGS_AI_THREAD_Y, SETTINGS_SLIDER_WIDTH, f"Maximum AI Threads: {screen.ai_threads}", (screen.ai_threads - 1) / 7.0, screen.set_ai_threads)
             screen.elements.append(screen.ai_thread_slider)
+            screen.elements.append(make_toggle_button(SETTINGS_X, SETTINGS_AI_INJECTION_Y, SETTINGS_OPTION_SIZE, "Prompt Injection Protection", screen.prompt_injection_protection, screen.toggle_prompt_injection_protection))
+            screen.add_setting_info("prompt_injection_protection", SETTINGS_AI_INJECTION_Y)
 
     # Field rows are shared with drawing so labels, controls and swatches agree.
     for y, kind, key, _label in screen.preference_rows():
@@ -312,7 +321,7 @@ class Settings(Screen):
     # Category resets retain credentials, models, URLs, audio, and Unit Art.
     CATEGORY_RESET_FIELDS = {
         "GENERAL": ("show_strategic_intro_popup", "show_tactical_intro_popup", "show_unclaimed", "battle_display_mode", "army_group_animations", "compact_unit_markers", "compact_unit_marker_zoom", "map_navigation_mode", "control_mode", "mouse_button_actions", "orders_key_changes_screen", "economy_key_changes_screen", "target_fps", "show_fps", "show_turn_counter", "disable_popup_confirmations", "autosave_interval_turns", "checkerboard_water", "checkerboard_gradient_strength", "checkerboard_scroll_speed", "ocean_light_color", "ocean_dark_color"),
-        "AI": ("ai_mode", "ai_immersion_level", "ai_threads"),
+        "AI": ("ai_mode", "ai_immersion_level", "ai_threads", "prompt_injection_protection"),
         "FILES": tuple(DIR_FIELDS),
     }
 
@@ -342,6 +351,7 @@ class Settings(Screen):
         self.sfx_volume = self.controller.sfx_volume
         self.ai_mode = self.controller.ai_mode
         self.ai_immersion_level = self.controller.ai_immersion_level
+        self.prompt_injection_protection = self.controller.prompt_injection_protection
         self.ai_modes = self.AI_MODES
 
         self.last_ai_mode = self.ai_mode if self.ai_mode != "OFF" else c.AI_MODE_REENABLE_FALLBACK
@@ -627,6 +637,11 @@ class Settings(Screen):
     def set_ai_immersion_level(self, level):
         self.ai_immersion_level = level
         self.controller.ai_immersion_level = level
+        self.refresh_ui()
+
+    def toggle_prompt_injection_protection(self):
+        self.prompt_injection_protection = not self.prompt_injection_protection
+        self.controller.prompt_injection_protection = self.prompt_injection_protection
         self.refresh_ui()
 
     def clear_input(self, box_type):

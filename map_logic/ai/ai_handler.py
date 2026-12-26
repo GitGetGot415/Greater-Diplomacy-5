@@ -67,6 +67,7 @@ from map_logic.ai.ai_settings import (
     get_custom_api_key,
     get_ai_mode,
     get_ai_immersion_level,
+    get_prompt_injection_protection,
     get_gemini_model,
     get_chatgpt_model,
     get_claude_model,

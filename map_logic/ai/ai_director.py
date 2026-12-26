@@ -122,7 +122,7 @@ def build_prompt(world, nation, candidates, limit, personality_note="", nation_d
         f"must state those terms. A declaration of war declares the war: it proposes "
         f"and offers nothing. The staff ratings and notes are for you alone: "
         f"never quote them.\n\n"
-        + ai_prompts.voice_rule(custom_voice) + ai_prompts.CONDUCT_RULE +
+        + ai_prompts.voice_rule(custom_voice) + ai_prompts.CONDUCT_RULE + ai_prompts.quoted_text_rule() +
         "\nReply ONLY with a valid JSON object of this shape:\n"
         '{"picks": [0], "reason": "one sentence of why", '
         '"messages": {"0": "the message you send to that option\'s country"}}\n'

@@ -78,6 +78,12 @@ def _coerce_song_list(value):
 _TACTICAL_SONG_SETTINGS = ("tactical_infantry_songs", "tactical_tank_songs")
 
 
+def _coerce_prompt_injection_protection(value):
+    if isinstance(value, bool):
+        return value
+    return starting_defaults.get_starting_value("settings_config.json", "prompt_injection_protection")
+
+
 def _coerce_control_mode(value):
     return value if value in c.CONTROL_MODES else c.DEFAULT_CONTROL_MODE
 
@@ -143,6 +149,7 @@ SETTINGS_FIELDS = (
     _field("tactical_tank_songs", "tactical_tank_songs", coerce=_coerce_song_list),
     _field("control_mode", "control_mode", coerce=_coerce_control_mode),
     _field("show_tactical_intro_popup", "show_tactical_intro_popup"),
+    _field("prompt_injection_protection", "prompt_injection_protection", coerce=_coerce_prompt_injection_protection),
 )
 
 _FIELDS_BY_NAME = {field.name: field for field in SETTINGS_FIELDS}

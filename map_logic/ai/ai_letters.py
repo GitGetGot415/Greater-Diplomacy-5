@@ -211,6 +211,9 @@ def _earlier_letters(nation_data, nation, mail, alive):
             if (thread := _thread(nation_data, nation, other, skip_ids))]
 
 
+#: Around each letter in a prompt.
+QUOTE_MARK = '"'
+
 _LETTER_INTRO = (
     "This is your desk as the head of your government: your private notebook and your "
     "diplomatic mail. Letters are the only way you speak to other governments. "
@@ -276,14 +279,14 @@ def build_prompt(world_state, nation, unread, readers, alive, current_date, worl
     if unread:
         for msg in unread:
             lines.append(f"From {label(msg.get('sender'))}, {msg.get('date', '')}: "
-                         f"\"{msg.get('content', '')}\"")
+                         f"{ai_prompts.quoted_text(msg.get('content', ''), QUOTE_MARK)}")
     else:
         lines.append("None.")
 
     earlier = []
     for other, thread in _earlier_letters(nation_data, nation, unread, alive):
         earlier.append(f"With {label(other)}:")
-        earlier.extend(f"  {speaker} ({msg.get('date', '')}): \"{msg.get('content', '')}\""
+        earlier.extend(f"  {speaker} ({msg.get('date', '')}): {ai_prompts.quoted_text(msg.get('content', ''), QUOTE_MARK)}"
                        for speaker, msg in thread)
     if earlier:
         lines.append("\n--- EARLIER LETTERS ---")
@@ -301,7 +304,7 @@ def build_prompt(world_state, nation, unread, readers, alive, current_date, worl
     system = SYSTEM_PROMPT
     if ai_personality.llm_behavior(nation_data, nation):
         system = _LETTER_INTRO + _LETTER_TASK + ai_prompts.voice_rule(True) + _LETTER_REPLY
-    return system, "\n".join(lines)
+    return ai_prompts.quoted_text_rule() + system, "\n".join(lines)
 
 
 def reply_schema(recipients, authors, agreements=()):

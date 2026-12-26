@@ -45,6 +45,7 @@ GOLDEN_JSON_KEYS = {
     "tactical_infantry_songs", "tactical_tank_songs",
     "control_mode",
     "show_tactical_intro_popup",
+    "prompt_injection_protection",
 }
 
 
@@ -578,8 +579,8 @@ class SettingsCategoryTests(unittest.TestCase):
 
     def test_category_resets_only_its_preferences_and_saves(self):
         from screens.menus.keybinds import default_keybinds
-        changes = dict(target_fps=41, show_fps=True, num_players=7, ai_threads=3, ai_mode="GEMINI", ai_immersion_level="ABSOLUTE", gemini_api_key="kept-key", gemini_model="kept-model", ollama_base_url="http://fixture", music_volume=0.21, unit_art_style="kept-art", control_mode="DESKTOP", saves_dir="fixture-saves", custom_scenarios_dir="fixture-maps", tournament_saves_dir="fixture-tournaments")
-        reset_changes = {"GENERAL": ("control_mode", "target_fps", "show_fps"), "AI": ("ai_threads", "ai_mode", "ai_immersion_level"), "FILES": ("saves_dir", "custom_scenarios_dir", "tournament_saves_dir")}
+        changes = dict(target_fps=41, show_fps=True, num_players=7, ai_threads=3, ai_mode="GEMINI", ai_immersion_level="ABSOLUTE", prompt_injection_protection=not settings_schema.defaults()["prompt_injection_protection"], gemini_api_key="kept-key", gemini_model="kept-model", ollama_base_url="http://fixture", music_volume=0.21, unit_art_style="kept-art", control_mode="DESKTOP", saves_dir="fixture-saves", custom_scenarios_dir="fixture-maps", tournament_saves_dir="fixture-tournaments")
+        reset_changes = {"GENERAL": ("control_mode", "target_fps", "show_fps"), "AI": ("ai_threads", "ai_mode", "ai_immersion_level", "prompt_injection_protection"), "FILES": ("saves_dir", "custom_scenarios_dir", "tournament_saves_dir")}
         for category, reset_fields in reset_changes.items():
             with self.subTest(category=category):
                 for key, value in changes.items():

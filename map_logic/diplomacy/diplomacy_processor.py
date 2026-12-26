@@ -916,7 +916,11 @@ def _process_ai_retaliation(context, active_nations_list, delayed_responses, cou
     if handler:
         handler(_Retaliation(world_state, country_name, act_target, reply_dict, delayed_responses))
 
-    if follow_up and follow_up != "NONE":
+    if follow_up == "WAR_DECLARATION":
+        # Filed like a war in `action`. Queued as a follow-up, it skipped the
+        # border, wargoal and waiting period checks.
+        _retaliate_war_declaration(_Retaliation(world_state, country_name, f_up_target, reply_dict, delayed_responses))
+    elif follow_up and follow_up != "NONE":
         final_f_up_target = country_name if follow_up in ["LEAVE_FACTION", "DISBAND_FACTION"] else f_up_target
         ai_queue = world_state.nation_data[country_name].setdefault("queued_ai_actions", [])
         ai_queue.append({"target": final_f_up_target, "action": follow_up})
