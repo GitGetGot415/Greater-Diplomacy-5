@@ -409,14 +409,17 @@ def get_air_combat_rules():
     # Write out air_stack_attack_efficiency with its current settings.
     small, large = (f"{base * 100:g}% - {penalty * 100:g}% × √(n - 1)" for base, penalty in (
         (1, c.AIR_STACK_EFFICIENCY_PENALTY), (c.AIR_STACK_LARGE_EFFICIENCY_BASE, c.AIR_STACK_LARGE_EFFICIENCY_PENALTY)))
+    indent = "\u00a0" * 6  # Text wrapping removes ordinary leading spaces.
     return ["Aircraft act before ground units and ships move.",
             "Strikes hit without landing and do not capture land. Surviving aircraft return to their base.",
             "Tanks, armored cars, and railroad guns cannot damage aircraft that attack them. Other units can fire back.",
             "Aircraft that defend an area intercept enemy strikes and air drops in range. They do not stop aircraft that only move.",
             "Fighters get their bonus damage only against other aircraft in the air.",
             "Combat width does not limit aircraft.",
-            f"Attack efficiency of n allied aircraft: {small}, or {large} above {c.AIR_STACK_EFFICIENCY_BREAKPOINT} aircraft. "
-            f"The minimum is {c.AIR_STACK_MIN_ATTACK_EFFICIENCY * 100:g}%.",
+            "\n".join(("Attack efficiency of n allied aircraft:",
+                       f"{indent}- Up to {c.AIR_STACK_EFFICIENCY_BREAKPOINT} aircraft: {small}",
+                       f"{indent}- Above {c.AIR_STACK_EFFICIENCY_BREAKPOINT} aircraft: {large}",
+                       f"{indent}- Minimum: {c.AIR_STACK_MIN_ATTACK_EFFICIENCY * 100:g}%")),
             "Aircraft based on land are destroyed immediately when caught in ground combat.",
             "Aircraft aboard a carrier take no damage, but are lost if the carrier sinks.",
             "Missiles are used up when they strike."]

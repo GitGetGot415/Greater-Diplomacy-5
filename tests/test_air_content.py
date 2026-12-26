@@ -626,12 +626,13 @@ class AirScreenTests(unittest.TestCase):
                     self.research.handle_events([pygame.event.Event(event_type, button=1, pos=button.rect.center)])
                 self.assertEqual(show_info.call_count, category == "AIR")
 
-    def test_each_aircraft_rule_takes_one_line(self):
+    def test_aircraft_rules_do_not_wrap(self):
         self.research.start_research(self.map)
         self.research.show_air_rules()
         wrapper = modal_stack.active()
         try:
-            self.assertEqual(wrapper.screen.lines, [f"- {rule}" for rule in queries.get_air_combat_rules()])
+            written_lines = "\n".join(f"- {rule}" for rule in queries.get_air_combat_rules()).split("\n")
+            self.assertEqual(wrapper.screen.lines, written_lines)
             wrapper.draw(self.surface)
         finally:
             modal_stack.pop()
@@ -645,7 +646,7 @@ class AirScreenTests(unittest.TestCase):
                 rule = next(rule for rule in queries.get_air_combat_rules() if "√" in rule)
                 base, penalty, large_base, large_penalty, minimum = (
                     float(value) / 100 for value in re.findall(r"([\d.]+)%", rule))
-                breakpoint_count = int(re.search(r"above (\d+)", rule)[1])
+                breakpoint_count = int(re.search(r"above (\d+)", rule, re.IGNORECASE)[1])
                 for count in range(1, 101):
                     start, step = (base, penalty) if count <= breakpoint_count else (large_base, large_penalty)
                     self.assertAlmostEqual(max(minimum, start - step * (count - 1) ** 0.5),
