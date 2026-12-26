@@ -80,8 +80,16 @@ def _check_faction_control(context, sender, target, action_type, nation_data, se
     from data import queries
     if not queries.is_faction_leader(sender, nation_data):
         return False, "Only a faction leader may issue this action."
-    if action_type == "KICK_FACTION_MEMBER" and not queries.are_in_same_faction(sender, target, nation_data):
-        return False, "That country is outside your faction."
+    if action_type == "KICK_FACTION_MEMBER":
+        if not queries.are_in_same_faction(sender, target, nation_data):
+            return False, "That country is outside your faction."
+        # A puppet follows its master out of a faction. It cannot be removed alone.
+        if not queries.can_choose_own_faction(target, nation_data):
+            master = target_data["master"]
+            if master == sender:
+                return False, "Annex or release your puppet to remove it from the faction."
+            master_name = queries.get_country_display_name(master, nation_data)
+            return False, f"Kick {master_name} to remove its puppet from the faction."
     return True, ""
 
 

@@ -5,8 +5,10 @@ from map_logic.actions.player_actions import rename_player_faction
 from ui.bars import ui_bars
 from ui.widgets.flag_icons import draw_flag_centered
 from ui.widgets.ui_elements import Button, make_back_button, make_info_button
+from ui.widgets.text_utils import fit_text
 from ui.rendering.font_manager import fonts
 from map_logic.diplomacy import faction_leadership
+from map_logic.diplomacy.action_definitions import availability
 from data import queries
 from ui import dialogs
 
@@ -23,6 +25,10 @@ ROSTER_TOP_Y = 160
 ROSTER_BOTTOM_BUTTON_GAP = 245
 ROSTER_ROW_HEIGHT = 30
 ROSTER_SECTION_GAP = 16
+ROSTER_SCROLLBAR_WIDTH = 12
+ROSTER_SCROLLBAR_INSET = 15    # from the roster's right edge to the scrollbar's left edge
+KICK_BUTTON_SIZE = (100, 26)
+KICK_BUTTON_GAP = 10           # on both sides of the button
 CLAIM_BUTTON_SIZE = "faction_claim"   # centered on the screen, in the Rename Faction slot
 CLAIM_BUTTON_BOTTOM_GAP = 220
 CLAIM_HELP_GAP = 20            # between Claim Leadership and its help button
@@ -60,6 +66,7 @@ class Faction_Screen(Screen):
         if not my_faction:
             return
 
+        members, _standings, members_top = self._layout_roster(nation_data, my_faction)
         is_leader = queries.is_faction_leader(player_country, nation_data)
 
         # Determine if there are pending actions
@@ -95,6 +102,7 @@ class Faction_Screen(Screen):
         if is_leader:
             btn_rename = Button(c.SCREEN_WIDTH // 2 - c.SIZES["medium"][0] // 2, c.SCREEN_HEIGHT - CLAIM_BUTTON_BOTTOM_GAP, "medium", "blue", "Rename Faction", self.start_rename)
             self.elements.append(btn_rename)
+            self._add_kick_buttons(members, members_top)
 
         # 5. Claim Leadership Button
         #
@@ -111,6 +119,31 @@ class Faction_Screen(Screen):
                 y_offset=(claim_h - c.SIZES["scenario_setting_info"][1]) // 2)
             btn_help.disabled = not queries.get_faction_leader(my_faction, nation_data)
             self.elements.append(btn_help)
+
+    def _kick_button_x(self):
+        return (self.scroll.content_rect.right - ROSTER_SCROLLBAR_INSET
+                - KICK_BUTTON_GAP - KICK_BUTTON_SIZE[0])
+
+    def _add_kick_buttons(self, members, top):
+        """Give the leader a Kick button on every other member's row."""
+        player = self.map_screen.session.player_country
+        nation_data = self.map_screen.world.nation_data
+        pane = self.scroll.content_rect
+        guard = self.content_hover_guard()
+        for index, member in enumerate(members):
+            y = top + index * ROSTER_ROW_HEIGHT
+            if member == player or y + ROSTER_ROW_HEIGHT <= pane.top or y >= pane.bottom:
+                continue
+            pending_action, _ = queries.get_diplomatic_status(player, member, nation_data)
+            queued = pending_action == "KICK_FACTION_MEMBER"
+            button = Button(self._kick_button_x(), y + (ROSTER_ROW_HEIGHT - KICK_BUTTON_SIZE[1]) // 2,
+                            KICK_BUTTON_SIZE, "red", "Undo Kick" if queued else "Kick",
+                            lambda nation=member: self.kick_member(nation), font_preset="button_small")
+            allowed = queued or availability(self.map_screen, player, member, "KICK_FACTION_MEMBER").allowed
+            button.apply_state(enabled=allowed, color="red")
+            button.is_scrollable = True
+            button.click_guard = guard
+            self.elements.append(button)
 
     def show_strength_help(self):
         """Both strength sums and the bar that the leadership claim compares."""
@@ -205,6 +238,11 @@ class Faction_Screen(Screen):
     def disband_faction(self):
         self.queue_diplomacy_action(self.map_screen.session.player_country, "DISBAND_FACTION")
 
+    def kick_member(self, member):
+        if not player_diplomacy_actions.can_edit_diplomacy(self.map_screen):
+            return
+        self.queue_diplomacy_action(member, "KICK_FACTION_MEMBER")
+
     def view_territories(self):
         self.next_state, self.done = "FACTION_TERRITORIES", True
         
@@ -256,26 +294,24 @@ class Faction_Screen(Screen):
 
         ui_bars.draw_centered_title(surface, f"Faction: {my_faction}", 40, font_preset="title")
 
-        # Alphabetize what the player reads, not the internal nation IDs.  The
-        # latter can differ after a rename or imported save and should never
-        # determine the visible roster order.
-        members = sorted(
-            queries.get_faction_members(my_faction, nation_data),
-            key=lambda nation: (queries.get_country_display_name(nation, nation_data).casefold(),
-                                nation),
-        )
         leader = queries.get_faction_leader(my_faction, nation_data)
 
         leader_name = queries.get_country_display_name(leader, nation_data)
         leader_txt = font_heading.render(f"Leader: {leader_name}", True, c.COLOR_GOLD_HIGHLIGHT)
         surface.blit(leader_txt, (c.SCREEN_WIDTH // 2 - leader_txt.get_width() // 2, 120))
 
-        self._draw_roster(surface, nation_data, my_faction, members,
-                          font_heading, font_normal)
+        self._draw_roster(surface, nation_data, my_faction, font_heading, font_normal)
 
-    def _draw_roster(self, surface, nation_data, faction, members,
-                     font_heading, font_normal):
-        """Draw a clipped, scrollable faction roster and active challenges."""
+    def _layout_roster(self, nation_data, faction):
+        """Set the roster's pane and scroll limit. Return its members, challenges and first member row."""
+        # Alphabetize what the player reads, not the internal nation IDs.  The
+        # latter can differ after a rename or imported save and should never
+        # determine the visible roster order.
+        members = sorted(
+            queries.get_faction_members(faction, nation_data),
+            key=lambda nation: (queries.get_country_display_name(nation, nation_data).casefold(),
+                                nation),
+        )
         standings = faction_leadership.contenders(nation_data, faction)
         left = c.SCREEN_WIDTH // 2 - ROSTER_LEFT_OFFSET
         bottom = c.SCREEN_HEIGHT - ROSTER_BOTTOM_BUTTON_GAP
@@ -288,7 +324,15 @@ class Faction_Screen(Screen):
         content_height = challenge_height + ROSTER_ROW_HEIGHT * (len(members) + 1)
         self.scroll.limit = min(0, self.scroll.content_rect.height - content_height)
         self.scroll.value = max(self.scroll.limit, min(0, self.scroll.value))
+        members_top = self.scroll.content_rect.top + self.scroll.value + challenge_height + ROSTER_ROW_HEIGHT
+        return members, standings, members_top
 
+    def _draw_roster(self, surface, nation_data, faction, font_heading, font_normal):
+        """Draw a clipped, scrollable faction roster and active challenges."""
+        members, standings, _members_top = self._layout_roster(nation_data, faction)
+        player = self.map_screen.session.player_country
+        is_leader = queries.is_faction_leader(player, nation_data)
+        left = self.scroll.content_rect.left
         y = self.scroll.content_rect.top + self.scroll.value
         with ui_bars.clip_scroll_region(surface, self.scroll.content_rect):
             if standings:
@@ -316,14 +360,16 @@ class Faction_Screen(Screen):
                 text_x = draw_flag_centered(surface, member, nation_data, left + 4,
                                              y, ROSTER_ROW_HEIGHT)
                 name = self._member_label(member, nation_data)
+                if is_leader and member != player:
+                    name = fit_text(name, font_normal, self._kick_button_x() - KICK_BUTTON_GAP - text_x)
                 txt = font_normal.render(name, True, c.COLOR_WHITE)
                 surface.blit(txt, (text_x, y))
                 y += ROSTER_ROW_HEIGHT
 
         if self.scroll.limit < 0:
-            self.draw_list_scrollbar(surface, self.scroll.content_rect.right - 15,
+            self.draw_list_scrollbar(surface, self.scroll.content_rect.right - ROSTER_SCROLLBAR_INSET,
                                      self.scroll.content_rect.top,
-                                     self.scroll.content_rect.height, width=12)
+                                     self.scroll.content_rect.height, width=ROSTER_SCROLLBAR_WIDTH)
 
     def _member_label(self, member, nation_data):
         """Return a player-facing roster label for a faction member."""

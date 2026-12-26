@@ -8,7 +8,7 @@ import pygame
 
 import data.constants as c
 from data import queries
-from map_logic.diplomacy import faction_leadership
+from map_logic.diplomacy import faction_leadership, puppet_actions
 from screens.game.faction import Faction_Screen
 from tests.stub_map_screen import StubMapScreen
 from data.session_state import REALTIME, TOURNAMENT
@@ -122,6 +122,78 @@ class FactionScreenTests(unittest.TestCase):
         screen = Faction_Screen()
         screen.start_faction(game)
         self.assertIsNone(self.rename_button(screen))
+
+    def kick_buttons(self, screen):
+        """Return the Kick buttons by the country that each one acts on."""
+        found = {}
+        for button in [el for el in screen.elements if el.text in ("Kick", "Undo Kick")]:
+            with patch.object(screen, "kick_member") as kick:
+                button.callback()
+            found[kick.call_args.args[0]] = button
+        return found
+
+    def test_leader_can_kick_an_exiled_member_and_undo_it(self):
+        game, nations = self.make_game()
+        leader, exile, other = nations
+        game.home_of(exile)["owner"] = "Unclaimed"
+        self.assertTrue(queries.is_government_in_exile(exile, game.world.map_data, game.world.nation_data))
+        screen = Faction_Screen()
+        screen.start_faction(game)
+        self.assertEqual(set(self.kick_buttons(screen)), {exile, other})
+
+        self.kick_buttons(screen)[exile].callback()
+        self.assertEqual(self.kick_buttons(screen)[exile].text, "Undo Kick")
+        self.kick_buttons(screen)[exile].callback()
+        self.assertEqual(game.pending_action(leader, exile), "")
+
+        self.kick_buttons(screen)[exile].callback()
+        game.run_turn()
+        self.assertEqual(set(queries.get_faction_members("The Pact", game.world.nation_data)), {leader, other})
+
+    def test_puppets_cannot_be_kicked_but_their_master_can(self):
+        game, nations = self.make_game(4)
+        leader, own_puppet, master, foreign_puppet = nations
+        data = game.world.nation_data
+        puppet_actions.assign_puppet(game.world.map_data, data, leader, own_puppet)
+        puppet_actions.assign_puppet(game.world.map_data, data, master, foreign_puppet)
+        screen = Faction_Screen()
+        screen.start_faction(game)
+
+        disabled = {nation: button.disabled for nation, button in self.kick_buttons(screen).items()}
+        self.assertEqual(disabled, {own_puppet: True, master: False, foreign_puppet: True})
+        # Every other sender of this action uses the same rule.
+        for puppet in (own_puppet, foreign_puppet):
+            game.propose(leader, puppet, "KICK_FACTION_MEMBER")
+            self.assertEqual(game.pending_action(leader, puppet), "")
+
+        self.kick_buttons(screen)[master].callback()
+        game.run_turn()
+        self.assertEqual(set(queries.get_faction_members("The Pact", data)), {leader, own_puppet})
+
+    def test_a_queued_kick_is_dropped_if_the_member_becomes_a_puppet(self):
+        game, nations = self.make_game()
+        leader, member, master = nations
+        data = game.world.nation_data
+        game.propose(leader, member, "KICK_FACTION_MEMBER")
+        puppet_actions.assign_puppet(game.world.map_data, data, master, member)
+        game.run_turn()
+        self.assertEqual(set(queries.get_faction_members("The Pact", data)), set(nations))
+
+    def test_only_the_leader_gets_kick_buttons(self):
+        game, nations = self.make_game()
+        game.session.player_country = nations[1]
+        screen = Faction_Screen()
+        screen.start_faction(game)
+        self.assertEqual(self.kick_buttons(screen), {})
+
+    def test_realtime_kick_is_refused_when_diplomacy_cannot_be_edited(self):
+        game, nations = self.make_game()
+        game.session.mode = REALTIME
+        screen = Faction_Screen()
+        screen.start_faction(game)
+        with patch("screens.game.faction.player_diplomacy_actions.can_edit_diplomacy", return_value=False):
+            screen.kick_member(nations[1])
+        self.assertEqual(game.pending_action(nations[0], nations[1]), "")
 
     def test_large_roster_is_scrollable_and_draws_a_flag_for_each_member(self):
         game, nations = self.make_game(30)
