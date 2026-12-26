@@ -806,10 +806,6 @@ SUBMARINE_DAMAGE_BY_TERRAIN = {
     "ocean": 2.0,
 }
 
-# Share of its damage that a ship deals to aircraft. Submarines deal none.
-# See queries.unit_target_damage_multiplier.
-SHIP_DAMAGE_TO_AIRCRAFT = 0.5
-
 # Flying stacks have no width limit. These constants control attack efficiency.
 AIR_STACK_EFFICIENCY_PENALTY = 0.15
 AIR_STACK_EFFICIENCY_BREAKPOINT = 17

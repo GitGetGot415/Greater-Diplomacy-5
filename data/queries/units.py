@@ -243,8 +243,6 @@ def unit_target_damage_multiplier(attacker, target, air_to_air=False, *, unit_li
     stats = library.get(name, {})
     if classify_unit_group(get_base_unit_name(name, context=context), stats) == UNIT_GROUP_TANKS or queries.is_submarine_unit(name):
         return 0.0
-    if is_naval_unit(name, context=context):
-        return c.SHIP_DAMAGE_TO_AIRCRAFT
     return (stats.get("air_attack_multiplier", 1.0)
             if air_to_air and stats.get("air_role") else 1.0)
 

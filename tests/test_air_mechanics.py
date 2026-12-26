@@ -737,21 +737,20 @@ class AirResolutionTests(unittest.TestCase):
                 combat_processor.apply_group_damage(damage, targets)
             self.assertEqual(before - plane["health"], expected)
 
-    def test_ships_deal_reduced_damage_and_submarines_none_to_every_aircraft(self):
+    def test_ships_deal_full_damage_and_submarines_none_to_every_aircraft(self):
         library = queries.get_unit_library()
         ships = [name for name in library if queries.is_naval_unit(name)] + ["Convoy"]
         self.assertTrue(any(queries.is_submarine_unit(name) for name in ships))
         aircraft = [{"type": name} for name, stats in library.items() if stats.get("air_role")]
-        with patch.object(c, "SHIP_DAMAGE_TO_AIRCRAFT", 0.3):
-            for name in ships:
-                expected = 0 if queries.is_submarine_unit(name) else 0.3
-                with self.subTest(ship=name):
-                    self.assertEqual({queries.unit_target_damage_multiplier({"type": name}, plane) for plane in aircraft}, {expected})
-                    self.assertEqual(queries.unit_target_damage_multiplier({"type": name}, {"type": "Battleship I"}), 1)
+        for name in ships:
+            expected = 0 if queries.is_submarine_unit(name) else 1
+            with self.subTest(ship=name):
+                self.assertEqual({queries.unit_target_damage_multiplier({"type": name}, plane) for plane in aircraft}, {expected})
+                self.assertEqual(queries.unit_target_damage_multiplier({"type": name}, {"type": "Battleship I"}), 1)
 
     def test_ships_and_submarines_fire_back_at_strikes_by_the_shared_rule(self):
-        for name, share in (("Battleship I", 0.3), ("Submarine I", 0)):
-            with self.subTest(ship=name), patch.object(c, "SHIP_DAMAGE_TO_AIRCRAFT", 0.3):
+        for name, share in (("Battleship I", 1), ("Submarine I", 0)):
+            with self.subTest(ship=name):
                 self.base["units"] = []
                 sea = tile(self.game, 4, 40, water=True)
                 aircraft = self.combat_fixture(self.base, "Monoplane Bomber I", "A",
