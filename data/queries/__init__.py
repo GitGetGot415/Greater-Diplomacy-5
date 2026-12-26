@@ -23,7 +23,7 @@ The submodules are layered. A module imports only from modules earlier in this l
     movement        Unit move steps, path-finding, and air move orders.
     strength        Military and economic strength, attacker ranking, and combat predictions.
     armies          Army groups, army symbols, defense-area orders, unit creation, and air-drop recovery.
-    relations       Relation scores, temporary modifiers, reachability, and the AI checks for war and peace.
+    relations       Relation scores, temporary modifiers, reachability, and war goals.
     nation_summary  Per-country summaries and shared-economy views.
     saves           Save-dictionary builders and country-record compaction.
     images          Flag and portrait image encoding, decoding, and caching.

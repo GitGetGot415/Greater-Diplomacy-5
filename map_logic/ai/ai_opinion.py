@@ -67,7 +67,7 @@ def target_value(world, nation, target):
 def war_desire(world, nation, target, scenario_settings=None):
     """How much `nation` wants a war with `target`, 0..1.
 
-    On land the two power terms are those of queries.power_ratio. Across
+    On land the two power terms are those of AIWorld.power_ratio. Across
     nearby water, overall power stands in for a nonexistent land front. The
     terms are read as degrees rather than as a pass/fail, with the crossover moved
     by how cautious this nation is, so a bold country gambles on odds a careful

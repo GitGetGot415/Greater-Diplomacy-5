@@ -104,7 +104,7 @@ class AIWorld:
         #: (get_neighboring_nations drops them, so this must too).
         self.neighbors = collections.defaultdict(set)
         #: frozenset({a, b}) -> set of province ids forming their shared front.
-        #: Both sides of the border, matching get_border_strength's zone.
+        #: Both sides of a shared border.
         self.border_tiles = collections.defaultdict(set)
         #: (holder, claimant) -> how many of holder's provinces claimant cores
         #: or claims. Unfiltered: get_relation_score's claim penalty counts
@@ -206,11 +206,7 @@ class AIWorld:
                 if not n_owner or n_owner == owner:
                     continue
 
-                # Both sides of the adjacency, matching get_border_strength's
-                # zone. Adding the far tile is redundant while neighbour lists
-                # are symmetric -- the sweep reaches it from its own side too --
-                # but it is what keeps the front complete if one ever isn't,
-                # and it is how the original builds the zone from one side.
+                # Include both sides even if the neighbor list is asymmetric.
                 pair = frozenset((owner, n_owner))
                 self.border_tiles[pair].add(prov_id)
                 self.border_tiles[pair].add(n_id)
@@ -249,7 +245,7 @@ class AIWorld:
         return self._military.get(nation, 0)
 
     def alliance_strength(self, nation):
-        """queries.get_alliance_military_strength."""
+        """Combined military strength of a nation, its faction, and its subjects."""
         cached = self._alliance.get(nation)
         if cached is None:
             cached = sum(self.military(member)
@@ -266,7 +262,7 @@ class AIWorld:
         return cached
 
     def enemy_distraction(self, nation):
-        """queries.get_combined_enemy_strength -- how busy this nation already is."""
+        """Combined military strength of this nation's enemies."""
         cached = self._distraction.get(nation)
         if cached is None:
             cached = sum(self.military(enemy)
@@ -276,7 +272,7 @@ class AIWorld:
         return cached
 
     def border_strength(self, nation_a, nation_b):
-        """queries.get_border_strength -- (a's strength, b's strength) on their shared front.
+        """Return each nation's strength on their shared front.
 
         Both sides are measured over the same tile set, friendlies included,
         capped at combat width per tile, with anyone already fighting a third
@@ -639,7 +635,7 @@ class AIWorld:
         return self.neighbors[nation] | self.sea_targets.get(nation, {}).keys()
 
     def is_weaker_neighbor(self, ai_nation, target_nation):
-        """queries.is_weaker_neighbor -- note this one ignores the border and distraction."""
+        """Compare total alliance and economic strength, independent of the border."""
         my_total = self.alliance_strength(ai_nation) + self.econ_power(ai_nation) / c.ECONOMY_POWER_DIVISOR
         target_total = max(1.0, self.alliance_strength(target_nation)
                            + self.econ_power(target_nation) / c.ECONOMY_POWER_DIVISOR)

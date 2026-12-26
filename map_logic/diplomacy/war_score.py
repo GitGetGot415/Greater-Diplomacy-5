@@ -138,12 +138,7 @@ def nation_power_breakdown(context, nation):
 
 
 def _bloc_power(context, members, world=None, viewer=None):
-    """Armies plus economy for a whole side.
-
-    Summed per member rather than through get_alliance_military_strength, which
-    walks each nation's own friend list and would count a faction of four once
-    per member.
-    """
+    """Count each member's own army and economy once."""
     return sum(nation_power(context, nation, world, viewer) for nation in members)
 
 
