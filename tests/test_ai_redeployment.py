@@ -7,6 +7,7 @@ of tiles. Its west end is a front with Bruland.
 import unittest
 from unittest.mock import patch
 
+import data.constants as c
 from map_logic.ai import ai_movement, ai_tuning, ai_world
 from tests.test_ai_orders import GridScreen, fixture_unit
 
@@ -163,6 +164,24 @@ class StrandedUnitTests(RedeploymentTests):
         self.screen.world.id_to_province[1]["units"].clear()
         self.plan()
         self.assertEqual(convoy["order"]["path"], [6, 5])
+
+    def test_a_front_that_is_short_gets_only_the_convoys_a_landing_does_not_need(self):
+        # The convoys wait at sea between the mainland and an enemy island with one weak defender.
+        self.board("Bruland", "Avaria", "Avaria", "Avaria", "Avaria", WATER, WATER, "Bruland")
+        self.place(8, "Bruland", attack=1, health=10)
+        ready = [dict(self.place(7, attack=100, health=1000), type="Convoy (Fixture Rifles)") for _ in range(c.LANE_SLOTS_TYPICAL + 2)]
+        self.screen.world.id_to_province[7]["units"][:] = ready
+
+        def headings():
+            self.plan()
+            return [unit["order"]["path"][-1:] for unit in ready]
+
+        # The outnumbered unit falls back a tile, so the enemy is two turns from the new front.
+        with patch.object(ai_tuning, "AI_FRONT_REACH_TURNS", 2), patch.object(
+                ai_movement._Crossings, "match", lambda crossings, travellers, kept=(): {index: (8, [8]) for index in range(len(travellers))}):
+            self.assertEqual(headings().count([5]), 0, "with no short front the landing keeps everyone")
+            self.short_front()
+            self.assertEqual(headings().count([5]), 2)
 
 
 if __name__ == "__main__":

@@ -3402,6 +3402,7 @@ class _Redeployment:
         self.crossings = ctx["crossings"]
         self.fronts = self._find_fronts()
         self.borders = []
+        self.hostiles = _hostile_positions(context, ai_name, ctx.get("predicted_hostile", ())) if self.fronts else []
         if self.fronts:
             self._measure()
             self.borders = self._quiet_borders()
@@ -3426,27 +3427,27 @@ class _Redeployment:
         turns = ai_tuning.AI_FRONT_REACH_TURNS
         friends = [(unit, prov["id"]) for owner in sorted({self.ai_name, *self.ctx["friendly_nations"]})
                    for unit, prov in world.units_by_owner.get(owner, ()) if unit.get("health", 0) > 0 and _holds_land(self.context, unit)]
-        hostiles = _hostile_positions(self.context, self.ai_name, self.ctx.get("predicted_hostile", ()))
         for front in self.fronts:
             reach = dict(queries.tiles_in_reach(front.tiles, self.neighbor_ids.get, None, self.land_ids.__contains__))
             front.marches = dict(queries.tiles_in_reach(
                 front.tiles, self.neighbor_ids.get, None,
                 lambda tile: tile in self.crossings.route_ids and tile not in self.water_ids and not self.crossings.hostile(tile)))
             threat = 0.0
-            for unit, tile in hostiles:
-                if _holds_land(self.context, unit):
-                    near = reach.get(tile, inf) <= queries.unit_movement_speed(unit) * turns
-                else:
-                    near = queries.is_air_unit(unit, context=self.context) and any(
-                        queries.air_target_in_range(self.context, unit, self.world.id_to_province[tile], "AIR_ATTACK", target)
-                        for target in front.tiles)
-                if near:
+            for unit, tile in self.hostiles:
+                if _holds_land(self.context, unit) and reach.get(tile, inf) <= queries.unit_movement_speed(unit) * turns:
                     threat += queries.calculate_unit_strength(unit)
+            threat += self._aircraft_over(front.tiles)
             front.held = sum(queries.calculate_unit_strength(unit) for unit, tile in friends
                              if reach.get(tile, inf) <= queries.unit_movement_speed(unit) * turns)
             front.missing = max(0.0, threat * ai_tuning.AI_FRONT_STRENGTH_MARGIN - front.held)
             if not front.missing and self._secure(front):
                 front.spare = front.held - (threat + self._unseen(front)) * ai_tuning.AI_FRONT_STRENGTH_MARGIN
+
+    def _aircraft_over(self, tiles):
+        """The strength of the visible enemy aircraft that could strike any of `tiles`."""
+        return sum(queries.calculate_unit_strength(unit) for unit, base in self.hostiles
+                   if queries.is_air_unit(unit, context=self.context) and any(
+                       queries.air_target_in_range(self.context, unit, self.world.id_to_province[base], "AIR_ATTACK", tile) for tile in tiles))
 
     def _secure(self, front):
         """Whether this nation is losing no fight and lacks no guard on `front`."""
@@ -3645,6 +3646,33 @@ class _Redeployment:
                 return short[index], tile, route[1]
         return None
 
+    def unneeded(self, travellers, plans):
+        """The indices in `plans` ({index: (goal, path)}) that landings on enemy land can do without while a front is short.
+
+        A landing keeps a full front rank, and AI_FRONT_STRENGTH_MARGIN times
+        the strength of the visible enemies that could attack it, aircraft
+        included, because fire support and hidden enemies are not in the
+        forecast. A fight that has started keeps everyone.
+        """
+        extra = []
+        if not self.short():
+            return extra
+        groups = defaultdict(list)
+        for index, (goal, path) in plans.items():
+            if self.crossings.hostile(goal) and goal not in self.crossings.battles:
+                groups[goal].append((len(path), index))
+        for goal, group in groups.items():
+            enemies = sum(map(queries.calculate_unit_strength, self.crossings.threats(goal))) + self._aircraft_over((goal,))
+            units = list(self.crossings.sent[goal])
+            for _, index in sorted(group):
+                strength = sum(queries.calculate_unit_strength(self.crossings.ashore(unit)) for unit in units)
+                if (len(units) >= c.LANE_SLOTS_TYPICAL and strength >= enemies * ai_tuning.AI_FRONT_STRENGTH_MARGIN
+                        and self.crossings.holds(goal, units)):
+                    extra.append(index)
+                else:
+                    units.append(travellers[index][0])
+        return extra
+
     def recall_stranded(self):
         """Sends idle units home that cannot walk to any front or enemy land.
 
@@ -3726,7 +3754,8 @@ def _reserve_convoy_orders(context, ai_name, units_info, ctx, reserved, water_id
 
     A convoy with no such goal sails home where a front is short of units
     (_Redeployment.way_home). One already sailing to its nation's own land
-    lands there even if that need is met on the way.
+    lands there even if that need is met on the way. While a front is short,
+    convoys that a landing does not need (_Redeployment.unneeded) sail home too.
 
     Convoys in a battle are left to the per-unit pass.
     """
@@ -3745,6 +3774,13 @@ def _reserve_convoy_orders(context, ai_name, units_info, ctx, reserved, water_id
     matched = crossings.match([convoys[index] for index in others],
                               {at: goals[index] for at, index in enumerate(others) if index in goals})
     plans = {**rescues, **{others[at]: plan for at, plan in matched.items()}}
+    redeployment = ctx["redeployment"]
+    for index in redeployment.unneeded(convoys, {index: plan for index, plan in plans.items() if index not in rescues}):
+        unit, prov = convoys[index]
+        if (home := redeployment.way_home(unit, prov["id"])) is not None:
+            front, goal, path = home
+            front.join(queries.calculate_unit_strength(crossings.ashore(unit)))
+            plans[index] = goal, path
     landing = defaultdict(list)
     for index, (goal, path) in plans.items():
         crossings.sent[goal].append(convoys[index][0])
@@ -3752,14 +3788,13 @@ def _reserve_convoy_orders(context, ai_name, units_info, ctx, reserved, water_id
             landing[goal].append(convoys[index][0])
 
     shelter = frozenset(tile for tile in crossings.route_ids - water_ids if not crossings.hostile(tile))
-    redeployment = ctx["redeployment"]
     provinces = world_state.id_to_province
     for index, (unit, prov) in enumerate(convoys):
         if index not in plans and not any(prov["id"] in front.marches for front in redeployment.fronts):
             home = redeployment.way_home(unit, prov["id"])
             if home is not None:
                 front, goal, path = home
-                front.missing -= queries.calculate_unit_strength(crossings.ashore(unit))
+                front.join(queries.calculate_unit_strength(crossings.ashore(unit)))
                 plans[index] = goal, path
         if index not in plans:
             if prov["id"] not in water_ids:
@@ -4103,7 +4138,11 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
             march(unit, prov, path, assignments, stacks)
 
     # Units board together, for a goal their group would hold. The rest go where they can walk.
-    plans = ctx["crossings"].match([(unit, prov) for unit, prov, _ in boarding]) if boarding else {}
+    travellers = [(unit, prov) for unit, prov, _ in boarding]
+    plans = ctx["crossings"].match(travellers) if boarding else {}
+    if plans and "redeployment" in ctx:
+        for index in ctx["redeployment"].unneeded(travellers, plans):
+            del plans[index]
     for index, (unit, prov, search_targets) in enumerate(boarding):
         if index in plans:
             unit_actions.apply_action(context, ai_name, prov, unit, {"type": "CONVERT", "turns_left": 1, "to": "Convoy"}, authority="ai")
