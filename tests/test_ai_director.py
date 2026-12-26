@@ -12,6 +12,7 @@ Nothing here touches the network. The guard in setUp makes that a hard failure.
 import asyncio
 import threading
 import unittest
+from types import SimpleNamespace
 
 
 from map_logic.ai import ai_tuning
@@ -429,6 +430,31 @@ class RetaliationTests(unittest.TestCase):
         self.assertFalse(game.world.nation_data["A"].get("queued_ai_actions"))
         self.assertEqual([(request["action"], request["target"]) for request in game.world.nation_data["A"]["ai_requests"]],
                          [("WAR_DECLARATION", "B")])
+
+    def test_a_legal_filed_war_reaches_the_menu_next_turn(self):
+        """Filing the request started the war cooldown, which then refused it."""
+        from unittest.mock import patch
+
+        from data import queries
+        from map_logic.ai import ai_opinion
+        from map_logic.diplomacy import diplomacy_processor
+
+        world = SimpleNamespace(war_targets=lambda nation: {"B"})
+        for action_field, target_field in (("action", "action_target"), ("follow_up_action", "follow_up_target")):
+            with self.subTest(field=action_field):
+                game = StubMapScreen(["A", "B"], human_players=[])
+                game.world.scenario_settings["turns_to_wait_before_war"] = 0
+                diplomacy_processor._process_ai_retaliation(
+                    game, ["A", "B"], [], "A",
+                    {action_field: "WAR_DECLARATION", target_field: "B", "message": "they insult us"})
+                data = game.world.nation_data["A"]
+                ai_diplomacy._decrement_diplo_cooldowns(data)
+                bag = ac.Collector("A", {})
+                with (patch.object(queries, "has_wargoal", return_value=True),
+                      patch.object(ai_opinion, "may_reopen_war", return_value=True),
+                      patch.object(ai_opinion, "war_desire", return_value=0.5)):
+                    ai_diplomacy._drain_llm_requests(bag, game, "A", data, [], ["A", "B"], world)
+                self.assertEqual([(cand.action, cand.target) for cand in bag.ranked()], [("WAR_DECLARATION", "B")])
 
     def test_an_illegal_filed_war_never_becomes_one(self):
         """No border, no wargoal, and inside the opening waiting period."""

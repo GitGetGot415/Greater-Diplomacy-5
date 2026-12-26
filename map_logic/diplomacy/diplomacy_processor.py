@@ -907,9 +907,11 @@ def _process_ai_retaliation(context, active_nations_list, delayed_responses, cou
         elif ai_action == "WAR_DECLARATION" and queries.has_active_truce(country_name, act_target, world_state.nation_data):
             print(f"[AI GUARDRAIL] Aborting {ai_action}: Truce active.")
             ai_action = "NONE"
-        elif ai_action not in BILATERAL_ACTIONS:
+        elif ai_action not in BILATERAL_ACTIONS and ai_action != "WAR_DECLARATION":
             # Unilateral moves have no answer to wait for, so they still rate-limit
             # on the way out. Proposals are rate-limited when they get turned down.
+            # A war is only filed here. Its cooldown starts when it is sent, because
+            # _drain_llm_requests refuses a request that is on cooldown.
             queries.set_ai_diplo_cooldown(country_name, act_target, ai_action, world_state.nation_data)
 
     handler = _RETALIATION_HANDLERS.get(ai_action)
