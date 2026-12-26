@@ -1274,8 +1274,6 @@ ARMY_EMBLEM_HEIGHT_RATIO = 0.8
 ARMY_EMBLEM_GAP = 6
 AIR_MISSION_GAP = 5
 # Aircraft aboard a carrier are drawn beside it as smaller boxes in one column.
-# This many are centered on the ship. Further aircraft extend the column upward.
-CARRIED_AIRCRAFT_CENTERED_ROWS = 2
 CARRIED_AIRCRAFT_BOX_RATIO = 0.75
 CARRIED_AIRCRAFT_ROW_GAP = 2
 # Zoom at which the compact icon reaches full size.
@@ -1330,11 +1328,9 @@ def _aircraft_box_size(box_size):
     return max(8, round(width * UNCOUNTED_BOX_WIDTH / UNIT_BOX_WIDTH)), max(8, round(height))
 
 
-def _aircraft_column_extents(planes, box_size):
-    """Return how far the aircraft column reaches above and below its ship's center."""
-    step = _aircraft_box_size(box_size)[1] + CARRIED_AIRCRAFT_ROW_GAP
-    below = max(0, min(len(planes), CARRIED_AIRCRAFT_CENTERED_ROWS) * step - CARRIED_AIRCRAFT_ROW_GAP) // 2
-    return max(0, len(planes) * step - CARRIED_AIRCRAFT_ROW_GAP) - below, below
+def _aircraft_column_height(planes, box_size):
+    """Return the height of the aircraft column beside one stack."""
+    return max(0, len(planes) * (_aircraft_box_size(box_size)[1] + CARRIED_AIRCRAFT_ROW_GAP) - CARRIED_AIRCRAFT_ROW_GAP)
 
 
 def order_path_start(map_screen, unit, province):
@@ -1352,7 +1348,7 @@ def _draw_aircraft_aboard(map_screen, surface, box_rect, planes, province, color
     cam = map_screen.camera
     stack_keys = _unit_render_index(map_screen).stack_keys
     size = _aircraft_box_size(box_rect.size)
-    y = box_rect.centery - _aircraft_column_extents(planes, box_rect.size)[0]
+    y = box_rect.centery - _aircraft_column_height(planes, box_rect.size) // 2
     for plane in planes:
         box = unit_box(unit_symbol_name(plane), color, None, False, size, owner=owner)
         if alpha < 255:
@@ -2267,20 +2263,16 @@ def draw_unit_icon(map_screen, surface, sx, sy, province, is_partial=False,
     # 2. Calculate the vertical offset to perfectly center the entire stack over the province
     aircraft_aboard = [[] if compact else [plane for unit in members for plane in unit.get("carrier_aircraft", ())]
                        for _owner, _army, members in sorted_stacks]
-    row_extents = [(max(row_height // 2, above), max(row_height - row_height // 2, below)) for above, below in (
-        _aircraft_column_extents(planes, (scaled_w, scaled_h)) for planes in aircraft_aboard)]
-    # The top row's aircraft rise above the stack without moving its ships off the tile.
-    top_above = min(row_extents[0][0], max(row_height // 2, row_extents[0][1]))
-    total_stack_height = sum(map(sum, row_extents)) - row_extents[0][0] + top_above + gap * (len(row_extents) - 1)
+    row_heights = [max(row_height, _aircraft_column_height(planes, (scaled_w, scaled_h))) for planes in aircraft_aboard]
+    total_stack_height = sum(row_heights) + gap * (len(row_heights) - 1)
 
     # Start drawing from the top of the stack and move down.
-    current_sy = sy - (total_stack_height // 2) + top_above
-    row_centers = [current_sy]
-    for (_above, below), (next_above, _below) in zip(row_extents, row_extents[1:]):
-        current_sy += below + gap + next_above
-        row_centers.append(current_sy)
+    row_top = sy - (total_stack_height // 2)
 
-    for (owner, army, owner_units), carried, current_sy in zip(sorted_stacks, aircraft_aboard, row_centers):
+    for (owner, army, owner_units), carried, height in zip(sorted_stacks, aircraft_aboard, row_heights):
+        current_sy = row_top + height // 2
+        # Move the offset down for the next owner's box in the stack.
+        row_top += height + gap
         
         if is_tactical and any(u is player_unit for u in owner_units):
             best_unit = player_unit
