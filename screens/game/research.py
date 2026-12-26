@@ -250,9 +250,10 @@ class ResearchDetailsScreen(ModalScreen):
         cost = self.node["cost"]
         subject = self.research.subject
         tech_key, level = self.node["tech_key"], self.node["level"]
+        target_year = self.node.get("target_year", self.research.tech_year(tech_key, level))
         use_progress = self.node["status"] in ("AVAILABLE", "RESEARCHING") and not self.research.editing_research_levels
         turns, on_time_turns, faction_bonus, has_progress = queries.estimate_normal_research(
-            map_screen, subject, tech_key, level, self.node["target_year"], cost, use_saved_progress=use_progress)
+            map_screen, subject, tech_key, level, target_year, cost, use_saved_progress=use_progress)
 
         self.funding_surface = None
         if self.node["status"] == "RESEARCHING" and not self.research.editing_research_levels:
