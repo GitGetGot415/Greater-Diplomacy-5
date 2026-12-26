@@ -439,6 +439,10 @@ AI_THREAT_BAD_RELATION = -50
 AI_AIR_BASE_SAFE_TURNS = 2
 AI_AIR_BASE_LASTING_TURNS = 3
 
+# How much more a strike is worth on a tile our ground units fight on or can
+# attack this turn, when aircraft choose their targets.
+AI_STRIKE_SUPPORT_WEIGHT = 4.0
+
 # How much interceptor attack a nation wants over the attack of the enemy aircraft
 # that could strike it, both as they fight in the air (ai_unit_eval.air_threat_profile).
 # At 1 an interception about trades evenly, so this stays above it.

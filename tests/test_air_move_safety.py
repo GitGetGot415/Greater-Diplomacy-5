@@ -298,6 +298,72 @@ class AirMissionPlanningTests(unittest.TestCase):
             self.assertEqual(plane["order"]["type"], "AIR_ATTACK")
             self.assertEqual(plane["order"]["target_id"], self.enemy["id"])
 
+    def expected_health(self, visible=None):
+        with patch.dict(self.game.world.scenario_settings, {"fog_of_war": visible is not None}), patch.object(
+                queries, "get_visible_provinces", return_value=(visible, set())):
+            return ai_movement._health_after_strikes(self.game, "A", [(self.support, self.base)])
+
+    def order_strike(self):
+        self.support["order"] = queries.canonical_air_order(self.game, self.support, self.base,
+            {"type": "AIR_ATTACK", "target_id": self.enemy["id"]})
+
+    def test_the_ground_planner_expects_the_damage_of_our_strikes(self):
+        self.enemy["units"] = [self.ground]
+        self.assertEqual(self.expected_health(), {}, "no strike is ordered")
+        self.order_strike()
+        expected = self.expected_health()[id(self.ground)]
+        self.assertLess(expected, self.ground["health"])
+        fights = ai_movement._new_fights(self.game, "A", {
+            "target_destinations": [self.enemy["id"]], "enemy_targets": {self.enemy["id"]}, "expedition_targets": set(),
+            "active_battles": set(), "lost_battles": set(), "expected_health": {id(self.ground): expected}})
+        self.assertEqual([unit["health"] for unit in fights[self.enemy["id"]]], [expected])
+        air_processor.process_air_orders(self.game)
+        self.assertAlmostEqual(self.ground["health"], expected)
+
+    def test_a_unit_our_strike_should_destroy_still_holds_its_tile(self):
+        self.enemy["units"] = [self.ground]
+        self.ground["health"] = 2
+        self.order_strike()
+        self.assertEqual(self.expected_health(), {id(self.ground): 1})
+
+    def test_a_visible_interceptor_lowers_the_damage_we_expect(self):
+        self.enemy["units"] = [self.ground]
+        self.order_strike()
+        clear = self.expected_health()[id(self.ground)]
+        cover = tile(self.game, 3, 50, owner="B")
+        wing(cover, "Screen Wing", "B")["attack"] = 1
+        met = self.expected_health({1, 2, 3}).get(id(self.ground), self.ground["health"])
+        self.assertGreater(met, clear)
+        self.assertAlmostEqual(self.expected_health({1, 2})[id(self.ground)], clear, msg="a hidden one is not read")
+
+    def test_a_battle_is_judged_by_the_health_our_strikes_leave(self):
+        self.enemy["units"] = [self.ground]
+        self.ground["attack"] = 5000
+        ours = wing(self.enemy, "Ground Target")
+        ours.update(attack=500)
+        with patch.dict(self.game.world.scenario_settings, {"fog_of_war": False}):
+            self.assertTrue(ai_movement.tile_is_lost(self.game, "A", self.enemy, {"A"}))
+            self.assertFalse(ai_movement.tile_is_lost(self.game, "A", self.enemy, {"A"}, health={id(self.ground): 1}))
+
+    def test_strikes_go_first_to_land_our_ground_units_can_attack(self):
+        self.enemy["units"] = [self.ground]
+        front = tile(self.game, 3, 40, owner="B")
+        wing(front, "Ground Target", "B")
+        camp = tile(self.game, 4, 50)
+        soldier = wing(camp, "Ground Target")
+
+        def struck():
+            self.support.pop("order", None)
+            with patch.dict(self.game.world.scenario_settings, {"fog_of_war": False}), patch.object(
+                    ai_tuning, "AI_STRIKE_SUPPORT_WEIGHT", 2):
+                ai_movement._assign_air_orders(self.game, "A", [(self.support, self.base), (soldier, camp)])
+            return self.support["order"]["target_id"]
+
+        # The two targets are worth the same, so only our ground unit's reach decides.
+        for near in (self.enemy, front):
+            camp["neighbors"] = [near["id"]]
+            self.assertEqual(struck(), near["id"])
+
     def test_a_patrol_is_worth_the_strike_it_blunts(self):
         """Interception happens before the strike, so a patrol protects the
         garrison below as well as trading in the air."""
