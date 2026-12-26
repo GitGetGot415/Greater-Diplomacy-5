@@ -1,6 +1,7 @@
 """Air content uses the shared research, production and network rules."""
 import copy
 import json
+import re
 import tempfile
 import unittest
 from contextlib import ExitStack
@@ -625,11 +626,6 @@ class AirScreenTests(unittest.TestCase):
                     self.research.handle_events([pygame.event.Event(event_type, button=1, pos=button.rect.center)])
                 self.assertEqual(show_info.call_count, category == "AIR")
 
-    def air_rules_text(self):
-        with mock.patch("screens.game.research.dialogs.show_info") as show_info:
-            self.research.show_air_rules()
-        return show_info.call_args.args[1]
-
     def test_each_aircraft_rule_takes_one_line(self):
         self.research.start_research(self.map)
         self.research.show_air_rules()
@@ -640,12 +636,20 @@ class AirScreenTests(unittest.TestCase):
         finally:
             modal_stack.pop()
 
-    def test_aircraft_rules_follow_the_efficiency_settings(self):
-        with mock.patch.object(c, "AIR_STACK_EFFICIENCY_PENALTY", 0.1), \
-                mock.patch.object(c, "AIR_STACK_MIN_ATTACK_EFFICIENCY", 0.33):
-            text = self.air_rules_text()
-        self.assertIn("2 aircraft 90%", text)
-        self.assertIn("33%", text)
+    def test_aircraft_rules_state_the_real_efficiency_equation(self):
+        changed = {"AIR_STACK_EFFICIENCY_PENALTY": 0.125, "AIR_STACK_EFFICIENCY_BREAKPOINT": 9,
+                   "AIR_STACK_LARGE_EFFICIENCY_BASE": 0.7, "AIR_STACK_LARGE_EFFICIENCY_PENALTY": 0.07,
+                   "AIR_STACK_MIN_ATTACK_EFFICIENCY": 0.33}
+        for settings in ({key: getattr(c, key) for key in changed}, changed):
+            with self.subTest(settings=settings), mock.patch.multiple(c, **settings):
+                rule = next(rule for rule in queries.get_air_combat_rules() if "√" in rule)
+                base, penalty, large_base, large_penalty, minimum = (
+                    float(value) / 100 for value in re.findall(r"([\d.]+)%", rule))
+                breakpoint_count = int(re.search(r"above (\d+)", rule)[1])
+                for count in range(1, 101):
+                    start, step = (base, penalty) if count <= breakpoint_count else (large_base, large_penalty)
+                    self.assertAlmostEqual(max(minimum, start - step * (count - 1) ** 0.5),
+                                           queries.air_stack_attack_efficiency(count))
 
     def test_air_details_use_current_traits_and_cached_unlocks(self):
         self.research.start_research(self.map)
