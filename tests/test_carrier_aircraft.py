@@ -656,6 +656,38 @@ class CarrierInterfaceTests(CarrierFixture, unittest.TestCase):
                     self.assertAlmostEqual(start[0], box.centerx)
                     self.assertAlmostEqual(start[1], box.centery)
 
+    def test_flight_path_keeps_its_start_while_the_carrier_is_far_off_screen(self):
+        self.fly(self.plane, self.sea, self.port)
+        self.game.secondary_mode = "UNITS"
+        self.game.visible_provinces = None
+        zoom = self.game.camera.zoom = c.MAX_CAMERA_ZOOM
+        far = (self.surface.get_width() + 2 * overlay_renderer.CULL_MARGIN) / zoom
+        starts = []
+        for distance in (10, far, -far):
+            self.game.camera.pos.update(self.sea["center"][0] - distance, self.sea["center"][1] - 10)
+            self.game._presentation_cache_revision += 1
+            with patch.object(overlay_renderer, "draw_split_movement_path") as path:
+                map_renderer.draw_map_screen(self.game, self.surface)
+            starts.append(path.call_args.args[2]["center"])
+        self.assertNotEqual(starts[0], self.sea["center"])
+        for start in starts[1:]:
+            # Boxes are drawn at whole pixels, so allow one pixel of rounding.
+            self.assertAlmostEqual(start[0], starts[0][0], delta=1 / zoom)
+            self.assertAlmostEqual(start[1], starts[0][1], delta=1 / zoom)
+
+    def test_expanding_marker_shows_every_aircraft_of_a_fleet_at_once(self):
+        other = wing(self.sea, CARRIER)
+        self.aboard(ship=other)
+        self.game.camera.zoom = c.MAX_CAMERA_ZOOM
+        self.game.camera.pos.update(self.sea["center"][0] - 10, self.sea["center"][1] - 10)
+        self.game._presentation_cache_revision += 1
+        overlay_renderer.draw_unit_icon(self.game, self.surface, 100, 100, self.sea)
+        settled = [stack["units"] for stack in self.game.unit_stack_hitboxes]
+        self.game.unit_stack_hitboxes = []
+        overlay_renderer.draw_army_group_transition_units(self.game, self.surface, [
+            {"unit": ship, "province": self.sea, "position": self.sea["center"]} for ship in (self.ship, other)])
+        self.assertEqual([stack["units"] for stack in self.game.unit_stack_hitboxes], settled)
+
     def test_flight_path_starts_at_the_tile_while_the_aircraft_box_is_not_drawn(self):
         self.fly(self.plane, self.sea, self.port)
         self.game.carried_aircraft_positions = {}

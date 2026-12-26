@@ -70,6 +70,10 @@ class _UnitRenderIndex:
         self.training_province_object_ids = set()
         self.producing_unit_province_object_ids = set()
         self.stack_keys = {}
+        # Carriers whose aircraft have order arrows are drawn even off screen,
+        # because the arrows start at the aircraft boxes and can cross the view.
+        self.launching_province_object_ids = set()
+        launching = []
         view_records = []
 
         for province in map_data.values():
@@ -92,6 +96,12 @@ class _UnitRenderIndex:
                         and not queries.can_view_unit_orders(unit, player_country, viewing_ai_moves, nation_data=nation_data)):
                     stack_key = ("AIR", "NONE")
                 self.stack_keys[id(unit)] = stack_key
+            launching.append(any(
+                (plane.get("order") or {}).get("type") in queries.AIR_TARGET_MISSION_TYPES.values()
+                and self.stack_keys[id(plane)] != ("AIR", "NONE")
+                for unit in units for plane in unit.get("carrier_aircraft", ())))
+            if launching[-1]:
+                self.launching_province_object_ids.add(id(province))
             view_units = tuple(unit for unit in units
                                if queries.unit_matches_view_filter(unit, view_filter))
             self.view_units_by_province[id(province)] = view_units
@@ -111,11 +121,12 @@ class _UnitRenderIndex:
             self.centers = np.empty((0, 2), dtype=np.float64)
         else:
             self.centers = self.centers.reshape((-1, 2))
+        self.launching = np.asarray(launching, dtype=bool)
         self.unit_counts = np.asarray(counts, dtype=np.int32)
         self.total_units = int(self.unit_counts.sum(dtype=np.int64))
 
     def culled_candidates(self, map_screen, surface):
-        """Return unit or training provinces whose centers are near this viewport."""
+        """Return unit or training provinces near this viewport, and carriers launching aircraft."""
         if not self.occupied_provinces:
             return ()
 
@@ -163,7 +174,7 @@ class _UnitRenderIndex:
                     (screen_y > -CULL_MARGIN)
                     & (screen_y < surface.get_height() + CULL_MARGIN)
                 )
-        indexes = np.flatnonzero(visible)
+        indexes = np.flatnonzero(visible | self.launching)
         return tuple(
             (self.occupied_provinces[int(index)],
              float(screen_x[index]), float(screen_y[index]))
@@ -1011,7 +1022,8 @@ def draw_overlay_content(map_screen, surface, draw_combat=True):
             # The margin is generous because these are centre points and a tall
             # stack of unit boxes or a big building sprite hangs well outside it.
             if (-CULL_MARGIN < sx < surface.get_width() + CULL_MARGIN
-                    and -CULL_MARGIN < sy < surface.get_height() + CULL_MARGIN):
+                    and -CULL_MARGIN < sy < surface.get_height() + CULL_MARGIN
+                    or culled_sx is not None and not offset and id(province) in unit_index.launching_province_object_ids):
 
                 # --- UNIT VIEW ---
                 if map_screen.secondary_mode == "UNITS":
@@ -2139,16 +2151,19 @@ def draw_compact_army_groups(map_screen, surface, groups):
 
 
 def draw_army_group_transition_units(map_screen, surface, transition_units):
-    """Draw individual units travelling between their stacks and army marker."""
+    """Draw units travelling between their tiles and army marker, in one stack for each tile."""
     offsets = ([0, -map_screen.world.map_w, map_screen.world.map_w]
                if map_screen.world.loop_map else [0])
+    stacks = {}
     for record in transition_units:
+        stacks.setdefault((id(record["province"]), record["position"]), []).append(record)
+    for (_province_id, position), records in stacks.items():
         for offset in offsets:
-            sx, sy = queries.world_to_screen(record["position"], map_screen, offset)
+            sx, sy = queries.world_to_screen(position, map_screen, offset)
             if (-CULL_MARGIN < sx < surface.get_width() + CULL_MARGIN
                     and -CULL_MARGIN < sy < surface.get_height() + CULL_MARGIN):
                 draw_unit_icon(map_screen, surface, int(sx), int(sy),
-                               record["province"], units=[record["unit"]],
+                               records[0]["province"], units=[record["unit"] for record in records],
                                units_are_visible=True)
 
 
