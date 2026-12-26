@@ -259,6 +259,29 @@ def order_forecast_is_known(forecast, visible_provinces):
             or not visible_provinces.isdisjoint(forecast.steps))
 
 
+def operational_paths(context, unit, origin, tiles, limit, stops=frozenset(), intercepted=None):
+    """Shortest legal paths within a movement budget, stopping at visible fights."""
+    world = world_for(context)
+    start = origin["id"]
+    paths = {start: ()}
+    pending = collections.deque([start])
+    can_step = unit_move_step_check(unit, world.nation_data, context=context)
+    while pending:
+        here = pending.popleft()
+        path = paths[here]
+        if len(path) >= limit or (path and here in stops):
+            continue
+        for tile in sorted(world.id_to_province[here].get("neighbors", ())):
+            if tile in paths or tile not in tiles:
+                continue
+            if intercepted and intercepted(tile, len(path) + 1):
+                continue
+            if can_step(world.id_to_province[here], world.id_to_province[tile]):
+                paths[tile] = (*path, tile)
+                pending.append(tile)
+    return paths
+
+
 def find_unit_move_path(unit, start_province, destination_id, id_to_province, nation_data, *, context=None):
     """Return a deterministic shortest legal route, or ``None`` if blocked.
 

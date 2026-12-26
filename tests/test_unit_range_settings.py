@@ -17,7 +17,7 @@ from data.multiplayer.realtime.session import (
     RealtimeSession,
     apply_authoritative_snapshot,
 )
-from map_logic.ai import ai_movement, ai_unit_eval
+from map_logic.ai import ai_air_orders, ai_movement, ai_unit_eval
 from map_logic.system32 import air_processor, combat_processor
 from tests import app_harness
 from tests.air_fixtures import tile, wing, world
@@ -125,7 +125,7 @@ class UnitRangeRulesTests(unittest.TestCase):
         game.world.scenario_settings = {"unit_range_overrides": {"Fixture Wing": {"air_range_start": 100}}}
         queries.apply_unit_range_overrides(self.library, game.world.scenario_settings)
         canonical = queries.canonical_air_order(game, unit, base, order)
-        self.assertIn(canonical, ai_movement.legal_air_candidates(game, unit, base))
+        self.assertIn(canonical, ai_air_orders.legal_air_candidates(game, unit, base))
         self.assertEqual(driver.validate_draft("A", [command])[0]["order"], canonical)
         for country in ("B",):
             with self.assertRaises(RealtimeError):

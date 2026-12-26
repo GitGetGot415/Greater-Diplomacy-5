@@ -95,7 +95,7 @@ HIDDEN_IMPORTS = (
     "map_logic.focus_rules", "map_logic.scenario_rules", "map_logic.scenario_options",
     "ui.dialogs.scenario_rule_editor",
     "ui.dialogs.province_picker",
-    "map_logic.system32.air_processor",
+    "map_logic.system32.air_processor", "map_logic.ai.ai_air_orders",
     "data.queries.supply",
     "map_logic.ai.ai_supply",
     "data.migrations",

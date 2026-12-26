@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, Mock, patch
 from data import queries
 from data import constants as c
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError, collect_map_commands
-from map_logic.ai import ai_movement
+from map_logic.ai import ai_air_orders, ai_movement
 from map_logic.ai import ai_unit_eval
 from map_logic.system32 import air_processor, combat_forecast, combat_processor, movement_processor, unit_events
 from screens.game.orders import Orders_Screen, _AirMissionSelectScreen
@@ -38,7 +38,7 @@ class TransportTests(TransportFixture, unittest.TestCase):
             with self.subTest(kind=kind), self.assertRaises(ValueError):
                 queries.canonical_unit_order(self.game, "A", self.base, self.plane,
                     {"type": kind, "target_id": 2, "priority": "WEAKEST"})
-        self.assertEqual({o["type"] for o in ai_movement.legal_air_candidates(self.game, self.plane, self.base)},
+        self.assertEqual({o["type"] for o in ai_air_orders.legal_air_candidates(self.game, self.plane, self.base)},
                          {"AIR_REPOSITION"})
 
     def test_group_range_previews_keep_each_transports_cargo_eligibility(self):
@@ -231,9 +231,9 @@ class TransportTests(TransportFixture, unittest.TestCase):
         self.assertEqual(self.plane["air_cargo"], [self.cargo])
         self.assertEqual(self.plane["order"]["type"], "AIR_DROP")
         self.assertEqual(self.plane["order"]["target_id"], target["id"])
-        self.assertIn(self.plane["order"], ai_movement.legal_air_candidates(self.game, self.plane, self.base))
+        self.assertIn(self.plane["order"], ai_air_orders.legal_air_candidates(self.game, self.plane, self.base))
         self.assertNotIn("AIR_ATTACK", {order["type"] for order in
-            ai_movement.legal_air_candidates(self.game, self.plane, self.base)})
+            ai_air_orders.legal_air_candidates(self.game, self.plane, self.base)})
 
     def test_ai_drop_respects_tactical_control_and_skips_defended_targets(self):
         target = self.factory(tile(self.game, 4, 30, owner="B"))

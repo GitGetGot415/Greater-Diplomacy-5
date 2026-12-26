@@ -374,6 +374,10 @@ class AIWorld:
             self._visible[viewer] = queries.viewer_visible_provinces(self, viewer)
         return self._visible[viewer]
 
+    def predicted_order_index(self, viewer):
+        """Player orders known in advance, indexed by the unit in the current view."""
+        return {id(forecast.unit): forecast for forecast in self.predicted_orders(viewer)}
+
     def predicted_orders(self, viewer):
         """Player unit orders an AI `viewer` knows in advance under the Predictive AI rule.
 

@@ -20,7 +20,7 @@ from data.multiplayer.realtime.session import (
     RealtimeSession,
     RealtimeConfig,
 )
-from map_logic.ai import ai_movement
+from map_logic.ai import ai_air_orders, ai_movement
 from map_logic import politics
 from map_logic.system32 import air_processor, combat_forecast, combat_processor, combat_rules, movement_processor
 from screens.game.orders import Orders_Screen
@@ -305,11 +305,11 @@ class MissionSweepTests(unittest.TestCase):
     def test_air_candidates_check_live_target_legality_with_a_warm_range_cache(self):
         self.spread_a_world()
         cache = {}
-        orders = ai_movement.legal_air_candidates(self.game, self.plane, self.base, range_cache=cache)
+        orders = ai_air_orders.legal_air_candidates(self.game, self.plane, self.base, range_cache=cache)
         self.assertTrue(cache)
         self.assertIn({"type": "AIR_ATTACK", "base_id": 1, "target_id": 2}, orders)
         self.game.world.id_to_province[2]["owner"] = "A"
-        orders = ai_movement.legal_air_candidates(self.game, self.plane, self.base, range_cache=cache)
+        orders = ai_air_orders.legal_air_candidates(self.game, self.plane, self.base, range_cache=cache)
         self.assertNotIn({"type": "AIR_ATTACK", "base_id": 1, "target_id": 2}, orders)
         self.assertIn({"type": "AIR_REPOSITION", "base_id": 1, "target_id": 2}, orders)
 
@@ -932,7 +932,7 @@ class AirIntegrationTests(unittest.TestCase):
         enemy = wing(target, "Infantry Type 1910", "B")
         order = {"type": "AIR_ATTACK", "target_id": target["id"]}
         canonical = queries.canonical_air_order(self.game, self.plane, self.base, order)
-        self.assertIn(canonical, ai_movement.legal_air_candidates(self.game, self.plane, self.base))
+        self.assertIn(canonical, ai_air_orders.legal_air_candidates(self.game, self.plane, self.base))
         command = {"type": "unit_order", "province_id": self.base["id"], "unit_index": 0,
                    "unit_id": self.plane["unit_id"], "order": order}
         self.assertEqual(MapRealtimeDriver(self.game).validate_draft("A", [command])[0]["order"], canonical)
@@ -971,11 +971,11 @@ class AirIntegrationTests(unittest.TestCase):
         # and the AI only flies strikes with a positive projected exchange.
         defender = wing(self.target, "Infantry Type 1910", "B")
         defender.update(attack=0, defense=0)
-        candidates = ai_movement.legal_air_candidates(self.game, self.plane, self.base)
+        candidates = ai_air_orders.legal_air_candidates(self.game, self.plane, self.base)
         for order in candidates:
             self.assertEqual(order, queries.canonical_air_order(self.game, self.plane, self.base, order))
         with patch("map_logic.ai.ai_handler.call_llm", create=True) as llm:
-            ai_movement._assign_air_orders(self.game, "A", [(self.plane, self.base)])
+            ai_air_orders.assign_air_orders(self.game, "A", [(self.plane, self.base)])
             llm.assert_not_called()
         self.assertEqual(self.plane["order"]["type"], "AIR_ATTACK")
 
@@ -1188,7 +1188,7 @@ class AirIntegrationTests(unittest.TestCase):
         before = dict(self.plane["order"])
         collected, _provinces = ai_movement._reset_orders_and_collect_units(self.game, ["A"])
         self.assertNotIn((self.plane, self.base), collected["A"])
-        ai_movement._assign_air_orders(self.game, "A", [(self.plane, self.base)])
+        ai_air_orders.assign_air_orders(self.game, "A", [(self.plane, self.base)])
         self.assertEqual(self.plane["order"], before)
 
     def test_tournament_stale_air_move_is_rejected_without_mutation(self):
@@ -1383,7 +1383,7 @@ class AirGroundTransportTests(unittest.TestCase):
                 tile(self.game, 4, int(self.base["center"][0] + radius + 8), owner="B")
                 queries.build_air_geometry(self.game)
                 with patch.dict(self.game.world.scenario_settings, {"fog_of_war": False}):
-                    ai_movement._assign_air_orders(self.game, "A", [(unit, self.base)])
+                    ai_air_orders.assign_air_orders(self.game, "A", [(unit, self.base)])
                 self.assertEqual(unit["order"], {"type": "MOVE", "path": [2]})
 
     def test_a_missile_out_of_range_heads_for_the_nearest_tile_it_can_strike_from(self):
@@ -1396,7 +1396,7 @@ class AirGroundTransportTests(unittest.TestCase):
         tile(self.game, 6, 100 + radius - 10, owner="B")
         queries.build_air_geometry(self.game)
         with patch.dict(self.game.world.scenario_settings, {"fog_of_war": False}):
-            ai_movement._assign_air_orders(self.game, "A", [(unit, self.base)])
+            ai_air_orders.assign_air_orders(self.game, "A", [(unit, self.base)])
         self.assertEqual(unit["order"], {"type": "MOVE", "path": [5]})
 
     def test_ground_combat_spares_neutrals_and_air_convoys_at_sea(self):
@@ -1426,12 +1426,12 @@ class AirGroundTransportTests(unittest.TestCase):
         tile(self.game, 4, int(self.base["center"][0] + radius + 8), owner="B")
         queries.build_air_geometry(self.game)
         with patch.dict(self.game.world.scenario_settings, {"fog_of_war": False}):
-            ai_movement._assign_air_orders(self.game, "A", [(unit, self.base)])
+            ai_air_orders.assign_air_orders(self.game, "A", [(unit, self.base)])
         self.assertEqual(unit["order"], queries.air_conversion_order(unit))
         movement_processor.process_unit_maintenance_orders(self.game, order_types={"CONVERT"})
         self.assertTrue(queries.is_air_transport(unit))
         with patch.dict(self.game.world.scenario_settings, {"fog_of_war": False}):
-            ai_movement._assign_air_orders(self.game, "A", [(unit, self.base)])
+            ai_air_orders.assign_air_orders(self.game, "A", [(unit, self.base)])
         self.assertEqual(unit["order"], {"type": "MOVE", "path": [3, 2]})
 
     def test_old_air_truck_saved_at_sea_becomes_a_convoy(self):
@@ -1778,13 +1778,13 @@ class AirMissionSelectionTests(unittest.TestCase):
                 # The AI repairs a wounded aircraft rather than upgrading it: an
                 # upgrade keeps the health percentage, so it would stay wounded.
                 self.unit["order"] = {}
-                with patch.object(ai_movement, "_air_base_threats", return_value=set()):
-                    ai_movement._assign_air_orders(self.game, "A", [(self.unit, self.base)])
+                with patch.object(ai_air_orders, "_air_base_threats", return_value=set()):
+                    ai_air_orders.assign_air_orders(self.game, "A", [(self.unit, self.base)])
                 self.assertEqual(self.unit["order"]["type"], "REPAIR")
                 healthy = dict(self.unit, health=self.unit["max_health"], order={})
                 self.base["units"] = [healthy]
-                with patch.object(ai_movement, "_air_base_threats", return_value=set()):
-                    ai_movement._assign_air_orders(self.game, "A", [(healthy, self.base)])
+                with patch.object(ai_air_orders, "_air_base_threats", return_value=set()):
+                    ai_air_orders.assign_air_orders(self.game, "A", [(healthy, self.base)])
                 self.assertEqual(healthy["order"]["target_type"], target)
                 self.base["units"] = [self.unit]
                 self.unit["order"] = upgrade
@@ -1873,7 +1873,7 @@ class GroupAirMissionSelectionTests(unittest.TestCase):
                 unit = {"type": name, "owner": "A"}
                 expected = not stats.get("air_consumable", False) and not stats.get("air_transport_capacity", 0)
                 self.assertEqual(queries.air_unit_can_patrol(unit), expected)
-                candidates = ai_movement.legal_air_candidates(self.game, unit, self.base)
+                candidates = ai_air_orders.legal_air_candidates(self.game, unit, self.base)
                 self.assertEqual(any(order["type"] == "AIR_PATROL" for order in candidates), expected)
                 self.assertEqual(bool(queries.get_air_targets(self.game, unit, self.base, "AIR_PATROL")), expected)
         self.assertFalse(queries.air_unit_can_patrol(self.carried))
@@ -1882,7 +1882,7 @@ class GroupAirMissionSelectionTests(unittest.TestCase):
     def test_heuristic_bomber_defends_when_no_visible_enemy_target_exists(self):
         with patch.dict(self.game.world.scenario_settings, {"fog_of_war": True}), \
                 patch.object(queries, "get_visible_provinces", return_value=({1, 3}, set())):
-            ai_movement._assign_air_orders(self.game, "A", [(self.bomber, self.remote)])
+            ai_air_orders.assign_air_orders(self.game, "A", [(self.bomber, self.remote)])
         self.assertEqual(self.bomber["order"], queries.canonical_air_order(self.game, self.bomber, self.remote,
             {"type": "AIR_PATROL", "priority": queries.AIR_DEFAULT_PRIORITY}))
 

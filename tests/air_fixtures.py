@@ -230,13 +230,13 @@ class TransportFixture:
         return province
 
     def plan_air(self, *, fog=False):
-        from map_logic.ai import ai_movement
+        from map_logic.ai import ai_air_orders
 
         queries.build_air_geometry(self.game)
         records = [(unit, province) for province in self.game.world.map_data.values()
                    for unit in province["units"] if unit["owner"] == "A"]
         with patch.dict(self.game.world.scenario_settings, {"use_default_other": False, "fog_of_war": fog}):
-            ai_movement._assign_air_orders(self.game, "A", records)
+            ai_air_orders.assign_air_orders(self.game, "A", records)
 
     def screen(self):
         from screens.game.orders import Orders_Screen
