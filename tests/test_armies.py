@@ -88,7 +88,8 @@ class ArmyQueryTests(unittest.TestCase):
                      ((1, [2, 10]), (2, [3, 4]), (10, [3]), (3, []), (4, []), (5, []))}
         destinations = [4, 3, 4, 1, 5, 99]
         expected = {4: [2, 4], 3: [10, 3], 1: []}
-        with patch.object(movement, "can_unit_move_step", return_value=True) as can_move:
+        with patch.object(movement, "unit_move_step_check") as prepare_check:
+            can_move = prepare_check.return_value
             routes = movement.find_unit_move_paths_to_destinations(
                 {}, provinces[1], destinations, provinces, {})
             self.assertEqual(can_move.call_count, 4)

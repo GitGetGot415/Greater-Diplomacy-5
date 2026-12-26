@@ -89,7 +89,7 @@ class BattleScreenTestCase(unittest.TestCase):
 
         game_map.selected_province = self.province
         game_map.visible_provinces = None
-        game_map.session.player_country = self.a
+        self.enterContext(mock.patch.object(game_map.session, "player_country", self.a))
         self.addCleanup(self.province.pop, "units", None)
 
     def screen(self):
