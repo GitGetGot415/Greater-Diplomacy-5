@@ -417,6 +417,13 @@ AI_FACTORY_RETREAT_ODDS = 4.0
 # How many turns' march away a unit still counts as near.
 AI_RETREAT_NEARBY_TURNS = 2
 
+# How strong a front should be against the visible enemies that could reach it
+# (ai_movement._Redeployment). Well above 1, because what the AI cannot see and
+# the fire support that is not counted also fight. Units elsewhere fill what is missing.
+AI_FRONT_STRENGTH_MARGIN = 2.0
+# How many turns' march away an enemy still counts against a front.
+AI_FRONT_REACH_TURNS = 3
+
 # How long a base must stay out of the visible enemy ground units' reach when an
 # aircraft chooses a new one (ai_movement._best_air_base). A flight costs the
 # turn's mission, so a base that is safe only this turn costs another one soon.
