@@ -651,6 +651,11 @@ class AirScreenTests(unittest.TestCase):
                     start, step = (base, penalty) if count <= breakpoint_count else (large_base, large_penalty)
                     self.assertAlmostEqual(max(minimum, start - step * (count - 1) ** 0.5),
                                            queries.air_stack_attack_efficiency(count))
+                examples = [re.findall(r"(\d+) aircraft: ([\d.]+)%", rule) for rule in queries.get_air_combat_rules() if "√" not in rule]
+                examples = [example for found in examples for example in found]
+                self.assertEqual([int(count) for count, _ in examples], [1, 2, 3, 5, 10, 15, 20])
+                for count, percent in examples:
+                    self.assertAlmostEqual(float(percent) / 100, queries.air_stack_attack_efficiency(int(count)), places=3)
 
     def test_air_details_use_current_traits_and_cached_unlocks(self):
         self.research.start_research(self.map)

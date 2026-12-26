@@ -421,6 +421,8 @@ def get_air_combat_rules():
                        f"{indent}- Up to {c.AIR_STACK_EFFICIENCY_BREAKPOINT} aircraft: {small}",
                        f"{indent}- Above {c.AIR_STACK_EFFICIENCY_BREAKPOINT} aircraft: {large}",
                        f"{indent}- Minimum: {c.AIR_STACK_MIN_ATTACK_EFFICIENCY * 100:g}%")),
+            "\n".join(["Example attack efficiency by number of aircraft:"] + [
+                f"{indent}- {count} aircraft: {round(air_stack_attack_efficiency(count) * 100, 1):g}%" for count in (1, 2, 3, 4, 5, 10, 15, 20)]),
             "Aircraft based on land are destroyed immediately when caught in ground combat.",
             "Aircraft aboard a carrier take no damage, but are lost if the carrier sinks.",
             "Missiles are used up when they strike."]
