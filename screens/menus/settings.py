@@ -41,7 +41,7 @@ SETTINGS_LINK_SIZE = (180, 60)
 SETTINGS_LINK_GAP = 20
 SETTINGS_SLIDER_WIDTH = 300
 SETTINGS_BACK_POS = (SETTINGS_MARGIN, 28)
-SETTINGS_RESET_Y = SETTINGS_PANEL_TOP + SETTINGS_PANEL_HEIGHT - 64
+SETTINGS_RESET_Y = SETTINGS_PANEL_TOP + SETTINGS_PANEL_HEIGHT - 56
 SETTINGS_RESET_SIZE = (320, 36)
 SETTINGS_INFO_GAP_X = 10
 SETTINGS_INFO_X = SETTINGS_X + SETTINGS_OPTION_SIZE[0] + SETTINGS_INFO_GAP_X
@@ -61,12 +61,12 @@ SETTINGS_PANEL_COLOR = (34, 40, 52)
 SETTINGS_PANEL_BORDER = (90, 110, 140)
 SETTINGS_BACKGROUND_COLOR = (32, 34, 40)
 GENERAL_SECTION_Y = SETTINGS_FIRST_Y - 30
-GENERAL_ROW_GAP = 36
+GENERAL_ROW_GAP = 34
 GENERAL_OPTION_SIZE = (SETTINGS_OPTION_SIZE[0], 30)
-GENERAL_AUTOSAVE_SLIDER_GAP = 61
+GENERAL_AUTOSAVE_SLIDER_GAP = 57
 GENERAL_SHORTCUT_GAP = 35
 GENERAL_SLIDER_GAP = 52
-GENERAL_FIRST_SLIDER_Y = SETTINGS_FIRST_Y + 3 * GENERAL_ROW_GAP + 30
+GENERAL_FIRST_SLIDER_Y = SETTINGS_FIRST_Y + 3 * GENERAL_ROW_GAP + 36
 GENERAL_COLOR_Y = GENERAL_FIRST_SLIDER_Y + 3 * GENERAL_SLIDER_GAP - 10
 GENERAL_COLOR_ROW_GAP = 38
 GENERAL_COLOR_LABEL_WIDTH = 200
@@ -124,6 +124,9 @@ SETTINGS_INFO_ROWS = (
      "Displays a live frames-per-second counter on screen."),
     ("show_turn_counter", "Show Turn Counter",
      "Shows the current turn number next to the date on the map."),
+    ("disable_popup_confirmations", "Disable Popup Confirmations",
+     "Actions happen at once, without a popup that asks you to confirm them. "
+     "Popups that offer more than one action still open, such as Save or Don't save. Off by default."),
     ("show_unclaimed", "Show Unassigned",
      "Shows the Unassigned army card for divisions under your command that are outside army groups. "
      "Enabled by default. The card stays hidden when all units are assigned."),
@@ -197,10 +200,11 @@ def render_settings_buttons(settings_screen):
             y = values_y + index * GENERAL_ROW_GAP
             screen.elements.append(Button(screen.content_x, y, GENERAL_OPTION_SIZE, "purple", label, callback, font_preset="small"))
             screen.add_setting_info(key, y, height=GENERAL_OPTION_SIZE[1])
-        turn_counter_y = y + GENERAL_ROW_GAP
-        screen.elements.append(make_toggle_button(screen.content_x, turn_counter_y, GENERAL_OPTION_SIZE, "Show Turn Counter", screen.show_turn_counter, screen.toggle_turn_counter, font_preset="small"))
-        screen.add_setting_info("show_turn_counter", turn_counter_y, height=GENERAL_OPTION_SIZE[1])
-        autosave_y = turn_counter_y + GENERAL_AUTOSAVE_SLIDER_GAP
+        for key, label, callback in (("show_turn_counter", "Show Turn Counter", screen.toggle_turn_counter), ("disable_popup_confirmations", "Disable Popup Confirmations", screen.toggle_popup_confirmations)):
+            y += GENERAL_ROW_GAP
+            screen.elements.append(make_toggle_button(screen.content_x, y, GENERAL_OPTION_SIZE, label, getattr(screen, key), callback, font_preset="small"))
+            screen.add_setting_info(key, y, height=GENERAL_OPTION_SIZE[1])
+        autosave_y = y + GENERAL_AUTOSAVE_SLIDER_GAP
         interval = screen.controller.autosave_interval_turns
         interval_span = c.MAX_AUTOSAVE_INTERVAL_TURNS - c.MIN_AUTOSAVE_INTERVAL_TURNS
         screen.autosave_slider = Slider(screen.content_x, autosave_y, SETTINGS_SLIDER_WIDTH, autosave_interval_text(interval), interval - c.MIN_AUTOSAVE_INTERVAL_TURNS, screen.set_autosave_interval, visual_max=interval_span, allowed_max=interval_span)
@@ -307,7 +311,7 @@ class Settings(Screen):
 
     # Category resets retain credentials, models, URLs, audio, and Unit Art.
     CATEGORY_RESET_FIELDS = {
-        "GENERAL": ("show_strategic_intro_popup", "show_tactical_intro_popup", "show_unclaimed", "battle_display_mode", "army_group_animations", "compact_unit_markers", "compact_unit_marker_zoom", "map_navigation_mode", "control_mode", "mouse_button_actions", "orders_key_changes_screen", "economy_key_changes_screen", "target_fps", "show_fps", "show_turn_counter", "autosave_interval_turns", "checkerboard_water", "checkerboard_gradient_strength", "checkerboard_scroll_speed", "ocean_light_color", "ocean_dark_color"),
+        "GENERAL": ("show_strategic_intro_popup", "show_tactical_intro_popup", "show_unclaimed", "battle_display_mode", "army_group_animations", "compact_unit_markers", "compact_unit_marker_zoom", "map_navigation_mode", "control_mode", "mouse_button_actions", "orders_key_changes_screen", "economy_key_changes_screen", "target_fps", "show_fps", "show_turn_counter", "disable_popup_confirmations", "autosave_interval_turns", "checkerboard_water", "checkerboard_gradient_strength", "checkerboard_scroll_speed", "ocean_light_color", "ocean_dark_color"),
         "AI": ("ai_mode", "ai_immersion_level", "ai_threads"),
         "FILES": tuple(DIR_FIELDS),
     }
@@ -356,6 +360,7 @@ class Settings(Screen):
         self.ai_threads = self.controller.ai_threads
         self.show_fps = self.controller.show_fps
         self.show_turn_counter = self.controller.show_turn_counter
+        self.disable_popup_confirmations = self.controller.disable_popup_confirmations
         self.checkerboard_water = self.controller.checkerboard_water
         self.map_navigation_mode = self.controller.map_navigation_mode
         self.control_mode = self.controller.control_mode
@@ -551,6 +556,28 @@ class Settings(Screen):
         self.save_settings()
         self.refresh_ui()
 
+    def toggle_popup_confirmations(self):
+        """Ask before turning popup confirmations off. Turning them back on is immediate."""
+        if self.disable_popup_confirmations:
+            self._set_popup_confirmations_disabled(False)
+            return
+        dialogs.ask_yes_no(
+            "Disable Popup Confirmations",
+            "Are you SURE you want to disable all popup confirmations?\n"
+            "Do you know what the consequences of this are?\n"
+            "Deleting, overwriting, and quitting without saving have no warning.\n"
+            "Warnings about mods and large files will not show.\n"
+            "You will get the result of your actions immediately.",
+            lambda confirmed: self._set_popup_confirmations_disabled(True) if confirmed else None,
+            destructive=True)
+
+    def _set_popup_confirmations_disabled(self, disabled):
+        self.disable_popup_confirmations = disabled
+        self.controller.disable_popup_confirmations = disabled
+        self.apply_runtime_settings({"disable_popup_confirmations": disabled})
+        self.save_settings()
+        self.refresh_ui()
+
     def toggle_army_group_animations(self):
         """Persist whether strategic army markers animate between presentations."""
         self.army_group_animations = not self.army_group_animations
@@ -626,7 +653,7 @@ class Settings(Screen):
         # Preserve this control's scope: provider credentials, audio and the
         # other preferences outside this list are not part of this reset.
         names = (
-            "target_fps", "ai_threads", "show_fps", "show_turn_counter", "autosave_interval_turns",
+            "target_fps", "ai_threads", "show_fps", "show_turn_counter", "disable_popup_confirmations", "autosave_interval_turns",
             "checkerboard_water", "checkerboard_gradient_strength", "checkerboard_scroll_speed",
             "show_strategic_intro_popup", "show_tactical_intro_popup", "show_unclaimed", "map_navigation_mode", "control_mode",
             "battle_display_mode", "army_group_animations", "compact_unit_markers", "compact_unit_marker_zoom", "mouse_button_actions",

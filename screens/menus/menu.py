@@ -739,7 +739,9 @@ class Menu(Screen):
     @staticmethod
     def _exit_game(confirmed):
         if confirmed:
-            sound_effects.play_ui_sound("back")
+            # Without a popup, the Exit button already played this sound.
+            if not c.DISABLE_POPUP_CONFIRMATIONS:
+                sound_effects.play_ui_sound("back")
             # Let the main loop handle cleanup and platform-specific shutdown.
             pygame.event.post(pygame.event.Event(pygame.QUIT))
 

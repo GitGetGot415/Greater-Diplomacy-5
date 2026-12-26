@@ -707,10 +707,7 @@ def _handle_country_selection(map_screen, event, mx, my, on_ui):
 
     if map_screen.pending_selection:
         if map_screen.confirm_rect is not None and map_screen.confirm_rect.collidepoint(mx, my):
-            player_setup.confirm_player_country(map_screen)
-            # Refresh the fog map as soon as the player officially takes control of the country
-            map_screen.refresh_map_layers("fog")
-            map_screen.update_country_centers()
+            player_setup.accept_pending_country(map_screen)
         elif map_screen.cancel_rect is not None and map_screen.cancel_rect.collidepoint(mx, my):
             player_setup.cancel_selection(map_screen)
         return  # <--- CRITICAL FIX: Stops any clicks on the map behind the popup

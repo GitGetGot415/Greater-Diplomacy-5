@@ -102,6 +102,7 @@ SETTINGS_FIELDS = (
     _field("ai_threads", "ai_threads"),
     _field("show_fps", "show_fps"),
     _field("show_turn_counter", "show_turn_counter"),
+    _field("disable_popup_confirmations", "disable_popup_confirmations"),
     _field("autosave_interval_turns", "autosave_interval_turns", coerce=_coerce_autosave_interval),
     _field("show_strategic_intro_popup", "show_strategic_intro_popup"),
     _field("saves_dir", "saves_dir"),

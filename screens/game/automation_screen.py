@@ -105,7 +105,8 @@ class Automation_Screen(Screen):
                 if action in (clear_player_construction, automate_player_construction):
                     # Rebuild cached training markers after construction queue changes.
                     self.map_screen.invalidate_map_presentation_cache()
-                if clearing_orders:
+                # Without a popup, the Clear button already played its sound.
+                if clearing_orders and not c.DISABLE_POPUP_CONFIRMATIONS:
                     sound_effects.play_ui_sound("cancel_orders")
             self.refresh_ui()
 

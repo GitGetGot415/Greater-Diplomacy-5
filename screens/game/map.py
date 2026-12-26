@@ -1129,7 +1129,9 @@ class Map(StateAccess, Screen):
             self._finish_exit()
 
     def _finish_exit(self):
-        sound_effects.play_ui_sound("back")
+        # Without a popup, the Exit button already played this sound.
+        if not c.DISABLE_POPUP_CONFIRMATIONS:
+            sound_effects.play_ui_sound("back")
         diplomatic_popups.clear_popups(self)
         self.change_state("MENU")
 
@@ -1784,6 +1786,10 @@ class Map(StateAccess, Screen):
             self.centers_need_update = False
         if self.session.is_editor and not editor_stroke_active:
             self.flush_editor_visual_refresh()
+
+        # Every way to stage a country ends here, on the UI thread, before the prompt is drawn.
+        if self.pending_selection and c.DISABLE_POPUP_CONFIRMATIONS:
+            player_setup.accept_pending_country(self)
 
         # Only spawn popups when the player is fully in control of the current turn
         is_playing = not self.session.viewing_ai_moves and \

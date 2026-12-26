@@ -189,6 +189,9 @@ DEFAULT_SHOW_UNCLAIMED = get_starting_value("settings_config.json", "show_unclai
 SHOW_UNCLAIMED = DEFAULT_SHOW_UNCLAIMED
 SHOW_TURN_COUNTER = get_starting_value("settings_config.json", "show_turn_counter")
 
+# Perform confirmed actions at once. Prompts with more than one possible action still open.
+DISABLE_POPUP_CONFIRMATIONS = get_starting_value("settings_config.json", "disable_popup_confirmations")
+
 # Which unit art set ui.rendering.symbol_loader draws unit icons from.
 # "classic" is the flat assets/classic unit art set the game has always shipped with;
 # any other style (e.g. "hanskolmer") discovers unit art from filenames under
@@ -1445,6 +1448,7 @@ RUNTIME_SETTINGS = {
     "compact_unit_marker_zoom": "COMPACT_UNIT_MARKER_ZOOM",
     "show_unclaimed": "SHOW_UNCLAIMED",
     "show_turn_counter": "SHOW_TURN_COUNTER",
+    "disable_popup_confirmations": "DISABLE_POPUP_CONFIRMATIONS",
     "autosave_interval_turns": "AUTOSAVE_INTERVAL_TURNS",
     "mouse_button_actions": "MOUSE_BUTTON_ACTIONS",
 }

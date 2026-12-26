@@ -5,6 +5,7 @@ from unittest import mock
 
 import pygame
 
+import data.constants as c
 from screens.game import map_buttons
 from screens.setup import player_setup
 from tests import app_harness
@@ -363,6 +364,17 @@ class MapMenuControlTests(unittest.TestCase):
                 pygame.MOUSEBUTTONDOWN, pos=confirm_pos, button=1)])
         play_sound.assert_called_once_with("start")
         self.assertEqual(game.session.active_players, [country])
+
+        for disabled, players in ((False, []), (True, [country])):
+            with self.subTest(confirmations_disabled=disabled), \
+                    mock.patch.object(c, "DISABLE_POPUP_CONFIRMATIONS", disabled), \
+                    mock.patch.object(game, "refresh_map_layers"), \
+                    mock.patch.object(game, "update_country_centers"):
+                game.session.active_players = []
+                game.pending_selection = country
+                game.update()
+                self.assertEqual(game.session.active_players, players)
+                self.assertEqual(game.pending_selection, None if disabled else country)
 
 
 if __name__ == "__main__":

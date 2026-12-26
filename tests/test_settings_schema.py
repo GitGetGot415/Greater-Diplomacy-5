@@ -26,7 +26,7 @@ GOLDEN_JSON_KEYS = {
     "gemini_api_key", "chatgpt_api_key", "claude_api_key", "ollama_base_url",
     "gemini_model", "chatgpt_model", "claude_model", "ollama_model",
     "ai_immersion_level", "music_pitch", "sfx_pitch", "target_fps",
-    "ai_threads", "show_fps", "show_turn_counter", "autosave_interval_turns", "show_strategic_intro_popup", "saves_dir",
+    "ai_threads", "show_fps", "show_turn_counter", "disable_popup_confirmations", "autosave_interval_turns", "show_strategic_intro_popup", "saves_dir",
     "custom_scenarios_dir", "ocean_light_color", "ocean_dark_color",
     "tournament_saves_dir", "checkerboard_water",
     "deepseek_api_key", "kimi_api_key", "deepseek_model", "kimi_model",
@@ -440,6 +440,30 @@ class SettingsCategoryTests(unittest.TestCase):
         self.screen.reset_category_defaults()
         self.assertFalse(self.save.call_args.args[1]["show_turn_counter"])
         self.assertFalse(c.SHOW_TURN_COUNTER)
+
+    def test_only_disabling_popup_confirmations_asks_first(self):
+        self.assertFalse(settings_schema.from_json_dict({})["disable_popup_confirmations"])
+
+        def toggle():
+            button = next(element for element in self.screen.elements if element.callback == self.screen.toggle_popup_confirmations)
+            self.click(button.text)
+
+        with mock.patch.object(self.settings.dialogs, "ask_yes_no") as ask:
+            toggle()
+            ask.call_args.args[2](False)
+            self.assertFalse(c.DISABLE_POPUP_CONFIRMATIONS)
+            toggle()
+            ask.call_args.args[2](True)
+            self.assertTrue(c.DISABLE_POPUP_CONFIRMATIONS)
+            self.assertTrue(self.save.call_args.args[1]["disable_popup_confirmations"])
+            ask.reset_mock()
+            toggle()
+            ask.assert_not_called()
+        self.assertFalse(c.DISABLE_POPUP_CONFIRMATIONS)
+        self.assertFalse(self.save.call_args.args[1]["disable_popup_confirmations"])
+        self.screen._set_popup_confirmations_disabled(True)
+        self.screen.reset_category_defaults()
+        self.assertFalse(c.DISABLE_POPUP_CONFIRMATIONS)
 
     def test_compact_unit_marker_slider_drags_and_keeps_its_value_when_disabled(self):
         slider = self.screen.compact_unit_marker_zoom_slider

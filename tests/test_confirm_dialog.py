@@ -96,6 +96,17 @@ class DialogTests(unittest.TestCase):
                 self.settle()
                 self.assertEqual(self.answers, [expected])
 
+    def test_disabled_confirmations_accept_two_choice_prompts_without_a_popup(self):
+        with mock.patch.object(c, "DISABLE_POPUP_CONFIRMATIONS", True):
+            dialogs.ask_yes_no("T", "Sure?", self.answers.append)
+            self.assertEqual(self.answers, [True])
+            self.assertIsNone(modal_stack.active())
+            # Save and Don't save are both actions, so the player still chooses.
+            dialogs.ask_yes_no("T", "Save?", self.answers.append, back_label="Go back")
+            self.assertEqual(self.answers, [True])
+            self.dialog()
+            modal_stack.pop()
+
     def test_three_choice_dialog_buttons_return_distinct_results(self):
         for rectangle, expected in (("yes_rect", True), ("no_rect", False), ("back_rect", None)):
             with self.subTest(rectangle=rectangle):

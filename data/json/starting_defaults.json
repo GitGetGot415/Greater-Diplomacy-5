@@ -68,6 +68,7 @@
         "ai_threads": 4,
         "show_fps": false,
         "show_turn_counter": false,
+        "disable_popup_confirmations": false,
         "autosave_interval_turns": 1,
         "show_strategic_intro_popup": true,
         "show_tactical_intro_popup": true,

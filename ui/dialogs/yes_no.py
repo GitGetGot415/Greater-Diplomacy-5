@@ -1,4 +1,5 @@
 import pygame
+import data.constants as c
 from ui.dialogs.base import DialogScreen, open_dialog
 from ui.rendering.font_manager import fonts
 
@@ -58,7 +59,13 @@ def ask_yes_no(title, message, on_result, yes_label="Yes", no_label="No", back_l
 
     An optional back_label adds a third button that returns None.
     Back and Escape also return None when this button is present.
+
+    The Disable Popup Confirmations setting answers Yes at once without a popup.
+    A prompt with back_label still opens, because Yes and No are different actions.
     """
+    if c.DISABLE_POPUP_CONFIRMATIONS and back_label is None:
+        on_result(True)
+        return
     open_dialog(lambda surface: _YesNoModal(surface, title, message, yes_label, no_label, back_label,
                                             destructive=destructive),
                 on_result)

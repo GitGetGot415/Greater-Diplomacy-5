@@ -163,6 +163,14 @@ def confirm_player_country(map_screen):
             map_screen.refresh_map_layers("relations")
 
 
+def accept_pending_country(map_screen):
+    """Confirm the staged country and redraw the map for its new player."""
+    confirm_player_country(map_screen)
+    # Refresh the fog map as soon as the player officially takes control of the country
+    map_screen.refresh_map_layers("fog")
+    map_screen.update_country_centers()
+
+
 def _finish_selection(map_screen):
     map_screen.session.selection_mode = False
     map_screen.pending_selection = None
