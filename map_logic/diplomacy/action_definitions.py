@@ -45,6 +45,7 @@ class ActionDefinition:
     retaliation_handler: str | None = None
     message_category: str = "DIPLOMACY"
     display_name: str | None = None
+    short_name: str | None = None
 
 
 def _check_existing(context, sender, target, action_type, nation_data, sender_data, target_data):
@@ -228,7 +229,7 @@ TRADE_DEAL_TITLE = "Trade Deal"
 
 ACTION_DEFINITIONS = {
     "WAR_DECLARATION": ActionDefinition(
-        "unilateral", "send", _check_war_declaration, message_category="WAR",
+        "unilateral", "send", _check_war_declaration, message_category="WAR", display_name="Declare War",
         send_handler="_send_war_declaration", retaliation_handler="_retaliate_war_declaration",
         lite_response="BETRAYAL",
         proactive_context="declaring war on {target} to reclaim rightful core territory, you are not negotiating",
@@ -243,7 +244,7 @@ ACTION_DEFINITIONS = {
     ),
     "KICK_FACTION_MEMBER": ActionDefinition(
         "unilateral", "send", _check_faction_control, message_category="FACTION",
-        send_handler="_send_kick_member", retaliation_handler="_retaliate_kick_member",
+        send_handler="_send_kick_member", display_name="Kick from Faction", retaliation_handler="_retaliate_kick_member",
         announcement=("KICKED_FROM_FACTION", "We will not forget being expelled from the alliance."),
         lite_response="KICKED_FROM_FACTION",
         unilateral_notice="{sender} has expelled us from the faction!",
@@ -276,12 +277,12 @@ ACTION_DEFINITIONS = {
     "TAKE_PUPPET_TERRITORY": ActionDefinition("unilateral", "send", _check_puppet_territory, message_category="PUPPET", send_handler="_send_take_puppet_territory"),
     "CANCEL_MILITARY_ACCESS": ActionDefinition(
         "unilateral", "send", _check_existing, message_category="ACCESS",
-        send_handler="_send_cancel_military_access",
+        send_handler="_send_cancel_military_access", short_name="Cancel Mil. Access",
         announcement="We no longer require military access through your territory.",
     ),
     "REVOKE_MILITARY_ACCESS": ActionDefinition(
         "unilateral", "send", _check_existing, message_category="ACCESS",
-        send_handler="_send_revoke_military_access",
+        send_handler="_send_revoke_military_access", short_name="Revoke Mil. Access",
         announcement="Your military access through our territory has been revoked.",
     ),
     "FORWARD_MESSAGE": ActionDefinition("unilateral", "send", _check_existing, message_category="FORWARDED", send_handler="_send_forward"),
@@ -318,14 +319,14 @@ ACTION_DEFINITIONS = {
     ),
     "FACTION_INVITE": ActionDefinition(
         "bilateral", "reply", _check_faction_invite, message_category="FACTION",
-        send_handler="_send_offer", acceptance_effect="_accept_faction_invite",
+        send_handler="_send_offer", acceptance_effect="_accept_faction_invite", display_name="Invite to Faction",
         announcement="We invite your nation to join our faction.",
         cancelled_by_war=True,
         proactive_context="inviting you into our faction, since we are on good terms and would both be stronger for it",
         proposal_notice="{sender} is inviting you to join THEIR faction.",
     ),
     "JOIN_FACTION_REQ": ActionDefinition(
-        "bilateral", "reply", _check_join_faction_req, message_category="FACTION", display_name="Request to Join Faction",
+        "bilateral", "reply", _check_join_faction_req, message_category="FACTION", display_name="Request to Join Faction", short_name="Req. to Join Faction",
         send_handler="_send_offer", acceptance_effect="_accept_join_request", retaliation_handler="_retaliate_join_faction_request",
         announcement="We formally request to join your faction.",
         cancelled_by_war=True,
@@ -365,14 +366,14 @@ ACTION_DEFINITIONS = {
     ),
     "TRADE": ActionDefinition(
         "bilateral", "reply", _check_existing, message_category="TRADE",
-        send_handler="_send_offer", acceptance_effect="_accept_trade",
+        send_handler="_send_offer", acceptance_effect="_accept_trade", display_name=TRADE_DEAL_TITLE,
         announcement=f"We propose a {TRADE_DEAL_TITLE.lower()}.",
         refusal_response="REJECT_TRADE",
         proactive_context="proposing an exchange of resources, each of us sending what the other lacks",
         proposal_notice=f"{{sender}} has proposed a {TRADE_DEAL_TITLE}. Terms: {{terms}}",
     ),
     "REQ_MILITARY_ACCESS": ActionDefinition(
-        "bilateral", "reply", _check_req_military_access, message_category="ACCESS", display_name="Request Military Access",
+        "bilateral", "reply", _check_req_military_access, message_category="ACCESS", display_name="Request Military Access", short_name="Request Mil. Access",
         send_handler="_send_offer", acceptance_effect="_accept_military_access",
         announcement="We formally request military access to move our troops through your territory.",
         proactive_context="requesting military access through your territory since we are both fighting a common enemy",
@@ -401,11 +402,14 @@ REFUSAL_RESPONSE_KEYS = {action: definition.refusal_response for action, definit
                          if definition.refusal_response}
 
 
-def action_display_name(action):
-    """Return the UI label for an action, including actions supplied by mods."""
+def action_display_name(action, *, short=False):
+    """Return the UI label, with a short form for narrow controls where available."""
     definition = ACTION_DEFINITIONS.get(action)
-    if definition and definition.display_name:
-        return definition.display_name
+    if definition:
+        if short and definition.short_name:
+            return definition.short_name
+        if definition.display_name:
+            return definition.display_name
     return action.replace("_", " ").title()
 
 

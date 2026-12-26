@@ -914,11 +914,11 @@ class ConversationInteractionTests(unittest.TestCase):
             with self.subTest(verdict=verdict):
                 screen.refresh_ui()
                 buttons = {button.text: button for button in screen.offer_buttons}
-                buttons["Accept Trade" if verdict == dm.RESPONSE_ACCEPT else "Decline Trade"].callback()
+                buttons["Accept Trade Deal" if verdict == dm.RESPONSE_ACCEPT else "Decline Trade Deal"].callback()
                 self.assertEqual(dm.get_response_status(screen.map_screen.world.nation_data, "P", "A"), (verdict, "TRADE"))
                 buttons = {button.text: button for button in screen.offer_buttons}
                 undo = buttons["Undo Accept" if verdict == dm.RESPONSE_ACCEPT else "Undo Decline"]
-                opposite = buttons["Decline Trade" if verdict == dm.RESPONSE_ACCEPT else "Accept Trade"]
+                opposite = buttons["Decline Trade Deal" if verdict == dm.RESPONSE_ACCEPT else "Accept Trade Deal"]
                 self.assertFalse(undo.disabled)
                 self.assertTrue(opposite.disabled)
                 self.assertFalse(buttons["View Trade Deal"].disabled)
@@ -942,10 +942,10 @@ class ConversationInteractionTests(unittest.TestCase):
         dm.set_pending(screen.map_screen.world.nation_data, "A", "P", "TRADE", turns=1)
         dm.send_treaty_message(screen.map_screen, "A", "P", "TRADE", "Coal for oil?")
         screen.select_recipient("A")
-        self.assertEqual(self.offer_owner(screen, "Accept Trade")["msg_data"]["content"], "Coal for oil?")
+        self.assertEqual(self.offer_owner(screen, "Accept Trade Deal")["msg_data"]["content"], "Coal for oil?")
         screen.draw(pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT)))
         rect, button = next((rect, button) for rect, button in screen.offer_button_rects
-                            if button.text == "Accept Trade" and rect.width and rect.height)
+                            if button.text == "Accept Trade Deal" and rect.width and rect.height)
         for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
             screen.additional_events(pygame.event.Event(kind, button=1, pos=rect.center))
         self.assertEqual(dm.get_response_status(screen.map_screen.world.nation_data, "P", "A"),
@@ -961,17 +961,17 @@ class ConversationInteractionTests(unittest.TestCase):
         dm.set_pending(screen.map_screen.world.nation_data, "A", "P", "TRADE", turns=1)
         dm.send_treaty_message(screen.map_screen, "A", "P", "TRADE", "Coal for oil?")
         screen.select_recipient("A")
-        ratify, trade = self.offer_owner(screen, "Ratify Treaty"), self.offer_owner(screen, "Accept Trade")
+        ratify, trade = self.offer_owner(screen, "Ratify Treaty"), self.offer_owner(screen, "Accept Trade Deal")
         self.assertIsNot(ratify, trade)
         self.assertEqual(ratify["msg_data"]["content"], "Ratify our treaty.")
-        for label in ("Ratify Treaty", "Accept Trade"):
+        for label in ("Ratify Treaty", "Accept Trade Deal"):
             self.assertFalse(next(b for b in screen.offer_buttons if b.text == label).disabled)
 
     def test_an_offer_whose_message_is_gone_still_gets_a_bubble_to_answer(self):
         screen = self.make_screen()
         dm.set_pending(screen.map_screen.world.nation_data, "A", "P", "FACTION_INVITE", turns=1)
         screen.select_recipient("A")
-        owner = self.offer_owner(screen, "Accept Faction Invite")
+        owner = self.offer_owner(screen, "Accept Invite to Faction")
         self.assertEqual(owner["msg_data"]["content"], dm.announcement_for("FACTION_INVITE"))
 
     def test_an_earlier_resolved_offer_keeps_no_controls(self):
