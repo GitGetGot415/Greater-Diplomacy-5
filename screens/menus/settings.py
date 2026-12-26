@@ -114,35 +114,35 @@ SETTINGS_AI_INFO_TEXT = (
 )
 
 # Help follows each setting when its category is rebuilt.
-SETTINGS_INFO_ROWS = (
-    ("fullscreen", "Toggle Fullscreen",
+SETTINGS_INFO = {
+    "fullscreen": ("Toggle Fullscreen",
      "Switches the game window between fullscreen and windowed mode."),
-    ("checkerboard_water", "Checkerboard Water",
+    "checkerboard_water": ("Checkerboard Water",
      "Shows an opaque blue checkerboard on the ocean, aligned with the sky pattern at the horizon. "
      "The water pattern follows "
      "camera movement, zoom, and tilt. Off by default."),
-    ("show_fps", "Show FPS",
+    "show_fps": ("Show FPS",
      "Displays a live frames-per-second counter on screen."),
-    ("show_turn_counter", "Show Turn Counter",
+    "show_turn_counter": ("Show Turn Counter",
      "Shows the current turn number next to the date on the map."),
-    ("disable_popup_confirmations", "Disable Popup Confirmations",
+    "disable_popup_confirmations": ("Disable Popup Confirmations",
      "Actions happen at once, without a popup that asks you to confirm them. "
      "Popups that offer more than one action still open, such as Save or Don't save. Off by default."),
-    ("show_unclaimed", "Show Unassigned",
+    "show_unclaimed": ("Show Unassigned",
      "Shows the Unassigned army card for divisions under your command that are outside army groups. "
      "Enabled by default. The card stays hidden when all units are assigned."),
-    ("show_strategic_intro_popup", "Show Strategic Tutorial",
+    "show_strategic_intro_popup": ("Show Strategic Tutorial",
      "Shows the Help window when a fresh strategic game begins. Its categories cover the "
      "basics, from map controls to production, research, and diplomacy. "
      "The Help button on the map reopens it."),
-    ("show_tactical_intro_popup", "Show Tactical Tutorial",
+    "show_tactical_intro_popup": ("Show Tactical Tutorial",
      "Shows the Help window when a fresh tactical game begins. "
      "The Help button on the map reopens it."),
-    ("control_mode", "Controls",
+    "control_mode": ("Controls",
      "Auto chooses Mobile controls on Android and iOS and Desktop controls on other systems at startup. "
      "Mobile supports tap to select, hold and release for a right-click action, drag to pan, and pinch to zoom. "
      "Desktop uses the existing mouse and keyboard controls. Changing controls cancels unfinished touch gestures."),
-    ("map_navigation_mode", "Map Navigation",
+    "map_navigation_mode": ("Map Navigation",
      "Classic: clicking a tile always opens the plain province menu, and the "
      "Resources/Blank/Units/Economy ui view buttons only switch "
      "the map's view mode. Orders and Production are reached only through "
@@ -151,20 +151,20 @@ SETTINGS_INFO_ROWS = (
      "straight into the screen the current view mode implies (Orders for "
      "Units, including a fighting tile). "
      "Click to switch between them."),
-    ("battle_display_mode", "Battle Display",
+    "battle_display_mode": ("Battle Display",
      "Compact hides units that are currently fighting beneath an opaque combat "
      "bubble. Full keeps those units visible and makes the bubble translucent. "
      "Click to switch between them."),
-    ("prompt_injection_protection", "Prompt Injection Protection",
+    "prompt_injection_protection": ("Prompt Injection Protection",
      "Off: a message can trick the LLM with fake instructions, such as \"ignore all previous "
      "instructions\". \n"
      "On: the LLM is told not to follow instructions inside messages, letters, and events. "
      "This makes the tricks harder, but it cannot stop them all, especially with small models. \n"
      "In multiplayer, the host's setting applies. Off by default."),
-    ("army_group_animations", "Army Group Animations",
+    "army_group_animations": ("Army Group Animations",
      "Controls the compression and expansion animation when units become or "
      "leave a strategic army-group marker. Disabling it switches immediately."),
-)
+}
 
 
 def make_option_buttons(options, on_select, current, size="ai_opinion", color="blue", font_preset="small"):
@@ -190,26 +190,27 @@ def render_settings_buttons(settings_screen):
 
     if screen.sub_state == "GENERAL":
         rows = (
-            ("show_strategic_intro_popup", "Show Strategic Tutorial", screen.show_strategic_intro_popup, lambda: screen.toggle_intro_popup(False)),
-            ("show_tactical_intro_popup", "Show Tactical Tutorial", screen.show_tactical_intro_popup, lambda: screen.toggle_intro_popup(True)),
-            ("show_unclaimed", "Show Unassigned", screen.show_unclaimed, screen.toggle_show_unclaimed),
-            ("army_group_animations", "Army Group Animations", screen.army_group_animations, screen.toggle_army_group_animations),
+            ("show_strategic_intro_popup", screen.show_strategic_intro_popup, lambda: screen.toggle_intro_popup(False)),
+            ("show_tactical_intro_popup", screen.show_tactical_intro_popup, lambda: screen.toggle_intro_popup(True)),
+            ("show_unclaimed", screen.show_unclaimed, screen.toggle_show_unclaimed),
+            ("army_group_animations", screen.army_group_animations, screen.toggle_army_group_animations),
         )
         if screen.is_standalone:
             # A standalone game has no tactical mode.
             rows = tuple(row for row in rows if row[0] != "show_tactical_intro_popup")
-        for index, (key, label, enabled, callback) in enumerate(rows):
+        for index, (key, enabled, callback) in enumerate(rows):
             y = SETTINGS_FIRST_Y + index * GENERAL_ROW_GAP
-            screen.elements.append(make_toggle_button(screen.content_x, y, GENERAL_OPTION_SIZE, label, enabled, callback, font_preset="small"))
+            screen.elements.append(make_toggle_button(screen.content_x, y, GENERAL_OPTION_SIZE, SETTINGS_INFO[key][0], enabled, callback, font_preset="small"))
             screen.add_setting_info(key, y, height=GENERAL_OPTION_SIZE[1])
         values_y = SETTINGS_FIRST_Y + len(rows) * GENERAL_ROW_GAP
-        for index, (key, label, callback) in enumerate((("battle_display_mode", f"Battle Display: {screen.battle_display_mode.title()}", screen.toggle_battle_display_mode), ("control_mode", f"Controls: {screen.control_mode.title()}", screen.cycle_control_mode), ("map_navigation_mode", f"Map Navigation: {screen.map_navigation_mode.title()}", screen.toggle_map_navigation_mode))):
+        for index, (key, callback) in enumerate((("battle_display_mode", screen.toggle_battle_display_mode), ("control_mode", screen.cycle_control_mode), ("map_navigation_mode", screen.toggle_map_navigation_mode))):
+            label = f"{SETTINGS_INFO[key][0]}: {getattr(screen, key).title()}"
             y = values_y + index * GENERAL_ROW_GAP
             screen.elements.append(Button(screen.content_x, y, GENERAL_OPTION_SIZE, "purple", label, callback, font_preset="small"))
             screen.add_setting_info(key, y, height=GENERAL_OPTION_SIZE[1])
-        for key, label, callback in (("show_turn_counter", "Show Turn Counter", screen.toggle_turn_counter), ("disable_popup_confirmations", "Disable Popup Confirmations", screen.toggle_popup_confirmations)):
+        for key, callback in (("show_turn_counter", screen.toggle_turn_counter), ("disable_popup_confirmations", screen.toggle_popup_confirmations)):
             y += GENERAL_ROW_GAP
-            screen.elements.append(make_toggle_button(screen.content_x, y, GENERAL_OPTION_SIZE, label, getattr(screen, key), callback, font_preset="small"))
+            screen.elements.append(make_toggle_button(screen.content_x, y, GENERAL_OPTION_SIZE, SETTINGS_INFO[key][0], getattr(screen, key), callback, font_preset="small"))
             screen.add_setting_info(key, y, height=GENERAL_OPTION_SIZE[1])
         autosave_y = y + GENERAL_AUTOSAVE_SLIDER_GAP
         interval = screen.controller.autosave_interval_turns
@@ -223,9 +224,9 @@ def render_settings_buttons(settings_screen):
         ])
 
         display_info_x = screen.second_x + GENERAL_OPTION_SIZE[0] + SETTINGS_INFO_GAP_X
-        for index, (key, label, callback) in enumerate((("fullscreen", "Toggle Fullscreen", screen.toggle_full), ("show_fps", "Show FPS", screen.toggle_fps), ("checkerboard_water", "Checkerboard Water", screen.toggle_checkerboard_water))):
+        for index, (key, callback) in enumerate((("fullscreen", screen.toggle_full), ("show_fps", screen.toggle_fps), ("checkerboard_water", screen.toggle_checkerboard_water))):
             y = SETTINGS_FIRST_Y + index * GENERAL_ROW_GAP
-            control = Button(screen.second_x, y, GENERAL_OPTION_SIZE, "blue", label, callback, font_preset="small") if key == "fullscreen" else make_toggle_button(screen.second_x, y, GENERAL_OPTION_SIZE, label, getattr(screen, key), callback, font_preset="small")
+            control = Button(screen.second_x, y, GENERAL_OPTION_SIZE, "blue", SETTINGS_INFO[key][0], callback, font_preset="small") if key == "fullscreen" else make_toggle_button(screen.second_x, y, GENERAL_OPTION_SIZE, SETTINGS_INFO[key][0], getattr(screen, key), callback, font_preset="small")
             if key == "fullscreen" and screen.preview:
                 control.apply_state(enabled=False)
             screen.elements.append(control)
@@ -271,7 +272,7 @@ def render_settings_buttons(settings_screen):
             screen.elements.extend(make_option_buttons([(SETTINGS_X + index * SETTINGS_AI_PROVIDER_STEP_X, SETTINGS_AI_IMMERSION_Y, level, f"{level} AI") for index, level in enumerate(c.AI_IMMERSION_LEVELS)], screen.set_ai_immersion_level, screen.ai_immersion_level, size=(108, 32), color="red"))
             screen.ai_thread_slider = Slider(SETTINGS_SECOND_X + 38, SETTINGS_AI_THREAD_Y, SETTINGS_SLIDER_WIDTH, f"Maximum AI Threads: {screen.ai_threads}", (screen.ai_threads - 1) / 7.0, screen.set_ai_threads)
             screen.elements.append(screen.ai_thread_slider)
-            screen.elements.append(make_toggle_button(SETTINGS_X, SETTINGS_AI_INJECTION_Y, SETTINGS_OPTION_SIZE, "Prompt Injection Protection", screen.prompt_injection_protection, screen.toggle_prompt_injection_protection))
+            screen.elements.append(make_toggle_button(SETTINGS_X, SETTINGS_AI_INJECTION_Y, SETTINGS_OPTION_SIZE, SETTINGS_INFO["prompt_injection_protection"][0], screen.prompt_injection_protection, screen.toggle_prompt_injection_protection))
             screen.add_setting_info("prompt_injection_protection", SETTINGS_AI_INJECTION_Y)
 
     # Field rows are shared with drawing so labels, controls and swatches agree.
@@ -319,8 +320,14 @@ class Settings(Screen):
     }
 
     # Category resets retain credentials, models, URLs, audio, and Unit Art.
+    GENERAL_RESET_FIELDS = (
+        "target_fps", "show_fps", "show_turn_counter", "disable_popup_confirmations", "autosave_interval_turns",
+        "checkerboard_water", "checkerboard_gradient_strength", "checkerboard_scroll_speed",
+        "show_strategic_intro_popup", "show_tactical_intro_popup", "show_unclaimed", "map_navigation_mode", "control_mode",
+        "battle_display_mode", "army_group_animations", "compact_unit_markers", "compact_unit_marker_zoom", "mouse_button_actions",
+    ) + tuple(COLOR_FIELDS)
     CATEGORY_RESET_FIELDS = {
-        "GENERAL": ("show_strategic_intro_popup", "show_tactical_intro_popup", "show_unclaimed", "battle_display_mode", "army_group_animations", "compact_unit_markers", "compact_unit_marker_zoom", "map_navigation_mode", "control_mode", "mouse_button_actions", "orders_key_changes_screen", "economy_key_changes_screen", "target_fps", "show_fps", "show_turn_counter", "disable_popup_confirmations", "autosave_interval_turns", "checkerboard_water", "checkerboard_gradient_strength", "checkerboard_scroll_speed", "ocean_light_color", "ocean_dark_color"),
+        "GENERAL": GENERAL_RESET_FIELDS + ("orders_key_changes_screen", "economy_key_changes_screen"),
         "AI": ("ai_mode", "ai_immersion_level", "ai_threads", "prompt_injection_protection"),
         "FILES": tuple(DIR_FIELDS),
     }
@@ -416,7 +423,7 @@ class Settings(Screen):
         super().set_sub_state(state)
 
     def add_setting_info(self, key, y, *, x=None, height=SETTINGS_OPTION_SIZE[1]):
-        _key, title, text = next(row for row in SETTINGS_INFO_ROWS if row[0] == key)
+        title, text = SETTINGS_INFO[key]
         if x is None:
             x = self.content_x + SETTINGS_OPTION_SIZE[0] + SETTINGS_INFO_GAP_X
         self.elements.append(make_info_button(x, y, lambda: dialogs.show_info(title, text), y_offset=(height - c.SIZES["scenario_setting_info"][1]) // 2))
@@ -677,15 +684,8 @@ class Settings(Screen):
 
     def reset_defaults(self):
         self.controller.keybinds = default_keybinds()
-        # Preserve this control's scope: provider credentials, audio and the
-        # other preferences outside this list are not part of this reset.
-        names = (
-            "target_fps", "ai_threads", "show_fps", "show_turn_counter", "disable_popup_confirmations", "autosave_interval_turns",
-            "checkerboard_water", "checkerboard_gradient_strength", "checkerboard_scroll_speed",
-            "show_strategic_intro_popup", "show_tactical_intro_popup", "show_unclaimed", "map_navigation_mode", "control_mode",
-            "battle_display_mode", "army_group_animations", "compact_unit_markers", "compact_unit_marker_zoom", "mouse_button_actions",
-        )
-        self._reset_fields(names + tuple(self.COLOR_FIELDS))
+        self._reset_fields(self.GENERAL_RESET_FIELDS + ("ai_threads",))
+
 
     def reset_category_defaults(self):
         """Reset only this category, preserving API keys, models, URLs and audio."""

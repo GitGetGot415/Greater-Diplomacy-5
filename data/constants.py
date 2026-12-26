@@ -143,7 +143,6 @@ CORE_CONSTRUCTION_TURNS = 20
 
 REMOVE_CORE_TURNS = 2
 
-SHOW_FPS = get_starting_value("settings_config.json", "show_fps")
 
 # Show the sky checkerboard's reflection on the ocean. The pattern follows
 # the map camera's position, zoom, and tilt. Disabled by default.
@@ -1336,13 +1335,8 @@ SHUFFLE_DISABLED_TRACKS_PATH = "data/json/shuffle_disabled_tracks.json"
 STARTING_SONG_PATH = "data/json/starting_song.json"
 HILDEHRAND_CHOICE_PATH = "data/json/hildehrand_choice.json"
 # Menu portrait gradient: strength 1 matches a standard button; the slider runs 0 to the maximum.
-HILDEHRAND_GRADIENT_DEFAULT_ENABLED = get_starting_value("hildehrand_choice.json", "gradient")
-HILDEHRAND_GRADIENT_DEFAULT_STRENGTH = get_starting_value("hildehrand_choice.json", "gradient_strength")
 HILDEHRAND_GRADIENT_MAX_STRENGTH = 3.0
-# Stepped bands instead of fine smooth bands.
-HILDEHRAND_GRADIENT_DEFAULT_STEPPED = get_starting_value("hildehrand_choice.json", "gradient_stepped")
 # Stepped style: how many color bands the portrait gradient has.
-HILDEHRAND_GRADIENT_DEFAULT_BANDS = get_starting_value("hildehrand_choice.json", "gradient_bands")
 HILDEHRAND_GRADIENT_MIN_BANDS = 2
 HILDEHRAND_GRADIENT_MAX_BANDS = 64
 HISTORICAL_LEADERS_PATH = "data/json/historical_leaders.json"

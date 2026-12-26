@@ -270,13 +270,18 @@ defaults["ai_defaults"].update(local_threads=2, reenable_mode="GEMINI", ollama_u
 defaults["country_defaults"].update(conscription_slider=0.35, mat_to_fuel_slider=0.12, research_funding_slider=0.17)
 starting_defaults._cached_defaults = lambda: defaults
 import data.constants as c
-assert (c.TARGET_FPS, c.SHOW_FPS, c.DEFAULT_AI_THREADS) == (39, True, 6)
+from data.io import settings_schema
+assert (c.TARGET_FPS, settings_schema.defaults()["show_fps"], c.DEFAULT_AI_THREADS) == (39, True, 6)
 assert c.OCEAN_LIGHT_BLUE == (4, 5, 6)
 assert c.DEFAULT_FOG_OF_WAR is False and c.DEFAULT_TRUCE_TURNS == 3
 assert c.TURNS_TO_WAIT_BEFORE_WAR == 7 and c.AI_WAR_DECLARATION_CHANCE == 0.23
 assert c.DEFAULT_AI_THREADS_LOCAL == 2 and c.AI_MODE_REENABLE_FALLBACK == "GEMINI"
 from data import queries
-assert queries.DEFAULT_PORTRAIT == "fixture.png" and queries.DEFAULT_PORTRAIT_DITHERING is True
+from data.queries import content
+from unittest.mock import patch
+assert queries.DEFAULT_PORTRAIT == "fixture.png"
+with patch.object(content, "_load_cached_json", return_value={}):
+    assert queries.get_hildehrand_dithering() is True
 assert queries.get_conscription_rate({}) == 0.35
 assert queries.get_fuel_conversion_rate({}, max_conversion=0.2) == 0.12
 assert queries.get_fuel_conversion_rate({}) == 0.0

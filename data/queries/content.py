@@ -462,7 +462,6 @@ def get_starting_song():
 
 #: Fallback portrait -- the game's original default look.
 DEFAULT_PORTRAIT = starting_defaults.get_starting_value("hildehrand_choice.json", "variant")
-DEFAULT_PORTRAIT_DITHERING = starting_defaults.get_starting_value("hildehrand_choice.json", "gradient_dithering")
 
 #: Extensions accepted both when scanning assets/characters/ and when
 #: importing a new custom portrait. Broader than the curated set's plain
