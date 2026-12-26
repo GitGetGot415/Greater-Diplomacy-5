@@ -1004,11 +1004,6 @@ def go_to_orders_screen(map_screen):
         navigate_view_mode(map_screen, "UNITS")
 
 
-def go_to_battle_screen(map_screen):
-    """Legacy callback: route the map's old battle action through Orders."""
-    go_to_orders_screen(map_screen)
-
-
 def go_to_production_screen(map_screen):
     """Production sidebar button."""
     if is_classic_navigation():

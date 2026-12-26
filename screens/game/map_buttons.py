@@ -577,10 +577,6 @@ def _build_province_buttons(map_screen):
     # jump straight there unconditionally instead. See
     # screens.game.map_input.go_to_orders_screen/go_to_production_screen.
     map_screen.btn_go_orders = Button(PROVINCE_BTN_X, BTN_ORDERS_Y, "orders", "blue", "Give Orders", lambda: map_input.go_to_orders_screen(map_screen), image=icons.get("paper"), show_text=False)
-    # Retained as a compatibility object for old callers/layout code. It is
-    # never exposed: a fighting tile enters Orders first, where the lane
-    # manager can be opened after the player has access to all order controls.
-    map_screen.btn_go_battle = Button(PROVINCE_BTN_X, BTN_ORDERS_Y, "orders", "red", "Manage Battle", lambda: map_input.go_to_battle_screen(map_screen), image=icons.get("battle"), show_text=False)
     map_screen.btn_go_production = Button(PROVINCE_BTN_X, BTN_PRODUCTION_Y, "orders", "orange", "Production", lambda: map_input.go_to_production_screen(map_screen), image=icons.get("industry"), show_text=False)
 
     # Foreign Set. Rows overlap deliberately -- only one of the buttons sharing
@@ -589,8 +585,6 @@ def _build_province_buttons(map_screen):
     # handle_specific_action should queue.
     diplo_buttons = (
         ("btn_declare_war", 0, "red", "Declare War", player_diplomacy_actions.handle_declare_war),
-        ("btn_accept_req", 0, "green", "Accept Request", player_diplomacy_actions.handle_accept_req),
-        ("btn_reject_req", 1, "red", "Reject Request", player_diplomacy_actions.handle_reject_req),
         ("btn_req_mil_access", 1, "blue", "Request Mil. Access", "REQ_MILITARY_ACCESS"),
         ("btn_cancel_mil_access", 1, "orange", "Cancel Mil. Access", "CANCEL_MILITARY_ACCESS"),
         ("btn_revoke_mil_access", 2, "red", "Revoke Mil. Access", "REVOKE_MILITARY_ACCESS"),
@@ -738,7 +732,7 @@ def render_buttons(map_screen):
         map_screen.btn_ed_unit, map_screen.btn_ed_refresh, map_screen.btn_ed_edited, map_screen.btn_ed_date, map_screen.btn_ed_diplo, map_screen.btn_ed_personality, map_screen.btn_ed_scripts, map_screen.btn_ed_bulk,
         map_screen.btn_next_turn, map_screen.btn_import_turn, map_screen.btn_skip_ai, map_screen.btn_multi_turn, map_screen.btn_declare_indep, map_screen.btn_gp_edit, map_screen.btn_gp_econ, map_screen.btn_gp_rd, map_screen.btn_gp_msgs,
         map_screen.btn_gp_save, map_screen.btn_gp_settings, map_screen.btn_gp_music, map_screen.btn_gp_faction, map_screen.btn_gp_claims, map_screen.btn_gp_puppets, map_screen.btn_gp_automation, map_screen.btn_gp_politics, map_screen.btn_gp_focus, map_screen.btn_gp_factories,
-        map_screen.btn_go_orders, map_screen.btn_go_battle, map_screen.btn_go_production,
+        map_screen.btn_go_orders, map_screen.btn_go_production,
         map_screen.btn_declare_war, map_screen.btn_join_wars, map_screen.btn_call_to_arms, map_screen.btn_fac_invite,
         map_screen.btn_fac_join_req, map_screen.btn_fac_kick, map_screen.btn_fac_create,
         map_screen.btn_volunteers,
@@ -747,7 +741,7 @@ def render_buttons(map_screen):
         map_screen.btn_revoke_foreign_military_attache,
         map_screen.btn_send_home_foreign_volunteers,
         map_screen.btn_req_mil_access, map_screen.btn_cancel_mil_access, map_screen.btn_revoke_mil_access,
-        map_screen.btn_accept_req, map_screen.btn_reject_req, map_screen.btn_force_war, map_screen.btn_force_peace,
+        map_screen.btn_force_war, map_screen.btn_force_peace,
         map_screen.btn_spec_create_fac, map_screen.btn_spec_join_fac, map_screen.btn_spec_invite_fac, map_screen.btn_spec_leave_fac,
         map_screen.btn_spec_disband_fac, map_screen.btn_spec_annex, map_screen.btn_spec_delete,
         map_screen.btn_spectator, map_screen.btn_tactical, map_screen.btn_setup_focus_trees, map_screen.btn_setup_scripted_events, map_screen.btn_close_info, map_screen.btn_exit_to_menu, map_screen.btn_realtime_details,
@@ -765,28 +759,14 @@ def render_buttons(map_screen):
 #                            DYNAMIC BUTTON UPDATES                            #
 # ============================================================================ #
 
-def set_orders_or_battle(map_screen, set_btn, has_player_units):
-    """Shows the Orders entry point for both quiet and contested tiles.
-
-    Battle management lives inside Orders now, alongside Disband/Repair/
-    Bombard and retreat orders, so selecting a contested tile never skips the
-    order controls.
-
-    Neither needs units of your own to open, and Orders needs no units at all
-    -- an empty tile just opens it blank. Somebody else's battle is worth
-    reading -- it is how you find out whether the front you are about to walk
-    into is already collapsing -- and both screens refuse to edit units you do
-    not command, so viewing costs nothing. What gates them is fog of war.
-    """
+def set_province_orders_button(map_screen, set_btn, has_player_units):
+    """Offer Orders on any visible tile. Orders owns the Battle handoff."""
     province = map_screen.selected_province
     visible = queries.is_province_visible(map_screen, province["id"])
 
     orders_label = "Give Orders" if has_player_units else "View Units"
     set_btn(map_screen.btn_go_orders, visible, visible,
             orders_label, "blue" if has_player_units else "grey")
-    # Kept as a compatibility object for saved layouts and callers, but no
-    # longer exposed: the Orders screen owns the Battle handoff.
-    set_btn(map_screen.btn_go_battle, False, False, "Battle", "red")
 
 
 def layout_country_action_buttons(map_screen):
@@ -1218,7 +1198,7 @@ def _update_spectator_province_buttons(map_screen, owner):
     # Allow Spectator to view production lines
     is_land = not queries.is_water_province(map_screen.selected_province)
     set_btn(map_screen.btn_go_production, True, is_land, "View Production", "orange")
-    set_orders_or_battle(map_screen, set_btn, False)
+    set_province_orders_button(map_screen, set_btn, False)
 
 
 def _foreign_action_buttons(map_screen):
@@ -1486,7 +1466,7 @@ def _update_player_province_buttons(map_screen, owner):
     is_land = not queries.is_water_province(map_screen.selected_province)
     is_tactical = map_screen.session.tactical_mode
 
-    set_orders_or_battle(map_screen, set_btn, has_player_units)
+    set_province_orders_button(map_screen, set_btn, has_player_units)
     if owner == map_screen.session.player_country:
         if is_tactical:
             set_btn(map_screen.btn_go_production, True, False, "Tactical: Disabled", "grey")
