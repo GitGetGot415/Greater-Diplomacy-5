@@ -926,6 +926,14 @@ class UnitCommandControls:
             self.cancel_bombard_targeting(refresh=False)
             self._finish_batch_command("Unload", unloaded)
 
+    def _target_province_at(self, position):
+        """Carrier targeting reads the unit icon under the pointer first, because icons can cover nearby tiles."""
+        if self._air_target_mission == "CARRIER":
+            province = map_input.unit_stack_province_at(self.map_screen, position)
+            if province is not None:
+                return province
+        return queries.get_clicked_province(position, self.map_screen)
+
     def set_air_target(self, destination):
         """Validate the captured selection before replacing any aircraft orders."""
         if not self._air_target_records:
@@ -1135,7 +1143,7 @@ class UnitCommandControls:
             self._consume_bombard_target_release = True
             self.map_screen.unit_selection_drag = None
             if not on_ui:
-                dest = queries.get_clicked_province(event.pos, self.map_screen)
+                dest = self._target_province_at(event.pos)
                 if dest:
                     self.set_bombard_target(self.bombarding_unit_actual_index, dest,
                                             self.bombarding_unit_province)
@@ -1155,7 +1163,7 @@ class UnitCommandControls:
                 and map_input.mouse_button_has_action(event, "issue_orders")):
             self.map_screen.unit_selection_drag = None
             if event.type == pygame.MOUSEBUTTONUP and not on_ui:
-                destination = queries.get_clicked_province(event.pos, self.map_screen)
+                destination = self._target_province_at(event.pos)
                 if destination:
                     self.set_bombard_target(self.bombarding_unit_actual_index, destination,
                                             self.bombarding_unit_province)

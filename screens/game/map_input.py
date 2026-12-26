@@ -81,6 +81,18 @@ def _unit_stack_at(map_screen, position):
     return None
 
 
+def unit_stack_province_at(map_screen, position):
+    """Return the tile of the unit stack under a screen position, or None.
+
+    A merged marker can hold units from several tiles, so it names no single tile.
+    """
+    stack = _unit_stack_at(map_screen, position)
+    if stack is None:
+        return None
+    present = {id(unit) for unit in queries.units_with_carrier_aircraft(stack["province"].get("units", []))}
+    return stack["province"] if all(id(unit) in present for unit in stack["units"]) else None
+
+
 def units_in_selection_box(map_screen, rect):
     """Return the units a dragged box selects, and the first one's province.
 

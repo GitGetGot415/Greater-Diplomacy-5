@@ -135,6 +135,7 @@ def bare_orders_screen():
     screen.bombarding_unit_index = None
     screen._consume_bombard_target_release = False
     screen._air_target_records = []
+    screen._air_target_mission = None
     return screen
 
 

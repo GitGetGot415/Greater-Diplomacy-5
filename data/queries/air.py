@@ -259,6 +259,14 @@ def choose_landing_carrier(context, unit, base, target, planned=()):
     current = aircraft_carrier_of(unit, base)
     ships = carriers_for_landing(context, unit, target)
     if not ships:
+        # An integrated puppet's aircraft and carriers share a commander with their master's, but not an owner.
+        # Check only ships of that commander, so the message cannot reveal a hidden foreign carrier.
+        nation_data = world_for(context).nation_data
+        commander = queries.unit_command_country(unit, nation_data)
+        if any(ship.get("health", 0) > 0 and aircraft_capacity(ship, context=context) > 0
+               and ship.get("owner") != unit.get("owner")
+               and queries.unit_command_country(ship, nation_data) == commander for ship in target.get("units", ())):
+            raise ValueError("Aircraft can land only on carriers of their own country.")
         raise ValueError("Aircraft can land only on one of your aircraft carriers there.")
     if ships == [current]:
         raise ValueError("This aircraft is already aboard that carrier.")

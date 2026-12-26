@@ -144,6 +144,23 @@ class CarrierRuleTests(CarrierFixture, unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "your aircraft carriers"):
             self.fly(self.bomber, self.base, self.sea)
 
+    def test_puppet_aircraft_refused_by_a_master_carrier_get_their_own_message(self):
+        nations = self.game.world.nation_data
+        nations["A"]["puppets"] = ["C"]
+        nations["C"].update(master="A", puppet_type=c.PUPPET_TYPE_INTEGRATED)
+        nations["A"]["at_war_with"] = nations["C"]["at_war_with"] = ["B"]
+        for puppet_unit, master_unit in ((self.bomber, self.ship), (self.ship, self.bomber)):
+            with self.subTest(puppet_unit=puppet_unit["type"]):
+                master_unit["owner"] = "A"
+                master_unit.pop("puppet_commander", None)
+                puppet_unit.update(owner="C", puppet_commander="A")
+                with self.assertRaisesRegex(ValueError, "their own country"):
+                    self.fly(self.bomber, self.base, self.sea, "CARRIER")
+        # The player does not command this carrier, so the message must not reveal it.
+        self.ship.pop("puppet_commander")
+        with self.assertRaisesRegex(ValueError, "your aircraft carriers"):
+            self.fly(self.bomber, self.base, self.sea, "CARRIER")
+
     def test_docked_carrier_loads_and_unloads_at_its_port(self):
         self.sea["units"].remove(self.ship)
         self.base["units"].append(self.ship)
@@ -490,6 +507,34 @@ class CarrierInterfaceTests(CarrierFixture, unittest.TestCase):
         self.choose_mission(planes[1], self.port, "CARRIER")
         self.orders.set_air_target(self.sea)
         self.assertEqual(queries.air_unit_mission(planes[1]), "NONE")
+
+    def click_target(self, mission, stack, button):
+        """Click a map point where a unit icon covers the port tile, and return the aircraft's order."""
+        plane = wing(self.port)
+        self.open_orders(plane, province=self.port)
+        self.choose_mission(plane, self.port, mission)
+        position = next((x, y) for x in range(0, c.SCREEN_WIDTH, 20) for y in range(0, c.SCREEN_HEIGHT, 20)
+                        if not self.orders.panel_rect.collidepoint(x, y)
+                        and not map_input.map_ui_bar_at_position(self.game, (x, y)))
+        self.game.unit_hover_hitboxes = [dict(stack, rect=pygame.Rect(position, (1, 1)))]
+        with patch.object(queries, "get_clicked_province", return_value=self.port):
+            for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+                self.orders.handle_events([pygame.event.Event(kind, pos=position, button=button)])
+        return plane.get("order") or {}
+
+    def test_carrier_target_click_on_a_unit_icon_selects_the_tile_of_that_unit(self):
+        self.ship["carrier_aircraft"] = []
+        icon = {"province": self.sea, "units": [self.ship]}
+        for button in (1, 3):
+            with self.subTest(button=button):
+                self.assertEqual(self.click_target("CARRIER", icon, button).get("carrier_id"), self.ship["unit_id"])
+
+    def test_target_click_uses_the_tile_for_other_missions_and_merged_markers(self):
+        self.ship["carrier_aircraft"] = []
+        icon = {"province": self.sea, "units": [self.ship]}
+        self.assertEqual(self.click_target("MOVE", icon, 1).get("target_id"), self.port["id"])
+        merged = {"province": self.sea, "units": [self.ship, wing(self.port)]}
+        self.assertNotIn("carrier_id", self.click_target("CARRIER", merged, 1))
 
     def test_landing_shows_the_carrier_icon_in_orders_and_on_the_map(self):
         plane, transport = wing(self.port), wing(self.port, "Monoplane Transport I")
