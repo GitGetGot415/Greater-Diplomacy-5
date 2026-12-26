@@ -50,10 +50,11 @@ from data.multiplayer.realtime.relay import (
     relay_cloud_init,
     validate_relay_invite,
     _api_request,
+    _read_control,
     _relay_firewall_payload,
     DigitalOceanRelayTask,
 )
-from data.multiplayer.realtime.relay_service import Relay
+from data.multiplayer.realtime.relay_service import Relay, host_key_digest, send_control
 from data.map.load_map import _saved_player_view
 from data.multiplayer.realtime.networking import (
     MAX_LAN_MATCHES,
@@ -472,10 +473,12 @@ class RelayTransportTests(unittest.TestCase):
     def test_relay_invite_validation_and_cloud_init_exclude_provider_credentials(self):
         invite = decode_invite(encode_relay_invite("203.0.113.7", 443, "a" * 32, "b" * 64, "c" * 32))
         self.assertEqual(validate_relay_invite(invite)["relay_host"], "203.0.113.7")
-        cloud_init = relay_cloud_init()
+        cloud_init = relay_cloud_init("h" * 32)
         self.assertIn("gd5-relay.service", cloud_init)
         self.assertIn("ssh_pwauth: false", cloud_init)
         self.assertNotIn("DigitalOcean", cloud_init)
+        self.assertIn("realtime_relay_service.py " + host_key_digest("h" * 32), cloud_init)
+        self.assertNotIn("h" * 32, cloud_init)
         firewall = _relay_firewall_payload(42)
         self.assertEqual(firewall["droplet_ids"], [42])
         self.assertEqual(firewall["inbound_rules"],
@@ -492,7 +495,7 @@ class RelayTransportTests(unittest.TestCase):
         self.assertIs(open_url.call_args.kwargs["context"], context)
 
     def test_relay_task_exposes_a_nonempty_progress_status(self):
-        task = DigitalOceanRelayTask("x" * 24, "a" * 32)
+        task = DigitalOceanRelayTask("x" * 24, "a" * 32, "h" * 32)
         self.assertIn("Ready", task.status)
 
     def test_client_send_reports_a_broken_pipe_without_blocking_the_ui(self):
@@ -641,7 +644,7 @@ class RelayTransportTests(unittest.TestCase):
         screen.go_to.assert_called_once_with("REALTIME_LOBBY")
 
     def _start_relay(self):
-        relay, stopped = Relay(), threading.Event()
+        relay, stopped = Relay(host_key_digest("h" * 32)), threading.Event()
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         listener.bind(("127.0.0.1", 0)); listener.listen(); listener.settimeout(.05)
@@ -680,6 +683,126 @@ class RelayTransportTests(unittest.TestCase):
             finally:
                 server.stop()
                 stopped.set(); listener.close()
+
+    def _relay_stream(self, relay):
+        """Return the caller's end of a stream that the relay serves."""
+        served, stream = socket.socketpair()
+        self.addCleanup(stream.close)
+        stream.settimeout(5)
+        threading.Thread(target=relay.serve, args=(served,), daemon=True).start()
+        return stream
+
+    def _relay_request(self, relay, **request):
+        stream = self._relay_stream(relay)
+        send_control(stream, request)
+        return stream, _read_control(stream)
+
+    def _relay_with_room(self):
+        relay = Relay(host_key_digest("h" * 32))
+        control, reply = self._relay_request(relay, kind="host_register", session="s" * 32,
+                                             host_key="h" * 32, join_key="j" * 32)
+        self.assertTrue(reply["ok"])
+        return relay, control
+
+    def _assert_relay_closed(self, stream):
+        try:
+            self.assertEqual(stream.recv(1), b"")
+        except ConnectionError:
+            pass
+
+    def _wait_until(self, condition):
+        deadline = time.monotonic() + 5
+        while not condition() and time.monotonic() < deadline:
+            time.sleep(.01)
+        self.assertTrue(condition())
+
+    def test_relay_refuses_a_room_from_any_other_host(self):
+        relay = Relay(host_key_digest("h" * 32))
+        stream, reply = self._relay_request(relay, kind="host_register", session="s" * 32,
+                                            host_key="x" * 32, join_key="j" * 32)
+        self.assertFalse(reply["ok"])
+        self._assert_relay_closed(stream)
+        self.assertEqual(relay.rooms, {})
+
+    def test_relay_ends_a_request_that_arrives_too_slowly(self):
+        relay = Relay(host_key_digest("h" * 32))
+        with mock.patch("data.multiplayer.realtime.relay_service.IDENTIFY_SECONDS", 0.3):
+            stream = self._relay_stream(relay)
+            self._wait_until(lambda: relay.unidentified == 1)
+            # Each byte arrives well within the limit, but the full request does not.
+            started = time.monotonic()
+            try:
+                stream.sendall(struct.pack("!I", 1000))
+                while time.monotonic() - started < 5:
+                    stream.sendall(b"x")
+                    time.sleep(.05)
+            except ConnectionError:
+                pass
+            self.assertLess(time.monotonic() - started, 5)
+            self._wait_until(lambda: relay.unidentified == 0)
+
+    def test_relay_refuses_connections_while_too_many_are_unidentified(self):
+        relay, control = self._relay_with_room()
+        with mock.patch("data.multiplayer.realtime.relay_service.MAX_UNIDENTIFIED_CONNECTIONS", 1):
+            idle = self._relay_stream(relay)
+            self._wait_until(lambda: relay.unidentified == 1)
+            self._assert_relay_closed(self._relay_stream(relay))
+            # The registered host is not affected.
+            send_control(control, {"kind": "heartbeat"})
+            self.assertEqual(_read_control(control)["type"], "heartbeat")
+            # The slot opens again when the idle stream ends.
+            idle.close()
+            self._wait_until(lambda: relay.unidentified == 0)
+            _stream, reply = self._relay_request(relay, kind="client_connect", session="s" * 32, join_key="j" * 32)
+            self.assertTrue(reply["ok"])
+
+    def test_relay_limits_players_that_wait_for_the_host(self):
+        relay, _control = self._relay_with_room()
+        join = {"kind": "client_connect", "session": "s" * 32, "join_key": "j" * 32}
+        with mock.patch("data.multiplayer.realtime.relay_service.MAX_PENDING_CLIENTS", 1), \
+             mock.patch("data.multiplayer.realtime.relay_service.PENDING_SECONDS", 0.5):
+            waiting, reply = self._relay_request(relay, **join)
+            self.assertTrue(reply["ok"])
+            _refused, reply = self._relay_request(relay, **join)
+            self.assertFalse(reply["ok"])
+            # The host never answers, so the wait ends.
+            self._assert_relay_closed(waiting)
+            self.assertEqual(relay.pending, {})
+
+    def test_relay_ends_waiting_players_when_the_host_leaves(self):
+        relay, control = self._relay_with_room()
+        waiting, reply = self._relay_request(relay, kind="client_connect", session="s" * 32, join_key="j" * 32)
+        self.assertTrue(reply["ok"])
+        control.close()
+        self._assert_relay_closed(waiting)
+        self.assertEqual((relay.rooms, relay.pending), ({}, {}))
+
+    def test_relay_pairs_a_waiting_player_only_with_the_host(self):
+        relay, control = self._relay_with_room()
+        with mock.patch("data.multiplayer.realtime.relay_service.PENDING_SECONDS", 0.5):
+            player, _reply = self._relay_request(relay, kind="client_connect", session="s" * 32, join_key="j" * 32)
+            peer = {"kind": "host_peer", "session": "s" * 32, "peer_id": _read_control(control)["peer_id"]}
+            _stranger, reply = self._relay_request(relay, host_key="x" * 32, **peer)
+            self.assertFalse(reply["ok"])
+            host, reply = self._relay_request(relay, host_key="h" * 32, **peer)
+            self.assertTrue(reply["ok"])
+            # A paired player stays connected after the wait limit passes.
+            time.sleep(.7)
+            player.sendall(b"hello")
+            self.assertEqual(host.recv(5), b"hello")
+
+    def test_relay_keeps_accepting_after_the_machine_runs_out_of_resources(self):
+        relay, connection = Relay(host_key_digest("h" * 32)), mock.Mock()
+        listener = mock.Mock()
+        listener.accept.side_effect = [OSError("Too many open files"), (connection, None), (connection, None)]
+        listener.fileno.side_effect = [3, 3, 3, -1]
+        served = mock.Mock()
+        with mock.patch("data.multiplayer.realtime.relay_service.ACCEPT_RETRY_SECONDS", 0), \
+             mock.patch("data.multiplayer.realtime.relay_service.threading.Thread",
+                        side_effect=[RuntimeError("can't start new thread"), served]):
+            relay.accept_connections(listener)
+        connection.close.assert_called_once_with()
+        served.start.assert_called_once_with()
 
 
 class RealtimeExitTests(unittest.TestCase):

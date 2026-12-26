@@ -24,6 +24,7 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from data.multiplayer.realtime.relay_service import host_key_digest
 from data.multiplayer.realtime.session import PROTOCOL_VERSION, RealtimeError
 from data.platform import IS_WEB, verified_https_context
 
@@ -202,8 +203,8 @@ def relay_service_source() -> str:
         raise RealtimeError("The packaged relay service file is missing.") from exc
 
 
-def relay_cloud_init() -> str:
-    """Cloud-init payload that installs and starts one self-contained relay."""
+def relay_cloud_init(host_key: str) -> str:
+    """Cloud-init payload that installs and starts one self-contained relay for one host."""
     encoded = base64.b64encode(relay_service_source().encode("utf-8")).decode("ascii")
     return """#cloud-config
 ssh_pwauth: false
@@ -223,15 +224,18 @@ write_files:
       Wants=network-online.target
       [Service]
       Type=simple
-      ExecStart=/usr/bin/python3 /opt/gd5-relay/realtime_relay_service.py
+      ExecStart=/usr/bin/python3 /opt/gd5-relay/realtime_relay_service.py {digest}
       Restart=always
       RestartSec=2
+      # Each player uses two sockets and two threads, which can pass the system defaults.
+      LimitNOFILE=4096
+      TasksMax=4096
       [Install]
       WantedBy=multi-user.target
 runcmd:
   - systemctl daemon-reload
   - systemctl enable --now gd5-relay.service
-""".format(source=encoded)
+""".format(source=encoded, digest=host_key_digest(host_key))
 
 
 def _api_request(token: str, method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -270,8 +274,9 @@ class TemporaryRelay:
 
 class DigitalOceanRelayTask:
     """Create one short-lived relay without freezing pygame's event loop."""
-    def __init__(self, token: str, session_id: str, region: str = DEFAULT_RELAY_REGION,
+    def __init__(self, token: str, session_id: str, host_key: str, region: str = DEFAULT_RELAY_REGION,
                  size: str = DEFAULT_RELAY_SIZE):
+        self.host_key = host_key
         self.token, self.session_id, self.region, self.size = token.strip(), session_id, region.strip(), size.strip()
         self.result: TemporaryRelay | None = None
         self.error: str | None = None
@@ -305,7 +310,7 @@ class DigitalOceanRelayTask:
             payload = {"name": "gd5-relay-" + self.session_id[:10], "region": self.region,
                        "size": self.size, "image": "ubuntu-24-04-x64", "backups": False,
                        "ipv6": False, "monitoring": False,
-                       "user_data": relay_cloud_init()}
+                       "user_data": relay_cloud_init(self.host_key)}
             created = _api_request(self.token, "POST", "/droplets", payload).get("droplet", {})
             if not isinstance(created, dict) or not isinstance(created.get("id"), int):
                 raise RealtimeError("DigitalOcean did not return the temporary relay ID.")

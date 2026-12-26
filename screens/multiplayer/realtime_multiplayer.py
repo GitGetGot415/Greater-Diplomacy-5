@@ -341,7 +341,7 @@ class Realtime_Host_Setup(_RealtimeScreen):
             if self.relay_enabled:
                 self.relay_host_key, self.relay_join_key = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
                 self.relay_task = DigitalOceanRelayTask(self.relay_token, session.session_id,
-                                                         self.relay_region, self.relay_size)
+                                                         self.relay_host_key, self.relay_region, self.relay_size)
                 self.relay_task.start()
                 self.go_to("REALTIME_RELAY_PROVISION")
                 return
