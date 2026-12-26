@@ -1,15 +1,12 @@
 """Python binding for libmygrant (include/mygrant/mygrant.h), by ctypes.
 
-Vendored from github.com/Pr1nted/mygrant v0.2.0 (bindings/python/mygrant.py). Only
-_candidates() differs: it also looks in the game folder, three levels up.
-
     import mygrant
     mygrant.prepare(od_dir=..., gd5_dir=..., data_dir=...)       # once; slow, call from a thread
     s = mygrant.start(mode="join_gd5", gd5_invite="gd5rt:...", data_dir=...)
     s.status()      # {"state": "waiting_for_game", "local_url": "ws://127.0.0.1:27015", ...}
     s.stop()
 
-The library is looked for in $MYGRANT_LIB, beside this file, in the game folder and in ../../build.
+The library is looked for in $MYGRANT_LIB, beside this file, and in ../../build.
 """
 import ctypes
 import json
@@ -30,8 +27,7 @@ def _candidates():
     env = os.environ.get("MYGRANT_LIB")
     if env:
         yield env
-    game = os.path.abspath(os.path.join(here, "..", "..", ".."))
-    for d in (here, os.path.join(here, "lib"), game, os.path.join(game, "lib"), os.path.join(here, "..", "..", "build"), os.path.join(here, "..", "..", "lib")):
+    for d in (here, os.path.join(here, "lib"), os.path.join(here, "..", "..", "build"), os.path.join(here, "..", "..", "lib")):
         for n in names:
             yield os.path.join(d, n)
 

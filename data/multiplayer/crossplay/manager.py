@@ -42,6 +42,21 @@ def game_root():
     return os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 
+def _game_folder_library():
+    """A libmygrant beside the game (the binding itself looks in $MYGRANT_LIB and
+    its own folder), or None to let the binding search."""
+    if os.environ.get("MYGRANT_LIB"):
+        return None
+    names = {"darwin": ["libmygrant.dylib"], "win32": ["mygrant.dll", "libmygrant.dll"]}.get(sys.platform, ["libmygrant.so"])
+    root = game_root()
+    for folder in (root, os.path.join(root, "lib")):
+        for name in names:
+            path = os.path.join(folder, name)
+            if os.path.exists(path):
+                return path
+    return None
+
+
 def binding():
     """The mygrant binding, or None when the library cannot be loaded."""
     global _binding, _binding_error
@@ -50,7 +65,7 @@ def binding():
     try:
         # Optional native library: any failure to load it means "not installed", never a broken game.
         from data.multiplayer.crossplay import mygrant_binding
-        mygrant_binding.load()
+        mygrant_binding.load(_game_folder_library())
     except (ImportError, OSError, RuntimeError) as exc:
         _binding_error = str(exc)
         return None
