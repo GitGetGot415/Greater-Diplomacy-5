@@ -8,6 +8,7 @@ import time
 import unittest
 import tempfile
 import socket
+import socketserver
 import ssl
 import struct
 import pygame
@@ -61,8 +62,11 @@ from data.multiplayer.realtime.networking import (
     LanMatchAdvertiser,
     LanMatchBrowser,
     PortMappingResult,
+    _is_router_url,
     _local_ipv4_addresses,
+    _router_response,
     _soap_request,
+    _upnp_service,
     automatic_tcp_port_mapping,
     host_network_diagnostics,
     is_public_ipv4,
@@ -446,12 +450,103 @@ class ConvenienceNetworkingTests(unittest.TestCase):
     def test_soap_request_escapes_values_and_service_type(self):
         value = 'A & B</NewPortMappingDescription><NewEnabled>0</NewEnabled> "quoted"'
         service_type = 'urn:test"><injected/>&'
-        with mock.patch("data.multiplayer.realtime.networking.urllib.request.urlopen") as urlopen:
+        with mock.patch("data.multiplayer.realtime.networking._ROUTER_OPENER.open") as router_open:
             _soap_request("http://192.168.1.1/control", service_type, "AddPortMapping", {"NewPortMappingDescription": value}, 1.0)
-        root = element_tree.fromstring(urlopen.call_args.args[0].data)
+        root = element_tree.fromstring(router_open.call_args.args[0].data)
         action = root.find("{*}Body")[0]
         self.assertEqual(action.tag, f"{{{service_type}}}AddPortMapping")
         self.assertEqual([(child.tag, child.text) for child in action], [("NewPortMappingDescription", value)])
+
+    def discover_router(self, replies, descriptions):
+        """Run UPnP discovery on fake SSDP replies and return the service and fetched URLs."""
+        discovery = mock.MagicMock()
+        discovery.__enter__.return_value = discovery
+        discovery.recvfrom.side_effect = [
+            (f"HTTP/1.1 200 OK\r\nLOCATION: {location}\r\n\r\n".encode("ascii"), (sender, 1900))
+            for sender, location in replies] + [socket.timeout()]
+        fetched = []
+
+        def fetch(location, _limit, _timeout):
+            fetched.append(location)
+            description = descriptions[location]
+            if isinstance(description, Exception):
+                raise description
+            return description
+
+        with mock.patch("data.multiplayer.realtime.networking.socket.socket", return_value=discovery), \
+             mock.patch("data.multiplayer.realtime.networking._router_response", side_effect=fetch):
+            return _upnp_service(5.0), fetched
+
+    @staticmethod
+    def router_description(control_url):
+        return (f"<root><service><serviceType>urn:schemas-upnp-org:service:WANIPConnection:1</serviceType>"
+                f"<controlURL>{control_url}</controlURL></service></root>").encode("ascii")
+
+    def test_router_url_must_be_on_the_local_device_that_replied(self):
+        self.assertTrue(_is_router_url("http://192.168.1.1:5000/root.xml", "192.168.1.1"))
+        self.assertTrue(_is_router_url("http://169.254.10.2/root.xml", "169.254.10.2"))
+        for url, sender in (("http://192.168.1.50/root.xml", "192.168.1.1"),
+                            ("http://127.0.0.1/root.xml", "127.0.0.1"),
+                            ("http://0.0.0.0/root.xml", "0.0.0.0"),
+                            ("http://8.8.8.8/root.xml", "8.8.8.8"),
+                            ("http://router.local/root.xml", "192.168.1.1"),
+                            ("http://192.168.1.50@192.168.1.1/root.xml", "192.168.1.1"),
+                            ("https://192.168.1.1/root.xml", "192.168.1.1"),
+                            ("file://192.168.1.1/root.xml", "192.168.1.1"),
+                            ("http://192.168.1.1:port/root.xml", "192.168.1.1"),
+                            ("http://[bad/root.xml", "192.168.1.1")):
+            with self.subTest(url=url, sender=sender):
+                self.assertFalse(_is_router_url(url, sender))
+
+    def test_upnp_discovery_skips_bad_replies_and_finds_the_router(self):
+        router = "http://192.168.1.1:5000/root.xml"
+        # The rejected replies outnumber the location limit, so they must not use its space.
+        rejected = [("192.168.1.66", f"http://192.168.1.{number}/admin") for number in range(10, 16)]
+        broken = {"http://192.168.1.70/root.xml": OSError("bad reply"),
+                  "http://192.168.1.71/root.xml": b"<root>",
+                  "http://192.168.1.72/root.xml": b'<?xml version="1.0" encoding="unknown"?><root/>'}
+        replies = rejected + [(location.split("/")[2], location) for location in broken] + [("192.168.1.1", router)]
+        service, fetched = self.discover_router(replies, {**broken, router: self.router_description("/control")})
+        self.assertEqual(service, ("http://192.168.1.1:5000/control", "urn:schemas-upnp-org:service:WANIPConnection:1"))
+        self.assertEqual(fetched, [*broken, router])
+
+    def test_upnp_control_url_must_stay_on_the_router(self):
+        router = "http://192.168.1.1:5000/root.xml"
+        for control_url in ("http://192.168.1.50/admin", "//192.168.1.50/admin", "http://127.0.0.1/admin", "http://[bad/"):
+            with self.subTest(control_url=control_url):
+                service, _fetched = self.discover_router([("192.168.1.1", router)],
+                                                         {router: self.router_description(control_url)})
+                self.assertIsNone(service)
+
+    def test_router_requests_reject_redirects_and_invalid_replies(self):
+        requests = []
+        replies = {b"/redirect": b"HTTP/1.1 302 Found\r\nLocation: /target\r\nContent-Length: 0\r\n\r\n",
+                   b"/invalid": b"not http\r\n\r\n",
+                   b"/valid": b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"}
+
+        class Handler(socketserver.StreamRequestHandler):
+            def handle(self):
+                path = self.rfile.readline().split()[1]
+                requests.append(path)
+                while self.rfile.readline().strip():
+                    pass
+                self.wfile.write(replies[path])
+
+        with socketserver.TCPServer(("127.0.0.1", 0), Handler) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            base = f"http://127.0.0.1:{server.server_address[1]}"
+            try:
+                # A proxy setting must not change where router requests go.
+                with mock.patch.dict(os.environ, {"http_proxy": "http://127.0.0.1:1", "no_proxy": ""}):
+                    self.assertEqual(_router_response(f"{base}/valid", 16, 5.0), b"ok")
+                for path in ("/redirect", "/invalid"):
+                    with self.subTest(path=path), self.assertRaises(OSError):
+                        _router_response(f"{base}{path}", 16, 5.0)
+            finally:
+                server.shutdown()
+                thread.join(5.0)
+        self.assertEqual(requests, [b"/valid", b"/redirect", b"/invalid"])
 
     def test_default_address_falls_back_to_loopback_without_a_route(self):
         probe = FakeAddressProbe(error=OSError("no route"))

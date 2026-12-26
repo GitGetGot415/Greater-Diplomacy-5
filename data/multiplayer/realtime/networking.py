@@ -15,6 +15,7 @@ invites and manual port forwarding continue to work unchanged.
 
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import json
 import platform
@@ -24,12 +25,11 @@ import struct
 import subprocess
 import threading
 import time
-import urllib.error
 import urllib.request
 import xml.etree.ElementTree as element_tree
 from dataclasses import dataclass, field
 from typing import Any, Callable
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 from xml.sax.saxutils import escape, quoteattr
 
 from data.platform import IS_WEB
@@ -369,6 +369,35 @@ def default_gateway() -> str | None:
     return None
 
 
+# This opener has only plain HTTP handlers.  Without redirect or proxy handlers,
+# a request cannot leave the checked router address.
+_ROUTER_OPENER = urllib.request.OpenerDirector()
+for _handler in (urllib.request.HTTPHandler, urllib.request.HTTPDefaultErrorHandler, urllib.request.HTTPErrorProcessor):
+    _ROUTER_OPENER.add_handler(_handler())
+
+
+def _is_router_url(url: str, sender_address: str) -> bool:
+    """True only for an HTTP URL on the local device that sent the SSDP reply."""
+    try:
+        parts = urlsplit(url)
+        host = ipaddress.ip_address(parts.hostname or "")
+        parts.port  # Reading the port raises ValueError if it is invalid.
+    except ValueError:
+        return False
+    return (parts.scheme == "http" and "@" not in parts.netloc and host.version == 4
+            and str(host) == sender_address and host.is_private
+            and not (host.is_loopback or host.is_unspecified or host.is_multicast))
+
+
+def _router_response(target: str | urllib.request.Request, limit: int, timeout: float) -> bytes:
+    """Read a reply from a checked router URL.  An unusable reply is an OSError."""
+    try:
+        with _ROUTER_OPENER.open(target, timeout=timeout) as response:
+            return response.read(limit)
+    except (http.client.HTTPException, ValueError) as exc:
+        raise OSError(f"The router sent an invalid HTTP reply: {exc}") from exc
+
+
 def _soap_request(control_url: str, service_type: str, action: str, arguments: dict[str, str],
                   timeout: float) -> bytes:
     values = "".join(f"<{name}>{escape(value)}</{name}>" for name, value in arguments.items())
@@ -381,39 +410,41 @@ def _soap_request(control_url: str, service_type: str, action: str, arguments: d
         "Content-Type": "text/xml; charset=\"utf-8\"",
         "SOAPAction": f'"{service_type}#{action}"',
     })
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return response.read(MAX_DISCOVERY_BYTES * 4)
+    return _router_response(request, MAX_DISCOVERY_BYTES * 4, timeout)
 
 
 def _upnp_service(timeout: float) -> tuple[str, str] | None:
     search = ("M-SEARCH * HTTP/1.1\r\nHOST:239.255.255.250:1900\r\n"
               "MAN:\"ssdp:discover\"\r\nMX:1\r\n"
               "ST:urn:schemas-upnp-org:device:InternetGatewayDevice:1\r\n\r\n").encode("ascii")
-    locations: list[str] = []
+    locations: list[tuple[str, str]] = []
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP) as discovery:
         discovery.settimeout(timeout)
         discovery.sendto(search, ("239.255.255.250", 1900))
         end = time.monotonic() + timeout
         while time.monotonic() < end and len(locations) < 4:
             try:
-                response, _sender = discovery.recvfrom(8192)
+                response, sender = discovery.recvfrom(8192)
             except socket.timeout:
                 break
             headers = response.decode("iso-8859-1", "ignore").splitlines()
             location = next((line.split(":", 1)[1].strip() for line in headers
                              if line.lower().startswith("location:")), None)
-            if location and location.startswith("http") and location not in locations:
-                locations.append(location)
-    for location in locations:
+            if location and _is_router_url(location, sender[0]) and (location, sender[0]) not in locations:
+                locations.append((location, sender[0]))
+    for location, sender_address in locations:
         try:
-            with urllib.request.urlopen(location, timeout=timeout) as response:
-                root = element_tree.fromstring(response.read(256 * 1024))
+            root = element_tree.fromstring(_router_response(location, 256 * 1024, timeout))
             for service in root.findall(".//{*}service"):
                 service_type = service.findtext("{*}serviceType", "")
                 control = service.findtext("{*}controlURL", "")
                 if control and ("WANIPConnection" in service_type or "WANPPPConnection" in service_type):
-                    return urljoin(location, control), service_type
-        except (OSError, urllib.error.URLError, element_tree.ParseError):
+                    # An absolute controlURL replaces the checked host, so check the result too.
+                    control_url = urljoin(location, control)
+                    if _is_router_url(control_url, sender_address):
+                        return control_url, service_type
+        except (OSError, ValueError, LookupError, element_tree.ParseError):
+            # The XML parser reports unsupported text encodings as ValueError or LookupError.
             continue
     return None
 
@@ -455,7 +486,7 @@ def try_upnp_port_mapping(local_address: str, port: int, timeout: float = 1.5) -
 
         return PortMappingResult("UPnP", "UPnP created a TCP mapping.", external_address, port,
                                  _release=release)
-    except (OSError, urllib.error.URLError, urllib.error.HTTPError, element_tree.ParseError, ValueError) as exc:
+    except (OSError, ValueError, LookupError, element_tree.ParseError) as exc:
         return PortMappingResult("UPnP", f"UPnP could not create a mapping: {exc}")
 
 
