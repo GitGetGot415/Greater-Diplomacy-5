@@ -3350,6 +3350,7 @@ class _Front:
         self.marches = {}  # {tile: land steps to the front} without entering enemy land
         self.held = 0.0  # Strength of this nation's and its friends' units near the front
         self.missing = 0.0  # Strength still wanted, less what is already on its way
+        self.spare = 0.0  # Strength near the front beyond what it needs
 
     def join(self, strength):
         """Books units of `strength` that are on their way."""
@@ -3366,6 +3367,15 @@ class _QuietBorder:
     def threatened(self, leaving=0.0):
         """Whether the neighbor is a threat once units of `leaving` strength have left."""
         return self.theirs > self.ratio * max(0.0, self.ours - leaving)
+
+    @property
+    def missing(self):
+        """The strength that would end the threat."""
+        return max(0.0, self.theirs / self.ratio - self.ours)
+
+    def join(self, strength):
+        """Books units of `strength` that are on their way."""
+        self.ours += strength
 
 
 class _Redeployment:
@@ -3435,6 +3445,21 @@ class _Redeployment:
             front.held = sum(queries.calculate_unit_strength(unit) for unit, tile in friends
                              if reach.get(tile, inf) <= queries.unit_movement_speed(unit) * turns)
             front.missing = max(0.0, threat * ai_tuning.AI_FRONT_STRENGTH_MARGIN - front.held)
+            if not front.missing and self._secure(front):
+                front.spare = front.held - (threat + self._unseen(front)) * ai_tuning.AI_FRONT_STRENGTH_MARGIN
+
+    def _secure(self, front):
+        """Whether this nation is losing no fight and lacks no guard on `front`."""
+        guard = self.ctx["front"]
+        beside = {near for tile in front.tiles for near in self.neighbor_ids.get(tile, ())}
+        return not (front.tiles & set(self.ctx["lost_battles"]) or beside & guard.given_up or any(guard.shortfall(tile) for tile in front.tiles))
+
+    def _unseen(self, front):
+        """The strength this nation believes the enemies at `front` have out of its sight. All of it could be near."""
+        world, nations = ai_world.for_screen(self.context), self.world.nation_data
+        enemies = {self.world.id_to_province[near].get("owner") for tile in front.tiles for near in self.neighbor_ids.get(tile, ())
+                   if near not in self.water_ids and self.crossings.hostile(near)}
+        return sum(world.unseen_military(self.ai_name, enemy) for enemy in sorted(enemies & nations.keys()))
 
     def _may_attack(self, neighbor):
         """Whether `neighbor` could declare war on this nation. A puppet's wars are its master's."""
@@ -3531,6 +3556,59 @@ class _Redeployment:
         dropped = quiet - exposed
         self.ctx["target_destinations"][:] = [tile for tile in self.ctx["target_destinations"] if tile not in dropped]
         self.crossings.tiles -= dropped
+
+    def send_spares(self):
+        """Sends what secure fronts do not need to those that are short, then to the borders under threat.
+
+        A long march starts before the other war is won, or the units arrive too
+        late. While no front is short, units on a threatened border stay there,
+        and idle units in the rear also go to one.
+        """
+        spare = {}
+        idle = []
+        guard = self.ctx["front"]
+        staying = defaultdict(int)
+        for unit, prov in self.units_info:
+            if _holds_land(self.context, unit) and not (unit.get("order") or {}).get("path"):
+                staying[prov["id"]] += 1
+        for unit, prov in self.units_info:
+            tile = prov["id"]
+            if not self._free(unit, prov) or id(unit) in guard.guards(tile):
+                continue
+            if self._near(unit, tile):
+                front = min(self.fronts, key=lambda front: front.marches.get(tile, inf))
+                if front.spare > 0:
+                    spare[id(unit)] = front
+                    idle.append((unit, prov))
+            elif tile not in self.ctx["peace_borders"]:
+                idle.append((unit, prov))
+        goals = [(front, front.marches) for front in self.short()]
+        if not goals:
+            for unit, prov in self.units_info:
+                if self._free(unit, prov) and prov["id"] in self.ctx["peace_borders"] and any(
+                        prov["id"] in border.tiles and border.threatened(queries.calculate_unit_strength(unit)) for border in self.borders):
+                    self.reserved.add(id(unit))
+            threats = sorted((border for border in self.borders if border.threatened()), key=lambda border: border.ours / border.theirs)
+            for border in threats:
+                goals.append((border, dict(queries.tiles_in_reach(
+                    border.tiles, self.neighbor_ids.get, None,
+                    lambda tile: tile in self.crossings.route_ids and tile not in self.water_ids and not self.crossings.hostile(tile)))))
+        for goal, marches in goals:
+            options = sorted((ceil(marches[prov["id"]] / queries.unit_movement_speed(unit)), index)
+                             for index, (unit, prov) in enumerate(idle) if prov["id"] in marches)
+            for _, index in options:
+                if goal.missing <= 0:
+                    break
+                unit, prov = idle[index]
+                strength = queries.calculate_unit_strength(unit)
+                front = spare.get(id(unit))
+                if id(unit) in self.reserved or (front is not None and (front.spare < strength or staying[prov["id"]] <= 1)):
+                    continue
+                if self._march(unit, prov, marches):
+                    staying[prov["id"]] -= 1
+                    goal.join(strength)
+                    if front is not None:
+                        front.spare -= strength
 
     def way_home(self, unit, start):
         """(front, landing tile, path) to the front that is short and soonest reached by sea, or None.
@@ -4584,6 +4662,7 @@ def _generate_unit_orders(context, *, countries=None):
             _request_front_guards(context, ctx)
             ctx["redeployment"] = _Redeployment(context, ai_name, units_info, ctx, reserved, water_ids, neighbor_ids)
             ctx["redeployment"].fill_fronts()
+            ctx["redeployment"].send_spares()
             _reserve_convoy_orders(context, ai_name, units_info, ctx, reserved, water_ids)
 
             # Units can need to retreat or restore supply without an offensive target.

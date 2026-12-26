@@ -107,6 +107,34 @@ class QuietBorderTests(RedeploymentTests):
         self.assertEqual((near["order"]["path"], far["order"]["path"]), ([5], []))
 
 
+class SpareUnitTests(RedeploymentTests):
+    OWNERS = ("Bruland", *["Avaria"] * 6, "Cirenia")
+
+    def test_a_secure_front_sends_its_spare_units_to_a_threatened_border(self):
+        self.board(*self.OWNERS)
+        self.place(1, "Bruland", attack=1, health=100)
+        units = [self.place(2, attack=100, health=1000) for _ in range(4)]
+        self.place(7)  # The lone guard that a quiet border had before was never reinforced.
+        self.claim("Cirenia", 7)
+        self.place(8, "Cirenia", attack=100, health=1000)
+        with patch.object(ai_movement, "_strike_group", return_value=None):
+            self.plan()
+        leaving = [unit for unit in units if unit["order"]["path"] == [3]]
+        self.assertTrue(leaving, "the long march starts before the war is won")
+        self.assertLess(len(leaving), len(units), "the front keeps what it needs")
+
+    def test_an_even_front_sends_nobody(self):
+        self.board(*self.OWNERS)
+        self.place(1, "Bruland", attack=100, health=1000)
+        units = [self.place(2, attack=100, health=1000) for _ in range(2)]
+        self.place(7)
+        self.claim("Cirenia", 7)
+        self.place(8, "Cirenia", attack=100, health=1000)
+        with patch.object(ai_movement, "_strike_group", return_value=None):
+            self.plan()
+        self.assertNotIn([3], [unit["order"]["path"] for unit in units])
+
+
 class StrandedUnitTests(RedeploymentTests):
     # An island (8), two sea tiles, then a mainland with the front.
     OWNERS = ("Bruland", "Avaria", "Avaria", "Avaria", "Avaria", WATER, WATER, "Avaria")

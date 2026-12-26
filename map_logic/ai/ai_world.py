@@ -460,12 +460,17 @@ class AIWorld:
                        if prov["id"] in visible
                        and queries.is_unit_visible_to(unit, viewer, prov, self.nation_data)
                        for member in queries.units_with_air_cargo([unit]))
-            per_land = self.military(viewer) / max(1.0, self.land_value(viewer))
-            guess = (self.land_value(nation) * per_land * self._guess_scale(viewer)
-                     * self._hidden_land_share(viewer, nation))
-            cached = seen + guess
+            cached = seen + self.unseen_military(viewer, nation)
             self._perceived_military[key] = cached
         return cached
+
+    def unseen_military(self, viewer, nation):
+        """The guess in perceived_military: what `viewer` thinks `nation` has on land it cannot see."""
+        if self._knows_exactly(viewer, nation):
+            return 0.0
+        per_land = self.military(viewer) / max(1.0, self.land_value(viewer))
+        return (self.land_value(nation) * per_land * self._guess_scale(viewer)
+                * self._hidden_land_share(viewer, nation))
 
     def perceived_econ(self, viewer, nation):
         """`viewer`'s estimate of `nation`'s economic power. Income is private.
