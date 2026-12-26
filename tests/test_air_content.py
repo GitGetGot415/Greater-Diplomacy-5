@@ -653,7 +653,7 @@ class AirScreenTests(unittest.TestCase):
                                            queries.air_stack_attack_efficiency(count))
                 examples = [re.findall(r"(\d+) aircraft: ([\d.]+)%", rule) for rule in queries.get_air_combat_rules() if "√" not in rule]
                 examples = [example for found in examples for example in found]
-                self.assertEqual([int(count) for count, _ in examples], [1, 2, 3, 5, 10, 15, 20])
+                self.assertEqual([int(count) for count, _ in examples], [1, 2, 3, 4, 5, 10, 15, 20])
                 for count, percent in examples:
                     self.assertAlmostEqual(float(percent) / 100, queries.air_stack_attack_efficiency(int(count)), places=3)
 
