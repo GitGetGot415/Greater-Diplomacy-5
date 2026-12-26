@@ -1600,8 +1600,8 @@ class UnitCommandControls:
                     surface, self.map_screen, origin, target_id,
                     bomb_range, force_visible=True)
             elif order.get("type") in queries.AIR_TARGET_MISSION_TYPES.values():
-                overlay_renderer.draw_split_movement_path(surface, self.map_screen, origin,
-                    [order["target_id"]], 1, owner_color, force_visible=True)
+                overlay_renderer.draw_split_movement_path(surface, self.map_screen,
+                    overlay_renderer.order_path_start(self.map_screen, unit, origin), [order["target_id"]], 1, owner_color, force_visible=True)
 
     def _cancel_command_input(self):
         """Back first cancels an inline rename or a map target. Returns whether it did."""

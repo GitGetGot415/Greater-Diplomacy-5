@@ -248,6 +248,7 @@ def draw_map_screen(map_screen, surface):
     # them every frame so zoom, tilt, fog, and stacked owner order stay exact.
     map_screen.unit_stack_hitboxes = []
     map_screen.unit_hover_hitboxes = []
+    map_screen.carried_aircraft_positions = {}
     combat_records = overlay_renderer.draw_overlay_content(
         map_screen, surface, draw_combat=False)
     
@@ -293,8 +294,8 @@ def draw_map_screen(map_screen, surface):
                 elif order.get("type") in queries.AIR_TARGET_MISSION_TYPES.values():
                     target_id = order.get("target_id")
                     if target_id is not None:
-                        overlay_renderer.draw_split_movement_path(surface, map_screen, province,
-                            [target_id], 1, map_screen.nation_colors.get(owner, country_io.DEFAULT_NATION_COLOR),
+                        overlay_renderer.draw_split_movement_path(surface, map_screen,
+                            overlay_renderer.order_path_start(map_screen, unit, province), [target_id], 1, map_screen.nation_colors.get(owner, country_io.DEFAULT_NATION_COLOR),
                             force_visible=force_vis)
                 elif order.get("type") == "MOVE":
                     path = order.get("path", [])

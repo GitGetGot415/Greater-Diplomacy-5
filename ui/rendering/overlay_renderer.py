@@ -1273,8 +1273,9 @@ ARMY_EMBLEM_MAX_SIZE = 32
 ARMY_EMBLEM_HEIGHT_RATIO = 0.8
 ARMY_EMBLEM_GAP = 6
 AIR_MISSION_GAP = 5
-# Aircraft aboard a carrier are drawn beside it as smaller boxes, one above the other.
-CARRIED_AIRCRAFT_ROWS = 2
+# Aircraft aboard a carrier are drawn beside it as smaller boxes in one column.
+# This many are centered on the ship. Further aircraft extend the column upward.
+CARRIED_AIRCRAFT_CENTERED_ROWS = 2
 CARRIED_AIRCRAFT_BOX_RATIO = 0.75
 CARRIED_AIRCRAFT_ROW_GAP = 2
 # Zoom at which the compact icon reaches full size.
@@ -1329,36 +1330,45 @@ def _aircraft_box_size(box_size):
     return max(8, round(width * UNCOUNTED_BOX_WIDTH / UNIT_BOX_WIDTH)), max(8, round(height))
 
 
-def _aircraft_boxes_height(planes, box_size):
-    """Return the height of the aircraft beside one stack."""
-    rows = min(len(planes), CARRIED_AIRCRAFT_ROWS)
-    height = _aircraft_box_size(box_size)[1]
-    return rows * height + max(0, rows - 1) * CARRIED_AIRCRAFT_ROW_GAP
+def _aircraft_column_extents(planes, box_size):
+    """Return how far the aircraft column reaches above and below its ship's center."""
+    step = _aircraft_box_size(box_size)[1] + CARRIED_AIRCRAFT_ROW_GAP
+    below = max(0, min(len(planes), CARRIED_AIRCRAFT_CENTERED_ROWS) * step - CARRIED_AIRCRAFT_ROW_GAP) // 2
+    return max(0, len(planes) * step - CARRIED_AIRCRAFT_ROW_GAP) - below, below
+
+
+def order_path_start(map_screen, unit, province):
+    """Start an aircraft's path at its own box beside its carrier, else at the tile."""
+    center = map_screen.carried_aircraft_positions.get(id(unit))
+    return province if center is None else {"id": province["id"], "center": center}
 
 
 def _draw_aircraft_aboard(map_screen, surface, box_rect, planes, province, color, owner, display_scale, alpha=255):
     """Draw each carried aircraft right of its ship, followed by its mission.
 
     A box is a normal map hitbox, so clicking it selects only that aircraft.
+    Its map position is kept for this frame's order arrows.
     """
+    cam = map_screen.camera
     stack_keys = _unit_render_index(map_screen).stack_keys
     size = _aircraft_box_size(box_rect.size)
-    column_width = size[0] + _army_emblem_size(size[1]) + 2 * AIR_MISSION_GAP
-    for start in range(0, len(planes), CARRIED_AIRCRAFT_ROWS):
-        column = planes[start:start + CARRIED_AIRCRAFT_ROWS]
-        x = box_rect.right + AIR_MISSION_GAP + start // CARRIED_AIRCRAFT_ROWS * column_width
-        y = box_rect.centery - _aircraft_boxes_height(column, box_rect.size) // 2
-        for plane in column:
-            box = unit_box(unit_symbol_name(plane), color, None, False, size, owner=owner)
-            if alpha < 255:
-                box = box.copy()
-                box.set_alpha(alpha)
-            rect = pygame.Rect((x, y), size)
-            surface.blit(box, rect)
-            _draw_stack_badge(surface, rect, _mission_icon(stack_keys[id(plane)]), alpha)
-            if alpha == 255:
-                _publish_unit_stack_hitbox(map_screen, surface, rect, province, [plane], owner, display_scale)
-            y += size[1] + CARRIED_AIRCRAFT_ROW_GAP
+    y = box_rect.centery - _aircraft_column_extents(planes, box_rect.size)[0]
+    for plane in planes:
+        box = unit_box(unit_symbol_name(plane), color, None, False, size, owner=owner)
+        if alpha < 255:
+            box = box.copy()
+            box.set_alpha(alpha)
+        rect = pygame.Rect((box_rect.right + AIR_MISSION_GAP, y), size)
+        surface.blit(box, rect)
+        _draw_stack_badge(surface, rect, _mission_icon(stack_keys[id(plane)]), alpha)
+        if alpha == 255:
+            _publish_unit_stack_hitbox(map_screen, surface, rect, province, [plane], owner, display_scale)
+        # Reverse queries.world_to_screen. A looped map can draw this box one map width away.
+        map_x = queries.get_wrapped_x(province["center"][0], rect.centerx / cam.zoom + cam.pos.x,
+                                      map_screen.world.map_w, map_screen.world.loop_map)
+        map_y = (rect.centery - map_screen.top_ui_height) / (cam.zoom * cam.tilt_factor) + cam.pos.y
+        map_screen.carried_aircraft_positions[id(plane)] = map_x, map_y
+        y += size[1] + CARRIED_AIRCRAFT_ROW_GAP
 
 
 def _draw_stack_badge(surface, box_rect, icon_name, alpha=255):
@@ -2257,16 +2267,20 @@ def draw_unit_icon(map_screen, surface, sx, sy, province, is_partial=False,
     # 2. Calculate the vertical offset to perfectly center the entire stack over the province
     aircraft_aboard = [[] if compact else [plane for unit in members for plane in unit.get("carrier_aircraft", ())]
                        for _owner, _army, members in sorted_stacks]
-    row_heights = [max(row_height, _aircraft_boxes_height(planes, (scaled_w, scaled_h))) for planes in aircraft_aboard]
-    total_stack_height = sum(row_heights) + gap * (len(row_heights) - 1)
+    row_extents = [(max(row_height // 2, above), max(row_height - row_height // 2, below)) for above, below in (
+        _aircraft_column_extents(planes, (scaled_w, scaled_h)) for planes in aircraft_aboard)]
+    # The top row's aircraft rise above the stack without moving its ships off the tile.
+    top_above = min(row_extents[0][0], max(row_height // 2, row_extents[0][1]))
+    total_stack_height = sum(map(sum, row_extents)) - row_extents[0][0] + top_above + gap * (len(row_extents) - 1)
 
     # Start drawing from the top of the stack and move down.
-    row_top = sy - (total_stack_height // 2)
+    current_sy = sy - (total_stack_height // 2) + top_above
+    row_centers = [current_sy]
+    for (_above, below), (next_above, _below) in zip(row_extents, row_extents[1:]):
+        current_sy += below + gap + next_above
+        row_centers.append(current_sy)
 
-    for (owner, army, owner_units), carried, height in zip(sorted_stacks, aircraft_aboard, row_heights):
-        current_sy = row_top + height // 2
-        # Move the offset down for the next owner's box in the stack.
-        row_top += height + gap
+    for (owner, army, owner_units), carried, current_sy in zip(sorted_stacks, aircraft_aboard, row_centers):
         
         if is_tactical and any(u is player_unit for u in owner_units):
             best_unit = player_unit

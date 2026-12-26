@@ -580,6 +580,17 @@ class CarrierInterfaceTests(CarrierFixture, unittest.TestCase):
         self.assertEqual([stack["units"] for stack in self.game.unit_stack_hitboxes if stack["units"][0] in aircraft],
                          [[plane] for plane in aircraft])
 
+    def test_stacked_carriers_keep_their_aircraft_columns_apart(self):
+        other = wing(self.sea, CARRIER)
+        for _index in range(4):
+            self.aboard()
+            self.aboard(ship=other)
+        self.game.select_map_units([other])
+        self.drawn_aircraft()
+        rects = [stack["rect"] for stack in self.game.unit_stack_hitboxes]
+        self.assertEqual(len(rects), 11)
+        self.assertTrue(all(rect.collidelist(rects[index + 1:]) == -1 for index, rect in enumerate(rects)))
+
     def drag(self, handler, start, end):
         """Send a real left-button press, move, and release to one map handler."""
         for kind, position, button in ((pygame.MOUSEBUTTONDOWN, start, {"button": 1}), (pygame.MOUSEMOTION, end, {}),
@@ -620,8 +631,35 @@ class CarrierInterfaceTests(CarrierFixture, unittest.TestCase):
         self.game._presentation_cache_revision += 1
         with patch.object(overlay_renderer, "draw_split_movement_path") as path:
             map_renderer.draw_map_screen(self.game, self.surface)
-        self.assertEqual([(call.args[2], call.args[3]) for call in path.call_args_list],
-                         [(self.sea, [self.port["id"]])])
+        self.assertEqual([(call.args[2]["id"], call.args[3]) for call in path.call_args_list],
+                         [(self.sea["id"], [self.port["id"]])])
+
+    def test_flight_path_starts_at_the_aircraft_box_on_the_map_and_in_orders(self):
+        self.fly(self.plane, self.sea, self.port)
+        self.game.secondary_mode = "UNITS"
+        self.game.visible_provinces = None
+        self.game.camera.zoom = c.MAX_CAMERA_ZOOM
+        self.game.camera.pos.update(self.sea["center"][0] - 10, self.sea["center"][1] - 10)
+        for loop, tilt in ((False, 1.0), (True, 0.6)):
+            with self.subTest(loop=loop, tilt=tilt), patch.object(self.game.world, "loop_map", loop), \
+                    patch.object(self.game.camera, "tilt_factor", tilt), \
+                    patch.object(overlay_renderer, "draw_split_movement_path") as path:
+                self.game._presentation_cache_revision += 1
+                self.game.select_map_units([self.plane])
+                map_renderer.draw_map_screen(self.game, self.surface)
+                self.orders.start_with_province(self.sea, self.game)
+                self.orders._draw_selected_order_paths(self.surface, [(self.plane, self.sea)], (255, 255, 255))
+                box = next(stack["rect"] for stack in self.game.unit_stack_hitboxes if stack["units"] == [self.plane])
+                self.assertEqual(path.call_count, 2)
+                for call in path.call_args_list:
+                    start = queries.world_to_screen(call.args[2]["center"], self.game)
+                    self.assertAlmostEqual(start[0], box.centerx)
+                    self.assertAlmostEqual(start[1], box.centery)
+
+    def test_flight_path_starts_at_the_tile_while_the_aircraft_box_is_not_drawn(self):
+        self.fly(self.plane, self.sea, self.port)
+        self.game.carried_aircraft_positions = {}
+        self.assertIs(overlay_renderer.order_path_start(self.game, self.plane, self.sea), self.sea)
 
     def test_tactical_orders_list_aircraft_below_their_carrier(self):
         from screens.game.tactical_orders import Tactical_Orders_Screen

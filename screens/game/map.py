@@ -463,6 +463,8 @@ class Map(StateAccess, Screen):
         self.selected_unit_ids = set()
         self.unit_stack_hitboxes = []
         self.unit_hover_hitboxes = []
+        # Map position of each drawn aircraft box beside a carrier, for order arrows.
+        self.carried_aircraft_positions = {}
         # Presentation-derived data is valid only until an explicit state or
         # order boundary.  Render helpers use this revision instead of
         # re-running simulations on every planning frame.
