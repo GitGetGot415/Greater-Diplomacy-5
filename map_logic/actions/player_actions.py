@@ -408,8 +408,6 @@ class PlayerActions:
         claims = set(country.get("claims", []))
         for province_id in requested_revokes:
             province = self._province(province_id)
-            if province.get("owner") != country_id:
-                raise PlayerActionError("Only owned territory can have its claim revoked.")
             if province_id not in claims and country_id not in province.get("cores", []):
                 raise PlayerActionError("That territory has no claim or core to revoke.")
             old = existing_revokes.get(province_id)

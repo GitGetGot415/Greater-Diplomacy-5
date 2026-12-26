@@ -78,6 +78,23 @@ class LocalEndTurnCheckTests(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(moving["order"], {"type": "MOVE", "path": [2]})
 
+    def test_a_claim_or_core_can_be_revoked_whoever_owns_the_province(self):
+        for owner in ("A", "B"):
+            for claims, cores, allowed in (([2], [], True), ([], ["A"], True), ([], [], False)):
+                with self.subTest(owner=owner, claims=claims, cores=cores):
+                    context, errors = self.context()
+                    target = dict(context.world.id_to_province[1], id=2, json_key="2", owner=owner, cores=cores)
+                    context.world.map_data["2"] = target
+                    context.world.id_to_province[2] = target
+                    context.world.nation_data["B"] = dict(context.world.nation_data["A"])
+                    context.world.nation_data["A"].update(claims=claims, revoke_queue=[{"prov_id": 2, "turns_left": 1}])
+
+                    with mock.patch.object(turn_manager, "trigger_ai_thread") as trigger:
+                        turn_manager.advance_time(context)
+
+                    self.assertEqual(trigger.called, allowed)
+                    self.assertEqual(len(errors), 0 if allowed else 1)
+
     def test_an_illegal_route_names_its_units_and_province(self):
         for names, subject, ending in (
                 (["1st Fixture"], "1st Fixture", "its path."),
