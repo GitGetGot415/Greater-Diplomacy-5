@@ -439,6 +439,11 @@ AI_THREAT_BAD_RELATION = -50
 AI_AIR_BASE_SAFE_TURNS = 2
 AI_AIR_BASE_LASTING_TURNS = 3
 
+# How much interceptor attack a nation wants over the attack of the enemy aircraft
+# that could strike it, both as they fight in the air (ai_unit_eval.air_threat_profile).
+# At 1 an interception about trades evenly, so this stays above it.
+AI_AIR_COVER_MARGIN = 1.5
+
 # What a unit contributes, given how combat actually resolves:
 #  - only a lane's front rank deals damage -- LANE_SLOTS_TYPICAL of them in an
 #    ordinary one-enemy fight -- so offence is raw attack

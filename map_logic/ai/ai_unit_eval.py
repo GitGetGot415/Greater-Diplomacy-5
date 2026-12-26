@@ -78,6 +78,7 @@ UnitValue = collections.namedtuple(
 #: coast       -- coastal tiles, which sets the naval target
 #: budget      -- total pain this nation can still commit to new units, which the
 #:                role targets divide up together with the army it already has
+#: air_pressure -- how much of the interception it needs is missing, 0 to 1
 #: training    -- completed unit training, from queries.get_unit_training()
 #: air_volley  -- the part of `volley` that can hit aircraft; None reads as all of it
 Context = collections.namedtuple(
@@ -98,47 +99,33 @@ def context(prices, volley=1.0, stack=5.0, enemy_def=0.0, enemy_stack=5.0,
 
 
 def air_threat_profile(world, nation, unit_library):
-    """Value interception against visible aircraft, reduced by existing air cover."""
-    if world is None:
+    """The enemy aircraft this nation must intercept: (need, defense, stack).
+
+    `need` is 1 with no cover and falls to 0 once our interceptors, standing and
+    on order, bring AI_AIR_COVER_MARGIN times the attack of the aircraft that
+    could strike us (AIWorld.air_threats). Bombers can patrol too, but they are
+    not counted as cover: they are bought to strike.
+    """
+    threats = world.air_threats(nation) if world is not None else {}
+    raiders = list({id(unit): unit for units in threats.values() for unit in units}.values())
+    threat = sum(float(unit.get("attack", 0)) for unit in raiders)
+    if threat <= 0:
         return 0.0, 0.0, 1.0
-    # The turn's cached fog view: None when fog is off, which skips the filter below.
-    visible = world.visible_provinces(nation)
-    ground_attack, air_attack, cover = 0.0, 0.0, 0.0
-    defenses, counts = [], []
-    for province in world.map_data.values():
-        if visible is not None and province["id"] not in visible:
-            continue
-        aircraft = []
-        for unit in queries.filter_visible_units(province.get("units", []), nation,
-                                                  province, world.nation_data):
-            if unit.get("health", 0) <= 0:
-                continue
-            stats = unit_library.get(unit.get("type", ""), {})
-            owner = queries.get_unit_combat_owner(unit)
-            attack = float(unit.get("attack", stats.get("attack", 0)))
-            if owner == nation and stats.get("air_role") and not stats.get("air_consumable"):
-                cover += attack * queries.unit_target_damage_multiplier(
-                    unit, unit, air_to_air=True, unit_library=unit_library)
-            elif queries.are_at_war(nation, owner, world.nation_data):
-                if stats.get("air_role"):
-                    if not stats.get("air_interception_immune"):
-                        air_attack += attack
-                        aircraft.append(unit)
-                else:
-                    ground_attack += attack
-        if aircraft:
-            defenses.extend(float(unit.get("defense", 0)) for unit in aircraft)
-            counts.append(min(len(aircraft), c.LANE_SLOTS_TYPICAL))
-        if province.get("owner") == nation:
-            for item in province.get("unit_queue", []):
-                name = item.get("unit_type", "")
-                stats = unit_library.get(name, {})
-                if stats.get("air_role") and not stats.get("air_consumable"):
-                    cover += stats.get("attack", 0) * queries.unit_target_damage_multiplier(
-                        {"type": name}, {"type": name}, air_to_air=True, unit_library=unit_library)
-    total = ground_attack + air_attack + cover
-    return (air_attack / total if total > 0 else 0.0,
-            _mean(defenses), max(1.0, _mean(counts)))
+    ours = [(unit["type"], float(unit.get("attack", 0))) for unit, _ in world.units_by_owner.get(nation, ())
+            if unit.get("health", 0) > 0]
+    ours += [(name, float(unit_library.get(name, {}).get("attack", 0)))
+             for province in world.provs_by_owner.get(nation, ()) for item in province.get("unit_queue", ())
+             if (name := item.get("unit_type", ""))]
+    cover = 0.0
+    for name, attack in ours:
+        if unit_library.get(name, {}).get("air_role"):
+            bonus = queries.unit_target_damage_multiplier(
+                {"type": name}, {"type": name}, air_to_air=True, unit_library=unit_library)
+            if bonus > 1:
+                cover += attack * bonus
+    return (max(0.0, 1.0 - cover / (threat * ai_tuning.AI_AIR_COVER_MARGIN)),
+            _mean(float(unit.get("defense", 0)) for unit in raiders),
+            max(1.0, _mean(min(len(units), c.LANE_SLOTS_TYPICAL) for units in threats.values())))
 
 
 def spending_budget(econ, stockpile, prices):

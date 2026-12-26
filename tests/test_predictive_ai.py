@@ -369,7 +369,7 @@ class AirThreatTests(unittest.TestCase):
         self.bomber = wing(self.enemy, "Incoming Wing", "B")
 
     def patrol_threats(self):
-        return ai_movement._air_patrol_threats(self.game, "A", None)
+        return ai_world.for_screen(self.game).air_threats("A")
 
     def test_a_plane_with_an_unknown_order_threatens_everything_in_reach(self):
         self.assertIn(self.base["id"], self.patrol_threats())

@@ -216,39 +216,6 @@ def _air_exchange_value(context, wings, opponents, *, air_combat=False, target=N
     return value
 
 
-def _air_patrol_threats(context, country, visible, *, range_cache=None):
-    """Possible strikes on our land or troops, without reading enemy orders.
-
-    Except the orders Predictive AI reveals: an aircraft whose order is known
-    threatens only the target of its strike or air drop, and nothing at all
-    under any other order.
-    """
-    world_state = world_for(context)
-    known = _known_orders(context, country)
-    protected = {province["id"] for province in world_state.map_data.values()
-                 if province.get("owner") == country or any(
-                     queries.get_unit_combat_owner(unit) == country and unit.get("health", 0) > 0
-                     for unit in province.get("units", []))}
-    threats = {}
-    for base in world_state.map_data.values():
-        if visible is not None and base["id"] not in visible:
-            continue
-        for unit in queries.filter_visible_units(base.get("units", []), country, base, world_state.nation_data):
-            if (unit.get("health", 0) <= 0 or not queries.is_air_unit(unit, context=context)
-                    or queries.air_unit_stats(unit, context=context).get("air_interception_immune")
-                    or not queries.are_at_war(country, queries.get_unit_combat_owner(unit), world_state.nation_data)
-                    or not queries.air_unit_can_launch(context, unit, base)):
-                continue
-            if id(unit) in known:
-                order = known[id(unit)].unit.get("order") or {}
-                if order.get("type") in ("AIR_ATTACK", "AIR_DROP") and order.get("target_id") in protected:
-                    threats.setdefault(order["target_id"], []).append(unit)
-                continue
-            for target_id in protected.intersection(queries.get_air_targets(context, unit, base, "AIR_ATTACK", cache=range_cache)):
-                threats.setdefault(target_id, []).append(unit)
-    return threats
-
-
 def _after_interception(context, wings, threats):
     """Copies of `threats` with the damage `wings` would deal them when intercepting."""
     world_state = world_for(context)
@@ -395,7 +362,7 @@ def _assign_air_orders(context, country, units_info, *, factories=None, known_su
     unit_library = queries.get_unit_library(context)
     tech_tree = queries.get_tech_tree(context)
     range_cache = {}
-    patrol_threats = _air_patrol_threats(context, country, visible, range_cache=range_cache)
+    patrol_threats = world.air_threats(country)
     patrol_cover = {}
     strike_cover = {}
     protection_scores = {}

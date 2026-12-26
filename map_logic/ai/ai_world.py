@@ -135,6 +135,9 @@ class AIWorld:
         self._visible = {}
         self._player_orders = None
         self._predicted_orders = {}
+        self._aircraft_bases = None
+        self._air_threats = {}
+        self._air_ranges = {}
         self._land_value = {}
         self._perceived_military = {}
         self._perceived_econ = {}
@@ -397,6 +400,47 @@ class AIWorld:
                               if queries.order_forecast_is_known(forecast, visible))
             self._predicted_orders[viewer] = known
         return self._predicted_orders[viewer]
+
+    def air_threats(self, nation):
+        """{tile: [aircraft]}: visible enemy aircraft that could strike this nation's land or troops.
+
+        A patrol could meet every one of them. Enemy orders are not read, except
+        those Predictive AI reveals: an aircraft whose order is known threatens
+        only the target of its strike or air drop, and nothing at all under any
+        other order.
+        """
+        if nation in self._air_threats:
+            return self._air_threats[nation]
+        threats = self._air_threats[nation] = {}
+        if self.context is None or not queries.get_enemies(nation, self.nation_data):
+            return threats
+        if self._aircraft_bases is None:
+            self._aircraft_bases = [province for province in self.all_provinces if any(
+                queries.is_air_unit(unit, context=self.context) for unit in province.get("units", ()))]
+        visible = self.visible_provinces(nation)
+        known = {id(forecast.unit): forecast for forecast in self.predicted_orders(nation)}
+        protected = {province["id"] for province in self.all_provinces
+                     if province.get("owner") == nation or any(
+                         queries.get_unit_combat_owner(unit) == nation and unit.get("health", 0) > 0
+                         for unit in province.get("units", ()))}
+        for base in self._aircraft_bases:
+            if visible is not None and base["id"] not in visible:
+                continue
+            for unit in queries.filter_visible_units(base.get("units", ()), nation, base, self.nation_data):
+                if (unit.get("health", 0) <= 0 or not queries.is_air_unit(unit, context=self.context)
+                        or queries.air_unit_stats(unit, context=self.context).get("air_interception_immune")
+                        or not queries.are_at_war(nation, queries.get_unit_combat_owner(unit), self.nation_data)
+                        or not queries.air_unit_can_launch(self.context, unit, base)):
+                    continue
+                if id(unit) in known:
+                    order = known[id(unit)].unit.get("order") or {}
+                    if order.get("type") in ("AIR_ATTACK", "AIR_DROP") and order.get("target_id") in protected:
+                        threats.setdefault(order["target_id"], []).append(unit)
+                    continue
+                for target_id in protected.intersection(
+                        queries.get_air_targets(self.context, unit, base, "AIR_ATTACK", cache=self._air_ranges)):
+                    threats.setdefault(target_id, []).append(unit)
+        return threats
 
     def _after_maintenance(self, forecast):
         """The forecast with this turn's maintenance step applied, which runs before anything moves."""

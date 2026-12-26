@@ -7,7 +7,7 @@ from data import queries
 import data.constants as c
 from map_logic.ai import ai_tuning
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError
-from map_logic.ai import ai_movement, ai_unit_eval
+from map_logic.ai import ai_movement, ai_unit_eval, ai_world
 from map_logic.system32 import air_processor, combat_rules, movement_processor
 from screens.game.map import Map
 from tests.air_fixtures import controlled_air_library, tile, wing, world
@@ -119,15 +119,48 @@ class AirMissionPlanningTests(unittest.TestCase):
         remote = tile(self.game, 3, 800, owner="B")
         self.enemy["units"].remove(self.incoming)
         remote["units"].append(self.incoming)
-        self.assertEqual(ai_movement._air_patrol_threats(self.game, "A", None), {})
+        self.assertEqual(self.threats(), {})
         remote["units"].remove(self.incoming)
         self.enemy["units"].append(self.incoming)
-        self.assertTrue(ai_movement._air_patrol_threats(self.game, "A", None))
+        self.assertTrue(self.threats())
         self.library["Incoming Wing"]["air_interception_immune"] = True
         # A patrol cannot touch an immune strike, so it is no threat to plan
         # cover against. (Whether the interceptor then strikes depends on what
         # it adds to the strike group, which this fixture does not pin down.)
-        self.assertEqual(ai_movement._air_patrol_threats(self.game, "A", None), {})
+        self.assertEqual(self.threats(), {})
+
+    def threats(self, **settings):
+        with patch.dict(self.game.world.scenario_settings, {"fog_of_war": False, **settings}):
+            return ai_world.for_screen(self.game).air_threats("A")
+
+    def need(self, visible=None):
+        """The missing share of the interception that A needs, from a new turn snapshot."""
+        with patch.dict(self.game.world.scenario_settings, {"fog_of_war": visible is not None}), patch.object(
+                queries, "get_visible_provinces", return_value=(visible, set())):
+            return ai_unit_eval.air_threat_profile(ai_world.for_screen(self.game), "A", self.library)[0]
+
+    def test_the_need_for_interceptors_falls_with_standing_and_ordered_cover(self):
+        self.base["units"].remove(self.screen)
+        # Raiders strong enough that one interceptor does not end the need.
+        self.incoming["attack"] = 100 * self.library["Screen Wing"]["attack"]
+        bare = self.need()
+        self.assertEqual(bare, 1, "a wing without an interception bonus is no cover")
+        self.base["units"].append(self.screen)
+        standing = self.need()
+        self.base["unit_queue"] = [{"unit_type": "Screen Wing"}]
+        ordered = self.need()
+        self.assertGreater(bare, standing)
+        self.assertGreater(standing, ordered)
+        self.incoming["attack"] = 1
+        self.assertEqual(self.need(), 0, "enough cover ends the need")
+
+    def test_only_visible_hostile_aircraft_in_reach_create_a_need(self):
+        self.base["units"].remove(self.screen)
+        self.assertGreater(self.need({1, 2}), 0)
+        self.assertEqual(self.need({1}), 0)
+        self.incoming["owner"] = "D"
+        self.game.world.nation_data["D"] = dict(self.game.world.nation_data["A"], at_war_with=[])
+        self.assertEqual(self.need(), 0)
 
     def test_tactical_patrol_counts_as_cover_without_changing_its_order(self):
         self.game.session.tactical_mode = True
