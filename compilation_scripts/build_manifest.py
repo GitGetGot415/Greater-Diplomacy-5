@@ -126,7 +126,7 @@ RUNTIME_PACKAGES = (
     "ui", "ui.bars", "ui.camera", "ui.dialogs", "ui.information",
     "ui.navigation", "ui.panels", "ui.rendering", "ui.widgets",
     "data", "data.io", "data.map", "data.migrations", "data.queries", "data.multiplayer",
-    "data.multiplayer.tournament", "data.multiplayer.realtime",
+    "data.multiplayer.tournament", "data.multiplayer.realtime", "data.multiplayer.crossplay",
 )
 NATIVE_PACKAGES = ("dragoman", "cryptography", "quickjs", "py_mini_racer")
 # py2app copies a third-party package's data files only when the package is listed.
