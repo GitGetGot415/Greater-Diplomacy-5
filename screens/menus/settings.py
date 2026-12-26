@@ -557,10 +557,23 @@ class Settings(Screen):
         self.refresh_ui()
 
     def toggle_popup_confirmations(self):
-        """Ask before turning popup confirmations off. Turning them back on is immediate."""
+        """Ask twice before turning popup confirmations off. Turning them back on is immediate."""
         if self.disable_popup_confirmations:
             self._set_popup_confirmations_disabled(False)
             return
+
+        def ask_again(confirmed):
+            if not confirmed:
+                return
+            # Give the second popup a background without the closed first popup.
+            self.draw(pygame.display.get_surface())
+            dialogs.ask_yes_no(
+                "REALLY???",
+                "You're actually going to do this???\n"
+                "I do hope you know what you're doing...",
+                lambda really: self._set_popup_confirmations_disabled(True) if really else None,
+                destructive=True)
+
         dialogs.ask_yes_no(
             "Disable Popup Confirmations",
             "Are you SURE you want to disable all popup confirmations?\n"
@@ -568,8 +581,7 @@ class Settings(Screen):
             "Deleting, overwriting, and quitting without saving have no warning.\n"
             "Warnings about mods and large files will not show.\n"
             "You will get the result of your actions immediately.",
-            lambda confirmed: self._set_popup_confirmations_disabled(True) if confirmed else None,
-            destructive=True)
+            ask_again, destructive=True)
 
     def _set_popup_confirmations_disabled(self, disabled):
         self.disable_popup_confirmations = disabled

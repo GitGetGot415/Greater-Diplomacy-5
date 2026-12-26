@@ -441,19 +441,21 @@ class SettingsCategoryTests(unittest.TestCase):
         self.assertFalse(self.save.call_args.args[1]["show_turn_counter"])
         self.assertFalse(c.SHOW_TURN_COUNTER)
 
-    def test_only_disabling_popup_confirmations_asks_first(self):
+    def test_only_disabling_popup_confirmations_asks_twice(self):
         self.assertFalse(settings_schema.from_json_dict({})["disable_popup_confirmations"])
 
         def toggle():
             button = next(element for element in self.screen.elements if element.callback == self.screen.toggle_popup_confirmations)
             self.click(button.text)
 
-        with mock.patch.object(self.settings.dialogs, "ask_yes_no") as ask:
-            toggle()
-            ask.call_args.args[2](False)
-            self.assertFalse(c.DISABLE_POPUP_CONFIRMATIONS)
-            toggle()
-            ask.call_args.args[2](True)
+        with mock.patch.object(self.settings.dialogs, "ask_yes_no") as ask, mock.patch.object(self.screen, "draw"):
+            for answers in ((False,), (True, False), (True, True)):
+                self.assertFalse(c.DISABLE_POPUP_CONFIRMATIONS)
+                ask.reset_mock()
+                toggle()
+                for answer in answers:
+                    ask.call_args.args[2](answer)
+                self.assertEqual(ask.call_count, 2 if answers[0] else 1)
             self.assertTrue(c.DISABLE_POPUP_CONFIRMATIONS)
             self.assertTrue(self.save.call_args.args[1]["disable_popup_confirmations"])
             ask.reset_mock()
