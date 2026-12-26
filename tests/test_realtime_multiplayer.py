@@ -223,6 +223,7 @@ class HostSnapshotTests(unittest.TestCase):
         board._unit_selection_turn = board.world.time_manager.total_turns
         board._unit_selection_player = board.session.player_country
         board.show_player_ready_screen = True
+        board.pending_selection = None
         board.show_navigation_intro_when_ready = False
         board.centers_need_update = False
         board.elements, board.camera = [], mock.Mock()
