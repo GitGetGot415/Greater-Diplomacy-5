@@ -280,6 +280,20 @@ class RoleTests(unittest.TestCase):
         self.assertEqual(values["Tanks"].role, ue.ROLE_ASSAULT)
         self.assertEqual(values["Bunkers"].role, ue.ROLE_LINE)
 
+    def test_missiles_fill_their_own_role_and_not_the_plane_target(self):
+        """A stock of one-use weapons must not read as an air force already in service."""
+        library = {**LIBRARY, "Bomber": unit(attack=600, air_role="bomber"),
+                   "Rocket": unit(attack=600, air_role="strike", air_consumable=True)}
+        ctx = context()
+        values = ue.evaluate(list(library), library, ctx)
+        self.assertEqual(values["Bomber"].role, ue.ROLE_AIR)
+        self.assertEqual(values["Rocket"].role, ue.ROLE_MISSILE)
+        targets = ue.role_targets(ctx, 0, values)
+        self.assertGreater(targets[ue.ROLE_MISSILE], 0)
+        have = {values["Rocket"].role: 10 * targets[ue.ROLE_MISSILE]}
+        self.assertEqual(ue.marginal_score(values["Bomber"], have, targets), ue.marginal_score(values["Bomber"], {}, targets))
+        self.assertLess(ue.marginal_score(values["Rocket"], have, targets), ue.marginal_score(values["Rocket"], {}, targets))
+
     def test_transports_are_valued_but_never_purchasable(self):
         """Owned transports still need a role, so only the shopping list drops them."""
         library = {**LIBRARY, "Hauler": unit(attack=0, air_role="transport", air_range_px=100, air_transport_capacity=3)}

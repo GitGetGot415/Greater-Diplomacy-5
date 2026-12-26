@@ -51,7 +51,8 @@ ROLE_ASSAULT = "ASSAULT"    # holds a front slot and does the killing
 ROLE_LINE = "LINE"          # the relief rank: holds the tile, rotates into the front as it dies
 ROLE_BOMBARD = "BOMBARD"    # shells from outside every lane, the only thing that reaches a reserve
 ROLE_NAVAL = "NAVAL"
-ROLE_AIR = "AIR"
+ROLE_AIR = "AIR"            # reusable combat aircraft
+ROLE_MISSILE = "MISSILE"    # one-use weapons, which leave the plane count alone
 ROLE_TRANSPORT = "TRANSPORT"
 
 LAND_ROLES = (ROLE_ASSAULT, ROLE_LINE, ROLE_BOMBARD)
@@ -389,6 +390,8 @@ def evaluate(names, unit_library, ctx):
         naval = bool(stats.get("naval_unit", False))
         if stats.get("air_transport_capacity", 0) > 0:
             role = ROLE_TRANSPORT
+        elif stats.get("air_consumable"):
+            role = ROLE_MISSILE
         elif stats.get("air_role"):
             role = ROLE_AIR
         elif bomb_range and not naval:
@@ -531,6 +534,7 @@ def role_targets(ctx, naval_need, values=None, owned_pain=0.0):
             ROLE_BOMBARD: max(ai_tuning.AI_MIN_ROLE_TARGET, width_cap * ai_tuning.AI_BOMBARD_SPEND_RATIO),
             ROLE_NAVAL: max(0.0, naval_need),
             ROLE_AIR: max(ai_tuning.AI_MIN_ROLE_TARGET, width_cap * ai_tuning.AI_AIR_SPEND_RATIO),
+            ROLE_MISSILE: max(ai_tuning.AI_MIN_ROLE_TARGET, width_cap * ai_tuning.AI_MISSILE_SPEND_RATIO),
         }
 
     shares = {
@@ -539,6 +543,8 @@ def role_targets(ctx, naval_need, values=None, owned_pain=0.0):
         ROLE_BOMBARD: ai_tuning.AI_BOMBARD_SPEND_RATIO,
         ROLE_AIR: ai_tuning.AI_AIR_SPEND_RATIO,
     }
+    if any(value.role == ROLE_MISSILE for value in values.values()):
+        shares[ROLE_MISSILE] = ai_tuning.AI_MISSILE_SPEND_RATIO
     total_share = sum(shares.values())
 
     targets = {}

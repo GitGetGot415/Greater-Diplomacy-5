@@ -508,6 +508,7 @@ AI_LINE_SPEND_RATIO = 1.0
 # reserve stacks are the formation the lane model encourages.
 AI_BOMBARD_SPEND_RATIO = 0.25
 AI_AIR_SPEND_RATIO = 0.25
+AI_MISSILE_SPEND_RATIO = 0.05
 AI_MIN_ROLE_TARGET = 2.0    # even a landlocked one-province nation wants a couple of each
 
 # A unit is ASSAULT when this much of its combat value comes from attack rather
