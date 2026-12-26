@@ -30,6 +30,7 @@ import xml.etree.ElementTree as element_tree
 from dataclasses import dataclass, field
 from typing import Any, Callable
 from urllib.parse import urljoin
+from xml.sax.saxutils import escape, quoteattr
 
 from data.platform import IS_WEB
 
@@ -370,11 +371,11 @@ def default_gateway() -> str | None:
 
 def _soap_request(control_url: str, service_type: str, action: str, arguments: dict[str, str],
                   timeout: float) -> bytes:
-    values = "".join(f"<{name}>{value}</{name}>" for name, value in arguments.items())
+    values = "".join(f"<{name}>{escape(value)}</{name}>" for name, value in arguments.items())
     body = ("<?xml version=\"1.0\"?>"
             "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" "
             "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\">"
-            f"<s:Body><u:{action} xmlns:u=\"{service_type}\">{values}</u:{action}>"
+            f"<s:Body><u:{action} xmlns:u={quoteattr(service_type)}>{values}</u:{action}>"
             "</s:Body></s:Envelope>").encode("utf-8")
     request = urllib.request.Request(control_url, data=body, method="POST", headers={
         "Content-Type": "text/xml; charset=\"utf-8\"",

@@ -11,6 +11,7 @@ import socket
 import ssl
 import struct
 import pygame
+import xml.etree.ElementTree as element_tree
 from types import SimpleNamespace
 from unittest import mock
 
@@ -60,6 +61,7 @@ from data.multiplayer.realtime.networking import (
     LanMatchBrowser,
     PortMappingResult,
     _local_ipv4_addresses,
+    _soap_request,
     automatic_tcp_port_mapping,
     host_network_diagnostics,
     is_public_ipv4,
@@ -439,6 +441,16 @@ class ConvenienceNetworkingTests(unittest.TestCase):
         self.assertTrue(is_public_ipv4("8.8.8.8"))
         text = host_network_diagnostics("192.168.1.41", 38475, True, result)
         self.assertIn("Game server: listening", text)
+
+    def test_soap_request_escapes_values_and_service_type(self):
+        value = 'A & B</NewPortMappingDescription><NewEnabled>0</NewEnabled> "quoted"'
+        service_type = 'urn:test"><injected/>&'
+        with mock.patch("data.multiplayer.realtime.networking.urllib.request.urlopen") as urlopen:
+            _soap_request("http://192.168.1.1/control", service_type, "AddPortMapping", {"NewPortMappingDescription": value}, 1.0)
+        root = element_tree.fromstring(urlopen.call_args.args[0].data)
+        action = root.find("{*}Body")[0]
+        self.assertEqual(action.tag, f"{{{service_type}}}AddPortMapping")
+        self.assertEqual([(child.tag, child.text) for child in action], [("NewPortMappingDescription", value)])
 
     def test_default_address_falls_back_to_loopback_without_a_route(self):
         probe = FakeAddressProbe(error=OSError("no route"))
