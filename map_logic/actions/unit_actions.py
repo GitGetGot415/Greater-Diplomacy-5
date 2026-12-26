@@ -156,26 +156,37 @@ def prepare_action(context, country_id, province, unit, order):
     return UnitActionResult(canonical, cost, order_refund(unit), canonical != existing)
 
 
-def apply_action(context, country_id, province, unit, order, *, authority="player", payment_settled=False):
-    """Recheck authority, state, and affordability before replacing an order."""
+def _prepare_present_action(context, country_id, province, unit, order, authority, moved_reason):
     if not unit_permission(context, country_id, unit, authority=authority):
         raise ValueError("You cannot command that unit.")
     if not any(current is unit for current in queries.units_with_carrier_aircraft(province.get("units", []))):
-        raise ValueError("The unit is no longer in that province.")
-    result = prepare_action(context, country_id, province, unit, order)
-    account = world_for(context).nation_data[country_id] if result.cost or result.refund else {}
+        raise ValueError(moved_reason)
+    return prepare_action(context, country_id, province, unit, order)
+
+
+def _settle_orders(account, cost, refund, error):
     available = dict(account)
-    queries.refund_resources(available, result.refund)
-    if not payment_settled and not queries.can_afford(available, result.cost):
-        raise ValueError("Cannot afford this unit order.")
+    queries.refund_resources(available, refund)
+    if not queries.can_afford(available, cost):
+        raise ValueError(error)
+    queries.refund_resources(account, refund)
+    queries.deduct_resources(account, cost)
+
+
+def _install_order(unit, result):
     if result.changed:
-        if not payment_settled:
-            queries.refund_resources(account, result.refund)
-            queries.deduct_resources(account, result.cost)
         if result.order is None:
             unit.pop("order", None)
         else:
             unit["order"] = copy.deepcopy(result.order)
+
+
+def apply_action(context, country_id, province, unit, order, *, authority="player", payment_settled=False):
+    """Recheck authority, state, and affordability before replacing an order."""
+    result = _prepare_present_action(context, country_id, province, unit, order, authority, "The unit is no longer in that province.")
+    if not payment_settled and result.changed and (result.cost or result.refund):
+        _settle_orders(world_for(context).nation_data[country_id], result.cost, result.refund, "Cannot afford this unit order.")
+    _install_order(unit, result)
     return result
 
 
@@ -184,31 +195,16 @@ def cancel_action(context, country_id, province, unit, *, authority="player"):
 
 
 def apply_batch(context, country_id, choices, *, authority="player"):
-    """Preserve aggregate repair affordability and refund-before-payment order."""
-    prepared = []
-    for unit, province, order in choices:
-        if not unit_permission(context, country_id, unit, authority=authority):
-            raise ValueError("You cannot command that unit.")
-        if not any(current is unit for current in queries.units_with_carrier_aircraft(province.get("units", []))):
-            raise ValueError("The selected unit moved.")
-        prepared.append((unit, prepare_action(context, country_id, province, unit, order)))
+    """Prepare all orders before settling their combined costs and refunds."""
+    prepared = [(unit, _prepare_present_action(context, country_id, province, unit, order, authority, "The selected unit moved."))
+                for unit, province, order in choices]
     if not prepared:
         return []
-    account = world_for(context).nation_data[country_id]
     cost = {key: sum(result.cost.get(key, 0) for _, result in prepared) for key in COST_KEYS}
     refund = {key: sum(result.refund.get(key, 0) for _, result in prepared) for key in COST_KEYS}
-    available = dict(account)
-    queries.refund_resources(available, refund)
-    if not queries.can_afford(available, cost):
-        raise ValueError("Cannot afford repairs for all selected units!")
-    queries.refund_resources(account, refund)
-    queries.deduct_resources(account, cost)
+    _settle_orders(world_for(context).nation_data[country_id], cost, refund, "Cannot afford repairs for all selected units!")
     for unit, result in prepared:
-        if result.changed:
-            if result.order is None:
-                unit.pop("order", None)
-            else:
-                unit["order"] = copy.deepcopy(result.order)
+        _install_order(unit, result)
     return [result for _, result in prepared]
 
 
