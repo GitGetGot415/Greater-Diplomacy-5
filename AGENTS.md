@@ -3,7 +3,7 @@
 Read this entire file from disk before editing. Answer questions without edits until the user explicitly requests changes. Use ADS-STE100 Simplified Technical English with the user. You may ignore exact repeats of the previous prompt.
 
 ### IF YOU EDIT ANYTHING THAT ISN'T EXPLICITLY REQUESTED TO BE EDITED, SAY WHAT THOSE CHANGES ARE!
-even if it's an obvious bug or improvement, say exactly what you did and why.
+Even if it's an obvious bug or improvement, say exactly what you did and why.
 
 ## Before Editing
 
