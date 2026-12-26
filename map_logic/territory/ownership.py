@@ -170,7 +170,7 @@ def retire_exhausted_factions(context):
 def retire_landless_nation(context, nation, *, force=False):
     """Retires a landless nation unless its faction sustains it in exile.
 
-    force=True permits spectator annexation to end a faction-backed exile.
+    force=True permits annexation to end a faction-backed exile.
 
     Two jobs used to be one, behind a gate that only opened for a puppet the
     player had created or a rebellion put down mid-war. Everything else -- an

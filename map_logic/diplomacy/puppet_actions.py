@@ -287,6 +287,9 @@ def finalize_annexation(map_data, nation_data, master, puppet, context, *, force
                   or master == puppet or not queries.is_playable(master, nation_data)
                   or not queries.is_playable(puppet, nation_data)):
         return False
+    # Read the names now. Annexation can delete the puppet's record.
+    master_name = queries.get_country_display_name(master, nation_data)
+    puppet_name = queries.get_country_display_name(puppet, nation_data)
     puppets_to_transfer = nation_data.get(puppet, {}).get("puppets", []).copy()
     for child in puppets_to_transfer:
         p_type = nation_data.get(child, {}).get("puppet_type", c.PUPPET_TYPE_AUTONOMOUS)
@@ -302,15 +305,22 @@ def finalize_annexation(map_data, nation_data, master, puppet, context, *, force
             if unit.get("owner") == puppet:
                 queries.set_unit_owner(unit, master, context=context)
 
-    # Every province above went through conquer_province, which retires the
-    # loser once its last one changes hands -- but a puppet that already held
-    # nothing never enters that loop, and used to stay on its faction's roster
-    # for the rest of the game.
-    retire_landless_nation(context, puppet, force=force)
+    # The master inherits the puppet's pre-war borders. If they left the faction
+    # with the puppet, a later peace would not return that land to the master.
+    if not force and queries.are_in_same_faction(master, puppet, nation_data):
+        queries.transfer_member_pre_war_map(
+            puppet, master, queries.get_country_faction(puppet, nation_data), nation_data)
+
+    # conquer_province leaves a landless faction member as a government in exile,
+    # because an ally can restore a conquered country. Nobody restores an annexed
+    # one, so force its retirement. This also covers a puppet that held no land.
+    # Retire it before break_puppet_link, which removes the created-puppet mark
+    # that decides whether the country and its cores are deleted.
+    retire_landless_nation(context, puppet, force=True)
 
     break_puppet_link(nation_data, master, puppet)
 
-    log_global_event(nation_data, f"{master} has fully annexed {puppet}.")
+    log_global_event(nation_data, f"{master_name} has fully annexed {puppet_name}.")
 
 
 def _references_country(value, country):
@@ -441,7 +451,9 @@ def finalize_spectator_country_removal(context, country, annexer=None):
 def finalize_release(map_data, nation_data, master, puppet, context):
     break_puppet_link(nation_data, master, puppet, map_data=map_data)
 
-    log_global_event(nation_data, f"{master} has released {puppet} as an independent country.")
+    master_name = queries.get_country_display_name(master, nation_data)
+    puppet_name = queries.get_country_display_name(puppet, nation_data)
+    log_global_event(nation_data, f"{master_name} has released {puppet_name} as an independent country.")
 
 def finalize_take_puppets(map_data, nation_data, master, target_puppet):
     puppets_to_take = nation_data.get(target_puppet, {}).get("puppets", []).copy()

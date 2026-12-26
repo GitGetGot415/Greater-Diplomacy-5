@@ -341,6 +341,79 @@ class RetireLandlessTests(unittest.TestCase):
         self.assertNotIn("Doomed", self.nation_data)
 
 
+class AnnexedPuppetTests(unittest.TestCase):
+    """Annexation retires a faction member. Only a conquest leaves it in exile."""
+
+    def build(self, *, puppet_owns_land=True, **over):
+        owner = "Subject" if puppet_owns_land else "Enemy"
+        nation_data = {
+            "Master": nation(faction="Pact", is_faction_leader=True, puppets=["Subject"], at_war_with=["Enemy"]),
+            "Ally": nation(faction="Pact", at_war_with=["Enemy"]),
+            "Subject": nation(faction="Pact", master="Master", puppet_type=c.PUPPET_TYPE_INTEGRATED,
+                              at_war_with=["Enemy"], spawned_territories=[2, 3], **over),
+            "Enemy": nation(at_war_with=["Master", "Ally", "Subject"]),
+        }
+        self.map_data = {"1": province(1, "Master"),
+                         "2": province(2, owner, cores=["Subject"]),
+                         "3": province(3, "Enemy", cores=["Subject"]),
+                         "4": province(4, "Ally")}
+        self.screen = Screen(nation_data, self.map_data)
+        self.nation_data = self.screen.world.nation_data
+
+    def annex(self):
+        puppet_actions.finalize_annexation(self.map_data, self.nation_data, "Master", "Subject", self.screen)
+
+    def release(self):
+        puppet_actions.finalize_release(self.map_data, self.nation_data, "Master", "Subject", self.screen)
+
+    def assert_faction_forgot_the_subject(self):
+        self.assertEqual(set(queries.get_faction_members("Pact", self.nation_data)), {"Master", "Ally"})
+        self.assertEqual(self.nation_data["Master"]["puppets"], [])
+        self.assertEqual(self.nation_data["Enemy"]["at_war_with"], ["Master", "Ally"])
+
+    def test_a_created_puppet_is_deleted_with_its_cores(self):
+        for puppet_owns_land in (True, False):
+            with self.subTest(puppet_owns_land=puppet_owns_land):
+                self.build(puppet_owns_land=puppet_owns_land, is_created_integrated_puppet=True)
+                self.annex()
+                self.assert_faction_forgot_the_subject()
+                self.assertNotIn("Subject", self.nation_data)
+                self.assertFalse(any("Subject" in prov["cores"] for prov in self.map_data.values()))
+
+    def test_a_scenario_puppet_leaves_the_faction_and_keeps_its_cores(self):
+        for puppet_owns_land in (True, False):
+            with self.subTest(puppet_owns_land=puppet_owns_land):
+                self.build(puppet_owns_land=puppet_owns_land)
+                self.annex()
+                self.assert_faction_forgot_the_subject()
+                self.assertFalse(queries.is_government_in_exile("Subject", self.map_data, self.nation_data))
+                self.assertIn("Subject", self.map_data["2"]["cores"])
+
+    def test_the_master_inherits_the_pre_war_borders(self):
+        self.build(is_created_integrated_puppet=True)
+        faction_records.set_pre_war_map(
+            self.nation_data, "Pact", {"1": "Master", "2": "Subject", "3": "Subject", "4": "Ally"})
+        self.annex()
+        self.assertEqual(faction_records.pre_war_index(self.nation_data),
+                         {"1": "Master", "2": "Master", "3": "Master", "4": "Ally"})
+
+    def test_events_show_names_instead_of_country_ids(self):
+        for action in (self.annex, self.release):
+            with self.subTest(action=action.__name__):
+                self.build(is_created_integrated_puppet=True, name="Subject Display")
+                self.nation_data["Master"]["name"] = "Master Display"
+                action()
+                event = self.nation_data["GLOBAL_EVENTS"]["log"][0]
+                self.assertIn("Master Display", event)
+                self.assertIn("Subject Display", event)
+
+    def test_a_conquered_puppet_still_goes_into_exile(self):
+        self.build(is_created_integrated_puppet=True)
+        own.conquer_province(self.screen, self.map_data["2"], "Enemy")
+        self.assertTrue(queries.is_government_in_exile("Subject", self.map_data, self.nation_data))
+        self.assertEqual(self.nation_data["Subject"]["master"], "Master")
+
+
 class ReleasedPuppetTests(unittest.TestCase):
     """A released puppet is an ordinary country from then on."""
 

@@ -281,6 +281,15 @@ def remove_member_from_pre_war_map(member_name, faction_name, nation_data):
     _modify_pre_war_map(faction_name, nation_data, _remove)
 
 
+def transfer_member_pre_war_map(member_name, recipient, faction_name, nation_data):
+    """Gives a member's share of the active pre-war map to another member."""
+    def _transfer(pre_war_map):
+        for prov_id, owner in pre_war_map.items():
+            if owner == member_name:
+                pre_war_map[prov_id] = recipient
+    _modify_pre_war_map(faction_name, nation_data, _transfer)
+
+
 def clear_faction_pre_war_map_if_peace(faction_name, nation_data):
     """Clears the pre-war map if the faction is no longer at war."""
     if not is_faction_at_war(faction_name, nation_data):
