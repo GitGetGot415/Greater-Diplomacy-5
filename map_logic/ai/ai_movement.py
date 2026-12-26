@@ -332,7 +332,8 @@ def _assign_air_orders(context, country, units_info, *, factories=None, known_su
        upgrade the rest at a factory.
     2. Patrols, strongest air-to-air first: an aircraft patrols when the
        protection it adds over a threatened tile (_patrol_protection_value)
-       beats what it adds to the strike group it would otherwise join.
+       beats what it adds to the strike group it would otherwise join. An
+       interceptor patrols whenever it adds any protection.
     3. Strikes, planned target-first in groups: for every reachable target the
        best group of in-range aircraft is found by projected exchange value,
        the best group overall flies, and the rest are planned again. A strike
@@ -362,7 +363,7 @@ def _assign_air_orders(context, country, units_info, *, factories=None, known_su
     unit_library = queries.get_unit_library(context)
     tech_tree = queries.get_tech_tree(context)
     range_cache = {}
-    patrol_threats = world.air_threats(country)
+    patrol_threats = world.air_threats(country, allies=True)
     patrol_cover = {}
     strike_cover = {}
     protection_scores = {}
@@ -420,11 +421,14 @@ def _assign_air_orders(context, country, units_info, *, factories=None, known_su
         return (unit.get("attack", 0)
                 * combat_rules.effective_damage_multiplier(unit, world_state.nation_data))
 
+    def interception_bonus(unit):
+        """How much harder this aircraft hits other aircraft than the ground; above 0 it is an interceptor."""
+        return queries.unit_target_damage_multiplier(unit, unit, air_to_air=True, context=context) - 1
+
     # Plan stronger interceptors first. Unit names do not define the preference.
     units_info.sort(key=lambda item: item[0].get("attack", 0)
                     * combat_rules.effective_damage_multiplier(item[0], world_state.nation_data)
-                    * (queries.unit_target_damage_multiplier(item[0], item[0], air_to_air=True, context=context) - 1),
-                    reverse=True)
+                    * interception_bonus(item[0]), reverse=True)
 
     # --- 1. Housekeeping ----------------------------------------------------
     pool = []  # (unit, base, candidates) free for a mission
@@ -511,21 +515,27 @@ def _assign_air_orders(context, country, units_info, *, factories=None, known_su
             if not patrol:
                 continue
             coverage = queries.get_air_targets(context, unit, base, "AIR_PATROL", cache=range_cache)
-            defense_value = max((protection(patrol_cover.get(target_id, []) + [unit], target_id)
-                                 - protection(patrol_cover.get(target_id, []), target_id)
-                                 for target_id in coverage.intersection(patrol_threats)), default=0.0)
-            if defense_value <= 0:
-                continue
-            # What this aircraft adds to the full group that could strike each
-            # of its targets. A lone plane can be worthless against a target a
-            # group would break, so its solo value would undersell the strike.
-            attack_value = 0.0
-            for target_id in reaches[id(unit)]:
-                group = [other for other, _b, _c in striking if target_id in reaches[id(other)]]
-                without = [other for other in group if other is not unit]
-                attack_value = max(attack_value, strike_value(group, target_id)
-                                   - strike_value(without, target_id))
-            if defense_value > attack_value:
+            gains = (protection(patrol_cover.get(target_id, []) + [unit], target_id)
+                     - protection(patrol_cover.get(target_id, []), target_id)
+                     for target_id in coverage.intersection(patrol_threats))
+            if interception_bonus(unit) > 0:
+                # An interceptor guards first, wherever it adds any protection.
+                patrols = any(gain > 0 for gain in gains)
+            else:
+                defense_value = max(gains, default=0.0)
+                if defense_value <= 0:
+                    continue
+                # What this aircraft adds to the full group that could strike each
+                # of its targets. A lone plane can be worthless against a target a
+                # group would break, so its solo value would undersell the strike.
+                attack_value = 0.0
+                for target_id in reaches[id(unit)]:
+                    group = [other for other, _b, _c in striking if target_id in reaches[id(other)]]
+                    without = [other for other in group if other is not unit]
+                    attack_value = max(attack_value, strike_value(group, target_id)
+                                       - strike_value(without, target_id))
+                patrols = defense_value > attack_value
+            if patrols:
                 unit_actions.apply_action(context, country, base, unit, patrol, authority="ai")
                 for target_id in coverage:
                     patrol_cover.setdefault(target_id, []).append(unit)
