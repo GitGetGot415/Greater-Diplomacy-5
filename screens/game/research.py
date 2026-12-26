@@ -21,7 +21,6 @@ from map_logic.system32.research_processor import select_research
 from data.number_utils import count_label
 
 ICON_WARNING = "Warning"
-MAX_RESEARCH_TURN_SIMULATION = 5000
 
 
 # ==========================================
@@ -251,10 +250,9 @@ class ResearchDetailsScreen(ModalScreen):
         cost = self.node["cost"]
         subject = self.research.subject
         tech_key, level = self.node["tech_key"], self.node["level"]
-        days_per_turn = queries.get_days_per_turn(map_screen.world.scenario_settings)
-        base_points = queries.get_base_research_points(map_screen.world.nation_data, subject, days_per_turn)
-        faction_bonus = queries.get_faction_research_bonus(subject, tech_key, level, map_screen.world.nation_data)
-        pts_per_turn = queries.get_project_research_rate(base_points, map_screen.world.nation_data, subject, tech_key, level)
+        use_progress = self.node["status"] in ("AVAILABLE", "RESEARCHING") and not self.research.editing_research_levels
+        turns, on_time_turns, faction_bonus, has_progress = queries.estimate_normal_research(
+            map_screen, subject, tech_key, level, self.node["target_year"], cost, use_saved_progress=use_progress)
 
         self.funding_surface = None
         if self.node["status"] == "RESEARCHING" and not self.research.editing_research_levels:
@@ -264,44 +262,22 @@ class ResearchDetailsScreen(ModalScreen):
                 self.funding_surface = fonts.get("normal").render(
                     f"Next turn research funding +{bonus:,.2f} pts", True, c.COLOR_GOLD_HIGHLIGHT)
 
-        # --- AHEAD OF TIME SIMULATION ---
-        target_year = self.node.get("target_year", 1900)
-        actual_turns = on_time_turns = 0
-        sim_year = queries.get_research_year(map_screen.world.nation_data, subject,
-                                             queries.get_exact_year(map_screen.world.time_manager))
-        pts_accumulated = on_time_pts = 0
-        year_inc = days_per_turn / 360.0
-
-        # Simulate the research progress turn-by-turn using the central math query.
-        # A project finishes in the first turn its points reach the cost, so both
-        # counts are whole turns. The on-time count uses the same sums without the
-        # penalty, which keeps an on-time project's two counts identical.
-        while pts_per_turn > 0 and pts_accumulated < cost and actual_turns < MAX_RESEARCH_TURN_SIMULATION:
-            mult = queries.get_research_multiplier(sim_year, target_year)
-            pts_accumulated += (pts_per_turn * mult)
-            sim_year += year_inc
-            actual_turns += 1
-            if on_time_pts < cost:
-                on_time_pts += pts_per_turn
-                on_time_turns += 1
-
-        # This estimate covers normal research. The next turn's funding is
-        # shown separately because income and the queue can change each turn.
-        time_txt = count_label(max(1, on_time_turns), "turn") if pts_per_turn > 0 else "normal research halted"
-        sharing_text = (f"; faction sharing +{int(faction_bonus * 100)}%"
-                        if faction_bonus else "")
+        sharing_text = f" (faction sharing +{int(faction_bonus * 100)}%)" if faction_bonus else ""
         self.cost_surface = fonts.get("heading2").render(
-            f"Research Cost: {queries.format_number(cost)} pts ({time_txt}{sharing_text})",
-            True, c.COLOR_GOLD_HIGHLIGHT)
+            f"Research Cost: {queries.format_number(cost)} pts{sharing_text}", True, c.COLOR_GOLD_HIGHLIGHT)
 
-        warning = None
-        if pts_per_turn <= 0:
-            warning = "Normal research is halted at full Authoritarian."
-        elif pts_accumulated < cost:
-            warning = f"Estimated Actual Time: >{MAX_RESEARCH_TURN_SIMULATION} turns"
-        elif actual_turns > on_time_turns:
-            warning = f"Ahead of Time Penalty! Estimated Actual Time: ~{actual_turns} turns"
-        self.warning_surface = fonts.get("normal").render(warning, True, (255, 100, 100)) if warning else None
+        label = "Estimated Turns Remaining" if has_progress else "Estimated Time"
+        warning = on_time_turns is None or turns is None or turns > on_time_turns
+        if on_time_turns is None:
+            estimate = "Normal research is halted."
+        elif turns is None:
+            estimate = f"{label}: >{queries.MAX_RESEARCH_ESTIMATE_TURNS:,} turns"
+        else:
+            estimate = f"{label}: {count_label(turns, 'turn')}"
+            if warning:
+                estimate += " (Ahead of time)"
+        self.estimate_surface = fonts.get("normal").render(
+            estimate, True, (255, 100, 100) if warning else c.UI_TEXT_LIGHT)
         self.warning_icon_size = max(16, fonts.get("normal").get_height())
         self.warning_icon = ui_elements.scale_icon(ICON_WARNING, self.warning_icon_size) if warning else None
 
@@ -398,16 +374,15 @@ class ResearchDetailsScreen(ModalScreen):
         text_x = panel_rect.x + MODAL_TEXT_X
         surface.blit(self.cost_surface, (text_x, panel_rect.y + MODAL_COST_Y))
 
-        if self.warning_surface:
-            warn_x = text_x
-            if self.warning_icon:
-                surface.blit(self.warning_icon, (warn_x, panel_rect.y + MODAL_WARNING_Y + 2))
-                warn_x += self.warning_icon_size + 5
-            surface.blit(self.warning_surface, (warn_x, panel_rect.y + MODAL_WARNING_Y))
+        estimate_x = text_x
+        if self.warning_icon:
+            surface.blit(self.warning_icon, (estimate_x, panel_rect.y + MODAL_WARNING_Y + 2))
+            estimate_x += self.warning_icon_size + 5
+        surface.blit(self.estimate_surface, (estimate_x, panel_rect.y + MODAL_WARNING_Y))
         if self.funding_surface:
             surface.blit(self.funding_surface, (text_x, panel_rect.y + MODAL_FUNDING_Y))
 
-        y_off = panel_rect.y + MODAL_BODY_START_Y # Shifted down to make room for the warning text
+        y_off = panel_rect.y + MODAL_BODY_START_Y
 
         # Show what this tech unlocks - one per line so a long bonus string
         # doesn't get crammed alongside others and run off the edge of the modal.

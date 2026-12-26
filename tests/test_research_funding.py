@@ -42,6 +42,28 @@ def funded_economies(nation_data, reports):
 
 
 class ResearchFundingTests(unittest.TestCase):
+    def test_estimated_remaining_turn_uses_same_date_as_research_resolution(self):
+        context = BackendState()
+        world = context.world
+        world.time_manager = TimeHandler(start_year=1900)
+        world.time_manager.day = 30
+        world.time_manager.month_index = 11
+        world.scenario_settings = {"days_per_turn": 30}
+        country = world.nation_data["A"] = {"research": {}, "research_queue": [project("fixture", 100)]}
+        tree = {"fixture": {"years": [1901]}}
+        with patch.object(queries, "get_project_research_rate", return_value=100):
+            remaining = queries.estimate_normal_research(context, "A", "fixture", 1, 1901, 500, use_saved_progress=True)
+            self.assertEqual((remaining[0], remaining[3]), (1, True))
+            world.time_manager.process_time(30)
+            self.assertEqual(queries.get_normal_research_progress(
+                world.nation_data, "A", tree, 30, queries.get_exact_year(world.time_manager)), {"fixture": 100})
+            country["research_queue"] = []
+            country["research_progress"] = {"fixture": 200}
+            paused = queries.estimate_normal_research(context, "A", "fixture", 1, 1901, 500, use_saved_progress=True)
+            self.assertEqual((paused[0], paused[3]), (2, True))
+            new_project = queries.estimate_normal_research(context, "A", "fixture", 1, 1901, 500)
+            self.assertEqual((new_project[0], new_project[3]), (5, False))
+
     def test_slider_sets_the_bonus_share_and_gross_income_sets_the_cost(self):
         for days in (5, 30):
             base = c.BASE_RESEARCH_POINTS_PER_DAY * days

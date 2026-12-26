@@ -659,7 +659,7 @@ class ResearchDetailsTests(SharedUiTestCase):
         research.start_research(game)
         tech = next(iter(research.tech_tree))
         node = {"status": "AVAILABLE", "tech_key": tech, "level": 1, "icon": None, "cost": 100,
-                "display_name": research.get_display_name(tech, 1), **node_fields}
+                "display_name": research.get_display_name(tech, 1), "target_year": research.tech_year(tech, 1), **node_fields}
         with mock.patch("screens.game.research._run_pygame_sub_screen") as run:
             research.open_modal(node)
         return research, research.details_screen, run
@@ -701,8 +701,8 @@ class ResearchDetailsTests(SharedUiTestCase):
         with mock.patch.object(queries, "get_project_research_rate", return_value=30.0):
             _research, on_time, _run = self.open_details(cost=100, target_year=0)
             _research, early, _run = self.open_details(cost=100, target_year=99999)
-        self.assertIsNone(on_time.warning_surface)
-        self.assertIsNotNone(early.warning_surface)
+        self.assertIsNone(on_time.warning_icon)
+        self.assertIsNotNone(early.warning_icon)
 
 
 class MatchDetailsTests(SharedUiTestCase):
