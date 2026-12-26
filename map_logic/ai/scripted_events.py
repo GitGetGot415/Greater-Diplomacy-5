@@ -235,7 +235,7 @@ def _action_targets(act):
 
 
 def _message_province_ids(act):
-    return [int(part.strip()) for part in str(act.get("message", "")).split(",") if part.strip().isdigit()]
+    return queries.parse_province_ids(act.get("message", ""), digits_only=True)
 
 
 def _edit_field(_run, _nation, data, _pending, act, *, field):
@@ -285,14 +285,12 @@ def _revoke_all_claims(run, _nation, _data, _pending, act):
 
 def _target_provinces(run, act):
     """Yield each living target with each listed province that exists."""
-    tiles = [tile.strip() for tile in str(act.get("message", "")).split(",") if tile.strip()]
+    tiles = _message_province_ids(act)
     for target in _action_targets(act):
         if target not in run.active_nations:
             continue
         for tile in tiles:
-            if not tile.isdigit():
-                continue
-            province = run.world.id_to_province.get(int(tile))
+            province = run.world.id_to_province.get(tile)
             if province:
                 yield target, province
 

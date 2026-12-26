@@ -453,14 +453,13 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         self.assertEqual(self.game.world.nation_data["A"].get("claim_queue", []), [])
         self.assertEqual(self.game.world.nation_data["A"]["pending_diplomacy"], {})
 
-
     def test_scripted_spawn_uses_active_library_and_land_base_rules(self):
         home = self.game.home_of("A")
         water = self.game.add_province("A", terrain="ocean")
         aircraft = "Fixture Aircraft I"
         stats = {"air_role": "fighter", "health": 100, "attack": 10, "defense": 5, "speed": 1}
         self.game.world.nation_data["A"]["scripted_events"] = [
-            event("Spawn Unit", "A", f"{water['id']},{home['id']}", unit_type=aircraft),
+            event("Spawn Unit", "A", f"{water['id']},\u00b2,{home['id']}", unit_type=aircraft),
             event("Spawn Unit", "A", str(home["id"]), unit_type="Disabled Fixture I"),
         ]
 
@@ -530,6 +529,14 @@ class ScriptedConditionRuleTests(unittest.TestCase):
 
     def met(self, run, *conditions):
         return scripted_events._conditions_met(run, "A", list(conditions))
+
+    def test_occupying_tiles_requires_at_least_one_readable_province(self):
+        run = self.run_state()
+        run.world.id_to_province[1] = {"owner": "A"}
+        condition = {"type": "Occupying Tile", "operator": "==", "value": "invalid, \u00b2"}
+        self.assertFalse(self.met(run, condition))
+        condition["value"] += ", 1"
+        self.assertTrue(self.met(run, condition))
 
     def test_editor_choices_all_have_rules(self):
         from screens.editors.scripted_events_editor import CONDITION_FIELDS, HELP_TEXT
