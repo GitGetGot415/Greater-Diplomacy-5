@@ -971,7 +971,7 @@ class ConversationInteractionTests(unittest.TestCase):
         screen = self.make_screen()
         dm.set_pending(screen.map_screen.world.nation_data, "A", "P", "FACTION_INVITE", turns=1)
         screen.select_recipient("A")
-        owner = self.offer_owner(screen, "Accept Invite to Faction")
+        owner = self.offer_owner(screen, "Accept Faction Invitation")
         self.assertEqual(owner["msg_data"]["content"], dm.announcement_for("FACTION_INVITE"))
 
     def test_an_earlier_resolved_offer_keeps_no_controls(self):

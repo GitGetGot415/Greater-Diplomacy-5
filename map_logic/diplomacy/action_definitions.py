@@ -319,7 +319,7 @@ ACTION_DEFINITIONS = {
     ),
     "FACTION_INVITE": ActionDefinition(
         "bilateral", "reply", _check_faction_invite, message_category="FACTION",
-        send_handler="_send_offer", acceptance_effect="_accept_faction_invite", display_name="Invite to Faction",
+        send_handler="_send_offer", acceptance_effect="_accept_faction_invite", display_name="Faction Invitation", short_name="Invite to Faction",
         announcement="We invite your nation to join our faction.",
         cancelled_by_war=True,
         proactive_context="inviting you into our faction, since we are on good terms and would both be stronger for it",
@@ -342,7 +342,7 @@ ACTION_DEFINITIONS = {
         proposal_notice="{sender} has proposed terms to end the war. Terms: {terms}",
     ),
     "CALL_TO_ARMS": ActionDefinition(
-        "bilateral", "reply", _check_join_wars, message_category="AID CALL",
+        "bilateral", "reply", _check_join_wars, message_category="AID CALL", display_name="Call to Arms",
         send_handler="_send_announcement", acceptance_effect="_accept_war_request", retaliation_handler="_retaliate_call_to_arms",
         announcement="We request your aid in our ongoing conflicts!",
         lite_response="ANSWERED_CALL",
