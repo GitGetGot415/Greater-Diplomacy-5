@@ -729,6 +729,14 @@
             },
             {
               "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": "<",
+                "date": "1939-06-15"
+              }
+            },
+            {
+              "chain": "AND",
               "type": "Occupying Tile",
               "variable": "",
               "operator": "!=",
@@ -1422,6 +1430,14 @@
             },
             {
               "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": "<",
+                "date": "1939-12-15"
+              }
+            },
+            {
+              "chain": "AND",
               "type": "Occupying Tile",
               "variable": "",
               "operator": "!=",
@@ -1439,6 +1455,83 @@
             {
               "type": "Declare War",
               "target": "Finland",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1940-05-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Romania"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Request Land",
+              "target": "Romania",
+              "unit_type": "",
+              "message": "536, 577",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1940-07-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": "<",
+                "date": "1940-08-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "Occupying Tile",
+              "variable": "",
+              "operator": "!=",
+              "value": "536, 577"
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Romania"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Romania",
               "unit_type": "",
               "message": "",
               "ai_generate": false,
@@ -1636,6 +1729,14 @@
               "rule_parameters": {
                 "operator": ">=",
                 "date": "1940-10-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": "<",
+                "date": "1940-11-15"
               }
             },
             {
@@ -1958,7 +2059,86 @@
       "adjective": "Bulgarian",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1940-07-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Romania"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Request Land",
+              "target": "Romania",
+              "unit_type": "",
+              "message": "669",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1940-10-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": "<",
+                "date": "1940-11-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "Occupying Tile",
+              "variable": "",
+              "operator": "!=",
+              "value": "669"
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Romania"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Romania",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ]
     },
     "Romania": {
       "name": "Romania",
@@ -2159,6 +2339,84 @@
             {
               "type": "Accept Proposal",
               "target": "German Reich",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1940-06-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "received_land_request",
+              "rule_parameters": {
+                "country": "Soviet Union",
+                "provinces": [536, 577]
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "Not In Faction",
+              "variable": "",
+              "operator": "==",
+              "value": ""
+            }
+          ],
+          "actions": [
+            {
+              "type": "Accept Proposal",
+              "target": "Soviet Union",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1940-08-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "received_land_request",
+              "rule_parameters": {
+                "country": "Bulgaria",
+                "provinces": [669]
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "Not In Faction",
+              "variable": "",
+              "operator": "==",
+              "value": ""
+            }
+          ],
+          "actions": [
+            {
+              "type": "Accept Proposal",
+              "target": "Bulgaria",
               "unit_type": "",
               "message": "",
               "ai_generate": false,
@@ -18004,6 +18262,12 @@
       "date": "1941-01-15"
     },
     "Soviet Union": {
+      "date": "1941-01-15"
+    },
+    "Romania": {
+      "date": "1941-01-15"
+    },
+    "Turkey": {
       "date": "1941-01-15"
     }
   },
