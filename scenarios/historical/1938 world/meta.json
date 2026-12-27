@@ -408,7 +408,7 @@
               "type": "date",
               "rule_parameters": {
                 "operator": ">=",
-                "date": "1941-11-15"
+                "date": "1941-12-15"
               }
             },
             {
@@ -446,7 +446,7 @@
               "type": "date",
               "rule_parameters": {
                 "operator": ">=",
-                "date": "1941-11-15"
+                "date": "1941-12-15"
               }
             },
             {
@@ -4210,7 +4210,7 @@
               "type": "date",
               "rule_parameters": {
                 "operator": ">=",
-                "date": "1941-11-15"
+                "date": "1941-12-15"
               }
             },
             {
@@ -4255,7 +4255,7 @@
               "type": "date",
               "rule_parameters": {
                 "operator": ">=",
-                "date": "1941-11-15"
+                "date": "1941-12-15"
               }
             },
             {
