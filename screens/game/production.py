@@ -214,7 +214,7 @@ class Production_Screen(Screen):
         super().handle_events(events)
 
     def handle_orders_key(self):
-        """Q. Same as clicking the Units button in the view-mode row; also
+        """E. Same as clicking the Units button in the view-mode row; also
         jumps screens when the Keybinds screen's per-key toggle is on -- see
         screens.game.map_input.handle_view_mode_keybind."""
         if self.map_screen.session.tactical_mode:
@@ -222,12 +222,40 @@ class Production_Screen(Screen):
         map_input.handle_view_mode_keybind(self.map_screen, "UNITS", "ORDERS", origin=self)
 
     def handle_economy_key(self):
-        """W. Same as clicking the Economy button in the view-mode row; also
+        """R. Same as clicking the Economy button in the view-mode row; also
         jumps screens when the Keybinds screen's per-key toggle is on -- see
         screens.game.map_input.handle_view_mode_keybind."""
         if self.map_screen.session.tactical_mode:
             return
         map_input.handle_view_mode_keybind(self.map_screen, "ECONOMY", "ECONOMY", origin=self)
+
+    def handle_terrain_key(self):
+        map_input.handle_map_layer_keybind(self.map_screen, "TERRAIN")
+
+    def handle_political_key(self):
+        map_input.handle_map_layer_keybind(self.map_screen, "POLITICAL")
+
+    def handle_relations_key(self):
+        map_input.handle_map_layer_keybind(self.map_screen, "RELATIONS")
+
+    def handle_cores_key(self):
+        map_input.handle_map_layer_keybind(self.map_screen, "CORES")
+
+    def handle_factions_key(self):
+        map_input.handle_map_layer_keybind(self.map_screen, "FACTIONS")
+
+    def handle_resources_key(self):
+        if self.map_screen.session.tactical_mode:
+            return
+        map_input.handle_view_toggle_keybind(self.map_screen, "RESOURCES", origin=self)
+
+    def handle_blank_key(self):
+        if self.map_screen.session.tactical_mode:
+            return
+        map_input.handle_view_toggle_keybind(self.map_screen, "BLANK", origin=self)
+
+    def handle_toggle_names_key(self):
+        map_input.handle_toggle_names_keybind(self.map_screen)
 
     def start_with_province(self, province, map_ref):
         self.target_province = province

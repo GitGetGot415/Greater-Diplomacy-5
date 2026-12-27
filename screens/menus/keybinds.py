@@ -11,29 +11,30 @@ from ui.widgets import text_utils
 from ui.rendering.font_manager import fonts
 
 # --- Keybinds screen layout ---
-KEYBINDS_BUTTON_SIZE = (290, 36)
+KEYBINDS_BUTTON_SIZE = (290, 32)
 KEYBINDS_LABEL_MARGIN = 8
 KEYBINDS_COLUMN_GAP_X = 24
-KEYBINDS_ROW_START_Y = 150
-KEYBINDS_ROW_GAP_Y = 42
+KEYBINDS_ROW_START_Y = 118
+KEYBINDS_ROW_GAP_Y = 36
 # A section's heading sits this far above its first row; a later section in a
 # column starts this far below the last row of the one before it.
-KEYBINDS_HEADING_OFFSET_Y = 20
-KEYBINDS_SECTION_GAP_Y = 50
-KEYBINDS_RESET_Y = 530
-KEYBINDS_WARNING_TOP_Y = 600
+KEYBINDS_HEADING_OFFSET_Y = 18
+KEYBINDS_SECTION_GAP_Y = 32
+KEYBINDS_RESET_Y = 546
+KEYBINDS_WARNING_TOP_Y = 606
 KEYBINDS_WARNING_SIDE_MARGIN = 55
 # Each binding gets an adjacent clear button. The compact two-line
 # Orders/Production toggle sits beside its row in the right column.
 KEYBINDS_REMOVE_GAP_X = 5
-KEYBINDS_REMOVE_SIZE = (30, 30)
+KEYBINDS_REMOVE_SIZE = (28, 28)
 KEYBINDS_REMOVE_Y_NUDGE = (KEYBINDS_BUTTON_SIZE[1] - KEYBINDS_REMOVE_SIZE[1]) // 2
 KEYBINDS_COLUMN_WIDTH = KEYBINDS_BUTTON_SIZE[0] + KEYBINDS_REMOVE_GAP_X + KEYBINDS_REMOVE_SIZE[0]
 KEYBINDS_TOGGLE_GAP_X = 8
-KEYBINDS_TOGGLE_SIZE = (140, 36)
+KEYBINDS_TOGGLE_SIZE = (140, 34)
+KEYBINDS_TOGGLE_Y_NUDGE = (KEYBINDS_BUTTON_SIZE[1] - KEYBINDS_TOGGLE_SIZE[1]) // 2
 KEYBINDS_EXTRA_WIDTH = (KEYBINDS_TOGGLE_GAP_X + KEYBINDS_TOGGLE_SIZE[0]
                         + KEYBINDS_TOGGLE_GAP_X + c.SIZES["scenario_setting_info"][0])
-KEYBINDS_INFO_Y_NUDGE = (KEYBINDS_TOGGLE_SIZE[1] - c.SIZES["scenario_setting_info"][1]) // 2
+KEYBINDS_INFO_Y_NUDGE = (KEYBINDS_BUTTON_SIZE[1] - c.SIZES["scenario_setting_info"][1]) // 2
 
 TOGGLE_INFO_TEXT = (
     "When on, pressing this key also jumps straight to the screen its view "
@@ -48,9 +49,25 @@ TOGGLE_INFO_TEXT = (
 KEYBIND_ACTIONS = (
     ("FULLSCREEN", "Fullscreen"),
     ("BACK", "Back"),
+    ("CLEAR_ORDERS", "Clear Orders"),
+)
+
+# Map-mode bindings (green bottom-left row).
+MAP_MODE_KEYBIND_ACTIONS = (
+    ("MAP_TERRAIN", "Terrain"),
+    ("MAP_POLITICAL", "Political"),
+    ("MAP_RELATIONS", "Relations"),
+    ("MAP_CORES", "Cores"),
+    ("MAP_FACTIONS", "Factions"),
+)
+
+# Map-view bindings (red bottom-left row plus Names toggle).
+MAP_VIEW_KEYBIND_ACTIONS = (
+    ("VIEW_RESOURCES", "Resources"),
+    ("VIEW_BLANK", "Blank"),
     ("ORDERS", "Orders"),
     ("ECONOMY", "Production"),
-    ("CLEAR_ORDERS", "Clear Orders"),
+    ("TOGGLE_NAMES", "Names"),
 )
 
 # Map-camera bindings sit together below the mouse clicks.
@@ -68,7 +85,7 @@ MOUSE_CLICK_KEYBIND_ACTIONS = (
     ("MOUSE_RIGHT_CLICK", "Right Click"),
 )
 
-# Unit command-row actions occupy the center column.
+# Unit command-row actions occupy the lower center column.
 UNIT_KEYBIND_ACTIONS = (
     ("UNIT_CONVERT", "Convert"),
     ("UNIT_REPAIR", "Repair"),
@@ -79,8 +96,11 @@ UNIT_KEYBIND_ACTIONS = (
 )
 
 ALL_KEYBIND_ACTIONS = (MOUSE_CLICK_KEYBIND_ACTIONS
-                       + MAP_PANNING_KEYBIND_ACTIONS + KEYBIND_ACTIONS
-                       + UNIT_KEYBIND_ACTIONS)
+                       + MAP_PANNING_KEYBIND_ACTIONS
+                       + MAP_MODE_KEYBIND_ACTIONS
+                       + MAP_VIEW_KEYBIND_ACTIONS
+                       + UNIT_KEYBIND_ACTIONS
+                       + KEYBIND_ACTIONS)
 
 #: Actions that carry the "change screen with this keybind" toggle -- the two
 #: that also switch the map's view mode, and so have a screen the keybind
@@ -90,8 +110,8 @@ SCREEN_TOGGLE_ACTIONS = ("ORDERS", "ECONOMY")
 # Columns, left to right, each a list of (heading, actions) sections, top to bottom.
 KEYBIND_COLUMNS = (
     (("Mouse Clicks", MOUSE_CLICK_KEYBIND_ACTIONS), ("Map Panning", MAP_PANNING_KEYBIND_ACTIONS)),
-    (("Unit Actions", UNIT_KEYBIND_ACTIONS),),
-    (("Other Keybinds", KEYBIND_ACTIONS),),
+    (("Map Mode", MAP_MODE_KEYBIND_ACTIONS), ("Unit Actions", UNIT_KEYBIND_ACTIONS)),
+    (("Map View", MAP_VIEW_KEYBIND_ACTIONS), ("Other Keybinds", KEYBIND_ACTIONS)),
 )
 
 
@@ -165,7 +185,7 @@ class Keybinds(Screen):
             if action in SCREEN_TOGGLE_ACTIONS:
                 on = getattr(self.controller, self.screen_toggle_attr(action))
                 self.elements.append(
-                    Button(toggle_x, y, KEYBINDS_TOGGLE_SIZE, "green" if on else "red",
+                    Button(toggle_x, y + KEYBINDS_TOGGLE_Y_NUDGE, KEYBINDS_TOGGLE_SIZE, "green" if on else "red",
                            "Change Screen\nWith This Keybind",
                            lambda a=action: self.toggle_screen_change(a),
                            font_preset="tiny")

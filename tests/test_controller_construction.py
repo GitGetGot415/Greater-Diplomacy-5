@@ -141,7 +141,7 @@ class ControllerConstructionTests(unittest.TestCase):
         duplicate = default_keybinds()
         duplicate["PAN_LEFT"] = duplicate["ORDERS"]
         self.assertEqual(keybind_conflicts(duplicate),
-                         [(pygame.K_q, ["Pan Left", "Orders"])])
+                         [(pygame.K_e, ["Pan Left", "Orders"])])
 
     def test_keybind_mouse_events_preserve_physical_mouse_input(self):
         from ui.navigation.screen import synthesize_keybind_mouse_events

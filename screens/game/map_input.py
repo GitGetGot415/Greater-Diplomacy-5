@@ -897,13 +897,13 @@ def navigate_view_mode(map_screen, mode, origin=None):
 
 
 def handle_view_mode_keybind(map_screen, mode, action, origin=None):
-    """Q/W. Always sets the view mode; also jumps straight to the screen it
+    """E/R. Always sets the view mode; also jumps straight to the screen it
     implies (Orders for UNITS, Production for ECONOMY) when the
     Keybinds screen's "change screen with this keybind" toggle for `action`
     ("ORDERS" or "ECONOMY") is on -- see queries.get_keybind_changes_screen.
 
     Deliberately independent of Classic/Preemptive map navigation
-    (navigate_view_mode): a Classic player can still want Q/W to jump, and a
+    (navigate_view_mode): a Classic player can still want E/R to jump, and a
     Preemptive one can still want them not to, without changing how a click or
     the view-mode row's own buttons behave. Plays the same sound as those buttons.
     """
@@ -913,6 +913,24 @@ def handle_view_mode_keybind(map_screen, mode, action, origin=None):
     _resync_view_mode_row(origin)
     if queries.get_keybind_changes_screen(action):
         _jump_to_view_mode_screen(map_screen, mode, origin)
+
+
+def handle_map_layer_keybind(map_screen, layer_name):
+    """Switch the base map layer with the same sound as the green mode buttons."""
+    sound_effects.play_ui_sound("select_mode")
+    map_screen.set_map_layer(layer_name)
+
+
+def handle_view_toggle_keybind(map_screen, mode, origin=None):
+    """Switch to Resources/Blank using the same path and sound as the buttons."""
+    sound_effects.play_ui_sound("select_view")
+    navigate_view_mode(map_screen, mode, origin=origin)
+
+
+def handle_toggle_names_keybind(map_screen):
+    """Toggle country names with the same sound as the Names button."""
+    sound_effects.play_ui_sound("click")
+    map_screen.toggle_country_names()
 
 
 def _resync_view_mode_row(origin):

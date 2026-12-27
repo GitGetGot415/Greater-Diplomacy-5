@@ -1484,7 +1484,7 @@ class Map(StateAccess, Screen):
             self.deselect_province()
 
     def handle_orders_key(self):
-        """Q. Sets the view mode to Units, same as clicking that button; also
+        """E. Sets the view mode to Units, same as clicking that button; also
         jumps straight into Orders or Battle for the selected tile when the
         Keybinds screen's "change screen with this keybind" toggle is on for
         this key -- independent of Classic/Preemptive map navigation, see
@@ -1498,7 +1498,7 @@ class Map(StateAccess, Screen):
         map_input.handle_view_mode_keybind(self, "UNITS", "ORDERS")
 
     def handle_economy_key(self):
-        """W. Sets the view mode to Economy, same as clicking that button;
+        """R. Sets the view mode to Economy, same as clicking that button;
         also jumps straight into Production for the selected tile when the
         Keybinds screen's "change screen with this keybind" toggle is on for
         this key -- see handle_orders_key.
@@ -1506,6 +1506,30 @@ class Map(StateAccess, Screen):
         if self.session.selection_mode or self.session.player_country == c.TOURNAMENT_SPECTATOR:
             return
         map_input.handle_view_mode_keybind(self, "ECONOMY", "ECONOMY")
+
+    def handle_terrain_key(self):
+        map_input.handle_map_layer_keybind(self, "TERRAIN")
+
+    def handle_political_key(self):
+        map_input.handle_map_layer_keybind(self, "POLITICAL")
+
+    def handle_relations_key(self):
+        map_input.handle_map_layer_keybind(self, "RELATIONS")
+
+    def handle_cores_key(self):
+        map_input.handle_map_layer_keybind(self, "CORES")
+
+    def handle_factions_key(self):
+        map_input.handle_map_layer_keybind(self, "FACTIONS")
+
+    def handle_resources_key(self):
+        map_input.handle_view_toggle_keybind(self, "RESOURCES")
+
+    def handle_blank_key(self):
+        map_input.handle_view_toggle_keybind(self, "BLANK")
+
+    def handle_toggle_names_key(self):
+        map_input.handle_toggle_names_keybind(self)
 
     def draw_background(self, surface):
         # Recomputed here (not just in update()) so callers that draw this

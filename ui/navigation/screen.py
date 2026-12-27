@@ -26,8 +26,16 @@ KEYBIND_MOUSE_BUTTONS = {
     "MOUSE_RIGHT_CLICK": 3,
 }
 
-# Rebindable unit-command actions routed to optional handlers on the active screen.
-UNIT_ACTION_KEYBIND_HANDLERS = (
+# Rebindable map and unit-command actions routed to optional screen handlers.
+KEYBIND_ACTION_HANDLERS = (
+    ("MAP_TERRAIN", "handle_terrain_key"),
+    ("MAP_POLITICAL", "handle_political_key"),
+    ("MAP_RELATIONS", "handle_relations_key"),
+    ("MAP_CORES", "handle_cores_key"),
+    ("MAP_FACTIONS", "handle_factions_key"),
+    ("VIEW_RESOURCES", "handle_resources_key"),
+    ("VIEW_BLANK", "handle_blank_key"),
+    ("TOGGLE_NAMES", "handle_toggle_names_key"),
     ("UNIT_CONVERT", "handle_unit_convert_key"),
     ("UNIT_REPAIR", "handle_unit_repair_key"),
     ("UNIT_UPGRADE", "handle_unit_upgrade_key"),
@@ -150,7 +158,7 @@ def dispatch_global_keys(state, event):
         if hasattr(state, "handle_clear_orders_key"):
             state.handle_clear_orders_key()
     else:
-        for action, handler_name in UNIT_ACTION_KEYBIND_HANDLERS:
+        for action, handler_name in KEYBIND_ACTION_HANDLERS:
             if event.key == resolve_keybind(state, action, keybind_io.default_keybind(action)):
                 handler = getattr(state, handler_name, None)
                 if handler is not None:
