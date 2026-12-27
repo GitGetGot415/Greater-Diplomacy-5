@@ -453,6 +453,31 @@ class UnitViewFilterTests(unittest.TestCase):
         self.game.visible_provinces = set()
         self.assertEqual(overlay_renderer.compact_area_unit_groups(self.game, set(), set()), [])
 
+    def test_area_clusters_are_shared_until_units_fog_or_armies_change(self):
+        self.game.camera.zoom = overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM
+        clusters = overlay_renderer._nearby_area_clusters
+
+        def rebuilds(organized=frozenset()):
+            with patch.object(overlay_renderer, "_nearby_area_clusters", side_effect=clusters) as cluster:
+                groups = overlay_renderer.compact_area_unit_groups(self.game, set(), set(organized))
+            return cluster.called, [group["units"] for group in groups]
+
+        everyone = [[unit] for unit in self.units]
+        self.assertEqual(rebuilds(), (True, everyone))
+        self.game.camera.zoom /= 2
+        self.assertEqual(rebuilds(), (False, everyone))
+        self.game.is_unit_selected = lambda unit: unit is self.units[0]
+        self.assertEqual(rebuilds(), (False, everyone[1:]))
+        self.game.is_unit_selected = lambda _unit: False
+        self.assertEqual(rebuilds({id(self.units[0])}), (True, everyone[1:]))
+        self.game.visible_provinces = set()
+        self.assertEqual(rebuilds(), (False, []))
+        self.game.visible_provinces = {1}
+        self.assertEqual(rebuilds(), (True, everyone))
+        self.province["units"] = self.units[:2]
+        self.game._presentation_cache_revision += 1
+        self.assertEqual(rebuilds(), (True, everyone[:2]))
+
     def test_unknown_stacks_cannot_reveal_their_domain(self):
         surface = pygame.Surface((300, 300))
         with patch.object(overlay_renderer, "unknown_box",

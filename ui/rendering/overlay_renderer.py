@@ -1844,6 +1844,56 @@ def _nearby_area_clusters(records, map_screen):
     return [cluster["records"] for cluster in clusters]
 
 
+def _area_unit_clusters(map_screen, combat_unit_ids, organized_unit_object_ids):
+    """Cluster visible units outside armies by owner, domain, and nearby map position.
+
+    The clusters do not depend on zoom, camera position, selection, or colors, so
+    frames share them until the unit index, fog, battles, or armies change.
+    """
+    unit_index = _unit_render_index(map_screen)
+    visible_provinces = map_screen.visible_provinces
+    cached = map_screen._area_unit_cluster_cache
+    if (cached is not None and cached[0] is unit_index and cached[1] is visible_provinces
+            and cached[2] == combat_unit_ids and cached[3] == organized_unit_object_ids):
+        return cached[4]
+
+    records_by_owner = {}
+    for province in unit_index.occupied_provinces:
+        if not _province_is_fully_visible(map_screen, province):
+            continue
+        for unit in queries.filter_visible_units(
+                unit_index.view_units_by_province.get(id(province), ()), map_screen.session.player_country, province,
+                map_screen.world.nation_data):
+            if id(unit) in combat_unit_ids or id(unit) in organized_unit_object_ids:
+                continue
+            owner = unit.get("owner")
+            if not isinstance(owner, str):
+                continue
+            stack_key = _compact_stack_key(unit_index.stack_keys[id(unit)])
+            records_by_owner.setdefault((owner, stack_key), []).append((unit, province))
+
+    clusters = []
+    for (owner, stack_key), records in records_by_owner.items():
+        for cluster_records in _nearby_area_clusters(records, map_screen):
+            units = [unit for unit, _province in cluster_records]
+            best_unit = queries.get_best_unit_by_defense_then_attack_then_speed(units)
+            if not best_unit:
+                continue
+            anchor_province = cluster_records[0][1]
+            anchor_id = anchor_province.get("id", anchor_province["center"])
+            clusters.append({"owner": owner, "units": units, "best_unit": best_unit,
+                             # A stable cluster identity lets this virtual stack
+                             # use the same compression animation as a real army.
+                             "presentation_id": (("area", owner, anchor_id)
+                                                 if stack_key == ("LAND", None)
+                                                 else ("area", owner, anchor_id, stack_key)),
+                             "province": anchor_province,
+                             "center": _army_average_center(cluster_records, map_screen)})
+    map_screen._area_unit_cluster_cache = (unit_index, visible_provinces, frozenset(combat_unit_ids),
+                                           frozenset(organized_unit_object_ids), clusters)
+    return clusters
+
+
 def compact_area_unit_groups(map_screen, combat_unit_ids, organized_unit_object_ids):
     """Build fog-safe strategic markers for ungrouped and foreign units.
 
@@ -1857,52 +1907,24 @@ def compact_area_unit_groups(map_screen, combat_unit_ids, organized_unit_object_
     if not uses_compact_army_icons(map_screen):
         return []
 
-    player_country = map_screen.session.player_country
     is_selected = map_screen.is_unit_selected
     scaled_w, scaled_h, _display_scale = unit_box_size(map_screen)
     box_size = (scaled_w, scaled_h)
     groups = []
-
-    records_by_owner = {}
-    unit_index = _unit_render_index(map_screen)
-    for province in unit_index.occupied_provinces:
-        if not _province_is_fully_visible(map_screen, province):
+    for cluster in _area_unit_clusters(map_screen, combat_unit_ids, organized_unit_object_ids):
+        units, owner = cluster["units"], cluster["owner"]
+        # A selected local area stays expanded, so the selection remains
+        # obvious and can be manipulated without a marker covering it.
+        if any(is_selected(unit) for unit in units):
             continue
-        for unit in queries.filter_visible_units(
-                unit_index.view_units_by_province.get(id(province), ()), player_country, province,
-                map_screen.world.nation_data):
-            if id(unit) in combat_unit_ids or id(unit) in organized_unit_object_ids:
-                continue
-            owner = unit.get("owner")
-            if not isinstance(owner, str):
-                continue
-            stack_key = _compact_stack_key(unit_index.stack_keys[id(unit)])
-            records_by_owner.setdefault((owner, stack_key), []).append((unit, province))
-
-    for (owner, stack_key), records in records_by_owner.items():
-        for cluster_records in _nearby_area_clusters(records, map_screen):
-            units = [unit for unit, _province in cluster_records]
-            # A selected local area stays expanded, so the selection remains
-            # obvious and can be manipulated without a marker covering it.
-            if any(is_selected(unit) for unit in units):
-                continue
-            best_unit = queries.get_best_unit_by_defense_then_attack_then_speed(units)
-            if not best_unit:
-                continue
-            owner_color = map_screen.nation_colors.get(owner, country_io.DEFAULT_NATION_COLOR)
-            icon = compact_army_group_icon(None, best_unit, owner_color, owner,
-                                           box_size, len(units), zoom=map_screen.camera.zoom)
-            anchor_province = cluster_records[0][1]
-            anchor_id = anchor_province.get("id", anchor_province["center"])
-            groups.append({"army": None, "units": units,
-                           # A stable cluster identity lets this virtual stack
-                           # use the same compression animation as a real army.
-                           "presentation_id": (("area", owner, anchor_id)
-                                               if stack_key == ("LAND", None)
-                                               else ("area", owner, anchor_id, stack_key)),
-                           "province": anchor_province,
-                           "center": _army_average_center(cluster_records, map_screen),
-                           "icon": icon})
+        owner_color = map_screen.nation_colors.get(owner, country_io.DEFAULT_NATION_COLOR)
+        icon = compact_army_group_icon(None, cluster["best_unit"], owner_color, owner,
+                                       box_size, len(units), zoom=map_screen.camera.zoom)
+        groups.append({"army": None, "units": units,
+                       "presentation_id": cluster["presentation_id"],
+                       "province": cluster["province"],
+                       "center": cluster["center"],
+                       "icon": icon})
 
     # Several countries can still produce a marker at exactly the same map
     # point.  Separate only those collisions, instead of offsetting all area
