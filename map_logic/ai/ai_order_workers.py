@@ -18,6 +18,7 @@ the web build plan in their own process.
 """
 
 import copyreg
+import gc
 import io
 import os
 import pickle
@@ -316,6 +317,9 @@ def _run_worker(channel):
     # Ctrl+C in a console reaches every process. The game decides when workers stop.
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     os.chdir(BASE_DIR)
+    # As in turn_processor, garbage sweeps during a turn free almost nothing.
+    # The worker collects once, after it sends its last plan.
+    gc.disable()
     state = None
     while True:
         try:
@@ -326,6 +330,7 @@ def _run_worker(channel):
                 channel.send(("done", value, state.plan(value)))
             elif kind == "finish":
                 state = combat_rules.before_battle = None
+                gc.collect()
         except (EOFError, OSError):
             return
         except Exception:
