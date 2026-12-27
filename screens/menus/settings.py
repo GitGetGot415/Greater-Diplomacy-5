@@ -231,8 +231,8 @@ def render_settings_buttons(settings_screen):
                 control.apply_state(enabled=False)
             screen.elements.append(control)
             screen.add_setting_info(key, y, x=display_info_x, height=GENERAL_OPTION_SIZE[1])
-        # Use the same 20..60 scale as set_fps so rebuilding never moves the handle.
-        screen.fps_slider = Slider(screen.second_x, GENERAL_FIRST_SLIDER_Y, SETTINGS_SLIDER_WIDTH, f"Max FPS: {screen.controller.target_fps}", (screen.controller.target_fps - 20) / 40.0, screen.set_fps)
+        # Use the same MIN_TARGET_FPS..MAX_TARGET_FPS scale as set_fps so rebuilding never moves the handle.
+        screen.fps_slider = Slider(screen.second_x, GENERAL_FIRST_SLIDER_Y, SETTINGS_SLIDER_WIDTH, f"Max FPS: {screen.controller.target_fps}", (screen.controller.target_fps - c.MIN_TARGET_FPS) / (c.MAX_TARGET_FPS - c.MIN_TARGET_FPS), screen.set_fps)
         screen.checkerboard_gradient_slider = Slider(screen.second_x, GENERAL_FIRST_SLIDER_Y + GENERAL_SLIDER_GAP, SETTINGS_SLIDER_WIDTH, f"Checkerboard Gradient: {screen.controller.checkerboard_gradient_strength:.2f}", screen.controller.checkerboard_gradient_strength, screen.set_checkerboard_gradient, visual_max=c.MAX_CHECKERBOARD_GRADIENT_STRENGTH, allowed_max=c.MAX_CHECKERBOARD_GRADIENT_STRENGTH)
         screen.checkerboard_speed_slider = Slider(screen.second_x, GENERAL_FIRST_SLIDER_Y + 2 * GENERAL_SLIDER_GAP, SETTINGS_SLIDER_WIDTH, f"Checkerboard Speed: {screen.controller.checkerboard_scroll_speed:g}", screen.controller.checkerboard_scroll_speed, screen.set_checkerboard_speed, visual_max=c.MAX_CHECKERBOARD_SCROLL_SPEED, allowed_max=c.MAX_CHECKERBOARD_SCROLL_SPEED)
         screen.elements.extend([screen.fps_slider, screen.checkerboard_gradient_slider, screen.checkerboard_speed_slider])
@@ -780,7 +780,7 @@ class Settings(Screen):
         self.save_settings()
 
     def set_fps(self, val):
-        fps = int(20 + (val * 40)) # Scale 0.0-1.0 to 20-60
+        fps = int(c.MIN_TARGET_FPS + (val * (c.MAX_TARGET_FPS - c.MIN_TARGET_FPS)))
         self.controller.target_fps = fps
         if self.fps_slider is not None:
             self.fps_slider.text = f"Max FPS: {fps}"

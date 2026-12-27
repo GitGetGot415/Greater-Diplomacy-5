@@ -79,7 +79,7 @@
         "prompt_injection_protection": false,
         "music_pitch": 0.5,
         "sfx_pitch": 0.5,
-        "target_fps": 60,
+        "target_fps": 120,
         "ai_threads": 4,
         "show_fps": false,
         "show_turn_counter": false,

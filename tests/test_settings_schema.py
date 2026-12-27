@@ -627,10 +627,10 @@ class SettingsCategoryTests(unittest.TestCase):
 
     def test_general_rebuild_keeps_the_fps_slider_value(self):
         self.screen.set_sub_state("GENERAL")
-        self.screen.set_fps(0.375)
+        self.screen.set_fps(0.37)
         self.screen.refresh_ui()
-        self.assertEqual(self.controller.target_fps, 35)
-        self.assertEqual(self.screen.fps_slider.value, 0.375)
+        self.assertEqual(self.controller.target_fps, 57)
+        self.assertEqual(self.screen.fps_slider.value, 0.37)
 
     def test_general_color_controls_edit_and_reset_only_the_selected_color(self):
         for key, (constant, _default, _title) in self.screen.COLOR_FIELDS.items():
