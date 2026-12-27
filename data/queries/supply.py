@@ -917,14 +917,38 @@ def apply_supply_attrition(context, supply_drops=()):
             queries.apply_unit_health_loss(data.unit, loss, tile=data.province)
 
 
+def _planned_supply_projection(context, projection, viewer, visible, flights):
+    """Add the viewer's planned supply drops to the host's coverage.
+
+    The host's values already read hidden blockades and foreign production. Apply
+    only the change that the drops make in the viewer's own estimate.
+    """
+    before = SupplySnapshot(context, visible_to=viewer, visible_provinces=visible)
+    after = before.with_supply_drops(flights)
+    planned = dict(projection)
+    for identity, data in before.unit_data.items():
+        if identity in planned:
+            changes = zip(planned[identity], before.fractions(data.unit), after.fractions(data.unit))
+            planned[identity] = tuple(min(1.0, max(0.0, known + new - old)) for known, old, new in changes)
+    return planned
+
+
 def prepare_presentation_supply(context):
-    """Resolve supply at a presentation boundary so drawing only reads values."""
+    """Resolve supply at a presentation boundary so drawing only reads values.
+
+    The values include the supply drops the viewer has planned, before any interception.
+    """
     projection = getattr(context, "player_supply_projection", None)
     context._supply_presentation = {}
     context._movement_speed_presentation = {}
     if context.session.is_editor:
         return
+    viewer = queries.get_viewing_country(context)
+    flights = queries.supply_drop_flights(context, viewer)
     if projection is not None:
+        if flights:
+            visible, _ = queries.get_map_fog_visibility(context)
+            projection = _planned_supply_projection(context, projection, viewer, visible, flights)
         # The host sends per-resource coverage. The local upkeep rules supply the weights.
         world = world_for(context)
         library = queries.get_unit_library(context)
@@ -933,8 +957,7 @@ def prepare_presentation_supply(context):
         statuses = {identity: SupplyStatus.from_fractions(projection[identity], queries.get_live_unit_upkeep(unit, library, world.nation_data))
                     for identity, unit in units.items()}
     else:
-        snapshot = SupplySnapshot(context)
-        viewer = queries.get_viewing_country(context)
+        snapshot = SupplySnapshot(context).with_supply_drops(flights)
         visible, _ = queries.get_map_fog_visibility(context)
         units = snapshot.visible_supply_units(viewer, visible)
         statuses = {identity: snapshot.status(unit) for identity, unit in units.items()}

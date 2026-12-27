@@ -252,6 +252,34 @@ class SupplyDropTurnTests(SupplyFixture):
         self.assertEqual(pocket["owner"], "A")
         self.assertEqual(plane["order"]["type"], "SUPPLY_DROP")
 
+    def test_preview_includes_only_supply_drops_the_viewer_can_see(self):
+        factory, pocket, unit, plane = self.siege()
+        world = game(factory, pocket)
+        readiness = lambda: queries.unit_supply_status(queries.presentation_supply(world), unit).readiness
+        queries.prepare_presentation_supply(world)
+        self.assertEqual(readiness(), 1)
+        world.session.player_country = "B"
+        queries.prepare_presentation_supply(world)
+        self.assertEqual(readiness(), 0)
+        world.session.player_country = "A"
+        plane["order"] = {"type": "MOVE", "path": []}
+        queries.prepare_presentation_supply(world)
+        self.assertEqual(readiness(), 0)
+
+    def test_multiplayer_client_adds_planned_drops_to_the_hosts_values(self):
+        factory, pocket, unit, plane = self.siege()
+        world = game(factory, pocket)
+        world.world.scenario_settings["fog_of_war"] = True
+        snapshot = queries.player_snapshot_projection(world, queries.build_save_dict(world), "A")
+        world.player_supply_projection = projection = queries.normalize_supply_projection(snapshot["player_supply"])
+        self.assertEqual(projection[unit["unit_id"]], (0, 0, 0))
+        queries.prepare_presentation_supply(world)
+        self.assertEqual(queries.unit_supply_status(queries.presentation_supply(world), unit).fractions, (1, 1, 1))
+        self.assertEqual(projection[unit["unit_id"]], (0, 0, 0), "The host's values stay unchanged")
+        plane["order"] = {"type": "MOVE", "path": []}
+        queries.prepare_presentation_supply(world)
+        self.assertEqual(queries.unit_supply_status(queries.presentation_supply(world), unit).fractions, (0, 0, 0))
+
 
 @fast_tournament_crypto()
 class SupplyDropOrderTests(TransportFixture, TestCase):

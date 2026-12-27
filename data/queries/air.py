@@ -113,6 +113,16 @@ def supply_drop_target_is_legal(unit, base, target, nation_data, *, context=None
                for other in target.get("units", []))
 
 
+def supply_drop_flights(context, viewer):
+    """List (country, base, target) for each planned supply drop whose order this viewer can see."""
+    world_state = world_for(context)
+    viewing_ai_moves = session_for(context).viewing_ai_moves
+    return [(get_unit_combat_owner(unit), base["id"], unit["order"]["target_id"])
+            for base in world_state.map_data.values() for unit in units_with_carrier_aircraft(base.get("units", []))
+            if (unit.get("order") or {}).get("type") == "SUPPLY_DROP"
+            and queries.can_view_unit_orders(unit, viewer, viewing_ai_moves, nation_data=world_state.nation_data)]
+
+
 def cancel_invalid_supply_drops(context):
     """End repeated supply drops that the turn made impossible, so the next draft holds only legal orders."""
     for base in world_for(context).map_data.values():
