@@ -4144,6 +4144,14 @@
               "send_up_to": false
             },
             {
+              "type": "Declare War",
+              "target": "British Raj",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            },
+            {
               "type": "Invite to Faction",
               "target": "Thailand",
               "unit_type": "Supported Rifle Infantry III",
@@ -4152,11 +4160,35 @@
               "send_up_to": false
             },
             {
-              "type": "Declare War",
-              "target": "British Raj",
-              "unit_type": "Supported Rifle Infantry III",
-              "message": "",
-              "ai_generate": false,
+              "type": "Spawn Unit",
+              "target": "Japan",
+              "unit_type": "Armored Car VI",
+              "message": "1066, 1166, 1039, 1319, 1250, 1409",
+              "ai_generate": true,
+              "send_up_to": false
+            },
+            {
+              "type": "Spawn Unit",
+              "target": "Japan",
+              "unit_type": "Monoplane Bomber III",
+              "message": "1250, 1409, 1319, 1166, 1066, 1039",
+              "ai_generate": true,
+              "send_up_to": false
+            },
+            {
+              "type": "Spawn Unit",
+              "target": "Japan",
+              "unit_type": "Monoplane Fighter III",
+              "message": "1250, 1066, 1166, 1039, 1319, 1409",
+              "ai_generate": true,
+              "send_up_to": false
+            },
+            {
+              "type": "Spawn Unit",
+              "target": "Japan",
+              "unit_type": "Battleship V",
+              "message": "1080, 1180, 1122",
+              "ai_generate": true,
               "send_up_to": false
             }
           ],
@@ -10945,7 +10977,8 @@
       "adjective": "Afghan",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "research_queue": []
     },
     "Morocco": {
       "name": "Morocco",
@@ -18592,7 +18625,7 @@
   ],
   "tactical_player_unit_id": null,
   "version": "v56",
-  "generated_at": "2026-12-27T00:06:17.502839",
+  "generated_at": "2026-12-27T00:14:49.858367",
   "date": {
     "day": 15,
     "month": 0,
