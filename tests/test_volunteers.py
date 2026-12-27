@@ -3,15 +3,18 @@
 import asyncio
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 
 from tests.stub_map_screen import StubMapScreen
 from data import queries
 import data.constants as c
-from map_logic.ai import ai_evaluation
+from map_logic.actions import unit_actions
+from map_logic.ai import ai_evaluation, ai_movement, ai_order_workers
 from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, volunteers
 from map_logic.system32 import combat_forecast, combat_processor, combat_rules
 from screens.game.battle_screen import Battle_Screen
+from tests.test_ai_orders import GridScreen, fixture_unit
 
 
 def division(owner):
@@ -286,6 +289,72 @@ class VolunteerTests(unittest.TestCase):
         outcome = combat_forecast.estimated_combat_outcome(
             [province["units"]], game.world.nation_data, province=province)
         self.assertEqual(outcome["winner_nation"], "B")
+
+
+class VolunteerOrderTests(unittest.TestCase):
+    """Cirenia is at peace and sends one division to Avaria, which fights Bruland for an empty tile."""
+
+    def setUp(self):
+        self.enterContext(patch.object(queries, "get_unit_library", return_value={"Fixture Rifles": {"naval_unit": False, "cost_materials": 10}}))
+        self.screen = GridScreen({1: ("Dorvik", [2]), 2: ("Avaria", [1, 3]), 3: ("Avaria", [2, 4]), 4: ("Bruland", [3]), 5: ("Cirenia", [])},
+                                 scenario_settings={"fog_of_war": False})
+        self.nations = self.screen.world.nation_data
+        self.nations["Dorvik"] = {"at_war_with": []}
+        self.volunteer = dict(fixture_unit("Cirenia"), volunteer_host="Avaria", volunteer_origin_id=5)
+
+    def plan(self, *countries, humans=("Player",)):
+        self.screen.session.active_players = list(humans)
+        ai_movement.process_ai_unit_orders(self.screen, countries=list(countries))
+
+    def test_a_lone_volunteer_leaves_a_quiet_border_for_the_front(self):
+        self.screen.place(2, self.volunteer)
+        self.plan("Cirenia", "Avaria")
+        self.assertEqual(self.volunteer["order"]["path"][:1], [3])
+
+    def test_volunteers_attack_for_a_human_host_without_touching_its_army(self):
+        order = {"type": "MOVE", "path": [2]}
+        own = dict(fixture_unit("Avaria"), order=order, combat_stance="RESERVE")
+        self.screen.place(3, own, self.volunteer, fixture_unit("Bruland"))
+        self.plan("Cirenia", humans=("Avaria",))
+        self.assertEqual((own["order"], own["combat_stance"]), ({"type": "MOVE", "path": [2]}, "RESERVE"))
+        self.screen.world.id_to_province[3]["units"].pop()
+        self.plan("Cirenia", humans=("Avaria",))
+        self.assertEqual(self.volunteer["order"]["path"], [4])
+        self.assertIs(own["order"], order)
+
+    def test_a_human_keeps_command_of_the_volunteers_it_sent(self):
+        self.volunteer["order"] = {"type": "MOVE", "path": [2]}
+        self.screen.place(3, self.volunteer)
+        self.plan("Avaria", humans=("Cirenia",))
+        self.assertEqual(self.volunteer["order"]["path"], [2])
+
+    def test_the_donor_pays_for_repairs_at_the_hosts_factory(self):
+        self.volunteer.update(health=1, max_health=100)
+        self.nations["Cirenia"]["materials"] = self.nations["Avaria"]["materials"] = 100
+        self.screen.place(3, self.volunteer)
+        with patch.object(queries, "has_industry", return_value=True):
+            self.plan("Cirenia", "Avaria")
+        self.assertEqual(self.volunteer["order"]["type"], "REPAIR")
+        self.assertLess(self.nations["Cirenia"]["materials"], 100)
+        self.assertEqual(self.nations["Avaria"]["materials"], 100)
+
+    def test_a_volunteer_boards_by_its_hosts_battles_even_while_its_donor_fights_the_host(self):
+        port = self.screen.world.id_to_province[3]
+        port["is_coastal"] = True
+        self.nations["Cirenia"]["at_war_with"] = ["Avaria"]
+        self.screen.place(3, self.volunteer, fixture_unit("Avaria"))
+        order = {"type": "CONVERT", "turns_left": 1, "to": "Convoy"}
+        self.assertEqual(unit_actions.canonical_order(self.screen, "Cirenia", port, self.volunteer, order)["to"], "Convoy")
+        self.nations["Cirenia"]["at_war_with"] = []
+        self.screen.place(3, fixture_unit("Bruland"))
+        with self.assertRaisesRegex(ValueError, "combat"):
+            unit_actions.canonical_order(self.screen, "Cirenia", port, self.volunteer, order)
+
+    def test_a_worker_returns_a_volunteers_order_in_the_hosts_plan(self):
+        self.screen.place(3, self.volunteer)
+        self.screen.session.active_players = ["Player"]
+        index = ai_order_workers._UnitIndex(self.screen)
+        self.assertEqual((index.commanded.get("Avaria"), index.commanded.get("Cirenia")), ([0], None))
 
 
 if __name__ == "__main__":

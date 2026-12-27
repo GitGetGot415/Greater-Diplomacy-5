@@ -308,6 +308,19 @@ class AISupplyTests(SupplyFixture):
 
         self.assertEqual(guard["order"]["path"], [1])
 
+    def test_a_volunteer_goes_to_the_front_instead_of_watching_a_quiet_coast(self):
+        beach = province(1, "A", [2, 3], coast=True)
+        sea = province(2, "Ocean", [1, 4], sea=True)
+        rear = province(3, "A", [1, 5], output=(200, 200, 200))
+        enemy_coast = province(4, "B", [2], coast=True)
+        front = province(5, "B", [3])
+        volunteer = division(rear, "C", volunteer_host="A")
+        world = game(beach, sea, rear, enemy_coast, front)
+
+        ai_movement.process_ai_unit_orders(world, countries=["C", "A"])
+
+        self.assertEqual(volunteer["order"]["path"], [5])
+
     def test_coastal_warning_uses_the_weaker_guard_and_frees_the_attacker(self):
         for guard_tile in (1, 3):
             with self.subTest(guard_tile=guard_tile):

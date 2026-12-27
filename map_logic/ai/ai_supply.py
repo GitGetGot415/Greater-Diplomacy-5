@@ -57,7 +57,7 @@ class SupplyPlanner:
         self.critical = self._critical_corridors() if self.enemies else set()
 
     def status(self, unit):
-        if unit.get("owner") == self.country:
+        if queries.get_unit_combat_owner(unit) == self.country:
             return self.actual.status(unit)
         if self.known.visible_provinces is None:
             return self.known.status(unit)

@@ -425,29 +425,36 @@ def is_foreign_playable(owner, player_country, nation_data):
     return owner != player_country and owner in nation_data and nation_data[owner].get("is_playable", False)
 
 
-def get_active_ai_nations(context, *, randomize=True):
-    """Returns a list of all playable, active AI nations (excluding the human player)."""
-    world_state = world_for(context)
+def is_ai_commanded(context, country):
+    """Whether the AI, and no human player, gives this country's units their orders this turn."""
     session_state = session_for(context)
-    ai_nations = []
-    # Account for potential hotseat active_players lists or standard player_country setups
-    human_players = session_state.active_players if session_state.active_players else [session_state.player_country]
-    
+    if country in (session_state.submitted_moves or ()) or country in (session_state.multiplayer_protected_countries or ()):
+        return False
     # --- TACTICAL OVERRIDE ---
     # Give the AI full command of the country's macro strategy
     if session_state.tactical_mode:
-        human_players = []
-    
+        return True
+    # Account for potential hotseat active_players lists or standard player_country setups
+    return country not in (session_state.active_players or [session_state.player_country])
+
+
+def unit_planning_country(context, unit):
+    """The country whose AI plan moves this unit. An AI country's volunteers move with their host's army."""
+    commander = queries.unit_command_country(unit, world_for(context).nation_data)
+    host = unit.get("volunteer_host")
+    return host if host and is_ai_commanded(context, commander) else commander
+
+
+def get_active_ai_nations(context, *, randomize=True):
+    """Returns a list of all playable, active AI nations (excluding the human player)."""
+    world_state = world_for(context)
+    ai_nations = []
+
     # Cross-reference with nations that actually own territory
     living_nations = queries.get_living_nations(world_state.map_data)
-    
-    submitted = context.session.submitted_moves
-    protected = context.session.multiplayer_protected_countries
 
     for name, data in world_state.nation_data.items():
-        if (submitted and name in submitted) or (protected and name in protected):
-            continue
-        if name in living_nations and name not in human_players and name not in c.UNPLAYABLE_NATIONS and data.get("is_playable"):
+        if name in living_nations and name not in c.UNPLAYABLE_NATIONS and data.get("is_playable") and is_ai_commanded(context, name):
             ai_nations.append(name)
             
     # Randomize the order the AI processes countries

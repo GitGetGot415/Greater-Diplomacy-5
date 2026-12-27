@@ -255,17 +255,19 @@ def maintenance_order(context, country_id, province, unit, kind, *, combat_cache
     world = world_for(context)
     if queries.aircraft_carrier_of(unit, province) is not None:
         raise ValueError(f"{kind.capitalize()}: unload from carrier first")
+    # A volunteer fights in its host's battles, not in its donor's.
+    side = unit.get("volunteer_host") or country_id
     if kind == "REPAIR":
         if unit.get("health", 0) >= unit.get("max_health", 1):
             raise ValueError("Repair: unit is at full HP")
-        if error := repair_site_error(context, country_id, province, combat_cache=combat_cache):
+        if error := repair_site_error(context, side, province, combat_cache=combat_cache):
             raise ValueError(error)
         cost = repair_costs(context, unit)
         return {"type": kind, "turns_left": 1, "refund": cost, "realtime_cost": cost}
 
     source = unit.get("type", "")
     research = world.nation_data.get(country_id, {}).get("research", {})
-    in_combat = _in_combat(context, country_id, province, combat_cache)
+    in_combat = _in_combat(context, side, province, combat_cache)
     if kind == "UPGRADE":
         library = queries.get_unit_library(context)
         target = queries.get_upgrade_target(source, research, library, queries.get_tech_tree(context), context=context)

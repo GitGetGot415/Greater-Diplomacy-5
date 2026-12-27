@@ -34,7 +34,7 @@ from data.platform import IS_WEB, available_memory
 from data.state_access import BackendState, StateAccess, session_for, world_for
 from data.game_state import WorldState
 from data.session_state import SessionState
-from map_logic.ai import ai_tuning
+from map_logic.ai import ai_tuning, ai_world
 from map_logic.ai.ai_world import AIWorld
 from map_logic.system32 import combat_rules
 from mod_loader import BASE_DIR, is_mod_active, mod_files
@@ -111,7 +111,7 @@ class _UnitIndex:
         for place, province in enumerate(self.provinces):
             fighting = {}
             for unit in queries.units_with_air_cargo(province.get("units", ())):
-                country = queries.unit_command_country(unit, self.nations)
+                country = queries.unit_planning_country(context, unit)
                 if country not in fighting:
                     fighting[country] = queries.is_nation_in_combat_here(country, province, self.nations)
                 if fighting[country] or "combat_stance" in unit:
@@ -278,7 +278,8 @@ class _WorkerState:
         defaults.clear()
         defaults.update(settings)
         self.index = _UnitIndex(self.context)
-        self.earlier = _EarlierCountries(channel, self.index, countries)
+        planned = ai_world.planning_countries(self.context, ai_world.for_screen(self.context), countries)
+        self.earlier = _EarlierCountries(channel, self.index, planned)
         self.order_pass = ai_movement.begin_order_pass(self.context, countries, earlier=self.earlier)
         combat_rules.before_battle = self.earlier.update_reserves
 
@@ -400,8 +401,12 @@ def plan_countries(context, countries):
     """
     if not _enabled:
         return None
-    units = context.ai_world.units_by_owner if context.ai_world is not None else {}
-    active = [country for country in countries if units.get(country)]
+    world = context.ai_world
+    if world is None:
+        return None
+    units = world.units_by_side
+    planned = ai_world.planning_countries(context, world, countries)
+    active = [country for country in planned if units.get(country)]
     if sum(len(units[country]) for country in active) < ai_tuning.AI_ORDER_WORKER_MIN_UNITS:
         return None
     # Loading air cargo gives a unit without an ID a random one, which would differ between processes.
@@ -416,6 +421,7 @@ def plan_countries(context, countries):
             return None
         try:
             _start_workers(count)
+            session_for(context).progress["movement_tasks"].total = len(planned)
             return _run_countries([channel for _, channel in _workers[:count]], _pack_state(context, countries),
                                   active, session_for(context).progress["movement_tasks"])
         except (EOFError, OSError, ChildProcessError) as error:

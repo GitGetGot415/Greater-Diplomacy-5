@@ -23,6 +23,20 @@ def _is_combat_ship(unit_type, *, context):
     return queries.is_warship(unit_type, context=context)
 
 
+def _is_guest(ai_name, unit):
+    """Whether this unit is another country's volunteer in `ai_name`'s army."""
+    return unit.get("volunteer_host") == ai_name
+
+
+def _give_order(context, ai_name, prov, unit, order):
+    """Issue an order that costs nothing through the shared order owner.
+
+    A volunteer in its host's plan still takes its orders from its donor.
+    """
+    commander = queries.unit_command_country(unit, world_for(context).nation_data) if _is_guest(ai_name, unit) else ai_name
+    unit_actions.apply_action(context, commander, prov, unit, order, authority="ai")
+
+
 def _order_move(context, ai_name, prov, unit, path):
     """Issue a MOVE through the shared order owner. False if the rules refuse it.
 
@@ -32,8 +46,7 @@ def _order_move(context, ai_name, prov, unit, path):
     caller tries something else instead of the turn failing.
     """
     try:
-        unit_actions.apply_action(context, ai_name, prov, unit,
-                                  {"type": "MOVE", "path": list(path)}, authority="ai")
+        _give_order(context, ai_name, prov, unit, {"type": "MOVE", "path": list(path)})
     except ValueError:
         return False
     return True
@@ -301,21 +314,20 @@ def _reset_orders_and_collect_units(context, ai_nations):
 
     A unit already committed is also skipped for order assignment, since it is
     busy; see _assign_unit_orders.
+
+    An AI country's volunteers join their host's units, because the host has the
+    enemies and the front. Their donor pays for repairs, so it books them here,
+    before any country's plan can spend the same resources.
     """
-    nation_units = {}
-    nation_provs = {}
     world = ai_world.for_screen(context)
+    nation_units = {country: [] for country in ai_world.planning_countries(context, world, ai_nations)}
+    nation_provs = {country: world.provs_by_owner.get(country, ()) for country in nation_units}
 
     for ai_name in ai_nations:
         # AIWorld already indexed both dimensions during the turn snapshot.
         # This avoids scanning every province once per AI nation, which becomes
         # the dominant cost when late-game unit counts are high.
-        provs = world.provs_by_owner.get(ai_name, ())
-        units = world.units_by_owner.get(ai_name, ())
-        nation_provs[ai_name] = provs
-        nation_units[ai_name] = []
-
-        for unit, prov in units:
+        for unit, prov in world.units_by_owner.get(ai_name, ()):
             if (not _can_replan_unit(context, unit)
                     or not unit_actions.unit_permission(context, ai_name, unit, authority="ai")):
                 continue
@@ -323,7 +335,13 @@ def _reset_orders_and_collect_units(context, ai_nations):
             # Clear old path so the AI can rethink its strategy every turn
             unit_actions.apply_action(context, ai_name, prov, unit,
                                       {"type": "MOVE", "path": []}, authority="ai")
-            nation_units[ai_name].append((unit, prov))
+            planner = queries.unit_planning_country(context, unit)
+            if (planner != ai_name and prov.get("owner") == planner
+                    and queries.unit_health_fraction(unit) < ai_tuning.AI_REPAIR_ON_SITE_FRACTION
+                    and not unit_actions.repair_site_error(context, planner, prov)
+                    and _start_repair(context, ai_name, prov, unit)):
+                continue
+            nation_units[planner].append((unit, prov))
 
     return nation_units, nation_provs
 
@@ -546,7 +564,7 @@ class _FrontGuard:
         world = ai_world.for_screen(self.context)
         if self.earlier is not None:
             self.earlier.wait_for_orders(self.friendly_nations)
-        friends = [(unit, prov["id"]) for owner in sorted({self.ai_name, *self.friendly_nations}) for unit, prov in world.units_by_owner.get(owner, ())
+        friends = [(unit, prov["id"]) for side in sorted({self.ai_name, *self.friendly_nations}) for unit, prov in world.units_by_side.get(side, ())
                    if unit.get("health", 0) > 0 and _holds_land(self.context, unit) and not (unit.get("order") or {}).get("path")]
         sides = []
         for units in (friends, self._hostiles):
@@ -1663,7 +1681,10 @@ def _reserve_naval_orders(context, ai_name, units_info, supply, beaches, warning
 
 
 def _reserve_coastal_guards(context, ai_name, units_info, supply, warnings, threats, factories, ctx):
-    """Cover immediate landings first, then keep a guard per exposed coast."""
+    """Cover immediate landings first, then keep a guard per exposed coast.
+
+    Volunteers help against a landing, but the host's own army keeps the watch.
+    """
     provinces = world_for(context).id_to_province
     known = supply.known
     owned_land = {tile for tile, province in provinces.items() if province.get("owner") == ai_name and tile not in known.water}
@@ -1686,7 +1707,7 @@ def _reserve_coastal_guards(context, ai_name, units_info, supply, warnings, thre
     def guard(sites, *, arrival=None, on_time=False):
         orders = []
         for unit, origin, speed, paths in candidates:
-            if id(unit) in committed:
+            if id(unit) in committed or (arrival is None and _is_guest(ai_name, unit)):
                 continue
             for site in (sites & paths.keys()) - stops:
                 path = paths[site]
@@ -2242,7 +2263,7 @@ def _try_bombard(context, ai_name, unit, prov):
     if target_id is None:
         return False
 
-    unit_actions.apply_action(context, ai_name, prov, unit, {"type": "BOMBARD", "target_id": target_id}, authority="ai")
+    _give_order(context, ai_name, prov, unit, {"type": "BOMBARD", "target_id": target_id})
     return True
 
 
@@ -2333,7 +2354,7 @@ class _Crossings:
         self._held, self._routes, self._walkable = {}, {}, {}
         self.garrisons = defaultdict(list)
         sailing_to = set()
-        for unit, prov in ai_world.for_screen(context).units_by_owner.get(ai_name, ()):
+        for unit, prov in ai_world.for_screen(context).units_by_side.get(ai_name, ()):
             if _holds_land(self.context, unit):
                 self.garrisons[prov["id"]].append(unit)
             elif (goal := ctx.get("convoy_goals", {}).get(id(unit))) is not None:
@@ -2617,8 +2638,8 @@ class _Redeployment:
     def _measure(self):
         world = ai_world.for_screen(self.context)
         turns = ai_tuning.AI_FRONT_REACH_TURNS
-        friends = [(unit, prov["id"]) for owner in sorted({self.ai_name, *self.ctx["friendly_nations"]})
-                   for unit, prov in world.units_by_owner.get(owner, ()) if unit.get("health", 0) > 0 and _holds_land(self.context, unit)]
+        friends = [(unit, prov["id"]) for side in sorted({self.ai_name, *self.ctx["friendly_nations"]})
+                   for unit, prov in world.units_by_side.get(side, ()) if unit.get("health", 0) > 0 and _holds_land(self.context, unit)]
         for front in self.fronts:
             reach = dict(queries.tiles_in_reach(front.tiles, self.neighbor_ids.get, None, self.land_ids.__contains__))
             front.marches = dict(queries.tiles_in_reach(
@@ -2891,7 +2912,7 @@ class _Redeployment:
                 if home is None:
                     continue
                 try:
-                    unit_actions.apply_action(self.context, self.ai_name, prov, unit, {"type": "CONVERT", "turns_left": 1, "to": "Convoy"}, authority="ai")
+                    _give_order(self.context, self.ai_name, prov, unit, {"type": "CONVERT", "turns_left": 1, "to": "Convoy"})
                 except ValueError:
                     continue
                 self.reserved.add(id(unit))
@@ -2924,8 +2945,7 @@ def _convoy_goals(context, ai_nations):
 def _unload(context, ai_name, prov, unit):
     """Turns a convoy in port back into a land unit. False if the rules refuse it."""
     try:
-        unit_actions.apply_action(context, ai_name, prov, unit,
-                                  unit_actions.maintenance_order(context, ai_name, prov, unit, "CONVERT"), authority="ai")
+        _give_order(context, ai_name, prov, unit, unit_actions.maintenance_order(context, ai_name, prov, unit, "CONVERT"))
     except ValueError:
         return False
     return True
@@ -3205,7 +3225,9 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
 
         # If we are the only unit on a peace border, hold the line.
         # Do not apply this to war_borders because we WANT to push forward into enemy_targets.
-        is_defensive_hold = curr_id in peace_borders and curr_id not in war_borders
+        # Volunteers came to fight, so the host's own army guards its quiet borders.
+        guest = _is_guest(ai_name, unit)
+        is_defensive_hold = curr_id in peace_borders and curr_id not in war_borders and not guest
 
         # Break the hold if there's an active battle literally 1 tile away!
         # A wounded unit is not going to that battle, so it keeps the hold.
@@ -3297,6 +3319,8 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
         if wounded:
             targets = [target_id for target_id in targets
                        if target_id not in combat_destinations]
+        elif guest:
+            targets = [target_id for target_id in targets if target_id in combat_destinations]
 
         # Do not route a unit toward an occupied hostile tile if the first
         # exchange is guaranteed to kill that unit. Empty targets and fights
@@ -3337,7 +3361,7 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
             del plans[index]
     for index, (unit, prov, search_targets) in enumerate(boarding):
         if index in plans:
-            unit_actions.apply_action(context, ai_name, prov, unit, {"type": "CONVERT", "turns_left": 1, "to": "Convoy"}, authority="ai")
+            _give_order(context, ai_name, prov, unit, {"type": "CONVERT", "turns_left": 1, "to": "Convoy"})
             claim(plans[index][0], from_tile=prov["id"])
         elif path := route(unit, prov["id"], search_targets, False, False):
             march(unit, prov, path, target_assignments, target_stacks)
@@ -3630,7 +3654,9 @@ def _assign_maintenance_orders(context, ai_name, units_info, ctx,
         # is how two American divisions re-equipped themselves to Infantry Type
         # 1943 while adrift in the sea off Spain in saves/HOW DO YOU LAUNCH
         # ARTILLERY FROM THE OCEAN.
+        # A volunteer upgrades with its donor's research, so its host's plan never offers one.
         is_idle = (not is_naval_combatant and curr_id in havens
+                  and not _is_guest(ai_name, unit)
                   and is_quiet and not is_near_battle
                   and not wants_repair
                   and target_assignments.get(curr_id, 0) <= 1)
@@ -3647,7 +3673,7 @@ def _assign_maintenance_orders(context, ai_name, units_info, ctx,
     units_info[:] = remaining
 
 
-def _rotate_damaged_units(context, ai_name, active_battles):
+def _rotate_damaged_units(context, ai_name, active_battles, commanders=None):
     """Pulls shot-up units out of the front rank when a fresh one can take the slot.
 
     The only thing the lane model asks of a commander that movement cannot
@@ -3658,14 +3684,20 @@ def _rotate_damaged_units(context, ai_name, active_battles):
 
     Without this the AI would field its casualties until they died while a human
     rotated theirs, which is a real edge and an invisible one.
+
+    `commanders` are the countries whose units this pass may order. A human host
+    is not one of them: its plan covers the volunteers and leaves its own units.
     """
     world_state = world_for(context)
+    commanders = (ai_name,) if commanders is None else commanders
     for prov_id in active_battles:
         province = world_state.id_to_province.get(prov_id)
         if not province:
             continue
 
-        mine = [u for u in province.get("units", ()) if unit_actions.unit_permission(context, ai_name, u, authority="ai")
+        mine = [u for u in province.get("units", ())
+                if queries.unit_command_country(u, world_state.nation_data) in commanders
+                and queries.unit_planning_country(context, u) == ai_name
                 and not queries.is_tactical_player_unit(context, u)
                 and not queries.unit_is_air_drop_recovering(u)]
         if len(mine) < 2:
@@ -3758,6 +3790,7 @@ class _OrderPass:
 
     def __init__(self, context, ai_nations, earlier=None):
         self.earlier = earlier
+        self.commanders = frozenset(ai_nations)
         self.world = ai_world.for_screen(context)
         # --- NEW: Pre-calculate allowed pathing IDs to include water for convoys ---
         # Doubles as the water lookup the pathfinder uses per tile.
@@ -3845,7 +3878,7 @@ def plan_country_orders(context, ai_name, order_pass):
 
         if order_pass.earlier is not None:
             # The stances wait until this plan ends, but later countries' forecasts can use them now.
-            order_pass.earlier.publish_reserves(lambda: _rotate_damaged_units(context, ai_name, battles["active_battles"]))
+            order_pass.earlier.publish_reserves(lambda: _rotate_damaged_units(context, ai_name, battles["active_battles"], order_pass.commanders))
 
         # What each destination's fight can actually seat for us, asked of the
         # combat rules rather than restated here. A tile splitting three ways
@@ -3925,7 +3958,7 @@ def plan_country_orders(context, ai_name, order_pass):
 
         _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, water_ids, neighbor_ids)
         ctx["redeployment"].recall_stranded()
-        _rotate_damaged_units(context, ai_name, battles["active_battles"])
+        _rotate_damaged_units(context, ai_name, battles["active_battles"], order_pass.commanders)
 
         return set(battles["active_battles"]) | set(battles["lost_battles"])
 
@@ -3939,6 +3972,8 @@ def _generate_unit_orders(context, *, countries=None):
     # Workers read the state before begin_order_pass clears the last orders.
     plans = ai_order_workers.plan_countries(context, ai_nations) if countries is None else None
     order_pass = begin_order_pass(context, ai_nations)
+    planned = list(order_pass.nation_provs)
+    session_state.progress["movement_tasks"].total = len(planned)
 
     # Every tile somebody is fighting over this turn, pooled across nations so
     # the anti-swap pass at the end can leave relief traffic alone.
@@ -3946,12 +3981,12 @@ def _generate_unit_orders(context, *, countries=None):
     if plans is not None:
         contested = ai_order_workers.apply_plans(context, plans, order_pass.nation_units)
     else:
-        for completed, ai_name in enumerate(ai_nations):
+        for completed, ai_name in enumerate(planned):
             # The previous country's pass finished, including any no-order early exit.
             session_state.progress["movement_tasks"].completed = completed
             contested |= plan_country_orders(context, ai_name, order_pass)
 
     # --- Anti-Swap Cleanup ---
-    _cancel_opposing_transitions(ai_nations, order_pass.nation_units, contested)
+    _cancel_opposing_transitions(planned, order_pass.nation_units, contested)
     # Keep the final country pending until shared order cleanup also finishes.
     session_state.progress["movement_tasks"].completed = session_state.progress["movement_tasks"].total

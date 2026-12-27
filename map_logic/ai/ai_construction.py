@@ -445,7 +445,7 @@ def _panic_build_and_tally_forces(context, ai_name, data, my_provs, unit_library
             friendly_nations = queries.get_all_friendly_nations(ai_name, world_state.nation_data)
             if own_units is None:
                 # Looked up once: outside a turn for_screen builds a snapshot.
-                own_units = ai_world.for_screen(context).units_by_owner.get(ai_name, ())
+                own_units = ai_world.for_screen(context).units_by_side.get(ai_name, ())
             reinforcements = ai_movement.available_reinforcements(context, ai_name, prov, own_units)
             if ai_movement.tile_is_lost(context, ai_name, prov, friendly_nations, reinforcements):
                 for queue in ("unit_queue", "building_queue"):

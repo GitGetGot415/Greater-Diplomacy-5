@@ -82,6 +82,8 @@ class AIWorld:
         #: live dictionaries here, rather than copying units, so order writes
         #: made later in the AI phase remain authoritative.
         self.units_by_owner = collections.defaultdict(list)
+        #: The same pairs by the side each unit fights for: a volunteer is under its host.
+        self.units_by_side = collections.defaultdict(list)
         #: A stable view of the map for passes that only need to inspect a
         #: subset of provinces.  The tuple is cheap to reuse and avoids
         #: repeatedly materialising equivalent filtered lists.
@@ -176,6 +178,7 @@ class AIWorld:
                 u_owner = u.get("owner")
                 if u_owner:
                     self.units_by_owner[u_owner].append((u, prov))
+                    self.units_by_side[queries.get_unit_combat_owner(u)].append((u, prov))
                     self._military[u_owner] = (self._military.get(u_owner, 0)
                                                + sum(queries.calculate_unit_strength(member)
                                                      for member in queries.units_with_air_cargo([u])))
@@ -975,6 +978,16 @@ def build(context):
                    scenario_settings=world_state.scenario_settings,
                    current_date=time_manager.get_date_string() if time_manager is not None else None,
                    context=context)
+
+
+def planning_countries(context, world, commanders):
+    """The countries to plan orders for: `commanders`, then any other host of their volunteers."""
+    countries = dict.fromkeys(commanders)
+    for commander in commanders:
+        for unit, _ in world.units_by_owner.get(commander, ()):
+            if unit.get("volunteer_host"):
+                countries.setdefault(queries.unit_planning_country(context, unit))
+    return list(countries)
 
 
 def for_screen(context):
