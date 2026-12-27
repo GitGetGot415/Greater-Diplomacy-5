@@ -505,8 +505,6 @@
       "military_attaches": [],
       "armies": [],
       "claims": [389, 410, 452, 509, 539, 560, 561, 581, 596, 601],
-      "faction": "Axis",
-      "is_faction_leader": true,
       "scripted_events": [
         {
           "conditions": [
@@ -624,7 +622,9 @@
           "fire_once": true,
           "trigger_type": "AI Only"
         }
-      ]
+      ],
+      "faction": "Axis",
+      "is_faction_leader": true
     },
     "Austria-Hungary": {
       "name": "Austria-Hungary",
@@ -1071,8 +1071,6 @@
       "diplo_responses": {},
       "military_attaches": [],
       "armies": [],
-      "faction": "Comintern",
-      "is_faction_leader": true,
       "scripted_events": [
         {
           "conditions": [
@@ -1097,53 +1095,10 @@
           ],
           "fire_once": true,
           "trigger_type": "AI Only"
-        },
-        {
-          "conditions": [
-            {
-              "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1939-09-15"
-              }
-            },
-            {
-              "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Poland"
-            },
-            {
-              "chain": "AND",
-              "type": "Is At War",
-              "variable": "",
-              "operator": "==",
-              "value": "Poland"
-            },
-            {
-              "chain": "AND",
-              "type": "Is At War",
-              "variable": "",
-              "operator": "==",
-              "value": "German Reich"
-            }
-          ],
-          "actions": [
-            {
-              "type": "Declare War",
-              "target": "Poland",
-              "unit_type": "",
-              "message": "",
-              "ai_generate": false,
-              "send_up_to": false
-            }
-          ],
-          "fire_once": true,
-          "trigger_type": "AI Only"
         }
-      ]
+      ],
+      "faction": "Comintern",
+      "is_faction_leader": true
     },
     "Hungary": {
       "name": "Hungary",
@@ -1395,8 +1350,6 @@
       "diplo_responses": {},
       "military_attaches": [],
       "armies": [],
-      "faction": "Axis",
-      "is_faction_leader": false,
       "scripted_events": [
         {
           "conditions": [
@@ -1453,7 +1406,9 @@
           "fire_once": true,
           "trigger_type": "AI Only"
         }
-      ]
+      ],
+      "faction": "Axis",
+      "is_faction_leader": false
     },
     "Bulgaria": {
       "name": "Bulgaria",
@@ -15191,6 +15146,7 @@
       "diplo_responses": {},
       "military_attaches": [],
       "armies": [],
+      "scripted_events": [],
       "faction": "Chinese Unified Front",
       "is_faction_leader": false
     },
@@ -17033,7 +16989,7 @@
   "script_variables": [],
   "tactical_player_unit_id": null,
   "version": "v56",
-  "generated_at": "2026-12-26T16:32:44.500862",
+  "generated_at": "2026-12-26T17:35:35.817966",
   "date": {
     "day": 15,
     "month": 0,

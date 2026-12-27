@@ -10727,7 +10727,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Czechoslovakia", "Slovakia"],
+    "cores": ["Hungary", "Czechoslovakia", "Slovakia"],
     "json_key": "(220, 1, 0)",
     "map_color": [220, 1, 0]
   },
@@ -10830,7 +10830,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Czechoslovakia", "Slovakia"],
+    "cores": ["Hungary", "Czechoslovakia", "Slovakia"],
     "json_key": "(224, 1, 0)",
     "map_color": [224, 1, 0]
   },
@@ -11208,7 +11208,7 @@
     "orders": [],
     "buildings": ["Factory Lvl 1"],
     "resources": {},
-    "cores": ["Czechoslovakia", "Slovakia"],
+    "cores": ["Hungary", "Czechoslovakia", "Slovakia"],
     "json_key": "(237, 1, 0)",
     "map_color": [237, 1, 0]
   },
