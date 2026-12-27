@@ -107,7 +107,7 @@ class ProvincePickerTests(unittest.TestCase):
         old = "12, 12"
         for rule_type, condition, include_water in (
                 ("Occupying Tile", True, True), ("Queue Claims", False, False), ("Revoke Claims", False, False),
-                ("Give Territory", False, True), ("Send Trade Deal", False, False), ("Spawn Unit", False, True)):
+                ("Give Territory", False, True), ("Send Trade Deal", False, False), ("Request Land", False, False), ("Spawn Unit", False, True)):
             with self.subTest(rule_type=rule_type):
                 key, group = ("value", "conditions") if condition else ("message", "actions")
                 self.game.world.nation_data["A"]["scripted_events"] = [{group: [{"type": rule_type, key: old}]}]

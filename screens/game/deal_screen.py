@@ -895,7 +895,7 @@ class Deal_Screen(MapOverlayScreen):
 
             action = "PEACE_TREATY" if self.is_peace else "TRADE"
             scripted_response = scripted_event_response_preview(
-                self.map_screen, self.target_nation, self.player, action)
+                self.map_screen, self.target_nation, self.player, action, agreement)
             if scripted_response is not None:
                 if not self.is_peace:
                     self.balance_reading = self._balance_reading(agreement)

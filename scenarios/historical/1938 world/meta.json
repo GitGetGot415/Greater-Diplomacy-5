@@ -685,6 +685,119 @@
           ],
           "fire_once": true,
           "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1939-02-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Lithuania"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Request Land",
+              "target": "Lithuania",
+              "unit_type": "",
+              "message": "211",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1939-05-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "Occupying Tile",
+              "variable": "",
+              "operator": "!=",
+              "value": "211"
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Lithuania"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Lithuania",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Variable",
+              "variable": "Vienna Award",
+              "operator": "==",
+              "value": "1"
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Romania"
+            },
+            {
+              "chain": "AND",
+              "type": "Not In Faction",
+              "variable": "",
+              "operator": "==",
+              "value": "Romania"
+            },
+            {
+              "chain": "AND",
+              "type": "Is Faction Leader",
+              "variable": "",
+              "operator": "==",
+              "value": ""
+            }
+          ],
+          "actions": [
+            {
+              "type": "Invite to Faction",
+              "target": "Romania",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
         }
       ],
       "faction": "Axis",
@@ -1435,7 +1548,7 @@
           ],
           "actions": [
             {
-              "type": "Send Trade Deal",
+              "type": "Request Land",
               "target": "Romania",
               "unit_type": "Supported Rifle Infantry III",
               "message": "555, 526, 570",
@@ -1445,6 +1558,74 @@
           ],
           "fire_once": true,
           "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1940-10-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "Occupying Tile",
+              "variable": "",
+              "operator": "!=",
+              "value": "526, 555, 570"
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Romania"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Romania",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Occupying Tile",
+              "variable": "",
+              "operator": "==",
+              "value": "526, 555, 570"
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Romania"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Set Variable",
+              "target": "Vienna Award",
+              "unit_type": "Set",
+              "message": "1",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "Both"
         }
       ]
     },
@@ -1808,7 +1989,110 @@
       "diplo_responses": {},
       "military_attaches": [],
       "armies": [],
-      "scripted_events": []
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1940-08-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "received_land_request",
+              "rule_parameters": {
+                "country": "Hungary",
+                "provinces": [526, 555, 570]
+              }
+            }
+          ],
+          "actions": [
+            {
+              "type": "Accept Proposal",
+              "target": "Hungary",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Variable",
+              "variable": "Vienna Award",
+              "operator": "==",
+              "value": "1"
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "German Reich"
+            },
+            {
+              "chain": "AND",
+              "type": "Is In Faction",
+              "variable": "",
+              "operator": "==",
+              "value": ""
+            },
+            {
+              "chain": "AND",
+              "type": "Not In Faction With",
+              "variable": "",
+              "operator": "==",
+              "value": "German Reich"
+            }
+          ],
+          "actions": [
+            {
+              "type": "leave_faction",
+              "rule_parameters": {}
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Variable",
+              "variable": "Vienna Award",
+              "operator": "==",
+              "value": "1"
+            },
+            {
+              "chain": "AND",
+              "type": "Received Action",
+              "variable": "",
+              "operator": "FACTION_INVITE",
+              "value": "German Reich"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Accept Proposal",
+              "target": "German Reich",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ]
     },
     "Spain": {
       "name": "Spain",
@@ -4781,7 +5065,41 @@
       "adjective": "Lithuanian",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1939-03-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "received_land_request",
+              "rule_parameters": {
+                "country": "German Reich",
+                "provinces": [211]
+              }
+            }
+          ],
+          "actions": [
+            {
+              "type": "Accept Proposal",
+              "target": "German Reich",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ]
     },
     "Switzerland": {
       "name": "Switzerland",
@@ -17518,7 +17836,13 @@
       }
     }
   },
-  "script_variables": [],
+  "script_variables": [
+    {
+      "name": "Vienna Award",
+      "type": "int",
+      "value": "0"
+    }
+  ],
   "tactical_player_unit_id": null,
   "version": "v56",
   "generated_at": "2026-12-26T20:46:28.219400",

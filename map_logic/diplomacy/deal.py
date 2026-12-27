@@ -194,6 +194,18 @@ def affected_nations(deal):
     return losers
 
 
+def gives_only_provinces(deal, nation, ids):
+    """Whether these provinces are everything `nation` gives up in this deal, no more and no fewer."""
+    given = set()
+    for clause in clauses(deal):
+        if _clause_giver(clause) != nation:
+            continue
+        if clause.get("type") != TILES or clause.get("plus_originals"):
+            return False
+        given.update(int(prov_id) for prov_id in clause.get("ids", []))
+    return given == set(ids)
+
+
 def without_nation(deal, nation):
     """A copy with every clause that takes something from `nation` struck out.
 

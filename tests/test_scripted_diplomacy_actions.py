@@ -377,6 +377,89 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
 
         self.assertEqual(self.game.world.nation_data["A"]["pending_diplomacy"], {})
 
+    def land_request_fixture(self):
+        """A may ask B for `wanted`. B's event accepts that request only."""
+        nation_data = self.game.world.nation_data
+        home, wanted = self.game.home_of("A"), self.game.home_of("B")
+        extra = next(province for province in self.game.world.map_data.values() if province["owner"] == "C")
+        extra["owner"] = "B"
+        self.game.border(home["id"], wanted["id"], extra["id"])
+        accept = event("Accept Proposal", "A", conditions=[
+            {"type": "received_land_request", "rule_parameters": {"country": "A", "provinces": [wanted["id"]]}, "chain": "AND"}])
+        nation_data["B"]["scripted_events"] = [accept]
+        return nation_data, wanted, extra
+
+    def test_land_request_moves_the_land_only_after_the_target_accepts(self):
+        nation_data, wanted, _extra = self.land_request_fixture()
+        nation_data["A"]["scripted_events"] = [event("Request Land", "B", str(wanted["id"]))]
+
+        process_scripted_events(self.game)
+
+        offer = diplomacy_messages.get_pending(nation_data, "A", "B")
+        self.assertEqual(deal.tile_transfers(offer["parameters"]), {wanted["id"]: "A"})
+        self.game.run_turn()
+        self.assertEqual(wanted["owner"], "B")
+        process_scripted_events(self.game)
+        self.game.run_turn()
+        self.assertEqual(wanted["owner"], "A")
+
+    def test_received_land_request_matches_only_the_exact_land(self):
+        nation_data, wanted, extra = self.land_request_fixture()
+        ask, other = deal.tiles_clause("B", "A", [wanted["id"]]), deal.tiles_clause("B", "A", [extra["id"]])
+        cases = (
+            ("exact", [ask], True),
+            ("sender adds a payment", [ask, deal.resources_clause("A", "B", "materials", 5)], True),
+            ("extra province", [ask, other], False),
+            ("different province", [other], False),
+            ("also asks for resources", [ask, deal.resources_clause("B", "A", "materials", 5)], False),
+            ("also asks for a puppet", [ask, {"type": deal.VASSALIZE, "master": "A", "subject": "B"}], False),
+            ("also asks for access", [ask, {"type": deal.MILITARY_ACCESS, "grantor": "B", "grantee": "A"}], False),
+            ("only a gift", [deal.resources_clause("A", "B", "materials", 5)], False))
+        for label, terms, matches in cases:
+            with self.subTest(label):
+                agreement = deal.new(deal.KIND_TRADE, ["A"], ["B"], terms)
+                nation_data["B"]["fired_scripted_events"] = []
+                self.assertEqual(scripted_events.scripted_event_response_preview(self.game, "B", "A", "TRADE", agreement),
+                                 "YES" if matches else None)
+                nation_data["A"]["pending_diplomacy"] = {}
+                nation_data["B"]["diplo_responses"] = {}
+                diplomacy_messages.set_pending(nation_data, "A", "B", "TRADE", turns=1, parameters=agreement)
+                process_scripted_events(self.game)
+                self.assertEqual("A" in nation_data["B"]["diplo_responses"], matches)
+        nation_data["B"]["fired_scripted_events"] = []
+        # The terms are still unknown before the player opens the deal screen.
+        self.assertEqual(scripted_events.scripted_event_response_preview(self.game, "B", "A", "TRADE"), "MAYBE")
+        self.assertIsNone(scripted_events.scripted_event_response_preview(self.game, "B", "A", "REQ_MILITARY_ACCESS"))
+
+    def test_land_request_replaces_a_waiting_ordinary_trade_but_not_an_earlier_event(self):
+        nation_data, wanted, _extra = self.land_request_fixture()
+        nation_data["A"].update(materials=10, scripted_events=[event("Request Land", "B", str(wanted["id"]))])
+        ordinary = deal.new(deal.KIND_TRADE, ["A"], ["B"], [deal.resources_clause("A", "B", "materials", 5)])
+        diplomacy_messages.set_pending(nation_data, "A", "B", "TRADE", turns=1, parameters=ordinary, escrow={"materials": 5})
+
+        process_scripted_events(self.game)
+
+        request = diplomacy_messages.get_pending(nation_data, "A", "B")
+        self.assertEqual(deal.tile_transfers(request["parameters"]), {wanted["id"]: "A"})
+        self.assertEqual(nation_data["A"]["materials"], 15)
+
+        request["turns"] = 1
+        nation_data["A"]["fired_scripted_events"] = []
+        process_scripted_events(self.game)
+        self.assertIs(diplomacy_messages.get_pending(nation_data, "A", "B"), request)
+
+    def test_a_member_leaves_its_faction_through_an_event(self):
+        nation_data = self.game.world.nation_data
+        self.game.set_faction("Pact", "A", "B", "C")
+        leave = event("leave_faction", "None")
+        leave["actions"] = [{"type": "leave_faction", "rule_parameters": {}}]
+        nation_data["B"]["scripted_events"] = [leave]
+
+        process_scripted_events(self.game)
+
+        self.assertEqual(queries.get_country_faction("B", nation_data), "")
+        self.assertEqual(queries.get_country_faction("C", nation_data), "Pact")
+
     def test_scripted_volunteer_offer_reserves_requested_divisions(self):
         self.game.set_war("B", "C")
         home = self.game.home_of("A")
@@ -586,15 +669,31 @@ class ScriptedConditionRuleTests(unittest.TestCase):
         run.world.id_to_province[1] = {"owner": "A"}
         condition = {"type": "Occupying Tile", "operator": "==", "value": "invalid, \u00b2"}
         self.assertFalse(self.met(run, condition))
-        condition["value"] += ", 1"
+        condition["operator"] = "!="
+        self.assertFalse(self.met(run, condition))
+        condition.update(operator="==", value=condition["value"] + ", 1")
         self.assertTrue(self.met(run, condition))
+
+    def test_not_equal_reverses_the_province_and_core_checks(self):
+        run = self.run_state()
+        run.world.map_data = {number: {"id": number, "owner": owner, "cores": ["X"]} for number, owner in ((1, "A"), (2, "B"))}
+        run.world.id_to_province = run.world.map_data
+        for owner in ("B", "A"):
+            run.world.map_data[2]["owner"] = owner
+            for kind, value in (("Occupying Tile", "1, 2"), ("Occupying All Cores Of", "X")):
+                with self.subTest(kind=kind, owner=owner):
+                    self.assertIs(self.met(run, {"type": kind, "operator": "==", "value": value}), owner == "A")
+                    self.assertIs(self.met(run, {"type": kind, "operator": "!=", "value": value}), owner != "A")
 
     def test_editor_choices_all_have_rules(self):
         from screens.editors.scripted_events_editor import CONDITION_FIELDS, HELP_TEXT
 
         for name, definition in scripted_events.CONDITIONS.items():
             with self.subTest(condition=name):
-                if isinstance(definition, scenario_options.Rule):
+                if isinstance(definition, scripted_events.EventRule):
+                    # It reads the event pass, so the options that focus trees share must not list it.
+                    self.assertNotIn(name, scenario_options.CONDITIONS)
+                elif isinstance(definition, scenario_options.Rule):
                     self.assertIs(definition, scenario_options.CONDITIONS[name])
                 else:
                     self.assertTrue(callable(definition.evaluate))

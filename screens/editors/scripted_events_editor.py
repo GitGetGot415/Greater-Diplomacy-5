@@ -815,7 +815,9 @@ class _EventEditScreen(_ModalScreen):
 
     def _set(self, row, attr, value):
         if attr == "type" and row.type != value:
-            row.parameters = None
+            definition = (CONDITIONS if row in self.conds else ACTIONS).get(value)
+            # A rule without options needs no visit to the option pickers.
+            row.parameters = {} if isinstance(definition, scenario_options.Rule) and not definition.fields else None
             row.field.active = False
             if value == "Variable" and row.operator in scenario_rules.RANGE_OPERATORS:
                 row.operator = "=="
@@ -1253,6 +1255,7 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
         for idx, c_dict in enumerate(evt.get("conditions", [])):
             prefix = "" if idx == 0 else f" {c_dict.get('chain', 'AND')} "
             definition = CONDITIONS.get(c_dict.get("type"))
+            negation = "!= " if c_dict.get("operator") == "!=" else ""
             if isinstance(definition, scenario_options.Rule):
                 cond_strs.append(prefix + _option_text(self.map_ref.world, definition, c_dict.get("rule_parameters")))
             elif c_dict.get("type") == "Turn Number":
@@ -1261,9 +1264,9 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
                 cond_strs.append(f"{prefix}Var {c_dict.get('variable', '')} "
                                  f"{c_dict.get('operator', '==')} {c_dict.get('value')}")
             elif definition and definition.field == "compare_tiles":
-                cond_strs.append(f"{prefix}{c_dict['type']} ({_province_count(queries.parse_province_ids(c_dict.get('value', '')))})")
+                cond_strs.append(f"{prefix}{c_dict['type']} {negation}({_province_count(queries.parse_province_ids(c_dict.get('value', '')))})")
             else:
-                cond_strs.append(f"{prefix}{c_dict.get('type')} {c_dict.get('value')}")
+                cond_strs.append(f"{prefix}{c_dict.get('type')} {negation}{c_dict.get('value')}")
 
         full_cond_str = text_utils.truncate_chars("".join(cond_strs), SUMMARY_MAX_CHARS)
 
