@@ -4363,14 +4363,6 @@
               "message": "1250, 1066, 1166, 1039, 1319, 1409",
               "ai_generate": true,
               "send_up_to": false
-            },
-            {
-              "type": "Spawn Unit",
-              "target": "Japan",
-              "unit_type": "Battleship V",
-              "message": "1080, 1180, 1122",
-              "ai_generate": true,
-              "send_up_to": false
             }
           ],
           "fire_once": true,
@@ -18806,7 +18798,7 @@
   ],
   "tactical_player_unit_id": null,
   "version": "v56",
-  "generated_at": "2026-12-27T01:17:56.017487",
+  "generated_at": "2026-12-27T01:31:54.565530",
   "date": {
     "day": 15,
     "month": 0,
