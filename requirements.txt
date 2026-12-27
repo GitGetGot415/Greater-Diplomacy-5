@@ -8,6 +8,6 @@ certifi==2026.07.22
 # removed in setuptools 82.
 setuptools==81.0.0
 cryptography==44.0.0
-open-dragoman==0.5.6
+open-dragoman==0.6.0
 quickjs-ng==0.16.2.1
 mini-racer==0.14.1
