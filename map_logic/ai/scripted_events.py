@@ -125,8 +125,8 @@ def _received_action(run, nation, condition):
     return pending_action == op and pending_turns > 0
 
 
-def _received_land_request(run, nation, country, provinces):
-    """Whether this country's trade offer asks for these provinces and nothing else."""
+def _received_land_request(run, nation, country, provinces, become_puppet=False):
+    """Whether this country's trade offer asks for these terms and nothing else."""
     if run.preview_request is not None and country == run.preview_request[1]:
         if run.preview_request[2] != "TRADE":
             return False
@@ -139,7 +139,7 @@ def _received_land_request(run, nation, country, provinces):
             return False
         request = diplomacy_messages.get_pending(run.world.nation_data, country, nation)
         agreement = deal_mod.coerce(request.get("parameters", {}), country, nation, kind=deal_mod.KIND_TRADE)
-    return deal_mod.gives_only_provinces(agreement, nation, provinces)
+    return deal_mod.gives_only_provinces(agreement, nation, provinces, becomes_puppet=become_puppet)
 
 
 def _occupying_tiles(run, nation, condition):
@@ -190,12 +190,15 @@ CONDITIONS = {
     'Is In Faction': Condition(_target_or_self(_country_status("in_faction")), 'country_or_self', 'Is In Faction: Checks if the target country (or self if blank) is currently in any faction'),
     'Not In Faction': Condition(_target_or_self(lambda run, target: (target in run.active_nations and queries.get_country_faction(target, run.world.nation_data) == "")), 'country_or_self', 'Not In Faction: Checks if the target country (or self if blank) is currently outside every faction'),
     'Is Faction Leader': Condition(_target_or_self(_country_status("faction_leader")), 'country_or_self', 'Is Faction Leader: Checks if the target country (or self if blank) is the leader of their faction'),
+    'Is Puppet': Condition(_target_or_self(_country_status("is_puppet")), 'country_or_self', 'Is Puppet: Checks if the target country (or self if blank) is currently a puppet'),
     'Has Truce With': Condition(_all_targets(_relationship("has_truce")), 'countries', 'Has Truce With: Checks if the country has an active truce with the specified target(s) (comma-separated)'),
     'At Peace With': Condition(_all_targets(_living(_negated(_nation_rule(queries.are_at_war)))), 'countries', 'At Peace With: Checks if the country is explicitly NOT at war with the target(s)'),
     'Is At Peace': Condition(_target_or_self(lambda run, target: len(queries.get_enemies(target, run.world.nation_data)) == 0), 'country_or_self', 'Is At Peace: Checks if the target country (or self if blank) is in ZERO wars'),
     'Random (0.00 - 1.00)': Condition(_random_value, 'random', 'Random (0.00 - 1.00): Returns a random value between 0.0 and 1.0'),
     'Received Action': Condition(_received_action, 'received_action', 'Received Action: Checks if a specific diplomatic action is pending from a specific sender'),
-    'received_land_request': EventRule("Received Land Request", ("country", "provinces"), "{country} asks for only {provinces}", _received_land_request),
+    'received_land_request': EventRule("Received Land Request", ("country", "provinces", "become_puppet"),
+                                       "{country} asks for only {provinces} ({become_puppet})", _received_land_request,
+                                       optional_fields=("become_puppet",)),
     'Country Exists': Condition(_all_targets(lambda run, _nation, target: target in run.active_nations), 'countries', 'Country Exists: Checks if the target(s) currently hold territory on the map'),
     "Country Doesn't Exist": Condition(_all_targets(lambda run, _nation, target: target not in run.active_nations), 'countries', "Country Doesn't Exist: Checks if the target(s) are completely wiped off the map"),
     'Occupying Core Of': Condition(_occupying_core_of, 'country', 'Occupying Core Of: Checks if the country occupies any core of the target'),
@@ -405,13 +408,15 @@ def _send_trade_deal(run, nation, pending, target, act):
 
 
 def _request_land(run, nation, pending, target, act):
-    _send_land_deal(run, nation, pending, target, act, target, nation)
+    # The checkbox of this action holds whether the target also becomes a puppet.
+    puppet = [deal_mod.puppet_clause(nation, target)] if act.get("ai_generate", False) else []
+    _send_land_deal(run, nation, pending, target, act, target, nation, puppet)
 
 
-def _send_land_deal(run, nation, pending, target, act, giver, receiver):
+def _send_land_deal(run, nation, pending, target, act, giver, receiver, other_terms=()):
     # The message field holds the province IDs. Name only the land the giver still owns.
     ids = [province_id for province_id in _message_province_ids(act) if _owner_of(run, province_id) == giver]
-    agreement = deal_mod.new(deal_mod.KIND_TRADE, [nation], [target], [deal_mod.tiles_clause(giver, receiver, ids)])
+    agreement = deal_mod.new(deal_mod.KIND_TRADE, [nation], [target], [deal_mod.tiles_clause(giver, receiver, ids), *other_terms])
     nation_data = run.world.nation_data
     problems = (deal_mod.validate(agreement, run.world.map_data, nation_data)
                 + deal_mod.promised_elsewhere(agreement, target, pending, nation_data))
@@ -513,7 +518,7 @@ def _edit(key, field, *, help_text=""):
 
 SHARED_ACTION_IDS = ("research_progress", "research_level", "grant_core", "transfer_province",
                      "queue_building", "advance_building", "add_units", "remove_units", "transfer_units", "grant_resources",
-                     "leave_faction")
+                     "leave_faction", "release_as_neutral")
 
 
 ACTIONS = {
@@ -530,7 +535,7 @@ ACTIONS = {
     'Revoke All Claims': Action(_revoke_all_claims, 'target', help_text='Revoke All Claims: Removes ALL claims held by the target country'),
     'Give Territory': Action(_give_territory, 'territory', help_text="Give Territory: Transfers the selected provinces to the target country. Check 'Must Control' if they must currently control the tiles to transfer them."),
     'Send Trade Deal': Action(_for_each_target(_send_trade_deal), 'land_offer', help_text='Send Trade Deal: Offers the selected provinces to the target country in a trade deal. The target can accept or reject it.'),
-    'Request Land': Action(_for_each_target(_request_land), 'land_offer', help_text='Request Land: Asks the target country for the selected provinces in a trade deal. The target can accept or reject it.'),
+    'Request Land': Action(_for_each_target(_request_land), 'land_request', help_text="Request Land: Asks the target country for the selected provinces in a trade deal. Check 'Vassalize Them' to also ask it to become a puppet. The target can accept or reject it."),
     'Spawn Unit': Action(_spawn_unit, 'unit', help_text="Spawn Unit: Spawns the specified unit type for the target country on the selected provinces. Check 'Must Control' if they must currently control the tiles to spawn the unit on them."),
     'Set Variable': Action(_set_variable, 'variable', help_text='Set Variable: Modifies a selected global variable by setting, adding, subtracting, multiplying, or dividing it by a static value.'),
     'Guarantee Independence': _request("GUARANTEE", field="target", help_text="Guarantee Independence: Queues a unilateral guarantee of the selected country's independence."),

@@ -455,6 +455,19 @@ def finalize_release(map_data, nation_data, master, puppet, context):
     puppet_name = queries.get_country_display_name(puppet, nation_data)
     log_global_event(nation_data, f"{master_name} has released {puppet_name} as an independent country.")
 
+def finalize_neutral_release(map_data, nation_data, master, puppet, context):
+    """Release a puppet and take it out of the wars and the faction that it shares with its master."""
+    # Local import: avoids a circular import with map_logic.diplomacy.faction_actions.
+    from map_logic.diplomacy.faction_actions import leave_faction
+
+    finalize_release(map_data, nation_data, master, puppet, context)
+    if queries.are_in_same_faction(master, puppet, nation_data):
+        leave_faction(nation_data, puppet)
+    master_enemies = queries.get_enemies(master, nation_data)
+    for enemy in list(queries.get_enemies(puppet, nation_data)):
+        if enemy in master_enemies:
+            finalize_neutral(nation_data, puppet, enemy)
+
 def finalize_take_puppets(map_data, nation_data, master, target_puppet):
     puppets_to_take = nation_data.get(target_puppet, {}).get("puppets", []).copy()
     for p in puppets_to_take:

@@ -1074,9 +1074,11 @@ class _EventEditScreen(_ModalScreen):
             target_combo()
             province_field(include_water=True)
             flag_toggle("Must Control")
-        elif field == "land_offer":
+        elif field in ("land_offer", "land_request"):
             target_combo()
             province_field()
+            if field == "land_request":
+                flag_toggle("Vassalize Them")
         elif field == "unit":
             target_combo()
             # unit_type doubles as the Set Variable operation, so a row switched over

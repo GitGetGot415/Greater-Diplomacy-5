@@ -376,9 +376,7 @@ class Deal_Screen(MapOverlayScreen):
                     self.player, self.target_nation, resource, given))
 
         if self.vassalize:
-            clauses.append({"type": deal_mod.VASSALIZE, "master": self.player,
-                            "subject": self.target_nation,
-                            "puppet_type": c.PUPPET_TYPE_AUTONOMOUS})
+            clauses.append(deal_mod.puppet_clause(self.player, self.target_nation))
         if self.demilitarize:
             clauses.append({"type": deal_mod.DEMILITARIZE, "nation": self.target_nation,
                             "turns": c.DEAL_DEMILITARIZE_TURNS})

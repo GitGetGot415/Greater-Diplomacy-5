@@ -134,6 +134,10 @@ def resources_clause(giver, receiver, resource, amount):
             "resource": resource, "amount": int(amount)}
 
 
+def puppet_clause(master, subject):
+    return {"type": VASSALIZE, "master": master, "subject": subject, "puppet_type": c.PUPPET_TYPE_AUTONOMOUS}
+
+
 def white_peace():
     return {"type": WHITE_PEACE}
 
@@ -194,16 +198,22 @@ def affected_nations(deal):
     return losers
 
 
-def gives_only_provinces(deal, nation, ids):
-    """Whether these provinces are everything `nation` gives up in this deal, no more and no fewer."""
-    given = set()
+def gives_only_provinces(deal, nation, ids, *, becomes_puppet=False):
+    """Whether these provinces are everything `nation` gives up in this deal, no more and no fewer.
+
+    With `becomes_puppet`, the deal must also make it a puppet. Without it, the deal must not.
+    """
+    given, puppeted = set(), False
     for clause in clauses(deal):
         if _clause_giver(clause) != nation:
+            continue
+        if clause.get("type") == VASSALIZE:
+            puppeted = True
             continue
         if clause.get("type") != TILES or clause.get("plus_originals"):
             return False
         given.update(int(prov_id) for prov_id in clause.get("ids", []))
-    return given == set(ids)
+    return given == set(ids) and puppeted == becomes_puppet
 
 
 def without_nation(deal, nation):

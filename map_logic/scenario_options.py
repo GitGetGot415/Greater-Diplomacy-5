@@ -8,7 +8,7 @@ from data import queries
 from data.number_utils import count_label
 from map_logic import politics, scenario_rules
 from map_logic.actions import production_actions, unit_actions
-from map_logic.diplomacy import diplomacy_processor, guarantees, military_attaches, volunteers
+from map_logic.diplomacy import diplomacy_processor, guarantees, military_attaches, puppet_actions, volunteers
 from map_logic.diplomacy.action_definitions import action_display_name
 from map_logic.system32 import research_processor
 from map_logic.system32.time_handler import DAYS_PER_MONTH, MONTHS_PER_YEAR
@@ -34,6 +34,7 @@ FIELD_LABELS = {
     "quantity": "Amount", "must_control": "Must Control",
     "operation": "Operation", "request": "Diplomatic Action", "message": "Message",
     "require_leader": "Require Faction Leader", "unit_type": "Unit Type", "source_country": "Current Unit Owner",
+    "become_puppet": "Terms",
 }
 NUMBER_MINIMUMS = {"level": 1, "points": 1, "turns": 1, "amount": 0, "position": c.POLITICS_MIN,
                    "turn": 0, "quantity": 1}
@@ -195,6 +196,14 @@ def _disband_faction(context, actor, require_leader=True):
         context, actor, actor, "DISBAND_FACTION", allow_member_disband=not require_leader)
 
 
+def _release_as_neutral(context, actor, country):
+    world = context.world
+    if world.nation_data.get(country, {}).get("master") != actor:
+        return "That country is not a puppet of this country."
+    puppet_actions.finalize_neutral_release(world.map_data, world.nation_data, actor, country, context)
+    return ""
+
+
 def _add_units(context, _actor, province, country, unit_type, quantity):
     world = context.world
     tile = world.id_to_province.get(province)
@@ -279,6 +288,8 @@ CONDITIONS = {
                        lambda world, actor: bool(queries.get_country_faction(actor, world.nation_data))),
     "faction_leader": Rule("Is Faction Leader", (), "Lead a faction",
                            lambda world, actor: bool(queries.is_faction_leader(actor, world.nation_data))),
+    "is_puppet": Rule("Is Puppet", (), "Be a puppet",
+                      lambda world, actor: bool(world.nation_data.get(actor, {}).get("master"))),
     "in_faction_with": _country_relationship("In Faction With", "Share a faction with {country}",
                                             lambda world, actor, country: queries.are_in_same_faction(actor, country, world.nation_data)),
     "has_truce": _country_relationship("Has Truce With", "Have a truce with {country}",
@@ -328,6 +339,7 @@ REWARDS = {
                           lambda ctx, actor: diplomacy_processor.send_diplomacy_action(ctx, actor, actor, "LEAVE_FACTION")),
     "disband_faction": Rule("Disband Faction", ("require_leader",), "Disband the faction ({require_leader})",
                             _disband_faction, optional_fields=("require_leader",)),
+    "release_as_neutral": Rule("Release as Neutral", ("country",), "Release {country} as a neutral country", _release_as_neutral),
 }
 
 
@@ -347,7 +359,7 @@ def validate_parameters(rule, parameters):
                 valid = valid and value <= c.POLITICS_MAX
         elif field == "provinces":
             valid = bool(province_ids(parameters))
-        elif field in ("must_control", "require_leader"):
+        elif field in ("must_control", "require_leader", "become_puppet"):
             valid = type(value) is bool
         elif value is None and allows_any(rule, field):
             valid = True
@@ -456,6 +468,8 @@ def describe_parameters(world, rule, parameters):
         fields["must_control"] = "Must Control" if fields.get("must_control", True) else "Any Owner"
     if "require_leader" in rule.fields:
         fields["require_leader"] = "Leader Only" if fields.get("require_leader", True) else "Any Member"
+    if "become_puppet" in rule.fields:
+        fields["become_puppet"] = "Land and Puppet" if fields.get("become_puppet", False) else "Land Only"
     if "request" in fields:
         fields["request"] = DIPLOMATIC_ACTIONS[fields["request"]]
     return rule.description.format(**fields)

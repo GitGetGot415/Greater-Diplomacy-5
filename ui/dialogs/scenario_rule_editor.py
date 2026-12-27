@@ -135,6 +135,8 @@ def field_choices(world, field):
         return [("Must Control", True), ("Any Owner", False)]
     if field == "require_leader":
         return [("Leader Only", True), ("Any Member", False)]
+    if field == "become_puppet":
+        return [("Land Only", False), ("Land and Puppet", True)]
     if field == "request":
         return [(label, action) for action, label in scenario_options.DIPLOMATIC_ACTIONS.items()]
     return sorted(scenario_rules.script_variable_names(world))

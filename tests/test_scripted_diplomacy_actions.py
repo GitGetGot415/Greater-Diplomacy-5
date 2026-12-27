@@ -12,7 +12,8 @@ from map_logic import focus_rules, focus_trees, scenario_options
 from tests.stub_map_screen import StubMapScreen
 from map_logic.ai import scripted_events
 from map_logic.ai.scripted_events import process_scripted_events
-from map_logic.diplomacy import deal, diplomacy_messages, diplomacy_processor, guarantees, military_attaches, volunteers
+from map_logic.diplomacy import (
+    deal, diplomacy_messages, diplomacy_processor, guarantees, military_attaches, puppet_actions, volunteers, war_actions)
 
 
 def event(action, target, message="", conditions=None, **action_fields):
@@ -122,6 +123,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         for kind, event_type, parameters, expected in (
             ("in_faction", "Is In Faction", {}, True),
             ("faction_leader", "Is Faction Leader", {}, True),
+            ("is_puppet", "Is Puppet", {}, True),
             ("in_faction_with", "In Faction With", {"country": "B"}, True),
             ("has_truce", "Has Truce With", {"country": "B"}, True),
             ("bordering", "Bordering", {"country": "B"}, True),
@@ -403,6 +405,47 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         self.game.run_turn()
         self.assertEqual(wanted["owner"], "A")
 
+    def test_land_request_can_also_make_the_target_a_puppet(self):
+        nation_data, wanted, _extra = self.land_request_fixture()
+        nation_data["B"]["scripted_events"][0]["conditions"][0]["rule_parameters"]["become_puppet"] = True
+        request = event("Request Land", "B", str(wanted["id"]))
+        request["actions"][0]["ai_generate"] = True
+        nation_data["A"]["scripted_events"] = [request]
+
+        process_scripted_events(self.game)
+        self.game.run_turn()
+        self.assertFalse(nation_data["B"].get("master"))
+        process_scripted_events(self.game)
+        self.game.run_turn()
+
+        self.assertEqual(wanted["owner"], "A")
+        self.assertEqual(nation_data["B"]["master"], "A")
+
+    def test_release_as_neutral_leaves_the_wars_and_faction_of_the_master(self):
+        nation_data = self.game.world.nation_data
+        puppet_actions.assign_puppet(self.game.world.map_data, nation_data, "A", "B")
+        self.game.set_faction("Fixture Alliance", "A", "B")
+        war_actions.finalize_war(self.game.world.map_data, nation_data, "C", "A")
+        war_actions.finalize_war(self.game.world.map_data, nation_data, "B", "D")
+        # B fights C only because of A. Its war with D is its own.
+        for country, enemy in (("A", "D"), ("D", "A")):
+            war_actions.remove_enemy(nation_data, country, enemy)
+        self.assertTrue(queries.are_at_war("B", "C", nation_data))
+        release = event("release_as_neutral", "None")
+        release["actions"] = [{"type": "release_as_neutral", "rule_parameters": {"country": "B"}}]
+
+        nation_data["D"]["scripted_events"] = [release]
+        process_scripted_events(self.game)
+        self.assertEqual(nation_data["B"]["master"], "A")
+
+        nation_data["A"]["scripted_events"] = [release]
+        process_scripted_events(self.game)
+        self.assertFalse(nation_data["B"].get("master"))
+        self.assertNotIn("B", nation_data["A"]["puppets"])
+        self.assertEqual(queries.get_country_faction("B", nation_data), "")
+        self.assertEqual(set(queries.get_enemies("B", nation_data)), {"D"})
+        self.assertTrue(queries.are_at_war("A", "C", nation_data))
+
     def test_received_land_request_matches_only_the_exact_land(self):
         nation_data, wanted, extra = self.land_request_fixture()
         ask, other = deal.tiles_clause("B", "A", [wanted["id"]]), deal.tiles_clause("B", "A", [extra["id"]])
@@ -427,6 +470,11 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
                 process_scripted_events(self.game)
                 self.assertEqual("A" in nation_data["B"]["diplo_responses"], matches)
         nation_data["B"]["fired_scripted_events"] = []
+        nation_data["B"]["scripted_events"][0]["conditions"][0]["rule_parameters"]["become_puppet"] = True
+        for terms, response in (([ask], None), ([ask, deal.puppet_clause("A", "B")], "YES"),
+                                ([ask, other, deal.puppet_clause("A", "B")], None)):
+            agreement = deal.new(deal.KIND_TRADE, ["A"], ["B"], terms)
+            self.assertEqual(scripted_events.scripted_event_response_preview(self.game, "B", "A", "TRADE", agreement), response)
         # The terms are still unknown before the player opens the deal screen.
         self.assertEqual(scripted_events.scripted_event_response_preview(self.game, "B", "A", "TRADE"), "MAYBE")
         self.assertIsNone(scripted_events.scripted_event_response_preview(self.game, "B", "A", "REQ_MILITARY_ACCESS"))
