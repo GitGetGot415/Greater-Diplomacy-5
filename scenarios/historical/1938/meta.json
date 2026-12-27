@@ -398,6 +398,14 @@
           "conditions": [
             {
               "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1941-11-15"
+              }
+            },
+            {
+              "chain": "AND",
               "type": "At Peace With",
               "variable": "",
               "operator": "==",
@@ -417,6 +425,51 @@
               "target": "United Kingdom",
               "unit_type": "Supported Rifle Infantry III",
               "message": "Sure",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1941-11-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "United Kingdom"
+            },
+            {
+              "chain": "AND",
+              "type": "Not In Faction",
+              "variable": "",
+              "operator": "==",
+              "value": ""
+            },
+            {
+              "chain": "AND",
+              "type": "Is Faction Leader",
+              "variable": "",
+              "operator": "==",
+              "value": "United Kingdom"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Join Faction",
+              "target": "United Kingdom",
+              "unit_type": "",
+              "message": "",
               "ai_generate": false,
               "send_up_to": false
             }
@@ -4183,10 +4236,11 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
-              "operator": "==",
-              "value": "46"
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1941-11-15"
+              }
             },
             {
               "chain": "AND",
@@ -4194,6 +4248,20 @@
               "variable": "",
               "operator": "==",
               "value": "United States of America"
+            },
+            {
+              "chain": "AND",
+              "type": "Not In Faction",
+              "variable": "",
+              "operator": "==",
+              "value": "United States of America"
+            },
+            {
+              "chain": "AND",
+              "type": "Is Faction Leader",
+              "variable": "",
+              "operator": "==",
+              "value": ""
             }
           ],
           "actions": [
@@ -4202,6 +4270,37 @@
               "target": "United States of America",
               "unit_type": "Supported Rifle Infantry III",
               "message": "Would you like to join us?",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1941-11-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "Received Action",
+              "variable": "",
+              "operator": "JOIN_FACTION_REQ",
+              "value": "United States of America"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Accept Proposal",
+              "target": "United States of America",
+              "unit_type": "",
+              "message": "",
               "ai_generate": false,
               "send_up_to": false
             }
@@ -14783,7 +14882,15 @@
       "base_albums": []
     }
   },
-  "global_rules": [],
+  "global_rules": [
+    {
+      "country": "United States of America",
+      "rule": "Join Any Faction Without",
+      "target": "United Kingdom",
+      "strength": "Decent",
+      "bypass_scripted_events": true
+    }
+  ],
   "ai_war_waits": {
     "": {
       "date": "1940-01-15"

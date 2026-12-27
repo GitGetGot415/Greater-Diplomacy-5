@@ -81,6 +81,24 @@ class GlobalRuleTests(unittest.TestCase):
         self.assertFalse(self.allowed("A", "C", "JOIN_FACTION_REQ"))
         self.assertTrue(self.allowed("C", "D", "FACTION_INVITE"))
 
+    def test_a_country_can_only_join_a_faction_that_has_the_named_country(self):
+        self.game.set_faction("X", "C", "B")
+        self.game.set_faction("Y", "D")
+        self.game.world.global_rules = [rule("A", global_rules.JOIN_FACTION_WITHOUT, "B")]
+
+        for leader, allowed in (("C", True), ("D", False)):
+            with self.subTest(leader=leader):
+                self.assertEqual(self.allowed(leader, "A", "FACTION_INVITE"), allowed)
+                self.assertEqual(self.allowed("A", leader, "JOIN_FACTION_REQ"), allowed)
+        self.assertTrue(self.allowed("D", "P", "FACTION_INVITE"))
+
+    def test_a_country_can_only_start_a_faction_with_the_named_country(self):
+        self.game.world.global_rules = [rule("A", global_rules.JOIN_FACTION_WITHOUT, "B")]
+
+        for sender, target, allowed in (("A", "B", True), ("B", "A", True), ("A", "C", False), ("C", "A", False), ("C", "D", True)):
+            with self.subTest(sender=sender, target=target):
+                self.assertEqual(self.allowed(sender, target, "CREATE_FACTION"), allowed)
+
     def test_a_war_rule_covers_answering_a_call_to_arms(self):
         self.game.set_faction("X", "C", "A")
         self.game.set_war("C", "B")

@@ -51,11 +51,12 @@ from map_logic.diplomacy.puppet_actions import apply_to_puppets_recursively
 DECLARE_WAR = "Declare War On"
 MAKE_PEACE = "Make Peace With"
 SHARE_FACTION = "Be In Faction With"
+JOIN_FACTION_WITHOUT = "Join Any Faction Without"
 GUARANTEE = "Guarantee Independence Of"
 TRADE = "Trade With"
 GRANT_ACCESS = "Grant Military Access To"
 
-RULE_TYPES = [DECLARE_WAR, MAKE_PEACE, SHARE_FACTION, GUARANTEE, TRADE, GRANT_ACCESS]
+RULE_TYPES = [DECLARE_WAR, MAKE_PEACE, SHARE_FACTION, JOIN_FACTION_WITHOUT, GUARANTEE, TRADE, GRANT_ACCESS]
 # The two countries in these rules are equal partners, so each rule also covers the reverse order.
 MUTUAL_RULES = {MAKE_PEACE, SHARE_FACTION, TRADE}
 
@@ -126,8 +127,15 @@ def _create_faction_sides(sender, target, nation_data):
     return _with_subjects(sender, nation_data), _with_subjects(target, nation_data)
 
 
+def _new_faction_sides(sender, target, nation_data):
+    # Both countries join the new faction, so each one is a joiner.
+    members = _with_subjects(sender, nation_data) + _with_subjects(target, nation_data)
+    return members, members
+
+
 # Each action lists the rule types it can break and the two sides each rule compares.
 # A rule's country must be on the first side and its target on the second, unless the rule is mutual.
+# JOIN_FACTION_WITHOUT compares the joiners with the faction, and breaks when its target is on neither side.
 # Joining a faction also ends every war between the joiner and the faction's members.
 _ACTION_CHECKS = {
     "WAR_DECLARATION": ((DECLARE_WAR, _pair),),
@@ -135,9 +143,9 @@ _ACTION_CHECKS = {
     "CALL_TO_ARMS": ((DECLARE_WAR, _call_to_arms_sides),),
     "CEASEFIRE": ((MAKE_PEACE, peace_scope.deal_sides),),
     "PEACE_TREATY": ((MAKE_PEACE, peace_scope.deal_sides),),
-    "FACTION_INVITE": ((SHARE_FACTION, _invite_sides), (MAKE_PEACE, _invite_sides)),
-    "JOIN_FACTION_REQ": ((SHARE_FACTION, _join_request_sides), (MAKE_PEACE, _join_request_sides)),
-    "CREATE_FACTION": ((SHARE_FACTION, _create_faction_sides), (MAKE_PEACE, _create_faction_sides)),
+    "FACTION_INVITE": ((SHARE_FACTION, _invite_sides), (JOIN_FACTION_WITHOUT, _invite_sides), (MAKE_PEACE, _invite_sides)),
+    "JOIN_FACTION_REQ": ((SHARE_FACTION, _join_request_sides), (JOIN_FACTION_WITHOUT, _join_request_sides), (MAKE_PEACE, _join_request_sides)),
+    "CREATE_FACTION": ((SHARE_FACTION, _create_faction_sides), (JOIN_FACTION_WITHOUT, _new_faction_sides), (MAKE_PEACE, _create_faction_sides)),
     "GUARANTEE": ((GUARANTEE, _pair),),
     "TRADE": ((TRADE, _pair),),
     "REQ_MILITARY_ACCESS": ((GRANT_ACCESS, _granter_pair),),
@@ -184,6 +192,8 @@ def describe(rule, nation_data):
 
 
 def _breaks(rule, side_a, side_b, nation_data):
+    if rule["rule"] == JOIN_FACTION_WITHOUT:
+        return rule["country"] in side_a and rule["target"] not in side_a and rule["target"] not in side_b
     # A peace rule only matters while its two countries are at war.
     return any(names(rule, a, b) and (rule["rule"] != MAKE_PEACE or queries.are_at_war(a, b, nation_data))
                for a in side_a for b in side_b)
