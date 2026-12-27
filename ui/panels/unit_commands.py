@@ -324,6 +324,121 @@ class UnitCommandControls:
         screens.game.map_input.handle_view_mode_keybind."""
         map_input.handle_view_mode_keybind(self.map_screen, "ECONOMY", "ECONOMY", origin=self)
 
+    def _with_keybind_hint(self, action, text):
+        """Append the bound key name to a command tooltip when assigned."""
+        key = resolve_keybind(self, action, keybind_io.default_keybind(action))
+        if key is None:
+            return text
+        return f"{text} [{pygame.key.name(key).upper()}]"
+
+    def _keybind_single_record(self):
+        """Return (row_key, unit, province, index) for a single target unit, or None."""
+        return None
+
+    def _unit_keybind_available(self):
+        return (self.renaming_unit_index is None
+                and not self.read_only
+                and self.map_screen is not None)
+
+    def _toggle_single_maintenance(self, kind, start):
+        if not self._unit_keybind_available():
+            return
+        record = self._keybind_single_record()
+        if record is None:
+            return
+        _row_key, unit, province, index = record
+        if self._command_blocked(unit):
+            return
+        order = unit.get("order")
+        if isinstance(order, dict) and order.get("type") == kind:
+            self.cancel_unit_order(index, province)
+            return
+        try:
+            prepared = unit_actions.maintenance_order(
+                self.map_screen, unit["owner"], province, unit, kind)
+        except ValueError as error:
+            self.map_screen.show_feedback(str(error))
+            return
+        sound_effects.play_ui_sound("click")
+        start(index, province, prepared)
+
+    def handle_unit_convert_key(self):
+        self._toggle_single_maintenance(
+            "CONVERT", lambda index, province, _prepared: self.convert_unit(index, province))
+
+    def handle_unit_repair_key(self):
+        self._toggle_single_maintenance(
+            "REPAIR", lambda index, province, _prepared: self.repair_unit(index, province))
+
+    def handle_unit_upgrade_key(self):
+        self._toggle_single_maintenance(
+            "UPGRADE", lambda index, province, prepared: self.upgrade_unit(index, prepared["target_type"], province))
+
+    def handle_unit_disband_key(self):
+        if not self._unit_keybind_available():
+            return
+        if self.map_screen.session.tactical_mode:
+            self.map_screen.show_feedback("Disband: unavailable in tactical mode")
+            return
+        record = self._keybind_single_record()
+        if record is None:
+            return
+        _row_key, unit, province, index = record
+        if self._command_blocked(unit):
+            return
+        order = unit.get("order")
+        if isinstance(order, dict) and order.get("type") == "DISBAND":
+            self.cancel_unit_order(index, province)
+            return
+        if error := unit_actions.disband_error(self.map_screen, province, unit):
+            self.map_screen.show_feedback(error)
+            return
+        sound_effects.play_ui_sound("click")
+        self.disband_unit(index, province)
+
+    def handle_unit_rename_key(self):
+        if not self._unit_keybind_available():
+            return
+        record = self._keybind_single_record()
+        if record is None:
+            return
+        row_key, unit, province, index = record
+        if self._command_blocked(unit):
+            return
+        sound_effects.play_ui_sound("click")
+        self.start_renaming(index, province, row_key)
+
+    def handle_unit_bombard_mission_key(self):
+        if not self._unit_keybind_available():
+            return
+        if self.bombarding_unit_index is not None:
+            sound_effects.play_ui_sound("cancel_orders")
+            self.cancel_bombard_targeting()
+            return
+        record = self._keybind_single_record()
+        if record is None:
+            return
+        row_key, unit, province, index = record
+        if self._command_blocked(unit):
+            return
+        if queries.is_air_unit(unit, context=self.map_screen):
+            sound_effects.play_ui_sound("click")
+            self.open_air_mission_select(index, province, row_key)
+            return
+        order = unit.get("order")
+        if isinstance(order, dict) and order.get("type") == "BOMBARD":
+            self.cancel_unit_order(index, province)
+            return
+        unit_name = unit.get("type", "")
+        if not queries.can_bombard(unit_name, context=self.map_screen):
+            self.map_screen.show_feedback("Bombard: unit has no bombardment")
+            return
+        if queries.is_water_province(province) and not queries.is_naval_unit(unit_name, context=self.map_screen):
+            self.map_screen.show_feedback("Bombard: land guns cannot fire at sea")
+            return
+        sound_effects.play_ui_sound("bombardment_selected")
+        self.start_bombard_targeting(index, province, row_key)
+
     @staticmethod
     def _play_order_sound(kind, results):
         """Play one effect when a player action changes at least one order.
@@ -467,9 +582,11 @@ class UnitCommandControls:
             buttons.append(button)
             return button
 
-        def add_maintenance(kind, slot, icon, active_color, start_color, label, start):
+        def add_maintenance(kind, slot, icon, active_color, start_color, label, start, keybind_action):
             if order_type == kind:
-                return add(slot, active_color, f"Cancel {label}", lambda: self.cancel_unit_order(index, province),
+                return add(slot, active_color,
+                           self._with_keybind_hint(keybind_action, f"Cancel {label}"),
+                           lambda: self.cancel_unit_order(index, province),
                            icon, sound_kind=None)
             try:
                 prepared = unit_actions.maintenance_order(
@@ -477,7 +594,7 @@ class UnitCommandControls:
             except ValueError as error:
                 return add(slot, "grey", str(error), lambda: None, icon, enabled=False)
             help_text, callback = start(prepared)
-            return add(slot, start_color, help_text, callback, icon)
+            return add(slot, start_color, self._with_keybind_hint(keybind_action, help_text), callback, icon)
 
         # Convert between land, convoy, truck and ship forms.
         if is_convoy:
@@ -498,10 +615,12 @@ class UnitCommandControls:
                          "Truck": "Convert ship to truck", "Convoy": "Convert land unit to convoy"}[target]
             return label, lambda: self.convert_unit(index, province)
 
-        add_maintenance("CONVERT", ACTION_COL_CONVERT, convert_icon, "red", "blue", "conversion", conversion_button)
+        add_maintenance("CONVERT", ACTION_COL_CONVERT, convert_icon, "red", "blue",
+                        "conversion", conversion_button, "UNIT_CONVERT")
 
         if order_type == "DISBAND":
-            add(ACTION_COL_DISBAND, "red", "Cancel disband order",
+            add(ACTION_COL_DISBAND, "red",
+                self._with_keybind_hint("UNIT_DISBAND", "Cancel disband order"),
                 lambda idx=index, p=province: self.cancel_unit_order(idx, p), "Disbanding", sound_kind=None)
         elif is_tactical and unit is self.map_screen.session.player_unit:
             add(ACTION_COL_DISBAND, "grey", "Disband: unavailable in tactical mode",
@@ -510,37 +629,43 @@ class UnitCommandControls:
             add(ACTION_COL_DISBAND, "grey", error,
                 lambda: None, "Disbanding", enabled=False)
         else:
-            add(ACTION_COL_DISBAND, "red", "Disband unit",
+            add(ACTION_COL_DISBAND, "red",
+                self._with_keybind_hint("UNIT_DISBAND", "Disband unit"),
                 lambda idx=index, p=province: self.disband_unit(idx, p), "Disbanding")
 
         add_maintenance("REPAIR", ACTION_COL_REPAIR, "Repairing", "orange", "green", "repair order",
-                        lambda _: ("Repair unit", lambda: self.repair_unit(index, province)))
+                        lambda _: ("Repair unit", lambda: self.repair_unit(index, province)),
+                        "UNIT_REPAIR")
 
         if self.renaming_unit_index == row_key:
             btn_rename = add(ACTION_COL_CONVERT, "green", "Save unit name (Enter)",
                              lambda idx=index, p=province: self.save_unit_name(idx, p), "Text")
         else:
-            btn_rename = add(ACTION_COL_RENAME, "blue", "Rename unit",
+            btn_rename = add(ACTION_COL_RENAME, "blue",
+                             self._with_keybind_hint("UNIT_RENAME", "Rename unit"),
                              lambda idx=index, p=province, key=row_key: self.start_renaming(idx, p, key), "Text")
 
         def upgrade_button(prepared):
             target = prepared["target_type"]
             return f"Upgrade to {target}", lambda: self.upgrade_unit(index, target, province)
 
-        add_maintenance("UPGRADE", ACTION_COL_UPGRADE, "Upgrading", "red", "orange", "upgrade order", upgrade_button)
+        add_maintenance("UPGRADE", ACTION_COL_UPGRADE, "Upgrading", "red", "orange",
+                        "upgrade order", upgrade_button, "UNIT_UPGRADE")
 
         if queries.is_air_unit(unit, context=self.map_screen):
             mission = queries.air_unit_mission_icon(unit)
             targeting = any(current is unit for current, _base in self._air_target_records)
             if targeting and not unit.get("air_cargo"):
                 mission = self._air_target_mission
+            air_help = ("Choose a map target; click to change mission" if targeting
+                        else "Select air mission: move, strike, transport, defend area, or no mission")
             add(ACTION_COL_BOMBARD, "orange" if targeting else "yellow",
-                "Choose a map target; click to change mission" if targeting
-                else "Select air mission: move, strike, transport, defend area, or no mission",
+                self._with_keybind_hint("UNIT_BOMBARD_MISSION", air_help),
                 lambda idx=index, p=province, key=row_key: self.open_air_mission_select(idx, p, key),
                 c.AIR_MISSION_ICONS[mission])
         elif order_type == "BOMBARD":
-            add(ACTION_COL_BOMBARD, "red", "Cancel bombardment",
+            add(ACTION_COL_BOMBARD, "red",
+                self._with_keybind_hint("UNIT_BOMBARD_MISSION", "Cancel bombardment"),
                 lambda idx=index, p=province: self.cancel_unit_order(idx, p),
                 "Bombardment Arrows", sound_kind=None)
         elif not queries.can_bombard(unit_name, context=self.map_screen):
@@ -550,10 +675,12 @@ class UnitCommandControls:
             add(ACTION_COL_BOMBARD, "grey", "Bombard: land guns cannot fire at sea",
                 lambda: None, "Bombardment Arrows", enabled=False)
         elif self.bombarding_unit_index == row_key:
-            add(ACTION_COL_BOMBARD, "orange", "Choose target (click to cancel)",
+            add(ACTION_COL_BOMBARD, "orange",
+                self._with_keybind_hint("UNIT_BOMBARD_MISSION", "Choose target (click to cancel)"),
                 self.cancel_bombard_targeting, "Bombardment Arrows")
         else:
-            add(ACTION_COL_BOMBARD, "yellow", "Choose bombardment target",
+            add(ACTION_COL_BOMBARD, "yellow",
+                self._with_keybind_hint("UNIT_BOMBARD_MISSION", "Choose bombardment target"),
                 lambda idx=index, p=province, key=row_key: self.start_bombard_targeting(idx, p, key),
                 "Bombardment Arrows", sound_kind="bombardment_selected")
 

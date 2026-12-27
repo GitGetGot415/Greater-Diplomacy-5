@@ -47,7 +47,13 @@
             "BACK": "escape",
             "ORDERS": "q",
             "ECONOMY": "w",
-            "CLEAR_ORDERS": "delete"
+            "CLEAR_ORDERS": "delete",
+            "UNIT_CONVERT": "c",
+            "UNIT_REPAIR": "r",
+            "UNIT_UPGRADE": "u",
+            "UNIT_BOMBARD_MISSION": "m",
+            "UNIT_RENAME": "n",
+            "UNIT_DISBAND": null
         },
         "sfx_volume": 1.0,
         "music_volume": 1.0,

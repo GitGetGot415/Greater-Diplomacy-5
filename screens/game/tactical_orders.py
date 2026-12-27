@@ -74,6 +74,12 @@ class Tactical_Orders_Screen(UnitCommandControls, Screen):
                     return unit, province, index
         return None
 
+    def _keybind_single_record(self):
+        if self._player_record is None or self._player_row_key is None:
+            return None
+        unit, province, index = self._player_record
+        return (self._player_row_key, unit, province, index)
+
     def _select_player_unit(self, sound_kind="select_unit"):
         """Keep the division selected. Movement orders follow the map selection."""
         record = self._player_unit_record()

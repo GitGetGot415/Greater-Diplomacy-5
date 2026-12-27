@@ -306,6 +306,100 @@ class Orders_Screen(UnitCommandControls, Screen):
         if not self.clear_all_orders():
             sound_effects.play_ui_sound("cancel_orders")
 
+    def _keybind_single_record(self):
+        selected_records = self.map_screen.selected_unit_records()
+        if len(selected_records) != 1:
+            return None
+        unit, province = selected_records[0]
+        units = queries.units_with_carrier_aircraft(province.get("units", []))
+        index = next((i for i, current in enumerate(units) if current is unit), None)
+        if index is None:
+            return None
+        row_key = index if province is self.target_province else (province["id"], index)
+        return (row_key, unit, province, index)
+
+    def _toggle_batch_command(self, order_type, start_order):
+        if not self._unit_keybind_available():
+            return
+        selected_records = self.map_screen.selected_unit_records()
+        if not selected_records:
+            return
+        active_orders = self._selected_units_with_order(order_type, selected_records)
+        candidates = self._batch_command_candidates(order_type, selected_records)
+        active_ids = {id(unit) for unit, _province in active_orders}
+        action_scope_ids = active_ids | {id(candidate[0]) for candidate in candidates}
+        if active_ids and all(unit_id in active_ids for unit_id in action_scope_ids):
+            self.cancel_selected_batch_orders(order_type)
+            return
+        if candidates:
+            sound_effects.play_ui_sound("click")
+        start_order()
+
+    def handle_unit_convert_key(self):
+        if not self._unit_keybind_available():
+            return
+        selected_records = self.map_screen.selected_unit_records()
+        if len(selected_records) == 1:
+            super().handle_unit_convert_key()
+        elif selected_records:
+            self._toggle_batch_command("CONVERT", self.convert_selected_units)
+
+    def handle_unit_repair_key(self):
+        if not self._unit_keybind_available():
+            return
+        selected_records = self.map_screen.selected_unit_records()
+        if len(selected_records) == 1:
+            super().handle_unit_repair_key()
+        elif selected_records:
+            self._toggle_batch_command("REPAIR", self.repair_selected_units)
+
+    def handle_unit_upgrade_key(self):
+        if not self._unit_keybind_available():
+            return
+        selected_records = self.map_screen.selected_unit_records()
+        if len(selected_records) == 1:
+            super().handle_unit_upgrade_key()
+        elif selected_records:
+            self._toggle_batch_command("UPGRADE", self.upgrade_selected_units)
+
+    def handle_unit_disband_key(self):
+        if not self._unit_keybind_available():
+            return
+        if self.map_screen.session.tactical_mode:
+            self.map_screen.show_feedback("Disband: unavailable in tactical mode")
+            return
+        selected_records = self.map_screen.selected_unit_records()
+        if len(selected_records) == 1:
+            super().handle_unit_disband_key()
+        elif selected_records:
+            self._toggle_batch_command("DISBAND", self.disband_selected_units)
+
+    def handle_unit_rename_key(self):
+        if not self._unit_keybind_available():
+            return
+        selected_records = self.map_screen.selected_unit_records()
+        if len(selected_records) == 1:
+            super().handle_unit_rename_key()
+        elif len(selected_records) > 1:
+            self.map_screen.show_feedback("Select one unit to rename.")
+
+    def handle_unit_bombard_mission_key(self):
+        if not self._unit_keybind_available():
+            return
+        if self.bombarding_unit_index is not None:
+            sound_effects.play_ui_sound("cancel_orders")
+            self.cancel_bombard_targeting()
+            return
+        selected_records = self.map_screen.selected_unit_records()
+        if len(selected_records) == 1:
+            super().handle_unit_bombard_mission_key()
+        elif selected_records:
+            if self._batch_command_candidates("MISSION", selected_records):
+                sound_effects.play_ui_sound("click")
+                self.open_selected_air_mission_select()
+            else:
+                self.map_screen.show_feedback("No selected units can take an air mission now.")
+
     def select_unit(self, index):
         if self.read_only:
             return
@@ -381,7 +475,7 @@ class Orders_Screen(UnitCommandControls, Screen):
             if command == "DISBAND":
                 if not unit_actions.disband_error(self.map_screen, province, unit):
                     candidates.append((unit, province))
-            elif command in ("REPAIR", "UPGRADE"):
+            elif command in ("REPAIR", "UPGRADE", "CONVERT"):
                 try:
                     order = unit_actions.maintenance_order(
                         self.map_screen, unit["owner"], province, unit, command, combat_cache=combat_cache)
@@ -437,6 +531,13 @@ class Orders_Screen(UnitCommandControls, Screen):
         self.map_screen.show_feedback(
             f"Cancelled {order_type.lower()} for {count_label(len(ordered_units), 'selected unit')}.")
         self.refresh_ui()
+
+    def convert_selected_units(self):
+        candidates = self._batch_command_candidates("CONVERT")
+        unit_actions.apply_batch(self.map_screen, self.map_screen.session.player_country,
+            [(unit, province, {"type": "CONVERT", "to": unit_actions.AUTO_CONVERSION_TARGET})
+             for unit, province in candidates])
+        self._finish_batch_command("Convert", len(candidates))
 
     def disband_selected_units(self):
         candidates = self._batch_command_candidates("DISBAND")
@@ -720,15 +821,15 @@ class Orders_Screen(UnitCommandControls, Screen):
 
             if len(player_units) > 1:
                 batch_actions = (
-                    ("Disband", "DISBAND", self.disband_selected_units),
-                    ("Repair", "REPAIR", self.repair_selected_units),
-                    ("Upgrade", "UPGRADE", self.upgrade_selected_units),
+                    ("Disband", "DISBAND", self.disband_selected_units, "UNIT_DISBAND"),
+                    ("Repair", "REPAIR", self.repair_selected_units, "UNIT_REPAIR"),
+                    ("Upgrade", "UPGRADE", self.upgrade_selected_units, "UNIT_UPGRADE"),
                 )
                 batch_count = len(batch_actions) + 1  # Includes Set Mission.
                 batch_width = ((self.PANEL_WIDTH - 2 * PANEL_INSET
                                 - (batch_count - 1) * TOP_BTN_GAP_X) // batch_count)
                 batch_x = self.PANEL_X + PANEL_INSET
-                for label, order_type, start_order in batch_actions:
+                for label, order_type, start_order, keybind_action in batch_actions:
                     active_orders = self._selected_units_with_order(order_type, selected_records)
                     candidates = self._batch_command_candidates(order_type, selected_records)
                     active_ids = {id(unit) for unit, _province in active_orders}
@@ -755,10 +856,11 @@ class Orders_Screen(UnitCommandControls, Screen):
                                     sound_kind=None if is_active_for_every_selection else "click")
                     self._fit_batch_button(button, batch_width)
                     button.apply_state(enabled=bool(count), color=color)
-                    button.help_text = (
+                    button_help = (
                         f"Cancel {label.lower()} for {count} selected units."
                         if is_active_for_every_selection else
                         f"{label} every eligible selected unit, replacing its current order.")
+                    button.help_text = self._with_keybind_hint(keybind_action, button_help)
                     self.elements.append(button)
                     batch_x = button.rect.right + TOP_BTN_GAP_X
                 mission_records = self._batch_command_candidates("MISSION", selected_records)
@@ -769,7 +871,9 @@ class Orders_Screen(UnitCommandControls, Screen):
                     self.open_selected_air_mission_select, font_preset="tiny")
                 self._fit_batch_button(mission_button, batch_width)
                 mission_button.apply_state(enabled=bool(mission_count))
-                mission_button.help_text = "Choose a mission for selected aircraft. No mission cancels their orders."
+                mission_button.help_text = self._with_keybind_hint(
+                    "UNIT_BOMBARD_MISSION",
+                    "Choose a mission for selected aircraft. No mission cancels their orders.")
                 self.elements.append(mission_button)
 
         tiny_font = fonts.get("tiny")

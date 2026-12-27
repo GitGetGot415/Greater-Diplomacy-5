@@ -26,6 +26,16 @@ KEYBIND_MOUSE_BUTTONS = {
     "MOUSE_RIGHT_CLICK": 3,
 }
 
+# Rebindable unit-command actions routed to optional handlers on the active screen.
+UNIT_ACTION_KEYBIND_HANDLERS = (
+    ("UNIT_CONVERT", "handle_unit_convert_key"),
+    ("UNIT_REPAIR", "handle_unit_repair_key"),
+    ("UNIT_UPGRADE", "handle_unit_upgrade_key"),
+    ("UNIT_BOMBARD_MISSION", "handle_unit_bombard_mission_key"),
+    ("UNIT_RENAME", "handle_unit_rename_key"),
+    ("UNIT_DISBAND", "handle_unit_disband_key"),
+)
+
 DEFAULT_BG_COLOR = c.DEFAULT_BG_COLOR
 
 
@@ -139,6 +149,13 @@ def dispatch_global_keys(state, event):
     elif event.key == resolve_keybind(state, "CLEAR_ORDERS", keybind_io.default_keybind("CLEAR_ORDERS")):
         if hasattr(state, "handle_clear_orders_key"):
             state.handle_clear_orders_key()
+    else:
+        for action, handler_name in UNIT_ACTION_KEYBIND_HANDLERS:
+            if event.key == resolve_keybind(state, action, keybind_io.default_keybind(action)):
+                handler = getattr(state, handler_name, None)
+                if handler is not None:
+                    handler()
+                break
 
 class ScreenLayer:
     """A pseudo-element that defers its drawing to one of its screen's methods.
