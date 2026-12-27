@@ -1378,6 +1378,75 @@
           ],
           "fire_once": true,
           "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1939-09-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Finland"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Request Land",
+              "target": "Finland",
+              "unit_type": "",
+              "message": "84",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1939-11-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "Occupying Tile",
+              "variable": "",
+              "operator": "!=",
+              "value": "84"
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Finland"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Finland",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
         }
       ],
       "faction": "Comintern",
@@ -4775,7 +4844,40 @@
       "diplo_responses": {},
       "military_attaches": [],
       "armies": [],
-      "scripted_events": []
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1939-10-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "received_land_request",
+              "rule_parameters": {
+                "country": "Soviet Union",
+                "provinces": [84]
+              }
+            }
+          ],
+          "actions": [
+            {
+              "type": "Accept Proposal",
+              "target": "Soviet Union",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ]
     },
     "Estonia": {
       "name": "Estonia",
