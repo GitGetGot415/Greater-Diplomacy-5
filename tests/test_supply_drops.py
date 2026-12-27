@@ -3,12 +3,14 @@
 import asyncio
 from copy import deepcopy
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+import pygame
 import data.constants as c
 from data import queries
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError, collect_map_commands
 from map_logic.system32 import air_processor, turn_processor
+from screens.game.orders import _AirMissionSelectScreen
 from tests.air_fixtures import TransportFixture, tile, wing
 from tests.test_supply import SupplyFixture, division, game, province
 from tests.tournament_fixtures import fast_tournament_crypto
@@ -366,3 +368,18 @@ class SupplyDropOrderTests(TransportFixture, TestCase):
         self.assertEqual(self.plane["order"], plane["order"])
         plane["order"]["target_id"] = 1
         self.assertEqual(self.import_client(client)["rejected"], 1)
+
+    def test_every_mission_has_a_help_button_even_when_disabled(self):
+        pygame.font.init()
+        chosen = Mock()
+        popup = _AirMissionSelectScreen(self.screen(), c.AIR_MISSION_CHOICES, chosen, enabled_missions={"NONE"})
+        buttons = [element for element in popup.elements if element.text == "?"]
+        self.assertEqual(len(buttons), len(c.AIR_MISSION_CHOICES))
+        self.assertEqual(set(c.AIR_MISSION_HELP), {mission for mission, _label, _icon in c.AIR_MISSION_CHOICES})
+        for button, (mission, _label, _icon) in zip(buttons, c.AIR_MISSION_CHOICES, strict=True):
+            with self.subTest(mission=mission), patch("ui.panels.unit_commands.dialogs.show_info") as info:
+                self.assertFalse(button.disabled)
+                button.callback()
+                self.assertEqual(info.call_args.args, c.AIR_MISSION_HELP[mission])
+        chosen.assert_not_called()
+        self.assertFalse(popup.done)

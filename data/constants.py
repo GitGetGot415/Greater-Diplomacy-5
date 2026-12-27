@@ -730,6 +730,65 @@ AIR_MISSION_CHOICES = (
     ("RANDOM", "Defend area (random enemy mission targeted first)", "Random First"),
 )
 AIR_MISSION_ICONS = {mission: icon for mission, _label, icon in AIR_MISSION_CHOICES}
+_DEFEND_AREA_HELP = (
+    "The aircraft stays at its base and intercepts enemy strikes, air drops, and supply drops in its range. "
+    "It can intercept several missions in one turn. It does not stop aircraft that only move.\n\n"
+    "The mission repeats each turn until you change it. The aircraft can take damage in every fight.\n\n")
+# {mission: (title, text)} for the help button beside each choice. Describe rules, not tuning values.
+AIR_MISSION_HELP = {
+    "NONE": ("No Mission",
+        "Cancels the aircraft's mission. The aircraft stays at its base.\n\n"
+        "Aircraft based on land are destroyed immediately when they are caught in ground combat. "
+        "Move them away before enemy troops arrive."),
+    "MOVE": ("Move",
+        "The aircraft flies to another province in range and stays there. Troops aboard a transport travel with it.\n\n"
+        "The target must be land that you can enter, without enemy units. Select a sea province to land on your aircraft carrier there. "
+        "Enemy aircraft do not intercept a move.\n\n"
+        "Missiles do not fly to a new base. They move along land at their ground speed."),
+    "CARRIER": ("Carrier",
+        "The aircraft lands on one of your aircraft carriers in range that has free space. The carrier can be at sea or in port.\n\n"
+        "If the aircraft is already aboard a carrier in port, this mission unloads it onto that land province.\n\n"
+        "Aircraft aboard a carrier sail with it and take no damage, but they are lost if the carrier sinks. "
+        "Missiles and aircraft from other countries cannot board."),
+    "STRIKE": ("Strike",
+        "The aircraft attacks enemy units in one province. Select enemy land or a province with visible enemy units.\n\n"
+        "Most units can fire back. Enemy aircraft that defend the area can intercept the strike first. "
+        "Some aircraft also damage forts on enemy land.\n\n"
+        "A strike does not capture land. Surviving aircraft return to their base, and the mission ends after one turn. "
+        "Missiles are used up when they strike."),
+    "TRANSPORT": ("Transport",
+        "Loads your ground units from the aircraft's own province, or releases units that are aboard. "
+        "Loading and releasing happen immediately, but only on land outside ground combat.\n\n"
+        "After you load units, use Move to carry them to other friendly land, or Air Drop to land them on enemy land.\n\n"
+        "Units aboard lose the same share of health as the aircraft. If the aircraft is destroyed, they are lost."),
+    "AIR_DROP": ("Air Drop",
+        "Lands the troops aboard a transport on enemy land. Load the troops with the Transport mission first.\n\n"
+        "The range is half of the Move range, because the aircraft returns to its base. "
+        "Enemy aircraft that defend the area can intercept it before the drop.\n\n"
+        "Dropped troops can capture the province. They then need time to recover. "
+        "During recovery they cannot move, take orders, or deal normal combat damage."),
+    "SUPPLY_DROP": ("Supply Drop",
+        "Sends supply to troops that are cut off. An empty transport takes what its own province produces and moves it "
+        "to the area around the target.\n\n"
+        "Amount: the province's manpower, materials, and fuel output, but only as much as the target area needs. "
+        "Factories are the best base for supplying tanks. Recruitment buildings are the best base for supplying infantry.\n\n"
+        "Cost: the base area loses the supply that is moved, so its own troops can run short. Your income does not change.\n\n"
+        "Target: another land province that you own, or land with your or allied ground units. "
+        "The base must be your own land. The range is half of the Move range, because the aircraft returns to its base.\n\n"
+        "Chains: if a transport at the target also has a Supply Drop, it carries the supply onward in the same turn. "
+        "Use this to reach troops far from your factories.\n\n"
+        "Risk: enemy aircraft that defend the area can intercept each flight. A destroyed transport delivers nothing, "
+        "and its supply stays at its base. More transports from the same province are only backups.\n\n"
+        "The mission repeats each turn until you cancel it, or until it is no longer possible."),
+    "WEAKEST": ("Defend Area: Weakest First",
+        _DEFEND_AREA_HELP + "Weakest First fights the weakest enemy mission in range before the others. "
+        "Your aircraft take less damage early, but strong missions meet them after those fights."),
+    "STRONGEST": ("Defend Area: Strongest First",
+        _DEFEND_AREA_HELP + "Strongest First fights the strongest enemy mission in range before the others, "
+        "while your aircraft still have the most health."),
+    "RANDOM": ("Defend Area: Random First",
+        _DEFEND_AREA_HELP + "Random First fights the enemy missions in range in a random order, so the enemy cannot predict it."),
+}
 APPLY_TILT_TO_OVERLAYS = False # Whether the tilt compresses icons and text overlays
 
 # Water brightness stuff
