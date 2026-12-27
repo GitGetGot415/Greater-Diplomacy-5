@@ -4117,13 +4117,6 @@
                 "operator": ">=",
                 "date": "1941-11-15"
               }
-            },
-            {
-              "chain": "AND",
-              "type": "Is At Peace",
-              "variable": "",
-              "operator": "==",
-              "value": ""
             }
           ],
           "actions": [
@@ -18625,7 +18618,7 @@
   ],
   "tactical_player_unit_id": null,
   "version": "v56",
-  "generated_at": "2026-12-27T00:14:49.858367",
+  "generated_at": "2026-12-27T00:27:26.988933",
   "date": {
     "day": 15,
     "month": 0,
@@ -18690,6 +18683,9 @@
     },
     "Turkey": {
       "date": "1941-01-15"
+    },
+    "Japan": {
+      "date": "1942-01-15"
     }
   },
   "default_research": {
