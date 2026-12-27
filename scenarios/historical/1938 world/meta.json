@@ -1123,6 +1123,60 @@
           ],
           "fire_once": true,
           "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1941-06-15"
+              }
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Soviet Union",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            },
+            {
+              "type": "Spawn Unit",
+              "target": "German Reich",
+              "unit_type": "Medium Tank IV",
+              "message": "231, 268, 304, 411, 412, 349, 356, 269, 399, 274",
+              "ai_generate": true,
+              "send_up_to": false
+            },
+            {
+              "type": "Spawn Unit",
+              "target": "German Reich",
+              "unit_type": "Armored Car VI",
+              "message": "268, 304, 356, 274, 412, 411, 349, 399, 269, 231",
+              "ai_generate": true,
+              "send_up_to": false
+            },
+            {
+              "type": "grant_resources",
+              "rule_parameters": {
+                "resource": "materials",
+                "quantity": 100000
+              }
+            },
+            {
+              "type": "grant_resources",
+              "rule_parameters": {
+                "resource": "fuel",
+                "quantity": 100000
+              }
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
         }
       ],
       "faction": "Axis",
