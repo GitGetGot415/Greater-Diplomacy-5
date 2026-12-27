@@ -38,6 +38,7 @@ from data.state_access import world_for, session_for
 from data.world_nations import WorldNations
 import collections
 import dataclasses
+import heapq
 import random
 
 import data.constants as c
@@ -781,21 +782,63 @@ class AIWorld:
                 if self.id_to_province[neighbor].get("owner") != enemy}
 
     def can_reach_enemy_front(self, nation, enemy):
-        return any(tile in self._transit_routes(nation, None) for tile in self._enemy_perimeter(enemy))
+        return any(tile in self._transit_routes(nation) for tile in self._enemy_perimeter(enemy))
 
     def access_improves_route(self, nation, grantor, enemy):
-        """Compare routes to the enemy's perimeter with and without passage."""
+        """Whether passage through the grantor's land gives a shorter route to the enemy's perimeter.
+
+        Passage opens only the grantor's land, so a shorter route enters that land
+        from a tile the nation already reaches. The search starts at those entries
+        and follows only the tiles that become closer.
+        """
         targets = self._enemy_perimeter(enemy)
         if not targets:
             return False
-        existing = self._transit_routes(nation, None)
-        proposed = self._transit_routes(nation, grantor)
+        existing = self._transit_routes(nation)
         old_distance = min((existing[tile] for tile in targets if tile in existing), default=float("inf"))
-        return any(proposed.get(tile, float("inf")) < old_distance for tile in targets)
+        enemies = set(queries.get_enemies(nation, self.nation_data))
+        closer = {}
+        frontier = []
 
-    def _transit_routes(self, nation, grantor):
+        def extend(current, tile, distance):
+            if (distance < closer.get(tile, existing.get(tile, float("inf")))
+                    and self._transit_step_is_legal(nation, current, tile, enemies, grantor)):
+                closer[tile] = distance
+                heapq.heappush(frontier, (distance, tile))
+
+        for province in self.provs_by_owner.get(grantor, ()):
+            for current in self.neighbor_ids[province["id"]]:
+                if current in existing and province["id"] not in self.water_ids:
+                    extend(current, province["id"], existing[current] + 1)
+        while frontier:
+            distance, current = heapq.heappop(frontier)
+            if distance >= old_distance:
+                return False
+            if current in targets:
+                return True
+            if distance > closer[current]:
+                continue
+            for tile in self.neighbor_ids[current]:
+                extend(current, tile, distance + 1)
+        return False
+
+    def _transit_step_is_legal(self, nation, current, tile, enemies, grantor=None):
+        """Whether an overland or coastal route may step between these neighbors.
+
+        The land of a `grantor` counts as open, as if it had given passage.
+        """
+        province = self.id_to_province[tile]
+        if tile in self.water_ids:
+            return province.get("terrain") in c.OCEAN_TERRAINS and (
+                current in self.water_ids or self.id_to_province[current].get("is_coastal"))
+        owner = province.get("owner")
+        return (owner not in enemies and (owner == grantor or
+                queries.can_land_units_enter(nation, province, self.nation_data))
+                and (current not in self.water_ids or province.get("is_coastal")))
+
+    def _transit_routes(self, nation):
         """Distances from our land through permitted land and connected coastal water."""
-        key = (nation, grantor, getattr(getattr(self.nation_data, "world", None), "diplomacy_revision", 0))
+        key = (nation, getattr(getattr(self.nation_data, "world", None), "diplomacy_revision", 0))
         if key in self._transit_distances:
             return self._transit_distances[key]
         enemies = set(queries.get_enemies(nation, self.nation_data))
@@ -805,20 +848,8 @@ class AIWorld:
         frontier = collections.deque(starts)
         while frontier:
             current = frontier.popleft()
-            current_province = self.id_to_province[current]
             for tile in self.neighbor_ids[current]:
-                if tile in distances:
-                    continue
-                province = self.id_to_province[tile]
-                owner = province.get("owner")
-                if tile in self.water_ids:
-                    legal = province.get("terrain") in c.OCEAN_TERRAINS and (
-                        current in self.water_ids or current_province.get("is_coastal"))
-                else:
-                    legal = (owner not in enemies and (owner == grantor or
-                             queries.can_land_units_enter(nation, province, self.nation_data))
-                             and (current not in self.water_ids or province.get("is_coastal")))
-                if legal:
+                if tile not in distances and self._transit_step_is_legal(nation, current, tile, enemies):
                     distances[tile] = distances[current] + 1
                     frontier.append(tile)
         self._transit_distances[key] = distances

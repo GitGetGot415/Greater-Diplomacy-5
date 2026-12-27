@@ -1,5 +1,6 @@
 """Regression coverage for cached AI and dense rendering indexes."""
 
+import random
 import unittest
 from unittest import mock
 
@@ -85,6 +86,38 @@ class PerformanceIndexTests(unittest.TestCase):
             mock.call("Tank I", {"armor": 2}, library, tree),
             mock.call("Tank I", {}, library, tree),
         ])
+
+    def test_access_route_matches_a_full_search_with_passage_granted(self):
+        rng = random.Random(1)
+        results = set()
+        for case in range(150):
+            size = 30
+            links = {tile: set() for tile in range(size)}
+            for tile in range(1, size):
+                for other in {rng.randrange(tile), rng.randrange(max(0, tile - 4), tile)}:
+                    links[tile].add(other)
+                    links[other].add(tile)
+            owners = {tile: rng.choice(("Avaria", "Borland", "Cordia", "Cordia", "Dunmark", "Ocean")) for tile in links}
+            map_data = {str(tile): {"id": tile, "owner": owners[tile], "neighbors": sorted(links[tile]), "units": [],
+                                    "terrain": "ocean" if owners[tile] == "Ocean" else "plains",
+                                    "is_coastal": any(owners[other] == "Ocean" for other in links[tile])} for tile in links}
+            id_to_province = {province["id"]: province for province in map_data.values()}
+
+            def world(access):
+                nations = {"Avaria": {"at_war_with": ["Borland"], "claims": []}, "Borland": {"at_war_with": ["Avaria"], "claims": []},
+                           "Cordia": {"at_war_with": [], "claims": [], "military_access": access},
+                           "Dunmark": {"at_war_with": [], "claims": []}}
+                return ai_world.AIWorld(map_data, nations, id_to_province)
+
+            def distance(snapshot):
+                routes = snapshot._transit_routes("Avaria")
+                return min((routes[tile] for tile in snapshot._enemy_perimeter("Borland") if tile in routes), default=float("inf"))
+
+            current = world([])
+            expected = distance(world(["Avaria"])) < distance(current)
+            self.assertEqual(current.access_improves_route("Avaria", "Cordia", "Borland"), expected, case)
+            results.add(expected)
+        self.assertEqual(results, {True, False}, "the cases must cover both answers")
 
     def test_render_index_is_dense_over_occupied_provinces(self):
         index = _UnitRenderIndex(self.map_data)
