@@ -93,7 +93,10 @@ class SupplyNetwork:
 
 
 def _divide_surplus(pools, remaining):
-    """Allocate one resource by unmet demand, redirecting any excess offers."""
+    """Allocate one resource by unmet demand, redirecting any excess offers.
+
+    Returns {recipient: amount received} and {pool: {recipient: amount it sent}}.
+    """
     capacity = pools
     assigned = defaultdict(dict)
     received = defaultdict(float)
@@ -128,7 +131,7 @@ def _divide_surplus(pools, remaining):
             remaining[recipient] -= used
     if any(remaining.values()):
         _use_remaining_surplus(capacity, assigned, remaining, received)
-    return received
+    return received, assigned
 
 
 def _use_remaining_surplus(capacity, assigned, remaining, received):
@@ -454,7 +457,8 @@ class SupplySnapshot:
                     if recipients:
                         # Domestic upkeep reserves the same share of production at each source.
                         pools[recipients] += spare * (output[resource] / gross)
-            for (member, area_id), amount in _divide_surplus(pools, remaining).items():
+            received, _assigned = _divide_surplus(pools, remaining)
+            for (member, area_id), amount in received.items():
                 additions[member][area_id][resource] = amount
         return {member: replace(network, allied_supply=additions[member]) for member, network in networks.items()}
 
@@ -483,6 +487,97 @@ class SupplySnapshot:
                         best_score = score
                 settled = best
         return settled
+
+    def with_supply_drops(self, flights):
+        """A view of this snapshot after transports move their base provinces' output.
+
+        Each flight is (country, base province, target province). Output travels
+        along connected flights of one country, so a stop passes it onward. The
+        stops share it by unmet demand. The base area loses exactly what the
+        target areas receive.
+        """
+        if not flights:
+            return self
+        view = copy(self)
+        view.networks = self.networks.copy()
+        for members in {self._sharing_members(country) for country, _base, _target in flights}:
+            view.networks.update(self._deliver_supply_drops(members, [flight for flight in flights if flight[0] in members]))
+        return view
+
+    def _deliver_supply_drops(self, members, flights):
+        routes = defaultdict(set)
+        for country, base, target in flights:
+            routes[country, base].add(target)
+        landings = sorted({target for _country, _base, target in flights})
+        networks = {member: self._with_landing_areas(member, self._domestic_network(member), landings) for member in members}
+        networks = self._settle_supply(networks, self._sharing_sources(networks))
+        recipients = {(country, base): self._supply_drop_recipients(networks, routes, country, base) for country, base in routes}
+
+        sent = defaultdict(_resources)
+        delivered = defaultdict(_resources)
+        for resource in c.ECON_RESOURCE_KEYS:
+            # Allied supply that already arrives by land or sea lowers the need.
+            remaining = {(member, area_id): area.demand[resource] - available
+                         for member, network in networks.items() for area_id, area in network.areas.items()
+                         if area.demand[resource] > (available := network.available(area_id)[resource])}
+            pools = defaultdict(float)
+            stocks = defaultdict(list)
+            for (country, base), areas in recipients.items():
+                stock = networks[country].production_tiles.get(base, {}).get(resource, 0)
+                needy = tuple(area for area in areas if area in remaining)
+                if stock > 0 and needy:
+                    pools[needy] += stock
+                    stocks[needy].append((country, base, stock))
+            received, assigned = _divide_surplus(pools, remaining)
+            for area, amount in received.items():
+                delivered[area][resource] = amount
+            for needy, amounts in assigned.items():
+                share = min(1.0, sum(amounts.values()) / pools[needy])
+                for country, base, stock in stocks[needy]:
+                    sent[country, base][resource] = stock * share
+
+        for (country, base), amounts in sent.items():
+            network = networks[country]
+            tiles = {**network.production_tiles, base: network.production_tiles[base].copy()}
+            _add_resources(tiles[base], amounts, -1)
+            networks[country] = replace(self._with_production(network, network.province_area[base], amounts, -1), production_tiles=tiles)
+        for (member, area_id), amounts in delivered.items():
+            networks[member] = self._with_production(networks[member], area_id, amounts)
+        # Allies share again, because a base may no longer have the surplus it gave them.
+        return self._settle_supply(networks, self._sharing_sources(networks))
+
+    def _supply_drop_recipients(self, networks, routes, country, base):
+        """Supply areas that one base's output can reach, except areas that already hold the base."""
+        stops = {tile for tile, _steps in tiles_in_reach([base], lambda tile: routes.get((country, tile), ()))} - {base}
+        areas = set()
+        for member, network in networks.items():
+            if member != country and country not in self.allies[member]:
+                continue
+            for stop in stops:
+                divisions = self.land_units.get(member, {}).get(stop)
+                area_id = network.province_area.get(stop, network.unit_area.get(divisions[0]) if divisions else None)
+                if area_id is not None and area_id != network.province_area.get(base):
+                    areas.add((member, area_id))
+        return tuple(sorted(areas))
+
+    def _with_landing_areas(self, member, network, landings):
+        """Add a separate area for each landing tile whose divisions have no supply area."""
+        for tile in landings:
+            divisions = self.land_units.get(member, {}).get(tile)
+            if not divisions or tile in network.province_area or divisions[0] in network.unit_area:
+                continue
+            area = SupplyArea()
+            for identity in divisions:
+                _add_resources(area.demand, self.unit_data[identity].demand)
+            network = replace(network, province_area={**network.province_area, tile: tile}, areas={**network.areas, tile: area},
+                              unit_area={**network.unit_area, **dict.fromkeys(divisions, tile)})
+        return network
+
+    @staticmethod
+    def _with_production(network, area_id, amounts, scale=1):
+        production = network.areas[area_id].production.copy()
+        _add_resources(production, amounts, scale)
+        return replace(network, areas={**network.areas, area_id: replace(network.areas[area_id], production=production)})
 
     def _move_supply_group(self, network, group, origin, destination):
         areas = network.areas.copy()
@@ -805,13 +900,15 @@ def supply_combat_profile(unit):
     return dict(unit, _supply_multiplier=unit_supply_multiplier(unit))
 
 
-def freeze_combat_supply(context):
-    snapshot = SupplySnapshot(context)
+def freeze_combat_supply(context, *, snapshot=None):
+    """Fix every division's supply for the coming phases. A snapshot from earlier in the turn keeps its own world."""
+    if snapshot is None:
+        snapshot = SupplySnapshot(context)
     return {identity: snapshot.status(data.unit) for identity, data in snapshot.unit_data.items()}
 
 
-def apply_supply_attrition(context):
-    snapshot = SupplySnapshot(context)
+def apply_supply_attrition(context, supply_drops=()):
+    snapshot = SupplySnapshot(context).with_supply_drops(supply_drops)
     # Resolve all rates before changing upkeep demand through HP loss.
     losses = [(data, data.unit["health"] * _ATTRITION_RATE * (1.0 - snapshot.status(data.unit).readiness))
               for data in snapshot.unit_data.values()]
