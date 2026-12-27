@@ -296,9 +296,31 @@
       "diplo_responses": {},
       "military_attaches": [],
       "armies": [],
-      "scripted_events": [],
-      "faction": "Allies",
-      "is_faction_leader": false
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Turn Number",
+              "variable": "",
+              "operator": "==",
+              "value": "0"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Join Faction",
+              "target": "United Kingdom",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ]
     },
     "Vichy France": {},
     "United States of America": {
@@ -708,6 +730,29 @@
             {
               "type": "Declare War",
               "target": "Norway",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Turn Number",
+              "variable": "",
+              "operator": "==",
+              "value": "0"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Invite to Faction",
+              "target": "Italy",
               "unit_type": "Supported Rifle Infantry III",
               "message": "",
               "ai_generate": false,
@@ -1606,10 +1651,31 @@
           ],
           "fire_once": true,
           "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Turn Number",
+              "variable": "",
+              "operator": "==",
+              "value": "0"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Join Faction",
+              "target": "German Reich",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
         }
-      ],
-      "faction": "Axis",
-      "is_faction_leader": false
+      ]
     },
     "Bulgaria": {
       "name": "Bulgaria",
@@ -3241,8 +3307,32 @@
           ],
           "fire_once": true,
           "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Turn Number",
+              "variable": "",
+              "operator": "==",
+              "value": "0"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Invite to Faction",
+              "target": "France",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
         }
       ],
+      "guarantees": ["Belgium", "Netherlands", "Luxembourg"],
       "faction": "Allies",
       "is_faction_leader": true
     },
@@ -4475,7 +4565,8 @@
       "adjective": "Finnish",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "scripted_events": []
     },
     "Estonia": {
       "name": "Estonia",
@@ -13924,6 +14015,7 @@
       "diplo_responses": {},
       "military_attaches": [],
       "armies": [],
+      "scripted_events": [],
       "faction": "Allies",
       "is_faction_leader": false
     },
@@ -16160,6 +16252,7 @@
       "diplo_responses": {},
       "military_attaches": [],
       "armies": [],
+      "scripted_events": [],
       "faction": "Allies",
       "is_faction_leader": false
     },
@@ -16272,8 +16365,7 @@
       "diplo_responses": {},
       "military_attaches": [],
       "armies": [],
-      "faction": "Axis",
-      "is_faction_leader": false
+      "scripted_events": []
     },
     "Malagasy Protectorate": {},
     "Protectorate of Bohemia and Moravia": {
@@ -17026,13 +17118,13 @@
     "faction-177fd547e13732ad1d524e8f": {
       "name": "Allies",
       "leader": "United Kingdom",
-      "members": ["France", "Canada", "United Kingdom", "Australia", "New Zealand", "Oman", "British Raj", "Egypt", "Sudan", "Union of South Africa", "British Malaya", "French Indochina", "French Madagascar"],
+      "members": ["Canada", "United Kingdom", "Australia", "New Zealand", "Oman", "British Raj", "Egypt", "Sudan", "Union of South Africa", "British Malaya", "French Indochina", "French Madagascar"],
       "pre_war_borders": {}
     },
     "faction-32b73caefac13ae83b468dce": {
       "name": "Axis",
       "leader": "German Reich",
-      "members": ["German Reich", "Italy", "Italian East Africa"],
+      "members": ["German Reich"],
       "pre_war_borders": {}
     },
     "faction-dd6ae80220663f06a211606a": {
@@ -17255,7 +17347,7 @@
   "script_variables": [],
   "tactical_player_unit_id": null,
   "version": "v56",
-  "generated_at": "2026-12-26T19:38:56.287747",
+  "generated_at": "2026-12-26T19:42:54.290725",
   "date": {
     "day": 15,
     "month": 0,
