@@ -196,7 +196,7 @@ class MissionSweepTests(unittest.TestCase):
                             self.game, unit, self.base, kind), set())
                         continue
                     admitted = {pid for pid, province in self.game.world.id_to_province.items()
-                                if not (kind in ("AIR_REPOSITION", "AIR_DROP")
+                                if not (kind in ("AIR_REPOSITION", "AIR_DROP", "SUPPLY_DROP")
                                         and queries.is_water_province(province))
                                 and queries.air_distance_squared(
                                     self.game, self.base, pid) <= radius_squared}
@@ -2358,7 +2358,7 @@ class AirAppSmokeTests(unittest.TestCase):
                     self.assertEqual(popup.choices, c.AIR_MISSION_CHOICES)
                     for index, (mission, _label, _icon) in enumerate(popup.choices):
                         button = popup.elements[index]
-                        unavailable = mission in ("CARRIER", "TRANSPORT", "AIR_DROP") or mission in queries.AIR_INTERCEPTION_PRIORITIES or (
+                        unavailable = mission in ("CARRIER", "TRANSPORT", "AIR_DROP", "SUPPLY_DROP") or mission in queries.AIR_INTERCEPTION_PRIORITIES or (
                             invalid_base and mission in ("MOVE", "STRIKE"))
                         self.assertEqual(button.disabled, unavailable)
                         self.assertTrue(button.visible)

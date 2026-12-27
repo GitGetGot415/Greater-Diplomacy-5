@@ -31,7 +31,7 @@ class TransportTests(TransportFixture, unittest.TestCase):
 
     def test_only_transport_aircraft_offer_transport_and_only_move_is_a_flight(self):
         self.assertEqual(queries.available_air_missions(self.game, self.plane, self.base),
-                         {"NONE", "MOVE", "CARRIER", "TRANSPORT"})
+                         {"NONE", "MOVE", "CARRIER", "TRANSPORT", "SUPPLY_DROP"})
         combat = wing(self.base, "Monoplane Bomber I")
         self.assertNotIn("TRANSPORT", queries.available_air_missions(self.game, combat, self.base))
         for kind in ("AIR_ATTACK", "AIR_PATROL", "BOMBARD"):
@@ -693,6 +693,21 @@ class TransportTests(TransportFixture, unittest.TestCase):
         ground = next(command for command in canonical if command.get("unit_id") == self.cargo["unit_id"])
         self.assertEqual(ground["order"]["path"], [2])
         self.assertNotIn(self.cargo, self.base["units"])
+
+    def test_releasing_all_cargo_cancels_the_air_drop_and_keeps_the_draft_valid(self):
+        queries.get_unit_library()["Monoplane Transport"]["air_transport_capacity"] = 2
+        second = wing(self.base, "Fixture Cargo")
+        self.plan_drop()
+        queries.set_air_cargo(self.game, "A", self.plane, self.base, [self.cargo["unit_id"], second["unit_id"]])
+        screen = self.screen()
+        screen.change_air_transport(self.plane, self.base, "RELEASE", second["unit_id"])
+        self.assertEqual(self.plane["order"]["type"], "AIR_DROP", "One unit is still aboard")
+        host = deepcopy(self.game)
+        screen.change_air_transport(self.plane, self.base, "RELEASE", self.cargo["unit_id"])
+        self.assertFalse(queries.air_unit_has_mission(self.plane))
+        commands = [command for command in collect_map_commands(self.game, "A")
+                    if command["type"] in ("air_transport", "unit_order")]
+        MapRealtimeDriver(host).validate_draft("A", commands)
 
     def test_network_rejects_foreign_malformed_duplicate_and_stale_transport(self):
         good = dict(queries.air_transport_commands(self.game, "A")[0], cargo_ids=[self.cargo["unit_id"]])

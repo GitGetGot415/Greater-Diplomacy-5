@@ -264,12 +264,19 @@ async def _resolve_turn_logic(context): # Renamed from resolve_turn
     unit_events.run_step(context, "Deployments", economy_processor.process_queues)
     await turn_checkpoint(context)
 
-    frozen_supply = queries.freeze_combat_supply(context)
+    supply_snapshot = queries.SupplySnapshot(context)
+    frozen_supply = queries.freeze_combat_supply(context, snapshot=supply_snapshot)
+    supply_drops = []
+    with queries.combat_supply(frozen_supply):
+        unit_events.run_step(context, "Air missions", lambda world: supply_drops.extend(air_processor.process_air_orders(world)))
+        await turn_checkpoint(context)
+    if supply_drops:
+        # Deliveries that survive interception count from here on. The snapshot from
+        # before the air phase keeps strikes from changing anyone's supply.
+        frozen_supply = queries.freeze_combat_supply(context, snapshot=supply_snapshot.with_supply_drops(supply_drops))
     if session_state.tactical_mode:
         context.tactical_combat_supply = (world_state.time_manager.total_turns, frozen_supply)
     with queries.combat_supply(frozen_supply):
-        unit_events.run_step(context, "Air missions", air_processor.process_air_orders)
-        await turn_checkpoint(context)
         unit_events.run_step(context, "Bombardment", combat_processor.process_bombardments)
         unit_events.run_step(context, "Pinning", combat_processor.process_pinning)
         unit_events.run_step(context, "Meeting engagements", combat_processor.process_meeting_engagements)
@@ -300,7 +307,8 @@ async def _resolve_turn_logic(context): # Renamed from resolve_turn
     unit_events.run_step(context, "Country removal", movement_processor.process_dead_nations)
     puppet_actions.reconcile_division_command(world_state.map_data, world_state.nation_data)
     treaty_effects.expire_obsolete_peace(world_state.nation_data)
-    unit_events.run_step(context, "Supply attrition", queries.apply_supply_attrition)
+    unit_events.run_step(context, "Supply attrition", lambda world: queries.apply_supply_attrition(world, supply_drops))
+    queries.cancel_invalid_supply_drops(context)
     # Disbands, combat losses, captures, and nation death can all change the
     # set of live units.  Armies are organizational metadata, so prune their
     # membership only after authoritative turn resolution has settled.

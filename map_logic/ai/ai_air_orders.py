@@ -46,7 +46,8 @@ def legal_air_candidates(context, unit, base, *, range_cache=None, missions=None
     if not queries.air_unit_can_launch(context, unit, base):
         return candidates
     if missions is None:
-        missions = dict.fromkeys(("AIR_PATROL", *queries.AIR_TARGET_MISSION_TYPES.values()))
+        # The rule-based AI does not build transports, so it does not plan supply drops.
+        missions = dict.fromkeys(kind for kind in ("AIR_PATROL", *queries.AIR_TARGET_MISSION_TYPES.values()) if kind != "SUPPLY_DROP")
     if "AIR_PATROL" in missions and queries.air_unit_can_patrol(unit, context=context):
         candidates.append(queries.canonical_air_order(context, unit, base,
             {"type": "AIR_PATROL", "priority": queries.AIR_DEFAULT_PRIORITY}))

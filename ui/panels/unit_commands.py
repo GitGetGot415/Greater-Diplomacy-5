@@ -16,7 +16,7 @@ import data.constants as c
 from data.io import keybind_io
 from ui.navigation.screen import resolve_keybind
 from ui.widgets import flag_icons
-from ui.widgets.ui_elements import Button, process_text_input, draw_text_box
+from ui.widgets.ui_elements import Button, draw_text_box, make_info_button, process_text_input
 from data import queries
 from map_logic.actions import unit_actions
 from ui.widgets.text_utils import fit_text, wrap_text
@@ -27,7 +27,7 @@ from ui.panels import army_panel
 from screens.game import map_input
 from screens.game import battle_screen
 from ui.navigation.modal_screen import ModalScreen
-from ui import sound_effects
+from ui import dialogs, sound_effects
 
 from ui.dialogs.list_select_screen import ListSelectScreen
 from ui.rendering import map_utils
@@ -106,10 +106,11 @@ AIR_MISSION_ICONS = {mission: c.AIR_MISSION_ICONS[mission]
 
 class _AirMissionSelectScreen(ModalScreen):
     """One click selects an air mission; Back dismisses without changing it."""
-    PANEL_SIZE = (620, 570)
+    PANEL_SIZE = (660, 618)
     OPTION_TOP = 65
     OPTION_GAP = 48
     OPTION_INSET = 20
+    HELP_GAP = 8
     CANCEL_BOTTOM = 46
 
     def __init__(self, orders, choices, on_select, *, enabled_missions=None):
@@ -118,19 +119,30 @@ class _AirMissionSelectScreen(ModalScreen):
         self.enabled_missions = ({mission for mission, _label, _icon in choices}
                                  if enabled_missions is None else set(enabled_missions))
         self.elements = []
+        help_buttons = []
+        help_width, help_height = c.SIZES["scenario_setting_info"]
+        help_x = self.panel_rect.right - self.OPTION_INSET - help_width
         for row, (mission, label, icon) in enumerate(choices):
             button = self.button(self.panel_rect.x + self.OPTION_INSET,
                 self.panel_rect.y + self.OPTION_TOP + row * self.OPTION_GAP,
-                self.panel_rect.width - 2 * self.OPTION_INSET, "blue", label,
+                help_x - self.HELP_GAP - (self.panel_rect.x + self.OPTION_INSET), "blue", label,
                 lambda selected=mission: self.select(selected, on_select))
             button.right_image = orders._get_action_icon(icon, button.rect.size)
             if mission == "NONE":
                 button.sound_kind = None
             button.apply_state(enabled=mission in self.enabled_missions, color="blue")
             self.elements.append(button)
+            # Help stays available for a mission that this aircraft cannot perform now.
+            help_buttons.append(make_info_button(help_x, button.rect.y, lambda selected=mission: self.show_help(selected),
+                                                 y_offset=(button.rect.height - help_height) // 2))
+        self.elements.extend(help_buttons)
         self.elements.append(self.button(self.panel_rect.x + self.OPTION_INSET,
             self.panel_rect.bottom - self.CANCEL_BOTTOM,
             self.panel_rect.width - 2 * self.OPTION_INSET, "red", "Cancel", self.exit_screen, sound_kind="back"))
+
+    def show_help(self, mission):
+        title, text = c.AIR_MISSION_HELP[mission]
+        dialogs.show_info(title, text, align="left")
 
     def select(self, mission, on_select):
         if mission not in self.enabled_missions:
@@ -906,7 +918,7 @@ class UnitCommandControls:
         self._air_target_records = records
         self._air_target_mission = mission
         self.bombarding_unit_index = "GROUP_AIR" if row_key is None else row_key
-        self.targeting_label = {"MOVE": "movement", "CARRIER": "carrier", "STRIKE": "strike", "AIR_DROP": "air drop"}[mission]
+        self.targeting_label = {"MOVE": "movement", "CARRIER": "carrier", "STRIKE": "strike", "AIR_DROP": "air drop", "SUPPLY_DROP": "supply drop"}[mission]
         self.map_screen.show_feedback(
             f"Select a {self.targeting_label} target. Existing orders stay until a valid target is chosen. Esc cancels targeting.")
         self.refresh_ui()
@@ -1238,7 +1250,7 @@ class UnitCommandControls:
             return f"Bombard: P{order.get('target_id', '?')}", BOMBARD_TARGET_COLOR
         if order_type in queries.AIR_ORDER_TYPES:
             radius = queries.air_order_radius(unit, order_type, context=self.map_screen)
-            target_labels = {"AIR_ATTACK": "Strike", "AIR_REPOSITION": "Reposition", "AIR_DROP": "Air Drop"}
+            target_labels = {"AIR_ATTACK": "Strike", "AIR_REPOSITION": "Reposition", "AIR_DROP": "Air Drop", "SUPPLY_DROP": "Supply Drop"}
             if order.get("carrier_id"):
                 target_labels["AIR_REPOSITION"] = "Land on carrier"
             label = (f"Defend area: {order.get('priority', queries.AIR_DEFAULT_PRIORITY).lower()} first"
