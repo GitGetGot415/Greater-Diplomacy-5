@@ -296,6 +296,7 @@
       "diplo_responses": {},
       "military_attaches": [],
       "armies": [],
+      "scripted_events": [],
       "faction": "Allies",
       "is_faction_leader": false
     },
@@ -1089,6 +1090,51 @@
               "target": "Spain",
               "unit_type": "",
               "message": "1",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1939-09-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Poland"
+            },
+            {
+              "chain": "AND",
+              "type": "Is At War",
+              "variable": "",
+              "operator": "==",
+              "value": "Poland"
+            },
+            {
+              "chain": "AND",
+              "type": "Is At War",
+              "variable": "",
+              "operator": "==",
+              "value": "German Reich"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Poland",
+              "unit_type": "",
+              "message": "",
               "ai_generate": false,
               "send_up_to": false
             }
@@ -2893,7 +2939,8 @@
       "adjective": "Portuguese",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "scripted_events": []
     },
     "United Kingdom": {
       "name": "United Kingdom",
@@ -3009,6 +3056,7 @@
       "diplo_responses": {},
       "military_attaches": [],
       "armies": [],
+      "scripted_events": [],
       "faction": "Allies",
       "is_faction_leader": true
     },
@@ -5983,7 +6031,8 @@
       "adjective": "Polish",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "scripted_events": []
     },
     "Belarus": {
       "name": "Belarus",
@@ -16989,7 +17038,7 @@
   "script_variables": [],
   "tactical_player_unit_id": null,
   "version": "v56",
-  "generated_at": "2026-12-26T17:35:35.817966",
+  "generated_at": "2026-12-26T17:41:07.642724",
   "date": {
     "day": 15,
     "month": 0,
@@ -17027,29 +17076,7 @@
       "base_albums": []
     }
   },
-  "global_rules": [
-    {
-      "country": "Japan",
-      "rule": "Make Peace With",
-      "target": "Nationalist China",
-      "strength": "Decent",
-      "bypass_scripted_events": false
-    },
-    {
-      "country": "German Reich",
-      "rule": "Declare War On",
-      "target": "Soviet Union",
-      "strength": "Decent",
-      "bypass_scripted_events": false
-    },
-    {
-      "country": "Soviet Union",
-      "rule": "Declare War On",
-      "target": "German Reich",
-      "strength": "Decent",
-      "bypass_scripted_events": false
-    }
-  ],
+  "global_rules": [],
   "default_research": {
     "infantry_type": 32,
     "cavalry": 32,
