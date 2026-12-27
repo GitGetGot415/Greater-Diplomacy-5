@@ -263,6 +263,8 @@ def _advance_building(context, country, province, building, turns):
 CONDITIONS = {
     "research_level": Rule("Research Level", ("technology", "level", "operator"), "{technology} level {operator} {level}", _research_level),
     "owns_province": Rule("Owns Province", ("provinces",), "Own {provinces}", _owns_province),
+    "country_owns_province": Rule("Country Owns Province", ("country", "provinces"), "{country} owns {provinces}",
+                                  lambda world, _, country, province: _owns_province(world, country, province)),
     "has_claim": Rule("Has Claim", ("provinces",), "Hold a claim on {provinces}", _has_claim),
     "owns_building": Rule("Owns Building", ("building",), "Own a province with {building}", _owns_building),
     "resource_reserve": Rule("Resource Reserve", ("resource", "operator", "amount"), "{resource} {operator} {amount}", _resources),

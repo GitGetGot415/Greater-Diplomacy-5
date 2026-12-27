@@ -674,6 +674,16 @@ class ScriptedConditionRuleTests(unittest.TestCase):
         condition.update(operator="==", value=condition["value"] + ", 1")
         self.assertTrue(self.met(run, condition))
 
+    def test_country_owns_province_needs_that_country_to_own_every_province(self):
+        run = self.run_state()
+        run.world.id_to_province = {1: {"owner": "B"}, 2: {"owner": "B"}}
+        condition = {"type": "country_owns_province", "rule_parameters": {"country": "B", "provinces": [1, 2]}}
+        self.assertTrue(self.met(run, condition))
+        for owner in ("A", "C"):
+            run.world.id_to_province[2]["owner"] = owner
+            with self.subTest(owner=owner):
+                self.assertFalse(self.met(run, condition))
+
     def test_not_equal_reverses_the_province_and_core_checks(self):
         run = self.run_state()
         run.world.map_data = {number: {"id": number, "owner": owner, "cores": ["X"]} for number, owner in ((1, "A"), (2, "B"))}

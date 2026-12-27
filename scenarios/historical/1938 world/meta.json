@@ -737,10 +737,11 @@
             },
             {
               "chain": "AND",
-              "type": "Occupying Tile",
-              "variable": "",
-              "operator": "!=",
-              "value": "211"
+              "type": "country_owns_province",
+              "rule_parameters": {
+                "country": "Lithuania",
+                "provinces": [211]
+              }
             },
             {
               "chain": "AND",
@@ -1438,10 +1439,11 @@
             },
             {
               "chain": "AND",
-              "type": "Occupying Tile",
-              "variable": "",
-              "operator": "!=",
-              "value": "84"
+              "type": "country_owns_province",
+              "rule_parameters": {
+                "country": "Finland",
+                "provinces": [84]
+              }
             },
             {
               "chain": "AND",
@@ -1515,10 +1517,11 @@
             },
             {
               "chain": "AND",
-              "type": "Occupying Tile",
-              "variable": "",
-              "operator": "!=",
-              "value": "536, 577"
+              "type": "country_owns_province",
+              "rule_parameters": {
+                "country": "Romania",
+                "provinces": [536, 577]
+              }
             },
             {
               "chain": "AND",
@@ -1741,10 +1744,11 @@
             },
             {
               "chain": "AND",
-              "type": "Occupying Tile",
-              "variable": "",
-              "operator": "!=",
-              "value": "526, 555, 570"
+              "type": "country_owns_province",
+              "rule_parameters": {
+                "country": "Romania",
+                "provinces": [526, 555, 570]
+              }
             },
             {
               "chain": "AND",
@@ -2112,10 +2116,11 @@
             },
             {
               "chain": "AND",
-              "type": "Occupying Tile",
-              "variable": "",
-              "operator": "!=",
-              "value": "669"
+              "type": "country_owns_province",
+              "rule_parameters": {
+                "country": "Romania",
+                "provinces": [669]
+              }
             },
             {
               "chain": "AND",
@@ -2246,7 +2251,7 @@
               "type": "date",
               "rule_parameters": {
                 "operator": ">=",
-                "date": "1940-08-15"
+                "date": "1940-07-15"
               }
             },
             {
@@ -2355,7 +2360,7 @@
               "type": "date",
               "rule_parameters": {
                 "operator": ">=",
-                "date": "1940-06-15"
+                "date": "1940-05-15"
               }
             },
             {
@@ -2394,7 +2399,7 @@
               "type": "date",
               "rule_parameters": {
                 "operator": ">=",
-                "date": "1940-08-15"
+                "date": "1940-07-15"
               }
             },
             {
@@ -5110,7 +5115,7 @@
               "type": "date",
               "rule_parameters": {
                 "operator": ">=",
-                "date": "1939-10-15"
+                "date": "1939-09-15"
               }
             },
             {
@@ -5441,7 +5446,7 @@
               "type": "date",
               "rule_parameters": {
                 "operator": ">=",
-                "date": "1939-03-15"
+                "date": "1939-02-15"
               }
             },
             {

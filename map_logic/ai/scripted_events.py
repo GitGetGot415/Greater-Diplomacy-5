@@ -177,7 +177,7 @@ class EventRule(scenario_options.Rule):
 
 
 SHARED_CONDITION_IDS = ("research_level", "resource_reserve", "political_position", "date",
-                        "owns_province", "has_claim", "owns_building")
+                        "owns_province", "country_owns_province", "has_claim", "owns_building")
 
 
 CONDITIONS = {
