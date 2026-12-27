@@ -320,7 +320,9 @@
           "fire_once": true,
           "trigger_type": "AI Only"
         }
-      ]
+      ],
+      "faction": "Allies",
+      "is_faction_leader": false
     },
     "Vichy France": {},
     "United States of America": {
@@ -653,7 +655,7 @@
               "type": "date",
               "rule_parameters": {
                 "operator": ">=",
-                "date": "1939-07-15"
+                "date": "1939-06-15"
               }
             },
             {
@@ -684,7 +686,7 @@
               "type": "date",
               "rule_parameters": {
                 "operator": ">=",
-                "date": "1940-01-15"
+                "date": "1939-12-15"
               }
             },
             {
@@ -715,7 +717,7 @@
               "type": "date",
               "rule_parameters": {
                 "operator": ">=",
-                "date": "1940-01-15"
+                "date": "1939-12-15"
               }
             },
             {
@@ -1288,7 +1290,7 @@
               "type": "date",
               "rule_parameters": {
                 "operator": ">=",
-                "date": "1940-06-15"
+                "date": "1940-01-15"
               }
             },
             {
@@ -1675,7 +1677,9 @@
           "fire_once": true,
           "trigger_type": "AI Only"
         }
-      ]
+      ],
+      "faction": "Axis",
+      "is_faction_leader": false
     },
     "Bulgaria": {
       "name": "Bulgaria",
@@ -2099,7 +2103,9 @@
       "adjective": "Belgian",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Allies",
+      "is_faction_leader": false
     },
     "Netherlands": {
       "name": "Netherlands",
@@ -2199,7 +2205,9 @@
       "adjective": "Dutch",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Allies",
+      "is_faction_leader": false
     },
     "Luxembourg": {
       "name": "Luxembourg",
@@ -2298,7 +2306,9 @@
       "adjective": "Luxembourgish",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Allies",
+      "is_faction_leader": false
     },
     "Ukraine": {
       "name": "Ukraine",
@@ -3332,7 +3342,6 @@
           "trigger_type": "AI Only"
         }
       ],
-      "guarantees": ["Belgium", "Netherlands", "Luxembourg"],
       "faction": "Allies",
       "is_faction_leader": true
     },
@@ -6574,7 +6583,8 @@
       "adjective": "Greek",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "scripted_events": []
     },
     "Albania": {
       "name": "Albania",
@@ -13308,6 +13318,13 @@
               "variable": "",
               "operator": "==",
               "value": ""
+            },
+            {
+              "chain": "AND",
+              "type": "Volunteer Divisions Sent",
+              "variable": "",
+              "operator": "==",
+              "value": "0"
             }
           ],
           "actions": [
@@ -13320,7 +13337,7 @@
               "send_up_to": false
             }
           ],
-          "fire_once": true,
+          "fire_once": false,
           "trigger_type": "AI Only"
         }
       ]
@@ -16365,7 +16382,9 @@
       "diplo_responses": {},
       "military_attaches": [],
       "armies": [],
-      "scripted_events": []
+      "scripted_events": [],
+      "faction": "Axis",
+      "is_faction_leader": false
     },
     "Malagasy Protectorate": {},
     "Protectorate of Bohemia and Moravia": {
@@ -16568,7 +16587,9 @@
       "spawned_territories": [1761, 1763, 1767, 1772, 1774, 1798, 1801, 1825, 1828, 1847, 1857, 1866, 1867, 1883, 1897, 1904, 1906, 1909, 1913, 1914, 1921, 1946, 1949, 1965, 1999],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Allies",
+      "is_faction_leader": false
     },
     "Dutch East Indies": {
       "name": "Dutch East Indies",
@@ -17118,13 +17139,13 @@
     "faction-177fd547e13732ad1d524e8f": {
       "name": "Allies",
       "leader": "United Kingdom",
-      "members": ["Canada", "United Kingdom", "Australia", "New Zealand", "Oman", "British Raj", "Egypt", "Sudan", "Union of South Africa", "British Malaya", "French Indochina", "French Madagascar"],
+      "members": ["France", "Canada", "Belgium", "Netherlands", "Luxembourg", "United Kingdom", "Australia", "New Zealand", "Oman", "British Raj", "Egypt", "Sudan", "Union of South Africa", "British Malaya", "French Indochina", "French Madagascar", "Belgian Congo"],
       "pre_war_borders": {}
     },
     "faction-32b73caefac13ae83b468dce": {
       "name": "Axis",
       "leader": "German Reich",
-      "members": ["German Reich"],
+      "members": ["German Reich", "Italy", "Italian East Africa"],
       "pre_war_borders": {}
     },
     "faction-dd6ae80220663f06a211606a": {
@@ -17347,7 +17368,7 @@
   "script_variables": [],
   "tactical_player_unit_id": null,
   "version": "v56",
-  "generated_at": "2026-12-26T19:42:54.290725",
+  "generated_at": "2026-12-26T19:56:17.433400",
   "date": {
     "day": 15,
     "month": 0,
