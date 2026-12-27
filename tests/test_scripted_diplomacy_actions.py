@@ -446,6 +446,50 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         self.assertEqual(set(queries.get_enemies("B", nation_data)), {"D"})
         self.assertTrue(queries.are_at_war("A", "C", nation_data))
 
+    def test_transfer_puppet_swaps_the_side_of_the_old_master_for_the_new_one(self):
+        # A is the old master, B the puppet, C the new master. A fights D and E. C fights E only.
+        self.game = StubMapScreen(["A", "B", "C", "D", "E"], human_players=("A", "B"))
+        world = self.game.world
+        nation_data = world.nation_data
+        self.game.set_faction("Old Alliance", "A", "B")
+        self.game.set_faction("New Alliance", "C")
+        puppet_actions.assign_puppet(world.map_data, nation_data, "A", "B", "Integrated")
+        for attacker, target in (("D", "A"), ("E", "A"), ("E", "C")):
+            war_actions.finalize_war(world.map_data, nation_data, attacker, target)
+        self.assertEqual(set(queries.get_enemies("B", nation_data)), {"D", "E"})
+
+        def transfer(new_master):
+            nation_data["A"]["fired_scripted_events"] = []
+            entry = event("transfer_puppet", "None")
+            entry["actions"] = [{"type": "transfer_puppet", "rule_parameters": {"country": "B", "new_master": new_master}}]
+            nation_data["A"]["scripted_events"] = [entry]
+            process_scripted_events(self.game)
+
+        for invalid in ("A", "B", "Missing"):
+            with self.subTest(invalid):
+                transfer(invalid)
+                self.assertEqual(nation_data["B"]["master"], "A")
+
+        transfer("C")
+        self.assertEqual((nation_data["B"]["master"], nation_data["B"]["puppet_type"]), ("C", "Integrated"))
+        self.assertNotIn("B", nation_data["A"]["puppets"])
+        self.assertIn("B", nation_data["C"]["puppets"])
+        self.assertEqual(queries.get_country_faction("B", nation_data), "New Alliance")
+        self.assertEqual(set(queries.get_enemies("B", nation_data)), {"E"})
+        self.assertNotIn("E", nation_data["B"].get("truces", {}))
+
+    def test_transfer_puppet_to_an_attacker_ends_their_war(self):
+        world = self.game.world
+        nation_data = world.nation_data
+        puppet_actions.assign_puppet(world.map_data, nation_data, "A", "B")
+        war_actions.finalize_war(world.map_data, nation_data, "C", "A")
+
+        self.assertTrue(puppet_actions.finalize_puppet_transfer(world.map_data, nation_data, "A", "B", "C"))
+
+        self.assertEqual(nation_data["B"]["master"], "C")
+        self.assertFalse(queries.are_at_war("B", "C", nation_data))
+        self.assertTrue(queries.are_at_war("A", "C", nation_data))
+
     def test_received_land_request_matches_only_the_exact_land(self):
         nation_data, wanted, extra = self.land_request_fixture()
         ask, other = deal.tiles_clause("B", "A", [wanted["id"]]), deal.tiles_clause("B", "A", [extra["id"]])

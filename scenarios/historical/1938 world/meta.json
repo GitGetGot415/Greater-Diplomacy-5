@@ -5094,9 +5094,23 @@
               "send_up_to": false
             },
             {
+              "type": "transfer_puppet",
+              "rule_parameters": {
+                "country": "Greenland",
+                "new_master": "United States of America"
+              }
+            },
+            {
               "type": "release_as_neutral",
               "rule_parameters": {
                 "country": "Greenland"
+              }
+            },
+            {
+              "type": "transfer_puppet",
+              "rule_parameters": {
+                "country": "Iceland",
+                "new_master": "United Kingdom"
               }
             },
             {
@@ -5128,9 +5142,23 @@
           ],
           "actions": [
             {
+              "type": "transfer_puppet",
+              "rule_parameters": {
+                "country": "Greenland",
+                "new_master": "United States of America"
+              }
+            },
+            {
               "type": "release_as_neutral",
               "rule_parameters": {
                 "country": "Greenland"
+              }
+            },
+            {
+              "type": "transfer_puppet",
+              "rule_parameters": {
+                "country": "Iceland",
+                "new_master": "United Kingdom"
               }
             },
             {

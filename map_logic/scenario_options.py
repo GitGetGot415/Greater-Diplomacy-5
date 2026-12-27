@@ -34,7 +34,7 @@ FIELD_LABELS = {
     "quantity": "Amount", "must_control": "Must Control",
     "operation": "Operation", "request": "Diplomatic Action", "message": "Message",
     "require_leader": "Require Faction Leader", "unit_type": "Unit Type", "source_country": "Current Unit Owner",
-    "become_puppet": "Terms",
+    "become_puppet": "Terms", "new_master": "New Master",
 }
 NUMBER_MINIMUMS = {"level": 1, "points": 1, "turns": 1, "amount": 0, "position": c.POLITICS_MIN,
                    "turn": 0, "quantity": 1}
@@ -196,12 +196,25 @@ def _disband_faction(context, actor, require_leader=True):
         context, actor, actor, "DISBAND_FACTION", allow_member_disband=not require_leader)
 
 
+NOT_A_PUPPET = "That country is not a puppet of this country."
+
+
 def _release_as_neutral(context, actor, country):
     world = context.world
     if world.nation_data.get(country, {}).get("master") != actor:
-        return "That country is not a puppet of this country."
+        return NOT_A_PUPPET
     puppet_actions.finalize_neutral_release(world.map_data, world.nation_data, actor, country, context)
     return ""
+
+
+def _transfer_puppet(context, actor, country, new_master):
+    world = context.world
+    if world.nation_data.get(country, {}).get("master") != actor:
+        return NOT_A_PUPPET
+    if new_master not in queries.get_living_nations(world.map_data):
+        return "The new master no longer exists."
+    transferred = puppet_actions.finalize_puppet_transfer(world.map_data, world.nation_data, actor, country, new_master)
+    return "" if transferred else "That country cannot be the new master."
 
 
 def _add_units(context, _actor, province, country, unit_type, quantity):
@@ -340,6 +353,7 @@ REWARDS = {
     "disband_faction": Rule("Disband Faction", ("require_leader",), "Disband the faction ({require_leader})",
                             _disband_faction, optional_fields=("require_leader",)),
     "release_as_neutral": Rule("Release as Neutral", ("country",), "Release {country} as a neutral country", _release_as_neutral),
+    "transfer_puppet": Rule("Transfer Puppet", ("country", "new_master"), "Make {country} a puppet of {new_master}", _transfer_puppet),
 }
 
 
@@ -455,6 +469,8 @@ def describe_parameters(world, rule, parameters):
     if "source_country" in fields:
         fields["source_country"] = ("Any Owner" if fields["source_country"] is None
                                     else queries.get_country_display_name(fields["source_country"], world.nation_data))
+    if "new_master" in fields:
+        fields["new_master"] = queries.get_country_display_name(fields["new_master"], world.nation_data)
     if "unit_type" in fields:
         fields["unit_type"] = ("Any Unit Type" if fields["unit_type"] is None
                                else queries.get_unit_display_name(fields["unit_type"], context=world))

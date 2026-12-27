@@ -518,7 +518,7 @@ def _edit(key, field, *, help_text=""):
 
 SHARED_ACTION_IDS = ("research_progress", "research_level", "grant_core", "transfer_province",
                      "queue_building", "advance_building", "add_units", "remove_units", "transfer_units", "grant_resources",
-                     "leave_faction", "release_as_neutral")
+                     "leave_faction", "release_as_neutral", "transfer_puppet")
 
 
 ACTIONS = {

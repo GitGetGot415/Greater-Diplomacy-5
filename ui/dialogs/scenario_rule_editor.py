@@ -116,7 +116,7 @@ def edit_fields(map_screen, country_id, rule, entry, save, back, *, choose, redr
 
 
 def field_choices(world, field):
-    if field == "country":
+    if field in ("country", "new_master"):
         ids = sorted(queries.get_living_nations(world.map_data) & world.nation_data.keys())
         return queries.country_picker_items(ids, world.nation_data)
     if field == "source_country":

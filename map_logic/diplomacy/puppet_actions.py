@@ -455,18 +455,38 @@ def finalize_release(map_data, nation_data, master, puppet, context):
     puppet_name = queries.get_country_display_name(puppet, nation_data)
     log_global_event(nation_data, f"{master_name} has released {puppet_name} as an independent country.")
 
-def finalize_neutral_release(map_data, nation_data, master, puppet, context):
-    """Release a puppet and take it out of the wars and the faction that it shares with its master."""
+def _leave_side_of_master(nation_data, master, puppet, keep_enemies=()):
+    """Take a former puppet out of the faction and the wars that it shares with its old master."""
     # Local import: avoids a circular import with map_logic.diplomacy.faction_actions.
     from map_logic.diplomacy.faction_actions import leave_faction
 
-    finalize_release(map_data, nation_data, master, puppet, context)
     if queries.are_in_same_faction(master, puppet, nation_data):
         leave_faction(nation_data, puppet)
     master_enemies = queries.get_enemies(master, nation_data)
     for enemy in list(queries.get_enemies(puppet, nation_data)):
-        if enemy in master_enemies:
+        if enemy in master_enemies and enemy not in keep_enemies:
             finalize_neutral(nation_data, puppet, enemy)
+
+def finalize_neutral_release(map_data, nation_data, master, puppet, context):
+    """Release a puppet and take it out of the wars and the faction that it shares with its master."""
+    finalize_release(map_data, nation_data, master, puppet, context)
+    _leave_side_of_master(nation_data, master, puppet)
+
+def finalize_puppet_transfer(map_data, nation_data, master, puppet, new_master):
+    """Give a puppet to a new master. It leaves the old master's side and joins the new master's."""
+    if new_master == master or would_create_puppet_cycle(new_master, puppet, nation_data):
+        return False
+    puppet_type = nation_data[puppet].get("puppet_type") or c.PUPPET_TYPE_AUTONOMOUS
+    break_puppet_link(nation_data, master, puppet, map_data=map_data)
+    # Peace here would leave a truce with a country that the new master still fights.
+    # assign_puppet makes the peace with the new master itself.
+    _leave_side_of_master(nation_data, master, puppet, (new_master, *queries.get_enemies(new_master, nation_data)))
+    assign_puppet(map_data, nation_data, new_master, puppet, puppet_type)
+
+    old_name, puppet_name, new_name = (queries.get_country_display_name(country, nation_data)
+                                       for country in (master, puppet, new_master))
+    log_global_event(nation_data, f"{puppet_name} is now a puppet of {new_name} instead of {old_name}.")
+    return True
 
 def finalize_take_puppets(map_data, nation_data, master, target_puppet):
     puppets_to_take = nation_data.get(target_puppet, {}).get("puppets", []).copy()
