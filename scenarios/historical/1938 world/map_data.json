@@ -148,7 +148,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Factory Lvl 1"],
+    "buildings": ["Basic Factory"],
     "resources": {
       "Oil": 50
     },
@@ -426,7 +426,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Factory Lvl 1"],
+    "buildings": [],
     "resources": {
       "Oil": 50
     },
@@ -994,7 +994,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Factory Lvl 1"],
+    "buildings": ["Basic Factory"],
     "resources": {},
     "cores": ["Soviet Union", "Russia"],
     "json_key": "(51, 0, 0)",
@@ -2175,29 +2175,11 @@
     "center": [2975, 175],
     "neighbors": [66, 45],
     "owner": "Soviet Union",
-    "units": [
-      {
-        "unit_id": "b6e9bd08fb1f4f79b0c26eebb49a8c11",
-        "type": "Squad-Automatic Infantry V",
-        "owner": "Soviet Union",
-        "health": 1540,
-        "max_health": 1540,
-        "speed": 1,
-        "attack": 320,
-        "defense": 0,
-        "level": 0,
-        "order": {
-          "type": "MOVE",
-          "path": []
-        },
-        "naval_unit": false,
-        "custom_name": "6th Infantry Division (1937)"
-      }
-    ],
+    "units": [],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Factory Lvl 1"],
+    "buildings": ["Basic Factory"],
     "resources": {
       "Oil": 50
     },
@@ -3537,7 +3519,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Factory Lvl 1"],
+    "buildings": ["Basic Factory"],
     "resources": {
       "Oil": 50
     },
@@ -4776,7 +4758,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Factory Lvl 1"],
+    "buildings": ["Basic Factory"],
     "resources": {},
     "cores": ["Soviet Union", "Belarus"],
     "json_key": "(238, 0, 0)",
@@ -5900,7 +5882,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Factory Lvl 1"],
+    "buildings": ["Basic Factory"],
     "resources": {},
     "cores": ["Soviet Union", "Russia"],
     "json_key": "(26, 1, 0)",
@@ -13344,7 +13326,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Factory Lvl 1"],
+    "buildings": ["Basic Factory"],
     "resources": {},
     "cores": ["Soviet Union", "Kazakhstan"],
     "json_key": "(79, 2, 0)",
@@ -14441,7 +14423,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Factory Lvl 1"],
+    "buildings": ["Basic Factory"],
     "resources": {},
     "cores": ["Soviet Union", "Kazakhstan"],
     "json_key": "(133, 2, 0)",
@@ -15731,7 +15713,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Factory Lvl 1"],
+    "buildings": ["Basic Factory"],
     "resources": {
       "Oil": 50
     },
@@ -18225,7 +18207,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Factory Lvl 1"],
+    "buildings": ["Basic Factory"],
     "resources": {},
     "cores": ["Soviet Union", "Kazakhstan"],
     "json_key": "(47, 3, 0)",
@@ -18397,7 +18379,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Factory Lvl 1"],
+    "buildings": ["Basic Factory"],
     "resources": {
       "Oil": 50
     },
@@ -19123,7 +19105,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Factory Lvl 1"],
+    "buildings": ["Basic Factory"],
     "resources": {
       "Oil": 50
     },

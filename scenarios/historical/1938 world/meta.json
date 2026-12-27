@@ -892,10 +892,26 @@
               "send_up_to": false
             },
             {
+              "type": "Declare War",
+              "target": "Belgium",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            },
+            {
+              "type": "Declare War",
+              "target": "Netherlands",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            },
+            {
               "type": "Spawn Unit",
               "target": "German Reich",
               "unit_type": "Medium Tank IV",
-              "message": "339, 397, 326, 336, 468, 508",
+              "message": "339, 397, 326, 336, 468, 508, 509, 410",
               "ai_generate": true,
               "send_up_to": false
             },
@@ -903,7 +919,7 @@
               "type": "Spawn Unit",
               "target": "German Reich",
               "unit_type": "Armored Car VI",
-              "message": "339, 397, 326, 468, 508, 336",
+              "message": "339, 397, 326, 468, 508, 336, 509, 410",
               "ai_generate": true,
               "send_up_to": false
             }
@@ -4091,6 +4107,63 @@
       "diplo_responses": {},
       "military_attaches": [],
       "armies": [],
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1941-11-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "Is At Peace",
+              "variable": "",
+              "operator": "==",
+              "value": ""
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Philippines",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            },
+            {
+              "type": "Declare War",
+              "target": "French Indochina",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            },
+            {
+              "type": "Invite to Faction",
+              "target": "Thailand",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            },
+            {
+              "type": "Declare War",
+              "target": "British Raj",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ],
       "faction": "Greater East Asia Co-Prosperity Sphere",
       "is_faction_leader": true
     },
@@ -7801,7 +7874,8 @@
       "adjective": "Tibetan",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "scripted_events": []
     },
     "Thailand": {
       "name": "Siam",
@@ -7900,7 +7974,32 @@
       "adjective": "Thai",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Received Action",
+              "variable": "",
+              "operator": "FACTION_INVITE",
+              "value": "Japan"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Accept Proposal",
+              "target": "Japan",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ]
     },
     "Nepal": {
       "name": "Kingdom of Nepal",
@@ -14260,43 +14359,6 @@
           ],
           "fire_once": true,
           "trigger_type": "Both"
-        },
-        {
-          "conditions": [
-            {
-              "chain": "AND",
-              "type": "Is At War",
-              "variable": "",
-              "operator": "==",
-              "value": "Germany"
-            },
-            {
-              "chain": "AND",
-              "type": "Is At Peace",
-              "variable": "",
-              "operator": "==",
-              "value": ""
-            },
-            {
-              "chain": "AND",
-              "type": "Volunteer Divisions Sent",
-              "variable": "",
-              "operator": "==",
-              "value": "0"
-            }
-          ],
-          "actions": [
-            {
-              "type": "Offer Volunteer Divisions",
-              "target": "German Reich",
-              "unit_type": "Supported Rifle Infantry III",
-              "message": "",
-              "ai_generate": false,
-              "send_up_to": false
-            }
-          ],
-          "fire_once": false,
-          "trigger_type": "AI Only"
         }
       ]
     },
@@ -18530,7 +18592,7 @@
   ],
   "tactical_player_unit_id": null,
   "version": "v56",
-  "generated_at": "2026-12-26T23:35:48.865937",
+  "generated_at": "2026-12-27T00:06:17.502839",
   "date": {
     "day": 15,
     "month": 0,
@@ -18568,7 +18630,15 @@
       "base_albums": []
     }
   },
-  "global_rules": [],
+  "global_rules": [
+    {
+      "country": "Japan",
+      "rule": "Make Peace With",
+      "target": "Nationalist China",
+      "strength": "Decent",
+      "bypass_scripted_events": false
+    }
+  ],
   "ai_war_waits": {
     "": {
       "date": "1940-01-15"
