@@ -2007,13 +2007,20 @@
                 "country": "Hungary",
                 "provinces": [526, 555, 570]
               }
+            },
+            {
+              "chain": "AND",
+              "type": "Not In Faction",
+              "variable": "",
+              "operator": "==",
+              "value": ""
             }
           ],
           "actions": [
             {
               "type": "Accept Proposal",
               "target": "Hungary",
-              "unit_type": "",
+              "unit_type": "Supported Rifle Infantry III",
               "message": "",
               "ai_generate": false,
               "send_up_to": false
@@ -17845,7 +17852,7 @@
   ],
   "tactical_player_unit_id": null,
   "version": "v56",
-  "generated_at": "2026-12-26T20:46:28.219400",
+  "generated_at": "2026-12-26T21:31:59.446230",
   "date": {
     "day": 15,
     "month": 0,
@@ -17890,6 +17897,12 @@
     },
     "United States of America": {
       "date": "1942-01-15"
+    },
+    "Hungary": {
+      "date": "1941-01-15"
+    },
+    "Soviet Union": {
+      "date": "1941-01-15"
     }
   },
   "default_research": {
