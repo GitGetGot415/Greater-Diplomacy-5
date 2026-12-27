@@ -107,7 +107,11 @@ Buttons:
 - Delete: removes the variable and every event that uses it. The editor asks first when events use the variable.
 - Move Up and Move Down: change the order of the list."""
 
-GLOBAL_RULES_HELP_TEXT = """Global rules stop one diplomatic action between two countries for the whole game. Each rule reads "<country> may never <rule> <target>".
+GLOBAL_RULES_HELP_TEXT = """Global rules stop one diplomatic action between two countries. Each rule reads "<country> may never <rule> <target>".
+
+Until Turn or Date:
+- Blank: the rule never ends.
+- A turn number or a date (YYYY-MM-DD): the rule ends on that turn or date.
 
 Strength:
 - Strong: binds every country, including human players.
@@ -129,6 +133,9 @@ Rules only apply while scripted events are enabled in scenario settings.
 Make Peace With, Be In Faction With, and Trade With work in both directions. The other rules work in one direction.
 
 Rules do not stop map editor setup or spectator controls. A country that becomes a subject still joins its new master's faction, and a guarantee can still pull a country into a war."""
+
+
+UNTIL_ERROR = "Use a turn number or YYYY-MM-DD. In GD5 every month has 30 days."
 
 
 # ==========================================
@@ -442,12 +449,12 @@ class _VariablesScreen(_ModalScreen):
 # ==========================================
 
 class _GlobalRulesScreen(_ModalScreen):
-    """Rules that hold for the whole game, such as "German Reich may never make peace with Soviet Union".
+    """Rules for the whole game or until a set time, such as "German Reich may never make peace with Soviet Union".
 
     map_logic/diplomacy/global_rules.py owns their meaning and enforcement.
     """
-    PANEL_SIZE = (1100, 580)
-    LIST_W = 620
+    PANEL_SIZE = (1240, 580)
+    LIST_W = 760
     FORM_W = 400
     ROW_H = 30
     # Each form field is a label with its picker 20px below it.
@@ -479,11 +486,16 @@ class _GlobalRulesScreen(_ModalScreen):
         self.list_top = p.y + 82
         self.list_view_h = p.bottom - 20 - self.list_top
         self.form_x = self.list_x + self.LIST_W + 24
+        self.until_field = TextField(self.form_x, self._field_y(4) + 20, self.FORM_W, 36)
         self.refresh_ui()
 
     @property
     def rules(self):
         return self.map_ref.world.global_rules
+
+    @property
+    def listening_for(self):
+        return self.until_field.active
 
     def select(self, index):
         self.selected = index
@@ -491,22 +503,45 @@ class _GlobalRulesScreen(_ModalScreen):
         self.country, self.rule_type, self.target = rule["country"], rule["rule"], rule["target"]
         self.strength = rule["strength"]
         self.bypass_scripted_events = rule["bypass_scripted_events"]
+        self.until_field.text = scenario_options.until_text(rule["until"]) if "until" in rule else ""
+        self.until_field.active = False
         self.refresh_ui()
 
-    def add_rule(self):
+    def _rule_from_form(self, replacing=None):
+        """The rule that the form describes, or None after an error message."""
         if not self.country or not self.target:
             dialogs.show_error("Global Rules", "Choose both countries.")
-            return
+            return None
         if self.country == self.target:
             dialogs.show_error("Global Rules", "A rule needs two different countries.")
-            return
-        if global_rules.find_rule(self.rules, self.rule_type, self.country, self.target):
+            return None
+        others = [rule for rule in self.rules if rule is not replacing]
+        if global_rules.find_rule(others, self.rule_type, self.country, self.target):
             dialogs.show_error("Global Rules", "That rule already exists.")
+            return None
+        rule = {"country": self.country, "rule": self.rule_type, "target": self.target,
+                "strength": self.strength, "bypass_scripted_events": self.bypass_scripted_events}
+        if self.until_field.text.strip():
+            until = scenario_options.parse_until(self.until_field.text)
+            if until is None:
+                dialogs.show_error("Global Rules", UNTIL_ERROR)
+                return None
+            rule["until"] = until
+        return rule
+
+    def add_rule(self):
+        rule = self._rule_from_form()
+        if rule is not None:
+            self.rules.append(rule)
+            self.select(len(self.rules) - 1)
+
+    def update_rule(self):
+        if self.selected is None or self.selected >= len(self.rules):
             return
-        self.rules.append({"country": self.country, "rule": self.rule_type, "target": self.target,
-                           "strength": self.strength, "bypass_scripted_events": self.bypass_scripted_events})
-        self.selected = len(self.rules) - 1
-        self.refresh_ui()
+        rule = self._rule_from_form(replacing=self.rules[self.selected])
+        if rule is not None:
+            self.rules[self.selected] = rule
+            self.select(self.selected)
 
     def delete_rule(self):
         if self.selected is None or self.selected >= len(self.rules):
@@ -543,7 +578,7 @@ class _GlobalRulesScreen(_ModalScreen):
             rule = self.rules[i]
             tags = rule["strength"] if rule["bypass_scripted_events"] else f"{rule['strength']}, Events Can Break"
             text = f"[{tags}] {global_rules.describe(rule, self.map_ref.world.nation_data)}"
-            btn = self.button(self.list_x, y, row_w, "blue", text_utils.truncate_chars(text, row_w // 9),
+            btn = self.button(self.list_x, y, row_w, "blue", text_utils.truncate_chars(text, row_w // 8),
                               lambda idx=i: self.select(idx), sound_kind="select_sub_category")
             btn.is_selected = i == self.selected
             btn.is_scrollable = True
@@ -551,7 +586,7 @@ class _GlobalRulesScreen(_ModalScreen):
             self.elements.append(btn)
 
         picker_y = [self._field_y(i) + 20 for i in range(4)]
-        toggle_y = self._field_y(4)
+        toggle_y = self._field_y(5)
         buttons_y = toggle_y + self.TOGGLE_TO_BUTTONS
         self.elements += [
             self._country_combo(picker_y[0], "country", "Country"),
@@ -560,20 +595,22 @@ class _GlobalRulesScreen(_ModalScreen):
             self._country_combo(picker_y[2], "target", "Target Country"),
             self.combo(self.form_x, picker_y[3], self.FORM_W, self.strength, global_rules.STRENGTHS,
                        "Strength", lambda v: self._assign("strength", v)),
+            self.until_field,
             self.toggle(self.form_x, toggle_y, self.FORM_W, self.bypass_scripted_events, "Bypass Scripted Events?",
                         lambda: self._assign("bypass_scripted_events", not self.bypass_scripted_events)),
             self.button(self.form_x, buttons_y, 120, "blue", "Add", self.add_rule),
         ]
-        delete_btn = self.button(self.form_x + 128, buttons_y, 120, "red", "Delete", self.delete_rule)
-        delete_btn.apply_state(enabled=self.selected is not None, color="red")
-        self.elements.append(delete_btn)
+        for x, color, text, callback in ((128, "blue", "Update", self.update_rule), (256, "red", "Delete", self.delete_rule)):
+            btn = self.button(self.form_x + x, buttons_y, 120, color, text, callback)
+            btn.apply_state(enabled=self.selected is not None, color=color)
+            self.elements.append(btn)
 
     def additional_events(self, event):
         self.route_pane_scroll(event, {"rules": self.pane("rules").content_rect})
 
     def draw_body(self, surface):
         self.label(surface, "Rules:", (self.list_x, self.list_top - 20))
-        for i, text in enumerate(("Country:", "May Never:", "Target Country:", "Strength:")):
+        for i, text in enumerate(("Country:", "May Never:", "Target Country:", "Strength:", "Until Turn or Date (blank = never ends):")):
             self.label(surface, text, (self.form_x, self._field_y(i)))
         self.draw_list_scrollbar(surface, self.list_x + self.LIST_W - 18, self.list_top,
                                  self.list_view_h, scroll=self.pane("rules"))
@@ -628,14 +665,14 @@ class _AIWarWaitScreen(_ModalScreen):
 
     def select(self, country):
         self.country = country
-        self.until_field.text = scenario_options.ai_war_wait_text(self.waits[country]) if country in self.waits else ""
+        self.until_field.text = scenario_options.until_text(self.waits[country]) if country in self.waits else ""
         self.until_field.active = False
         self.refresh_ui()
 
     def set_wait(self):
-        until = scenario_options.parse_ai_war_wait(self.until_field.text)
+        until = scenario_options.parse_until(self.until_field.text)
         if until is None:
-            dialogs.show_error("AI War Wait", "Use a turn number or YYYY-MM-DD. In GD5 every month has 30 days.")
+            dialogs.show_error("AI War Wait", UNTIL_ERROR)
             return
         self.waits[self.country] = until
         self.select(self.country)
@@ -654,7 +691,7 @@ class _AIWarWaitScreen(_ModalScreen):
         countries = sorted(self.waits, key=lambda country: (country != scenario_options.ALL_COUNTRIES, self._country_name(country).lower()))
         for i, y in self.pane_rows("waits", len(countries), self.list_top, self.list_view_h, row_h=self.ROW_H):
             country, until = countries[i], self.waits[countries[i]]
-            text = f"{self._country_name(country)}: {'turn ' if 'turn' in until else ''}{scenario_options.ai_war_wait_text(until)}"
+            text = f"{self._country_name(country)}: {scenario_options.until_label(until)}"
             btn = self.button(self.list_x, y, row_w, "blue", text_utils.truncate_chars(text, row_w // 9),
                               lambda cid=country: self.select(cid), sound_kind="select_sub_category")
             btn.is_selected = country == self.country

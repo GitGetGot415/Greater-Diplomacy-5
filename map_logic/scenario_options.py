@@ -122,7 +122,8 @@ def _date(world, _country, date, operator):
 ALL_COUNTRIES = ""
 
 
-def parse_ai_war_wait(text):
+# AI war waits and global rules store when they end as an "until" record.
+def parse_until(text):
     """Read {"turn": number} or {"date": "YYYY-MM-DD"} from the editor's text, or None when it is neither."""
     text = text.strip()
     if text.isdecimal():
@@ -130,9 +131,17 @@ def parse_ai_war_wait(text):
     return {"date": text} if parse_date(text) else None
 
 
-def ai_war_wait_text(until):
-    """The text that parse_ai_war_wait reads back."""
+def until_text(until):
+    """The text that parse_until reads back."""
     return str(until["turn"] if "turn" in until else until["date"])
+
+
+def until_label(until):
+    return f"{'turn ' if 'turn' in until else ''}{until_text(until)}"
+
+
+def until_is_over(world, country, until):
+    return all(CONDITIONS[kind].apply(world, country, operator=">=", **{kind: value}) for kind, value in until.items())
 
 
 def ai_war_wait_is_over(world, country):
@@ -146,7 +155,7 @@ def ai_war_wait_is_over(world, country):
     waits = world.ai_war_waits if enabled else {}
     until = (waits.get(country) or waits.get(ALL_COUNTRIES)
              or {"turn": int(world.scenario_settings.get("turns_to_wait_before_war", c.TURNS_TO_WAIT_BEFORE_WAR))})
-    return all(CONDITIONS[kind].apply(world, country, operator=">=", **{kind: value}) for kind, value in until.items())
+    return until_is_over(world, country, until)
 
 
 def _queue_claim(context, country, province):

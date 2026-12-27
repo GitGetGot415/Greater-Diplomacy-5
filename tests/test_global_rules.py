@@ -43,6 +43,19 @@ class GlobalRuleTests(unittest.TestCase):
         self.assertIn("may never", result.reason)
         self.assertTrue(self.allowed("B", "A", "WAR_DECLARATION"))
 
+    def test_a_rule_with_an_end_stops_on_that_date_or_turn(self):
+        time = self.game.world.time_manager
+        time.year, time.month_index, time.day, time.total_turns = 1940, 5, 15, 10
+        for until, allowed, wording in (
+                ({"date": "1940-06-16"}, False, "before 1940-06-16"), ({"date": "1940-06-15"}, True, ""),
+                ({"date": "1939-12-30"}, True, ""), ({"turn": 11}, False, "before turn 11"), ({"turn": 10}, True, "")):
+            with self.subTest(until=until):
+                self.game.world.global_rules = [{**rule("A", global_rules.DECLARE_WAR, "B"), "until": until}]
+                result = availability(self.game, "A", "B", "WAR_DECLARATION")
+                self.assertEqual(result.allowed, allowed)
+                self.assertIn(wording, result.reason)
+                self.assertNotIn("may never", result.reason)
+
     def test_disabling_scripted_events_disables_the_rules(self):
         self.game.world.global_rules = [rule("A", global_rules.DECLARE_WAR, "B")]
         self.game.world.scenario_settings["use_scripted_events"] = False
@@ -234,7 +247,8 @@ class GlobalRuleSaveTests(unittest.TestCase):
             game = load_map.load_backend_state(root, skip_initial_income=True, scenario_settings=settings)
             self.assertEqual(game.world.global_rules, [])
 
-            rules = [rule("Fixture", global_rules.MAKE_PEACE, "Other")]
+            rules = [rule("Fixture", global_rules.MAKE_PEACE, "Other"),
+                     {**rule("Fixture", global_rules.TRADE, "Other"), "until": {"date": "1941-01-01"}}]
             game.world.global_rules = copy.deepcopy(rules)
             (root / "meta.json").write_text(json.dumps(queries.build_save_dict(game, include_provinces=False)))
             restored = load_map.load_backend_state(root, skip_initial_income=True, scenario_settings=settings)

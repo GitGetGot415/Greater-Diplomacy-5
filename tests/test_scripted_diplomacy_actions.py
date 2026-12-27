@@ -305,7 +305,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
 
     def test_ai_war_waits_apply_by_country_and_survive_save(self):
         world = self.game.world
-        world.ai_war_waits = {country: scenario_options.parse_ai_war_wait(text) for country, text in (
+        world.ai_war_waits = {country: scenario_options.parse_until(text) for country, text in (
             (scenario_options.ALL_COUNTRIES, "1941-01-01"), ("C", " 1939-09-01 "), ("D", "4"))}
         world.scenario_settings["turns_to_wait_before_war"] = 6
         time = world.time_manager

@@ -1,12 +1,15 @@
-"""Scenario rules that forbid one diplomatic outcome between two countries for a whole game.
+"""Scenario rules that forbid one diplomatic outcome between two countries, for a whole game or until a set time.
 
 The Scripted Events editor writes these rules to WorldState.global_rules. Each rule is
 
     {"country": "<country ID>", "rule": "<one of RULE_TYPES>", "target": "<country ID>",
-     "strength": "<one of STRENGTHS>", "bypass_scripted_events": <bool>}
+     "strength": "<one of STRENGTHS>", "bypass_scripted_events": <bool>,
+     "until": {"date": "YYYY-MM-DD"} or {"turn": <number>}}
 
 and reads as "<country> may never <rule> <target>", for example
 "German Reich may never Make Peace With Soviet Union".
+
+"until" is optional. A rule without it never ends. A rule with it stops on that date or turn.
 
 Each check describes the Choice that makes the action happen: who chooses, whether they are
 proposing or accepting, and whether a scripted event made the choice. The rule's strength
@@ -142,7 +145,10 @@ _ACTION_CHECKS = {
 
 
 def active_rules(context):
-    """The rules in force for this game. Disabling scripted events disables them too."""
+    """The rules in force right now. Disabling scripted events disables them too."""
+    # Local import: avoids a circular import with map_logic.scenario_options.
+    from map_logic import scenario_options
+
     if isinstance(context, dict) and not isinstance(context, WorldNations):
         # Standalone country records carry no scenario, so no rules reach them.
         return []
@@ -150,7 +156,8 @@ def active_rules(context):
     if not queries.get_scenario_flag("use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS,
                                      world.scenario_settings):
         return []
-    return world.global_rules
+    return [rule for rule in world.global_rules
+            if "until" not in rule or not scenario_options.until_is_over(world, rule["country"], rule["until"])]
 
 
 def names(rule, country, target):
@@ -166,8 +173,13 @@ def find_rule(rules, rule_type, country, target):
 
 
 def describe(rule, nation_data):
+    # Local import: avoids a circular import with map_logic.scenario_options.
+    from map_logic import scenario_options
+
     country = queries.get_country_display_name(rule["country"], nation_data)
     target = queries.get_country_display_name(rule["target"], nation_data)
+    if "until" in rule:
+        return f"{country} may not {rule['rule'].lower()} {target} before {scenario_options.until_label(rule['until'])}"
     return f"{country} may never {rule['rule'].lower()} {target}"
 
 

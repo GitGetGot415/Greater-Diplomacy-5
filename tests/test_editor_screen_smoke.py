@@ -84,6 +84,17 @@ class EditorScreenSmokeTests(unittest.TestCase):
             with mock.patch("ui.dialogs.show_info") as show_info:
                 screen.show_help()
             self.assertEqual(show_info.call_args.kwargs["align"], "left")
+            for text, until in (("1941-01-01", {"date": "1941-01-01"}), ("20", {"turn": 20}), ("", None)):
+                screen.select(0)
+                screen.until_field.text = text
+                screen.update_rule()
+                self.assertEqual([rule.get("until") for rule in self.map.world.global_rules], [until])
+                self.assertEqual(screen.until_field.text, text)
+            screen.until_field.text = "1941-13-01"
+            with mock.patch("ui.dialogs.show_error") as show_error:
+                screen.update_rule()
+            show_error.assert_called_once()
+            self.assertNotIn("until", self.map.world.global_rules[0])
             screen.select(0)
             screen.delete_rule()
             self.assertEqual(self.map.world.global_rules, [])
