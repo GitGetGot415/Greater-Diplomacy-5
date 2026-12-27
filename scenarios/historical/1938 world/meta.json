@@ -1017,6 +1017,29 @@
           ],
           "fire_once": true,
           "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1941-01-15"
+              }
+            }
+          ],
+          "actions": [
+            {
+              "type": "grant_resources",
+              "rule_parameters": {
+                "resource": "materials",
+                "quantity": 100000
+              }
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
         }
       ],
       "faction": "Axis",
@@ -18709,7 +18732,7 @@
   ],
   "tactical_player_unit_id": null,
   "version": "v56",
-  "generated_at": "2026-12-27T01:03:03.099990",
+  "generated_at": "2026-12-27T01:17:56.017487",
   "date": {
     "day": 15,
     "month": 0,
@@ -18754,6 +18777,16 @@
       "target": "Nationalist China",
       "strength": "Decent",
       "bypass_scripted_events": false
+    },
+    {
+      "country": "Soviet Union",
+      "rule": "Declare War On",
+      "target": "Japan",
+      "strength": "Decent",
+      "bypass_scripted_events": false,
+      "until": {
+        "date": "1942-01-15"
+      }
     }
   ],
   "ai_war_waits": {
