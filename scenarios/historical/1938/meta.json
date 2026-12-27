@@ -1062,6 +1062,60 @@
           ],
           "fire_once": true,
           "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1941-06-15"
+              }
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Soviet Union",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            },
+            {
+              "type": "Spawn Unit",
+              "target": "German Reich",
+              "unit_type": "Medium Tank IV",
+              "message": "180, 207, 238, 322, 323, 273, 277, 208, 313, 213",
+              "ai_generate": true,
+              "send_up_to": false
+            },
+            {
+              "type": "Spawn Unit",
+              "target": "German Reich",
+              "unit_type": "Armored Car VI",
+              "message": "207, 238, 277, 213, 323, 322, 273, 313, 208, 180",
+              "ai_generate": true,
+              "send_up_to": false
+            },
+            {
+              "type": "grant_resources",
+              "rule_parameters": {
+                "resource": "materials",
+                "quantity": 100000
+              }
+            },
+            {
+              "type": "grant_resources",
+              "rule_parameters": {
+                "resource": "fuel",
+                "quantity": 100000
+              }
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
         }
       ],
       "faction": "Axis",
@@ -14691,7 +14745,7 @@
   ],
   "tactical_player_unit_id": null,
   "version": "v56",
-  "generated_at": "2026-12-27T01:46:03.272374",
+  "generated_at": "2026-12-27T01:50:52.860376",
   "date": {
     "day": 15,
     "month": 0,
