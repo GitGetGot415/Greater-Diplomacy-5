@@ -478,6 +478,19 @@ class UnitViewFilterTests(unittest.TestCase):
         self.game._presentation_cache_revision += 1
         self.assertEqual(rebuilds(), (True, everyone[:2]))
 
+    def test_views_without_units_skip_provinces_outside_the_viewport(self):
+        far_away = {"id": 2, "center": (100000, 100), "units": []}
+        self.game.world.map_data["two"] = far_away
+        self.game.camera.pos = pygame.Vector2()
+        self.game.top_ui_height = 0
+        surface = pygame.Surface((400, 400))
+        index = overlay_renderer._unit_render_index(self.game)
+        (province, x, y), = index.culled_provinces(self.game, surface)
+        self.assertIs(province, self.province)
+        self.assertEqual((x, y), queries.world_to_screen(self.province["center"], self.game))
+        self.game.world.loop_map, self.game.world.map_w = True, 100000
+        self.assertEqual([entry[0] for entry in index.culled_provinces(self.game, surface)], [self.province, far_away])
+
     def test_unknown_stacks_cannot_reveal_their_domain(self):
         surface = pygame.Surface((300, 300))
         with patch.object(overlay_renderer, "unknown_box",

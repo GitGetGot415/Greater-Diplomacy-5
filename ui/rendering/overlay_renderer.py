@@ -124,6 +124,8 @@ class _UnitRenderIndex:
         self.launching = np.asarray(launching, dtype=bool)
         self.unit_counts = np.asarray(counts, dtype=np.int32)
         self.total_units = int(self.unit_counts.sum(dtype=np.int64))
+        self._map_data = map_data
+        self._all_provinces = None
 
     def culled_candidates(self, map_screen, surface):
         """Return unit or training provinces near this viewport, and carriers launching aircraft."""
@@ -150,7 +152,32 @@ class _UnitRenderIndex:
                     candidates.append((province, float(sx), float(sy)))
             return tuple(candidates)
 
-        centers = self.centers
+        screen_x, screen_y, visible = self._positions_near_viewport(self.centers, map_screen, surface)
+        indexes = np.flatnonzero(visible | self.launching)
+        return tuple(
+            (self.occupied_provinces[int(index)],
+             float(screen_x[index]), float(screen_y[index]))
+            for index in indexes
+        )
+
+    def culled_provinces(self, map_screen, surface):
+        """Return every province near this viewport, for views that draw more than units."""
+        # Lightweight map doubles can lack camera.pos, as in culled_candidates.
+        if not hasattr(map_screen.camera, "pos"):
+            return tuple((province, None, None) for province in self._map_data.values())
+        if self._all_provinces is None:
+            provinces = tuple(self._map_data.values())
+            centers = np.asarray([province["center"] for province in provinces], dtype=np.float64).reshape((-1, 2))
+            self._all_provinces = provinces, centers
+        provinces, centers = self._all_provinces
+        screen_x, screen_y, visible = self._positions_near_viewport(centers, map_screen, surface)
+        return tuple((provinces[int(index)], float(screen_x[index]), float(screen_y[index]))
+                     for index in np.flatnonzero(visible))
+
+    @staticmethod
+    def _positions_near_viewport(centers, map_screen, surface):
+        """Return the screen positions of these centers and which of them are near the viewport."""
+        cam = map_screen.camera
         screen_x = (centers[:, 0] - cam.pos.x) * cam.zoom
         screen_y = ((centers[:, 1] - cam.pos.y) * cam.zoom
                      * cam.tilt_factor + map_screen.top_ui_height)
@@ -174,12 +201,7 @@ class _UnitRenderIndex:
                     (screen_y > -CULL_MARGIN)
                     & (screen_y < surface.get_height() + CULL_MARGIN)
                 )
-        indexes = np.flatnonzero(visible | self.launching)
-        return tuple(
-            (self.occupied_provinces[int(index)],
-             float(screen_x[index]), float(screen_y[index]))
-            for index in indexes
-        )
+        return screen_x, screen_y, visible
 
 
 def _unit_render_index(map_screen):
@@ -986,10 +1008,7 @@ def draw_overlay_content(map_screen, surface, draw_combat=True):
         # off-screen provinces before checking fog and drawing their icons.
         render_candidates = unit_index.culled_candidates(map_screen, surface)
     else:
-        render_candidates = (
-            (province, None, None)
-            for province in map_screen.world.map_data.values()
-        )
+        render_candidates = unit_index.culled_provinces(map_screen, surface)
 
     for province, culled_sx, culled_sy in render_candidates:
         
