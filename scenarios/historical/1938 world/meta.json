@@ -399,7 +399,39 @@
       "adjective": "American",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "United Kingdom"
+            },
+            {
+              "chain": "AND",
+              "type": "Received Action",
+              "variable": "",
+              "operator": "FACTION_INVITE",
+              "value": "United Kingdom"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Accept Proposal",
+              "target": "United Kingdom",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "Sure",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ]
     },
     "German Reich": {
       "name": "Germany",
@@ -599,7 +631,7 @@
               "type": "date",
               "rule_parameters": {
                 "operator": ">=",
-                "date": "1939-08-15"
+                "date": "1939-07-15"
               }
             },
             {
@@ -614,7 +646,69 @@
             {
               "type": "Declare War",
               "target": "Poland",
-              "unit_type": "",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1940-01-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Denmark"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Denmark",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1940-01-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Norway"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Norway",
+              "unit_type": "Supported Rifle Infantry III",
               "message": "",
               "ai_generate": false,
               "send_up_to": false
@@ -1104,7 +1198,7 @@
               "type": "date",
               "rule_parameters": {
                 "operator": ">=",
-                "date": "1939-09-15"
+                "date": "1939-08-15"
               }
             },
             {
@@ -1133,7 +1227,68 @@
             {
               "type": "Declare War",
               "target": "Poland",
-              "unit_type": "",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1940-06-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Lithuania"
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Latvia"
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Estonia"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Lithuania",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            },
+            {
+              "type": "Declare War",
+              "target": "Latvia",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            },
+            {
+              "type": "Declare War",
+              "target": "Estonia",
+              "unit_type": "Supported Rifle Infantry III",
               "message": "",
               "ai_generate": false,
               "send_up_to": false
@@ -3056,7 +3211,38 @@
       "diplo_responses": {},
       "military_attaches": [],
       "armies": [],
-      "scripted_events": [],
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Turn Number",
+              "variable": "",
+              "operator": "==",
+              "value": "46"
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "United States of America"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Invite to Faction",
+              "target": "United States of America",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "Would you like to join us?",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ],
       "faction": "Allies",
       "is_faction_leader": true
     },
@@ -10061,6 +10247,7 @@
       "diplo_responses": {},
       "military_attaches": [],
       "armies": [],
+      "scripted_events": [],
       "faction": "Allies",
       "is_faction_leader": false
     },
@@ -13014,6 +13201,36 @@
           ],
           "fire_once": true,
           "trigger_type": "Both"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Is At War",
+              "variable": "",
+              "operator": "==",
+              "value": "Germany"
+            },
+            {
+              "chain": "AND",
+              "type": "Is At Peace",
+              "variable": "",
+              "operator": "==",
+              "value": ""
+            }
+          ],
+          "actions": [
+            {
+              "type": "Offer Volunteer Divisions",
+              "target": "German Reich",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
         }
       ]
     },
@@ -17038,7 +17255,7 @@
   "script_variables": [],
   "tactical_player_unit_id": null,
   "version": "v56",
-  "generated_at": "2026-12-26T18:46:47.766310",
+  "generated_at": "2026-12-26T19:38:56.287747",
   "date": {
     "day": 15,
     "month": 0,
@@ -17080,6 +17297,9 @@
   "ai_war_waits": {
     "": {
       "date": "1940-01-15"
+    },
+    "United States of America": {
+      "date": "1942-01-15"
     }
   },
   "default_research": {
