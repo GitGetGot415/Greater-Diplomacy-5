@@ -4,6 +4,7 @@ from collections import namedtuple
 from map_logic.ai import (ai_candidates, ai_director, ai_evaluation,
                           ai_handler, ai_letters, ai_llm_runner, ai_opinion,
                           ai_personality, ai_politics, ai_prompts, ai_unit_eval, ai_world)
+from map_logic import scenario_options
 from map_logic.diplomacy import diplomacy_events, faction_leadership, war_actions, war_calls
 from data import queries
 import data.constants as c
@@ -728,11 +729,10 @@ def _declare_war_for_cores_and_claims(bag, context, ai_name, my_enemies, my_mast
     if my_master and my_type == c.PUPPET_TYPE_INTEGRATED:
         return
 
-    current_turn = queries.get_total_turns(world_state.time_manager)
-    turns_to_wait = int(world_state.scenario_settings.get("turns_to_wait_before_war", c.TURNS_TO_WAIT_BEFORE_WAR))
-    if current_turn < turns_to_wait:
+    if not scenario_options.ai_war_wait_is_over(world_state, ai_name):
         return
 
+    current_turn = queries.get_total_turns(world_state.time_manager)
     valid_war_targets = world.core_claim_targets(ai_name)
     if not valid_war_targets:
         return
@@ -828,8 +828,7 @@ def _drain_llm_requests(bag, context, ai_name, data, my_enemies, active_nations,
     data["ai_requests"] = []
 
     current_turn = queries.get_total_turns(world_state.time_manager)
-    turns_to_wait = int(world_state.scenario_settings.get(
-        "turns_to_wait_before_war", c.TURNS_TO_WAIT_BEFORE_WAR))
+    war_wait_is_over = scenario_options.ai_war_wait_is_over(world_state, ai_name)
 
     for request in requests:
         target = request.get("target")
@@ -839,7 +838,7 @@ def _drain_llm_requests(bag, context, ai_name, data, my_enemies, active_nations,
         if current_turn - request.get("turn", 0) > ai_tuning.AI_REQUEST_LIFETIME:
             continue
 
-        legal = (current_turn >= turns_to_wait
+        legal = (war_wait_is_over
                  and target not in my_enemies
                  and target in world.war_targets(ai_name)
                  and not queries.are_in_same_faction(ai_name, target, world_state.nation_data)
@@ -1130,9 +1129,7 @@ def _fabricate_claims_on_weaker_neighbors(context, ai_name, data, my_master, my_
     """Section 5: while at peace, fabricates a claim on a weaker nearby
     neighbor we don't already have a wargoal or claim against."""
     world_state = world_for(context)
-    current_turn = queries.get_total_turns(world_state.time_manager)
-    turns_to_wait = int(world_state.scenario_settings.get("turns_to_wait_before_war", c.TURNS_TO_WAIT_BEFORE_WAR))
-    if current_turn < turns_to_wait:
+    if not scenario_options.ai_war_wait_is_over(world_state, ai_name):
         return
 
     # Sorted for the same reason as the war-target loop above: this one also

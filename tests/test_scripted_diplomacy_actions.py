@@ -301,6 +301,27 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         self.assertEqual(saved, [{"require_leader": False}, {"provinces": [province_id], "source_country": None,
                                                              "unit_type": None, "country": "B", "quantity": 2}])
 
+    def test_ai_war_waits_apply_by_country_and_survive_save(self):
+        world = self.game.world
+        world.ai_war_waits = {country: scenario_options.parse_ai_war_wait(text) for country, text in (
+            (scenario_options.ALL_COUNTRIES, "1941-01-01"), ("C", " 1939-09-01 "), ("D", "4"))}
+        world.scenario_settings["turns_to_wait_before_war"] = 6
+        time = world.time_manager
+        for (year, month, day, turn), over in (((1939, 7, 30, 3), ""), ((1939, 7, 30, 4), "D"), ((1939, 8, 1, 4), "CD"),
+                                               ((1941, 0, 1, 4), "ABCD")):
+            time.year, time.month_index, time.day, time.total_turns = year, month, day, turn
+            with self.subTest(year=year, month=month, turn=turn):
+                self.assertEqual("".join(country for country in "ABCD" if scenario_options.ai_war_wait_is_over(world, country)), over)
+
+        saved = json.loads(json.dumps(queries.build_save_dict(self.game, include_provinces=False)))
+        self.assertEqual(saved["ai_war_waits"], world.ai_war_waits)
+
+        # Like global rules, the waits need scripted events. Without them the scenario setting applies.
+        world.scenario_settings["use_scripted_events"] = False
+        self.assertFalse(scenario_options.ai_war_wait_is_over(world, "D"))
+        time.total_turns = 6
+        self.assertTrue(scenario_options.ai_war_wait_is_over(world, "C"))
+
     def test_guarantee_and_access_requests_are_queued_through_normal_diplomacy(self):
         self.game.world.nation_data["A"]["scripted_events"] = [
             event("Guarantee Independence", "B"),

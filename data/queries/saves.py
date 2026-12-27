@@ -361,6 +361,7 @@ def build_save_dict(context, *, include_provinces=True, compact_nations=False, i
         "scenario_metadata": normalized_scenario_metadata(world_state.scenario_metadata),
         "standalone_export_settings": normalized_standalone_export_settings(world_state.standalone_export_settings),
         "global_rules": world_state.global_rules,
+        "ai_war_waits": world_state.ai_war_waits,
         "default_research": world_state.default_research,
         "research_years": get_research_years(context=context),
         "unit_event_log": unit_events.saved_log(context),

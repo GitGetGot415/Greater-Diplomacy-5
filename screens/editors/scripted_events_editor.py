@@ -580,6 +580,113 @@ class _GlobalRulesScreen(_ModalScreen):
 
 
 # ==========================================
+# AI WAR WAIT EDITOR
+# ==========================================
+
+class _AIWarWaitScreen(_ModalScreen):
+    """The first turn or date on which AI countries may declare war, for all countries or for one.
+
+    map_logic/scenario_options.py owns the meaning of WorldState.ai_war_waits.
+    """
+    PANEL_SIZE = (960, 580)
+    LIST_W = 460
+    FORM_W = 380
+    ROW_H = 30
+
+    def __init__(self, game_state, map_ref):
+        super().__init__(game_state, "AI War Wait")
+        self.map_ref = map_ref
+        self.country = scenario_options.ALL_COUNTRIES
+
+        nation_data = map_ref.world.nation_data
+        # Like global rules, a wait can name a country that does not exist yet.
+        country_ids = sorted((cid for cid in nation_data if cid not in c.UNPLAYABLE_NATIONS),
+                             key=lambda cid: queries.get_country_display_name(cid, nation_data).lower())
+        self.country_items = [("All Countries", scenario_options.ALL_COUNTRIES),
+                              *queries.country_picker_items(country_ids, nation_data)]
+
+        p = self.panel_rect
+        self.list_x = p.x + self.PAD
+        self.list_top = p.y + 82
+        self.list_view_h = p.bottom - 20 - self.list_top
+        self.form_x = self.list_x + self.LIST_W + 24
+        self.until_field = TextField(self.form_x, p.y + 170, self.FORM_W, 36)
+        self.select(self.country)
+
+    @property
+    def waits(self):
+        return self.map_ref.world.ai_war_waits
+
+    @property
+    def listening_for(self):
+        return self.until_field.active
+
+    def _country_name(self, country):
+        if country == scenario_options.ALL_COUNTRIES:
+            return "All Countries"
+        return queries.get_country_display_name(country, self.map_ref.world.nation_data)
+
+    def select(self, country):
+        self.country = country
+        self.until_field.text = scenario_options.ai_war_wait_text(self.waits[country]) if country in self.waits else ""
+        self.until_field.active = False
+        self.refresh_ui()
+
+    def set_wait(self):
+        until = scenario_options.parse_ai_war_wait(self.until_field.text)
+        if until is None:
+            dialogs.show_error("AI War Wait", "Use a turn number or YYYY-MM-DD. In GD5 every month has 30 days.")
+            return
+        self.waits[self.country] = until
+        self.select(self.country)
+
+    def delete_wait(self):
+        self.waits.pop(self.country, None)
+        self.select(self.country)
+
+    def refresh_ui(self):
+        p = self.panel_rect
+        self.elements = [Button(self.form_x, p.bottom - 56, "small", "red", "Close", self.exit_screen, sound_kind="back")]
+
+        self.pane("waits").content_rect = pygame.Rect(self.list_x, self.list_top, self.LIST_W, self.list_view_h)
+        self.scroll.content_rect = self.pane("waits").content_rect
+        row_w = self.LIST_W - 24
+        countries = sorted(self.waits, key=lambda country: (country != scenario_options.ALL_COUNTRIES, self._country_name(country).lower()))
+        for i, y in self.pane_rows("waits", len(countries), self.list_top, self.list_view_h, row_h=self.ROW_H):
+            country, until = countries[i], self.waits[countries[i]]
+            text = f"{self._country_name(country)}: {'turn ' if 'turn' in until else ''}{scenario_options.ai_war_wait_text(until)}"
+            btn = self.button(self.list_x, y, row_w, "blue", text_utils.truncate_chars(text, row_w // 9),
+                              lambda cid=country: self.select(cid), sound_kind="select_sub_category")
+            btn.is_selected = country == self.country
+            btn.is_scrollable = True
+            btn.click_guard = self.pane("waits").guard
+            self.elements.append(btn)
+
+        delete_btn = self.button(self.form_x + 128, p.y + 224, 120, "red", "Delete", self.delete_wait)
+        delete_btn.apply_state(enabled=self.country in self.waits, color="red")
+        self.elements += [
+            self.combo(self.form_x, p.y + 104, self.FORM_W, self.country, self.country_items, "Country", self.select,
+                       display_value=self._country_name(self.country)),
+            self.until_field,
+            self.button(self.form_x, p.y + 224, 120, "blue", "Set", self.set_wait),
+            delete_btn,
+        ]
+
+    def additional_events(self, event):
+        self.route_pane_scroll(event, {"waits": self.pane("waits").content_rect})
+
+    def draw_body(self, surface):
+        p = self.panel_rect
+        self.label(surface, "No War Declarations Before:", (self.list_x, self.list_top - 20))
+        self.label(surface, "Country:", (self.form_x, p.y + 84))
+        self.label(surface, "Turn or Date (YYYY-MM-DD):", (self.form_x, p.y + 150))
+        if not self.waits:
+            self.label(surface, "No waits yet.", (self.list_x + 4, self.list_top + 6), c.UI_TEXT_MUTED)
+        self.draw_list_scrollbar(surface, self.list_x + self.LIST_W - 18, self.list_top,
+                                 self.list_view_h, scroll=self.pane("waits"))
+
+
+# ==========================================
 # EVENT WINDOW
 # ==========================================
 
@@ -1106,11 +1213,12 @@ class _EventEditScreen(_ModalScreen):
 
 class Scripted_Events_Editor_Screen(_ModalScreen):
     NAT_W = 260
-    # Left column, top to bottom, as offsets from the panel top: Back, Global Rules,
+    # Left column, top to bottom, as offsets from the panel top: Back, Global Rules, AI War Wait,
     # the nation list, then Variables. The nation list fills the space between.
     BACK_Y = 16
     GLOBAL_RULES_Y = 62
-    NATIONS_TOP = 124
+    AI_WAR_WAIT_Y = 104
+    NATIONS_TOP = 166
     VARIABLES_Y = 624
     VARIABLES_GAP = 12
 
@@ -1241,6 +1349,10 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
         _run(_GlobalRulesScreen(self.map_screen, self.map_ref))
         self.refresh_ui()
 
+    def open_ai_war_wait(self):
+        _run(_AIWarWaitScreen(self.map_screen, self.map_ref))
+        self.refresh_ui()
+
     # -- rendering ------------------------------------------------------ #
 
     def refresh_ui(self):
@@ -1249,6 +1361,8 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
             make_back_button(self.exit_screen, pos=(self.nat_x, p.y + self.BACK_Y)),
             self.button(self.nat_x, p.y + self.GLOBAL_RULES_Y, self.NAT_W - 24, "green", "Global Rules",
                         self.open_global_rules),
+            self.button(self.nat_x, p.y + self.AI_WAR_WAIT_Y, self.NAT_W - 24, "green", "AI War Wait",
+                        self.open_ai_war_wait),
             self.button(self.nat_x, p.y + self.VARIABLES_Y, self.NAT_W - 24, "orange", "Variables",
                         self.open_variables),
         ]

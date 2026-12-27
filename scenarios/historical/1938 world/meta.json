@@ -17038,7 +17038,7 @@
   "script_variables": [],
   "tactical_player_unit_id": null,
   "version": "v56",
-  "generated_at": "2026-12-26T17:41:07.642724",
+  "generated_at": "2026-12-26T18:46:47.766310",
   "date": {
     "day": 15,
     "month": 0,
@@ -17077,6 +17077,11 @@
     }
   },
   "global_rules": [],
+  "ai_war_waits": {
+    "": {
+      "date": "1940-01-15"
+    }
+  },
   "default_research": {
     "infantry_type": 32,
     "cavalry": 32,

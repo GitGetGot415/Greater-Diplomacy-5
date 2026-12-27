@@ -311,6 +311,31 @@ class NearbySeaTargetTests(unittest.TestCase):
         self.assertEqual([(choice.action, choice.target) for choice in bag.ranked()],
                          [("WAR_DECLARATION", "B")])
 
+    def test_an_ai_war_wait_replaces_the_scenario_wait(self):
+        game = self.make_game()
+        data, active = game.world.nation_data["A"], {"A", "B", "C", "D"}
+        game.world.time_manager.total_turns = 5
+
+        def claims_and_wars():
+            data["claim_queue"], data["claims"], data["diplo_cooldowns"] = [], [], {}
+            ai_diplomacy._fabricate_claims_on_weaker_neighbors(game, "A", data, "", [], active, ai_world.build(game))
+            data["claims"] = [game.home_of("B")["id"]]
+            data["ai_requests"] = [{"target": "B", "action": "WAR_DECLARATION", "turn": 5}]
+            world, declared = ai_world.build(game), []
+            for propose in (lambda bag: ai_diplomacy._declare_war_for_cores_and_claims(bag, game, "A", [], "", "", False, active, world),
+                            lambda bag: ai_diplomacy._drain_llm_requests(bag, game, "A", data, [], active, world)):
+                bag = ac.Collector("A", data["pending_diplomacy"])
+                propose(bag)
+                declared.append(len(bag.ranked()))
+            return len(data["claim_queue"]), declared
+
+        for setting, waits, allowed in ((0, {}, True), (0, {"A": {"turn": 6}}, False), (50, {"A": {"turn": 5}}, True),
+                                        (50, {"B": {"turn": 0}}, False)):
+            with self.subTest(setting=setting, waits=waits):
+                game.world.scenario_settings["turns_to_wait_before_war"] = setting
+                game.world.ai_war_waits = waits
+                self.assertEqual(claims_and_wars(), (1, [1, 1]) if allowed else (0, [0, 0]))
+
 
 class TradePartnerTests(unittest.TestCase):
     """Who a nation offers trade to, and how many offers it makes a turn."""

@@ -32,6 +32,8 @@ class WorldState:
     diplomacy_revision: int = 0
     script_variables: list = field(default_factory=list)
     global_rules: list = field(default_factory=list)
+    # The map maker's waits before AI countries may declare war. map_logic/scenario_options.py owns the shape.
+    ai_war_waits: dict = field(default_factory=dict)
     default_research: object = None
     default_focus_tree: dict = field(default_factory=dict)
     time_manager: TimeHandler = field(default_factory=TimeHandler)

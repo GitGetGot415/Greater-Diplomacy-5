@@ -434,6 +434,8 @@ def _restore_session_properties(context, save_meta):
         world_state.script_variables = save_meta.get("script_variables", [])
         # Saves written before global rules existed have none.
         world_state.global_rules = save_meta.get("global_rules", [])
+        # Saves written before this field existed have no waits.
+        world_state.ai_war_waits = save_meta.get("ai_war_waits", {})
 
         world_state.time_manager = TimeHandler(start_year=save_meta["date"]["year"])
         world_state.time_manager.day = save_meta["date"]["day"]
@@ -447,6 +449,7 @@ def _restore_session_properties(context, save_meta):
         world_state.default_research = None
         world_state.script_variables = []
         world_state.global_rules = []
+        world_state.ai_war_waits = {}
         world_state.time_manager = TimeHandler(start_year=c.START_YEAR)
 
     use_saved_game_state = not (session_state.selection_mode or session_state.is_editor)

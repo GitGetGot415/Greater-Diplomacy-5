@@ -90,6 +90,33 @@ class EditorScreenSmokeTests(unittest.TestCase):
         finally:
             self.map.world.global_rules = saved_rules
 
+    def test_scripted_events_ai_war_wait_set_change_and_delete(self):
+        from screens.editors import scripted_events_editor as se
+        from map_logic import scenario_options
+        saved_waits = self.map.world.ai_war_waits
+        self.map.world.ai_war_waits = {}
+        try:
+            screen = se._AIWarWaitScreen(self.map, self.map)
+            everyone, country = (cid for _label, cid in (item[:2] for item in screen.country_items[:2]))
+            self.assertEqual(everyone, scenario_options.ALL_COUNTRIES)
+            for chosen, text in ((everyone, "1941-01-01"), (country, "20"), (country, "1939-09-01")):
+                screen.select(chosen)
+                screen.until_field.text = text
+                screen.set_wait()
+            with mock.patch("ui.dialogs.show_error") as show_error:
+                for text in ("", "soon", "1939-13-01", "-1"):
+                    screen.until_field.text = text
+                    screen.set_wait()
+            self.assertEqual(show_error.call_count, 4)
+            self.assertEqual(self.map.world.ai_war_waits, {everyone: {"date": "1941-01-01"}, country: {"date": "1939-09-01"}})
+            self.exercise(screen)
+            screen.select(country)
+            self.assertEqual(screen.until_field.text, "1939-09-01")
+            screen.delete_wait()
+            self.assertEqual(self.map.world.ai_war_waits, {everyone: {"date": "1941-01-01"}})
+        finally:
+            self.map.world.ai_war_waits = saved_waits
+
     def test_scripted_events_event_edit(self):
         from screens.editors import scripted_events_editor as se
         target = self.map.session.player_country

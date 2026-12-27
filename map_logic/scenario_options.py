@@ -116,6 +116,38 @@ def _date(world, _country, date, operator):
     return scenario_rules.compare_values((time.year, time.month_index + 1, time.day), operator, parse_date(date))
 
 
+# The key in world.ai_war_waits for the wait that every country without its own one uses.
+# No country has a blank ID.
+ALL_COUNTRIES = ""
+
+
+def parse_ai_war_wait(text):
+    """Read {"turn": number} or {"date": "YYYY-MM-DD"} from the editor's text, or None when it is neither."""
+    text = text.strip()
+    if text.isdecimal():
+        return {"turn": int(text)}
+    return {"date": text} if parse_date(text) else None
+
+
+def ai_war_wait_text(until):
+    """The text that parse_ai_war_wait reads back."""
+    return str(until["turn"] if "turn" in until else until["date"])
+
+
+def ai_war_wait_is_over(world, country):
+    """Whether this AI country may start wars and fabricate claims for them.
+
+    The country's own wait applies first, then the one for all countries, then
+    the scenario setting. Like global rules, the waits apply only while the
+    scenario's scripted events are enabled.
+    """
+    enabled = queries.get_scenario_flag("use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS, world.scenario_settings)
+    waits = world.ai_war_waits if enabled else {}
+    until = (waits.get(country) or waits.get(ALL_COUNTRIES)
+             or {"turn": int(world.scenario_settings.get("turns_to_wait_before_war", c.TURNS_TO_WAIT_BEFORE_WAR))})
+    return all(CONDITIONS[kind].apply(world, country, operator=">=", **{kind: value}) for kind, value in until.items())
+
+
 def _queue_claim(context, country, province):
     return ownership.queue_scenario_claim(context.world, country, province, require_foreign=True)
 
