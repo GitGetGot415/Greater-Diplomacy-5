@@ -475,7 +475,23 @@
     "center": [52, 51],
     "neighbors": [9, 1],
     "owner": "United States of America",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "ce6dda579ac747f68a509786c0f741b3",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "United States of America",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -869,7 +885,23 @@
     "center": [298, 102],
     "neighbors": [100, 81, 19, 12],
     "owner": "United States of America",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "f59c38a4612642179c4df45938c7dd40",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "United States of America",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -3808,7 +3840,23 @@
     "center": [1356, 202],
     "neighbors": [48, 233, 200, 199],
     "owner": "United Kingdom",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "054501a5c5d644639b819c168e4ee2f1",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "United Kingdom",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -4722,7 +4770,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Factory Lvl 1"],
     "resources": {},
     "cores": ["Soviet Union", "Belarus"],
     "json_key": "(238, 0, 0)",
@@ -5373,7 +5421,23 @@
     "center": [335, 238],
     "neighbors": [192, 325, 262, 12, 307, 278, 217],
     "owner": "United States of America",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "d528b410f02f45c489c195ca04c92284",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "United States of America",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -5480,7 +5544,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Factory Lvl 1"],
     "resources": {},
     "cores": ["German Reich", "Poland"],
     "json_key": "(12, 1, 0)",
@@ -5754,7 +5818,23 @@
     "center": [1424, 238],
     "neighbors": [292, 237, 111, 276, 317, 253],
     "owner": "United Kingdom",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "0026450cb18b4ab19efd52118b1882ee",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "United Kingdom",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -6617,7 +6697,23 @@
     "center": [1422, 255],
     "neighbors": [280, 330, 276, 292],
     "owner": "United Kingdom",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "f1ddc004eada44fba066386b008bc184",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "United Kingdom",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -8013,7 +8109,23 @@
     "center": [629, 286],
     "neighbors": [354, 294, 455, 170, 523, 467, 244, 371],
     "owner": "United States of America",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "93b8e0dbcc144bf5951ed6e28fb3afcd",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "United States of America",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -8397,7 +8509,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Czechoslovakia", "Czechia"],
+    "cores": ["German Reich", "Czechoslovakia", "Czechia"],
     "json_key": "(133, 1, 0)",
     "map_color": [133, 1, 0]
   },
@@ -8844,7 +8956,7 @@
     "orders": [],
     "buildings": ["Factory Lvl 1"],
     "resources": {},
-    "cores": ["Czechoslovakia", "Czechia"],
+    "cores": ["German Reich", "Czechoslovakia", "Czechia"],
     "json_key": "(154, 1, 0)",
     "map_color": [154, 1, 0]
   },
@@ -8963,7 +9075,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Factory Lvl 1"],
     "resources": {
       "Coal": 50
     },
@@ -9288,7 +9400,23 @@
     "center": [1492, 289],
     "neighbors": [392, 424, 464, 406, 441],
     "owner": "Luxembourg",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "457142f29662404e96aaea8808231221",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "Luxembourg",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -9896,7 +10024,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Czechoslovakia", "Czechia"],
+    "cores": ["German Reich", "Czechoslovakia", "Czechia"],
     "json_key": "(196, 1, 0)",
     "map_color": [196, 1, 0]
   },
@@ -9997,7 +10125,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Factory Lvl 1"],
     "resources": {},
     "cores": ["France"],
     "json_key": "(201, 1, 0)",
@@ -11372,7 +11500,7 @@
     "orders": [],
     "buildings": ["Factory Lvl 1"],
     "resources": {},
-    "cores": ["Austria"],
+    "cores": ["German Reich", "Austria"],
     "json_key": "(253, 1, 0)",
     "map_color": [253, 1, 0]
   },
@@ -11919,7 +12047,23 @@
     "center": [888, 329],
     "neighbors": [580, 485, 535, 541, 382],
     "owner": "United States of America",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "cf31d5d8c0084c12a0988db0ed32be94",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "United States of America",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -12064,7 +12208,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Austria"],
+    "cores": ["German Reich", "Austria"],
     "json_key": "(27, 2, 0)",
     "map_color": [27, 2, 0]
   },
@@ -12529,7 +12673,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Austria"],
+    "cores": ["German Reich", "Austria"],
     "json_key": "(48, 2, 0)",
     "map_color": [48, 2, 0]
   },
@@ -12564,7 +12708,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Austria"],
+    "cores": ["German Reich", "Austria"],
     "json_key": "(49, 2, 0)",
     "map_color": [49, 2, 0]
   },
@@ -12958,7 +13102,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Austria"],
+    "cores": ["German Reich", "Austria"],
     "json_key": "(69, 2, 0)",
     "map_color": [69, 2, 0]
   },
@@ -13233,7 +13377,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Austria"],
+    "cores": ["German Reich", "Austria"],
     "json_key": "(84, 2, 0)",
     "map_color": [84, 2, 0]
   },
@@ -13318,7 +13462,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Austria"],
+    "cores": ["German Reich", "Austria"],
     "json_key": "(89, 2, 0)",
     "map_color": [89, 2, 0]
   },
@@ -13431,7 +13575,23 @@
     "center": [823, 347],
     "neighbors": [673, 579, 612, 548, 636],
     "owner": "United States of America",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "aa0f50d3664d424292c2bd0c9822df09",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "United States of America",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -14787,7 +14947,23 @@
     "center": [719, 364],
     "neighbors": [707, 655, 720, 497, 690, 660, 630],
     "owner": "United States of America",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "20218392ec6240aa841937549ce635c7",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "United States of America",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -18163,7 +18339,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Factory Lvl 1"],
     "resources": {
       "Oil": 50
     },
@@ -20284,7 +20460,23 @@
     "center": [405, 454],
     "neighbors": [992, 803, 875, 1037, 912, 795, 1055],
     "owner": "United States of America",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "1a2aee631c5644a9acd864e8b32317a3",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "United States of America",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -22147,7 +22339,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Spain"],
+    "cores": ["Spanish Empire", "Spain"],
     "json_key": "(237, 3, 0)",
     "map_color": [237, 3, 0]
   },
@@ -22451,6 +22643,21 @@
         },
         "naval_unit": false,
         "custom_name": "1st Monoplane Bomber Division (II)"
+      },
+      {
+        "unit_id": "18f89da4c4684da4912607bee017f46f",
+        "type": "Monoplane Fighter II",
+        "owner": "Japan",
+        "health": 3200,
+        "max_health": 3200,
+        "speed": 1,
+        "attack": 300,
+        "defense": 60,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
       }
     ],
     "building_queue": [],
@@ -22833,7 +23040,23 @@
     "center": [2691, 474],
     "neighbors": [1057, 1072, 1015, 1084, 927],
     "owner": "Japan",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "fa7d96ffa25d4644ad8083a475a09740",
+        "type": "Medium Tank II",
+        "owner": "Japan",
+        "health": 3000,
+        "max_health": 3000,
+        "speed": 2,
+        "attack": 3000,
+        "defense": 175,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -22867,7 +23090,23 @@
     "center": [2721, 468],
     "neighbors": [1031, 927],
     "owner": "Japan",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "711d62d36742479d9fea801075845562",
+        "type": "Destroyer X",
+        "owner": "Japan",
+        "health": 6000,
+        "max_health": 6000,
+        "speed": 1,
+        "attack": 3900,
+        "defense": 380,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -22939,7 +23178,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Factory Lvl 1"],
     "resources": {},
     "cores": ["Algeria"],
     "json_key": "(12, 4, 0)",
@@ -23141,7 +23380,23 @@
     "center": [489, 492],
     "neighbors": [1027, 1159, 1128, 908, 1037, 882, 1145],
     "owner": "United States of America",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "57b06cf6852043c4ac0dc9a0dcd83aeb",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "United States of America",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -23672,7 +23927,23 @@
     "center": [2679, 488],
     "neighbors": [1056, 1121, 1093, 1030, 1139, 1015, 1084],
     "owner": "Japan",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "7685243122824590bd98c13a0f4959be",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "Japan",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -25943,7 +26214,23 @@
     "center": [2727, 516],
     "neighbors": [1169, 1210, 1131, 927],
     "owner": "Japan",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "2909c47167714106ad15241bca177d90",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "Japan",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -27036,7 +27323,7 @@
     "owner": "Japan",
     "units": [
       {
-        "unit_id": "575c1064a00f42f2b92208cfc902e3d6",
+        "unit_id": "6dc8545bec474103897758d425234884",
         "type": "Squad-Automatic Infantry V",
         "owner": "Japan",
         "health": 1540,
@@ -27048,12 +27335,10 @@
         "order": {
           "type": "MOVE",
           "path": []
-        },
-        "naval_unit": false,
-        "custom_name": "15th Infantry Division (1937)"
+        }
       },
       {
-        "unit_id": "eb97df710a844ff195128c0629e2d717",
+        "unit_id": "2d21a2a1350545aa9d1e9228b854a220",
         "type": "Squad-Automatic Infantry V",
         "owner": "Japan",
         "health": 1540,
@@ -27065,26 +27350,7 @@
         "order": {
           "type": "MOVE",
           "path": []
-        },
-        "naval_unit": false,
-        "custom_name": "16th Infantry Division (1937)"
-      },
-      {
-        "unit_id": "ebfffc43179f40189557d18d1c8d3e03",
-        "type": "Monoplane Fighter II",
-        "owner": "Japan",
-        "health": 3200,
-        "max_health": 3200,
-        "speed": 1,
-        "attack": 300,
-        "defense": 60,
-        "level": 0,
-        "order": {
-          "type": "MOVE",
-          "path": []
-        },
-        "naval_unit": false,
-        "custom_name": "1st Monoplane Fighter Division (II)"
+        }
       }
     ],
     "building_queue": [],
@@ -27120,7 +27386,23 @@
     "center": [531, 550],
     "neighbors": [1285, 1189, 1159, 1175, 1145],
     "owner": "United States of America",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "2d799ea0ce83482b88150bf9f25eb5e9",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "United States of America",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -27345,7 +27627,7 @@
     "owner": "Japan",
     "units": [
       {
-        "unit_id": "953325d595e648a3b16a9e4f5b9455db",
+        "unit_id": "30aa5019ccd94a7ebc44396e2936b739",
         "type": "Squad-Automatic Infantry V",
         "owner": "Japan",
         "health": 1540,
@@ -27357,12 +27639,10 @@
         "order": {
           "type": "MOVE",
           "path": []
-        },
-        "naval_unit": false,
-        "custom_name": "17th Infantry Division (1937)"
+        }
       },
       {
-        "unit_id": "2e30854935ef4e3eac8e253fc0f60c92",
+        "unit_id": "3515378e5777404eb7538630f6ab3e93",
         "type": "Squad-Automatic Infantry V",
         "owner": "Japan",
         "health": 1540,
@@ -27374,26 +27654,7 @@
         "order": {
           "type": "MOVE",
           "path": []
-        },
-        "naval_unit": false,
-        "custom_name": "18th Infantry Division (1937)"
-      },
-      {
-        "unit_id": "ad79afbbd2de47ca92e1b2c3fe5da9c1",
-        "type": "Destroyer X",
-        "owner": "Japan",
-        "health": 6000,
-        "max_health": 6000,
-        "speed": 1,
-        "attack": 3900,
-        "defense": 380,
-        "level": 0,
-        "order": {
-          "type": "MOVE",
-          "path": []
-        },
-        "naval_unit": true,
-        "custom_name": "3rd Destroyer (X)"
+        }
       }
     ],
     "building_queue": [],
@@ -32271,7 +32532,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Factory Lvl 1"],
     "resources": {},
     "cores": ["Mexico"],
     "json_key": "(188, 5, 0)",
@@ -32284,7 +32545,23 @@
     "center": [3012, 644],
     "neighbors": [1153],
     "owner": "Japan",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "9551fc12d93a4f12849b47443b3dec86",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "Japan",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -33637,7 +33914,23 @@
     "center": [3002, 688],
     "neighbors": [1153],
     "owner": "United States of America",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "d390fb6901b3471890121869792c644c",
+        "type": "Squad-Automatic Infantry V",
+        "owner": "United States of America",
+        "health": 1540,
+        "max_health": 1540,
+        "speed": 1,
+        "attack": 320,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
