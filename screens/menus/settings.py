@@ -270,7 +270,7 @@ def render_settings_buttons(settings_screen):
             # MAJOR lets the LLM drive diplomacy for the countries a player notices,
             # between FULL's human-facing diplomacy and ABSOLUTE's every country.
             screen.elements.extend(make_option_buttons([(SETTINGS_X + index * SETTINGS_AI_PROVIDER_STEP_X, SETTINGS_AI_IMMERSION_Y, level, f"{level} AI") for index, level in enumerate(c.AI_IMMERSION_LEVELS)], screen.set_ai_immersion_level, screen.ai_immersion_level, size=(108, 32), color="red"))
-            screen.ai_thread_slider = Slider(SETTINGS_SECOND_X + 38, SETTINGS_AI_THREAD_Y, SETTINGS_SLIDER_WIDTH, f"Maximum AI Threads: {screen.ai_threads}", (screen.ai_threads - 1) / 7.0, screen.set_ai_threads)
+            screen.ai_thread_slider = Slider(SETTINGS_SECOND_X + 38, SETTINGS_AI_THREAD_Y, SETTINGS_SLIDER_WIDTH, f"Maximum AI Threads: {screen.ai_threads}", (screen.ai_threads - c.MIN_AI_THREADS) / (c.MAX_AI_THREADS - c.MIN_AI_THREADS), screen.set_ai_threads)
             screen.elements.append(screen.ai_thread_slider)
             screen.elements.append(make_toggle_button(SETTINGS_X, SETTINGS_AI_INJECTION_Y, SETTINGS_OPTION_SIZE, SETTINGS_INFO["prompt_injection_protection"][0], screen.prompt_injection_protection, screen.toggle_prompt_injection_protection))
             screen.add_setting_info("prompt_injection_protection", SETTINGS_AI_INJECTION_Y)
@@ -623,8 +623,8 @@ class Settings(Screen):
         self.refresh_ui()
 
     def set_ai_threads(self, val):
-        # Scale 0.0-1.0 to 1-8
-        threads = 1 + int(val * 7)
+        # Scale 0.0-1.0 to MIN_AI_THREADS-MAX_AI_THREADS
+        threads = c.MIN_AI_THREADS + int(val * (c.MAX_AI_THREADS - c.MIN_AI_THREADS))
         self.ai_threads = threads
         self.controller.ai_threads = threads
         if self.ai_thread_slider is not None:

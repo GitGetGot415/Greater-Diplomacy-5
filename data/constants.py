@@ -355,6 +355,8 @@ AI_MODE_REENABLE_FALLBACK = get_starting_value("ai_defaults", "reenable_mode") #
 # hasn't moved the slider. A hosted provider answers concurrent requests
 # independently, so fanning out is close to free throughput; a local Ollama is
 # one model on one GPU, and four concurrent generations there just thrash it.
+MIN_AI_THREADS = 1
+MAX_AI_THREADS = 16
 DEFAULT_AI_THREADS = get_starting_value("settings_config.json", "ai_threads")
 DEFAULT_AI_THREADS_LOCAL = get_starting_value("ai_defaults", "local_threads")
 
