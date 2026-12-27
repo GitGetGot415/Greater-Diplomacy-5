@@ -44,7 +44,9 @@ def _accepted_landings(context, flights):
 
 
 def process_air_orders(context):
+    """Resolve every air mission. Returns (country, base, target) for each supply drop that got through."""
     world_state = world_for(context)
+    supply_drops = []
     missions = {}
     patrols = []
     reposition = []
@@ -73,7 +75,8 @@ def process_air_orders(context):
                 # battle, including multiple hostile powers (the shared lanes
                 # decide their wars). V2s form a separate immune mission.
                 immune = bool(queries.air_unit_stats(unit, context=context).get("air_interception_immune"))
-                missions.setdefault((order["target_id"], immune), []).append(unit)
+                # Supply for a besieged tile does not fly in formation with the enemy strikes on it.
+                missions.setdefault((order["target_id"], immune, order["type"] == "SUPPLY_DROP"), []).append(unit)
 
     coverage = {id(unit): queries.get_air_targets(context, unit, base, "AIR_PATROL")
                 for unit, base, _order in patrols}
@@ -81,7 +84,7 @@ def process_air_orders(context):
                  for key, force in missions.items()}
 
     def defenders_for(key):
-        target_id, immune = key
+        target_id, immune, _supply = key
         if immune:
             return []
         return [unit for unit, _base, _order in patrols
@@ -151,6 +154,8 @@ def process_air_orders(context):
                     target.setdefault("units", []).append(cargo)
                 unit_events.set_locations(target, cargo_units)
                 unit["order"] = {"type": "MOVE", "path": []}
+            elif unit["order"]["type"] == "SUPPLY_DROP":
+                supply_drops.append((queries.get_unit_combat_owner(unit), unit["order"]["base_id"], target["id"]))
             else:
                 strike_survivors.append(unit)
         survivors = strike_survivors
@@ -209,4 +214,5 @@ def process_air_orders(context):
             ship = next(ship for ship in target["units"] if ship.get("unit_id") == order["carrier_id"])
             ship.setdefault("carrier_aircraft", []).append(unit)
         unit["order"] = {"type": "MOVE", "path": []}
-    # Patrols persist; strikes, air drops, and repositioning resolve once.
+    # Patrols and supply drops persist; strikes, air drops, and repositioning resolve once.
+    return supply_drops

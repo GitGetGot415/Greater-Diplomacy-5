@@ -671,7 +671,7 @@ def get_ordinal(n):
 # Convoy rules until it is unpacked. These fields are unit-library tuning, not
 # duplicated frozen state in saves or network snapshots.
 AIR_TARGET_MISSION_TYPES = {"MOVE": "AIR_REPOSITION", "CARRIER": "AIR_REPOSITION",
-                            "STRIKE": "AIR_ATTACK", "AIR_DROP": "AIR_DROP"}
+                            "STRIKE": "AIR_ATTACK", "AIR_DROP": "AIR_DROP", "SUPPLY_DROP": "SUPPLY_DROP"}
 
 
 AIR_ORDER_TYPES = frozenset((*AIR_TARGET_MISSION_TYPES.values(), "AIR_PATROL"))
@@ -738,8 +738,8 @@ def air_unit_mission(unit):
         return priority if priority in AIR_INTERCEPTION_PRIORITIES else AIR_DEFAULT_PRIORITY
     if kind == "AIR_ATTACK":
         return "STRIKE"
-    if kind == "AIR_DROP":
-        return "AIR_DROP"
+    if kind in ("AIR_DROP", "SUPPLY_DROP"):
+        return kind
     if kind == "AIR_REPOSITION" or (kind == "MOVE" and order.get("path")):
         return "MOVE"
     return "NONE"

@@ -106,7 +106,7 @@ AIR_MISSION_ICONS = {mission: c.AIR_MISSION_ICONS[mission]
 
 class _AirMissionSelectScreen(ModalScreen):
     """One click selects an air mission; Back dismisses without changing it."""
-    PANEL_SIZE = (620, 570)
+    PANEL_SIZE = (620, 618)
     OPTION_TOP = 65
     OPTION_GAP = 48
     OPTION_INSET = 20
@@ -906,7 +906,7 @@ class UnitCommandControls:
         self._air_target_records = records
         self._air_target_mission = mission
         self.bombarding_unit_index = "GROUP_AIR" if row_key is None else row_key
-        self.targeting_label = {"MOVE": "movement", "CARRIER": "carrier", "STRIKE": "strike", "AIR_DROP": "air drop"}[mission]
+        self.targeting_label = {"MOVE": "movement", "CARRIER": "carrier", "STRIKE": "strike", "AIR_DROP": "air drop", "SUPPLY_DROP": "supply drop"}[mission]
         self.map_screen.show_feedback(
             f"Select a {self.targeting_label} target. Existing orders stay until a valid target is chosen. Esc cancels targeting.")
         self.refresh_ui()
@@ -1238,7 +1238,7 @@ class UnitCommandControls:
             return f"Bombard: P{order.get('target_id', '?')}", BOMBARD_TARGET_COLOR
         if order_type in queries.AIR_ORDER_TYPES:
             radius = queries.air_order_radius(unit, order_type, context=self.map_screen)
-            target_labels = {"AIR_ATTACK": "Strike", "AIR_REPOSITION": "Reposition", "AIR_DROP": "Air Drop"}
+            target_labels = {"AIR_ATTACK": "Strike", "AIR_REPOSITION": "Reposition", "AIR_DROP": "Air Drop", "SUPPLY_DROP": "Supply Drop"}
             if order.get("carrier_id"):
                 target_labels["AIR_REPOSITION"] = "Land on carrier"
             label = (f"Defend area: {order.get('priority', queries.AIR_DEFAULT_PRIORITY).lower()} first"

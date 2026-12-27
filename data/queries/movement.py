@@ -387,7 +387,7 @@ def air_move_order(context, unit, base, destination, mission=None, *, planned=()
                 unit, destination, world_state.nation_data) else
             "STRIKE" if air_move_is_strike(context, unit, destination) else "MOVE")
     if mission not in AIR_TARGET_MISSION_TYPES:
-        raise ValueError("Choose Move, Carrier, Strike, or Air Drop before selecting an air target.")
+        raise ValueError("Choose Move, Carrier, Strike, Air Drop, or Supply Drop before selecting an air target.")
     if mission not in available_air_missions(context, unit, base):
         raise ValueError("Air missions require a carrier or a land base outside ground combat.")
     if mission == "STRIKE" and not air_move_is_strike(context, unit, destination):

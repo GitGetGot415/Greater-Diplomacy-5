@@ -724,6 +724,7 @@ AIR_MISSION_CHOICES = (
     ("STRIKE", "Strike (select a target)", "Strike Selected"),
     ("TRANSPORT", "Transport (load or release ground units)", "Air Transport"),
     ("AIR_DROP", "Air Drop (select enemy land)", "Air Drop"),
+    ("SUPPLY_DROP", "Supply Drop (send this province's output)", "Supply Drop"),
     ("WEAKEST", "Defend area (weakest enemy missions targeted first)", "Weakest First"),
     ("STRONGEST", "Defend area (strongest enemy missions targeted first)", "Strongest First"),
     ("RANDOM", "Defend area (random enemy mission targeted first)", "Random First"),

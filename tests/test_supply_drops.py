@@ -1,8 +1,17 @@
 """Supply Drop calculation, orders, turn resolution, and mission help on small artificial maps."""
 
+import asyncio
+from copy import deepcopy
+from unittest import TestCase
+from unittest.mock import patch
+
 import data.constants as c
 from data import queries
+from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError, collect_map_commands
+from map_logic.system32 import air_processor, turn_processor
+from tests.air_fixtures import TransportFixture, tile, wing
 from tests.test_supply import SupplyFixture, division, game, province
+from tests.tournament_fixtures import fast_tournament_crypto
 
 
 class SupplyDropCalculationTests(SupplyFixture):
@@ -154,3 +163,178 @@ class SupplyDropCalculationTests(SupplyFixture):
         unit = division(pocket)
         snapshot = queries.SupplySnapshot(game(empty, lost, pocket)).with_supply_drops([("A", 1, 3), ("A", 2, 3)])
         self.assert_supply(snapshot, unit, 0, 0, 0)
+
+
+class SupplyDropTurnTests(SupplyFixture):
+    def setUp(self):
+        super().setUp()
+        self.library["Supply Test Transport"] = {"health": 100, "air_role": "transport", "air_range_px": 10, "air_transport_capacity": 1}
+        self.library["Supply Test Fighter"] = {"health": 100, "air_role": "fighter", "air_range_px": 10, "air_attack_multiplier": 1}
+        # Each province's center holds its ID, so distance follows the IDs.
+        self.enterContext(patch.object(queries, "air_distance_squared", side_effect=lambda _context, base, target: (base["id"] - target) ** 2))
+
+    def transport(self, base, target, **extra):
+        return division(base, kind="Supply Test Transport", attack=0,
+                        order={"type": "SUPPLY_DROP", "base_id": base["id"], "target_id": target["id"]}, **extra)
+
+    def resolve(self, world):
+        multipliers = []
+        combat = lambda _context: multipliers.append({unit["unit_id"]: queries.unit_supply_multiplier(unit)
+                                                       for tile in world.world.map_data.values() for unit in tile["units"]})
+        with (patch.object(c, "RECORD_HISTORY", False),
+              patch.object(turn_processor.politics, "tick", return_value=None),
+              patch.object(turn_processor.combat_processor, "process_combat", side_effect=combat),
+              patch.object(turn_processor.research_processor, "process_national_research")):
+            asyncio.run(turn_processor.resolve_turn_logic(world))
+        return multipliers[0]
+
+    def siege(self):
+        factory = province(1, "A", output=(100, 100, 100))
+        pocket = province(2, "A")
+        return factory, pocket, division(pocket), self.transport(factory, pocket)
+
+    def test_turn_supplies_combat_and_attrition_and_repeats_the_mission(self):
+        factory, pocket, unit, plane = self.siege()
+        world = game(factory, pocket)
+        income = queries.calculate_all_economies(world.world.map_data, world.world.nation_data, context=world)["A"]["total_inc"]
+        for _turn in range(2):
+            self.assertEqual(self.resolve(world)[unit["unit_id"]], 1)
+            self.assertEqual(unit["health"], 100)
+            self.assertIn(plane, factory["units"])
+            self.assertEqual(plane["order"], {"type": "SUPPLY_DROP", "base_id": 1, "target_id": 2})
+        self.assertEqual(queries.calculate_all_economies(world.world.map_data, world.world.nation_data, context=world)["A"]["total_inc"], income)
+        plane["order"] = {"type": "MOVE", "path": []}
+        self.assertEqual(self.resolve(world)[unit["unit_id"]], 0)
+        self.assertEqual(unit["health"], 90)
+
+    def test_interception_stops_the_delivery_and_keeps_the_supply_at_the_base(self):
+        factory, pocket, unit, plane = self.siege()
+        guard = division(factory)
+        enemy_base = province(3, "B")
+        division(enemy_base, "B", kind="Supply Test Fighter", attack=10000, order={"type": "AIR_PATROL", "priority": "WEAKEST", "base_id": 3})
+        multipliers = self.resolve(game(factory, pocket, enemy_base))
+        self.assertNotIn(plane, factory["units"])
+        self.assertEqual((multipliers[unit["unit_id"]], multipliers[guard["unit_id"]]), (0, 1))
+        self.assertEqual((unit["health"], guard["health"]), (90, 100))
+
+    def test_enemy_strike_on_the_same_tile_is_a_separate_flight(self):
+        factory, pocket, _unit, plane = self.siege()
+        enemy_base = province(3, "B")
+        division(enemy_base, "B", kind="Supply Test Fighter", attack=10000,
+                 order={"type": "AIR_ATTACK", "base_id": 3, "target_id": 2})
+        division(pocket, kind="Supply Test Fighter", attack=1, order={"type": "AIR_PATROL", "priority": "WEAKEST", "base_id": 2})
+        world = game(factory, pocket, enemy_base)
+        self.assertEqual(air_processor.process_air_orders(world), [("A", 1, 2)])
+        self.assertEqual(plane["health"], 100)
+
+    def test_delivered_fuel_lets_the_pocket_move_in_the_same_turn(self):
+        factory, pocket, unit, _plane = self.siege()
+        middle, far = province(3, "A", [2, 4]), province(4, "A", [3])
+        pocket["neighbors"], unit["speed"] = [3], 3
+        unit["order"] = {"type": "MOVE", "path": [3, 4]}
+        self.resolve(game(factory, pocket, middle, far))
+        self.assertIn(unit, far["units"])
+
+    def test_turn_cancels_a_mission_that_became_impossible(self):
+        factory, pocket, unit, plane = self.siege()
+        home = province(3, "A", [2])
+        pocket.update(owner="B", neighbors=[3])
+        unit["order"] = {"type": "MOVE", "path": [3]}
+        self.resolve(game(factory, pocket, home))
+        self.assertIn(unit, home["units"])
+        self.assertEqual(pocket["owner"], "B")
+        self.assertFalse(queries.air_unit_has_mission(plane), "The target is enemy land without friendly troops")
+
+    def test_mission_continues_after_the_supplied_troops_capture_the_target(self):
+        factory, pocket, _unit, plane = self.siege()
+        pocket["owner"] = "B"
+        self.resolve(game(factory, pocket))
+        self.assertEqual(pocket["owner"], "A")
+        self.assertEqual(plane["order"]["type"], "SUPPLY_DROP")
+
+
+@fast_tournament_crypto()
+class SupplyDropOrderTests(TransportFixture, TestCase):
+    def setUp(self):
+        self.set_up_transport()
+        self.target = tile(self.game, 4, 30)
+        queries.build_air_geometry(self.game)
+
+    def order(self, target, unit=None, base=None):
+        return queries.air_move_order(self.game, unit or self.plane, base or self.base, target, "SUPPLY_DROP")
+
+    def test_order_uses_half_move_range_and_shows_as_its_own_mission(self):
+        radius = queries.air_order_radius(self.plane, "AIR_REPOSITION") / 2
+        self.assertEqual(queries.air_order_radius(self.plane, "SUPPLY_DROP"), radius)
+        self.plane["order"] = self.order(self.target)
+        self.assertEqual(self.plane["order"], {"type": "SUPPLY_DROP", "base_id": 1, "target_id": 4})
+        self.assertEqual(queries.air_unit_mission_icon(self.plane), "SUPPLY_DROP")
+        far = tile(self.game, 5, int(self.base["center"][0] + radius + 1))
+        queries.build_air_geometry(self.game)
+        with self.assertRaises(ValueError):
+            self.order(far)
+
+    def test_order_requires_an_empty_transport_on_its_own_land(self):
+        bomber = wing(self.base, "Monoplane Bomber I")
+        with self.assertRaises(ValueError):
+            self.order(self.target, bomber)
+        self.plane["order"] = self.order(self.target)
+        self.load()
+        self.assertEqual(self.plane["order"]["type"], "MOVE", "Loading troops ends the supply mission")
+        with self.assertRaises(ValueError):
+            self.order(self.target)
+        queries.set_air_cargo(self.game, "A", self.plane, self.base, [])
+        self.base["owner"] = "C"
+        self.assertNotIn("SUPPLY_DROP", queries.available_air_missions(self.game, self.plane, self.base))
+        with self.assertRaises(ValueError):
+            self.order(self.target)
+
+    def test_target_is_own_land_or_land_with_friendly_ground_units(self):
+        nations = self.game.world.nation_data
+        sea = tile(self.game, 5, 36, water=True)
+        foreign = tile(self.game, 6, 42, owner="B")
+        queries.build_air_geometry(self.game)
+        for target in (sea, self.base, foreign):
+            with self.subTest(target=target["id"]), self.assertRaises(ValueError):
+                self.order(target)
+        ally = wing(foreign, "Fixture Cargo", "C")
+        with self.assertRaises(ValueError):
+            self.order(foreign)
+        for nation, other in (("A", "C"), ("C", "A")):
+            nations[nation]["at_war_with"].remove(other)
+        nations["A"]["puppets"], nations["C"]["master"] = ["C"], "A"
+        self.assertEqual(self.order(foreign)["target_id"], foreign["id"])
+        foreign["units"].remove(ally)
+        wing(foreign, "Fixture Cargo", "A")
+        self.assertEqual(self.order(foreign)["target_id"], foreign["id"])
+
+    def test_player_can_order_and_cancel_the_mission(self):
+        screen = self.screen()
+        screen.set_air_mission(self.plane, self.base, "SUPPLY_DROP")
+        self.assertEqual(self.plane["order"].get("type"), "MOVE")
+        screen.set_air_target(self.target)
+        self.assertEqual(self.plane["order"]["type"], "SUPPLY_DROP")
+        self.assertIn(f"P{self.target['id']}", screen._order_summary(0, self.plane)[0])
+        screen.set_air_mission(self.plane, self.base, "NONE")
+        self.assertFalse(queries.air_unit_has_mission(self.plane))
+
+    def test_realtime_and_tournament_accept_valid_orders_and_reject_others(self):
+        client = deepcopy(self.game)
+        plane = client.world.id_to_province[1]["units"][0]
+        plane["order"] = {"type": "SUPPLY_DROP", "base_id": 1, "target_id": 4}
+        commands = [command for command in collect_map_commands(client, "A") if command["type"] in ("air_transport", "unit_order")]
+        driver = MapRealtimeDriver(self.game)
+        canonical = driver.validate_draft("A", commands)
+        self.assertIn(plane["order"], [command.get("order") for command in canonical])
+        with self.assertRaises(RealtimeError):
+            driver.validate_draft("B", commands)
+        for bad in ({"target_id": 1}, {"target_id": "4"}, {"base_id": 2}, {"target_id": 999}):
+            broken = deepcopy(commands)
+            next(command for command in broken if (command.get("order") or {}).get("type") == "SUPPLY_DROP")["order"].update(bad)
+            with self.subTest(bad=bad), self.assertRaises(RealtimeError):
+                driver.validate_draft("A", broken)
+
+        self.assertEqual(self.import_client(client)["loaded"], 1)
+        self.assertEqual(self.plane["order"], plane["order"])
+        plane["order"]["target_id"] = 1
+        self.assertEqual(self.import_client(client)["rejected"], 1)

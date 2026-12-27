@@ -10,6 +10,7 @@ from map_logic import politics
 from map_logic.diplomacy import global_rules
 from data.queries.geometry import is_water_province
 from data.queries.diplomacy import are_at_war
+from data.queries.factions import friendly_nations_view
 from data.queries.unit_info import (
     AIR_CONVERT_TURNS,
     AIR_DEFAULT_PRIORITY,
@@ -93,6 +94,37 @@ def air_drop_target_is_legal(unit, target, nation_data):
         get_unit_combat_owner(unit), target.get("owner"), nation_data))
 
 
+def air_unit_can_supply_drop(unit, base, *, context=None):
+    """A supply drop moves the output of the aircraft's own land province, so the transport carries no troops."""
+    return (air_unit_can_transport(unit, context=context) and not unit.get("air_cargo")
+            and not is_water_province(base) and base.get("owner") == get_unit_combat_owner(unit))
+
+
+def supply_drop_target_is_legal(unit, base, target, nation_data, *, context=None):
+    """Supply your own land, where another transport can carry it onward, or land with your or allied ground units."""
+    if target is base or is_water_province(target):
+        return False
+    country = get_unit_combat_owner(unit)
+    if target.get("owner") == country:
+        return True
+    return any(other.get("health", 0) > 0 and unit_display_domain(other, context=context) == "LAND"
+               and country in friendly_nations_view(get_unit_combat_owner(other), nation_data)
+               and not are_at_war(country, get_unit_combat_owner(other), nation_data)
+               for other in target.get("units", []))
+
+
+def cancel_invalid_supply_drops(context):
+    """End repeated supply drops that the turn made impossible, so the next draft holds only legal orders."""
+    for base in world_for(context).map_data.values():
+        for unit in units_with_carrier_aircraft(base.get("units", [])):
+            order = unit.get("order")
+            if isinstance(order, dict) and order.get("type") == "SUPPLY_DROP":
+                try:
+                    canonical_air_order(context, unit, base, order)
+                except ValueError:
+                    unit["order"] = {"type": "MOVE", "path": []}
+
+
 def set_air_cargo(context, country_id, plane, base, cargo_ids):
     """Apply a validated cargo roster without using any client unit statistics."""
     world_state = world_for(context)
@@ -141,6 +173,8 @@ def set_air_cargo(context, country_id, plane, base, cargo_ids):
         cargo.pop("combat_stance", None)
         cargo.pop("lane_target", None)
     plane["air_cargo"] = selected
+    if selected and (plane.get("order") or {}).get("type") == "SUPPLY_DROP":
+        plane["order"] = {"type": "MOVE", "path": []}
 
 
 def air_transport_commands(context, country_id):
@@ -330,6 +364,8 @@ def available_air_missions(context, unit, base):
             missions.add("TRANSPORT")
         if air_unit_can_air_drop(unit, context=context):
             missions.add("AIR_DROP")
+        if air_unit_can_supply_drop(unit, base, context=context):
+            missions.add("SUPPLY_DROP")
         if air_unit_can_strike(unit, context=context):
             missions.add("STRIKE")
         if air_unit_can_patrol(unit, context=context):
@@ -364,7 +400,7 @@ def air_range_preview_kind(context, unit, destination=None):
 
 
 def air_order_radius(unit, kind, *, context=None):
-    """Air drops reserve half the transport's listed movement range for the return.
+    """Air drops and supply drops reserve half the transport's listed movement range for the return.
 
     Strategy and active policies scale the listed range before mission rules.
     """
@@ -375,7 +411,7 @@ def air_order_radius(unit, kind, *, context=None):
     radius = stats.get("air_range_px", 0)
     if nation_data is not None and unit.get("owner"):
         radius *= politics.axis_policy_multiplier(nation_data, unit["owner"], "aircraft_range")
-    if kind == "AIR_DROP":
+    if kind in ("AIR_DROP", "SUPPLY_DROP"):
         return radius / 2
     if kind == "AIR_REPOSITION" and not air_unit_can_transport(unit, context=context):
         return radius * 2
@@ -391,9 +427,9 @@ def get_air_unit_traits(unit_type, *, context=None):
     if air_unit_can_transport(unit, context=context):
         reposition = queries.air_order_radius(unit, "AIR_REPOSITION", context=context)
         return [f"Move range: {reposition:g} map pixels.",
-                f"Air Drop range: {queries.air_order_radius(unit, 'AIR_DROP', context=context):g} map pixels; returns to base.",
+                f"Air Drop and Supply Drop range: {queries.air_order_radius(unit, 'AIR_DROP', context=context):g} map pixels; returns to base.",
                 f"Transport capacity: {air_transport_capacity(unit, context=context)} ground units.",
-                "Move, Transport, and Air Drop missions; no strikes or area defense.",
+                "Move, Transport, Air Drop, and Supply Drop missions; no strikes or area defense.",
                 "Load and release your ground units on the same tile.",
                 "Cargo shares the carrier's proportional health loss.",
                 "Destroyed immediately when caught in ground combat."]
@@ -423,7 +459,7 @@ def get_air_combat_rules():
     return ["Aircraft act before ground units and ships move.",
             "Strikes hit without landing and do not capture land. Surviving aircraft return to their base.",
             "Tanks, armored cars, railroad guns, and submarines cannot damage aircraft that attack them. Other units can fire back.",
-            "Aircraft that defend an area intercept enemy strikes and air drops in range. They do not stop aircraft that only move.",
+            "Aircraft that defend an area intercept enemy strikes, air drops, and supply drops in range. They do not stop aircraft that only move.",
             "Fighters get their bonus damage only against other aircraft in the air.",
             "Combat width does not limit aircraft.",
             "\n".join(("Attack efficiency of n allied aircraft:",
@@ -506,13 +542,14 @@ def air_mission_radius_squared(context, unit, base, kind):
     if (kind == "AIR_PATROL" and not air_unit_can_patrol(unit, context=context)
             or kind == "AIR_ATTACK" and not air_unit_can_strike(unit, context=context)
             or kind == "AIR_DROP" and not air_unit_can_air_drop(unit, context=context)
+            or kind == "SUPPLY_DROP" and not air_unit_can_supply_drop(unit, base, context=context)
             or kind == "AIR_REPOSITION" and stats.get("air_consumable", False)):
         return None
     radius = queries.air_order_radius(unit, kind, context=context)
     return radius * radius
 
 
-_LAND_TARGET_MISSIONS = frozenset({"AIR_REPOSITION", "AIR_DROP"})
+_LAND_TARGET_MISSIONS = frozenset({"AIR_REPOSITION", "AIR_DROP", "SUPPLY_DROP"})
 
 
 def _air_target_within(context, base, target_id, target, radius_squared, land_only):
@@ -593,6 +630,8 @@ def canonical_air_order(context, unit, base, order):
         raise ValueError("Transport aircraft cannot strike.")
     if kind == "AIR_DROP" and not air_unit_can_air_drop(unit, context=context):
         raise ValueError("Air drops require a transport aircraft carrying ground units.")
+    if kind == "SUPPLY_DROP" and not air_unit_can_supply_drop(unit, base, context=context):
+        raise ValueError("Supply drops require an empty transport aircraft on your own land.")
     # A patrol from a carrier follows its ship to the next tile.
     follows_carrier = kind == "AIR_PATROL" and aircraft_carrier_of(unit, base) is not None
     base_id = base["id"] if follows_carrier else order.get("base_id", base["id"])
@@ -624,6 +663,8 @@ def canonical_air_order(context, unit, base, order):
             raise ValueError("Air strikes require enemy territory or enemy units.")
         if kind == "AIR_DROP" and not air_drop_target_is_legal(unit, target, world_state.nation_data):
             raise ValueError("Air drops require enemy land territory.")
+        if kind == "SUPPLY_DROP" and not supply_drop_target_is_legal(unit, base, target, world_state.nation_data, context=context):
+            raise ValueError("Supply drops require another of your land provinces, or land with your or allied ground units.")
         result["target_id"] = target_id
     return result
 
