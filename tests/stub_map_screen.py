@@ -41,7 +41,7 @@ UI_STATE = {
     "unit_view_bar_collapsed": False, "btn_unit_view_toggle": None,
     "army_custom_symbol_state": None,
     "_ignore_left_until_release": False, "_ignore_right_until_release": False,
-    "_unit_render_index_cache": None, "_combat_unit_view_cache": None,
+    "_unit_render_index_cache": None, "_combat_unit_view_cache": None, "_area_unit_cluster_cache": None,
     "_combat_bubble_records_cache": None, "_unit_roster_cache": None, "_map_surface_cache": None,
     "_fog_surface_cache": None, "_relations_viewpoint": None, "_relations_scores": {},
     "_relations_hovered_province": None,

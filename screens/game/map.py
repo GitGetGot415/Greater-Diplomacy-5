@@ -472,6 +472,7 @@ class Map(StateAccess, Screen):
         self._combat_bubble_records_cache = None
         self._combat_unit_view_cache = None
         self._unit_render_index_cache = None
+        self._area_unit_cluster_cache = None
         self._unit_roster_cache = {}
         unit_events.refresh_presentation(self)
         self.unit_selection_drag = None
@@ -664,6 +665,7 @@ class Map(StateAccess, Screen):
             self.unit_view_filter = view_filter
             self._unit_render_index_cache = None
             self._combat_unit_view_cache = None
+            self._area_unit_cluster_cache = None
             # Hidden selections and an old compression animation must not
             # keep issuing orders or drawing units from the previous filter.
             self.clear_map_unit_selection()
@@ -947,6 +949,7 @@ class Map(StateAccess, Screen):
         self._combat_bubble_records_cache = None
         self._combat_unit_view_cache = None
         self._unit_render_index_cache = None
+        self._area_unit_cluster_cache = None
         self._unit_roster_cache = {}
         self._province_sidebar = None
         army_panel.prepare(self)
