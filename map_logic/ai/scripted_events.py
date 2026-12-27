@@ -391,7 +391,7 @@ def _offer_volunteers(run, nation, pending, target, act):
     if act.get("send_up_to", False):
         count = min(count, volunteers.remaining_capacity(run.context, nation))
     chosen = volunteers.available_units(run.context, nation)[:count]
-    details, error = volunteers.create_offer(run.context, nation, target, chosen)
+    details, error = volunteers.create_offer(run.context, nation, target, chosen, scripted=True)
     if not error:
         lifecycle.put_request(run.world.nation_data, nation, target, **{
             "action": volunteers.ACTION,

@@ -7,7 +7,7 @@ import copy
 from data import queries
 from map_logic.system32 import movement_processor
 
-from map_logic.diplomacy import military_attaches, restrictions
+from map_logic.diplomacy import military_attaches
 
 
 ACTION = "SEND_VOLUNTEERS"
@@ -36,7 +36,16 @@ def is_eligible(donor, host, nation_data):
         return False, "Countries at war cannot send volunteers."
     if not queries.get_enemies(host, nation_data):
         return False, "Volunteers can only be sent to a country at war."
-    reason = restrictions.army_lock_reason(donor, nation_data)
+    return True, ""
+
+
+def can_offer(context, donor, host, *, scripted=False):
+    """Whether the donor may make a new offer. A rule does not recall volunteers that already left."""
+    # Local import: avoids a circular import with map_logic.diplomacy.global_rules.
+    from map_logic.diplomacy import global_rules
+    legal, reason = is_eligible(donor, host, world_for(context).nation_data)
+    if legal:
+        reason = global_rules.country_rule_reason(context, donor, global_rules.SEND_VOLUNTEERS, scripted=scripted)
     return not reason, reason
 
 
@@ -230,7 +239,7 @@ def end_all_missions(context):
             del donor_missions[host]
 
 
-def create_offer(context, donor, host, chosen):
+def create_offer(context, donor, host, chosen, *, scripted=False):
     """Remove selected units and create the off-map offer mission.
 
     `chosen` contains the exact (province, unit) objects displayed in the
@@ -238,7 +247,7 @@ def create_offer(context, donor, host, chosen):
     """
     world_state = world_for(context)
     reconcile_deployed_missions(context, donor)
-    legal, reason = is_eligible(donor, host, world_state.nation_data)
+    legal, reason = can_offer(context, donor, host, scripted=scripted)
     if not legal:
         return None, reason
     if host in missions(world_state.nation_data, donor):

@@ -93,9 +93,8 @@ def preview_production(context, country_id, province, queue, intent, *,
             blocker = ("site", error)
         elif not queries.is_unit_unlocked(name, research, library, context=context):
             blocker = ("research", "Required unit research is not complete.")
-        elif not restrictions.can_raise_units(country_id, world.nation_data):
-            blocker = ("treaty", restrictions.army_lock_reason(country_id, world.nation_data)
-                       or "That country cannot recruit units under its treaty restrictions.")
+        elif reason := restrictions.recruitment_block_reason(context, country_id):
+            blocker = ("restriction", reason)
         trained = queries.get_unit_training(research, context=context)
         order = canonical_queue_entry(
             queue, name=name, cost=queries.get_trained_unit_stats(name, library, trained, context=context))

@@ -12,9 +12,7 @@ import unittest
 
 import data.constants as c
 from data import queries
-from map_logic.actions import unit_actions
-from map_logic.diplomacy import deal, deal_effects, restrictions, volunteers, war_actions
-from map_logic.diplomacy.action_definitions import availability
+from map_logic.diplomacy import deal, deal_effects, restrictions
 from tests.stub_map_screen import StubMapScreen
 
 
@@ -265,37 +263,6 @@ class OtherClauseTests(unittest.TestCase):
         self.assertNotIn("B", self.game.world.nation_data["A"]["at_war_with"])
 
 
-class ArmyLockTests(unittest.TestCase):
-    def setUp(self):
-        self.game = StubMapScreen(["A", "B", "C"])
-        self.nations = self.game.world.nation_data
-        self.home = self.game.home_of("A")
-        self.target = self.game.add_province("A")
-        self.game.border(self.home["id"], self.target["id"])
-        self.unit = {"owner": "A", "type": "Infantry Type 1910", "health": 1, "max_health": 1}
-        war_actions.finalize_war(self.game.world.map_data, self.nations, "B", "C")
-        self.nations["A"]["restrictions"] = {restrictions.ARMY_LOCK: 2}
-
-    def allowed(self):
-        return (
-            queries.can_unit_move_step(self.unit, self.home, self.target, self.nations, context=self.game),
-            not unit_actions.disband_error(self.game, self.home, self.unit),
-            restrictions.can_raise_units("A", self.nations),
-            volunteers.is_eligible("A", "B", self.nations)[0],
-            availability(self.game, "A", "B", "WAR_DECLARATION").allowed,
-        )
-
-    def test_the_lock_stops_every_army_action_until_it_expires(self):
-        self.assertEqual(self.allowed(), (False,) * 5)
-        for _ in range(2):
-            restrictions.tick(self.nations["A"])
-        self.assertEqual(self.allowed(), (True,) * 5)
-
-    def test_an_attack_lifts_the_lock(self):
-        war_actions.finalize_war(self.game.world.map_data, self.nations, "C", "A")
-        self.assertEqual(self.allowed()[:3], (True,) * 3)
-
-
 class DemilitarizationTests(unittest.TestCase):
     """A clause is only real if something enforces it."""
 
@@ -306,8 +273,8 @@ class DemilitarizationTests(unittest.TestCase):
         deal_effects.execute(self.game, agreement)
 
     def test_the_signatory_may_not_raise_units(self):
-        self.assertFalse(restrictions.can_raise_units("B", self.game.world.nation_data))
-        self.assertTrue(restrictions.can_raise_units("A", self.game.world.nation_data))
+        self.assertTrue(restrictions.recruitment_block_reason(self.game, "B"))
+        self.assertFalse(restrictions.recruitment_block_reason(self.game, "A"))
 
     def test_it_counts_down_a_turn_at_a_time(self):
         restrictions.tick(self.game.world.nation_data["B"])
@@ -318,12 +285,12 @@ class DemilitarizationTests(unittest.TestCase):
         for _ in range(3):
             restrictions.tick(self.game.world.nation_data["B"])
 
-        self.assertTrue(restrictions.can_raise_units("B", self.game.world.nation_data))
+        self.assertFalse(restrictions.recruitment_block_reason(self.game, "B"))
         self.assertNotIn("restrictions", self.game.world.nation_data["B"])
 
     def test_ticking_a_nation_with_no_restrictions_is_harmless(self):
         restrictions.tick(self.game.world.nation_data["A"])
-        self.assertTrue(restrictions.can_raise_units("A", self.game.world.nation_data))
+        self.assertFalse(restrictions.recruitment_block_reason(self.game, "A"))
 
     def test_the_diplomacy_turn_ages_it(self):
         self.game.run_turn()

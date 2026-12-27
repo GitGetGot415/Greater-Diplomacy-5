@@ -7,7 +7,7 @@ import data.constants as c
 import pygame
 from data.state_access import session_for, world_for
 from map_logic import politics
-from map_logic.diplomacy import restrictions
+from map_logic.diplomacy import global_rules
 from data.queries.geometry import is_water_province
 from data.queries.diplomacy import are_at_war
 from data.queries.unit_info import (
@@ -282,7 +282,7 @@ def air_unit_can_launch(context, unit, base):
     """A mission needs an unpacked aircraft on a carrier, or at a land base outside ground combat."""
     world_state = world_for(context)
     if (not is_air_unit(unit, context=context)
-            or restrictions.army_lock_reason(unit.get("owner"), world_state.nation_data)):
+            or global_rules.country_rule_reason(context, unit.get("owner"), global_rules.MOVE_UNITS)):
         return False
     if aircraft_carrier_of(unit, base) is not None:
         return True
@@ -586,7 +586,7 @@ def canonical_air_order(context, unit, base, order):
             or order["type"] not in AIR_ORDER_TYPES):
         raise ValueError("Invalid air order.")
     if not queries.air_unit_can_launch(context, unit, base):
-        raise ValueError(restrictions.army_lock_reason(unit.get("owner"), world_state.nation_data)
+        raise ValueError(global_rules.country_rule_reason(context, unit.get("owner"), global_rules.MOVE_UNITS)
                          or "Air missions require a carrier or a land base outside ground combat.")
     kind = order["type"]
     if kind == "AIR_ATTACK" and not air_unit_can_strike(unit, context=context):

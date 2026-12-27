@@ -7,7 +7,7 @@ from map_logic.ai import ai_tuning
 from data import queries
 from map_logic.actions import unit_actions
 from map_logic.ai import ai_movement, ai_tech_eval, ai_unit_eval, ai_world
-from map_logic.diplomacy import restrictions
+from map_logic.diplomacy import global_rules, restrictions
 
 
 # ============================================================================ #
@@ -105,7 +105,7 @@ def _disband_peacetime_militia(ai_name, my_provs, at_war, protected=None, *, con
     `protected` is the tactical player's own unit, which is never given up --
     playing as a militiaman at peace would otherwise end the game a turn in.
     """
-    if at_war or restrictions.army_lock_reason(ai_name, world_for(context).nation_data):
+    if at_war or global_rules.country_rule_reason(context, ai_name, global_rules.DISBAND_UNITS):
         return
     on_order = {q.get("unit_type") for prov in my_provs
                 for q in prov.get("unit_queue", []) if q.get("unit_type")}
@@ -326,7 +326,7 @@ def _disband_worst_unit_if_deficit(context, data, my_provs, ai_name, deficits,
     (see _short_of_runway); this narrows the other axis.
     """
     world_state = world_for(context)
-    if not deficits or restrictions.army_lock_reason(ai_name, world_state.nation_data):
+    if not deficits or global_rules.country_rule_reason(context, ai_name, global_rules.DISBAND_UNITS):
         return
 
     values = values or {}
@@ -492,8 +492,8 @@ def _panic_build_and_tally_forces(context, ai_name, data, my_provs, unit_library
                 panic_family = (queries.get_base_unit_name(panic_name, context=context)
                                 if panic_name else None)
 
-                if not restrictions.can_raise_units(ai_name, world_state.nation_data):
-                    safe_to_panic = False  # demilitarized by treaty; not even in a panic
+                if restrictions.recruitment_block_reason(context, ai_name):
+                    safe_to_panic = False  # not allowed to recruit; not even in a panic
 
                 # Cancelling refunds the queue, and a queue is only worth
                 # cancelling for a unit the nation can then pay for.
@@ -723,7 +723,7 @@ def _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree
     # A treaty can bar this nation from raising anything at all. Checked before
     # the budget is worked out rather than at the queue, so a demilitarized
     # nation banks its income instead of computing a shopping list it cannot use.
-    if not restrictions.can_raise_units(ai_name, world_state.nation_data):
+    if restrictions.recruitment_block_reason(context, ai_name):
         return
 
     best_overall = max((v.score for v in values.values()), default=0.0)

@@ -647,7 +647,7 @@ class PlayerActions:
         if (not isinstance(target, str) or target == country_id or target not in self.world.nation_data
                 or not isinstance(units, list) or not units or len(units) > 100):
             raise PlayerActionError("Invalid volunteer offer.")
-        legal, reason = volunteers.is_eligible(country_id, target, self.world.nation_data)
+        legal, reason = volunteers.can_offer(self.context, country_id, target)
         if not legal:
             raise PlayerActionError(reason)
         canonical, seen = [], set()

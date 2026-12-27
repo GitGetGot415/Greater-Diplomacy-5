@@ -17851,9 +17851,6 @@
           "trigger_type": "Both"
         }
       ],
-      "restrictions": {
-        "army_locked": 12
-      },
       "focus_tree": {
         "union_in_crisis": {
           "name": "The Union in Crisis",
@@ -25631,7 +25628,63 @@
       "base_albums": []
     }
   },
-  "global_rules": [],
+  "global_rules": [
+    {
+      "country": "Soviet Union",
+      "rule": "Move Units",
+      "target": "",
+      "strength": "Strong",
+      "bypass_scripted_events": true,
+      "peace_only": true,
+      "until": {
+        "turn": 12
+      }
+    },
+    {
+      "country": "Soviet Union",
+      "rule": "Disband Units",
+      "target": "",
+      "strength": "Strong",
+      "bypass_scripted_events": true,
+      "peace_only": true,
+      "until": {
+        "turn": 12
+      }
+    },
+    {
+      "country": "Soviet Union",
+      "rule": "Recruit Units",
+      "target": "",
+      "strength": "Strong",
+      "bypass_scripted_events": true,
+      "peace_only": true,
+      "until": {
+        "turn": 12
+      }
+    },
+    {
+      "country": "Soviet Union",
+      "rule": "Send Volunteers",
+      "target": "",
+      "strength": "Strong",
+      "bypass_scripted_events": true,
+      "peace_only": true,
+      "until": {
+        "turn": 12
+      }
+    },
+    {
+      "country": "Soviet Union",
+      "rule": "Declare Any War",
+      "target": "",
+      "strength": "Strong",
+      "bypass_scripted_events": true,
+      "peace_only": true,
+      "until": {
+        "turn": 12
+      }
+    }
+  ],
   "ai_war_waits": {},
   "default_research": {
     "infantry_type": 49,

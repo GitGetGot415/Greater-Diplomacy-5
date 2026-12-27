@@ -1271,7 +1271,7 @@ def _update_volunteer_buttons(map_screen, owner, pending_action, pending_turns):
         turns_left = map_screen.world.nation_data[map_screen.session.player_country]["volunteer_missions"][owner].get("turns_left", 0)
         set_btn(map_screen.btn_volunteers, True, False, f"Volunteers Returning ({turns_left}t)", "grey")
     else:
-        legal, _reason = volunteers.is_eligible(map_screen.session.player_country, owner, map_screen.world.nation_data)
+        legal, _reason = volunteers.can_offer(map_screen, map_screen.session.player_country, owner)
         enabled = legal and volunteers.remaining_capacity(map_screen, map_screen.session.player_country) > 0
         set_btn(map_screen.btn_volunteers, True, enabled, "Send Volunteers", "purple")
         map_screen.btn_volunteers.callback = lambda: player_diplomacy_actions.handle_send_volunteers(map_screen)

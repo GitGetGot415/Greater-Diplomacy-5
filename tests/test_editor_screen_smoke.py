@@ -98,6 +98,14 @@ class EditorScreenSmokeTests(unittest.TestCase):
             screen.select(0)
             screen.delete_rule()
             self.assertEqual(self.map.world.global_rules, [])
+            screen.country, screen.rule_type, screen.peace_only = first, global_rules.MOVE_UNITS, True
+            screen.refresh_ui()
+            screen.add_rule()
+            # The rule has no target, and events cannot give this order.
+            self.assertEqual(self.map.world.global_rules,
+                             [{"country": first, "rule": global_rules.MOVE_UNITS, "target": "", "strength": global_rules.WEAK,
+                               "bypass_scripted_events": True, "peace_only": True}])
+            self.exercise(screen)
         finally:
             self.map.world.global_rules = saved_rules
 

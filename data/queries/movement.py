@@ -18,7 +18,7 @@ from data.queries.combat_state import get_unit_combat_owner, is_hostile_territor
 from data.queries.diplomacy import are_at_war, get_enemies
 from data.queries.factions import friendly_nations_view
 from data.queries.movement_access import can_convoy_enter, can_land_units_enter, can_ships_enter
-from map_logic.diplomacy import restrictions
+from map_logic.diplomacy import global_rules
 from data.queries.air import (
     air_drop_target_is_legal,
     air_move_is_strike,
@@ -36,7 +36,7 @@ def plan_unit_move_orders(context, records, destination, append=False):
     """Prepare the same selected-unit routes for execution and input availability."""
     choices = []
     for unit, origin in records:
-        if reason := restrictions.army_lock_reason(unit.get("owner"), context.world.nation_data):
+        if reason := global_rules.country_rule_reason(context, unit.get("owner"), global_rules.MOVE_UNITS):
             raise ValueError(reason)
         is_aircraft = queries.is_air_unit(unit, context=context)
         air_mission = queries.air_unit_mission(unit) if is_aircraft else None
@@ -89,7 +89,7 @@ def unit_move_step_check(unit, nation_data, *, context=None):
     air_transport = is_air_transport(unit, context=context)
     # Reusable aircraft use flight orders. Missiles can use land edges.
     can_move = (not unit_is_air_drop_recovering(unit) and (not aircraft or air_unit_can_move_on_ground(unit, context=context))
-                and not restrictions.army_lock_reason(unit.get("owner"), nation_data))
+                and not global_rules.country_rule_reason(context, unit.get("owner"), global_rules.MOVE_UNITS))
     combat_owner = get_unit_combat_owner(unit)
     unit_type = unit.get("type", "")
     convoy = unit_type.startswith("Convoy")

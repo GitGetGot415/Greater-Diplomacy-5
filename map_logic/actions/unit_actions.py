@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import data.constants as c
 from data import queries
 from data.state_access import world_for, session_for
-from map_logic.diplomacy import restrictions
+from map_logic.diplomacy import global_rules
 from map_logic.system32 import combat_rules, unit_events
 
 COST_KEYS = tuple("cost_" + resource for resource in c.ECON_RESOURCE_KEYS)
@@ -242,7 +242,7 @@ def repair_site_error(context, country_id, province, *, combat_cache=None):
 
 def disband_error(context, province, unit):
     """Return the reason that a unit cannot disband, or an empty string."""
-    if reason := restrictions.army_lock_reason(unit.get("owner"), world_for(context).nation_data):
+    if reason := global_rules.country_rule_reason(context, unit.get("owner"), global_rules.DISBAND_UNITS):
         return f"Disband: {reason}"
     if unit.get("air_cargo"):
         return "Disband: release cargo first"

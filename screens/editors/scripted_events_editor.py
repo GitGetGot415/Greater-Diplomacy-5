@@ -107,7 +107,7 @@ Buttons:
 - Delete: removes the variable and every event that uses it. The editor asks first when events use the variable.
 - Move Up and Move Down: change the order of the list."""
 
-GLOBAL_RULES_HELP_TEXT = """Global rules stop one diplomatic action between two countries. Each rule reads "<country> may never <rule> <target>".
+GLOBAL_RULES_HELP_TEXT = """Global rules stop one action. Each rule reads "<country> may never <rule> <target>". Some rules have no target.
 
 Until Turn or Date:
 - Blank: the rule never ends.
@@ -122,6 +122,9 @@ Bypass Scripted Events?:
 - On: scripted events cannot break the rule. Each event follows the rule's strength, as the country it belongs to.
 - Off: scripted events can break the rule.
 
+Only While at Peace?:
+- On: the rule stops while the country is at war.
+
 Rules only apply while scripted events are enabled in scenario settings.
 
 - Declare War On: also covers joining a war against the target through Call to Arms or Join Wars.
@@ -131,6 +134,10 @@ Rules only apply while scripted events are enabled in scenario settings.
 - Guarantee Independence Of: covers guaranteeing the target.
 - Trade With: covers trade offers.
 - Grant Military Access To: covers the target getting military access.
+- Declare Any War: also covers joining any war through Call to Arms or Join Wars.
+- Send Volunteers: covers new offers. Volunteers that already left stay.
+- Move Units: covers moves and flights.
+- Disband Units, Recruit Units: cover new orders.
 Make Peace With, Be In Faction With, and Trade With work in both directions. The other rules work in one direction.
 
 Rules do not stop map editor setup or spectator controls. A country that becomes a subject still joins its new master's faction, and a guarantee can still pull a country into a war."""
@@ -474,6 +481,7 @@ class _GlobalRulesScreen(_ModalScreen):
         self.target = ""
         self.strength = global_rules.STRONG
         self.bypass_scripted_events = True
+        self.peace_only = False
 
         nation_data = map_ref.world.nation_data
         # Unlike event targets, rules can name countries that do not exist yet,
@@ -504,24 +512,29 @@ class _GlobalRulesScreen(_ModalScreen):
         self.country, self.rule_type, self.target = rule["country"], rule["rule"], rule["target"]
         self.strength = rule["strength"]
         self.bypass_scripted_events = rule["bypass_scripted_events"]
+        self.peace_only = rule.get("peace_only", False)
         self.until_field.text = scenario_options.until_text(rule["until"]) if "until" in rule else ""
         self.until_field.active = False
         self.refresh_ui()
 
     def _rule_from_form(self, replacing=None):
         """The rule that the form describes, or None after an error message."""
-        if not self.country or not self.target:
-            dialogs.show_error("Global Rules", "Choose both countries.")
+        names_target = self.rule_type not in global_rules.COUNTRY_RULES
+        target = self.target if names_target else ""
+        if not self.country or (names_target and not target):
+            dialogs.show_error("Global Rules", "Choose both countries." if names_target else "Choose a country.")
             return None
-        if self.country == self.target:
+        if self.country == target:
             dialogs.show_error("Global Rules", "A rule needs two different countries.")
             return None
         others = [rule for rule in self.rules if rule is not replacing]
-        if global_rules.find_rule(others, self.rule_type, self.country, self.target):
+        if global_rules.find_rule(others, self.rule_type, self.country, target):
             dialogs.show_error("Global Rules", "That rule already exists.")
             return None
-        rule = {"country": self.country, "rule": self.rule_type, "target": self.target,
-                "strength": self.strength, "bypass_scripted_events": self.bypass_scripted_events}
+        rule = {"country": self.country, "rule": self.rule_type, "target": target, "strength": self.strength,
+                "bypass_scripted_events": self.bypass_scripted_events or self.rule_type in global_rules.UNIT_RULES}
+        if not names_target:
+            rule["peace_only"] = self.peace_only
         if self.until_field.text.strip():
             until = scenario_options.parse_until(self.until_field.text)
             if until is None:
@@ -593,14 +606,19 @@ class _GlobalRulesScreen(_ModalScreen):
             self._country_combo(picker_y[0], "country", "Country"),
             self.combo(self.form_x, picker_y[1], self.FORM_W, self.rule_type, global_rules.RULE_TYPES,
                        "Rule", lambda v: self._assign("rule_type", v)),
+            self.toggle(self.form_x, picker_y[2], self.FORM_W, self.peace_only, "Only While at Peace?",
+                        lambda: self._assign("peace_only", not self.peace_only))
+            if self.rule_type in global_rules.COUNTRY_RULES else
             self._country_combo(picker_y[2], "target", "Target Country"),
             self.combo(self.form_x, picker_y[3], self.FORM_W, self.strength, global_rules.STRENGTHS,
                        "Strength", lambda v: self._assign("strength", v)),
             self.until_field,
-            self.toggle(self.form_x, toggle_y, self.FORM_W, self.bypass_scripted_events, "Bypass Scripted Events?",
-                        lambda: self._assign("bypass_scripted_events", not self.bypass_scripted_events)),
             self.button(self.form_x, buttons_y, 120, "blue", "Add", self.add_rule),
         ]
+        if self.rule_type not in global_rules.UNIT_RULES:
+            self.elements.append(self.toggle(
+                self.form_x, toggle_y, self.FORM_W, self.bypass_scripted_events, "Bypass Scripted Events?",
+                lambda: self._assign("bypass_scripted_events", not self.bypass_scripted_events)))
         for x, color, text, callback in ((128, "blue", "Update", self.update_rule), (256, "red", "Delete", self.delete_rule)):
             btn = self.button(self.form_x + x, buttons_y, 120, color, text, callback)
             btn.apply_state(enabled=self.selected is not None, color=color)
@@ -612,6 +630,8 @@ class _GlobalRulesScreen(_ModalScreen):
     def draw_body(self, surface):
         self.label(surface, "Rules:", (self.list_x, self.list_top - 20))
         for i, text in enumerate(("Country:", "May Never:", "Target Country:", "Strength:", "Until Turn or Date (blank = never ends):")):
+            if text == "Target Country:" and self.rule_type in global_rules.COUNTRY_RULES:
+                continue
             self.label(surface, text, (self.form_x, self._field_y(i)))
         self.draw_list_scrollbar(surface, self.list_x + self.LIST_W - 18, self.list_top,
                                  self.list_view_h, scroll=self.pane("rules"))

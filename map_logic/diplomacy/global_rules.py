@@ -1,4 +1,4 @@
-"""Scenario rules that forbid one diplomatic outcome between two countries, for a whole game or until a set time.
+"""Scenario rules that forbid one action of a country, for a whole game or until a set time.
 
 The Scripted Events editor writes these rules to WorldState.global_rules. Each rule is
 
@@ -11,6 +11,10 @@ and reads as "<country> may never <rule> <target>", for example
 
 "until" is optional. A rule without it never ends. A rule with it stops on that date or turn.
 
+A rule in COUNTRY_RULES has a blank target, because it limits what its country does on its own, for
+example "Soviet Union may never Move Units". These rules can also have "peace_only": True, which
+suspends the rule while the country is at war.
+
 Each check describes the Choice that makes the action happen: who chooses, whether they are
 proposing or accepting, and whether a scripted event made the choice. The rule's strength
 decides which choices it binds:
@@ -22,7 +26,8 @@ decides which choices it binds:
 With bypass_scripted_events on, the rule also binds choices that scripted events make,
 following the strength above. With it off, scripted events may break the rule.
 
-Rules apply only while the scenario's scripted events are enabled. Three shared gates read them:
+Rules apply only while the scenario's scripted events are enabled. The checks for unit moves, flights,
+disbanding, recruitment, and volunteer offers call country_rule_reason. Three shared gates read the others:
 
   * action_definitions.availability refuses to draft or send a forbidden action.
     The sender chooses.
@@ -55,8 +60,17 @@ JOIN_FACTION_WITHOUT = "Join Any Faction Without"
 GUARANTEE = "Guarantee Independence Of"
 TRADE = "Trade With"
 GRANT_ACCESS = "Grant Military Access To"
+DECLARE_ANY_WAR = "Declare Any War"
+SEND_VOLUNTEERS = "Send Volunteers"
+MOVE_UNITS = "Move Units"
+DISBAND_UNITS = "Disband Units"
+RECRUIT_UNITS = "Recruit Units"
 
-RULE_TYPES = [DECLARE_WAR, MAKE_PEACE, SHARE_FACTION, JOIN_FACTION_WITHOUT, GUARANTEE, TRADE, GRANT_ACCESS]
+# Scripted events cannot give these orders, so the Bypass Scripted Events? choice does not apply to them.
+UNIT_RULES = (MOVE_UNITS, DISBAND_UNITS, RECRUIT_UNITS)
+# These rules name one country and no target.
+COUNTRY_RULES = (DECLARE_ANY_WAR, SEND_VOLUNTEERS, *UNIT_RULES)
+RULE_TYPES = [DECLARE_WAR, MAKE_PEACE, SHARE_FACTION, JOIN_FACTION_WITHOUT, GUARANTEE, TRADE, GRANT_ACCESS, *COUNTRY_RULES]
 # The two countries in these rules are equal partners, so each rule also covers the reverse order.
 MUTUAL_RULES = {MAKE_PEACE, SHARE_FACTION, TRADE}
 
@@ -138,9 +152,9 @@ def _new_faction_sides(sender, target, nation_data):
 # JOIN_FACTION_WITHOUT compares the joiners with the faction, and breaks when its target is on neither side.
 # Joining a faction also ends every war between the joiner and the faction's members.
 _ACTION_CHECKS = {
-    "WAR_DECLARATION": ((DECLARE_WAR, _pair),),
-    "JOIN_WARS": ((DECLARE_WAR, _join_wars_sides),),
-    "CALL_TO_ARMS": ((DECLARE_WAR, _call_to_arms_sides),),
+    "WAR_DECLARATION": ((DECLARE_WAR, _pair), (DECLARE_ANY_WAR, _pair)),
+    "JOIN_WARS": ((DECLARE_WAR, _join_wars_sides), (DECLARE_ANY_WAR, _join_wars_sides)),
+    "CALL_TO_ARMS": ((DECLARE_WAR, _call_to_arms_sides), (DECLARE_ANY_WAR, _call_to_arms_sides)),
     "CEASEFIRE": ((MAKE_PEACE, peace_scope.deal_sides),),
     "PEACE_TREATY": ((MAKE_PEACE, peace_scope.deal_sides),),
     "FACTION_INVITE": ((SHARE_FACTION, _invite_sides), (JOIN_FACTION_WITHOUT, _invite_sides), (MAKE_PEACE, _invite_sides)),
@@ -152,20 +166,29 @@ _ACTION_CHECKS = {
 }
 
 
+def _rules_of(context):
+    """Every rule of the scenario, including those that do not apply now."""
+    if isinstance(context, dict) and not isinstance(context, WorldNations):
+        # Standalone country records carry no scenario, so no rules reach them.
+        return []
+    return world_for(context).global_rules
+
+
 def active_rules(context):
     """The rules in force right now. Disabling scripted events disables them too."""
     # Local import: avoids a circular import with map_logic.scenario_options.
     from map_logic import scenario_options
 
-    if isinstance(context, dict) and not isinstance(context, WorldNations):
-        # Standalone country records carry no scenario, so no rules reach them.
+    rules = _rules_of(context)
+    if not rules:
         return []
     world = world_for(context)
     if not queries.get_scenario_flag("use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS,
                                      world.scenario_settings):
         return []
-    return [rule for rule in world.global_rules
-            if "until" not in rule or not scenario_options.until_is_over(world, rule["country"], rule["until"])]
+    return [rule for rule in rules
+            if ("until" not in rule or not scenario_options.until_is_over(world, rule["country"], rule["until"]))
+            and not (rule.get("peace_only") and queries.get_enemies(rule["country"], world.nation_data))]
 
 
 def names(rule, country, target):
@@ -185,15 +208,20 @@ def describe(rule, nation_data):
     from map_logic import scenario_options
 
     country = queries.get_country_display_name(rule["country"], nation_data)
-    target = queries.get_country_display_name(rule["target"], nation_data)
+    action = rule["rule"].lower()
+    if rule["target"]:
+        action += f" {queries.get_country_display_name(rule['target'], nation_data)}"
+    peace = " while at peace" if rule.get("peace_only") else ""
     if "until" in rule:
-        return f"{country} may not {rule['rule'].lower()} {target} before {scenario_options.until_label(rule['until'])}"
-    return f"{country} may never {rule['rule'].lower()} {target}"
+        return f"{country} may not {action} before {scenario_options.until_label(rule['until'])}{peace}"
+    return f"{country} may never {action}{peace}"
 
 
 def _breaks(rule, side_a, side_b, nation_data):
     if rule["rule"] == JOIN_FACTION_WITHOUT:
         return rule["country"] in side_a and rule["target"] not in side_a and rule["target"] not in side_b
+    if rule["rule"] == DECLARE_ANY_WAR:
+        return rule["country"] in side_a and bool(side_b)
     # A peace rule only matters while its two countries are at war.
     return any(names(rule, a, b) and (rule["rule"] != MAKE_PEACE or queries.are_at_war(a, b, nation_data))
                for a in side_a for b in side_b)
@@ -204,6 +232,18 @@ def is_ai_controlled(context, country):
     if isinstance(context, dict):
         return False
     return country not in session_for(context).active_players
+
+
+def country_rule_reason(context, country, rule_type, *, scripted=False):
+    """Why one of COUNTRY_RULES forbids this country's own action, or "" when none does."""
+    # Unit moves ask this often, and few countries have a rule.
+    if not any(rule["rule"] == rule_type and rule["country"] == country for rule in _rules_of(context)):
+        return ""
+    choice = Choice(is_ai_controlled(context, country), scripted=scripted)
+    for rule in active_rules(context):
+        if rule["rule"] == rule_type and rule["country"] == country and _binds(rule, choice):
+            return f"A scenario rule says {describe(rule, world_for(context).nation_data)}."
+    return ""
 
 
 def forbidden_reason(context, sender, target, action, *, choices=None):

@@ -14,7 +14,8 @@ from data import queries
 from data.map import load_map
 from map_logic.ai import ai_evaluation
 from map_logic.ai.scripted_events import process_scripted_events
-from map_logic.diplomacy import global_rules, treaty_effects
+from map_logic.actions import unit_actions
+from map_logic.diplomacy import global_rules, restrictions, treaty_effects, volunteers, war_actions
 from tests.test_scripted_diplomacy_actions import event
 from map_logic.diplomacy.action_definitions import availability
 
@@ -236,6 +237,60 @@ class GlobalRuleTests(unittest.TestCase):
         self.assertTrue(global_rules.find_rule(rules, global_rules.TRADE, "B", "A"))
         self.assertTrue(global_rules.find_rule(rules, global_rules.GUARANTEE, "A", "B"))
         self.assertIsNone(global_rules.find_rule(rules, global_rules.GUARANTEE, "B", "A"))
+
+
+class CountryRuleTests(unittest.TestCase):
+    """Rules that limit what one country does on its own, without a target."""
+
+    def setUp(self):
+        self.game = StubMapScreen(["A", "B", "C"], human_players=("A",))
+        self.world = self.game.world
+        self.world.scenario_settings["use_scripted_events"] = True
+        self.home, self.next_tile = self.game.home_of("A"), self.game.add_province("A")
+        self.game.border(self.home["id"], self.next_tile["id"])
+        self.unit = {"owner": "A", "type": "Infantry Type 1910", "health": 1, "max_health": 1}
+        war_actions.finalize_war(self.world.map_data, self.world.nation_data, "B", "C")
+
+    def allowed(self):
+        """The country rules that let country A act now."""
+        world = self.world
+        results = {
+            global_rules.MOVE_UNITS: queries.can_unit_move_step(self.unit, self.home, self.next_tile, world.nation_data,
+                                                                context=self.game),
+            global_rules.DISBAND_UNITS: not unit_actions.disband_error(self.game, self.home, self.unit),
+            global_rules.RECRUIT_UNITS: not restrictions.recruitment_block_reason(self.game, "A"),
+            global_rules.SEND_VOLUNTEERS: volunteers.can_offer(self.game, "A", "B")[0],
+            global_rules.DECLARE_ANY_WAR: availability(self.game, "A", "B", "WAR_DECLARATION").allowed,
+        }
+        return {rule_type for rule_type, passed in results.items() if passed}
+
+    def test_each_rule_stops_only_its_own_action_until_it_ends(self):
+        every_rule = set(global_rules.COUNTRY_RULES)
+        self.assertEqual(self.allowed(), every_rule)
+        for rule_type in global_rules.COUNTRY_RULES:
+            with self.subTest(rule_type):
+                self.world.global_rules = [{**rule("A", rule_type, ""), "until": {"turn": 5}}]
+                self.world.time_manager.total_turns = 4
+                self.assertEqual(self.allowed(), every_rule - {rule_type})
+                self.world.time_manager.total_turns = 5
+                self.assertEqual(self.allowed(), every_rule)
+
+    def test_a_decent_rule_does_not_bind_a_human_player(self):
+        self.world.global_rules = [rule("A", rule_type, "", global_rules.DECENT) for rule_type in global_rules.COUNTRY_RULES]
+        self.assertEqual(self.allowed(), set(global_rules.COUNTRY_RULES))
+        self.game.session.active_players = []
+        self.assertEqual(self.allowed(), set())
+
+    def test_a_peace_rule_stops_while_the_country_is_at_war(self):
+        for peace_only in (True, False):
+            with self.subTest(peace_only=peace_only):
+                self.world.global_rules = [{**rule("A", global_rules.MOVE_UNITS, ""), "peace_only": peace_only}]
+                self.assertNotIn(global_rules.MOVE_UNITS, self.allowed())
+        war_actions.finalize_war(self.world.map_data, self.world.nation_data, "C", "A")
+        for peace_only in (True, False):
+            with self.subTest(at_war=True, peace_only=peace_only):
+                self.world.global_rules[0]["peace_only"] = peace_only
+                self.assertEqual(global_rules.MOVE_UNITS in self.allowed(), peace_only)
 
 
 class GlobalRuleSaveTests(unittest.TestCase):

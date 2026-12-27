@@ -391,7 +391,7 @@ def handle_send_volunteers(context):
     host = _selected_diplomacy_target(context)
     if host is None:
         return
-    legal, reason = volunteers.is_eligible(donor, host, context.world.nation_data)
+    legal, reason = volunteers.can_offer(context, donor, host)
     if not legal:
         context.show_feedback(reason)
         return
