@@ -650,6 +650,22 @@
               "message": "",
               "ai_generate": false,
               "send_up_to": false
+            },
+            {
+              "type": "Spawn Unit",
+              "target": "German Reich",
+              "unit_type": "Medium Tank IV",
+              "message": "336, 356, 410",
+              "ai_generate": true,
+              "send_up_to": false
+            },
+            {
+              "type": "Spawn Unit",
+              "target": "German Reich",
+              "unit_type": "Armored Car VI",
+              "message": "410, 336, 356",
+              "ai_generate": true,
+              "send_up_to": false
             }
           ],
           "fire_once": true,
@@ -849,6 +865,46 @@
               "unit_type": "",
               "message": "",
               "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1940-01-15"
+              }
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Luxembourg",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            },
+            {
+              "type": "Spawn Unit",
+              "target": "German Reich",
+              "unit_type": "Medium Tank IV",
+              "message": "339, 397, 326, 336, 468, 508",
+              "ai_generate": true,
+              "send_up_to": false
+            },
+            {
+              "type": "Spawn Unit",
+              "target": "German Reich",
+              "unit_type": "Armored Car VI",
+              "message": "339, 397, 326, 468, 508, 336",
+              "ai_generate": true,
               "send_up_to": false
             }
           ],
@@ -1336,7 +1392,7 @@
               "type": "date",
               "rule_parameters": {
                 "operator": ">=",
-                "date": "1939-08-15"
+                "date": "1939-07-15"
               }
             },
             {
@@ -7447,7 +7503,8 @@
       "adjective": "Albanian",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "research_queue": []
     },
     "Brazil": {
       "name": "Brazil",
@@ -18473,7 +18530,7 @@
   ],
   "tactical_player_unit_id": null,
   "version": "v56",
-  "generated_at": "2026-12-26T22:51:48.028094",
+  "generated_at": "2026-12-26T23:35:48.865937",
   "date": {
     "day": 15,
     "month": 0,
