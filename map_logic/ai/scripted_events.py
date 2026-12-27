@@ -16,7 +16,7 @@ from map_logic.diplomacy import deal as deal_mod
 from map_logic.diplomacy import diplomacy_messages, global_rules, volunteers
 from map_logic.diplomacy.diplomacy_processor import _withdraw_offer, action_is_legal
 from map_logic.territory import ownership
-from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS
+from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, authored_war_target
 
 
 @dataclass(frozen=True)
@@ -498,6 +498,10 @@ def _request(action, *, field="message", help_text=""):
     return Action(_for_each_target(send), field, help_text)
 
 
+def _declare_war(run, nation, pending, target, act):
+    _send_request(run, nation, pending, authored_war_target(nation, target, run.world.nation_data), act, "WAR_DECLARATION")
+
+
 def _response(action, verdict, *, help_text=""):
     def answer(run, nation, _pending, target, act):
         if action is None:
@@ -522,7 +526,7 @@ SHARED_ACTION_IDS = ("research_progress", "research_level", "grant_core", "trans
 
 
 ACTIONS = {
-    'Declare War': _request("WAR_DECLARATION", help_text='Declare War: Declares war on the target'),
+    'Declare War': Action(_for_each_target(_declare_war), 'message', help_text='Declare War: Declares war on the target, or on its master if the target is an Integrated puppet'),
     'Join Faction': _request("JOIN_FACTION_REQ", help_text='Join Faction / Create Faction / Invite to Faction: Modifies faction alignments'),
     'Create Faction': _request("CREATE_FACTION"),
     'Invite to Faction': _request("FACTION_INVITE"),

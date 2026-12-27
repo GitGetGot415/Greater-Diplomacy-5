@@ -13,7 +13,7 @@ from tests.stub_map_screen import StubMapScreen
 from map_logic.ai import scripted_events
 from map_logic.ai.scripted_events import process_scripted_events
 from map_logic.diplomacy import (
-    deal, diplomacy_messages, diplomacy_processor, guarantees, military_attaches, puppet_actions, volunteers, war_actions)
+    action_definitions, deal, diplomacy_messages, diplomacy_processor, guarantees, military_attaches, puppet_actions, volunteers, war_actions)
 
 
 def event(action, target, message="", conditions=None, **action_fields):
@@ -477,6 +477,37 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         self.assertEqual(queries.get_country_faction("B", nation_data), "New Alliance")
         self.assertEqual(set(queries.get_enemies("B", nation_data)), {"E"})
         self.assertNotIn("E", nation_data["B"].get("truces", {}))
+
+    def test_authored_war_on_an_integrated_puppet_goes_to_its_master(self):
+        for source in ("event", "focus"):
+            for puppet_type, declared_on in (("Integrated", "C"), ("Autonomous", "B")):
+                with self.subTest(source=source, puppet_type=puppet_type):
+                    self.game = StubMapScreen(["A", "B", "C", "D"], human_players=("A", "B"))
+                    world = self.game.world
+                    nation_data = world.nation_data
+                    puppet_actions.assign_puppet(world.map_data, nation_data, "C", "B", puppet_type)
+                    if source == "event":
+                        # Naming the master too must not matter.
+                        nation_data["A"]["scripted_events"] = [event("Declare War", "B, C" if puppet_type == "Integrated" else "B")]
+                        process_scripted_events(self.game)
+                    else:
+                        rule = scenario_options.REWARDS["draft_diplomacy"]
+                        parameters = {"request": "WAR_DECLARATION", "country": "B", "message": ""}
+                        self.assertEqual(list(scenario_options.reward_failures(self.game, "A", rule, parameters)), [])
+                    self.game.run_turn()
+                    self.assertEqual(set(queries.get_enemies("A", nation_data)), {"B", "C"})
+                    self.assertEqual(nation_data["B"]["master"], "C")
+                    self.assertIn(f"WAR DECLARED: A has declared war on {declared_on}!", nation_data["GLOBAL_EVENTS"]["log"])
+
+    def test_authored_war_target_never_turns_on_the_own_side(self):
+        integrated, autonomous = {"puppet_type": "Integrated"}, {"puppet_type": "Autonomous"}
+        nations = {"M": {}, "I": {**integrated, "master": "M"}, "J": {**integrated, "master": "I"},
+                   "S": {**autonomous, "master": "M"}, "X": {}, "Lost": {**integrated, "master": ""}}
+        for sender, target, expected in (("X", "I", "M"), ("X", "J", "M"), ("X", "S", "S"), ("X", "M", "M"),
+                                         ("X", "Lost", "Lost"), ("X", "Missing", "Missing"),
+                                         ("M", "I", "I"), ("S", "I", "I")):
+            with self.subTest(sender=sender, target=target):
+                self.assertEqual(action_definitions.authored_war_target(sender, target, nations), expected)
 
     def test_transfer_puppet_to_an_attacker_ends_their_war(self):
         world = self.game.world

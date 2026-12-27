@@ -9,7 +9,7 @@ from data.number_utils import count_label
 from map_logic import politics, scenario_rules
 from map_logic.actions import production_actions, unit_actions
 from map_logic.diplomacy import diplomacy_processor, guarantees, military_attaches, puppet_actions, volunteers
-from map_logic.diplomacy.action_definitions import action_display_name
+from map_logic.diplomacy.action_definitions import action_display_name, authored_war_target
 from map_logic.system32 import research_processor
 from map_logic.system32.time_handler import DAYS_PER_MONTH, MONTHS_PER_YEAR
 from map_logic.territory import ownership
@@ -188,6 +188,8 @@ def _send_diplomacy(context, actor, request, country, message):
     world = context.world
     if country == actor or country not in queries.get_politically_active_nations(world.map_data, world.nation_data):
         return "Choose another active country."
+    if request == "WAR_DECLARATION":
+        country = authored_war_target(actor, country, world.nation_data)
     return diplomacy_processor.send_diplomacy_action(context, actor, country, request, custom_msg=message)
 
 

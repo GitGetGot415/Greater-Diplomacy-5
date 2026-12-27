@@ -116,6 +116,20 @@ def _check_war_declaration(context, sender, target, action_type, nation_data, se
         return (False, 'the countries have an active truce')
     return True, ""
 
+def authored_war_target(sender, target, nation_data):
+    """Return who a scripted event or focus declares war on when it names `target`.
+
+    No country can declare war on an Integrated puppet, so its master takes its place.
+    The master then brings the puppet into the war. The sender's own side stays unchanged,
+    so that this never starts a war of independence that nobody wrote.
+    """
+    master, visited = target, set()
+    while master not in visited and nation_data.get(master, {}).get("puppet_type") == c.PUPPET_TYPE_INTEGRATED:
+        visited.add(master)
+        master = nation_data[master].get("master") or master
+    return target if master in (sender, nation_data.get(sender, {}).get("master")) else master
+
+
 def _check_ceasefire(context, sender, target, action_type, nation_data, sender_data, target_data):
     # Local import: avoids a circular import with map_logic.diplomacy.peace_scope.
     from map_logic.diplomacy import peace_scope
