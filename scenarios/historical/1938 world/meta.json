@@ -296,31 +296,7 @@
       "diplo_responses": {},
       "military_attaches": [],
       "armies": [],
-      "scripted_events": [
-        {
-          "conditions": [
-            {
-              "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
-              "operator": "==",
-              "value": "0"
-            }
-          ],
-          "actions": [
-            {
-              "type": "Join Faction",
-              "target": "United Kingdom",
-              "unit_type": "Supported Rifle Infantry III",
-              "message": "",
-              "ai_generate": false,
-              "send_up_to": false
-            }
-          ],
-          "fire_once": true,
-          "trigger_type": "AI Only"
-        }
-      ],
+      "scripted_events": [],
       "faction": "Allies",
       "is_faction_leader": false
     },
@@ -701,60 +677,6 @@
             {
               "type": "Declare War",
               "target": "Denmark",
-              "unit_type": "Supported Rifle Infantry III",
-              "message": "",
-              "ai_generate": false,
-              "send_up_to": false
-            }
-          ],
-          "fire_once": true,
-          "trigger_type": "AI Only"
-        },
-        {
-          "conditions": [
-            {
-              "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1939-12-15"
-              }
-            },
-            {
-              "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Norway"
-            }
-          ],
-          "actions": [
-            {
-              "type": "Declare War",
-              "target": "Norway",
-              "unit_type": "Supported Rifle Infantry III",
-              "message": "",
-              "ai_generate": false,
-              "send_up_to": false
-            }
-          ],
-          "fire_once": true,
-          "trigger_type": "AI Only"
-        },
-        {
-          "conditions": [
-            {
-              "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
-              "operator": "==",
-              "value": "0"
-            }
-          ],
-          "actions": [
-            {
-              "type": "Invite to Faction",
-              "target": "Italy",
               "unit_type": "Supported Rifle Infantry III",
               "message": "",
               "ai_generate": false,
@@ -1492,6 +1414,37 @@
           ],
           "fire_once": true,
           "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1940-07-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Romania"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Send Trade Deal",
+              "target": "Romania",
+              "unit_type": "Supported Rifle Infantry III",
+              "message": "555, 526, 570",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
         }
       ]
     },
@@ -1646,29 +1599,6 @@
               "type": "Declare War",
               "target": "Albania",
               "unit_type": "",
-              "message": "",
-              "ai_generate": false,
-              "send_up_to": false
-            }
-          ],
-          "fire_once": true,
-          "trigger_type": "AI Only"
-        },
-        {
-          "conditions": [
-            {
-              "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
-              "operator": "==",
-              "value": "0"
-            }
-          ],
-          "actions": [
-            {
-              "type": "Join Faction",
-              "target": "German Reich",
-              "unit_type": "Supported Rifle Infantry III",
               "message": "",
               "ai_generate": false,
               "send_up_to": false
@@ -1877,7 +1807,8 @@
       "adjective": "Romanian",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "scripted_events": []
     },
     "Spain": {
       "name": "Spain",
@@ -2520,7 +2451,8 @@
       "adjective": "Swedish",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "scripted_events": []
     },
     "Czechoslovakia": {
       "name": "Czechoslovakia",
@@ -3311,29 +3243,6 @@
               "target": "United States of America",
               "unit_type": "Supported Rifle Infantry III",
               "message": "Would you like to join us?",
-              "ai_generate": false,
-              "send_up_to": false
-            }
-          ],
-          "fire_once": true,
-          "trigger_type": "AI Only"
-        },
-        {
-          "conditions": [
-            {
-              "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
-              "operator": "==",
-              "value": "0"
-            }
-          ],
-          "actions": [
-            {
-              "type": "Invite to Faction",
-              "target": "France",
-              "unit_type": "Supported Rifle Infantry III",
-              "message": "",
               "ai_generate": false,
               "send_up_to": false
             }
@@ -4971,7 +4880,8 @@
       "adjective": "Swiss",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "scripted_events": []
     },
     "Iran": {
       "name": "Iran",
@@ -8989,6 +8899,7 @@
       "diplo_responses": {},
       "military_attaches": [],
       "armies": [],
+      "scripted_events": [],
       "faction": "Comintern",
       "is_faction_leader": false
     },
@@ -10613,7 +10524,51 @@
     "Alabama": {},
     "Australia-Hungary": {},
     "Polish-Lithuanian Commonwealth": {},
-    "Kosovo": {},
+    "Kosovo": {
+      "name": "Kosovo",
+      "color": [255, 176, 138],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Kosovan",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
     "Montenegro": {},
     "The Bahamas": {
       "name": "The Bahamas",
@@ -13762,7 +13717,51 @@
     "Yuan": {},
     "Zhili": {},
     "Ostafrika": {},
-    "Croatia": {},
+    "Croatia": {
+      "name": "Croatia",
+      "color": [200, 0, 200],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Croatian",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
     "Reichskommissariat Kaukasien": {},
     "Reno": {},
     "49ers": {},
@@ -14176,7 +14175,51 @@
     "Croissant Republic": {},
     "Mongol Empire": {},
     "Republic of South Africa": {},
-    "Bosnia and Herzegovina": {},
+    "Bosnia and Herzegovina": {
+      "name": "Bosnia and Herzegovina",
+      "color": [255, 200, 0],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Bosnia and Herzegovinan",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
     "Amur": {},
     "Andalusia": {},
     "United Colonies": {},
@@ -16696,7 +16739,9 @@
       "spawned_territories": [1762, 1779, 1785, 1802, 1803, 1756, 1812, 1804, 1815, 1820, 1821, 1813, 1829, 1771, 1837, 1846, 1849, 1852, 1842, 1853, 1791, 1851, 1864, 1806, 1809, 1861, 1810, 1831, 1816, 1879, 1880, 1826, 1833, 1881, 1884, 1895, 1898, 1860, 1919, 1922, 1925, 1926, 1927, 1935, 1941, 1942, 1943, 1944, 1957, 1905, 1958],
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "faction": "Allies",
+      "is_faction_leader": false
     },
     "European Union": {},
     "Trucial States": {},
@@ -16901,9 +16946,117 @@
     "East Timor": {},
     "Aruba": {},
     "French Polynesia": {},
-    "Slovenia": {},
+    "Slovenia": {
+      "name": "Slovenia",
+      "color": [0, 160, 255],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "artillery": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "infantry_fighting_vehicle": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "armored_car": 0,
+        "ww1_tank": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "super_heavy_tank": 0,
+        "landkreuzer_p1000_ratte": 0,
+        "landkreuzer_p1500_monster": 0,
+        "electromagnetic_launcher": 0,
+        "railgun": 0,
+        "main_battle_tank": 0,
+        "ww1_railroad_gun": 0,
+        "ww2_railroad_gun": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "destroyer": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "basic_recruitment": 0,
+        "recruitment_buildings": 0,
+        "general_recruitment": 0,
+        "resource_refining": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "adjective": "Slovenian",
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
     "Chechnya": {},
-    "North Macedonia": {},
+    "North Macedonia": {
+      "name": "North Macedonia",
+      "color": [255, 128, 128],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "artillery": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "infantry_fighting_vehicle": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "armored_car": 0,
+        "ww1_tank": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "super_heavy_tank": 0,
+        "landkreuzer_p1000_ratte": 0,
+        "landkreuzer_p1500_monster": 0,
+        "electromagnetic_launcher": 0,
+        "railgun": 0,
+        "main_battle_tank": 0,
+        "ww1_railroad_gun": 0,
+        "ww2_railroad_gun": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "destroyer": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "basic_recruitment": 0,
+        "recruitment_buildings": 0,
+        "general_recruitment": 0,
+        "resource_refining": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "adjective": "North Macedonian",
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
     "Trinidad and Tobago": {},
     "Cura\u00e7ao": {},
     "Bahrain": {},
@@ -17139,7 +17292,7 @@
     "faction-177fd547e13732ad1d524e8f": {
       "name": "Allies",
       "leader": "United Kingdom",
-      "members": ["France", "Canada", "Belgium", "Netherlands", "Luxembourg", "United Kingdom", "Australia", "New Zealand", "Oman", "British Raj", "Egypt", "Sudan", "Union of South Africa", "British Malaya", "French Indochina", "French Madagascar", "Belgian Congo"],
+      "members": ["France", "Canada", "Belgium", "Netherlands", "Luxembourg", "United Kingdom", "Australia", "New Zealand", "Oman", "British Raj", "Egypt", "Sudan", "Union of South Africa", "British Malaya", "French Indochina", "French Madagascar", "Belgian Congo", "Dutch East Indies"],
       "pre_war_borders": {}
     },
     "faction-32b73caefac13ae83b468dce": {
@@ -17368,7 +17521,7 @@
   "script_variables": [],
   "tactical_player_unit_id": null,
   "version": "v56",
-  "generated_at": "2026-12-26T19:56:17.433400",
+  "generated_at": "2026-12-26T20:46:28.219400",
   "date": {
     "day": 15,
     "month": 0,
