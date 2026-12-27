@@ -12,6 +12,7 @@ from map_logic import scenario_options, scenario_rules
 from map_logic.actions import unit_actions
 from map_logic.ai import ai_evaluation, ai_handler, ai_llm_runner, ai_opinion, ai_prompts
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
+from map_logic.diplomacy import deal as deal_mod
 from map_logic.diplomacy import diplomacy_messages, global_rules, volunteers
 from map_logic.diplomacy.diplomacy_processor import action_is_legal
 from map_logic.territory import ownership
@@ -361,8 +362,23 @@ def _offer_volunteers(run, nation, pending, target, act):
         })
 
 
-def _send_request(run, nation, pending, target, act, action):
-    if target in pending and pending[target].get("action") == action:
+def _send_trade_deal(run, nation, pending, target, act):
+    # The message field holds the province IDs. Offer only the land this country still owns.
+    ids = [province_id for province_id in _message_province_ids(act) if _owner_of(run, province_id) == nation]
+    agreement = deal_mod.new(deal_mod.KIND_TRADE, [nation], [target], [deal_mod.tiles_clause(nation, target, ids)])
+    nation_data = run.world.nation_data
+    problems = (deal_mod.validate(agreement, run.world.map_data, nation_data)
+                + deal_mod.promised_elsewhere(agreement, target, pending, nation_data))
+    if problems:
+        print(f"[SCRIPTED EVENT] Skipping TRADE from {nation} to {target}: {' '.join(problems)}")
+        return
+    _send_request(run, nation, pending, target, {}, "TRADE", parameters=agreement)
+
+
+def _send_request(run, nation, pending, target, act, action, parameters=None):
+    # An offer with its own terms replaces an unsent offer of the same type.
+    if (target in pending and pending[target].get("action") == action
+            and (parameters is None or pending[target].get("turns", 0) > 0)):
         return
     # Scripted events bypass the player UI, so they must ask the shared diplomacy
     # guard before entering pending_diplomacy. This keeps an authored event from
@@ -380,6 +396,7 @@ def _send_request(run, nation, pending, target, act, action):
         "timer": 0,
         "message": custom_message,
         "scripted": True,
+        **({"parameters": parameters} if parameters is not None else {}),
     })
     if act.get("ai_generate", False):
         # The model writes the message right after this pass (see
@@ -461,6 +478,7 @@ ACTIONS = {
     'Revoke Claims': Action(_revoke_claims, 'provinces', help_text='Revoke Claims: Removes claims on the selected provinces.'),
     'Revoke All Claims': Action(_revoke_all_claims, 'target', help_text='Revoke All Claims: Removes ALL claims held by the target country'),
     'Give Territory': Action(_give_territory, 'territory', help_text="Give Territory: Transfers the selected provinces to the target country. Check 'Must Control' if they must currently control the tiles to transfer them."),
+    'Send Trade Deal': Action(_for_each_target(_send_trade_deal), 'land_offer', help_text='Send Trade Deal: Offers the selected provinces to the target country in a trade deal. The target can accept or reject it.'),
     'Spawn Unit': Action(_spawn_unit, 'unit', help_text="Spawn Unit: Spawns the specified unit type for the target country on the selected provinces. Check 'Must Control' if they must currently control the tiles to spawn the unit on them."),
     'Set Variable': Action(_set_variable, 'variable', help_text='Set Variable: Modifies a selected global variable by setting, adding, subtracting, multiplying, or dividing it by a static value.'),
     'Guarantee Independence': _request("GUARANTEE", field="target", help_text="Guarantee Independence: Queues a unilateral guarantee of the selected country's independence."),

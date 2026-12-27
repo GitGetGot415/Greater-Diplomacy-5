@@ -965,6 +965,9 @@ class _EventEditScreen(_ModalScreen):
             target_combo()
             province_field(include_water=True)
             flag_toggle("Must Control")
+        elif field == "land_offer":
+            target_combo()
+            province_field()
         elif field == "unit":
             target_combo()
             # unit_type doubles as the Set Variable operation, so a row switched over

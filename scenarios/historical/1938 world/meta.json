@@ -506,7 +506,125 @@
       "armies": [],
       "claims": [389, 410, 452, 509, 539, 560, 561, 581, 596, 601],
       "faction": "Axis",
-      "is_faction_leader": true
+      "is_faction_leader": true,
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1938-01-15"
+              }
+            }
+          ],
+          "actions": [
+            {
+              "type": "Offer Volunteer Divisions",
+              "target": "Spanish Empire",
+              "unit_type": "",
+              "message": "1",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Received Action",
+              "variable": "",
+              "operator": "TRADE",
+              "value": "Austria"
+            },
+            {
+              "chain": "AND",
+              "type": "Is AI Controlled",
+              "variable": "",
+              "operator": "==",
+              "value": "Austria"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Accept Proposal",
+              "target": "Austria",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1938-09-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Czechoslovakia"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Czechoslovakia",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1939-08-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Poland"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Poland",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ]
     },
     "Austria-Hungary": {
       "name": "Austria-Hungary",
@@ -651,7 +769,40 @@
       "adjective": "Austrian",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1938-01-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "German Reich"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Send Trade Deal",
+              "target": "German Reich",
+              "unit_type": "",
+              "message": "509, 539, 560, 561, 581, 596, 601",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ]
     },
     "German Empire": {
       "name": "German Empire",
@@ -921,7 +1072,78 @@
       "military_attaches": [],
       "armies": [],
       "faction": "Comintern",
-      "is_faction_leader": true
+      "is_faction_leader": true,
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1938-01-15"
+              }
+            }
+          ],
+          "actions": [
+            {
+              "type": "Offer Volunteer Divisions",
+              "target": "Spain",
+              "unit_type": "",
+              "message": "1",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1939-09-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Poland"
+            },
+            {
+              "chain": "AND",
+              "type": "Is At War",
+              "variable": "",
+              "operator": "==",
+              "value": "Poland"
+            },
+            {
+              "chain": "AND",
+              "type": "Is At War",
+              "variable": "",
+              "operator": "==",
+              "value": "German Reich"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Poland",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ]
     },
     "Hungary": {
       "name": "Hungary",
@@ -1021,7 +1243,54 @@
       "adjective": "Hungarian",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1938-10-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Czechoslovakia"
+            },
+            {
+              "chain": "AND",
+              "type": "Is At War",
+              "variable": "",
+              "operator": "==",
+              "value": "Czechoslovakia"
+            },
+            {
+              "chain": "AND",
+              "type": "Is At War",
+              "variable": "",
+              "operator": "==",
+              "value": "German Reich"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Czechoslovakia",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ]
     },
     "Italy": {
       "name": "Italy",
@@ -1127,7 +1396,64 @@
       "military_attaches": [],
       "armies": [],
       "faction": "Axis",
-      "is_faction_leader": false
+      "is_faction_leader": false,
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1938-01-15"
+              }
+            }
+          ],
+          "actions": [
+            {
+              "type": "Offer Volunteer Divisions",
+              "target": "Spanish Empire",
+              "unit_type": "",
+              "message": "1",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1939-03-15"
+              }
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "Albania"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Declare War",
+              "target": "Albania",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ]
     },
     "Bulgaria": {
       "name": "Bulgaria",
@@ -1426,7 +1752,32 @@
       "adjective": "Spanish",
       "diplo_responses": {},
       "military_attaches": [],
-      "armies": []
+      "armies": [],
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Received Action",
+              "variable": "",
+              "operator": "SEND_VOLUNTEERS",
+              "value": "Soviet Union"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Accept Volunteer Divisions",
+              "target": "Soviet Union",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        }
+      ]
     },
     "Belgium": {
       "name": "Belgium",
@@ -12589,7 +12940,78 @@
       "military_attaches": [],
       "pending_diplomacy": {},
       "diplo_responses": {},
-      "armies": []
+      "armies": [],
+      "scripted_events": [
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Received Action",
+              "variable": "",
+              "operator": "SEND_VOLUNTEERS",
+              "value": "German Reich"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Accept Volunteer Divisions",
+              "target": "German Reich",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Received Action",
+              "variable": "",
+              "operator": "SEND_VOLUNTEERS",
+              "value": "Italy"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Accept Volunteer Divisions",
+              "target": "Italy",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Country Doesn't Exist",
+              "variable": "",
+              "operator": "==",
+              "value": "Spain"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Edit Name",
+              "target": "None",
+              "unit_type": "",
+              "message": "Spain",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "Both"
+        }
+      ]
     },
     "Sparta": {},
     "Sulawesi": {},
@@ -16649,7 +17071,29 @@
       "base_albums": []
     }
   },
-  "global_rules": [],
+  "global_rules": [
+    {
+      "country": "Japan",
+      "rule": "Make Peace With",
+      "target": "Nationalist China",
+      "strength": "Decent",
+      "bypass_scripted_events": false
+    },
+    {
+      "country": "German Reich",
+      "rule": "Declare War On",
+      "target": "Soviet Union",
+      "strength": "Decent",
+      "bypass_scripted_events": false
+    },
+    {
+      "country": "Soviet Union",
+      "rule": "Declare War On",
+      "target": "German Reich",
+      "strength": "Decent",
+      "bypass_scripted_events": false
+    }
+  ],
   "default_research": {
     "infantry_type": 32,
     "cavalry": 32,

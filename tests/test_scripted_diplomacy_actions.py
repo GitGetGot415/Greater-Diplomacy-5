@@ -12,7 +12,7 @@ from map_logic import focus_rules, focus_trees, scenario_options
 from tests.stub_map_screen import StubMapScreen
 from map_logic.ai import scripted_events
 from map_logic.ai.scripted_events import process_scripted_events
-from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, guarantees, military_attaches, volunteers
+from map_logic.diplomacy import deal, diplomacy_messages, diplomacy_processor, guarantees, military_attaches, volunteers
 
 
 def event(action, target, message="", conditions=None, **action_fields):
@@ -325,6 +325,36 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         verdict, action = diplomacy_messages.get_response_status(self.game.world.nation_data, "B", "A")
         self.assertEqual((verdict, action), (diplomacy_messages.RESPONSE_ACCEPT,
                                              military_attaches.ACTION))
+
+    def test_scripted_trade_deal_gives_owned_land_only_after_the_target_accepts(self):
+        nation_data = self.game.world.nation_data
+        home, other = self.game.home_of("A"), self.game.home_of("C")
+        self.game.border(home["id"], self.game.home_of("B")["id"])
+        nation_data["A"]["scripted_events"] = [event("Send Trade Deal", "B", f"{home['id']}, {other['id']}")]
+        # The event replaces an unsent trade offer that has different terms.
+        self.game.propose("A", "B", "TRADE")
+
+        process_scripted_events(self.game)
+
+        offer = diplomacy_messages.get_pending(nation_data, "A", "B")
+        self.assertEqual(offer["action"], "TRADE")
+        self.assertEqual(offer["message"], "")
+        self.assertEqual(deal.tile_transfers(offer["parameters"]), {home["id"]: "B"})
+        self.game.run_turn()
+        self.assertEqual(home["owner"], "A")
+        nation_data["B"]["scripted_events"] = [event("Accept Proposal", "A")]
+        process_scripted_events(self.game)
+        self.game.run_turn()
+        self.assertEqual(home["owner"], "B")
+        self.assertEqual(other["owner"], "C")
+
+    def test_scripted_trade_deal_without_owned_land_is_not_queued(self):
+        other = self.game.home_of("C")
+        self.game.world.nation_data["A"]["scripted_events"] = [event("Send Trade Deal", "B", str(other["id"]))]
+
+        process_scripted_events(self.game)
+
+        self.assertEqual(self.game.world.nation_data["A"]["pending_diplomacy"], {})
 
     def test_scripted_volunteer_offer_reserves_requested_divisions(self):
         self.game.set_war("B", "C")
