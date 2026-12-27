@@ -926,6 +926,97 @@
           ],
           "fire_once": true,
           "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "date",
+              "rule_parameters": {
+                "operator": ">=",
+                "date": "1940-06-15"
+              }
+            }
+          ],
+          "actions": [
+            {
+              "type": "Spawn Unit",
+              "target": "German Reich",
+              "unit_type": "Monoplane Bomber III",
+              "message": "339, 326, 336, 397, 410, 356",
+              "ai_generate": true,
+              "send_up_to": false
+            },
+            {
+              "type": "Spawn Unit",
+              "target": "German Reich",
+              "unit_type": "Monoplane Fighter III",
+              "message": "339, 397, 326, 336, 356, 410",
+              "ai_generate": true,
+              "send_up_to": false
+            },
+            {
+              "type": "Spawn Unit",
+              "target": "German Reich",
+              "unit_type": "Armored Car VI",
+              "message": "397, 339, 326, 336, 356, 410",
+              "ai_generate": true,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Turn Number",
+              "variable": "",
+              "operator": "==",
+              "value": "1"
+            }
+          ],
+          "actions": [
+            {
+              "type": "queue_building",
+              "rule_parameters": {
+                "provinces": [326, 339, 397],
+                "building": "Factory Lvl 2"
+              }
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Country Doesn't Exist",
+              "variable": "",
+              "operator": "==",
+              "value": "Czechoslovakia"
+            }
+          ],
+          "actions": [
+            {
+              "type": "grant_resources",
+              "rule_parameters": {
+                "resource": "manpower",
+                "quantity": 200000
+              }
+            },
+            {
+              "type": "grant_resources",
+              "rule_parameters": {
+                "resource": "materials",
+                "quantity": 100000
+              }
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
         }
       ],
       "faction": "Axis",
@@ -18618,7 +18709,7 @@
   ],
   "tactical_player_unit_id": null,
   "version": "v56",
-  "generated_at": "2026-12-27T00:27:26.988933",
+  "generated_at": "2026-12-27T01:03:03.099990",
   "date": {
     "day": 15,
     "month": 0,

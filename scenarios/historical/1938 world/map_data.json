@@ -148,7 +148,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory"],
+    "buildings": [],
     "resources": {
       "Oil": 50
     },
@@ -2179,7 +2179,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory"],
+    "buildings": [],
     "resources": {
       "Oil": 50
     },
@@ -5189,7 +5189,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Factory Lvl 1"],
+    "buildings": ["Factory Lvl 2"],
     "resources": {},
     "cores": ["German Reich"],
     "json_key": "(254, 0, 0)",
@@ -5655,7 +5655,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Factory Lvl 1"],
+    "buildings": ["Factory Lvl 2"],
     "resources": {
       "Oil": 50
     },
@@ -7782,7 +7782,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Factory Lvl 1"],
+    "buildings": ["Factory Lvl 2"],
     "resources": {},
     "cores": ["German Reich"],
     "json_key": "(100, 1, 0)",
@@ -10623,7 +10623,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Factory Lvl 1"],
+    "buildings": [],
     "resources": {},
     "cores": ["Soviet Union", "Russia"],
     "json_key": "(214, 1, 0)",
@@ -18379,7 +18379,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory"],
+    "buildings": [],
     "resources": {
       "Oil": 50
     },
