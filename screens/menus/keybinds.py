@@ -20,8 +20,8 @@ KEYBINDS_ROW_GAP_Y = 36
 # column starts this far below the last row of the one before it.
 KEYBINDS_HEADING_OFFSET_Y = 18
 KEYBINDS_SECTION_GAP_Y = 32
-KEYBINDS_RESET_Y = 546
-KEYBINDS_WARNING_TOP_Y = 606
+KEYBINDS_RESET_Y = c.SCREEN_HEIGHT - 70
+KEYBINDS_WARNING_TOP_Y = 560
 KEYBINDS_WARNING_SIDE_MARGIN = 55
 # Each binding gets an adjacent clear button. The compact two-line
 # Orders/Production toggle sits beside its row in the right column.
