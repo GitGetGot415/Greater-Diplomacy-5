@@ -1040,6 +1040,36 @@
           ],
           "fire_once": true,
           "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Variable",
+              "variable": "Vienna Award",
+              "operator": "==",
+              "value": "1"
+            },
+            {
+              "chain": "AND",
+              "type": "Received Action",
+              "variable": "",
+              "operator": "JOIN_FACTION_REQ",
+              "value": "Romania"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Accept Proposal",
+              "target": "Romania",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
         }
       ],
       "faction": "Axis",
@@ -2655,6 +2685,50 @@
             {
               "type": "Accept Proposal",
               "target": "Bulgaria",
+              "unit_type": "",
+              "message": "",
+              "ai_generate": false,
+              "send_up_to": false
+            }
+          ],
+          "fire_once": true,
+          "trigger_type": "AI Only"
+        },
+        {
+          "conditions": [
+            {
+              "chain": "AND",
+              "type": "Variable",
+              "variable": "Vienna Award",
+              "operator": "==",
+              "value": "1"
+            },
+            {
+              "chain": "AND",
+              "type": "At Peace With",
+              "variable": "",
+              "operator": "==",
+              "value": "German Reich"
+            },
+            {
+              "chain": "AND",
+              "type": "Not In Faction",
+              "variable": "",
+              "operator": "==",
+              "value": ""
+            },
+            {
+              "chain": "AND",
+              "type": "Is Faction Leader",
+              "variable": "",
+              "operator": "==",
+              "value": "German Reich"
+            }
+          ],
+          "actions": [
+            {
+              "type": "Join Faction",
+              "target": "German Reich",
               "unit_type": "",
               "message": "",
               "ai_generate": false,
