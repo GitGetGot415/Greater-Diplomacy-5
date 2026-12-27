@@ -183,7 +183,8 @@ def set_air_cargo(context, country_id, plane, base, cargo_ids):
         cargo.pop("combat_stance", None)
         cargo.pop("lane_target", None)
     plane["air_cargo"] = selected
-    if selected and (plane.get("order") or {}).get("type") == "SUPPLY_DROP":
+    # An air drop needs troops aboard, and a supply drop needs an empty transport.
+    if (plane.get("order") or {}).get("type") == ("SUPPLY_DROP" if selected else "AIR_DROP"):
         plane["order"] = {"type": "MOVE", "path": []}
 
 
