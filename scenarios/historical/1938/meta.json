@@ -14889,6 +14889,40 @@
       "target": "United Kingdom",
       "strength": "Decent",
       "bypass_scripted_events": true
+    },
+    {
+      "country": "German Reich",
+      "rule": "Make Peace With",
+      "target": "United Kingdom",
+      "strength": "Decent",
+      "bypass_scripted_events": false
+    },
+    {
+      "country": "German Reich",
+      "rule": "Declare War On",
+      "target": "Soviet Union",
+      "strength": "Decent",
+      "bypass_scripted_events": false,
+      "until": {
+        "date": "1941-06-15"
+      }
+    },
+    {
+      "country": "Soviet Union",
+      "rule": "Declare War On",
+      "target": "German Reich",
+      "strength": "Decent",
+      "bypass_scripted_events": false,
+      "until": {
+        "date": "1941-06-15"
+      }
+    },
+    {
+      "country": "German Reich",
+      "rule": "Make Peace With",
+      "target": "Soviet Union",
+      "strength": "Decent",
+      "bypass_scripted_events": false
     }
   ],
   "ai_war_waits": {
@@ -14909,6 +14943,9 @@
     },
     "Turkey": {
       "date": "1941-01-15"
+    },
+    "Spanish Empire": {
+      "date": "1942-01-15"
     }
   },
   "default_research": {
