@@ -9,6 +9,7 @@ Nothing here touches the network. The guard in setUp makes that a hard failure.
 
 import asyncio
 import unittest
+from unittest.mock import patch
 
 
 import data.constants as c
@@ -553,6 +554,13 @@ class InitiativeTests(LetterTestCase):
         self.game.border(a, c)
         world = ai_world.build(self.game)
         self.assertFalse(world.access_improves_route("A", "B", "C"))
+
+    def test_a_proposal_reads_strength_from_the_turn_snapshot(self):
+        """Counting every unit on the map for each proposal made large maps slow."""
+        pending = self.game.world.nation_data["A"]["pending_diplomacy"]
+        with patch.object(queries, "get_military_strength", side_effect=AssertionError):
+            ai_diplomacy._queue_proactive_proposal(self.game, pending, "A", "B", "TRADE")
+        self.assertIn("B", pending)
 
     def test_no_proposal_mirrors_one_waiting_for_an_answer(self):
         """France refused the Soviet Union's request for access and asked it for
