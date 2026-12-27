@@ -494,7 +494,7 @@ class UnitCommandControls:
         elif is_tactical and unit is self.map_screen.session.player_unit:
             add(ACTION_COL_DISBAND, "grey", "Disband: unavailable in tactical mode",
                 lambda: None, "Disbanding", enabled=False)
-        elif error := unit_actions.disband_error(province, unit):
+        elif error := unit_actions.disband_error(self.map_screen, province, unit):
             add(ACTION_COL_DISBAND, "grey", error,
                 lambda: None, "Disbanding", enabled=False)
         else:
@@ -749,7 +749,7 @@ class UnitCommandControls:
             unit = units[index]
             if self._command_blocked(unit):
                 return
-            if error := unit_actions.disband_error(province, unit):
+            if error := unit_actions.disband_error(self.map_screen, province, unit):
                 self.map_screen.show_feedback(error)
                 return
             unit_actions.apply_action(self.map_screen, self.map_screen.session.player_country, province, unit, {"type": "DISBAND", "turns_left": 1})

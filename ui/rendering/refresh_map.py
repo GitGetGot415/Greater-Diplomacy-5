@@ -181,10 +181,11 @@ class _Layout:
         levels = base_levels.copy()
         trim = slice(_EDGE_BAND_REACH, -_EDGE_BAND_REACH)
         for x0, x1, y0, y1 in windows:
-            # mode="wrap" matches the wrap-around of the full pass at map edges.
+            # The modulo matches the wrap-around of the full pass at map edges. Do not
+            # use take(): `filled` is Fortran-ordered, so each call copies the full map.
             xs = np.arange(x0 - margin, x1 + margin)
             ys = np.arange(y0 - margin, y1 + margin)
-            window = filled.take(xs, axis=0, mode="wrap").take(ys, axis=1, mode="wrap")
+            window = filled[np.ix_(xs % width, ys % height)]
             patch = _shading_levels(self.slot_owner[window], self.slot_land[window])
             levels[np.ix_(xs[trim] % width, ys[trim] % height)] = patch[trim, trim]
         return levels

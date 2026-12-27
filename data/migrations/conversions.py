@@ -176,7 +176,7 @@ def _convert_legacy_release_notices(nation_data):
                     and message.get("related_action") == "RELEASE_PUPPET"):
                 message["action"] = messages.RELEASE_FAILED_ACTION
                 message.pop("related_action")
-            if messages.is_release_notice(message) and not messages.is_forwarded(message):
+            if messages.is_game_notice(message) and not messages.is_forwarded(message):
                 message["sender"] = messages.GAME_NOTICE_CONTACT
                 message["system_notice"] = True
 

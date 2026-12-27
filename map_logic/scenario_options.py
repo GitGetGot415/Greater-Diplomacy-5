@@ -8,7 +8,14 @@ from data import queries
 from data.number_utils import count_label
 from map_logic import politics, scenario_rules
 from map_logic.actions import production_actions, unit_actions
-from map_logic.diplomacy import diplomacy_processor, guarantees, military_attaches, puppet_actions, volunteers
+from map_logic.diplomacy import (
+    diplomacy_messages,
+    diplomacy_processor,
+    guarantees,
+    military_attaches,
+    puppet_actions,
+    volunteers,
+)
 from map_logic.diplomacy.action_definitions import action_display_name, authored_war_target
 from map_logic.system32 import research_processor
 from map_logic.system32.time_handler import DAYS_PER_MONTH, MONTHS_PER_YEAR
@@ -34,7 +41,7 @@ FIELD_LABELS = {
     "quantity": "Amount", "must_control": "Must Control",
     "operation": "Operation", "request": "Diplomatic Action", "message": "Message",
     "require_leader": "Require Faction Leader", "unit_type": "Unit Type", "source_country": "Current Unit Owner",
-    "become_puppet": "Terms", "new_master": "New Master",
+    "become_puppet": "Terms", "new_master": "New Master", "released_country": "Released Country",
 }
 NUMBER_MINIMUMS = {"level": 1, "points": 1, "turns": 1, "amount": 0, "position": c.POLITICS_MIN,
                    "turn": 0, "quantity": 1}
@@ -218,6 +225,25 @@ def _release_as_neutral(context, actor, country):
     return ""
 
 
+def _release_country(context, actor, released_country):
+    """Give a country all of its cores that the actor owns, also when it has no land yet."""
+    world = context.world
+    if released_country not in world.nation_data:
+        return "That country is unavailable."
+    release_type = c.PUPPET_RELEASE_INDEPENDENT
+    plan = puppet_actions.plan_puppet_release(world.map_data, world.nation_data, actor, released_country, release_type)
+    if not plan.action:
+        return plan.reason
+    puppet_actions.apply_puppet_release(world.map_data, world.nation_data, actor, released_country, context, release_type, plan)
+    return ""
+
+
+def _notify_players(context, _actor, message):
+    for player in context.session.active_players:
+        diplomacy_messages.send_game_notice(context, player, message, action=diplomacy_messages.SCENARIO_NOTICE_ACTION)
+    return ""
+
+
 def _transfer_puppet(context, actor, country, new_master):
     world = context.world
     if world.nation_data.get(country, {}).get("master") != actor:
@@ -364,6 +390,8 @@ REWARDS = {
     "disband_faction": Rule("Disband Faction", ("require_leader",), "Disband the faction ({require_leader})",
                             _disband_faction, optional_fields=("require_leader",)),
     "release_as_neutral": Rule("Release as Neutral", ("country",), "Release {country} as a neutral country", _release_as_neutral),
+    "release_country": Rule("Release Country", ("released_country",), "Release {released_country} on its cores", _release_country),
+    "notify_players": Rule("Notify Players", ("message",), "Notify players: {message}", _notify_players),
     "transfer_puppet": Rule("Transfer Puppet", ("country", "new_master"), "Make {country} a puppet of {new_master}", _transfer_puppet),
 }
 
@@ -480,8 +508,9 @@ def describe_parameters(world, rule, parameters):
     if "source_country" in fields:
         fields["source_country"] = ("Any Owner" if fields["source_country"] is None
                                     else queries.get_country_display_name(fields["source_country"], world.nation_data))
-    if "new_master" in fields:
-        fields["new_master"] = queries.get_country_display_name(fields["new_master"], world.nation_data)
+    for field in ("new_master", "released_country"):
+        if field in fields:
+            fields[field] = queries.get_country_display_name(fields[field], world.nation_data)
     if "unit_type" in fields:
         fields["unit_type"] = ("Any Unit Type" if fields["unit_type"] is None
                                else queries.get_unit_display_name(fields["unit_type"], context=world))

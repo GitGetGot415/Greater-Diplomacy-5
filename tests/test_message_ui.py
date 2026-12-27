@@ -141,7 +141,7 @@ class PopupLifetimeTests(unittest.TestCase):
     def test_local_spectator_sees_release_alert_from_its_country_once(self):
         self.screen.session.player_country = "Spectator"
         self.screen.diplomatic_popups.clear()
-        dm.send_release_notice(self.screen, "Player", "The new country lost its territory.",
+        dm.send_game_notice(self.screen, "Player", "The new country lost its territory.",
                                action=dm.RELEASE_LOST_TERRITORY_ACTION)
 
         diplomatic_popups.spawn_popups_for_player(self.screen)
@@ -433,7 +433,7 @@ class ConversationInteractionTests(unittest.TestCase):
         game.world.time_manager = Clock()
         for country, action in (("Second country", dm.RELEASE_FAILED_ACTION),
                                 ("Dormant Republic", dm.RELEASE_LOST_TERRITORY_ACTION)):
-            dm.send_release_notice(game, "P", f"{country} release failed.", action=action)
+            dm.send_game_notice(game, "P", f"{country} release failed.", action=action)
         diplomatic_popups.spawn_popups_for_player(game)
         self.assertEqual([popup.sender for popup in game.diplomatic_popups], [dm.SYSTEM_NOTICE_AUTHOR] * 2)
 

@@ -379,7 +379,7 @@ class Orders_Screen(UnitCommandControls, Screen):
                 continue
             province_key = id(province)
             if command == "DISBAND":
-                if not unit_actions.disband_error(province, unit):
+                if not unit_actions.disband_error(self.map_screen, province, unit):
                     candidates.append((unit, province))
             elif command in ("REPAIR", "UPGRADE"):
                 try:

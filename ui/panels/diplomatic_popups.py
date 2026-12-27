@@ -109,7 +109,7 @@ def _spawn_spectator_release_notices(map_screen):
     nation_data = map_screen.world.nation_data
     for country, data in nation_data.items():
         for msg in data.get("inbox", []):
-            if (not diplomacy_messages.is_release_notice(msg)
+            if (not diplomacy_messages.is_game_notice(msg)
                     or msg.get("spectator_read") or msg.get("spectator_popup_shown")):
                 continue
             name = queries.get_country_display_name(country, nation_data)

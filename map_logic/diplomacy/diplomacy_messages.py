@@ -14,7 +14,8 @@ from map_logic.diplomacy.action_definitions import ACTION_DEFINITIONS, BILATERAL
 LLM_REPLY_DIAGNOSTICS_FIELD = "llm_reply_diagnostics"
 RELEASE_FAILED_ACTION = "RELEASE_PUPPET_FAILED"
 RELEASE_LOST_TERRITORY_ACTION = "RELEASE_PUPPET_LOST_TERRITORY"
-RELEASE_NOTICE_ACTIONS = (RELEASE_FAILED_ACTION, RELEASE_LOST_TERRITORY_ACTION)
+SCENARIO_NOTICE_ACTION = "SCENARIO_NOTICE"
+GAME_NOTICE_ACTIONS = (RELEASE_FAILED_ACTION, RELEASE_LOST_TERRITORY_ACTION, SCENARIO_NOTICE_ACTION)
 
 # The inbox uses compact labels. Call to Arms and Join Wars retain distinct
 # labels because the request points in opposite directions.
@@ -23,6 +24,7 @@ MESSAGE_CATEGORIES = {
     "RATIFY_TREATY": "RATIFY",
     RELEASE_FAILED_ACTION: "PUPPET",
     RELEASE_LOST_TERRITORY_ACTION: "PUPPET",
+    SCENARIO_NOTICE_ACTION: "EVENT",
 }
 
 SYSTEM_NOTICE_AUTHOR = "Game"
@@ -283,15 +285,16 @@ def legacy_shared_outcome(msg):
     return None
 
 
-def is_release_notice(msg):
-    return msg.get("action") in RELEASE_NOTICE_ACTIONS
+def is_game_notice(msg):
+    """Whether the game sent this message to one country."""
+    return msg.get("action") in GAME_NOTICE_ACTIONS
 
 
 def is_system_notice(msg):
     """Recognize neutral outcomes independently of whose conversation stores them."""
     if is_forwarded(msg):
         return False
-    if (is_release_notice(msg) or msg.get("action") in (peace_scope.CHOICE_ACTION, SHARED_OUTCOME_ACTION)
+    if (is_game_notice(msg) or msg.get("action") in (peace_scope.CHOICE_ACTION, SHARED_OUTCOME_ACTION)
             or legacy_shared_outcome(msg)):
         return True
     # Older automatic declines used the original offer action for both copies.
@@ -528,8 +531,8 @@ def send_system_notice(context, first, second, content, action, *, related_actio
     _deliver(world.nation_data, second, dict(entry, sender=first))
 
 
-def send_release_notice(context, receiver, content, *, action):
-    """Report a release outcome to the country that ordered it."""
+def send_game_notice(context, receiver, content, *, action):
+    """Send one country a message from the game."""
     world = world_for(context)
     entry = _system_notice_entry(world, content, action, None)
     _deliver(world.nation_data, receiver, dict(entry, sender=GAME_NOTICE_CONTACT))

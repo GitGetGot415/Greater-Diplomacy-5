@@ -1,4 +1,4 @@
-"""Timed limits on recruitment and return to a faction after forced removal.
+"""Timed limits on armies, recruitment, and return to a faction after forced removal.
 
 Each restriction stores a turn countdown. Faction rejoin keys include the
 faction ID so each former faction can have its own expiry.
@@ -12,6 +12,7 @@ from data import queries
 from data.number_utils import count_label
 
 _FACTION_REJOIN_PREFIX = "faction_rejoin:"
+ARMY_LOCK = "army_locked"
 
 
 def get(nation, nation_data):
@@ -24,9 +25,17 @@ def turns_left(nation, nation_data, restriction):
     return int(get(nation, nation_data).get(restriction, 0) or 0)
 
 
+def army_lock_reason(nation, nation_data):
+    """Why this nation's army cannot act, or an empty string. The lock has no effect in a war."""
+    turns = turns_left(nation, nation_data, ARMY_LOCK)
+    if turns <= 0 or queries.get_enemies(nation, nation_data):
+        return ""
+    return f"The army cannot act for {count_label(turns, 'turn')}."
+
+
 def can_raise_units(nation, nation_data):
     """Whether this nation may put anything new in a unit queue."""
-    return turns_left(nation, nation_data, "demilitarized") <= 0
+    return turns_left(nation, nation_data, "demilitarized") <= 0 and not army_lock_reason(nation, nation_data)
 
 
 def block_faction_rejoin(nation, nation_data, turns):

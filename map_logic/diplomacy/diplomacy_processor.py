@@ -14,7 +14,7 @@ from map_logic.diplomacy.diplomacy_messages import (
     get_pending, get_pending_action, send_message, send_treaty_message, forward_message,
     get_response, get_response_map, set_response, clear_response, RESPONSE_ACCEPT,
     FORWARD_ACTION, has_queued_forward, cancel_queued_forward, automatic_decline_text,
-    send_release_notice, send_system_notice, RELEASE_FAILED_ACTION, RELEASE_LOST_TERRITORY_ACTION, SHARED_OUTCOME_ACTION
+    send_game_notice, send_system_notice, RELEASE_FAILED_ACTION, RELEASE_LOST_TERRITORY_ACTION, SHARED_OUTCOME_ACTION
 )
 from map_logic.diplomacy.war_actions import finalize_war, finalize_neutral
 from map_logic.diplomacy.puppet_actions import finalize_annexation, finalize_release, finalize_take_puppets
@@ -1947,7 +1947,7 @@ def _process_claim_queues(context):
                 else:
                     core_name = queries.get_country_display_name(core_nation, world_state.nation_data, use_library=True)
                     text = ai_prompts.AI_FALLBACK_RESPONSES["RELEASE_FAILED"].format(country=core_name, reason=plan.reason)
-                    send_release_notice(context, country_name, text, action=RELEASE_FAILED_ACTION)
+                    send_game_notice(context, country_name, text, action=RELEASE_FAILED_ACTION)
 
 
 def report_release_territory_losses(context):
@@ -1963,7 +1963,7 @@ def report_release_territory_losses(context):
         if country in living:
             continue
         content = ai_prompts.AI_FALLBACK_RESPONSES["RELEASE_LOST_TERRITORY"].format(country=name)
-        send_release_notice(context, receiver, content, action=RELEASE_LOST_TERRITORY_ACTION)
+        send_game_notice(context, receiver, content, action=RELEASE_LOST_TERRITORY_ACTION)
 
 
 def _process_scheduled_ai_attache_revocations(context):

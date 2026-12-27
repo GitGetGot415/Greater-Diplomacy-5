@@ -446,6 +446,27 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         self.assertEqual(set(queries.get_enemies("B", nation_data)), {"D"})
         self.assertTrue(queries.are_at_war("A", "C", nation_data))
 
+    def test_release_country_restores_a_landless_country_and_tells_the_players(self):
+        world = self.game.world
+        home, lost = self.game.home_of("A"), self.game.home_of("C")
+        lost["owner"] = "A"
+        lost["cores"] = ["C"]
+        release = event("release_country", "None")
+        release["actions"] = [
+            {"type": "release_country", "rule_parameters": {"released_country": "C"}},
+            {"type": "notify_players", "rule_parameters": {"message": "C is free."}},
+        ]
+        world.nation_data["A"]["scripted_events"] = [release]
+
+        process_scripted_events(self.game)
+
+        self.assertEqual((home["owner"], lost["owner"]), ("A", "C"))
+        self.assertFalse(world.nation_data["C"].get("master"))
+        for player in ("A", "B"):
+            notice = next(message for message in world.nation_data[player]["inbox"] if message["content"] == "C is free.")
+            self.assertTrue(diplomacy_messages.is_system_notice(notice))
+        self.assertFalse(any(message["content"] == "C is free." for message in world.nation_data["D"].get("inbox", [])))
+
     def test_transfer_puppet_swaps_the_side_of_the_old_master_for_the_new_one(self):
         # A is the old master, B the puppet, C the new master. A fights D and E. C fights E only.
         self.game = StubMapScreen(["A", "B", "C", "D", "E"], human_players=("A", "B"))

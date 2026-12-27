@@ -97,6 +97,8 @@ def _check_faction_control(context, sender, target, action_type, nation_data, se
 def _check_war_declaration(context, sender, target, action_type, nation_data, sender_data, target_data):
     # Local import: avoids a circular import with data.queries.
     from data import queries
+    # Local import: avoids a circular import with map_logic.diplomacy.restrictions.
+    from map_logic.diplomacy import restrictions
     if sender == target:
         return (False, 'a country cannot declare war on itself')
     if queries.are_at_war(sender, target, nation_data):
@@ -114,7 +116,8 @@ def _check_war_declaration(context, sender, target, action_type, nation_data, se
         return (False, 'the countries are in the same faction')
     if queries.has_active_truce(sender, target, nation_data):
         return (False, 'the countries have an active truce')
-    return True, ""
+    reason = restrictions.army_lock_reason(sender, nation_data)
+    return not reason, reason
 
 def authored_war_target(sender, target, nation_data):
     """Return who a scripted event or focus declares war on when it names `target`.
@@ -222,11 +225,14 @@ def _check_req_military_access(context, sender, target, action_type, nation_data
 def _check_join_wars(context, sender, target, action_type, nation_data, sender_data, target_data):
     # Local import: avoids a circular import with data.queries.
     from data import queries
+    # Local import: avoids a circular import with map_logic.diplomacy.restrictions.
+    from map_logic.diplomacy import restrictions
     # Local import: avoids a circular import with map_logic.diplomacy.war_calls.
     from map_logic.diplomacy import war_calls
     if not queries.are_in_same_faction(sender, target, nation_data):
         return (False, 'the countries are not in the same faction')
-    reason = war_calls.request_block_reason(action_type, sender, target, nation_data)
+    reason = (war_calls.request_block_reason(action_type, sender, target, nation_data)
+              or restrictions.army_lock_reason(sender, nation_data))
     return not reason, reason
 
 def _check_leave_faction(context, sender, target, action_type, nation_data, sender_data, target_data):

@@ -119,6 +119,10 @@ def field_choices(world, field):
     if field in ("country", "new_master"):
         ids = sorted(queries.get_living_nations(world.map_data) & world.nation_data.keys())
         return queries.country_picker_items(ids, world.nation_data)
+    if field == "released_country":
+        cores = {core for province in world.map_data.values() for core in province.get("cores", [])}
+        ids = sorted(cores & world.nation_data.keys())
+        return queries.country_picker_items(ids, world.nation_data)
     if field == "source_country":
         ids = sorted(queries.get_politically_active_nations(world.map_data, world.nation_data) & world.nation_data.keys())
         return queries.country_picker_items(ids, world.nation_data)

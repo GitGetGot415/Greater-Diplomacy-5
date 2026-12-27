@@ -457,7 +457,7 @@ class PuppetReleaseRuleTests(unittest.TestCase):
                         release_puppet_queue=[{"core_nation": "Other", "turns_left": 3}],
                         draft_lists={"Other": ["Private draft"]}, materials=61)
         diplomacy_messages.send_message(self.map, "Other", "Core", "Private letter")
-        diplomacy_messages.send_release_notice(self.map, "Core", "The release failed.",
+        diplomacy_messages.send_game_notice(self.map, "Core", "The release failed.",
                                                action=diplomacy_messages.RELEASE_FAILED_ACTION)
         with self.assertRaises(ValueError):
             self.canonical([{"core_nation": "Core"}])

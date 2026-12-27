@@ -7,7 +7,7 @@ import copy
 from data import queries
 from map_logic.system32 import movement_processor
 
-from map_logic.diplomacy import military_attaches
+from map_logic.diplomacy import military_attaches, restrictions
 
 
 ACTION = "SEND_VOLUNTEERS"
@@ -36,7 +36,8 @@ def is_eligible(donor, host, nation_data):
         return False, "Countries at war cannot send volunteers."
     if not queries.get_enemies(host, nation_data):
         return False, "Volunteers can only be sent to a country at war."
-    return True, ""
+    reason = restrictions.army_lock_reason(donor, nation_data)
+    return not reason, reason
 
 
 def ai_can_accept(donor, host, nation_data):

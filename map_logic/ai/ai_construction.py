@@ -105,7 +105,7 @@ def _disband_peacetime_militia(ai_name, my_provs, at_war, protected=None, *, con
     `protected` is the tactical player's own unit, which is never given up --
     playing as a militiaman at peace would otherwise end the game a turn in.
     """
-    if at_war:
+    if at_war or restrictions.army_lock_reason(ai_name, world_for(context).nation_data):
         return
     on_order = {q.get("unit_type") for prov in my_provs
                 for q in prov.get("unit_queue", []) if q.get("unit_type")}
@@ -326,7 +326,7 @@ def _disband_worst_unit_if_deficit(context, data, my_provs, ai_name, deficits,
     (see _short_of_runway); this narrows the other axis.
     """
     world_state = world_for(context)
-    if not deficits:
+    if not deficits or restrictions.army_lock_reason(ai_name, world_state.nation_data):
         return
 
     values = values or {}
