@@ -42,6 +42,7 @@ FIELD_LABELS = {
     "operation": "Operation", "request": "Diplomatic Action", "message": "Message",
     "require_leader": "Require Faction Leader", "unit_type": "Unit Type", "source_country": "Current Unit Owner",
     "become_puppet": "Terms", "new_master": "New Master", "released_country": "Released Country",
+    "percentage": "Amount Type",
 }
 NUMBER_MINIMUMS = {"level": 1, "points": 1, "turns": 1, "amount": 0, "position": c.POLITICS_MIN,
                    "turn": 0, "quantity": 1}
@@ -194,9 +195,24 @@ def _give_province(context, country_id, province, country, must_control):
                                                 required_controller=country_id if must_control else None)
 
 
-def grant_resources(context, country_id, resource, quantity):
+def _resource_change(stock, quantity, percentage):
+    """A fixed amount, or a percentage of the resources that the country has now."""
+    return round(max(0, stock) * quantity / 100) if percentage else quantity
+
+
+def grant_resources(context, country_id, resource, quantity, percentage=False):
     country = context.world.nation_data[country_id]
-    country[resource] = country.get(resource, 0) + quantity
+    stock = country.get(resource, 0)
+    country[resource] = stock + _resource_change(stock, quantity, percentage)
+    return ""
+
+
+def _remove_resources(context, country_id, resource, quantity, percentage=False):
+    country = context.world.nation_data[country_id]
+    stock = country.get(resource, 0)
+    if stock <= 0:
+        return f"This country has no {resource}."
+    country[resource] = max(0, stock - _resource_change(stock, quantity, percentage))
     return ""
 
 
@@ -356,11 +372,16 @@ CONDITIONS = {
     "has_attache": _country_relationship("Has Military Attaché", "Have a military attaché in {country}",
                                          lambda world, actor, country: country in military_attaches.hosts_for(actor, world.nation_data)),
 }
-GRANT_RESOURCES = Rule("Grant Resources", ("resource", "quantity"), "Grant {quantity} {resource}", grant_resources)
+RESOURCE_REWARDS = {
+    "grant_resources": Rule("Grant Resources", ("resource", "percentage", "quantity"), "Grant {quantity} {resource}",
+                            grant_resources, optional_fields=("percentage",)),
+    "remove_resources": Rule("Remove Resources", ("resource", "percentage", "quantity"), "Remove {quantity} {resource}",
+                             _remove_resources, optional_fields=("percentage",)),
+}
 
 
 REWARDS = {
-    "grant_resources": GRANT_RESOURCES,
+    **RESOURCE_REWARDS,
     "research_progress": Rule("Research Progress", ("technology", "level", "points"), "Add {points} research points to {technology} level {level}",
                               lambda ctx, actor, technology, level, points: research_processor.grant_research(ctx, actor, technology, level, points)),
     "research_level": Rule("Grant Research Level", ("technology", "level"), "Complete {technology} level {level}",
@@ -412,7 +433,7 @@ def validate_parameters(rule, parameters):
                 valid = valid and value <= c.POLITICS_MAX
         elif field == "provinces":
             valid = bool(province_ids(parameters))
-        elif field in ("must_control", "require_leader", "become_puppet"):
+        elif field in ("must_control", "require_leader", "become_puppet", "percentage"):
             valid = type(value) is bool
         elif value is None and allows_any(rule, field):
             valid = True
@@ -516,6 +537,8 @@ def describe_parameters(world, rule, parameters):
                                else queries.get_unit_display_name(fields["unit_type"], context=world))
     if "resource" in fields:
         fields["resource"] = fields["resource"].title()
+    if fields.get("percentage"):
+        fields["quantity"] = f"{fields['quantity']}% of current"
     if "turns" in fields:
         fields["turns"] = count_label(fields["turns"], "turn")
     if "axis" in fields:

@@ -223,14 +223,22 @@ class FocusTreeEditorScreen(FocusTreeScreen):
     def edit_resource_reward(self, entry, save, back):
         label = f"{entry['resource'].title()} Reward"
 
-        def apply(amount):
-            if amount is None:
-                back()
-                return
-            save(entry | {"quantity": amount} if amount else None)
+        def choose_type():
+            types = scenario_rule_editor.field_choices(self.map_screen.world, "percentage")
+            self._pick_rule_option(label, "Amount Type", types, ask_amount, back)
 
-        self._redraw_rule_background()
-        dialogs.ask_integer(label, "Amount (0 to clear)", apply, minvalue=0, initial=entry["quantity"])
+        def ask_amount(percentage):
+            def apply(amount):
+                if amount is None:
+                    choose_type()
+                    return
+                save(entry | {"percentage": percentage, "quantity": amount} if amount else None)
+
+            self._redraw_rule_background()
+            prompt = "Percentage (0 to clear)" if percentage else "Amount (0 to clear)"
+            dialogs.ask_integer(label, prompt, apply, minvalue=0, initial=entry["quantity"])
+
+        choose_type()
 
     def edit_rules(self, node_id, field, title, rules):
         node = self.tree[node_id]
@@ -250,15 +258,18 @@ class FocusTreeEditorScreen(FocusTreeScreen):
             self._pick_rule_option(title, "Select an entry", items, select)
 
         def show_types():
-            kinds = [(rule.label, kind) for kind, rule in rules.items() if kind != "grant_resources"]
+            kinds = [(rule.label, kind) for kind, rule in rules.items() if kind not in focus_rules.RESOURCE_REWARDS]
             if is_reward:
-                kinds = [(f"Grant {key.title()}", key) for key in c.ECON_RESOURCE_KEYS] + kinds
+                kinds = [(f"{verb} {key.title()}", (kind, key))
+                         for verb, kind in (("Grant", "grant_resources"), ("Remove", "remove_resources"))
+                         for key in c.ECON_RESOURCE_KEYS] + kinds
 
             def add(kind):
-                if kind in c.ECON_RESOURCE_KEYS:
+                if isinstance(kind, tuple):
+                    kind, resource = kind
                     index = next((i for i, entry in enumerate(entries)
-                                  if entry["kind"] == "grant_resources" and entry["resource"] == kind), None)
-                    entry = ({"kind": "grant_resources", "resource": kind, "quantity": 0}
+                                  if entry["kind"] == kind and entry["resource"] == resource), None)
+                    entry = ({"kind": kind, "resource": resource, "quantity": 0}
                              if index is None else entries[index])
                     self.edit_resource_reward(entry, lambda revised: save(revised, index), show_types)
                 else:
@@ -284,7 +295,7 @@ class FocusTreeEditorScreen(FocusTreeScreen):
                     def back():
                         show_actions(index)
 
-                    if entry["kind"] == "grant_resources":
+                    if entry["kind"] in focus_rules.RESOURCE_REWARDS:
                         self.edit_resource_reward(entry, save_edit, back)
                     else:
                         self._edit_rule_fields(rules[entry["kind"]], entry, save_edit, back)

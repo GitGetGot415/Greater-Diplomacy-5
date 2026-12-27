@@ -1,7 +1,7 @@
 """Focus tree condition checks and ordered rewards."""
 
 from map_logic.scenario_options import (
-    CONDITIONS, REWARDS, condition_met, condition_operators, describe, describe_parameters, parse_date, reward_failures,
+    CONDITIONS, RESOURCE_REWARDS, REWARDS, condition_met, condition_operators, describe, describe_parameters, parse_date, reward_failures,
     validate_parameters,
 )
 

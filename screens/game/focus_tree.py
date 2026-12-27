@@ -496,7 +496,7 @@ class FocusTreeScreen(Screen):
         def add_reward_entry(entry):
             nonlocal cursor_y
             description = focus_rules.describe(world, entry, focus_rules.REWARDS)
-            if entry.get("kind") == "grant_resources":
+            if entry.get("kind") in focus_rules.RESOURCE_REWARDS:
                 icon_name = ui_elements.RESOURCE_ICONS.get(entry.get("resource"))
                 icon = ui_elements.scale_icon(icon_name, max(12, body_font.get_height() - 2)) if icon_name else None
                 if icon is not None:

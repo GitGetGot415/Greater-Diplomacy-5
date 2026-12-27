@@ -137,6 +137,8 @@ def field_choices(world, field):
         return [(axis["id"].replace("_", " ").title(), axis["id"]) for axis in politics.AXES]
     if field == "must_control":
         return [("Must Control", True), ("Any Owner", False)]
+    if field == "percentage":
+        return [("Fixed Amount", False), ("Percentage", True)]
     if field == "require_leader":
         return [("Leader Only", True), ("Any Member", False)]
     if field == "become_puppet":

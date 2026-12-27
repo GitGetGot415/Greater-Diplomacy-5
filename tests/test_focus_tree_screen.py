@@ -362,11 +362,13 @@ class FocusTreeScreenTests(unittest.TestCase):
                     patch("screens.editors.focus_tree_editor.dialogs.ask_integer") as number:
                 editor.edit_rules("survey", field, title, focus_rules.REWARDS)
                 pick.call_args.args[3](None)
-                pick.call_args.args[3]("fuel")
+                pick.call_args.args[3](("remove_resources", "fuel"))
+                pick.call_args.args[3](True)
                 number.call_args.args[2](15)
                 editor.edit_rules("survey", field, title, focus_rules.REWARDS)
                 pick.call_args.args[3](0)
                 pick.call_args.args[3]("edit")
+                pick.call_args.args[3](False)
                 number.call_args.args[2](20)
                 editor.edit_rules("survey", field, title, focus_rules.REWARDS)
                 pick.call_args.args[3](0)
@@ -380,8 +382,8 @@ class FocusTreeScreenTests(unittest.TestCase):
                 self.assertFalse(enabled(("Move Down", 1)))
                 pick.call_args.args[3](-1)
             self.assertEqual(game.world.default_focus_tree["survey"][field], [
-                core, {"kind": "grant_resources", "resource": "fuel", "quantity": 15},
-                materials | {"quantity": 20},
+                core, {"kind": "remove_resources", "resource": "fuel", "percentage": True, "quantity": 15},
+                materials | {"percentage": False, "quantity": 20},
             ])
 
     def test_transfer_reward_picker_can_select_multiple_provinces_from_any_owner(self):

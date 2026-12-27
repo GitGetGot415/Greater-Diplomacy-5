@@ -446,6 +446,22 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         self.assertEqual(set(queries.get_enemies("B", nation_data)), {"D"})
         self.assertTrue(queries.are_at_war("A", "C", nation_data))
 
+    def test_grant_and_remove_resources_take_a_fixed_amount_or_a_percentage(self):
+        country = self.game.world.nation_data["A"]
+        # An entry without an amount type comes from an older save and is a fixed amount.
+        for kind, fields, expected in (
+            ("grant_resources", {"quantity": 30}, 230), ("grant_resources", {"quantity": 30, "percentage": True}, 260),
+            ("remove_resources", {"quantity": 30}, 170), ("remove_resources", {"quantity": 30, "percentage": True}, 140),
+            ("remove_resources", {"quantity": 999}, 0),
+        ):
+            with self.subTest(kind=kind, fields=fields):
+                country.update(materials=200, fired_scripted_events=[])
+                entry = event(kind, "None")
+                entry["actions"] = [{"type": kind, "rule_parameters": {"resource": "materials", **fields}}]
+                country["scripted_events"] = [entry]
+                process_scripted_events(self.game)
+                self.assertEqual(country["materials"], expected)
+
     def test_release_country_restores_a_landless_country_and_tells_the_players(self):
         world = self.game.world
         home, lost = self.game.home_of("A"), self.game.home_of("C")
