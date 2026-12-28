@@ -17,7 +17,7 @@ REPO_ROOT = SCRIPTS_DIR.parent
 # Keep "web", or "github" with "web" in GITHUB_PLATFORMS, before "android":
 # Android then packages that web build instead of rebuilding it. A build that
 # needs GitHub's output waits for "github" and runs after the other local builds.
-MULTI_BUILD_PLATFORMS = ["github", "web", "android", "windows", "windows7", "wsl"]
+MULTI_BUILD_PLATFORMS = ["web", "android", "windows", "windows7", "wsl"]
 
 # "github",
 
