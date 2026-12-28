@@ -6131,7 +6131,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -6215,7 +6217,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -6879,7 +6883,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -6997,7 +7003,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -7098,7 +7106,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -7284,7 +7294,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1800)"
       },
       {
         "unit_id": "89f0097f17c448e1bd30bd1850a6f0f8",
@@ -7299,7 +7311,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -7417,7 +7431,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -7450,7 +7466,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Infantry Division (1800)"
       },
       {
         "unit_id": "c3ac76e74af34489adada7560ed0a19e",
@@ -7465,7 +7483,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "4th Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -7753,7 +7773,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "5th Infantry Division (1800)"
       },
       {
         "unit_id": "0ad1e33283014160b269af961881ab8f",
@@ -7768,7 +7790,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -8227,7 +8251,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -8499,7 +8525,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -12587,7 +12615,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -13614,7 +13644,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -13890,7 +13922,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -21494,7 +21528,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -21718,7 +21754,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -23034,7 +23072,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -30593,7 +30633,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1800)"
       },
       {
         "unit_id": "9e878e7dc0d14c4ba897495cb3ed5a3f",
@@ -30608,7 +30650,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -34073,8 +34117,7 @@
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
     "resources": {
-      "Fish": 300,
-      "Iron": 150
+      "Fish": 300
     },
     "cores": ["Athens"],
     "json_key": "(222, 5, 0)",
@@ -35520,12 +35563,12 @@
     "is_coastal": true,
     "center": [381, 653],
     "neighbors": [1505, 1522, 1547, 1214],
-    "owner": "Carthage",
+    "owner": "Lusitanians",
     "units": [
       {
-        "unit_id": "3914b00065b34dacb6bed64c600620ba",
+        "unit_id": "04b5c1b1df5d4ba4a17c1e17e41285e6",
         "type": "Flintlock Infantry I",
-        "owner": "Carthage",
+        "owner": "Lusitanians",
         "health": 600,
         "max_health": 600,
         "speed": 1,
@@ -35537,7 +35580,7 @@
           "path": []
         },
         "naval_unit": false,
-        "custom_name": "18th Infantry Division (1800)"
+        "custom_name": "1st Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -35545,7 +35588,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Carthage"],
+    "cores": ["Lusitanians"],
     "json_key": "(10, 6, 0)",
     "map_color": [10, 6, 0]
   },
@@ -36582,14 +36625,14 @@
     "is_coastal": true,
     "center": [655, 663],
     "neighbors": [1185, 1603, 1230, 1583, 1591],
-    "owner": "Carthage",
+    "owner": "Massylii",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory", "Basic Recruitment Center"],
     "resources": {},
-    "cores": ["Carthage"],
+    "cores": ["Massylii"],
     "json_key": "(42, 6, 0)",
     "map_color": [42, 6, 0]
   },
@@ -36757,45 +36800,12 @@
     "is_coastal": true,
     "center": [669, 670],
     "neighbors": [1584, 1185, 1578, 1603],
-    "owner": "Carthage",
+    "owner": "Massylii",
     "units": [
       {
-        "unit_id": "8bbaa6fc95cc46d98b4badb9e739f3fe",
+        "unit_id": "16bbdaec3f404d108ba5815adef2eab7",
         "type": "Flintlock Infantry I",
-        "owner": "Carthage",
-        "health": 600,
-        "max_health": 600,
-        "speed": 1,
-        "attack": 50,
-        "defense": 0,
-        "level": 0,
-        "order": {
-          "type": "MOVE",
-          "path": []
-        }
-      }
-    ],
-    "building_queue": [],
-    "unit_queue": [],
-    "orders": [],
-    "buildings": [],
-    "resources": {},
-    "cores": ["Carthage"],
-    "json_key": "(47, 6, 0)",
-    "map_color": [47, 6, 0]
-  },
-  "(48, 6, 0)": {
-    "id": 1584,
-    "terrain": "hills",
-    "is_coastal": true,
-    "center": [682, 671],
-    "neighbors": [1568, 1185, 1603, 1605, 1583, 1625],
-    "owner": "Carthage",
-    "units": [
-      {
-        "unit_id": "46ee0499c493432a805d463baf8fe2e5",
-        "type": "Flintlock Infantry I",
-        "owner": "Carthage",
+        "owner": "Massylii",
         "health": 600,
         "max_health": 600,
         "speed": 1,
@@ -36807,7 +36817,7 @@
           "path": []
         },
         "naval_unit": false,
-        "custom_name": "20th Infantry Division (1800)"
+        "custom_name": "1st Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -36815,7 +36825,42 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Carthage"],
+    "cores": ["Massylii"],
+    "json_key": "(47, 6, 0)",
+    "map_color": [47, 6, 0]
+  },
+  "(48, 6, 0)": {
+    "id": 1584,
+    "terrain": "hills",
+    "is_coastal": true,
+    "center": [682, 671],
+    "neighbors": [1568, 1185, 1603, 1605, 1583, 1625],
+    "owner": "Massylii",
+    "units": [
+      {
+        "unit_id": "e60f149fd7c5470888fd67345407b9f7",
+        "type": "Flintlock Infantry I",
+        "owner": "Massylii",
+        "health": 600,
+        "max_health": 600,
+        "speed": 1,
+        "attack": 50,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Infantry Division (1800)"
+      }
+    ],
+    "building_queue": [],
+    "unit_queue": [],
+    "orders": [],
+    "buildings": [],
+    "resources": {},
+    "cores": ["Massylii"],
     "json_key": "(48, 6, 0)",
     "map_color": [48, 6, 0]
   },
@@ -37030,7 +37075,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -37395,32 +37442,14 @@
     "is_coastal": false,
     "center": [693, 677],
     "neighbors": [1568, 1633, 1606, 1584, 1625],
-    "owner": "Carthage",
-    "units": [
-      {
-        "unit_id": "e26ef5d51b1f412fa06cdb1df73d7de5",
-        "type": "Flintlock Infantry I",
-        "owner": "Carthage",
-        "health": 600,
-        "max_health": 600,
-        "speed": 1,
-        "attack": 50,
-        "defense": 0,
-        "level": 0,
-        "order": {
-          "type": "MOVE",
-          "path": []
-        },
-        "naval_unit": false,
-        "custom_name": "21st Infantry Division (1800)"
-      }
-    ],
+    "owner": "Massylii",
+    "units": [],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Carthage"],
+    "cores": ["Massylii"],
     "json_key": "(69, 6, 0)",
     "map_color": [69, 6, 0]
   },
@@ -38510,7 +38539,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory", "Basic Recruitment Center"],
+    "buildings": [],
     "resources": {},
     "cores": ["Massylii"],
     "json_key": "(101, 6, 0)",
@@ -41615,7 +41644,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -42023,7 +42054,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Infantry Division (1800)"
       }
     ],
     "building_queue": [],

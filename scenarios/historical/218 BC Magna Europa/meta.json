@@ -293,7 +293,7 @@
       "diplo_responses": {},
       "armies": [],
       "claims": [],
-      "puppets": [],
+      "puppets": ["Massylii"],
       "inbox": [],
       "draft_lists": {},
       "claim_queue": [],
@@ -3184,8 +3184,8 @@
       "revoke_queue": [],
       "return_queue": [],
       "release_puppet_queue": [],
-      "master": "",
-      "puppet_type": "",
+      "master": "Carthage",
+      "puppet_type": "Autonomous",
       "spawned_territories": [],
       "adjective": "Massylian",
       "leader_name": "Gala",
@@ -3193,7 +3193,9 @@
       "relations": {},
       "armies": [],
       "portrait_data": "DEFAULT",
-      "military_attaches": []
+      "military_attaches": [],
+      "faction": "Punic Alliance",
+      "is_faction_leader": false
     },
     "Masaesyli": {
       "name": "Masaesyli",
@@ -5910,7 +5912,7 @@
     "faction-54119083595c443b99c1c506f2b51462": {
       "name": "Punic Alliance",
       "leader": "Carthage",
-      "members": ["Carthage", "Cisalpine Gauls"],
+      "members": ["Carthage", "Massylii", "Cisalpine Gauls"],
       "pre_war_borders": {}
     },
     "faction-f0c78198e8fb461a9afd328834b740c5": {
@@ -5929,10 +5931,10 @@
   "script_variables": [],
   "tactical_player_unit_id": null,
   "version": "v57",
-  "generated_at": "2026-12-28T14:20:53.273250",
+  "generated_at": "2026-12-28T14:26:30.220172",
   "date": {
     "day": 15,
-    "month": 2,
+    "month": 0,
     "year": -218,
     "total_turns": 0
   },
@@ -5946,7 +5948,8 @@
     "days_per_turn": "Default",
     "use_scripted_events": true,
     "ai_disabled": false,
-    "force_time_appropriate_research": false
+    "force_time_appropriate_research": false,
+    "base_days_per_turn": 30
   },
   "scenario_metadata": {
     "author": "",
