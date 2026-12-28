@@ -19,6 +19,8 @@ REPO_ROOT = SCRIPTS_DIR.parent
 # needs GitHub's output waits for "github" and runs after the other local builds.
 MULTI_BUILD_PLATFORMS = ["github", "web", "android", "windows", "windows7", "wsl"]
 
+# "github",
+
 # Platforms that "github" builds on GitHub Actions and downloads into dist/.
 GITHUB_PLATFORMS = ["macos"]
 
