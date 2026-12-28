@@ -15555,8 +15555,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "faction": "The Commonwealth",
-      "is_faction_leader": true,
       "focus_tree": {
         "gather_the_commonwealth": {
           "name": "Gather the Commonwealth",
@@ -15824,7 +15822,9 @@
             }
           ]
         }
-      }
+      },
+      "faction": "The Commonwealth",
+      "is_faction_leader": true
     },
     "Uruguay": {
       "name": "Uruguay",
@@ -16936,8 +16936,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "faction": "Warsaw Pact",
-      "is_faction_leader": true,
       "scripted_events": [
         {
           "conditions": [
@@ -18193,7 +18191,9 @@
             }
           ]
         }
-      }
+      },
+      "faction": "Warsaw Pact",
+      "is_faction_leader": true
     },
     "Czechoslovakia": {
       "name": "Czechoslovakia",
@@ -21201,7 +21201,7 @@
       "at_war_with": [],
       "leader_name": "Daniel Kealoha",
       "leader_title": "Council Chair",
-      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAA70lEQVR42u3YMQrCQBAF0L2CvVXwCl5ATKfgAbyAra0XEsvcwUpIE8VG7T2C1YYpBjYaNSQZsjv7B6ZIl8fM/iUx493dxtQGYIABBhhgoV7ORpVWDeZqCw0GTEAu9SvdN9ZrcNez6g34lSXWrTro43YWwQ464WdRVIKIu69w8nKlXTQVPVOrvYdpiu9oqckODuYV5qn+OtfBgt2zylD3WQW4LpB4ddPF9OuKBweml79eTh9J3DTM1qtJOGCeZpcAOmZ7kcQWAW8383g+D6WvFfwAAPgP2EZWAKsHm0Nuo2qAAQYYYIABBhhggAEGuFWXt+A42ZyhyP0AAAAASUVORK5CYII=",
+      "flag_data": "DEFAULT",
       "portrait_data": "DEFAULT",
       "adjective": "Midwayean",
       "puppets": [],
@@ -25569,7 +25569,7 @@
   ],
   "tactical_player_unit_id": null,
   "version": "v56",
-  "generated_at": "2026-12-27T09:41:47.988595",
+  "generated_at": "2026-12-27T18:40:31.035585",
   "date": {
     "day": 15,
     "month": 0,
@@ -25777,7 +25777,6 @@
     "events": []
   },
   "unit_event_read_turns": {},
-  "conversation_colors": {},
   "default_focus_tree": {
     "prepare_for_the_coming_storm": {
       "name": "Prepare for the Coming Storm",
