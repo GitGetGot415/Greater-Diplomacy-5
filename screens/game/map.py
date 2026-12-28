@@ -80,6 +80,8 @@ ORDERS_PANEL_CAMERA_X_OFFSET = 0
 # Keep the initial country framing just above the strategic compression level:
 # ungrouped units remain visible without opening at an overly close zoom.
 COUNTRY_FOCUS_UNIT_ZOOM_MARGIN = 0.1
+# How far a clicked Orders row may zoom in to center a unit near the map edge.
+CLICKED_UNIT_MAX_ZOOM = 5.0
 
 UNIT_VIEW_ANIMATION_MS = 100
 
@@ -715,7 +717,9 @@ class Map(StateAccess, Screen):
             self.total_ui_h, target_zoom, animate)
 
     def focus_camera_on_army(self, records):
-        """Center on the live units of a selected army, or on one unit clicked in Orders."""
+        """Center on the average position of the given units."""
+        # A zoom that is still easing would pull the view away from the new center.
+        self.camera.zoom = self.camera.target_zoom
         center = queries.get_average_province_center(
             [province for _unit, province in records], self.world.loop_map, self.world.map_w)
         if center is None:
@@ -724,6 +728,14 @@ class Map(StateAccess, Screen):
             self.camera, center, c.SCREEN_WIDTH, c.SCREEN_HEIGHT,
             self.total_ui_h, x_offset=ORDERS_PANEL_CAMERA_X_OFFSET)
         return True
+
+    def focus_camera_on_unit(self, unit, province):
+        """Center on one unit, zooming in only as far as the map edges require."""
+        needed_zoom = camera_handler.zoom_to_center(
+            self.camera, province["center"], self.world.map_w, self.world.map_h, self.world.loop_map,
+            c.SCREEN_WIDTH, c.SCREEN_HEIGHT, self.total_ui_h)
+        self.camera.target_zoom = max(self.camera.target_zoom, min(needed_zoom, CLICKED_UNIT_MAX_ZOOM))
+        return self.focus_camera_on_army([(unit, province)])
 
     def trigger_multi_turn(self):
 

@@ -1594,11 +1594,11 @@ class OrdersScreenRegressionTests(BattleScreenTestCase):
 
         # Clicking the sole selected member keeps it selected and centers on it.
         # Without Center on Clicked Unit, the click deselects it.
-        with mock.patch.object(self.map, "focus_camera_on_army") as focus:
+        with mock.patch.object(self.map, "focus_camera_on_unit") as focus:
             with mock.patch.object(c, "CENTER_ON_CLICKED_UNIT", True):
                 screen.toggle_selected_unit(focused_unit, self.province)
             self.assertEqual([unit for unit, _province in self.map.selected_unit_records()], [focused_unit])
-            focus.assert_called_once_with([(focused_unit, self.province)])
+            focus.assert_called_once_with(focused_unit, self.province)
             focus.reset_mock()
             with mock.patch.object(c, "CENTER_ON_CLICKED_UNIT", False):
                 screen.toggle_selected_unit(focused_unit, self.province)

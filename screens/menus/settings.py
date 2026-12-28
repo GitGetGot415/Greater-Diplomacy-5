@@ -172,6 +172,7 @@ SETTINGS_INFO = {
      "leave a strategic army-group marker. Disabling it switches immediately."),
     "center_on_clicked_unit": ("Center on Clicked Unit",
      "On: left-clicking a unit row in Orders selects the unit and centers the map on it. "
+     "The map zooms in if the unit is too close to the map edge to center. "
      "Right-click the row to deselect the unit. \n"
      "Off: left-clicking a unit row selects the unit without moving the map, and "
      "left-clicking the only selected unit deselects it. On by default."),

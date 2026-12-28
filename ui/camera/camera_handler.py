@@ -319,6 +319,16 @@ def center_camera_on_province(camera_obj, province_center, screen_width, screen_
     camera_obj.pos = pygame.Vector2(tx, ty)
 
 
+def zoom_to_center(camera_obj, world_position, map_w, map_h, loop_map, screen_width, screen_height, total_ui_h):
+    """Return the lowest zoom at which the map edges let the camera center on a position."""
+    x, y = world_position
+    half_height = (screen_height - total_ui_h) / camera_obj.tilt_factor / 2
+    zoom = half_height / max(1, min(y, map_h - y))
+    if not loop_map:
+        zoom = max(zoom, screen_width / 2 / max(1, min(x, map_w - x)))
+    return zoom
+
+
 def focus_camera_on_position(camera_obj, world_position, screen_width, screen_height,
                              total_ui_h, target_zoom, animate=False):
     """Focus a camera on a world point, optionally easing pan and zoom together."""

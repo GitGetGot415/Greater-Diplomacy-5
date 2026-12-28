@@ -178,7 +178,7 @@ class MapOrderTests(unittest.TestCase):
         game = object.__new__(Map)
         game.world.loop_map = False
         game.world.map_w = 1000
-        game.camera = object()
+        game.camera = camera_handler.MapCamera(1.0)
         game.total_ui_h = 120
 
         with patch("screens.game.map.camera_handler.center_camera_on_province") as center:
@@ -188,6 +188,33 @@ class MapOrderTests(unittest.TestCase):
         center.assert_called_once_with(
             game.camera, (200, 150), c.SCREEN_WIDTH, c.SCREEN_HEIGHT,
             game.total_ui_h, x_offset=map_module.ORDERS_PANEL_CAMERA_X_OFFSET)
+
+    def test_unit_camera_focus_centers_during_a_zoom_and_near_the_map_edge(self):
+        game = object.__new__(Map)
+        game.world.map_w, game.world.map_h = 2000, 1000
+        game.total_ui_h = 120
+        game.top_ui_height = 60
+        game.hide_raised_rect = True
+        view_h = c.SCREEN_HEIGHT - game.total_ui_h
+        unit = {"owner": "A"}
+        middle, near_top, near_left = (1000, 500), (1000, 120), (250, 500)
+        # Each case: loop, unit position, zoom, zoom still easing toward, whether the edge needs more zoom.
+        for loop_map, center, zoom, target_zoom, zooms_in in (
+                (True, middle, 2.0, 2.0, False), (True, middle, 2.0, 3.0, False), (True, middle, 3.0, 2.0, False),
+                (True, near_top, 1.0, 1.0, True), (False, near_left, 1.0, 1.0, True)):
+            with self.subTest(loop_map=loop_map, center=center, zoom=zoom, target_zoom=target_zoom):
+                game.world.loop_map = loop_map
+                game.camera = camera = camera_handler.MapCamera(zoom)
+                camera.target_zoom = target_zoom
+                self.assertTrue(Map.focus_camera_on_unit(game, unit, {"center": center}))
+                for _ in range(60):
+                    camera.update(game, c.SCREEN_HEIGHT)
+                self.assertAlmostEqual(camera.pos.x + c.SCREEN_WIDTH / camera.zoom / 2, center[0], delta=0.1)
+                self.assertAlmostEqual(camera.pos.y + view_h / camera.zoom / 2, center[1], delta=0.1)
+                if zooms_in:
+                    self.assertGreater(camera.zoom, target_zoom)
+                else:
+                    self.assertEqual(camera.zoom, target_zoom)
 
 
 class CombatBubbleClickTests(unittest.TestCase):
@@ -351,7 +378,7 @@ class OrdersSelectionRowsTests(unittest.TestCase):
                 self.session.tactical_mode = False
                 self.last_selection_additive = None
 
-            focus_camera_on_army = Mock()
+            focus_camera_on_unit = Mock()
 
             def is_unit_selected(self, unit):
                 return id(unit) in self.selected_ids
@@ -380,7 +407,7 @@ class OrdersSelectionRowsTests(unittest.TestCase):
                          {id(selected_unit), id(other_selected_unit)})
         self.assertTrue(map_stub.last_selection_additive)
         # Only a left-click centers the camera.
-        map_stub.focus_camera_on_army.assert_not_called()
+        map_stub.focus_camera_on_unit.assert_not_called()
 
         screen.toggle_selected_unit(selected_unit, additive=True)
         self.assertEqual(map_stub.selected_ids, {id(other_selected_unit)})
@@ -1055,6 +1082,7 @@ class MapOrderGestureTests(unittest.TestCase):
             "is_unit_selected": lambda self, candidate: candidate is unit,
             "selected_unit_records": lambda self: [(unit, origin)],
             "focus_camera_on_army": focus,
+            "focus_camera_on_unit": focus,
         })())
         screen = bare_orders_screen()
         screen.map_screen = map_stub

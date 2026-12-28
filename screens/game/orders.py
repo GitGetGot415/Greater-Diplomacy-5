@@ -457,7 +457,7 @@ class Orders_Screen(UnitCommandControls, Screen):
             # so preserve its current scroll position while refreshing rows.
             self.inspect_province(province, preserve_scroll=True)
             if c.CENTER_ON_CLICKED_UNIT and not additive:
-                self.map_screen.focus_camera_on_army([(unit, province)])
+                self.map_screen.focus_camera_on_unit(unit, province)
         else:
             self.refresh_ui()
 
