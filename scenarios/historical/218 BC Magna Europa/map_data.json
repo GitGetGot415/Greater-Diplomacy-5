@@ -5125,6 +5125,23 @@
         },
         "naval_unit": false,
         "custom_name": "11th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "4e0f774205c84fc0a18c81e53fa14236",
+        "type": "Early Cavalry I",
+        "owner": "Scandinavians",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -5452,6 +5469,23 @@
         },
         "naval_unit": false,
         "custom_name": "5th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "84a005981dc74ab288756c88b7f6262e",
+        "type": "Early Cavalry I",
+        "owner": "Finns",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -5931,6 +5965,23 @@
         },
         "naval_unit": false,
         "custom_name": "5th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "77bfe32496f74aa9956d84866fdeb7ec",
+        "type": "Early Cavalry I",
+        "owner": "Caledonians",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -6257,7 +6308,25 @@
     "center": [1009, 305],
     "neighbors": [303, 371, 372, 375, 346, 318, 351],
     "owner": "Balts",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "f4d7fb1a6ffa4a5cb4b52b0f17a3074e",
+        "type": "Early Cavalry I",
+        "owner": "Balts",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -7436,6 +7505,23 @@
         },
         "naval_unit": false,
         "custom_name": "5th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "bf9c7f178d42455d9a4513a16932ef1f",
+        "type": "Early Cavalry I",
+        "owner": "Britons",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -8187,7 +8273,25 @@
     "center": [709, 345],
     "neighbors": [481, 422, 460, 493, 237, 439],
     "owner": "Germanic Tribes",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "14c2794e2dc04cda914a4842228f568e",
+        "type": "Early Cavalry I",
+        "owner": "Germanic Tribes",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -8443,7 +8547,25 @@
     "center": [720, 351],
     "neighbors": [487, 520, 493, 237, 446],
     "owner": "Suebi",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "7e97b59e280241698e3ca5e0aec14dfd",
+        "type": "Early Cavalry I",
+        "owner": "Suebi",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -9381,6 +9503,23 @@
         },
         "naval_unit": false,
         "custom_name": "4th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "db4c8b5a73554ca989dfbc1b37a05424",
+        "type": "Early Cavalry I",
+        "owner": "Hibernians",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -11606,7 +11745,25 @@
     "center": [959, 391],
     "neighbors": [518, 647, 658, 692, 693, 568],
     "owner": "Venedi",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "b450df96b7bc4185b76a1b19333c246a",
+        "type": "Early Cavalry I",
+        "owner": "Venedi",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -12155,7 +12312,25 @@
     "center": [1232, 401],
     "neighbors": [644, 548, 645, 710, 744, 685, 734],
     "owner": "Budini",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "4523abb3dc0e4c2599c3ddea2da90760",
+        "type": "Early Cavalry I",
+        "owner": "Budini",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -12274,6 +12449,23 @@
         },
         "naval_unit": false,
         "custom_name": "3rd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "43449e66424549fcbe50b41dcfbe38b3",
+        "type": "Early Cavalry I",
+        "owner": "Lugians",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -13132,6 +13324,23 @@
         },
         "naval_unit": false,
         "custom_name": "4th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "ef1ad1f302ae4dcc91c66430d5fe2ab8",
+        "type": "Early Cavalry I",
+        "owner": "Belgae",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -13584,7 +13793,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {},
+    "resources": {
+      "Iron": 80
+    },
     "cores": [],
     "json_key": "(207, 2, 0)",
     "map_color": [207, 2, 0]
@@ -13923,6 +14134,23 @@
         },
         "naval_unit": false,
         "custom_name": "2nd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "ad1411f0e1534ac5817e1502b3269182",
+        "type": "Early Cavalry I",
+        "owner": "Sarmatians",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -14455,6 +14683,23 @@
         },
         "naval_unit": false,
         "custom_name": "3rd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "a5543ffd819c413aacfe3aa362de9144",
+        "type": "Early Cavalry I",
+        "owner": "Boii",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -14772,7 +15017,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {},
+    "resources": {
+      "Iron": 60
+    },
     "cores": ["Lugians"],
     "json_key": "(5, 3, 0)",
     "map_color": [5, 3, 0]
@@ -15251,6 +15498,23 @@
         },
         "naval_unit": false,
         "custom_name": "3rd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "0635961308824dd29aac902cc7e513a8",
+        "type": "Early Cavalry I",
+        "owner": "Scythians",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -15320,7 +15584,25 @@
     "center": [839, 432],
     "neighbors": [745, 809, 749, 848, 790, 863],
     "owner": "Boii",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "8e604d5a1bf34ce99ff02e2ff6f1df4a",
+        "type": "Early Cavalry I",
+        "owner": "Boii",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -15508,7 +15790,25 @@
     "center": [1227, 437],
     "neighbors": [768, 899, 710, 744, 810, 881, 818, 857],
     "owner": "Sarmatians",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "3a20c8be3c394964b9650525c430891f",
+        "type": "Early Cavalry I",
+        "owner": "Sarmatians",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -15663,6 +15963,23 @@
         },
         "naval_unit": false,
         "custom_name": "4th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "26915fe813bc442fa35271eac3c5122a",
+        "type": "Early Cavalry I",
+        "owner": "Aedui",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -15715,7 +16032,25 @@
     "center": [1005, 437],
     "neighbors": [897, 868, 840, 780, 761],
     "owner": "Bastarnae",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "3a738354063c41f5859c3946551d9869",
+        "type": "Early Cavalry I",
+        "owner": "Bastarnae",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -16591,7 +16926,25 @@
     "center": [1211, 446],
     "neighbors": [928, 806, 810, 881, 887],
     "owner": "Sarmatians",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "c3052f982ea7451c916c86e7a8652e94",
+        "type": "Early Cavalry I",
+        "owner": "Sarmatians",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -16676,6 +17029,23 @@
         },
         "naval_unit": false,
         "custom_name": "8th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "d70fae0a48f844ac97edcfe7d1dfee47",
+        "type": "Early Cavalry I",
+        "owner": "Aedui",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -17471,7 +17841,25 @@
     "center": [863, 453],
     "neighbors": [839, 872, 914, 924, 863],
     "owner": "Pannonians",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "ad53cda51cce428ab06feaeff32ab898",
+        "type": "Early Cavalry I",
+        "owner": "Pannonians",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -17746,7 +18134,25 @@
     "center": [689, 457],
     "neighbors": [932, 838, 875, 844, 909, 972, 981],
     "owner": "Helvetii",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "01a7ff6dc6064f2981f803314b11dd52",
+        "type": "Early Cavalry I",
+        "owner": "Helvetii",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -17882,6 +18288,23 @@
         },
         "naval_unit": false,
         "custom_name": "3rd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "38d898d0d5274f20b0b1f9fd33980242",
+        "type": "Early Cavalry I",
+        "owner": "Dacians",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -18214,7 +18637,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {},
+    "resources": {
+      "Iron": 80
+    },
     "cores": ["Aedui"],
     "json_key": "(162, 3, 0)",
     "map_color": [162, 3, 0]
@@ -18278,7 +18703,25 @@
     "center": [821, 464],
     "neighbors": [965, 871, 904, 988, 894],
     "owner": "Noricum",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "59612d9850f344b3b555e0e55a572977",
+        "type": "Early Cavalry I",
+        "owner": "Noricum",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -18760,6 +19203,23 @@
         },
         "naval_unit": false,
         "custom_name": "3rd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "49ed516add8845a4abb41dea97a37138",
+        "type": "Early Cavalry I",
+        "owner": "Sarmatians",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "4th Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -18989,7 +19449,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Iron": 150
+    },
     "cores": ["Noricum"],
     "json_key": "(197, 3, 0)",
     "map_color": [197, 3, 0]
@@ -19312,6 +19774,23 @@
         },
         "naval_unit": false,
         "custom_name": "1st Infantry Division (1800)"
+      },
+      {
+        "unit_id": "576ebb33f4cf421899d66a8f7cb1b152",
+        "type": "Early Cavalry I",
+        "owner": "Scythians",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -19398,6 +19877,23 @@
         },
         "naval_unit": false,
         "custom_name": "5th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "499c3ea12e9844a18abedae2cf52654a",
+        "type": "Early Cavalry I",
+        "owner": "Armoricans",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -19679,7 +20175,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {},
+    "resources": {
+      "Iron": 100
+    },
     "cores": ["Dacians"],
     "json_key": "(227, 3, 0)",
     "map_color": [227, 3, 0]
@@ -20157,6 +20655,23 @@
         },
         "naval_unit": false,
         "custom_name": "4th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "f9f1954efb594d40af2a09e1dcf2a63e",
+        "type": "Early Cavalry I",
+        "owner": "Arverni",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -21295,13 +21810,32 @@
         },
         "naval_unit": false,
         "custom_name": "1st Infantry Division (1800)"
+      },
+      {
+        "unit_id": "0fae8cd8a3c844f88626d681ba7a7459",
+        "type": "Early Cavalry I",
+        "owner": "Cisalpine Gauls",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 250
+    },
     "cores": ["Cisalpine Gauls"],
     "json_key": "(41, 4, 0)",
     "map_color": [41, 4, 0]
@@ -21435,6 +21969,23 @@
         },
         "naval_unit": false,
         "custom_name": "8th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "dd82f0a981264af78fcf4f8662a532c3",
+        "type": "Early Cavalry I",
+        "owner": "Pannonians",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -21539,6 +22090,23 @@
         },
         "naval_unit": false,
         "custom_name": "4th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "1130348e617a4f7da7a616599d85937d",
+        "type": "Early Cavalry I",
+        "owner": "Illyrians",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -22023,6 +22591,23 @@
         },
         "naval_unit": false,
         "custom_name": "4th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "78efee68d78543828dd16ca9e37f8976",
+        "type": "Early Cavalry I",
+        "owner": "Bosporan Kingdom",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -22215,7 +22800,25 @@
     "center": [1023, 503],
     "neighbors": [1122, 1096, 1101, 1137, 1050, 1051],
     "owner": "Getae",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "1298fab908d741d48d217fd6ceffe216",
+        "type": "Early Cavalry I",
+        "owner": "Getae",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -22405,7 +23008,25 @@
     "center": [640, 512],
     "neighbors": [1060, 1061, 1094, 1136, 1105, 1149],
     "owner": "Arverni",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "fc4576d328464450acebecf50554e0c1",
+        "type": "Early Cavalry I",
+        "owner": "Arverni",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -22479,7 +23100,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Fish": 150
+    },
     "cores": ["Bosporan Kingdom"],
     "json_key": "(87, 4, 0)",
     "map_color": [87, 4, 0]
@@ -22617,7 +23240,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 250
+    },
     "cores": ["Bosporan Kingdom"],
     "json_key": "(93, 4, 0)",
     "map_color": [93, 4, 0]
@@ -23545,13 +24170,32 @@
         },
         "naval_unit": false,
         "custom_name": "2nd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "b814d7e27da14abf9bb9cb49335cd03c",
+        "type": "Early Cavalry I",
+        "owner": "Cisalpine Gauls",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 250
+    },
     "cores": ["Cisalpine Gauls"],
     "json_key": "(131, 4, 0)",
     "map_color": [131, 4, 0]
@@ -23563,7 +24207,25 @@
     "center": [891, 522],
     "neighbors": [1190, 1193, 1099, 1143, 1150],
     "owner": "Scordisci",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "9f1957a2256e44f4846676bd8f37b4ad",
+        "type": "Early Cavalry I",
+        "owner": "Scordisci",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -23872,6 +24534,23 @@
         },
         "naval_unit": false,
         "custom_name": "4th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "7bc5340cc6b146b08e44a9c16f5180ab",
+        "type": "Early Cavalry I",
+        "owner": "Aquitani",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -24268,6 +24947,23 @@
         },
         "naval_unit": false,
         "custom_name": "3rd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "458706312cd5435598822f7c5cd1d345",
+        "type": "Early Cavalry I",
+        "owner": "Massalia",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -24372,13 +25068,32 @@
         },
         "naval_unit": false,
         "custom_name": "4th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "9e8c0e841c914081a357a731a2dc9f30",
+        "type": "Carrack I",
+        "owner": "Massalia",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "1st Carrack (I)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Fish": 300
+    },
     "cores": ["Massalia"],
     "json_key": "(167, 4, 0)",
     "map_color": [167, 4, 0]
@@ -24718,13 +25433,32 @@
         },
         "naval_unit": false,
         "custom_name": "19th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "3cb19ed43fc9421d96b5562e549112c3",
+        "type": "Carrack I",
+        "owner": "Rome",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "1st Carrack (I)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 150
+    },
     "cores": ["Rome"],
     "json_key": "(180, 4, 0)",
     "map_color": [180, 4, 0]
@@ -24977,6 +25711,23 @@
         },
         "naval_unit": false,
         "custom_name": "14th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "a1be1871305e4fb6b697f702764dbc39",
+        "type": "Carrack I",
+        "owner": "Rome",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "2nd Carrack (I)"
       }
     ],
     "building_queue": [],
@@ -25294,7 +26045,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 150
+    },
     "cores": ["Rome"],
     "json_key": "(202, 4, 0)",
     "map_color": [202, 4, 0]
@@ -25634,7 +26387,25 @@
     "center": [495, 550],
     "neighbors": [1259, 910, 1264, 1233, 1235],
     "owner": "Cantabrians",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "a0e1cdd3703a4b0dac02455a55cd9085",
+        "type": "Early Cavalry I",
+        "owner": "Cantabrians",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -25651,7 +26422,25 @@
     "center": [890, 550],
     "neighbors": [1216, 1217, 1251, 1286, 1193, 1277, 1247],
     "owner": "Illyrians",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "a34474d4aa4b42e7a2296246659230dc",
+        "type": "Early Cavalry I",
+        "owner": "Illyrians",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -25773,12 +26562,32 @@
     "center": [737, 553],
     "neighbors": [1185, 1226, 1276, 1215],
     "owner": "Rome",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "07eecad055cf4af5855acd0c2cdb5c4a",
+        "type": "Early Cavalry I",
+        "owner": "Rome",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {},
+    "resources": {
+      "Iron": 150
+    },
     "cores": ["Rome"],
     "json_key": "(222, 4, 0)",
     "map_color": [222, 4, 0]
@@ -25947,7 +26756,25 @@
     "center": [1009, 556],
     "neighbors": [1223, 1262, 1297, 1201, 1267, 1300],
     "owner": "Thracians",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "76be50e908af4a57ae71487574133a27",
+        "type": "Early Cavalry I",
+        "owner": "Thracians",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -26090,7 +26917,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Iron": 80
+    },
     "cores": ["Cantabrians"],
     "json_key": "(234, 4, 0)",
     "map_color": [234, 4, 0]
@@ -26542,7 +27371,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Rome"],
+    "cores": ["Rome", "Carthage"],
     "json_key": "(251, 4, 0)",
     "map_color": [251, 4, 0]
   },
@@ -26553,7 +27382,25 @@
     "center": [749, 563],
     "neighbors": [1185, 1226, 1266, 1306, 1246],
     "owner": "Rome",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "0906ab5044064f5ba0b3f908f56a289c",
+        "type": "Early Cavalry I",
+        "owner": "Rome",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -26587,6 +27434,23 @@
         },
         "naval_unit": false,
         "custom_name": "1st Infantry Division (1800)"
+      },
+      {
+        "unit_id": "87f0a2eca91743478d026c28d486a9da",
+        "type": "Carrack I",
+        "owner": "Illyrians",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "1st Carrack (I)"
       }
     ],
     "building_queue": [],
@@ -26952,6 +27816,23 @@
         },
         "naval_unit": false,
         "custom_name": "4th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "d3929f8538814419a6022ac1fd241681",
+        "type": "Early Cavalry I",
+        "owner": "Ilergetes",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -27039,7 +27920,25 @@
     "center": [499, 571],
     "neighbors": [1312, 1285, 1259, 1264, 1298, 1341, 1342],
     "owner": "Celtiberians",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "9769468cf4d84a33be3aa5b9614ac698",
+        "type": "Early Cavalry I",
+        "owner": "Celtiberians",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -27247,6 +28146,23 @@
         },
         "naval_unit": false,
         "custom_name": "4th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "34b736fd45fa45eea8534ba7c6e5d533",
+        "type": "Early Cavalry I",
+        "owner": "Caucasian Albania",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -27376,7 +28292,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Rome"],
+    "cores": ["Rome", "Carthage"],
     "json_key": "(25, 5, 0)",
     "map_color": [25, 5, 0]
   },
@@ -27421,13 +28337,49 @@
         },
         "naval_unit": false,
         "custom_name": "21st Infantry Division (1800)"
+      },
+      {
+        "unit_id": "5abedf01322444b5b80784b2597c7dba",
+        "type": "Carrack I",
+        "owner": "Rome",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "3rd Carrack (I)"
+      },
+      {
+        "unit_id": "15eb048d069b4cdcb2821af07782d4ad",
+        "type": "Early Cavalry I",
+        "owner": "Rome",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 300
+    },
     "cores": ["Rome"],
     "json_key": "(26, 5, 0)",
     "map_color": [26, 5, 0]
@@ -27473,6 +28425,23 @@
         },
         "naval_unit": false,
         "custom_name": "6th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "bd6f365de7594a859c73ed6cfc8b5b3d",
+        "type": "Early Cavalry I",
+        "owner": "Macedon",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -27543,6 +28512,23 @@
         },
         "naval_unit": false,
         "custom_name": "5th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "3a5dab48a0e54bbaaf485728e4e8b0fe",
+        "type": "Early Cavalry I",
+        "owner": "Gallaecians",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -27698,6 +28684,23 @@
         },
         "naval_unit": false,
         "custom_name": "1st Infantry Division (1800)"
+      },
+      {
+        "unit_id": "cc0ef1ca021c406e94ff04fd2dd88e45",
+        "type": "Carrack I",
+        "owner": "Pontus",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "1st Carrack (I)"
       }
     ],
     "building_queue": [],
@@ -27853,6 +28856,23 @@
         },
         "naval_unit": false,
         "custom_name": "4th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "63b67f18771347fab3b3d189b8d6fd68",
+        "type": "Early Cavalry I",
+        "owner": "Pontus",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -27888,6 +28908,23 @@
         },
         "naval_unit": false,
         "custom_name": "3rd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "f3055fb2ae1a400abfeaa6f38f7f5919",
+        "type": "Early Cavalry I",
+        "owner": "Kartli",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -28045,13 +29082,32 @@
         },
         "naval_unit": false,
         "custom_name": "22nd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "ab49405fd585421d964b819ea18bfb4c",
+        "type": "Carrack I",
+        "owner": "Rome",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "4th Carrack (I)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 350
+    },
     "cores": ["Rome"],
     "json_key": "(49, 5, 0)",
     "map_color": [49, 5, 0]
@@ -28087,7 +29143,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Rome"],
+    "cores": ["Rome", "Illyrians"],
     "json_key": "(50, 5, 0)",
     "map_color": [50, 5, 0]
   },
@@ -28132,6 +29188,23 @@
         },
         "naval_unit": false,
         "custom_name": "4th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "6b573d481034400cb1572adf21f954ab",
+        "type": "Early Cavalry I",
+        "owner": "Colchis",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -28225,7 +29298,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Fish": 150
+    },
     "cores": [],
     "json_key": "(55, 5, 0)",
     "map_color": [55, 5, 0]
@@ -28667,13 +29742,32 @@
         },
         "naval_unit": false,
         "custom_name": "1st Infantry Division (1800)"
+      },
+      {
+        "unit_id": "ca99780b04034124bfe7e7e574bc4e6e",
+        "type": "Carrack I",
+        "owner": "Macedon",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "1st Carrack (I)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Iron": 200
+    },
     "cores": ["Macedon"],
     "json_key": "(75, 5, 0)",
     "map_color": [75, 5, 0]
@@ -28795,7 +29889,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 200
+    },
     "cores": ["Bithynia"],
     "json_key": "(79, 5, 0)",
     "map_color": [79, 5, 0]
@@ -28824,6 +29920,23 @@
         },
         "naval_unit": false,
         "custom_name": "3rd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "5e4c28c1f2ec4c8c82f72dace356d4bf",
+        "type": "Early Cavalry I",
+        "owner": "Kingdom of Armenia",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -28935,7 +30048,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Rome"],
+    "cores": ["Rome", "Carthage"],
     "json_key": "(84, 5, 0)",
     "map_color": [84, 5, 0]
   },
@@ -29015,7 +30128,25 @@
     "center": [377, 594],
     "neighbors": [1347, 1397, 1432, 1309, 1214],
     "owner": "Lusitanians",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "5d07d2f2bd91475ca58f8171653b0cba",
+        "type": "Early Cavalry I",
+        "owner": "Lusitanians",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -29072,7 +30203,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 150
+    },
     "cores": ["Rome"],
     "json_key": "(89, 5, 0)",
     "map_color": [89, 5, 0]
@@ -29108,7 +30241,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Rome"],
+    "cores": ["Rome", "Illyrians"],
     "json_key": "(90, 5, 0)",
     "map_color": [90, 5, 0]
   },
@@ -29240,13 +30373,49 @@
         },
         "naval_unit": false,
         "custom_name": "2nd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "d5e9a88ec01046c89db931ae62fc15be",
+        "type": "Carrack I",
+        "owner": "Macedon",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "2nd Carrack (I)"
+      },
+      {
+        "unit_id": "ca56c87fbeba4091922440db4e79d281",
+        "type": "Early Cavalry I",
+        "owner": "Macedon",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 250
+    },
     "cores": ["Macedon"],
     "json_key": "(95, 5, 0)",
     "map_color": [95, 5, 0]
@@ -29455,7 +30624,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {},
+    "resources": {
+      "Iron": 100
+    },
     "cores": ["Pontus"],
     "json_key": "(102, 5, 0)",
     "map_color": [102, 5, 0]
@@ -29524,8 +30695,10 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {},
-    "cores": ["Rome"],
+    "resources": {
+      "Iron": 80
+    },
+    "cores": ["Rome", "Carthage"],
     "json_key": "(105, 5, 0)",
     "map_color": [105, 5, 0]
   },
@@ -29714,7 +30887,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {},
+    "resources": {
+      "Iron": 80
+    },
     "cores": ["Kingdom of Armenia"],
     "json_key": "(112, 5, 0)",
     "map_color": [112, 5, 0]
@@ -29767,7 +30942,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Rome"],
+    "cores": ["Rome", "Carthage"],
     "json_key": "(114, 5, 0)",
     "map_color": [114, 5, 0]
   },
@@ -30038,6 +31213,40 @@
         },
         "naval_unit": false,
         "custom_name": "38th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "b64534cd2e6f44d596d517e3b72725d2",
+        "type": "Early Cavalry I",
+        "owner": "Carthage",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      },
+      {
+        "unit_id": "98cda5cf63cb40efae991ac45c16b8a6",
+        "type": "Early Cavalry I",
+        "owner": "Carthage",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -30228,7 +31437,25 @@
     "center": [1042, 603],
     "neighbors": [1408, 1429, 1430, 1398, 1371],
     "owner": "Bithynia",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "9ce8f52268604d059f89fdadbffa6e39",
+        "type": "Early Cavalry I",
+        "owner": "Bithynia",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -30419,7 +31646,25 @@
     "center": [1144, 607],
     "neighbors": [1376, 1448, 1356, 1390],
     "owner": "Galatia",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "9bed99865c124b5998bcb1427a91be75",
+        "type": "Early Cavalry I",
+        "owner": "Galatia",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -30470,6 +31715,23 @@
         },
         "naval_unit": false,
         "custom_name": "9th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "36f5f0c675f74980abc5abbb956cc257",
+        "type": "Early Cavalry I",
+        "owner": "Kingdom of Armenia",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -30540,6 +31802,23 @@
         },
         "naval_unit": false,
         "custom_name": "2nd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "a19a0a32d0294a7c8a7efe3445483e82",
+        "type": "Early Cavalry I",
+        "owner": "Atropatene",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -30679,13 +31958,32 @@
         },
         "naval_unit": false,
         "custom_name": "4th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "0a20f1743a9e4c3c9e8b90e0997c745d",
+        "type": "Early Cavalry I",
+        "owner": "Epirus",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 400
+    },
     "cores": ["Epirus"],
     "json_key": "(145, 5, 0)",
     "map_color": [145, 5, 0]
@@ -30819,6 +32117,23 @@
         },
         "naval_unit": false,
         "custom_name": "3rd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "f9fd4f53a00c4b79b10e5a80b84753cc",
+        "type": "Early Cavalry I",
+        "owner": "Pergamon",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -30854,6 +32169,23 @@
         },
         "naval_unit": false,
         "custom_name": "4th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "c39c2de2532f48ada3c06fee642dd3f6",
+        "type": "Early Cavalry I",
+        "owner": "Achaeus",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -30861,7 +32193,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Achaeus"],
+    "cores": ["Achaeus", "Seleucid Empire"],
     "json_key": "(150, 5, 0)",
     "map_color": [150, 5, 0]
   },
@@ -30947,7 +32279,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Rome"],
+    "cores": ["Rome", "Carthage"],
     "json_key": "(154, 5, 0)",
     "map_color": [154, 5, 0]
   },
@@ -30958,7 +32290,25 @@
     "center": [1169, 612],
     "neighbors": [1376, 1474, 1351, 1448, 1484, 1422],
     "owner": "Cappadocia",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "41b23c8a864d434e8903bc6f4bf52bb5",
+        "type": "Early Cavalry I",
+        "owner": "Cappadocia",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -31026,7 +32376,42 @@
     "center": [511, 614],
     "neighbors": [1413, 1447, 1387, 1494, 1403, 1468],
     "owner": "Carthage",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "a201035879244cc0b772e4a59b6205fd",
+        "type": "Early Cavalry I",
+        "owner": "Carthage",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Cavalry Division (1800)"
+      },
+      {
+        "unit_id": "763406c157db4b30aa059e623f3bfb0a",
+        "type": "Early Cavalry I",
+        "owner": "Carthage",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "4th Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -31049,7 +32434,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Rome"],
+    "cores": ["Rome", "Carthage"],
     "json_key": "(160, 5, 0)",
     "map_color": [160, 5, 0]
   },
@@ -31100,7 +32485,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 250
+    },
     "cores": ["Macedon"],
     "json_key": "(162, 5, 0)",
     "map_color": [162, 5, 0]
@@ -31170,7 +32557,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Achaeus"],
+    "cores": ["Achaeus", "Seleucid Empire"],
     "json_key": "(165, 5, 0)",
     "map_color": [165, 5, 0]
   },
@@ -31514,7 +32901,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Achaeus"],
+    "cores": ["Achaeus", "Seleucid Empire"],
     "json_key": "(180, 5, 0)",
     "map_color": [180, 5, 0]
   },
@@ -31559,13 +32946,32 @@
         },
         "naval_unit": false,
         "custom_name": "5th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "2f12940d596d4276804e5b883249900a",
+        "type": "Carrack I",
+        "owner": "Pergamon",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "1st Carrack (I)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 350
+    },
     "cores": ["Pergamon"],
     "json_key": "(181, 5, 0)",
     "map_color": [181, 5, 0]
@@ -31751,7 +33157,25 @@
     "center": [499, 622],
     "neighbors": [1413, 1494, 1498, 1470, 1439],
     "owner": "Carthage",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "6891149f910e43d4bd4b56983e2ecff7",
+        "type": "Early Cavalry I",
+        "owner": "Carthage",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "5th Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -31792,7 +33216,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Achaeus"],
+    "cores": ["Achaeus", "Seleucid Empire"],
     "json_key": "(189, 5, 0)",
     "map_color": [189, 5, 0]
   },
@@ -31844,7 +33268,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Achaeus"],
+    "cores": ["Achaeus", "Seleucid Empire"],
     "json_key": "(191, 5, 0)",
     "map_color": [191, 5, 0]
   },
@@ -32052,7 +33476,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Achaeus"],
+    "cores": ["Achaeus", "Seleucid Empire"],
     "json_key": "(199, 5, 0)",
     "map_color": [199, 5, 0]
   },
@@ -32069,7 +33493,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Achaeus"],
+    "cores": ["Achaeus", "Seleucid Empire"],
     "json_key": "(200, 5, 0)",
     "map_color": [200, 5, 0]
   },
@@ -32223,7 +33647,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 200
+    },
     "cores": ["Aetolian League"],
     "json_key": "(206, 5, 0)",
     "map_color": [206, 5, 0]
@@ -32286,13 +33712,32 @@
         },
         "naval_unit": false,
         "custom_name": "5th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "b988f10061e446b5b2c259ffa48d89ef",
+        "type": "Early Cavalry I",
+        "owner": "Aetolian League",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 400
+    },
     "cores": ["Aetolian League"],
     "json_key": "(208, 5, 0)",
     "map_color": [208, 5, 0]
@@ -32328,7 +33773,7 @@
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
     "resources": {},
-    "cores": ["Achaeus"],
+    "cores": ["Achaeus", "Seleucid Empire"],
     "json_key": "(209, 5, 0)",
     "map_color": [209, 5, 0]
   },
@@ -32511,6 +33956,23 @@
         },
         "naval_unit": false,
         "custom_name": "4th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "ab2af05fcf9449a19a3907e8f2f5e5fc",
+        "type": "Early Cavalry I",
+        "owner": "Atropatene",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -32563,13 +34025,32 @@
         },
         "naval_unit": false,
         "custom_name": "30th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "0aea5dcb5fea4447af64ddc512dbf46f",
+        "type": "Early Cavalry I",
+        "owner": "Carthage",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "6th Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Iron": 200
+    },
     "cores": ["Carthage"],
     "json_key": "(218, 5, 0)",
     "map_color": [218, 5, 0]
@@ -32719,13 +34200,33 @@
         },
         "naval_unit": false,
         "custom_name": "3rd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "8e885d5842b643748a3a8d0dad4a26b8",
+        "type": "Carrack I",
+        "owner": "Athens",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "1st Carrack (I)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Fish": 300,
+      "Iron": 150
+    },
     "cores": ["Athens"],
     "json_key": "(222, 5, 0)",
     "map_color": [222, 5, 0]
@@ -33003,7 +34504,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Iron": 150
+    },
     "cores": ["Carthage"],
     "json_key": "(231, 5, 0)",
     "map_color": [231, 5, 0]
@@ -33021,7 +34524,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Achaeus"],
+    "cores": ["Achaeus", "Seleucid Empire"],
     "json_key": "(232, 5, 0)",
     "map_color": [232, 5, 0]
   },
@@ -33084,6 +34587,23 @@
         },
         "naval_unit": false,
         "custom_name": "15th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "327850cc93d247caa9a974d71095703b",
+        "type": "Early Cavalry I",
+        "owner": "Kingdom of Armenia",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -33159,7 +34679,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Achaeus"],
+    "cores": ["Achaeus", "Seleucid Empire"],
     "json_key": "(238, 5, 0)",
     "map_color": [238, 5, 0]
   },
@@ -33194,7 +34714,7 @@
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
     "resources": {},
-    "cores": ["Achaeus"],
+    "cores": ["Achaeus", "Seleucid Empire"],
     "json_key": "(239, 5, 0)",
     "map_color": [239, 5, 0]
   },
@@ -33332,7 +34852,7 @@
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
     "resources": {},
-    "cores": ["Achaeus"],
+    "cores": ["Achaeus", "Seleucid Empire"],
     "json_key": "(245, 5, 0)",
     "map_color": [245, 5, 0]
   },
@@ -33394,13 +34914,32 @@
         },
         "naval_unit": false,
         "custom_name": "3rd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "daeb746651c5475396a284e01f641da9",
+        "type": "Early Cavalry I",
+        "owner": "Achaean League",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 250
+    },
     "cores": ["Achaean League"],
     "json_key": "(247, 5, 0)",
     "map_color": [247, 5, 0]
@@ -33453,7 +34992,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Rome"],
+    "cores": ["Rome", "Carthage"],
     "json_key": "(249, 5, 0)",
     "map_color": [249, 5, 0]
   },
@@ -33487,7 +35026,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {},
+    "resources": {
+      "Wheat": 150
+    },
     "cores": ["Rome"],
     "json_key": "(250, 5, 0)",
     "map_color": [250, 5, 0]
@@ -33533,13 +35074,32 @@
         },
         "naval_unit": false,
         "custom_name": "4th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "7adde036bc724a049b1ac2e0d166951d",
+        "type": "Carrack I",
+        "owner": "Achaean League",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "1st Carrack (I)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 400
+    },
     "cores": ["Achaean League"],
     "json_key": "(251, 5, 0)",
     "map_color": [251, 5, 0]
@@ -33627,7 +35187,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Achaeus"],
+    "cores": ["Achaeus", "Seleucid Empire"],
     "json_key": "(254, 5, 0)",
     "map_color": [254, 5, 0]
   },
@@ -33689,14 +35249,33 @@
         },
         "naval_unit": false,
         "custom_name": "8th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "7fb5253d7ad54b0cb751b53a3f94f05e",
+        "type": "Carrack I",
+        "owner": "Rome",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "5th Carrack (I)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
-    "cores": ["Rome"],
+    "resources": {
+      "Wheat": 250
+    },
+    "cores": ["Rome", "Carthage"],
     "json_key": "(1, 6, 0)",
     "map_color": [1, 6, 0]
   },
@@ -33783,7 +35362,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Rome"],
+    "cores": ["Rome", "Carthage"],
     "json_key": "(3, 6, 0)",
     "map_color": [3, 6, 0]
   },
@@ -33846,6 +35425,23 @@
         },
         "naval_unit": false,
         "custom_name": "9th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "305c84de48a64c4981e0d960ab517635",
+        "type": "Early Cavalry I",
+        "owner": "Achaeus",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -33853,7 +35449,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Achaeus"],
+    "cores": ["Achaeus", "Seleucid Empire"],
     "json_key": "(5, 6, 0)",
     "map_color": [5, 6, 0]
   },
@@ -33921,7 +35517,10 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 600,
+      "Iron": 100
+    },
     "cores": ["Sparta"],
     "json_key": "(6, 6, 0)",
     "map_color": [6, 6, 0]
@@ -33967,6 +35566,40 @@
         },
         "naval_unit": false,
         "custom_name": "36th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "a5d32342f09a4189a63ab1249ef6457d",
+        "type": "Early Cavalry I",
+        "owner": "Seleucid Empire",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      },
+      {
+        "unit_id": "6636a570d8164cdd90fe25aeee7fd692",
+        "type": "Early Cavalry I",
+        "owner": "Seleucid Empire",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -33990,7 +35623,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {},
+    "resources": {
+      "Wheat": 250
+    },
     "cores": ["Carthage"],
     "json_key": "(8, 6, 0)",
     "map_color": [8, 6, 0]
@@ -34148,7 +35783,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Achaeus"],
+    "cores": ["Achaeus", "Seleucid Empire"],
     "json_key": "(13, 6, 0)",
     "map_color": [13, 6, 0]
   },
@@ -34165,7 +35800,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Achaeus"],
+    "cores": ["Achaeus", "Seleucid Empire"],
     "json_key": "(14, 6, 0)",
     "map_color": [14, 6, 0]
   },
@@ -34217,7 +35852,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Achaeus"],
+    "cores": ["Achaeus", "Seleucid Empire"],
     "json_key": "(16, 6, 0)",
     "map_color": [16, 6, 0]
   },
@@ -34234,7 +35869,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Achaeus"],
+    "cores": ["Achaeus", "Seleucid Empire"],
     "json_key": "(17, 6, 0)",
     "map_color": [17, 6, 0]
   },
@@ -34262,6 +35897,23 @@
         },
         "naval_unit": false,
         "custom_name": "11th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "ed63078fc00c429794cfa69dad686d01",
+        "type": "Early Cavalry I",
+        "owner": "Seleucid Empire",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -34373,7 +36025,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": [],
-    "resources": {},
+    "resources": {
+      "Iron": 100
+    },
     "cores": ["Seleucid Empire"],
     "json_key": "(21, 6, 0)",
     "map_color": [21, 6, 0]
@@ -34505,13 +36159,49 @@
         },
         "naval_unit": false,
         "custom_name": "3rd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "dd15f3525c8a47228f4fef07a6d609c3",
+        "type": "Carrack I",
+        "owner": "Syracuse",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "1st Carrack (I)"
+      },
+      {
+        "unit_id": "903f9da5ff7442638308af6835bdb219",
+        "type": "Early Cavalry I",
+        "owner": "Syracuse",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 400
+    },
     "cores": ["Syracuse"],
     "json_key": "(25, 6, 0)",
     "map_color": [25, 6, 0]
@@ -34564,7 +36254,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Achaeus"],
+    "cores": ["Achaeus", "Seleucid Empire"],
     "json_key": "(27, 6, 0)",
     "map_color": [27, 6, 0]
   },
@@ -34616,7 +36306,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Achaeus"],
+    "cores": ["Achaeus", "Seleucid Empire"],
     "json_key": "(29, 6, 0)",
     "map_color": [29, 6, 0]
   },
@@ -34695,13 +36385,32 @@
         },
         "naval_unit": false,
         "custom_name": "32nd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "b7b6a131b9f84e34b113b06f39e6ae7d",
+        "type": "Carrack I",
+        "owner": "Carthage",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "1st Carrack (I)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 250
+    },
     "cores": ["Carthage"],
     "json_key": "(32, 6, 0)",
     "map_color": [32, 6, 0]
@@ -34817,7 +36526,25 @@
     "center": [1401, 663],
     "neighbors": [1572, 1509, 1510, 1615, 1594, 1562, 1598],
     "owner": "Atropatene",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "13bf3306667c41629fea0746314b25c3",
+        "type": "Early Cavalry I",
+        "owner": "Atropatene",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -35110,13 +36837,32 @@
         },
         "naval_unit": false,
         "custom_name": "34th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "ef1be33dadbd482ea05c0dd1408fb026",
+        "type": "Carrack I",
+        "owner": "Carthage",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "2nd Carrack (I)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 350
+    },
     "cores": ["Carthage"],
     "json_key": "(45, 6, 0)",
     "map_color": [45, 6, 0]
@@ -35475,13 +37221,32 @@
         },
         "naval_unit": false,
         "custom_name": "4th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "f3856af8d6814e70801e7829386ddebf",
+        "type": "Carrack I",
+        "owner": "Seleucid Empire",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "1st Carrack (I)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 100
+    },
     "cores": ["Seleucid Empire"],
     "json_key": "(56, 6, 0)",
     "map_color": [56, 6, 0]
@@ -35510,6 +37275,23 @@
         },
         "naval_unit": false,
         "custom_name": "1st Infantry Division (1800)"
+      },
+      {
+        "unit_id": "d090cbe6ccfa4cf6b872e28a51d76ea6",
+        "type": "Early Cavalry I",
+        "owner": "Masaesyli",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -35717,7 +37499,25 @@
     "center": [659, 679],
     "neighbors": [1637, 1578, 1583, 1584, 1619, 1591, 1625],
     "owner": "Massylii",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "90b30740ac4842398b7e609d59cf2259",
+        "type": "Early Cavalry I",
+        "owner": "Massylii",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -35803,6 +37603,23 @@
         },
         "naval_unit": false,
         "custom_name": "22nd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "2d350258207748dca6a357957e53b0d5",
+        "type": "Early Cavalry I",
+        "owner": "Carthage",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "7th Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -35958,13 +37775,50 @@
         },
         "naval_unit": false,
         "custom_name": "3rd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "149877300b3d45a791a830e1f002d69e",
+        "type": "Carrack I",
+        "owner": "Rhodes",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "1st Carrack (I)"
+      },
+      {
+        "unit_id": "056808bc986d4e47aa5b8a3cea16fbbe",
+        "type": "Carrack I",
+        "owner": "Rhodes",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "2nd Carrack (I)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Fish": 300,
+      "Iron": 100
+    },
     "cores": ["Rhodes"],
     "json_key": "(75, 6, 0)",
     "map_color": [75, 6, 0]
@@ -36010,6 +37864,57 @@
         },
         "naval_unit": false,
         "custom_name": "5th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "6e961606022f4376a53eba805827e9c6",
+        "type": "Carrack I",
+        "owner": "Seleucid Empire",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "2nd Carrack (I)"
+      },
+      {
+        "unit_id": "8aee1d86bc3b4001a76dbf2d75bddffb",
+        "type": "Early Cavalry I",
+        "owner": "Seleucid Empire",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "4th Cavalry Division (1800)"
+      },
+      {
+        "unit_id": "4faadf2051ac4b44978bcff67ff36cfa",
+        "type": "Early Cavalry I",
+        "owner": "Seleucid Empire",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "5th Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -36166,6 +38071,23 @@
         },
         "naval_unit": false,
         "custom_name": "4th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "6fe5ea9ba4e547e1bbe0e1fc77bb4d26",
+        "type": "Early Cavalry I",
+        "owner": "Masaesyli",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -36425,13 +38347,49 @@
         },
         "naval_unit": false,
         "custom_name": "35th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "80390f0474c14cc6af5c50a2ea540f55",
+        "type": "Carrack I",
+        "owner": "Carthage",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "3rd Carrack (I)"
+      },
+      {
+        "unit_id": "489ad10eaa624177891ee61e59d69548",
+        "type": "Early Cavalry I",
+        "owner": "Carthage",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "8th Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 200
+    },
     "cores": ["Carthage"],
     "json_key": "(92, 6, 0)",
     "map_color": [92, 6, 0]
@@ -36633,6 +38591,23 @@
         },
         "naval_unit": false,
         "custom_name": "6th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "617d12af948844a186e9d50c3c44f188",
+        "type": "Early Cavalry I",
+        "owner": "Seleucid Empire",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "6th Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -36668,6 +38643,23 @@
         },
         "naval_unit": false,
         "custom_name": "1st Infantry Division (1800)"
+      },
+      {
+        "unit_id": "e6dc9a2739ee4abab94ae663944e3737",
+        "type": "Early Cavalry I",
+        "owner": "Massylii",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -36720,6 +38712,40 @@
         },
         "naval_unit": false,
         "custom_name": "26th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "824550c278704b4abe4dfd4e9c93b40c",
+        "type": "Early Cavalry I",
+        "owner": "Seleucid Empire",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "7th Cavalry Division (1800)"
+      },
+      {
+        "unit_id": "69b9d63309a24616bc535913a71d9233",
+        "type": "Early Cavalry I",
+        "owner": "Seleucid Empire",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "8th Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -36876,13 +38902,32 @@
         },
         "naval_unit": false,
         "custom_name": "23rd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "6cb96a7e0d784c239b38c649abdc624c",
+        "type": "Carrack I",
+        "owner": "Ptolemaic Empire",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "1st Carrack (I)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Iron": 100
+    },
     "cores": ["Ptolemaic Empire"],
     "json_key": "(108, 6, 0)",
     "map_color": [108, 6, 0]
@@ -36969,7 +39014,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Fish": 200
+    },
     "cores": ["Crete"],
     "json_key": "(110, 6, 0)",
     "map_color": [110, 6, 0]
@@ -37015,6 +39062,57 @@
         },
         "naval_unit": false,
         "custom_name": "6th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "d30c7b41fce743b1bd943008e2f0155d",
+        "type": "Early Cavalry I",
+        "owner": "Mauretania",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
+      },
+      {
+        "unit_id": "ebf7d6c472e449b5867f1ca10b6e235b",
+        "type": "Early Cavalry I",
+        "owner": "Mauretania",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
+      },
+      {
+        "unit_id": "19320c19681049a5b9fb4308ebcb87c5",
+        "type": "Early Cavalry I",
+        "owner": "Mauretania",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -37101,6 +39199,23 @@
         },
         "naval_unit": false,
         "custom_name": "24th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "13f52866213941318c6e8a85d3220d9a",
+        "type": "Early Cavalry I",
+        "owner": "Carthage",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "9th Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -37187,6 +39302,23 @@
         },
         "naval_unit": false,
         "custom_name": "7th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "8e3ee37284004710af5c335447f2361d",
+        "type": "Early Cavalry I",
+        "owner": "Mauretania",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "4th Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -37445,6 +39577,23 @@
         },
         "naval_unit": false,
         "custom_name": "34th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "07ae1c04c3c04751af28580ee19c95e7",
+        "type": "Early Cavalry I",
+        "owner": "Ptolemaic Empire",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -37452,7 +39601,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Ptolemaic Empire"],
+    "cores": ["Ptolemaic Empire", "Seleucid Empire"],
     "json_key": "(129, 6, 0)",
     "map_color": [129, 6, 0]
   },
@@ -37480,6 +39629,23 @@
         },
         "naval_unit": false,
         "custom_name": "1st Infantry Division (1800)"
+      },
+      {
+        "unit_id": "7de9740f6fc045c9b47c1c88aa315fe7",
+        "type": "Early Cavalry I",
+        "owner": "Arabs",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -37601,6 +39767,23 @@
         },
         "naval_unit": false,
         "custom_name": "35th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "49cf65aec0d0454bba0b5b20d6d73c8f",
+        "type": "Early Cavalry I",
+        "owner": "Ptolemaic Empire",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -37608,7 +39791,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Ptolemaic Empire"],
+    "cores": ["Ptolemaic Empire", "Seleucid Empire"],
     "json_key": "(134, 6, 0)",
     "map_color": [134, 6, 0]
   },
@@ -37825,6 +40008,23 @@
         },
         "naval_unit": false,
         "custom_name": "7th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "9d700b9394984b5bb9c985fc1dfe955d",
+        "type": "Early Cavalry I",
+        "owner": "Masaesyli",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -37894,6 +40094,23 @@
         },
         "naval_unit": false,
         "custom_name": "3rd Infantry Division (1800)"
+      },
+      {
+        "unit_id": "d5c011dd79894a588565a22ba2d7b2f5",
+        "type": "Early Cavalry I",
+        "owner": "Arabs",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -38039,7 +40256,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Ptolemaic Empire"],
+    "cores": ["Ptolemaic Empire", "Seleucid Empire"],
     "json_key": "(152, 6, 0)",
     "map_color": [152, 6, 0]
   },
@@ -38160,7 +40377,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Ptolemaic Empire"],
+    "cores": ["Ptolemaic Empire", "Seleucid Empire"],
     "json_key": "(157, 6, 0)",
     "map_color": [157, 6, 0]
   },
@@ -38412,6 +40629,23 @@
         },
         "naval_unit": false,
         "custom_name": "24th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "f04d767bd90f420ba5551476fc386243",
+        "type": "Carrack I",
+        "owner": "Ptolemaic Empire",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "2nd Carrack (I)"
       }
     ],
     "building_queue": [],
@@ -38419,7 +40653,7 @@
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
     "resources": {},
-    "cores": ["Ptolemaic Empire"],
+    "cores": ["Ptolemaic Empire", "Seleucid Empire"],
     "json_key": "(166, 6, 0)",
     "map_color": [166, 6, 0]
   },
@@ -38498,6 +40732,23 @@
         },
         "naval_unit": false,
         "custom_name": "37th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "b8c8af6cf75147918b1395d1c5279a34",
+        "type": "Early Cavalry I",
+        "owner": "Ptolemaic Empire",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -38505,7 +40756,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Ptolemaic Empire"],
+    "cores": ["Ptolemaic Empire", "Seleucid Empire"],
     "json_key": "(169, 6, 0)",
     "map_color": [169, 6, 0]
   },
@@ -38556,7 +40807,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 250
+    },
     "cores": ["Seleucid Empire"],
     "json_key": "(171, 6, 0)",
     "map_color": [171, 6, 0]
@@ -38620,6 +40873,23 @@
         },
         "naval_unit": false,
         "custom_name": "16th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "83835efff629420a8fe5665cf41774b3",
+        "type": "Early Cavalry I",
+        "owner": "Ptolemaic Empire",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "4th Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -38627,7 +40897,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Ptolemaic Empire"],
+    "cores": ["Ptolemaic Empire", "Seleucid Empire"],
     "json_key": "(173, 6, 0)",
     "map_color": [173, 6, 0]
   },
@@ -38695,7 +40965,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 100
+    },
     "cores": ["Seleucid Empire"],
     "json_key": "(176, 6, 0)",
     "map_color": [176, 6, 0]
@@ -38782,7 +41054,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 250
+    },
     "cores": ["Seleucid Empire"],
     "json_key": "(179, 6, 0)",
     "map_color": [179, 6, 0]
@@ -38834,7 +41108,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Ptolemaic Empire"],
+    "cores": ["Ptolemaic Empire", "Seleucid Empire"],
     "json_key": "(182, 6, 0)",
     "map_color": [182, 6, 0]
   },
@@ -38869,7 +41143,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Ptolemaic Empire"],
+    "cores": ["Ptolemaic Empire", "Seleucid Empire"],
     "json_key": "(183, 6, 0)",
     "map_color": [183, 6, 0]
   },
@@ -38948,6 +41222,40 @@
         },
         "naval_unit": false,
         "custom_name": "25th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "099a6110e5144356a242633ab9b1a312",
+        "type": "Carrack I",
+        "owner": "Ptolemaic Empire",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "3rd Carrack (I)"
+      },
+      {
+        "unit_id": "ff396bfdedcd47e2be72b07a4324e6a8",
+        "type": "Early Cavalry I",
+        "owner": "Ptolemaic Empire",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "5th Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -39119,13 +41427,32 @@
         },
         "naval_unit": false,
         "custom_name": "36th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "0455462f330742fdb48149a89e22f79e",
+        "type": "Carrack I",
+        "owner": "Carthage",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "4th Carrack (I)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 100
+    },
     "cores": ["Carthage"],
     "json_key": "(194, 6, 0)",
     "map_color": [194, 6, 0]
@@ -39247,7 +41574,7 @@
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
     "resources": {},
-    "cores": ["Ptolemaic Empire"],
+    "cores": ["Ptolemaic Empire", "Seleucid Empire"],
     "json_key": "(198, 6, 0)",
     "map_color": [198, 6, 0]
   },
@@ -39384,7 +41711,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Ptolemaic Empire"],
+    "cores": ["Ptolemaic Empire", "Seleucid Empire"],
     "json_key": "(205, 6, 0)",
     "map_color": [205, 6, 0]
   },
@@ -39453,7 +41780,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Ptolemaic Empire"],
+    "cores": ["Ptolemaic Empire", "Seleucid Empire"],
     "json_key": "(208, 6, 0)",
     "map_color": [208, 6, 0]
   },
@@ -39811,7 +42138,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Ptolemaic Empire"],
+    "cores": ["Ptolemaic Empire", "Seleucid Empire"],
     "json_key": "(228, 6, 0)",
     "map_color": [228, 6, 0]
   },
@@ -39863,7 +42190,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Ptolemaic Empire"],
+    "cores": ["Ptolemaic Empire", "Seleucid Empire"],
     "json_key": "(230, 6, 0)",
     "map_color": [230, 6, 0]
   },
@@ -39942,13 +42269,32 @@
         },
         "naval_unit": false,
         "custom_name": "27th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "570307ec81ab44ab9a1aed43341432da",
+        "type": "Carrack I",
+        "owner": "Ptolemaic Empire",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "4th Carrack (I)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 250
+    },
     "cores": ["Ptolemaic Empire"],
     "json_key": "(233, 6, 0)",
     "map_color": [233, 6, 0]
@@ -39994,13 +42340,32 @@
         },
         "naval_unit": false,
         "custom_name": "1st Infantry Division (1800)"
+      },
+      {
+        "unit_id": "041fc8ca79c14d4b9cbf5cde24d5d7a2",
+        "type": "Early Cavalry I",
+        "owner": "Nabataeans",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "1st Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 200
+    },
     "cores": ["Nabataeans"],
     "json_key": "(235, 6, 0)",
     "map_color": [235, 6, 0]
@@ -40018,7 +42383,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Ptolemaic Empire"],
+    "cores": ["Ptolemaic Empire", "Seleucid Empire"],
     "json_key": "(236, 6, 0)",
     "map_color": [236, 6, 0]
   },
@@ -40285,13 +42650,49 @@
         },
         "naval_unit": false,
         "custom_name": "28th Infantry Division (1800)"
+      },
+      {
+        "unit_id": "a998ce2d9460450bb176b2c018e39372",
+        "type": "Carrack I",
+        "owner": "Ptolemaic Empire",
+        "health": 800,
+        "max_health": 800,
+        "speed": 1,
+        "attack": 400,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": true,
+        "custom_name": "5th Carrack (I)"
+      },
+      {
+        "unit_id": "e8f1c2620ddf4f86bb7f820b9e080e16",
+        "type": "Early Cavalry I",
+        "owner": "Ptolemaic Empire",
+        "health": 200,
+        "max_health": 200,
+        "speed": 2,
+        "attack": 300,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        },
+        "naval_unit": false,
+        "custom_name": "6th Cavalry Division (1800)"
       }
     ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 200
+    },
     "cores": ["Ptolemaic Empire"],
     "json_key": "(249, 6, 0)",
     "map_color": [249, 6, 0]
@@ -40687,7 +43088,9 @@
     "unit_queue": [],
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
-    "resources": {},
+    "resources": {
+      "Wheat": 250
+    },
     "cores": ["Ptolemaic Empire"],
     "json_key": "(10, 7, 0)",
     "map_color": [10, 7, 0]
