@@ -17,8 +17,8 @@ from data.state_access import session_for, world_for
 _COMBAT_SUPPLY = ContextVar("combat_supply", default=None)
 _ATTRITION_RATE = 0.10
 _ROUTE_PROJECTION_LIMIT = 24
-# Forecasts test many blockades of the same few areas, and a topology is small.
-_TOPOLOGY_LIMIT = 512
+# Forecasts test many blockades of the same few areas, and an area map is small.
+_AREA_MAP_LIMIT = 512
 
 
 def _resources():
@@ -90,6 +90,14 @@ class SupplyNetwork:
         support = self.allied_supply.get(area_id)
         return ({resource: production[resource] + support[resource] for resource in c.ECON_RESOURCE_KEYS}
                 if support else production)
+
+
+@dataclass(eq=False)
+class SupplyAreaMap:
+    """The supply areas of one passable tile set. The lowest land tile ID in an area is its name."""
+    province_area: dict
+    names: frozenset
+    moved: frozenset = frozenset()  # Tiles whose area a forecast changed, or that gained or lost an area.
 
 
 def _divide_surplus(pools, remaining):
@@ -220,7 +228,8 @@ class SupplySnapshot:
             self.members = {}
             self.open_tiles = {}
             self.unit_facts = {}
-            self.topologies = {}
+            self.area_maps = {}
+            self.area_changes = {}
         else:
             self.provinces = source.provinces
             self.water = source.water
@@ -242,7 +251,8 @@ class SupplySnapshot:
             self.unit_facts = source.unit_facts
             # The exact passable tile set is the key. Each view still finds its
             # own blockades and calculates its own production and demand.
-            self.topologies = source.topologies
+            self.area_maps = source.area_maps
+            self.area_changes = source.area_changes
         self.occupants = {}
         self.visible_units = {}
         self.estimated_output = {}
@@ -252,6 +262,10 @@ class SupplySnapshot:
         self.networks = {}
         self.domestic_networks = {}
         self.accessible = {}
+        self.country_areas = {}
+        self.outputs = {}
+        self.supply_tiles = {}
+        self.donor_sources = {}
         self.share_sources = {}
         self.route_projections = {}
         library = queries.get_unit_library(context)
@@ -409,34 +423,48 @@ class SupplySnapshot:
             members = self._sharing_members(country)
             networks = {member: self._domestic_network(member) for member in members}
             if len(members) > 1:
-                self.share_sources[members] = self._sharing_sources(networks)
+                self.share_sources[members] = self._sharing_sources(networks, changed=())
                 networks = self._settle_supply(networks, self.share_sources[members])
             self.networks.update(networks)
         return self.networks[country]
 
-    def _sharing_sources(self, networks):
-        """Group donor output by the areas that can reach its producing tiles."""
-        if len(networks) < 2:
-            return {}
+    def _sharing_sources(self, networks, changed=None):
+        """Group donor output by the areas that can reach its producing tiles.
+
+        `changed` names the donors whose output or reach differs from the live
+        networks. The other donors keep their live groups.
+        """
+        sources = {}
+        if len(networks) > 1:
+            for donor in networks:
+                if changed is None or donor in changed:
+                    sources.update(self._donor_sources(donor, networks))
+                    continue
+                if donor not in self.donor_sources:
+                    self.donor_sources[donor] = self._donor_sources(donor, {member: self._domestic_network(member) for member in networks})
+                sources.update(self.donor_sources[donor])
+        return sources
+
+    def _donor_sources(self, donor, networks):
         sources = defaultdict(_resources)
-        for donor, network in networks.items():
-            recipients = [(member, recipient.province_area) for member, recipient in networks.items()
-                          if donor in self.allies[member]]
-            if not recipients:
-                continue
-            own = network.province_area
-            # Countries with the same access share one area map. Tiles in the same
-            # areas of every map have the same recipients, so resolve those once.
-            maps = list({id(areas): areas for _, areas in recipients}.values())
-            totals = {}
-            for tile, output in network.production_tiles.items():
-                signature = (own[tile], *[areas.get(tile) for areas in maps])
-                if signature not in totals:
-                    reachable = tuple((member, areas[tile]) for member, areas in recipients if tile in areas)
-                    totals[signature] = sources[donor, own[tile], reachable] if reachable else None
-                total = totals[signature]
-                if total is not None:
-                    _add_resources(total, output)
+        network = networks[donor]
+        recipients = [(member, recipient.province_area) for member, recipient in networks.items()
+                      if donor in self.allies[member]]
+        if not recipients:
+            return sources
+        own = network.province_area
+        # Countries with the same access share one area map. Tiles in the same
+        # areas of every map have the same recipients, so resolve those once.
+        maps = list({id(areas): areas for _, areas in recipients}.values())
+        totals = {}
+        for tile, output in network.production_tiles.items():
+            signature = (own[tile], *[areas.get(tile) for areas in maps])
+            if signature not in totals:
+                reachable = tuple((member, areas[tile]) for member, areas in recipients if tile in areas)
+                totals[signature] = sources[donor, own[tile], reachable] if reachable else None
+            total = totals[signature]
+            if total is not None:
+                _add_resources(total, output)
         return sources
 
     def _allocate_allied_supply(self, networks, sources):
@@ -620,39 +648,45 @@ class SupplySnapshot:
             return self.for_country(country)
         key = members, tuple(changes.items()), tuple(sorted(recaptured.items()))
         if key not in self.route_projections:
-            settled = None if recaptured else self._unsplit_projection(country, members, changes)
-            if settled is None:
-                networks = {member: self._domestic_network(member) for member in members}
-                for member, (removed, added) in changes.items():
-                    networks[member] = self._build_network(member, (self._traversable(member) | added) - removed, recaptured=recaptured)
-                settled = self._settle_supply(networks, self._sharing_sources(networks))
+            settled = self._project_routes(country, members, changes, recaptured, affected_owners)
             if len(self.route_projections) >= _ROUTE_PROJECTION_LIMIT:
                 del self.route_projections[next(iter(self.route_projections))]
             self.route_projections[key] = settled
         return self.route_projections[key][country]
 
-    def _unsplit_projection(self, country, members, changes):
-        """The settled networks without closed sea tiles that split no area, or None.
+    def _project_routes(self, country, members, changes, recaptured, affected_owners):
+        """Settle the group's supply again, and rebuild only the networks that the changed routes affect."""
+        networks = {member: self._domestic_network(member) for member in members}
+        areas = {member: self._changed_areas(member, removed, added) for member, (removed, added) in changes.items()}
+        moved = frozenset().union(*{change.moved for change in areas.values()})
+        rebuilt = {member for member, change in areas.items()
+                   if member in affected_owners or not self._supply_tiles(member).isdisjoint(change.moved)}
+        donors = {member for member in members if member in rebuilt or not moved.isdisjoint(self.owned_land.get(member, ()))}
+        if not donors:
+            # Every division and every producing tile keeps its area, so the settled supply stays the same.
+            self.for_country(country)
+            return {member: self._with_changed_areas(self.networks[member], areas.get(member)) for member in members}
+        for member, change in areas.items():
+            networks[member] = (self._build_network(member, change, recaptured=recaptured) if member in rebuilt
+                                else self._with_changed_areas(networks[member], change))
+        return self._settle_supply(networks, self._sharing_sources(networks, donors))
 
-        Sea tiles produce nothing. If the remaining tiles keep their areas and no
-        cut-off division chose its area through a closed tile, every division
-        receives the supply already settled.
-        """
-        province_areas = {}
-        for member, (removed, added) in changes.items():
-            if added or not removed <= self.sea:
-                return None
-            current = self._domestic_network(member).province_area
+    def _supply_tiles(self, member):
+        """Tiles whose supply area decides a country's own production and demand."""
+        if member not in self.supply_tiles:
             divisions = self.land_units.get(member, {})
-            if any(near in divisions and near not in current for tile in removed for near in self.neighbors[tile]):
-                return None
-            remaining, _ = self._province_areas(self._traversable(member) - removed)
-            if remaining != {tile: area for tile, area in current.items() if tile not in removed}:
-                return None
-            province_areas[member] = remaining
-        self.for_country(country)
-        return {member: (replace(self.networks[member], province_area=province_areas[member])
-                         if member in province_areas else self.networks[member]) for member in members}
+            areas = self._domestic_network(member).province_area
+            # A division without its own area chooses one next to it.
+            beside = {near for tile in divisions if tile not in areas for near in self.neighbors[tile]}
+            self.supply_tiles[member] = beside.union(divisions, self.owned_land.get(member, ()))
+        return self.supply_tiles[member]
+
+    @staticmethod
+    def _with_changed_areas(network, change):
+        if change is None or not change.moved:
+            return network
+        areas = {name: network.areas[name] if name in network.areas else SupplyArea() for name in change.names}
+        return replace(network, province_area=change.province_area, areas=areas)
 
     def _occupation_closures(self, country, tiles, occupier):
         return {member: tiles for member in self._sharing_members(country)
@@ -687,6 +721,8 @@ class SupplySnapshot:
         view.share_sources = {}
         view.domestic_networks = self.domestic_networks.copy()
         view.domestic_networks.pop(country, None)
+        view.supply_tiles = self.supply_tiles.copy()
+        view.supply_tiles.pop(country, None)
 
         library = queries.get_unit_library(self.production.context)
         for tile, unit in arrivals:
@@ -750,31 +786,147 @@ class SupplySnapshot:
         """Supply areas reachable by one land or sea edge."""
         return {network.province_area[neighbor] for neighbor in self.neighbors.get(tile, ()) if neighbor in network.province_area}
 
-    def _province_areas(self, accessible):
-        if accessible in self.topologies:
-            return self.topologies[accessible]
-        province_area = {}
-        anchors = []
-        # Traverse each component once. A deterministic tile ID names the component.
-        for start in sorted(accessible - self.sea):
-            if start in province_area:
-                continue
-            anchors.append(start)
-            for tile, _steps in tiles_in_reach([start], self.neighbors.get, can_enter=accessible.__contains__):
-                province_area[tile] = start
-        if len(self.topologies) >= _TOPOLOGY_LIMIT:
-            del self.topologies[next(iter(self.topologies))]
-        self.topologies[accessible] = province_area, anchors
-        return province_area, anchors
+    def _area_map(self, country):
+        """The areas of a country's passable tiles. Countries with the same access share one map."""
+        if country in self.country_areas:
+            return self.country_areas[country]
+        passable = self._traversable(country)
+        if passable not in self.area_maps:
+            province_area = {}
+            names = []
+            # Traverse each component once. A deterministic tile ID names the component.
+            for start in sorted(passable - self.sea):
+                if start in province_area:
+                    continue
+                names.append(start)
+                for tile, _steps in tiles_in_reach([start], self.neighbors.get, can_enter=passable.__contains__):
+                    province_area[tile] = start
+            self.area_maps[passable] = SupplyAreaMap(province_area, frozenset(names))
+        self.country_areas[country] = self.area_maps[passable]
+        return self.country_areas[country]
 
-    def _build_network(self, country, accessible=None, *, recaptured=None):
-        if accessible is None:
-            accessible = self._traversable(country)
-        province_area, anchors = self._province_areas(accessible)
-        network = SupplyNetwork(province_area=province_area, areas={key: SupplyArea() for key in anchors})
+    def _changed_areas(self, country, removed, added):
+        """A country's areas after tiles close or open, found from the tiles around the change.
+
+        Links between tiles must work in both directions.
+        """
+        current = self._area_map(country)
+        key = current, removed, added
+        if key not in self.area_changes:
+            areas = current.province_area.copy()
+            before = {}
+            self._close_tiles(areas, removed, before)
+            if added:
+                self._join_opened_tiles(areas, self._traversable(country) - removed, added, before)
+            moved = frozenset(tile for tile, name in before.items() if areas.get(tile) != name)
+            # The tile that names an area is always in that area.
+            names = {name for tile in moved for name in (before[tile], areas.get(tile)) if name is not None}
+            names = (current.names - names).union(name for name in names if areas.get(name) == name)
+            if len(self.area_changes) >= _AREA_MAP_LIMIT:
+                del self.area_changes[next(iter(self.area_changes))]
+            self.area_changes[key] = SupplyAreaMap(areas, names, moved)
+        return self.area_changes[key]
+
+    def _close_tiles(self, areas, removed, before):
+        """Take tiles out of their areas and name the parts that remain."""
+        edges = defaultdict(set)
+        for tile in removed:
+            if tile in areas:
+                before[tile] = areas.pop(tile)
+                edges[before[tile]].add(tile)
+        for area_id, closed in edges.items():
+            starts = sorted({near for tile in closed for near in self.neighbors[tile] if near in areas})
+            parts = self._separated_parts(areas, starts)
+            if area_id not in areas or any(area_id in part for part in parts):
+                # The rest of the area lost the tile that named it.
+                separated = set().union(*parts)
+                parts.append({tile for tile, name in areas.items() if name == area_id and tile not in separated})
+            for part in parts:
+                if area_id not in part:
+                    self._name_area(areas, part, min(part - self.sea, default=None), before)
+
+    def _separated_parts(self, areas, starts):
+        """Search from every start in turn until one search remains. Return the parts of the searches that ended."""
+        parts = {start: [start] for start in starts}
+        waiting = {start: deque((start,)) for start in starts}
+        found = {start: start for start in starts}  # {tile: the search that found it}
+        joined = {}
+        ended = set()
+        while len(waiting) > 1:
+            for search in tuple(waiting):
+                if search not in waiting or len(waiting) < 2:
+                    continue
+                if not waiting[search]:
+                    del waiting[search]
+                    ended.add(search)
+                    continue
+                for near in self.neighbors[waiting[search].popleft()]:
+                    if near not in areas:
+                        continue
+                    if near not in found:
+                        found[near] = search
+                        parts[search].append(near)
+                        waiting[search].append(near)
+                        continue
+                    other = found[near]
+                    while other in joined:
+                        other = joined[other]
+                    if other != search:
+                        joined[other] = search
+                        ended.discard(other)
+                        parts[search].extend(parts[other])
+                        waiting[search].extend(waiting.pop(other, ()))
+        return [set(parts[search]) for search in ended]
+
+    def _join_opened_tiles(self, areas, passable, added, before):
+        """Join opened tiles to every area they touch."""
+        for start in sorted(added):
+            if start in areas:
+                continue
+            part = {start}
+            touched = set()
+            pending = [start]
+            while pending:
+                for near in self.neighbors[pending.pop()]:
+                    if near in areas:
+                        touched.add(areas[near])
+                    # Sea that touches no land has no area until an opened tile connects it.
+                    elif near not in part and (near in added or near in passable):
+                        part.add(near)
+                        pending.append(near)
+            name = min(touched.union(part - self.sea), default=None)
+            touched.discard(name)
+            if touched:
+                part.update(tile for tile, area_id in areas.items() if area_id in touched)
+            self._name_area(areas, part, name, before)
+
+    @staticmethod
+    def _name_area(areas, tiles, name, before):
+        """Name one area. Tiles without a name have no area, because they touch no land."""
+        for tile in tiles:
+            before.setdefault(tile, areas.get(tile))
+            if name is None:
+                areas.pop(tile, None)
+            else:
+                areas[tile] = name
+
+    def _recaptured_output(self, country, key, estimated):
+        if estimated and key not in self.visible_provinces:
+            return c.BASE_YIELDS
+        producer = self._foreign_production() if estimated else self.production
+        return producer.total_output(dict(self.provinces[key], owner=country, units=()))
+
+    def _build_network(self, country, area_map=None, *, recaptured=None):
+        if area_map is None:
+            area_map = self._area_map(country)
+        province_area = area_map.province_area
+        network = SupplyNetwork(province_area=province_area, areas={name: SupplyArea() for name in area_map.names})
         estimated = self.visible_provinces is not None and country != self.visible_to
         # A fog-limited view estimates foreign production without private conversion rates.
         conversions = {} if estimated else self.income_conversions_for(country, recaptured)
+        # A recapture can change every conversion of its owner. Other forecasts keep each province's output.
+        shared = estimated or conversions is self.income_conversions.get(country)
+        outputs = self.outputs.setdefault(country, {}) if shared else {}
         land_units = self.land_units.get(country, {})
         recaptured = recaptured or {}
         producing = [key for key in self.owned_land.get(country, ()) if key not in recaptured]
@@ -782,17 +934,16 @@ class SupplySnapshot:
         for key in producing:
             if (area_id := province_area.get(key)) is None:
                 continue
-            province = self.provinces[key]
-            if key in recaptured:
-                if estimated and key not in self.visible_provinces:
-                    production = c.BASE_YIELDS
+            production = None if key in recaptured else outputs.get(key)
+            if production is None:
+                if key in recaptured:
+                    production = self._recaptured_output(country, key, estimated)
                 else:
-                    producer = self._foreign_production() if estimated else self.production
-                    production = producer.total_output(dict(province, owner=country, units=()))
-            else:
-                production = self._estimate_province_output(key) if estimated else self.production.total_output(province)
-            if (conversion := conversions.get(key)) is not None:
-                production = {resource: production[resource] + conversion[resource] for resource in c.ECON_RESOURCE_KEYS}
+                    production = self._estimate_province_output(key) if estimated else self.production.total_output(self.provinces[key])
+                if (conversion := conversions.get(key)) is not None:
+                    production = {resource: production[resource] + conversion[resource] for resource in c.ECON_RESOURCE_KEYS}
+                if key not in recaptured:
+                    outputs[key] = production
             network.production_tiles[key] = production
             _add_resources(network.areas[area_id].production, production)
         for key, identities in land_units.items():

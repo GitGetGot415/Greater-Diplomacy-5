@@ -429,10 +429,10 @@ class SupplyTests(SupplyFixture):
         self.assertEqual(snapshot.fractions(unit), (0, 0, 0))
         self.assertEqual(snapshot.fractions(unit, network=snapshot.sea_projection("A", reopen=(3,))), (1, 1, 1))
 
-    def test_a_blockade_forecast_matches_a_full_rebuild(self):
-        """A closed sea tile can split areas, cut off a division, or change nothing."""
+    def test_a_route_forecast_matches_a_full_rebuild(self):
+        """Closed and opened tiles can split areas, join them, cut off a division, or change nothing."""
         rng = random.Random(4)
-        reused = 0
+        split = joined = 0
         for case in range(40):
             sea = {key for key in range(1, 17) if rng.random() < 0.6}
             tiles = []
@@ -446,20 +446,45 @@ class SupplyTests(SupplyFixture):
             land = [tile for tile in tiles if tile["id"] not in sea]
             for tile in rng.sample(land, min(4, len(land))):
                 division(tile, rng.choice("AC"))
+            blockaded = set(rng.sample(sorted(sea), min(3, len(sea))))
+            for tile in tiles:
+                if tile["id"] in blockaded:
+                    division(tile, "B", kind="Supply Test Ship")
             world = game(*tiles)
             world.world.nation_data["C"]["at_war_with"] = ["B"]
             world.world.nation_data["B"]["at_war_with"].append("C")
             for member in ("A", "C"):
                 queries.set_country_faction(world.world.nation_data, member, "Test Faction")
-            for closed in [(tile,) for tile in sorted(sea)] + [tuple(rng.sample(sorted(sea), min(2, len(sea))))]:
-                snapshot = queries.SupplySnapshot(world)
-                forecast = snapshot.sea_projection("A", block=closed, blocker="B")
-                with patch.object(queries.SupplySnapshot, "_unsplit_projection", return_value=None):
-                    rebuilt = queries.SupplySnapshot(world).sea_projection("A", block=closed, blocker="B")
-                reused += forecast.areas is snapshot.for_country("A").areas
-                with self.subTest(case=case, closed=closed):
-                    self.assertEqual(forecast, rebuilt)
-        self.assertGreater(reused, 40)
+            snapshot = queries.SupplySnapshot(world)
+            before = snapshot.for_country("A")
+            forecasts = [(snapshot.sea_projection("A", block=(tile,), blocker="B"), {tile}, set()) for tile in sorted(sea)]
+            forecasts += [(snapshot.sea_projection("A", reopen=(tile,)), set(), {tile}) for tile in sorted(blockaded)]
+            for count in (1, 2, 3):
+                closed = set(rng.sample([tile["id"] for tile in land], min(count, len(land))))
+                forecasts.append((snapshot.land_projection("A", block=closed, occupier="B"), closed, set()))
+            for forecast, closed, opened in forecasts:
+                # A new snapshot that starts with the changed tiles searches the whole map.
+                rebuilt = queries.SupplySnapshot(world)
+                for member in ("A", "C"):
+                    rebuilt.accessible[member] = frozenset((rebuilt._traversable(member) | opened) - closed)
+                with self.subTest(case=case, closed=closed, opened=opened):
+                    self.assertEqual(forecast, rebuilt.for_country("A"))
+                split += len(forecast.areas) > len(before.areas)
+                joined += len(forecast.areas) < len(before.areas) and bool(opened)
+        self.assertGreater(split, 20)
+        self.assertGreater(joined, 5)
+
+    def test_a_forecast_reads_each_province_output_once(self):
+        """Many forecasts of one country share the output that its first network measured."""
+        factories = province(1, "A", [2], coast=True, output=(100, 100, 100))
+        strait = province(2, "Ocean", [1, 3], sea=True)
+        front = province(3, "A", [2], coast=True, output=(10, 10, 10))
+        unit = division(front)
+        snapshot = queries.SupplySnapshot(game(factories, strait, front))
+        self.assertEqual(snapshot.fractions(unit), (1, 1, 1))
+        with patch.object(queries.ProvinceProduction, "total_output", side_effect=AssertionError("Measured an output again")):
+            closed = snapshot.sea_projection("A", block=(2,), blocker="B")
+        self.assertEqual(snapshot.fractions(unit, network=closed), (0.1, 0.1, 0.1))
 
     def test_sea_blockade_takes_both_routes_and_hides_submarines_in_projection(self):
         front = province(1, "A", [2, 3], coast=True)
