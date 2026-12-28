@@ -579,10 +579,19 @@ def naval_need(land_border_count, sea_border_count):
     return float(sea_border_count) * ai_tuning.AI_NAVY_PER_COAST_TILE
 
 
+def _unit_queue_turns(prov):
+    """Turns of work in this province's unit queue, which it builds one at a time."""
+    return sum(order["turns_remaining"] for order in prov.get("unit_queue", []))
+
+
 def _recruit_sites(context, ai_name, my_provs, unit_names, unit_library):
-    """Group eligible sites by recruitment requirements for this purchase pass."""
+    """Group eligible sites by recruitment requirements for this purchase pass.
+
+    A province whose unit queue is full (AI_MAX_UNIT_QUEUE_TURNS) is not eligible.
+    """
     world = world_for(context)
     usable = [p for p in my_provs if queries.has_core(ai_name, p)
+              and _unit_queue_turns(p) < ai_tuning.AI_MAX_UNIT_QUEUE_TURNS
               and not queries.is_nation_in_combat_here(ai_name, p, world.nation_data)]
     by_requirements = {}
     sites = {}
@@ -747,9 +756,15 @@ def _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree
     # Purchases are placed together after the loop, so the loop spends from this copy.
     funds = {res: data.get(res, 0) for res in ai_unit_eval.RESOURCES}
     picks = []
+    # Work in each province's queue, counting this pass's picks. A unit with no
+    # open queue left can be neither bought nor saved up for.
+    queue_turns = {p["id"]: _unit_queue_turns(p) for sites in deployable.values() for p in sites}
     failsafe = 0
     while failsafe < 50:
         failsafe += 1
+
+        values = {n: v for n, v in values.items()
+                  if any(queue_turns[p["id"]] < ai_tuning.AI_MAX_UNIT_QUEUE_TURNS for p in deployable[n])}
 
         ratio_man = upk_man / inc_man if inc_man > 0 else 1.0
         ratio_mat = upk_mat / inc_mat if inc_mat > 0 else 1.0
@@ -817,6 +832,8 @@ def _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree
         have[pick.role] = have.get(pick.role, 0) + pick.weight
 
         picks.append(pick)
+        site = min((p["id"] for p in deployable[pick.name]), key=queue_turns.get)
+        queue_turns[site] += max(1, pick.stats.get("production_time", 1))
         queries.deduct_resources(funds, pick.stats)
 
         # The stockpile just shrank, so what is scarce may have changed. Only

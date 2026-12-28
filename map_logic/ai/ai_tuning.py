@@ -549,6 +549,12 @@ AI_SAVE_UP_THRESHOLD = 0.6
 AI_SAVE_UP_TURNS = 4
 AI_WAR_SAVE_UP_TURNS = 1
 
+# A province takes no more unit orders once its queue holds this many turns of
+# work. Orders are paid for in full when placed and a province builds one unit at
+# a time, so a longer queue only locks up resources. One order may pass the
+# limit, so slow units stay possible. Keep it at 1 or more, or the AI buys nothing.
+AI_MAX_UNIT_QUEUE_TURNS = 4
+
 # Fallback for how hard the enemy hits when a nation is at peace and has no
 # frontline to measure, expressed as a multiple of the mean buildable attack.
 AI_PEACETIME_THREAT_MULTIPLIER = 3.0
@@ -606,7 +612,7 @@ AI_CONSTRUCTION_RESERVE_TURNS = AI_DISBAND_RUNWAY_TURNS
 # emergency when the source stock exceeds "panic" while the product stock is below
 # "panic_product", or when the source stock exceeds "emergency" on its own.
 AI_RESOURCE_CONVERSIONS = {
-    "conscription": {"source": "manpower", "product": "materials", "min": 5000, "panic": 10000, "panic_product": 1000, "emergency": 50000},
+    "conscription": {"source": "manpower", "product": "materials", "min": 5000, "panic": 10000, "panic_product": 1000, "emergency": 15000},
     "fuel": {"source": "materials", "product": "fuel", "min": 500, "panic": 5000, "panic_product": 500, "emergency": 50000},
 }
 

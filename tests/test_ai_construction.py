@@ -343,6 +343,53 @@ class OrderPlacementTests(unittest.TestCase):
         self.assertEqual(self.place([self.MISSILE], launch={"Missile": {1: 0, 2: 0, 3: 0, 4: 1}}), {"Missile": [3]})
 
 
+class UnitQueueLimitTests(unittest.TestCase):
+    """A province with enough unit work on order takes no more, and the resources stay free."""
+
+    LIMIT = 4
+    COST = 10
+
+    def buy(self, queues, *, names=("Quick",), coastal=(), time=2, materials=10000):
+        """(units on order by tile, materials spent, reserve kept) after one pass over provinces with these queued turns."""
+        screen = map_double()
+        provinces = []
+        for pid, turns in queues.items():
+            prov = {**province(pid), "is_coastal": pid in coastal}
+            prov["unit_queue"] = [{"unit_type": "Quick", "turns_remaining": turns}] if turns else []
+            screen.world.map_data[str(pid)] = screen.world.id_to_province[pid] = prov
+            provinces.append(prov)
+        data = {"research": {}, "at_war_with": [], "materials": materials, "manpower": 0, "fuel": 0}
+        screen.world.nation_data["Avaria"] = data
+        values = {"Quick": picked("Quick", time=time), "Coastal": picked("Coastal", cost_materials=10 * materials)._replace(score=100.0)}
+        values = {name: values[name] for name in names}
+        library = {name: {**value.stats, "metadata": {
+            "family": name, "tier_order": 0, "research": {"tech": "fixture", "level": 0}, "requirements": [],
+            "recruitment": {"industry": "none", "coastal": name == "Coastal"}}} for name, value in values.items()}
+        state = economy(dict.fromkeys(NOTHING, 100 * materials), NOTHING)
+        state.update(at_war=False, target_man=0.8, target_mat=0.8, target_fuel=0.8, role_counts={},
+                     unit_values=values, role_targets={ai_unit_eval.ROLE_LINE: 50.0})
+        with patch.multiple(ai_tuning, AI_MAX_UNIT_QUEUE_TURNS=self.LIMIT, AI_MARGINAL_FLOOR=0.0, AI_SAVE_UP_TURNS=2, AI_SAVE_UP_THRESHOLD=0.5):
+            reserve = ai_construction._run_purchase_loop(screen, "Avaria", data, provinces, library, {}, state)
+        added = {prov["id"]: len(prov["unit_queue"]) - bool(queues[prov["id"]]) for prov in provinces}
+        return added, materials - data["materials"], reserve
+
+    def test_one_pass_fills_each_queue_only_to_the_limit(self):
+        self.assertEqual(self.buy({1: 0, 2: 0}), ({1: 2, 2: 2}, 4 * self.COST, None))
+
+    def test_a_full_queue_takes_nothing_and_an_open_one_still_does(self):
+        self.assertEqual(self.buy({1: self.LIMIT, 2: self.LIMIT - 1})[0], {1: 0, 2: 1})
+
+    def test_a_build_longer_than_the_limit_is_still_possible(self):
+        self.assertEqual(self.buy({1: 0}, time=self.LIMIT + 3)[0], {1: 1})
+
+    def test_nothing_is_saved_for_a_unit_whose_queues_are_all_full(self):
+        names = ("Quick", "Coastal")
+        self.assertIsNotNone(self.buy({1: 0, 2: 0}, names=names, coastal=(1,))[2])
+        added, _spent, reserve = self.buy({1: self.LIMIT, 2: 0}, names=names, coastal=(1,))
+        self.assertIsNone(reserve)
+        self.assertEqual(added, {1: 0, 2: 2})
+
+
 class MissileSiteTests(unittest.TestCase):
     """A missile is built only where it can soon reach a tile to strike from."""
 
