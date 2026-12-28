@@ -9,7 +9,29 @@ import pygame
 import data.constants as c
 from data import queries
 from screens.game.economy import Economy_Screen, ExpensesTableScreen, expense_table_rows
-from tests.stub_map_screen import StubMapScreen
+from tests.stub_map_screen import StubMapScreen, map_double
+
+
+class EconomyProjectionTests(unittest.TestCase):
+    def test_one_countrys_projection_matches_the_whole_calculation(self):
+        """Income moves up a chain of Integrated Puppets, so each link needs the ones below it and its own master."""
+        siphon = dict.fromkeys(c.ECON_RESOURCE_KEYS, c.MAX_PUPPET_SIPHON)
+        subject = {"puppet_type": c.PUPPET_TYPE_INTEGRATED, "siphon_rates": siphon}
+        nations = {
+            "Subsubject": {"master": "Subject", **subject}, "Master": {}, "Subject": {"master": "Master", **subject},
+            "Autonomous": {"master": "Master", "puppet_type": c.PUPPET_TYPE_AUTONOMOUS, "siphon_rates": siphon}, "Neutral": {},
+        }
+        provinces = {str(number): {"id": number, "owner": owner, "cores": [owner], "terrain": "plains", "units": [], "buildings": [], "resources": {}}
+                     for number, owner in enumerate([*nations, "Subsubject", "Subject"], start=1)}
+        world = map_double(map_data=provinces, nation_data=nations)
+        everyone = queries.calculate_all_economies(provinces, nations, context=world)
+        self.assertGreater(everyone["Master"]["breakdown"]["manpower"]["siphon_income"], 0)
+        for country in nations:
+            expected = everyone[country]
+            with self.subTest(country=country), patch.object(queries, "calculate_all_economies", wraps=queries.calculate_all_economies) as calculate:
+                self.assertEqual(queries.get_economy_projections(country, provinces, nations, context=world),
+                                 (expected["total_inc"], expected["upkeep"], expected["breakdown"]))
+                self.assertNotIn("Neutral" if country != "Neutral" else "Master", calculate.call_args.kwargs["countries"])
 
 
 class ExpensesTableTests(unittest.TestCase):
