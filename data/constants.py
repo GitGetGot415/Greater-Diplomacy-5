@@ -187,7 +187,7 @@ COMPACT_UNIT_MARKER_ZOOM = DEFAULT_COMPACT_UNIT_MARKER_ZOOM
 DEFAULT_SHOW_UNCLAIMED = get_starting_value("settings_config.json", "show_unclaimed")
 SHOW_UNCLAIMED = DEFAULT_SHOW_UNCLAIMED
 
-# Center the camera on a unit when the player left-clicks its row in Orders.
+# Center the camera on a unit when the player left-clicks it on the map or its row in Orders.
 CENTER_ON_CLICKED_UNIT = get_starting_value("settings_config.json", "center_on_clicked_unit")
 
 SHOW_TURN_COUNTER = get_starting_value("settings_config.json", "show_turn_counter")

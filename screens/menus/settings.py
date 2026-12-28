@@ -171,11 +171,12 @@ SETTINGS_INFO = {
      "Controls the compression and expansion animation when units become or "
      "leave a strategic army-group marker. Disabling it switches immediately."),
     "center_on_clicked_unit": ("Center on Clicked Unit",
-     "On: left-clicking a unit row in Orders selects the unit and centers the map on it. "
+     "On: left-clicking a unit on the map or its row in Orders selects the unit and centers the map on it. "
      "The map zooms in if the unit is too close to the map edge to center. "
-     "Right-click the row to deselect the unit. \n"
-     "Off: left-clicking a unit row selects the unit without moving the map, and "
-     "left-clicking the only selected unit deselects it. On by default."),
+     "Shift-clicking units on the map does not move it. "
+     "Right-click a row to deselect its unit. \n"
+     "Off: left-clicking a unit selects it without moving the map, and "
+     "left-clicking the row of the only selected unit deselects it. On by default."),
     "compact_unit_markers": ("Compact Unit Markers",
      "Replaces unit stacks with smaller army and area markers when the map is zoomed out. "
      "Compact Marker Zoom sets the zoom level where the markers appear. "

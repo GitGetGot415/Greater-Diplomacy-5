@@ -198,6 +198,8 @@ class Tactical_Orders_Screen(UnitCommandControls, Screen):
                 self._return_to_clicked_province(event.pos)
             else:
                 self.inspect_province(stack["province"])
+                if c.CENTER_ON_CLICKED_UNIT:
+                    self.map_screen.focus_camera_on_unit(stack["units"][0], stack["province"])
             return True
         return False
 

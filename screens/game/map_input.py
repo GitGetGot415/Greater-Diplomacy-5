@@ -250,6 +250,9 @@ def _handle_map_unit_selection(map_screen, event, on_ui):
                 return True
             units = stack["units"]
             if map_screen.click_select_map_units(units, additive=drag["additive"]):
+                # Shift-click builds a group, so the map stays still for the next stack.
+                if c.CENTER_ON_CLICKED_UNIT and not drag["additive"]:
+                    map_screen.focus_camera_on_unit(units[0], stack["province"])
                 map_screen.open_orders_for_unit_stack(stack["province"], units)
             return True
         if not drag["box_select_units"]:

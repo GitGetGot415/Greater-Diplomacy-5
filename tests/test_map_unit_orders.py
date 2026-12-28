@@ -946,19 +946,30 @@ class MapOrderGestureTests(unittest.TestCase):
         map_stub.session.selection_mode = False
         map_stub.session.viewing_ai_moves = map_stub.session.ai_is_thinking = False
         map_stub.session.tactical_mode = False
-        map_stub.selected_unit_ids = {id(unit), id(other)}
         map_stub.show_feedback = lambda _text: None
         opened = []
         map_stub.open_orders_for_unit_stack = lambda prov, units: opened.append((prov, units))
+        map_stub.focus_camera_on_unit = focus = Mock()
 
-        with patch("screens.game.map_input.pygame.key.get_mods", return_value=0):
-            map_input._handle_map_unit_selection(
-                map_stub, pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(15, 15), button=1), False)
-            self.assertTrue(map_input._handle_map_unit_selection(
-                map_stub, pygame.event.Event(pygame.MOUSEBUTTONUP, pos=(15, 15), button=1), False))
+        # Only a plain click with the setting on centers the camera. Shift-click keeps the group.
+        for enabled, modifiers, selected, centers in (
+                (True, 0, [unit], True), (False, 0, [unit], False), (True, pygame.KMOD_SHIFT, [unit, other], False)):
+            with self.subTest(enabled=enabled, modifiers=modifiers):
+                map_stub.selected_unit_ids = {id(unit), id(other)}
+                opened.clear()
+                focus.reset_mock()
+                with (patch.object(c, "CENTER_ON_CLICKED_UNIT", enabled),
+                      patch("screens.game.map_input.pygame.key.get_mods", return_value=modifiers)):
+                    for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+                        self.assertTrue(map_input._handle_map_unit_selection(
+                            map_stub, pygame.event.Event(kind, pos=(15, 15), button=1), False))
 
-        self.assertEqual([member for member, _province in map_stub.selected_unit_records()], [unit])
-        self.assertEqual(opened, [(origin, [unit])])
+                self.assertEqual([member for member, _province in map_stub.selected_unit_records()], selected)
+                self.assertEqual(opened, [(origin, [unit])])
+                if centers:
+                    focus.assert_called_once_with(unit, origin)
+                else:
+                    focus.assert_not_called()
 
     def test_right_press_cancels_an_unfinished_left_drag_rectangle(self):
         map_stub = fill_state_defaults(type("MapStub", (MapDouble,), {
@@ -1063,7 +1074,7 @@ class MapOrderGestureTests(unittest.TestCase):
 
         self.assertEqual(selected, [first, second])
 
-    def test_orders_stack_click_does_not_refocus_an_individual_unit(self):
+    def test_orders_stack_click_centers_unless_shift_is_held_or_the_setting_is_off(self):
         unit = {"owner": "A", "type": "Infantry"}
         origin = province(1, [])
         origin["units"] = [unit]
@@ -1081,7 +1092,6 @@ class MapOrderGestureTests(unittest.TestCase):
             "click_select_map_units": lambda self, _units, additive=False: True,
             "is_unit_selected": lambda self, candidate: candidate is unit,
             "selected_unit_records": lambda self: [(unit, origin)],
-            "focus_camera_on_army": focus,
             "focus_camera_on_unit": focus,
         })())
         screen = bare_orders_screen()
@@ -1092,15 +1102,21 @@ class MapOrderGestureTests(unittest.TestCase):
         screen.bombarding_unit_index = None
         screen.refresh_ui = lambda: None
 
-        with (patch("screens.game.orders.pygame.key.get_mods", return_value=0),
-              patch("screens.game.orders.pygame.mouse.get_pos", return_value=(15, 15))):
-            screen.additional_events(pygame.event.Event(
-                pygame.MOUSEBUTTONDOWN, pos=(15, 15), button=1))
-            screen.additional_events(pygame.event.Event(
-                pygame.MOUSEBUTTONUP, pos=(15, 15), button=1))
+        for enabled, modifiers, centers in ((True, 0, True), (True, pygame.KMOD_SHIFT, False), (False, 0, False)):
+            with self.subTest(enabled=enabled, modifiers=modifiers):
+                focus.reset_mock()
+                screen.target_province = None
+                with (patch.object(c, "CENTER_ON_CLICKED_UNIT", enabled),
+                      patch("screens.game.orders.pygame.key.get_mods", return_value=modifiers),
+                      patch("screens.game.orders.pygame.mouse.get_pos", return_value=(15, 15))):
+                    for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+                        screen.additional_events(pygame.event.Event(kind, pos=(15, 15), button=1))
 
-        self.assertIs(screen.target_province, origin)
-        focus.assert_not_called()
+                self.assertIs(screen.target_province, origin)
+                if centers:
+                    focus.assert_called_once_with(unit, origin)
+                else:
+                    focus.assert_not_called()
 
 
 class MapViewDefaultTests(unittest.TestCase):

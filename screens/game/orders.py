@@ -274,6 +274,9 @@ class Orders_Screen(UnitCommandControls, Screen):
                 if self.map_screen.click_select_map_units(
                         stack["units"], additive=drag["additive"]):
                     self.inspect_province(stack["province"])
+                    # Shift-click builds a group, so the map stays still for the next stack.
+                    if c.CENTER_ON_CLICKED_UNIT and not drag["additive"]:
+                        self.map_screen.focus_camera_on_unit(stack["units"][0], stack["province"])
                 return True
             if drag["box_select_units"]:
                 selected, _province = map_input.units_in_selection_box(self.map_screen, rect)
