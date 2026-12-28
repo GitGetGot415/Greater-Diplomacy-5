@@ -350,35 +350,51 @@
     "Communist China": {},
     "Australia": {},
     "New Zealand": {},
-    "Denmark": {
-      "name": "Denmark",
+    "Danish Tribes": {
+      "name": "Danish Tribes",
       "color": [128, 64, 64],
       "research": {
-        "infantry_type": 9,
-        "cavalry": 5,
-        "militia": 0,
+        "infantry_type": 1,
+        "cavalry": 1,
+        "improved_cavalry_training": 0,
+        "militia": 1,
         "trucks": 0,
         "armored_personnel_carriers": 0,
         "civilian_car": 0,
-        "ww1_armored_car": 0,
-        "ww1_tank": 0,
-        "armored_car": 0,
-        "light_tank": 0,
-        "medium_tank": 0,
-        "heavy_tank": 0,
-        "main_battle_tank": 0,
-        "destroyer": 0,
-        "dreadnought": 0,
-        "battleship": 0,
-        "aircraft_carrier": 0,
-        "submarine": 0,
-        "basic_factory": 0,
+        "electromagnetic_launcher": 0,
+        "carrack": 1,
+        "basic_factory": 1,
+        "waltham_system": 0,
+        "mechanical_reaper": 0,
+        "metal_shaper": 0,
+        "steam_hammer": 0,
+        "bessemer_process": 0,
+        "electricity": 0,
+        "lightbulb": 0,
+        "industrial_air_compressor": 0,
+        "diesel_engine": 0,
+        "assembly_line": 0,
+        "conveyor_belt": 0,
+        "continuous_assembly_line": 0,
+        "machine_tools": 0,
+        "just_in_time_manufacturing": 0,
+        "industrial_robot": 0,
+        "stanford_arm": 0,
+        "asea_irb_6": 0,
+        "computer_numerical_control": 0,
+        "3d_printing": 0,
+        "internet_of_things": 0,
+        "industry_4_0": 0,
+        "industry_5_0": 0,
         "factory": 0,
         "bergius_process": 0,
         "fuel_refining": 0,
-        "general_recruitment": 0,
+        "basic_recruitment": 1,
         "recruitment_buildings": 0,
-        "basic_recruitment": 0
+        "general_recruitment": 0,
+        "resource_refining": 1,
+        "heavier_than_air_flight": 0,
+        "jet_engine": 0
       },
       "manpower": 0,
       "materials": 0,
@@ -387,7 +403,7 @@
       "at_war_with": [],
       "leader_name": "",
       "leader_title": "",
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAVUlEQVR42u3WsQ0AIAwDsG78wv9PcFXhAhY6IHCkzJG3xGg9q7pL5c5JAxgYGBgYGBgYGBgYGBh4gfOzAAMDAwNfDXY8gIGBgYGBgYGBgYGBgYHfB0+wkJ1bXpAC5QAAAABJRU5ErkJggg==",
       "portrait_data": "DEFAULT",
       "adjective": "Danish",
       "military_attaches": [],
@@ -395,6 +411,7 @@
       "diplo_responses": {},
       "armies": []
     },
+    "Denmark": {},
     "Finland": {},
     "Estonia": {},
     "Latvia": {},
@@ -1427,7 +1444,7 @@
     "Seleucid Empire": {
       "name": "Seleucid Empire",
       "color": [235, 170, 40],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAeElEQVR42u3WwQmAMAwF0F4dwzVczSEdqYp3Dy0JinmBfw15pIS2Y1l7pTRgYGBgYGBgYGBg4DlwL1bAwCPN9u3OV/sBAw8M9ZS3+6VsOHq4LGzokw7fRAIWOOq4RD3pjOPl4wH8N/BVvViAgYGBgYGBgYGBgSdyAk3SirDhHsoxAAAAAElFTkSuQmCC",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -1501,7 +1518,7 @@
     "Macedon": {
       "name": "Macedon",
       "color": [120, 60, 190],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAACG0lEQVR42u1asU4DMQz1NzCzsECvB/c9rCx8AyMjCz/AysTEwMDQha8AtlIJqCqOFsQA7QJ6RVddo+QSp06gTYdMudh+if1sJ0dfg+K7Gvdb28FGXY9uxNJNsRSPh2awmIu10aQz4OW8La74lsynjDlpfYOztlYXxXSzv9ZjBTw1ZnO5ANvwEADZPpKKMV0cS8m2YagOj6oFdxvhmVQXxxLxy/FSUhfbgC96IpKb2MT8GMCiriGTMBtw39gWAWwJQx1QK2AX4J+9PT7gfk1Gnw8YOn2AOgOuxsNBSyS263HMjV+T/u7+jrMM4u7w41Hmvbuq4a7fm7wMtnDtJ1/C6J9m3oTGAawjpueTzJvoaNGUgDJ0kdPmnKpEyUtSFc7rZT5n3OSjMG7QuCymwwQAa+uyhle5WCVG0nVs77ClJbS3m10j6WBOR0yQJW0fhWrLno6zGeBRJ7dWQ6PrfAYYa0PZNdc8wM2QG8F+ki2bS50r2UTAdngHcvYUE6db0paX5W/RAba0bUx5kTvLtZESdCE76IC4Di/AnBPjGIZvOR6xBhwKMMel1XTVNOD+UV26Ii2w5MqSVij6r2pu57TUiZSWpAWqXZWLa2Nu6QoPNf00lZa2NPSvS8tkmgcwtGrQ5H0F28NkLgBwjZLEFU8yl3jJXNMmcxGfzlNLzMe00twhhXxwn3tMW6nnUofDWz+IJ/fLQ1I/taTw29IPsw7DRT9xnzcAAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -1577,7 +1594,7 @@
     "Epirus": {
       "name": "Epirus",
       "color": [230, 120, 190],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAADCElEQVR42u2YT4gSURzH3+xKw9omHYJViDB0EYLEghZbzA06LQV1kDokRURdLPJUFymkWxRsfy4dPKhE0qHwFi6ByUbbEoGUJ08eFRIPgoTky9/LN74Z34wRr3Vs5ws/3ryZN+PvM7/3e+83og9oBu8kQxawBWwBC7GzM9LOAN4YtI45Ca9MAHpbgb+9CRLzzCLS33p5jPSnGhg0Dvi4fw5fRkjp641vNpvmBn6BJENgCr12x4NDATv+8mrpr1+eKYBB9Xp99EcQUo4/54aQnt3DHPb5fNMFfLEPRXUfDUFOBRcIMDWuE4NrEP3zzJhEIiEcGomMLshut6ucpJBUevdpZ0K5XCbne70erlar5gLO5XLEOcREWTsmOchv9horvRcBKpVKuNvtigFeuPQEi7D5k9exLMsqR/eevq0aA4JoaaV9Fp0lrVYLR6NRLB85h51OpxA/hQBTsRHmwbDX6TG0vGeB8vm8Mq5YLJoHmDpKnet0OiPQHx8eVvZdnmlhQbFYbPiCZmXzAPMiy0ZSsu8bm1ubjwNc6O/94oM+31TAPGdZJ9+tupRobq75lQqrEPOSljelqeZXrpkLGJxnc5InANt6FtAtJ3kKh8O6C9vEI8wDhuNCoaDadgjsg9/5/PV1EK9fOagC5i1spgPWTkebzTYSLRXwYCpvyLZ+7vpJ//mF/arxtVpNOKxQYLrSptNp7tYDUO/vHVJyloLT9tPTADclRML+E2Dtqu31ekn79sYivvkopGvalLgVjwuHFQpMi3+93L665MBrd49yYemix6741CQJmRMYbHV5j2Fug5YP7CLTGkDX44sje7b23p/dH+YFHleQ8FZgbZVGoSHqIDb6pgRmpzVUWBTE5XJxCwtJksiYVCqlAMK4Myccqj1eGDAWLLY+ZnMYFIlEDD802u02TiaTI3W2SAkHposXD4h3LpvN4u2UcGD4W8boYyIUChlenzpgo3qaKpPJqPqNRmO6gf/kZbjdbuXzb+ojbKRKpTL2y+q/Ap60LGAL2AK2gC1gM+sXBUYft/Ysmo8AAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -1653,7 +1670,7 @@
     "Achaean League": {
       "name": "Achaean League",
       "color": [70, 190, 200],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAEoElEQVR42u1azW8bRRS386GktnfX8X7ObE9wQAjBqZQDalP1ghAckCr1yIW/gCNnJIS400rAiUOlVoR+7K7jfDSfJLYrUCv1xIFLESoFJBqnKXHi3ceb2c24JQ1x0XhK2xxenN2dnXm/ee/9Zt6bzYU5H1QINEv/Kqr0yOGfpKfGeQo1nUI0SiDI0QeeUYWAu2MFKEyXSY1y3aQCnnI9SBqoWCZxQ4d4RYcEFU3w/2qB9h1wNExxbI2P2cGxmQ58/EzmXnAlAc77sH7ZFR3Pv+FAOOLB/TkDFS2gKASctd1cxDFHPZh+2RT31iccrqsUwBuXCO+UWTnIOq2O+GhlTS1gtCo0ixzszv24nr6/dsHuKbx6cuma6wrFfvrIganyYQROob1gKAe8jW2jIYxd/TD8+CER7y+85MglrckShfoxAtPE4zNZfxPdnM+uKsA+j2HWdvV4as1p24b6CQI1jfSBpQcoWhaBDVLOkD9/ZnP3YkqotDDjkT++tOFKLtVlysCVY0AyS7M4bn1bgQ7GcHuhDFXDwximyJZsxlUDLkKEpBmOEGjPjCFbF6F1cYwbRB5Ln3e6pMU7RivnCWwtaVwJlS7NJj0cytZi5BGmU4zv3z1nymHpCDtvL+spYKZY1unCazbObkkhYCpieO5VS2xE+P4A720hgYbDklx68RVbKLa9asD90ErBcqtripeltP1GYMLWsiaumydciTGMbnwvsKCDLvzbFzasnDRh/vUKNN9y4fbZCl+T+w4YPe3Xr3DMtz2YP1JGdrbg9zMO12kjZDFMJLP0/zp5oD3v6Z8RwI+RLSHrJox5+y37AQ7QJfstV1By0DASzn6MEB4SLRPjEc/+g+wDWMoYPUgOd0vJvso8Q4KASweADwAfAH6KAcd1K0GBuG5Ch/9WIN71y54x2f2sk73Lr1f36Afv76VAkv2yd1RIDpOBhFf9+iwPgnvkxkOBDiy7UrrTSp6quvRzBRhdoTXB4tDgVcI7ZzAVIybcfJ9A67wFk4cUpIdDqMM3Ntz8gEKNWnD7cxdTVAM6jSKsX7QlVjxQVsZtkWiz/HftUiW7LvJqw2SBKMmH42a2RcWxW5fLOPndfPj6aU8O4GjAh79mxwTYnTRs5aiXnkI0NUWAiQC8dNQWaeFOXbo9Y6KVJVn41se+mNlgkKSg0cU6y5pywMyzqsPZeINUVF5ufeLIrVquXfARoA4bNQOiEsbwKIHOd2otnGY82LZAoVqkcC80YHtJh7UJr6cC3mOxNK8D533R8S+fOpx1lQPGtnfOOt0KR75Py1JQcODaOybU7JQcmuNOViJVC5hNcmPc4oAjk+lkQVWTXIifedHkBXDOhqdsqI4QiHBm24u6csAsZllBL0TW/v5dB++lK8XSEUlVy2jQh82r+kOnh+yohR2ZPokYZuCiQ2TX6eHmbIWTmJSTh7vnunXpG7jeVXHArbkyv34Sy9L2soE6+PDDex6fAHbvz68tSefD7AsAvXssGWeWTsS1esCcLNGVk2vdWhn7SkEqabFi+4xLxeIeZKKyTBv8s/aMW95ZB5eoUYqriH9Ql94L8HP12dLfOsGH05btV7kAAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -1729,7 +1746,7 @@
     "Aetolian League": {
       "name": "Aetolian League",
       "color": [255, 130, 40],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAABvklEQVR42u2aS26DMBBA2SICUbup1JN1wU/qobrpEVJIgpRFT9UNagm2p7ETShrAGIEIY5hoFAg20tP87HGMVbCFOakBF+E3pr+bD3AhT977vIDPQk/W/pwTsL6yAC/AcwD+StUmHwkBmmeotAaYwco7iIzWKjQX4xw/wpylqXhgXQ3iv8mEMVaZgw64TjmYDJ3whctrpAewHZbLTmC51OI/DODR/wA7SGDl7yeltTGs6pqS4MaUpVnnWERelpgyKHfz/66OFNjxOUDH5MNjBIHFK8CEZL2y4IO3UQIXY8JkdDWqNZUMkv5td6cOHmzuV5bI6XN26WFVJmmaLsCjAg/xYjPcKru06SWiFI6hg8ewFaonrbW7P+lBfDteqTzjF9f82fV93zHVskRJ700ArjrcEdhCtuKqArNj56Q15bWzkoVlwFYYoVxDS1s8fWM0VXjHpPrSTYNJC2iefcM6iPE14isWlW74qYhgvuG/dXk0wEUMt2/3KDy/vIHlxX9zLNHUm+610WQxNaF6JK3l5GEB1hKYQsb4cYpeajQ11EVP+aZXpeWBeF1TTjtgejltcNxY/z+1lDcRisOwvvoLxVZqUUv2zqsAAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -1805,7 +1822,7 @@
     "Athens": {
       "name": "Athens",
       "color": [240, 240, 240],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAcklEQVR42u3YsQ3AIAwEQBZgxayYDUP6NKFB2OYsfQnSNTa49esef/nWzJmoacDAwGPuzBMyC8ExCxi4GnjVxWG7NDBwMbAuDQwMDOw/DAyc/qV13G8JGHgbOOZ2cevWslKAgauBjSVgYOBUYGMJGDh1XvgSEn/aMbmhAAAAAElFTkSuQmCC",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -1878,7 +1895,7 @@
     "Syracuse": {
       "name": "Syracuse",
       "color": [255, 235, 60],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAACkklEQVR42uXYzWvUQBQA8MlsuyWlhdKyLdniwmoRxA8ar1IP/QP0JijSk3dBROzBIuLJY++1a6EXoeLHnqTgTStSL1568aALrtsKVqg37XPfZCckk2w2tZl0Mjk8JplM2fxm5r3OLoFfBH5MnshNEATnCe2C8wIPgHVHh4J1hkeCdUT3BOsGjw3WBX0gcBLwMUoBNmosMgM+DJpjMQgh2QH/D9yLPapVPjQ4DnpucNiH3H+3HACbhgENq5oNcBS8NjoR2Mbe+9elSTau9dKG21etbIHFnCzRQmjOin3fy8dha/UsFGj4pLXaz5UEV8ul0Dw1PBMhrjCfBGzFCZNR3BIFs9jzwwMf2AW8Uz/vjqES/3UlD/Zsb4YTcpv3IxCDg4+NF+HShRHfyq538lt5cF+f03JU84XNYNuvbDAMAmbRYPfmAGWtNdbPipa4Cxrlqtrgn18c5Px1C94snmK5u1O3fau6dLcK357bMGxSt3/ILED90Un3pZrtIoXgwYGi2uBPK2cYYO3hlLudvSt955oVKGjY//TBlG+Ftztg5XMYtyvGn11/LnPw4s0KQ7x/vACbT+5D7d4Nd6vj88azafZSHycq2SxafAX5tdE+TWGLVZxS5/rK7Khz+uqMxZfaGK9IO28Tmdiw4M+w3Vw6HTkG4+/bZbXB3bDenMbrr2vTzn2PiUl6WxOp2A8rMHsxOA5zVpyAbnC1T1pRqyVMzOWZEZazvr//HY5XFtxrpfaaIeNT/llJWpWOU7y2Vs+5Vdx7FJWJlgqOnABPP34tjAInCU8VjLG/66Dnb/n7W5/TQacO5sUtTv7KgB8ZOI3f0tQBJxy5Ax8ErQ04Llw7cC+0luAouNbgMLT2YBGeGzBH/wNIWtE3AiexagAAAABJRU5ErkJggg==",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -1954,7 +1971,7 @@
     "Massalia": {
       "name": "Massalia",
       "color": [60, 220, 240],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAATUlEQVR42u3PMQ0AIADEwBfDgAWM4hINYOLDdE0q4JKxb/N2Z67qAQYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYG/gt+EokHuNvJBOkAAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -2030,7 +2047,7 @@
     "Rhodes": {
       "name": "Rhodes",
       "color": [255, 120, 120],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAABNElEQVR42mP4P8IAw6iHRz086uFBBx4v8h4ZHr5exQDGwz6GYR69UcMwvJM0zKPkxOyQ8jA1PDokPIzu0dd7G4ZGKU1KrKB7kloxS3cPU4qHVD08GDw66mFaeOz+VMNBk5Qp9jC6Y6iRT+nhaQZKY/TllgKaenZQFVr08OigK6UHc/Id9B4eMv3hUQ8PUs9SzcN3uqUHtSdp2tIabB4c9L2lUQ8PRQ8PJkAVD/tEa4Lp/OoQqjsQZPaUuY1wOwZNDKcWuVPNUegeXr5u+uBL0iCHwTxMDY8jm0XNgGSgdmwg44E2hy6FFnLMvPvwhiQHo6cQWmQRmpTSt+5eAdMrN8zE6iF8YnsObRj61dLXr5/BHvv85SOKB2kZkwNeD6MXajGZtjQplEYbHqMeHvXwqIeHFQAAPjJCsxF/OUwAAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -2103,7 +2120,7 @@
     "Crete": {
       "name": "Crete",
       "color": [180, 220, 120],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAADaklEQVR42mP4++/2/6GI//+7Acak6mOAMU5wiMIxMv+sjCqK2LOJzRhqYXIP60rA9K/35zHMwWY2sn5kc9BpdIzsURAbm5ovV3dhmDVyPYzPcFwOJQYTaya2QMdlDoidprQIrgfGJsZOFA8TsoRYj+BTi88ubAGPHhDI7D9/bv2/duQMTnuw6cPrYXpiQjFMTTyyPfzrwwW6enLExzC2UvokjwSGWvRSGt0PN0KDsJoFz8OfL24nymFx8Rpwja/f7qJazNC9lB5xHiZUFyMnuQULff7X1pv8X7M2DMxetSYUTKM3IECBQ0odjKuRgiz+YnY3nL24euf/Z3cuw/kvF0wgGIA4W1rYLN25J+f/ydOV/xcu8gV79sChPDAfnM+A9ImT5XA+Ic8OVAmNUmjhsjQuTh0cgyAM8igI//x1Bey5FSsj4Z4E4b17++Dsa9cnQgKChMJq1MO0rpawWQzyKMjhly53/X/1esf/kjJ9FE/CkjQ5SZmYagneaZnUilItgQorEEaulv7+vYWzqYpSLd1JjcfpMJCHQbGM7CmYZlBsJyRqUK0OJrZdT04pjdFbwoVBnkJ20IWLrfBYBckdO15KcglNadJGjuE/n86TZMfI9DA+i1atDoEr/vP35v89ezPAHgV5GOZpGBsWELBkP2irJXwWghx/7nwzSiwge3LJUn8wH1SY4Sp8BmU9jKsZCauSkD0L8hysmpo1ywPMhokhe2DqdDeKkjSu0hZnKY1nBOV+cRb+PDyiPPz23Umwh2EF1vsPh/739TvADQJ5DiSHXDjBAga5jiYmWb9eOY1goXXF1p7oaomkUho9hFasjEBxCCzfYjOwykMZHgjI+ZmchgehfI4ew8SUB3hHLXG1oAiVvuhVEkwtrmpq0LSlh72HCQ2Ob97S+f/uvS34OxlAT6End3S1sDJh0NTDMLq6xgKlzQyLIVyO+/T5PLzBAeInR6nj9QiyxwkNANzNSsEaeLA8jDLbcG03mD4tKo9/AADSG2kZNIN4+PBlS1vqlNKjHh5AD/98cxZvWQBrbDy6fhFjMg3XVA/WevjVookDNhA/4G1pesfwqIfp7eHBMF2KTz++qVR8+XhQTYi/3TiXKHPRS2mKRzzwLVXA11I6JSxLcMkCvlYdIbtIWfKAq8k8cj08UpYtAQDsHBAQGsfAqgAAAABJRU5ErkJggg==",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -2176,7 +2193,7 @@
     "Pergamon": {
       "name": "Pergamon",
       "color": [0, 120, 120],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAACkklEQVR42u1YW08TQRQ+e+kSjYk1xB/gn+OPEBICL1ItKn1oeIAHA7UtYrUGH6qPvvqiiWlJLJBAogmFtN3uMDt76d5nut1WZrunOZlsc+ab+eZc5gJowQQywhnh5KX1IO/S1BIOIvhRgLmShnkS/QpCpA2R7infhF3e07BHQfRYaJERwA3hqMnrpC1tghS9SDwQ1idsEbInP7ghviQePu8a/7XP7AUwwrljmP67mhlpmHUYq6gf6mXTwP5uAMzc0zMnTKR3HUr02+OnY7v+MCWEkbtYOXNYlxOz9RY0rgg7STmJrIieIXtGUwaFtEeihAuZQpQrwppzG+peogEamlF8i9DIrGOEIJD/mrrdbc/oNzL6ch3Sx8LYyycguzy/u/yM/5B2ymc5H5jL7u+R7XmuCeuEKuAfphVA/PvDR3wSHhcuAX0QJDNzB6iOievErMPke0Em7SfztNVHxrb0BXJ8HTxoHnJXcIX5SMrN5cEi0PRsUVbquqNCTsd92N6qaNGgqel6AEAXf+Yawv/9icc6hTWcN6m0PvHcB1k8wvCyin4mAPRbB8NYurYTwPvhwPuVAF7HwrNAbd0+ZF+tYg35+nt1awK8zQodr1Rjx9s+9vePBH+z7wcpVemTCtPX7wIWrRIbTy4c+PFo/ZgNKTrxwBPiSS8qieAFFi2xcEQFUJ7XmUNL2aLjPdlkx1veqNNJFt/Gq9JLxT0bRCzsTV08pJ0xHqwWpq+662UbL7f2iq1Kh4UR86Ahq6wljBcXkKloeS/jThnikSfNoZuICakxch5F4qnhff/imyoVXNPIIxPNTsN3XhUrHQ8x4anmbYoFb4R/NLvroBxOcqXvIx7EyqWkc3OOeNnlISOcEeZb7gBkxCVYQY2tVwAAAABJRU5ErkJggg==",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -2249,7 +2266,7 @@
     "Bithynia": {
       "name": "Bithynia",
       "color": [150, 200, 90],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAA7UlEQVR42u3Y2w6DIAwGYK73AHv/B/Rq2SER206NcRuZZDgQKD8J0SvCp6VAjZzO0lI3AAMMMMAAA6wV7DatYMv9qOOlv7/S+LRF4f8Ck4Q0KgJu9mPZ7/OFfHXgUGjNa5jktVQ/2iAKs/Ttvh3IKrelRNg5H5QJ/pKXOcJkp3GHa1lgShnKzlhE6ZaJyR3OR2f7fOD1LEKHJsC84AwZHyGdZWLOWDyfYqTMfZinNRgDfOnaOXhIjI+WBPyw1V4a9t+WthqL4hKPT622piUS/rerLQAsvQ8v8CipWv4iRZkWhXiAAQYYYIABbg38BLCgaXhgaasrAAAAAElFTkSuQmCC",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -2322,7 +2339,7 @@
     "Pontus": {
       "name": "Pontus",
       "color": [30, 70, 120],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAA90lEQVR42u3WPwrCMBgF8KwugtCpi+AZ3MUjeAtHJ+/g5FVcXBz8M4qLiyIubi7qrks/SUCt1GIL+pK0L/BImxbaH1+aRl3CupQpimCCCSaYYIIJJpjgIoCjaSXTGMG/BAugaZTp1x2R28mcR/u+RIsgcc+/GwT8htbYWJBYCDgNagsOm9JZ4n2Fn5ht9zt41YLAlSvVRVVZuYBE4vkNu1Jlf1fp67F8q3Se/7C3q3T8xfNW2OspbTDz2uv4MPi4uzJjy2YB99K7HrSiCXBj2BZENEr3s1GYeg0RGPiRzTgQ9DOtgs+TarnAtkMwwQQTTDDBBBMMyx0cLdl7qh7TxgAAAABJRU5ErkJggg==",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -2395,7 +2412,7 @@
     "Cappadocia": {
       "name": "Cappadocia",
       "color": [190, 110, 60],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAADP0lEQVR42mNYzcf5fyRhhlEPj3qYuvj/Dks4HvYeRvYsCL9YxDSyPPx2LdNokh6Whdbjqcwjs9AaiFhmoKdj0fWTYw6lbmAg1aKH/cxg+vtRRpItBCVlSj376zTE3jutLGSZQbKHvx5ghPNJDd0rBaz/b1SxUJxKQPTHrUxwMy6ksVLXw8iOo0aSvtvBQnm2uM6A4TaqevhSDiuYXivESdCi09Fs/99tgMTAl72MWAPu+XxmhH5+TrA6EB+k75g/G17PblHhALsD2V00iWF0vFWVA+xAEP15N+P/HTocWPU/ncWMkhzXCKAmz8t52JPkXit2sLn77dnB9lCj4CPZwyDPwdg7dDng8q9XQGIUlEdBYpeyWf/fqmOBO2avJTuGWdu1OMCe/bSTES4G0vd8HjM8r8PMBek97M6G1R008/DpGDYUS2DJCYQ3K3D8f7sG0VQEJTuQ+KtlSDEDzHfojoTRIHWw5Aoz4x4wr4PMxWYfWB8/jfIwesyAYg4m/nACJC/+OsuAs3AjFYOyBowNMxdkD8xOWODQtFrCV/HfbmT5f7uJ5f9OA/b/N6pZwPkOlk+x6bnfxfz/72UGrI4G6duhxwE2Z704J9jcrWocVGulMVCrtQTDn/cg8uO/awz/36xGxMbvc5CqBFQin0tiRcmHIHXIfGRzqNFCo2pbGj0pH/VB5PVtmqiewuV4ZHXIeZvabW6Ggeo0DFQHgqYe3iDNgdVzD3qZ/x90Yv+/05Cd7h5noGeMoouvl+Cke4wz0Dv54sPvNzLR3NMM9PIsqCrCJv5pFyNd8zYDLTyL3DDYJAfJxyeC2VA8cSIEwgfVu+CWmhIHXTxNFQ8fcIC0k2GdcxAGFUy4mpHoAYCsDtSiWifKObg9jO6xZ7OZURoOR7zY8I5a/ruKaHV93M5I0xFOBmp4Ft2Bv84wYnUoqMmJzxPYSnNs9gyYh9EdgeyZe53MWNWD+sYg+nwy9o77k+nM/3+fZ8AaKNTwNFkePhXJRpGDyFUHs3ONII09DE9m612xFkL0bJ6ipKSNFtTxMK7q4fk2hwEbTMdm55+1biR3MBhIbRpiDWk6YkrnqhiomedGJ8RHPTzq4VEP0xoDAJtcpE5XCvgrAAAAAElFTkSuQmCC",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -2468,7 +2485,7 @@
     "Galatia": {
       "name": "Galatia",
       "color": [90, 170, 60],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAB90lEQVR42mP4P8IAw6iHRz086uFRD496GAh4HLv+s9l2/L9068X/CStO/uey6vi/csclMH3i4kO4ugmLjoDVagVP+//pyw+wHpCa0RgezB6GxSQlGGTGqIeHgoe9cpbg9ZiM14T/s1efwlA7ZD0MAsTEJqiwQlY7rD0MwqCSeth6mMGiDc5+/OLD/9sPX2OoHbIebpp5AO6ZF68/wcVBnqyZtAslIGBqh3wMwxoTizedxZmkYXkYpnZYeBgfHhYelnDq+S8ILIxANLLnmLtPgTGyGLraIelhUOEEwyA+R+Ky/wyrnqJglpQVWNUO2SStAGxYwJIsumdhGJaMQTE8bAotUBLG5WGQ3LAptEBdPlAyBXUJX376gRVfuvkMrAa5ezikY/jRsw9wOZWNT+Axq7DuMVwcpmZYeBgGQHzGBXdQMLqaYeNh5PoWvbBCVjcsPIxc37IC61mYh1mR6mdY52FIevjQ2Qe4PewzBeFhIBtZDlnt7pN3h9aYFk4PxyzCaHRgUzvkBvFweZg5b9P/C29+/L/98dd/lsrdw8fDPkUrUPInjP3h0ze4GlC9i60jAdI7JIdpYR6AjVnhKrnR1Qy5YVpsnoa1kwu6dmB0+JHb0LQGdBmIJ3Zolh6AbjMPsF4TNgySoxcYnWoZ9fCoh0c9POrhwQwA/dZyqefZ5JkAAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -2541,7 +2558,7 @@
     "Achaeus": {
       "name": "Achaeus",
       "color": [245, 215, 110],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAACKElEQVR42u2YyytEURzHz19gY2Wl7BQaryG5FnaKKDsr2cjGgkKRDTMYM3YSxdJCXmMhUlKyUCyUIhLy2sgrqZm5d35+55yZO69ree50x+/Ur5nfPDr3c76/173sPK8Q/pMxAiZgAiZgAiZgAiZg24Cj0SjYbQUL7ZCNfbkxsHHxDXduj4EF6uHx6xWysWwFZmPFAjbFJlwQ1iO5BxwxdGAzDZnAMfsMfecOMA/lm49nYOOlAu7u40V8nj/XYgLz3+QM8PxZUECJDadrgfnrEuri+5zK4Z49f0b4Bq8PMXcrpO8tE6+1y93OBjYMA5inBEP5SW7kdaUqG1O3YaU34ftqQMdcd7TCovelF6k0cHEhqHjjah8eUimE9LDzgONFiAU0E6xlc0j6PJy95dYVG4GT/+8IYKEqVxHbkNmSptxpcJql0iHsyTqmg6OA+dq/PwUc5mK9V/uz/3IrWuzAA6k2fZWDiNIcTgGbrJTgMxr0H8ymfscLGh5M8nBy/f6oRGUlwJdvDxIEVWvbGomBYfhOVsHo0RK0Bof/VFtl/ioBFnmJaooL575HTldcWSvArt2pzJHTUwZG1HBOSHdueyQE2trVQWIzn9tS0biqcYtX9+aNQWcA81zklh6aGYNHErDVOnm5cPjtoUVIRxRPVlmZtCRsnWg35pMHobYmwt6uOyXlwBykaX3AsvIa6H+HfiT8hMs2pempJQETMAETMAETMAETsCr7BUQNpJwtZUAnAAAAAElFTkSuQmCC",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -2614,7 +2631,7 @@
     "Atropatene": {
       "name": "Atropatene",
       "color": [170, 130, 220],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAT0lEQVR42u3PQQ0AIAwEwfOCEZziCzPFAum3s8kKmKyza9IBBgYGBgYGBgYGBu6Ba1jAwMDAwMDAwMDAwMB/4JvUpIGBgYGBgYGBgYGBez/ysdCBi7B6RAAAAABJRU5ErkJggg==",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -2687,7 +2704,7 @@
     "Kartli": {
       "name": "Kartli",
       "color": [190, 220, 40],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAZUlEQVR42u3YQQoAIAgEQP//6fpBgYRITuCx2IGC2FhVK+I8VTGAgaeDswFfg5P7gIFfhW1yBrArDTwN7KcFDNwLfAvy2QADAwMDA7cC+2kBA+ulNR7Aemm9tF7aGwbWSwMDzwNvQ9rC41tPk3EAAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -2760,7 +2777,7 @@
     "Colchis": {
       "name": "Colchis",
       "color": [90, 150, 150],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAA1ElEQVR42u2YOw7CMBBE1/kpDQeJBBdAHAfIuUmRBiouAAppkFAwsrw2sV8xTZTPvng89lp2/eGRkwRggP3rPlYvJQV8vdTOwJo/QzRHMcazzGGAAf5d2/OsUMX6+J7ECiZX3YaalAaY0AIY4L9IZI3aAMbSHmSKwss9qwqtb0ChYIMCN5s2L+AlMDGGdTgp4PdRDmllK3B3nKXS10467VXebatb1rrZcK05yhyerBzDzoRW1qHFOoyl2UvTLS3BlE31cS259tAGnHRoZQfMMS3AenoC3jn0N9k023MAAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -2833,7 +2850,7 @@
     "Caucasian Albania": {
       "name": "Caucasian Albania",
       "color": [190, 90, 130],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAkUlEQVR42u3WsQ2AIBCFYfaxcQJXcES3cCEHsCTkAhgKrdREjBC5n+SFiuLL3ZEzZl6iqgAGDBgwYMCAAQMGDDgvaz9ETQH8Rc5Os+ArpPe+PbCIVK9oUfATrHPueNM8uORsA67V0mne0x1C+C/YWqvr07pr172iLB6sloDfgcepi5oCGDBgwIABAwYMGDDgvGzyXUtU9tXwRgAAAABJRU5ErkJggg==",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -2906,7 +2923,7 @@
     "Bosporan Kingdom": {
       "name": "Bosporan Kingdom",
       "color": [0, 150, 220],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAT0lEQVR42u3PUQkAIAxAwRXx03xWM49lthTCYPfgBbiIc3PUwMDAwMCdz2EBAwMDAwMDAwMDAwMDAwMDAwMDAwMDA/8Ev71y0sDAwMDAnS+Z9Db2IIBCMwAAAABJRU5ErkJggg==",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -2979,7 +2996,7 @@
     "Nabataeans": {
       "name": "Nabataeans",
       "color": [200, 90, 60],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAvklEQVR42u3X2w2AMAgFUFZwCbdwMYd0JbUfJo3xAX0FLjS5/5yQUKBtmnci8pMEdoW+wG7gdzA8+gkMDf8CQ6L/wHBwLhgGLQFDwEvAptGlYLPwWrA5dAuwKXhLcIr21xysHd4NrBXdFawRPgSsCT0MrAVO3AJR0CQpDB7co8MxtOJbisUjVktVYFfHA62L/riBtgKbwtaAzUFrwGaxUrBpqBQMgeWAYaAcMBz2DQwJfQNDY3MwPDQHu8GeOQCuuWI3DEXT1wAAAABJRU5ErkJggg==",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -3052,7 +3069,7 @@
     "Arabs": {
       "name": "Arabs",
       "color": [215, 195, 140],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAh0lEQVR42u3VwQmAIBQGYK9t0RwN0yRd26ZZWsnqFlIvCILK78GPqAjv04NpbtpcUxIwMDAwMDAwMDAw8D1wrqyAgR+qfhr/DU5DF87L9XL8FPio6Qiy7X0WfPayvwLvmy1TgqJzrwcfAa8SnY0uB9g/DAxcB3itXFmAgYGBgYGBgYGBgW9kAZdMek7OuZ+RAAAAAElFTkSuQmCC",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -3125,7 +3142,7 @@
     "Massylii": {
       "name": "Massylii",
       "color": [220, 150, 80],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAkUlEQVR42u3YPQ6AIAyG4e7eyCNw/0O4eAbdTTBFw9eUvk1YmHhSfkrtsO2qNAwwYMCAAQMGDHhJcC+WA3sjPfhrpASPIlRoCdgLTAt+W3j01p4K/numU4BHsvucO/c2HS0DezKoyHIIOLIoAcyWFl5aigKEZ4nCg9KSzwPfw7INgLItHrqWgAEDBgwYMOCS4BvD3BNn6qrrBgAAAABJRU5ErkJggg==",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -3200,7 +3217,7 @@
     "Masaesyli": {
       "name": "Masaesyli",
       "color": [190, 110, 40],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAlklEQVR42u3Y0Q2AMAhF0beCS7iFizmkK9lfY6zEDyDCbdIBTmmhIO3bmbGzlgADBgwYMGDAgMuBj2V93WXAFjQarmisdaW90crAWm/YE60MbLmkZWGfwFGJSxnRvYMjM7Uyojs7mNLga2R/XZa+gGdoTzwR5g2TpanD/LTa/aVbdkst++GWEw+GeIABAwYMGDBgwF3AA2y6Xn/QYWVSAAAAAElFTkSuQmCC",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -3273,7 +3290,7 @@
     "Mauretania": {
       "name": "Mauretania",
       "color": [150, 70, 40],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAn0lEQVR42u3XwQoCIRDG8ellNDu4sPVCQW8ZbNjCvtYuCoZB0C3bmf/hQxEvP5wZUJ5+WC1FAAMGDBgwYMCAAQMGvB/w4xhtgQ+3S4kZsFzPJSbAU1AMTj6+lfC35LuzU/LCGbSE8Frb/S/7WXoOqx7DS3pN6Jr7adQLrq9Zh1ZqznSXtDNS0p9w6nuYzwNgwIABAwYMGDBgwIABA/6DbEdkhbyN+ZuOAAAAAElFTkSuQmCC",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -3346,7 +3363,7 @@
     "Illyrians": {
       "name": "Illyrians",
       "color": [90, 60, 110],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAA2UlEQVR42u2ZOw6AMAxDLW7A/W/JyBJWBkpTSn6qhwxIjcTDiWlaCCArBQhMYAITmMAEXggYt5hZkw746YXxEDK45u8PAQ81W0BQ5qQv6R5g79myvGEJOqKqJje9aX0FLuPSMIoSCmeCdHPpGdjSLp1JZROFzx8UPlfq4Y0uXURhUW4u3nLKubQoXLu3Ni3wMfi78h4NTRQe2V5qtpXIPA/vndIWZf+2qiFtD7fUgXLgtxr+Xc+08KKwV/+6A0cMC+GnllGgoce0UbBUmArz5oHABCYwgQnsGhdp539saTv1OQAAAABJRU5ErkJggg==",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -3419,7 +3436,7 @@
     "Thracians": {
       "name": "Thracians",
       "color": [180, 60, 110],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAUElEQVR42u3PQQ0AIAwAsWlABPJwgzbkbBbIvuslJ6CRwwpgYGBgYGBgYGBg4B447slRAwMDAwMDAwMDAwMDf/32ykkDAwMDAwMDAwMDA/cu9lX+cby+fDoAAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -3492,7 +3509,7 @@
     "Getae": {
       "name": "Getae",
       "color": [210, 190, 120],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAED0lEQVR42u2ZW0gUURjH1/sFH0QR80Elay+KtpZlWVpYShoRCpEYJojii6DiU5RI1tq2lhVBYIkvoYaQt1IfzDCFKKEgA1ciRfBFxfsdXdd/8x2bxdVdDdvWWXc/OMzsnjPD/L77mRHBykRkA7YB24B3LQtTU9YF/K2sDGtarXUAr62t4Xt1NYZaW/cUWmQu2EZnZzQ4OKDJ3R3vvLz2L/DCyAh+PH2KzsJCfHn2DMM9PdCuru5f4MmhITSKRKi3s8OT0lIE+PtDKpUiMTER/f39+wfYw8MD9vb2aKqsxMLYGLQrK3jb1ITzLi4QcQrgx/LysmUDU7yKxWI9qEYOlJf3KSnQckmLnysqKrJs4N7eXj1YGl4bklRvWxsWFxd1c+TeG0Wj0SA+Ph7Z2dlMMYIHdnNz2wJMQy6XIzY2dsv/dlxsj3CJjRcKA36OzgUPbAh2p5GZmcmuXeWy9+a5hoYG4QJ3d3fD0dGRWYaSljNXe/8GmKzMx7+huaWlJeEB08MGBASw+KO4rKiogKenJ3Njb29vpoDtoGtrazE7O6vn0vxIT08XHnBzczN7OIphgpZIJEhKStLN19XV7crdabhz3ZnggJ2cnFBQUMDKTEJCAvLz8xEcHKybz8nJ2TWwKZOXSYDVajWqqqpY/EZGRiIwMHDLmvDw8G2hSDl8s0K/Hbi+mxTIzwsGeIXroMiNye1KSkowNzfHsu3m+CYAY7Curq5sDd2LwoA8JDU1FR0dHcICpiZheHgYLS0tRtdQ60jubij7lpeXs8S2Uebn5xEXF8diXqVS6daTQgS/eeDLlCGrUskiq4+Ojm65ztfXF1lZWYiKitKtJ0UIErirqws+Pj6IiYlh5UQmk+m1mGFhYeycShBZeXp62uB9aC2VNFpDilEoFMIEph6YoChJpaWlITo6mj00dVPkllSjSQkE7Ofnh4GBAaO5gZRHSZByxGbXF5RLU9NfXFyMjIwMlnn7+vr0yhclNYrTv9kajo+Ps8xN15liM/HfYrizs5O55Waoa9dTEHPvIkLun4SDlyMOXA5E/cfGbZXnwu2hCdgUe2ezvrUsqLmFw3ePwTPeF6GKKIjvHMXJjLOQPjiB7l9fjV43ODgIpVKJ5ORkywIOfXgaQUXhDFCqOgEJd5SpItl52MMzRl2WYj8vL88kLabZgCemJ3VwEuVxdiRrB92Ws3Maha+Lt635ubm5FgQ8M4Fzjy9xVl2HJSuLFRHsePDmEaYMZf2jHe8z9Y9fL8zq0p/Un/G89SVCSk+tu/Uf15Zx4+qLdLM8w559TLsgO4Q3Va+gWdVgZmHW8l/TGpO6mmrcSLyIOOkhdLW3m13Re2bhyfExXImQ40Nri3UA8/KzT21dwFbj0jZgG/D/kd/ZRCLpgpoYTAAAAABJRU5ErkJggg==",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -3565,7 +3582,7 @@
     "Dacians": {
       "name": "Dacians",
       "color": [150, 90, 40],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAT0lEQVR42u3PMQ0AIBAEsEswgQA0Y4kBUY+JD1OHCmiydnWqm1ZnzFYRFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhb+G37E9/Z+SSSACAAAAABJRU5ErkJggg==",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -3638,7 +3655,7 @@
     "Scordisci": {
       "name": "Scordisci",
       "color": [60, 110, 80],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAABqUlEQVR42u2WbXKDIBCG+d8Yp2cx2jZVoWdqkzg9XqdqzZmULUj8SEYdP2IVKDNvWBDjPrAsoHDngk5CoYOZ4UFoqw0aOax2PA7ssYav/MqWwN+2u2rg+AmXmg5MxAqvOZwj7t+9/kcG4Fn2sA7Z+TqktQPWIqQb9nCUH1FeZ6Koj5FN/M6RH0tDVnhRhyd9vzyHfd2APYidPZx3e4gtDxJb2AmbhIR9gNtnNvDHeoXEesmfV2Nksl34emZ36UfyDgY5gYkrbVh7i4VUsXltsBpt3045cN5BqgdKihwBGSRQH7Rc4YCtMD5qBPwJyMSBZsC+ZsA8pDe6hbTqsI0hrQ1wkaU1Ag7g4XLp+AdWE/hDnyzNr5YCmGfqg/Iy8QEQpSkABVYy/gO8LVTYtNYn7GKsqKv36v1t7y5lF74imhZOwsVxemXX2zKUus9NNiqMvlo75G3frQYDt03AXJMxdjE6gac4I1tBMjo9Gfje+/gvJnGsz50r3AbYtoebsuKcajtVRgOrVHolLRmOpaFRgbrA+gAvPRGz7OEsy1alOsiQdwDS6RcP2fQLR4Sez9En60gAAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -3711,7 +3728,7 @@
     "Pannonians": {
       "name": "Pannonians",
       "color": [200, 150, 110],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAUUlEQVR42u3PQQ0AIAwAsX2wgRzc4Q83mwWy73rJCWi8vXLSAQwMDAwMDAwMDAzcA+ewgIGBgYGBgYGBgYGB/8BxT44aGBgYGBgYGBgYGLh1AfjhpdmMgPiuAAAAAElFTkSuQmCC",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -3784,7 +3801,7 @@
     "Noricum": {
       "name": "Noricum",
       "color": [160, 160, 190],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAATklEQVR42u3XMQ0AQAgEQRpsvH9JuOEtEFrmkhUw5UW97EsFMDAwMDAwMDAwMPAO3McGDAwMDAwMDAwMDAw8A/vDwMDAwMDAwMDAwMCTPn8fH8h4c/6kAAAAAElFTkSuQmCC",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -3857,7 +3874,7 @@
     "Boii": {
       "name": "Boii",
       "color": [130, 170, 60],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAIUklEQVR42u2Xe1BU9xXH/af/tNPMNBUjCDERIo+FfT9gWRBcFlmKPAQkCBUhamzBYsW0SSMiI0Fxd3n4wFi1aqtJbVBhdxGtIi9BENSIAqummSQzVttGY2OaiQr77bm/XdZFOp2MRVhSL3M4957fvef+Pvc8fr+dgv+zY8oz4GfA43MMMbFOXuAzej+mv/ri08cwrKipTEW4xJ1BPgJ+gHtffMbOO3Q81wdu0wfgVIUGtftKGNTqLAl2rVLCRjuI7IUqWAc5xPuoq5yHwzq1bWjIiuy0CHYPd71zZSgyIz2YD/OBUvLLR6ueZ88BFwH++s5nbEKD3KQe3sUD6xDyf6rBvh06dDXWjEzdB0OwWHoRogh0MFjtOdB+8n3srd6Mt17T2Ae+Yh+MG/3n3y2uFeFWndAx8WG1ZlksinKkjnvuXR3AocpMmCpjYaqYhw/K4zDwZqFj/O0cEbQxUfYUH3LyLRmj+I5pDVvRpBNTCvKwLT/Ibhli8EKFGLpfRmBTQRgSg34Ec0UUAWtRs3kBshN9oZX/EMdPHbel7aDN2/Z8IdqpTP5sCB+zdB4zYCseMn1ML6f//8LS5DmOsQ/0qYhTuePIXDGOVsajpuJVFl1OEgQvoa4igcYkOFCZjfqqWMdzOQuUXLGgUSdz6uMuANzEQVIUu6u1aH+su7ad72Ngh9ViBnWUJEk5Ffc+/gsaY7TQKp6z20U4GC1j927/fc1j3Z6Hzq1q9o6OzYGuEeFrvc0wG+Jg3CCx196jaOTGRSCJ/zw+Lq/A0nmvEJwQB0tTqFOn4Iiaj8VzfPERjdVVzMfrWp9Rvk9vFKOBq/WLTa6T0oPc3zefo2qpPzYt8x8xZqyIRmqAG3aWJOMondeXz8PKdAmq1mppLJZAtThcmYREvhtFOHrEs2XL/FBGPvHgyxFNbGKBrXewv2gu6a/RUh42avhXi/m4aPkEv8mdi6z5YtRVRaH/o0+wv7aZfYAkjRBmWpdbewZwpDxx1PMndVTLQw+xd32UawC36gWsds/oh+v3/oh2xkXYWBlN0YtiEayriMORigVMuHMjwRorNewec3my05NWh692vT97R71B4xop3WIIZKvJPlpK9q4SOuwpKUm2yVutaDxlROLcAOzesAh1hiWo1WVj27p0RMq80He52/FMiPTRur0vX4x9qwS2D2vguUaEuX1vh47qjHZXde9vQ/Ey24TlchlB1rPzhgYT0vOKkb6yECJpMOkiXDUrESr3Zvq6MRSKYJHDp5q6N3cUr5Bh9SJK6cFvKMKBtvdMeErrAli6tRgkuH7hBDp3qCGTCRhUGgmn0/PWISkhgp1npmQ4gC1mFa43KBEdJcYlYzxdhzI7J5rQ59BRrUZBVgiaDSLbO8olrpHS3GT+8Fsd66PVa7RIf20FgzoQosC1s43IyCvCKSEf3eeakZGz2AEslwWir16F1Wt+TlGeg7bWE3iPdlbc2MHKBFQXxLIlbv+OslFr/BMD13v7weTjB05zYmZ69re2cRuPrYtCsUUcCJN3APb8go9jdN8igsxOX4yzZe+g07ARZ97IRbthEzoMJTZgkwpyqRDnu1oInG8XAXqPKHDJlET+fVk/4HQV+d6eocJpvRJGujbN8oXZLty1s83kZDP/B9uUgakzwEm/G2k3d5u22/r+m23qI9vuPDUuTvfC5Wkz0Fbmi/5pMwl4HaX0BvwxRAqTWIyu9mY084OQnfuWAzgkXIEwhSfe/HU+4uercPWYBhZTCBb6+uDD593RpvNl77vgMRO/+9lcx/v6nefiPH8n7TzubHMAP4lcesETnfpM7PLzYh36rL2e23V8pOcWUiqvQ397EzJzluOEkIfuzmZk5hcz4AGq335TDPrrQ3HWvALna5MgV/CxoUCOhbN9aBsZRP3Bn7pzAPO9y98Dll156H3hyef7PwM/Li3USVte9MA7gd9nEWYNizpz2sr10MRn4OZCKW6lKXEjTYaSyGko1khwa6EMlymqV+riSKtZ/aZShDfyf4Bmz+kErcBYznGMgD3Qd2ApbRAEML88k6XQMHBG3htoEgrRc64Jt16V42Tte1gf8z1Wu70navA3grfUB9MSNcPRobkID0z1QsPLL7EoXybf/W4ergTsaU9lHrpmvIjTm0OQkr0CydnLbLLkdSY3UiXo7mljsD3UsQeO1+JKlhp/2pGMmncX4NC7ySRJCJdOpd/WIeii2h32O+A23XWA++jrd3h6YUuwO2tonO3tjbuxtnSk3EiV4WaKFJZWM3q6W7GzIIfSXI6hz7tGSKqvN8sazs+eGG+0e3mNaFAuU8PO8jgsJzepXi1nGrBSI0dXx2l8mi5nttHAPnha83oqwPG+s1BUtmcUsDQiheqYopwmxYeU0n+lmpbIBbh/uxNDdy6gUSDA0O2LSAnwRgLPb/IAF5bsom2iEkWlO1kTKty0FRs2lhJwMniRSxAQmYWgsHR2LpEFwRAmxSkRDyeFIjTyA4B/0I+JO+cmD/DJmbMIOITB9pui7PtmJcSRybAciwJvzmJkLorGFVqGpHI+Bm93wxQUiCYBH2aJmKX1QR+fyQPMyQVTPO2cQjFQzwEH4xptMEQRiQz8ULmQgV8zhbII3/3yPIxbirFWq4BOST8v7/aO2B1NCmBu3YwRejNAi319FYUvQER4EIv+JdNPEBwRAZ9QEeK3ryBZznRAJO+pNaynCuws84Nmw2K0pfRqtQqX6rVoqlkCvToCs1U2YKXIH+Mxl3EB5uTqj70gj4ynRpWFgWMqinI0a1q+KjGNjc8cxhV4WJbT1pMD5SRGIHRsVL6zwJz0unviqM8rmIh3TwjwRMoz4GfA3zH5N7Rbli0AZGFWAAAAAElFTkSuQmCC",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -3930,7 +3947,7 @@
     "Helvetii": {
       "name": "Helvetii",
       "color": [220, 90, 70],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAATklEQVR42u3ZwQkAMAgEweu/adNAIAj5iHOwBcxPMJXUpgIMDAwMfOs1YGBgYGBgYGDgLuT3gIGBgYGBgV1awMDAwMDAwMCeacDAwMCTO4q3q3zsMUSRAAAAAElFTkSuQmCC",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -4003,7 +4020,7 @@
     "Cisalpine Gauls": {
       "name": "Cisalpine Gauls",
       "color": [60, 160, 90],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAeElEQVR42u3awQnAIAwFULfoOJ20a3Wd9uqhRSkJRX2B3OTrgyAeLGU/rqUaeCXwWba0blXm3sAR4OxRBP4T3JNRV72+NdLR5wsHv+U8YYE/5LqlgYGBgacFz1rAwMDAwMAjgL20gIGBgYGBgYGBgYG7wP54AI/fN2XOy1f1x6YPAAAAAElFTkSuQmCC",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -4079,7 +4096,7 @@
     "Ligurians": {
       "name": "Ligurians",
       "color": [170, 60, 170],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAABjklEQVR42u2W3XKDIBCFzUVtm7exfeT+PI5JzHtUYi46EwvbZVFE9EKdThGzOJvFEzR+OSyYHJMnmBMKYKBJ1IrkedZ9kpc3SLKP/w8GngAMcKNP6guBwHI+8GtUwNKeQ3lZ5PAuiwoYHODrIocjBq7imtLwdQUKccFcUU1CWWII03e/w76iCQzelJZmDF0r6E+gvquJVjM5mhomSM/hJfcIvkqbVdc95EjfZFCyBw/k+rRYzSqtcXPMJ4yCYm8frtOGTmmtvS73tKOn9YDX4HCtjA8Kuuz2Xa297gdq1G9N1F7ua6tyeGrkuxQf/Lu3LWkXz42brbuHJruaOxPCrdK2SZjaavTVAuuVd0ELBqwdM3WaUt2eyJ1HW3dnRyN31ThwTvtwSmNoLJ13mqnndq9+wBr+jGNKDxzGfVi3g7PIbepdWls8BlzcD3BlHS62CWz2pRti6wOqsnnz2qzDPtx+6zX8R8Ch3rSS7D3MD4eKu4JlYAZmYAZmYAZmYAZmYAZmYAZmYAZmYAbeZPwCNcCAQ6H5sU8AAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -4152,7 +4169,7 @@
     "Arverni": {
       "name": "Arverni",
       "color": [70, 170, 120],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAiElEQVR42u3a2wnAIBBEURtLP+m/gQQhP0IQXz+79w5YwAFJdNZS7utBLRa2BoWlgJugsNnBv0Fhs4K7QWGzgYeCwmYBTwWFjQ5eCgobFbwVFDYa+EhQ2CjgoxHslvaj5W/Jg4dHSy8PXg8tAKx4LPGsaZFFPHLUghymIcelyIE48skD8lHLt17bL/LFobW9tgAAAABJRU5ErkJggg==",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -4225,7 +4242,7 @@
     "Aedui": {
       "name": "Aedui",
       "color": [150, 200, 70],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAJ3klEQVR42u1aCVBURxoezW5pNCaaVeIdNYJGBXRViBrPqGuV61F7ZWtj1WY3G6NV0dItr1o1FUl5RFdUXA88iQeRcBgIGhHFiBzDHIAcAwPDIeiI4MwAw8DMAPNv9/9meubRj4gXqV3TVV2v3/f6dff3X93vn5HBC1ZkLyxhQ9rbkh1KE7wl8dSzA6DZVsfhScd/BUZ9CocroqeBNmU9h5ep90Ba+DgONz/Mg6RjfTi8tcUK8vODJddUljBKEq9XjuMJ2xqrO0/MunkAxe912nTlWft/WpMuiZZh/b/w4aioqB/vQDRruDUMatO8H6nlyMjITiJMFvIweehj4YaUYaDT6UCtVovwuozR7Hb/v0bAw6pCsOUGQEvhDMSOBI0X9W8tnMluMzMzcUwUTPEcyXklhdYeLkX4emhvSArlg4UyZgbIv5nE4Xdu/wdKVbsgOjoabDYbVloa68uhwajBdsT2LqCLkoFSIRdMuT4KK22npyaB9hsZ7Fk/CPtaaovZ2K7xYmJiiB/uE+EoCAyGUyWJUQ42S1XHNFx0eRRYcwI4nE7UoPblI6rKHxdAn5tMJobXpvvAlXOLIU4mY76Lbd0CcrMQjsrcvkxx5ZWPBVN3FjqWi5xZ6cswu92O7QaVLxjk/tx6mm5PgqJLo57eh5uampgG8eVpzYKW79yB4uJifNbc3MyZF5IkGg1Z/JLQdprcZtLeu+wlfMZwj0LHamlpwbHpHHR82nZp9+l8uHQRtGpn/qg/lJSUQGNjI1itVsQoYdl4JUqcCuP06dOCQMizjJgFjAgltsWLTFWzl+wRH0Bz/jRwaGdDTcY75ABwCLb0Fvq4BFNwOQDHoGMlJyfjfHQOl4lTwhzpDvqzQLh4PjRrpvEBiXRsUPkx/O7du4wUrdFHpoMssAoqKirw/t4NfzDnLoGIXT1g/46/wc41r8FDxRTY6i2DrT5kqsqVSMy1LdE2VHwEW0fKIGZvf9Bc8gPd1akQsnkEXD3aF8fSxQ/FsSsrK/FaUFAA8fHxcP7EFtFS6Rob1P6Q+tUgEU53BId2FtSpAsUafpAyXtIENHFun6KTUQ1XV1fj5LIAPVar1UZOWF5Ql70Q7t+ajAs9/rkXmLMXwJ3vuoM56zdgSA9kLgAb/wHXCNn6+nrELIUfCX3juoG18SFs/7QbjmFUzcNrxtl+qGG5XI7zOhwOfK+sUnzS07bjt46i2U++D9+7dw8SEhIEwtSkAyqQNF1YYmg/uHFyCjg015EArfcVf0ZyxowpaK73EgbCmc9ega9I1ScOQayh8O/Yp+zmInzn0pExOEZK2By4fNgbx6bCpqSpX6OgiSvReipS8wz2YWJ6ZuVYiYP1UtSKy6QFwnrmy6DPx1qfnSBEb7L4PWt7wefLZR2qO1d3x3dosZe6x7NYLFBaWopz0rbLsti8T7MPlySMhqbcd7kX0s8NJqYxhwUTWn0XhDFJg8WIi8s6sAJUV1ZC+vY/QfqXHyAuG3EAa8jGl1nbVfet687atG/qtt+D4sv3cc6MncsE0gSn8+Xl5YFsqhVkE4vYLkHnrtJFc4SbcqdDTsL7HdNwXuKHkl9CVbqLYLeaMHC1trbiIrRaLVuUuBqgPCMK+yOZsj8iYWo9jCDZiylhKF2C97RvVVaCxFhGaMmKFYRLNOsqOHbgA4GIh6bp2vOvL3+2Z2nqT3q9XtiGPBfllHo9CVRsko5q2Fl2kKCF7/nddAuTXGWTdGTsjGdzlrbmTYfi9M1cB5MyAGRj4kSSraqxIKmuo8JgyMT9SLTLmItCFKYLI1eXLz4J4ToiLHo0ZK7iJFydk0xIl8D9m37cOtVx89nWI9quKq4JruhJuL4mGz+sbZr32nxsN0GDSQuGjEk4EQsWTtNibUKQkmaaIPiu1b98YsJ71nSDL1Z2EY/rsqCAKhaw2iqmsa5M4mN4WTsm3YGTCpKbkMuic3NmrMjkXNptT8OMGP14oCe1trgrQ0HdgTynY9A5e447KfJh1/zzP4x7wpNWB4ujqE3qxjNY1epF+2PE0d9JEvYk2pa0qxzc1BuvZ/4dCD6zDou2IFbbaPj5JADaRM6i0xtFPpZ4whsObB4OBuVciAwexLTsSSp89yA4tOUNuHr8TQha2Y0jTN/Zu+5VbO9e+zpUqIOcpuzae62iePJMCNekvN0OYQM4WgXJ0kV4+lftXRXisQeHMaLXQvtCZd4xznRHTl4BfcZ+xuF3bh8k7/QT/HjtK2C+vVQkaJyPWpW5mrlQ7rcjofDCLm6pD1L8nl7DJl2225Rd1aVhZ6nOmA/q2NmQFu4LtQXr4dQXAoHD23xhoP868PLbxAjSe1rpM0zpBA+GOs1qaLFbwFgeCbtWdRMRbjI9cAs7J94tgOdm0pIHDKOoS9a3kyHz6lrYtqIr3id+vYwcUpph9z9fbXfYnat6QHnRTYgIET5PixXBxJx7gKnkGCMo0rJHyT2xCbJCVjwfwqp9y7kJpQr14aCVv4CQDT2hQB6MmLE8ivlo9sWJcDKoLzN9Y5k7WXd0a2/4ZPnHZFvq2n4MeSZJPLoNKMdJhnVj6ojHTvQd3tRLIEj8EMk6s5W07F0/gHwsdHEn+uSjMWdWn/8JCXw+cDqoH+KNWRP5HFrsPiKhSj5BT5N/Eok+o3wCvy2lhA2AtDMDuc43jveFpGOvS5y1/wrZl5dyeHVZPOi14ew+9uBw2L3mZUg6NxOCSeTdsaonavXE4tfgMvkcpG0qjP2bBoGp7AwUX5uLV3ZmyD4gqWX6K0a7ibvGGl5IiaMh+9ISsYbpx7NnipSZZ7o/2HKnSCTufMGi5hNopnRvojH+Q9xUchyunZ0BwRv6g/r7DUiYlu2fdgeDYi7Xn6Z3a+U+HN6YNQGThtzZPm8K1KT5S1jcHLgV1v/nH9Pa/Paz4PES3P8ruCRh0tGeP5ULSHbNLLBkjufwuz+MQ9Nri2dGvkWC1JscbiwLh7/8tif4LexFfNwdDDNj52Ff+o6+8Lx7/PxTiFNXyb602L2eJoMzcecHVw/14BJ69rx3QBXxVsc0bNfMBIejlQ9Kab8GawN/rMuLHQn3iy5wePIpL7j9/R94/3fmu1qa7eI9nASWmyf78Xm0wrOQE8MvvslcKZl8pGu35c/onB/THlW8F/UBg8GAba+lXj+hD5cuIqbwpoQ/zEUzkzJ9s2KsJG7LDZTEafL9SqgP1NVWw3dRwVCeNLvT/RkJVySNhapb/twLqgvDwJo/ncOv0x/bJCZQXZyDAsLqUSpyQyVxapJS+KMI0AyG2aDhE3c570KJYjuHZ0UOZ/8mYBpWhg+AH07whwzVhSHkUDKAxyOGYu1sXPH1YEk8NewNUF7g/wqRHDYUFOf7/rwPvzDlvy4JFCjpSVIyAAAAAElFTkSuQmCC",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -4298,7 +4315,7 @@
     "Belgae": {
       "name": "Belgae",
       "color": [40, 120, 70],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAATUlEQVR42u3PMQ0AIBAEsEswgX8zDIh6TFyYOlRAk2Sa5nadtasiLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCz8N/wAbh6xIOXXFqkAAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -4371,7 +4388,7 @@
     "Armoricans": {
       "name": "Armoricans",
       "color": [90, 200, 180],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAkklEQVR42u2WwQ6AIAxD+/8/rVdiFNHgLNtbssu48FLoqi2wJP3fxwv1LvtkfnZmBdwOe8qMzK/OUDg7sEOFPmkr4FnKOap6C/xWOVdVUTgK2M6lywJ/9YeX2cOz1F4iWmZz7FCFAXaMlqmfdIWShXPGNsAAp+pypgUwwAATPFhLAANM8MClAQYYYIIHawng/L0D6Xauo6pErJEAAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -4444,7 +4461,7 @@
     "Aquitani": {
       "name": "Aquitani",
       "color": [200, 200, 60],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAABYElEQVR42u2aSwrCMBBAhwpFEHeCYMWjeCov4IE8g5tuXMeCiopbcStYQVEUK7X2k7TJNNNkMYuWhMzrZDKfFJYwfJgkYIER5L6Dt1jgJgPftoYAs5iFWZOAA9fL3MpJSY5bj/q0gJMwWYA/7/eQOpcccBEAExyvvQ/zKo91coMOYQgzTEH9QB7qBwHZB5So0iJzZcRuwPJTGcBa+TCv4vH4fJx0UWGlWziS68LhUj4PRlWYkr6l85TkAU6br+WhxZN45GZaBRaVBV0RmD+k8AKr9mUoa9HDuIde10brBe1B6bVBRp6MDVxlbcBMOoq2NEbyAarib9VDSxsfNj4sifhWYxIPkdQy9Fvf55c/kkwtL/OW8uLhPHP1AI6shFEthb5DqwFwmnb+P9jqE242QKs8NKrFY3wTT7TtSr5NG1eaCaSWjGojPlK8rCVVbm30y7S6Ki17P2yBLbD9qYWkPAGIvD68BlTGywAAAABJRU5ErkJggg==",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -4517,7 +4534,7 @@
     "Lusitanians": {
       "name": "Lusitanians",
       "color": [60, 130, 200],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAADh0lEQVR42u2YTWjUQBTHJ8luut1tt5XabdFuQbHailpaF0ShoJ7EL4oHRUVUWq3osYoHpR57USn1WLC3nuxREFEQbyIIHv3Ar0Nbv9i17kc+Jvn7ZtLWRvQobMoMPHaSnUzyy5v33n/C2HmG/2mexuCz6jGmgBWwAlbAClgBK2AFHGlg+LvguOsBJOGDwfEy8HwdMM2VA6yTZZsI1k4AbiYAXwAWN5q+lkLJZSgUVsGJPPDpOLi3GjU9f3h6GfCilcjg1dMq2BtR4HMCzAQKQJnwlhs4pPnyx5fmwSFgGu5QfGN9tIB16cU6ODYDTzAk0+HJv73dj4mJ8LmjnQyuIa6Lo+hk8XA8QsDlknhwDS55C4ZB/Vho8vmfDLabDp0r21m4Oi3tOMPHN0dgeQZ8LQLA2jmCIy959qYAmulyQo9pWGzcd2Hhd3tV1yTHCGBwE97XLrh8rbym6oHNS0mC3Y5ifg8FqU4PHUxoGbElwJru62A9k38F9lmwGqayuhhZ/cAiduvONKFtH8PGdqq1tCxHb4WBRXZqzPSFgD8/3iGBe3YyVAx6UdT3/Fj1A49cYdIz1nwcxqB4eIrh0gYJbOZG8JKydqp3FGVuI90zAs4XPIw0OCWtJ7eb6XUYMhzuTkQghte1EGShEw2H6PgiJaOYEcQweTq+9RpmqRbVdw3DqnxHqnuYBEkhtKQ9ZsLRTfR3MRzYGwFgTqIic8zAj1INbEpe8wuZ1tZjy1e0rMGLbSZZHwBrYoxYIWuALyRDeW0EytIphtl3B5eOBViQtHQJKlrttjGke4eXgC0jyMZIJTHzaIvsH2YLiqzqgYeEUtLALjB091Nd5a00oYnXsTq8ThsBoPDj5ju/XfzxJK7STWc+fZCxC3TDclKwoyI8XL9Tysq8HUhM1yXZ6NdgjjYRXNNwY08OhedPwUlkVKgMOcXzyKfEyzAwXwxESy4nxkZISwuJCCRo89BMsARj458Az5IUs5Uchs4yOXZ6cg04i0ds8zBEwFRHk5cTSA2kKYn1g1ubUbHmKFYJLMZworUDU5PHgWIbbR13I1/fQJKTYt1ti+j2cEBIxVoUSpnQ+fvTjRS3HaEbvm8Kxr4Ya4j+Fw+RbeHRVhHtaB5cFQDnKTGJ+uyK/xIYv0n1Wl9hn3ja+2hyvwMP7q0GL2fRkglUWTmmPuIpYAWsgBWwAlbAClgBr1zgX8K0g8FhzlM9AAAAAElFTkSuQmCC",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -4590,7 +4607,7 @@
     "Celtiberians": {
       "name": "Celtiberians",
       "color": [225, 140, 60],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAABbElEQVR42mM4zizxfyRhhlEPj3p41MOjHh718KiHRz086mG6efj/UYb/IwmPenjUw6MeRsV+drjlSlOGoYfX8QrhxcPSwyt5BP9bSTL8bytj+N9by/Dfx4jhf6Kw6PDxcC8nz/8IOSY4P8SF4b+HPcP/CjZOsCdz4hn+r21FqA/UYPw/iYt36Hr45CYIxpakz549C8ZeLqJgGl39kPQwzFMwD7eVM4AxzMNvi1eDMUwNsvoh62FnSSm4hxnMPoAxcgwje9hRQnLoenhTG2YMw5LscmDhBcrfhnwC/w8cOIARw6dmD+EYdpSUBLOtmJjguKWS8f+yyahiIDW2UtJDO0nDki6x9TBI7WCpoqhSaCFjWPJGLpmHfKHVnAbBxMYwsvoh6WFLC5P/GpqqYPa/IwwYdTCM/34HRL26hup/Gxuz4ddbkpdk+68ozTnaPRz18EB6eHTUctTDox4e9fCoh0c9POrhUQ+PephGGACiqnBniTna3wAAAABJRU5ErkJggg==",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -4663,7 +4680,7 @@
     "Gallaecians": {
       "name": "Gallaecians",
       "color": [150, 110, 200],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAx0lEQVR42uXUbQpDIQxE0bv/JXRPXZP9Vyi01K/EmRgQnr5k4IAIj2frWVWKXnAV+DDYHT0FdoYvgR3Ry2A3+DawC5r3xyVwPjYXoPl6WBjOzx9F0fxtKAanq6kQmqHmAnCGB8zRTA+awlkaNkSzJcQIzrYgEzTbA8XhhIQKowm9PoJwwh8JMXQ4WA2eBlZBp4IV4EfAJ9HHwKfgx8HZaAlwJlwKnIGWA0fDZcFRaGlwBNwCvBXdzOo68DK6Gdd14Cl0K1K94BcBggZI/ntAYAAAAABJRU5ErkJggg==",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -4736,7 +4753,7 @@
     "Cantabrians": {
       "name": "Cantabrians",
       "color": [110, 60, 60],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAB90lEQVR42mNgmO3xHxu+qi1HdYwL0MIuXP5iwCkBxHyTXYechxnm4PYPQQ9TO7Zp7WFi/EKUh0GYc5rroPUw4yz3/8T6gwGkwaLWhmgNg83DxLp7qo8WRD05mgUmuQy4h5lmupMVSQzoBgUUWNAstqnlYWLdN9tTE1MvpYYKTXShm4cZic2neCKDAZ8F4blmVI1tSjxMrDsm+WrjN4ealnFOdaO6hwnWqyQGOgOxycm3iPK8TaqHibWv31+b+PxPqwKDGVg3kuthhtkeNCs4GcipEjxKLMlyEDEeJtbcBe4a5NXb9Kj0WWa4E/Qwwyx3ujR+GCht1iVkmBDtUFyAWP0bbVUob2/Ts+FOiYep5k5qds0K4o2o7uE1DqrU7T7+H2Fg1MOjHh718KiHh5aHqVrkE2gtkVMtgUY2qOrG0YYHjdrT1GhawtrkA+ZhYh26w0qZYOehK1Bn8HYeyO2vUrN7yDjLnT4eJtZB26xUyB4AaA7VHfgBAGqMQtBqiIdxjgd1PUysxUeNFak+iNcYpke/QTxqjy3RY5iWkFsoHog/qydPt4H4vgAd6g/E03Jsid5TLdhKcrIm004aKgz4ZNpiV3XyJ9NoOQ48WKZLYbFN9IT4IRPFQTshvshVg/hIG13ygIRPkJlXB3JRyyxPTfI8PFyXLQEAboRWPGT3TQMAAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -4809,7 +4826,7 @@
     "Ilergetes": {
       "name": "Ilergetes",
       "color": [230, 200, 90],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAWUlEQVR42u3WsQ0AIAhFQWJp6/6TmTiJCcyhXMEA1/Bf3DOy0wUw8GfgPVd2OmBg4MfBZgkYWHj40sDAwMLDLAEDCw9fGhhYeJglYGDh4UsDAwMLD7ME3BNc4FKZq2OVKQMAAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -4882,7 +4899,7 @@
     "Britons": {
       "name": "Britons",
       "color": [80, 110, 200],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAADxklEQVR42u2Zy2sTQRjAZzdJ89g8ltaYYqVq7MPah+jBKha1ov+AB730D9BrLyJ4Ei9qEYpQQQ8qeBGEVixYFZT4qon65/TadWabWWdm57m7TaFN4GOTzmO/3/eab7fA22Mf0AXuAkf/bG5u7h3gX+4Udd21wAiwZmX862y67G1sbETaQ2WoxcXFnQHGymH5UZmkfpumgGrtvcJgrKgBcQDX23AAgBC4qVKq9VH3NQa2wf8pg3bWa7Va3vT0NFdBVqpWWqnA6uqqP/dj+XhofWDIir4hVePAxPKhxYQxyHkr5WNaCuoYzSRydAwCooYbKS0mrJ8VjxrD5oGtDfykWA/tR9aORHKYt1GQy+7WzS5lKt717D6lR3TBbucH/OsVuK8MpmyltEMeJFGh8fdTaScoZEhs244E+7UyoR3KjuMYFUst4C+VcaXXRcdSGlihNevMHN84gkqvW5mp9MjnowGT3kM5hhRV3QwBkko+hfmcdKG6nHG51VynUgNdq63BY6Mp2KhJzJuB3ZXMKzpw5zIlIbAsEmKfw65LW7LRaBgDLJdGqfnvifP2Jye0SVlwDodg2N+jdi45YPSZShX8zYqWzR0nle4hwpmnwPPiEBcsx6wjxQK0it8lRkoEWLUhe1OU50vwnJS1nHEbjDPpUrgb6wSwJQDqhS0luv51T4T+RnqO5038faIdWViaGgbXAgZvL3oyoaqhZAzJtWyff53PH6D+/oHI2zrsx6vtx0eRwfrb4yZRouIIRDZ4J38wdGbKgGXeNpH9dsYoHbRhVcDkZlstJH2DNFTqLMynJafuvSoNS5UqWeJe+VZhIFKOo2gxgpUCQxhTb5IyRBwXsqq8xnksTMybph5W5axO/4vldWmEzvce+iHjsXPEe0icu+STWKLgpgtMvNFgjIC7pCpRlHggn2HvLhqfy1bjgUexkgwSKYtfAHwTeP1TeVzLay+Kw9wjatuKllByNtVogPkxrw9WY/SkdDPXTzci7iSlWBKKs2sSO5Z0K3hIiYwthnhwUg79Tu/e+KzvSEjzjixTq8eqyBYI+vaOAau6MV1lRKAWcyyya3B96DzwygWlR2TjSq9ywGMdTboT8aubl7ByGt0cGoQ3L8VpHXWN1RFgfKORVM672/53h06+BeNjZf/3MvPOGsnVnl5ht0e+KFhgGpNtA77vHPKvjzidkImXuPNRyPIq80w1gG7K1i+d3iYPz9akYOhl3W/4/IsqKDuGw1dkjBu52tZ5rhPSTE7/SfLxkJI3570kKvqOy66A6AJ3gQP5B1iHcIdjwUgFAAAAAElFTkSuQmCC",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -4955,7 +4972,7 @@
     "Caledonians": {
       "name": "Caledonians",
       "color": [60, 70, 130],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAxklEQVR42u2aOw7AIAxDOWnP2dtRdeiGxKdgGxwkRiBPColJSLky0nVvNas8uWGcAtsMrA7exZA7x86wQ8Aq4MN2/1q8G+y7ftpG6qDfXLKpKmwJWA18uh3Qw9iwNWAW+NLzJIxAnqNiEMyLFFwOemWYQYUSFFmRlJYB2CkEnt8VRAJUzCjJQIhcVdO+y7V5AIdLR9DyTktWwsNGWlo9Hmyeh1YFAJsSj1URz6ZMa1WIt2m1WDXT7Nql0RCPLw9mn1pO+7b0AHIX5YfNOTu9AAAAAElFTkSuQmCC",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -5028,7 +5045,7 @@
     "Hibernians": {
       "name": "Hibernians",
       "color": [60, 190, 90],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAATElEQVR42u3PQQ0AIBADwUpFCk5OJk8w0fCaTVbAJLNu83Znp3qAgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYH/gh84kl+Hla/KowAAAABJRU5ErkJggg==",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -5101,7 +5118,7 @@
     "Germanic Tribes": {
       "name": "Germanic Tribes",
       "color": [105, 110, 95],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAT0lEQVR42u3PMREAIAwEsNeACPz7QAByigWuazNEQJKkhhEWFhYWFhYWFhYW7rh71STCwsLCwsLCwsLCwsJ/4TqpSYSFhYWFhYWFhYWFex6heERfHOez5gAAAABJRU5ErkJggg==",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -5174,7 +5191,7 @@
     "Suebi": {
       "name": "Suebi",
       "color": [75, 85, 120],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAASElEQVR42u3PMQ0AAAjAMFRgAHv4f0EHoUsmoDHPCmBgYGBgYGBgYGBgYGBgYGDg8+Dsmk8DAwMDAwMDAwMDAwMDAwMDA59/AXc8X4fLhnWRAAAAAElFTkSuQmCC",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -5247,7 +5264,7 @@
     "Scandinavians": {
       "name": "Scandinavians",
       "color": [150, 175, 200],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAWUlEQVR42u3WsRUAEBBEwStBJfovQaImNEBC4DHBj/cmu2g12qlKytNO7uwUwMDAwMDAwMDAwMDAwMADvDryxYCBgYGBgW8C+7SAgYGBgYGBgYGBgYGBPwR3Wk0QCT9jw0YAAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -5320,7 +5337,7 @@
     "Lugians": {
       "name": "Lugians",
       "color": [170, 120, 120],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAR0lEQVR42u3PAQ0AAAQAQXFU0D+PDOQw99sHuJhnBTAwMDAwMDAwMDAwMDAwMDDweXBnzaeBgYGBgYGBgYGBgYGBgYGBgc+/9Tx35L2ONQoAAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -5393,7 +5410,7 @@
     "Balts": {
       "name": "Balts",
       "color": [200, 170, 190],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAUElEQVR42u3PMQ0AIAwAsL3IQAxeUAuShgWydz0qoBF7ZZ5oI4SFhYWFhYWFhYWF6+FWhIWFhYWFhYWFhYWFv9wxsxNhYWFhYWFhYWFh4ZoHGzr0DitdyvwAAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -5466,7 +5483,7 @@
     "Venedi": {
       "name": "Venedi",
       "color": [130, 150, 90],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAASklEQVR42u3XQQ0AAAgDsfnXhiewQPjSSyagz6WfFWBgYGBgYGBgYGDgG7iS/jRgYGBgYGBgYGBgYOAd2B8GBgYGBgYGBgYGBt4074sre1ozUsgAAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -5539,7 +5556,7 @@
     "Bastarnae": {
       "name": "Bastarnae",
       "color": [110, 150, 120],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAABlklEQVR42mNgcFv3n5r4/yUGquIznPpUxQyjHh718KiHRz086uFRD49gD389OcI8/GAnw//JmT7/FcQERk4Mt8a7/N9QFz18PQzyHAMDKh/ZwyA5XAEw5DwM8gy6h0B8DlYWjABBDpQh7WFxAZ7/i0tC/usrSYDF1tdG/V9eHgZmO+gp/jdVk/lfHmo7fDwMS8ISDKxY8eqqCIxkPyw8DLIQJsbEgPAQTH5YepidgREsxgqlh72H/11EeGLYxfDfi6gehsUosmc4GJhQ5D2sh3gMgzwN9xCaGhh/eCXpSn8MDzNwy/5ncFqK4WEW5uHS8KgKQG14SDn+ZzCohMfysCu0QBjU2GBwXYuapJ2XA8VWD89SmoGVGexpSVFE3uVgYwC3wL6dQqgdNkn6+T5ECY3ceUAWGzYePrkMNfZA7eeVleEoagw0hlEMg2hZRjZ4x4GZCdLKWlwaAhZrZ5MfPkkapU6+gEjOMAxqeQ3rEY8/SJ6+sm6EjFri6uyPDtOOenjUw6MeHvXwqIdHPTzq4VEPD2UPAwDS2oJHJa4L7gAAAABJRU5ErkJggg==",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -5612,7 +5629,7 @@
     "Scythians": {
       "name": "Scythians",
       "color": [225, 120, 100],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAARUlEQVR42u3PQREAMAgDsKqd9NkoOjjyiIAkrz1FWFhYWFhYWFhYWFhYWFhYWHi9/vQSYWFhYWFhYWFhYWFhYWFhYeH1Bqzqwun/8gndAAAAAElFTkSuQmCC",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -5685,7 +5702,7 @@
     "Sarmatians": {
       "name": "Sarmatians",
       "color": [180, 170, 70],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAUUlEQVR42u3PMQ0AIAwAsJlAAaJQSpCCnGGB7F2PCmjEOtmKsLCwsLCwsLCwsHBN3shOhIWFhYWFhYWFhYWF/8J7juxEWFhYWFhYWFhYWLjmAXCLZtAE/7F/AAAAAElFTkSuQmCC",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -5758,7 +5775,7 @@
     "Budini": {
       "name": "Budini",
       "color": [120, 140, 150],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAUElEQVR42u3PQQ0AIAwAsWlAA0Ey1pCzWSD7rpecgEYOK4CBgYGBgYGBgYGBe+DYN0cNDAwMDAwMDAwMDAz89TsrJw0MDAwMDAwMDAwM3LsABmAO6alNWnkAAAAASUVORK5CYII=",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
@@ -5831,7 +5848,7 @@
     "Finns": {
       "name": "Finns",
       "color": [175, 200, 180],
-      "flag_data": "DEFAULT",
+      "flag_data": "iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAYAAACiu5n/AAAAUklEQVR42u3WsQkAIBADwJ/K+dw8LmDxhYjIBdLnulQOpMZs9YUUMDAwMDAwMDAwMDAw8G5rd+w3BQYGBgYGBga+Vl8aGBgYGBgYGBgYGBgYOFn9+FqYpUiyNwAAAABJRU5ErkJggg==",
       "is_playable": true,
       "research": {
         "infantry_type": 1,
