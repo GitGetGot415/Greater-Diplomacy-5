@@ -194,7 +194,7 @@
       "materials": 0,
       "fuel": 0,
       "is_playable": true,
-      "at_war_with": ["Carthage", "Cisalpine Gauls"],
+      "at_war_with": [],
       "leader_name": "Publius Cornelius Scipio",
       "leader_title": "Consul",
       "flag_data": "DEFAULT",
@@ -223,10 +223,7 @@
         "Illyrians": -40,
         "Ptolemaic Empire": 40
       },
-      "war_durations": {
-        "Carthage": 0,
-        "Cisalpine Gauls": 0
-      },
+      "war_durations": {},
       "faction": "Roman Alliance",
       "is_faction_leader": true
     },
@@ -292,7 +289,7 @@
       "materials": 0,
       "fuel": 0,
       "is_playable": true,
-      "at_war_with": ["Rome", "Syracuse", "Massalia"],
+      "at_war_with": [],
       "leader_name": "Hannibal Barca",
       "leader_title": "General",
       "flag_data": "DEFAULT",
@@ -319,11 +316,7 @@
         "Massalia": -100,
         "Cisalpine Gauls": 100
       },
-      "war_durations": {
-        "Rome": 0,
-        "Syracuse": 0,
-        "Massalia": 0
-      },
+      "war_durations": {},
       "faction": "Punic Alliance",
       "is_faction_leader": true
     },
@@ -662,7 +655,7 @@
       "materials": 0,
       "fuel": 0,
       "is_playable": true,
-      "at_war_with": ["Seleucid Empire"],
+      "at_war_with": [],
       "leader_name": "Ptolemy IV Philopator",
       "leader_title": "Pharaoh",
       "flag_data": "DEFAULT",
@@ -688,9 +681,7 @@
         "Rome": 40,
         "Rhodes": 40
       },
-      "war_durations": {
-        "Seleucid Empire": 0
-      }
+      "war_durations": {}
     },
     "Parthian Empire": {},
     "Princely Federation": {},
@@ -834,7 +825,7 @@
       "materials": 0,
       "fuel": 0,
       "is_playable": true,
-      "at_war_with": ["Macedon", "Epirus", "Achaean League"],
+      "at_war_with": [],
       "leader_name": "Lycurgus",
       "leader_title": "King",
       "flag_data": "DEFAULT",
@@ -861,11 +852,7 @@
         "Achaean League": -100,
         "Aetolian League": 100
       },
-      "war_durations": {
-        "Macedon": 0,
-        "Epirus": 0,
-        "Achaean League": 0
-      },
+      "war_durations": {},
       "faction": "Aetolian Alliance",
       "is_faction_leader": false
     },
@@ -1468,7 +1455,7 @@
       "manpower": 0,
       "materials": 0,
       "fuel": 0,
-      "at_war_with": ["Ptolemaic Empire"],
+      "at_war_with": [],
       "pending_diplomacy": {},
       "diplo_responses": {},
       "draft_lists": {},
@@ -1486,9 +1473,7 @@
         "Ptolemaic Empire": -100,
         "Achaeus": -80
       },
-      "war_durations": {
-        "Ptolemaic Empire": 0
-      },
+      "war_durations": {},
       "armies": [],
       "portrait_data": "DEFAULT",
       "military_attaches": []
@@ -1547,7 +1532,7 @@
       "manpower": 0,
       "materials": 0,
       "fuel": 0,
-      "at_war_with": ["Aetolian League", "Sparta"],
+      "at_war_with": [],
       "pending_diplomacy": {},
       "diplo_responses": {},
       "draft_lists": {},
@@ -1568,10 +1553,7 @@
         "Achaean League": 100,
         "Athens": -30
       },
-      "war_durations": {
-        "Aetolian League": 0,
-        "Sparta": 0
-      },
+      "war_durations": {},
       "armies": [],
       "portrait_data": "DEFAULT",
       "military_attaches": [],
@@ -1632,7 +1614,7 @@
       "manpower": 0,
       "materials": 0,
       "fuel": 0,
-      "at_war_with": ["Aetolian League", "Sparta"],
+      "at_war_with": [],
       "pending_diplomacy": {},
       "diplo_responses": {},
       "draft_lists": {},
@@ -1652,10 +1634,7 @@
         "Macedon": 100,
         "Achaean League": 100
       },
-      "war_durations": {
-        "Aetolian League": 0,
-        "Sparta": 0
-      },
+      "war_durations": {},
       "armies": [],
       "portrait_data": "DEFAULT",
       "military_attaches": [],
@@ -1716,7 +1695,7 @@
       "manpower": 0,
       "materials": 0,
       "fuel": 0,
-      "at_war_with": ["Aetolian League", "Sparta"],
+      "at_war_with": [],
       "pending_diplomacy": {},
       "diplo_responses": {},
       "draft_lists": {},
@@ -1736,10 +1715,7 @@
         "Macedon": 100,
         "Epirus": 100
       },
-      "war_durations": {
-        "Aetolian League": 0,
-        "Sparta": 0
-      },
+      "war_durations": {},
       "armies": [],
       "portrait_data": "DEFAULT",
       "military_attaches": [],
@@ -1800,7 +1776,7 @@
       "manpower": 0,
       "materials": 0,
       "fuel": 0,
-      "at_war_with": ["Macedon", "Epirus", "Achaean League"],
+      "at_war_with": [],
       "pending_diplomacy": {},
       "diplo_responses": {},
       "draft_lists": {},
@@ -1820,11 +1796,7 @@
         "Achaean League": -100,
         "Sparta": 100
       },
-      "war_durations": {
-        "Macedon": 0,
-        "Epirus": 0,
-        "Achaean League": 0
-      },
+      "war_durations": {},
       "armies": [],
       "portrait_data": "DEFAULT",
       "military_attaches": [],
@@ -1960,7 +1932,7 @@
       "manpower": 0,
       "materials": 0,
       "fuel": 0,
-      "at_war_with": ["Carthage", "Cisalpine Gauls"],
+      "at_war_with": [],
       "pending_diplomacy": {},
       "diplo_responses": {},
       "draft_lists": {},
@@ -1980,10 +1952,7 @@
         "Rome": 100,
         "Massalia": 100
       },
-      "war_durations": {
-        "Carthage": 0,
-        "Cisalpine Gauls": 0
-      },
+      "war_durations": {},
       "armies": [],
       "portrait_data": "DEFAULT",
       "military_attaches": [],
@@ -2044,7 +2013,7 @@
       "manpower": 0,
       "materials": 0,
       "fuel": 0,
-      "at_war_with": ["Carthage", "Cisalpine Gauls"],
+      "at_war_with": [],
       "pending_diplomacy": {},
       "diplo_responses": {},
       "draft_lists": {},
@@ -2064,10 +2033,7 @@
         "Rome": 100,
         "Syracuse": 100
       },
-      "war_durations": {
-        "Carthage": 0,
-        "Cisalpine Gauls": 0
-      },
+      "war_durations": {},
       "armies": [],
       "portrait_data": "DEFAULT",
       "military_attaches": [],
@@ -4112,7 +4078,7 @@
       "manpower": 0,
       "materials": 0,
       "fuel": 0,
-      "at_war_with": ["Rome", "Syracuse", "Massalia"],
+      "at_war_with": [],
       "pending_diplomacy": {},
       "diplo_responses": {},
       "draft_lists": {},
@@ -4132,11 +4098,7 @@
         "Massalia": -100,
         "Carthage": 100
       },
-      "war_durations": {
-        "Rome": 0,
-        "Syracuse": 0,
-        "Massalia": 0
-      },
+      "war_durations": {},
       "armies": [],
       "portrait_data": "DEFAULT",
       "military_attaches": [],
@@ -6133,178 +6095,25 @@
       "name": "Roman Alliance",
       "leader": "Rome",
       "members": ["Rome", "Syracuse", "Massalia"],
-      "pre_war_borders": {
-        "1057": "Rome",
-        "1066": "Rome",
-        "1115": "Rome",
-        "1127": "Rome",
-        "1180": "Rome",
-        "1188": "Massalia",
-        "1191": "Massalia",
-        "1204": "Rome",
-        "1215": "Rome",
-        "1221": "Massalia",
-        "1222": "Rome",
-        "1226": "Rome",
-        "1246": "Rome",
-        "1257": "Rome",
-        "1266": "Rome",
-        "1275": "Rome",
-        "1276": "Rome",
-        "1292": "Rome",
-        "1305": "Rome",
-        "1306": "Rome",
-        "1314": "Rome",
-        "1315": "Rome",
-        "1322": "Rome",
-        "1329": "Rome",
-        "1330": "Rome",
-        "1350": "Rome",
-        "1353": "Rome",
-        "1364": "Rome",
-        "1365": "Rome",
-        "1369": "Rome",
-        "1370": "Rome",
-        "1385": "Rome",
-        "1391": "Rome",
-        "1394": "Rome",
-        "1395": "Rome",
-        "1414": "Rome",
-        "1434": "Rome",
-        "1440": "Rome",
-        "1456": "Rome",
-        "1501": "Rome",
-        "1529": "Rome",
-        "1530": "Rome",
-        "1537": "Rome",
-        "1539": "Rome",
-        "1561": "Syracuse"
-      }
+      "pre_war_borders": {}
     },
     "faction-54119083595c443b99c1c506f2b51462": {
       "name": "Punic Alliance",
       "leader": "Carthage",
       "members": ["Carthage", "Cisalpine Gauls"],
-      "pre_war_borders": {
-        "1012": "Cisalpine Gauls",
-        "1038": "Cisalpine Gauls",
-        "1049": "Cisalpine Gauls",
-        "1062": "Cisalpine Gauls",
-        "1065": "Cisalpine Gauls",
-        "1068": "Cisalpine Gauls",
-        "1071": "Cisalpine Gauls",
-        "1084": "Cisalpine Gauls",
-        "1106": "Cisalpine Gauls",
-        "1114": "Cisalpine Gauls",
-        "1126": "Cisalpine Gauls",
-        "1142": "Cisalpine Gauls",
-        "1155": "Cisalpine Gauls",
-        "1387": "Carthage",
-        "1403": "Carthage",
-        "1413": "Carthage",
-        "1437": "Carthage",
-        "1439": "Carthage",
-        "1444": "Carthage",
-        "1447": "Carthage",
-        "1466": "Carthage",
-        "1467": "Carthage",
-        "1468": "Carthage",
-        "1470": "Carthage",
-        "1472": "Carthage",
-        "1478": "Carthage",
-        "1485": "Carthage",
-        "1487": "Carthage",
-        "1490": "Carthage",
-        "1494": "Carthage",
-        "1498": "Carthage",
-        "1506": "Carthage",
-        "1507": "Carthage",
-        "1511": "Carthage",
-        "1523": "Carthage",
-        "1524": "Carthage",
-        "1526": "Carthage",
-        "1533": "Carthage",
-        "1536": "Carthage",
-        "1544": "Carthage",
-        "1546": "Carthage",
-        "1547": "Carthage",
-        "1551": "Carthage",
-        "1559": "Carthage",
-        "1560": "Carthage",
-        "1567": "Carthage",
-        "1568": "Carthage",
-        "1573": "Carthage",
-        "1576": "Carthage",
-        "1581": "Carthage",
-        "1584": "Carthage",
-        "1600": "Carthage",
-        "1605": "Carthage",
-        "1606": "Carthage",
-        "1620": "Carthage",
-        "1628": "Carthage",
-        "1631": "Carthage",
-        "1651": "Carthage",
-        "1656": "Carthage",
-        "1684": "Carthage",
-        "1700": "Carthage",
-        "1701": "Carthage",
-        "1710": "Carthage",
-        "1721": "Carthage",
-        "1727": "Carthage",
-        "1730": "Carthage",
-        "1731": "Carthage",
-        "1732": "Carthage",
-        "1735": "Carthage",
-        "1738": "Carthage",
-        "1740": "Carthage",
-        "1747": "Carthage",
-        "1753": "Carthage",
-        "1756": "Carthage",
-        "1758": "Carthage",
-        "1762": "Carthage",
-        "1765": "Carthage",
-        "1774": "Carthage",
-        "1776": "Carthage",
-        "1778": "Carthage",
-        "1787": "Carthage",
-        "1788": "Carthage",
-        "1798": "Carthage"
-      }
+      "pre_war_borders": {}
     },
     "faction-f0c78198e8fb461a9afd328834b740c5": {
       "name": "Hellenic League",
       "leader": null,
       "members": ["Macedon", "Epirus", "Achaean League"],
-      "pre_war_borders": {
-        "1303": "Macedon",
-        "1307": "Macedon",
-        "1308": "Macedon",
-        "1323": "Macedon",
-        "1334": "Macedon",
-        "1338": "Macedon",
-        "1355": "Macedon",
-        "1358": "Macedon",
-        "1375": "Macedon",
-        "1388": "Macedon",
-        "1415": "Epirus",
-        "1425": "Epirus",
-        "1441": "Macedon",
-        "1442": "Macedon",
-        "1499": "Macedon",
-        "1527": "Achaean League",
-        "1531": "Achaean League"
-      }
+      "pre_war_borders": {}
     },
     "faction-d8f6b9a7bce0482c801d8d060c88d27c": {
       "name": "Aetolian Alliance",
       "leader": "Aetolian League",
       "members": ["Sparta", "Aetolian League"],
-      "pre_war_borders": {
-        "1454": "Aetolian League",
-        "1486": "Aetolian League",
-        "1488": "Aetolian League",
-        "1542": "Sparta"
-      }
+      "pre_war_borders": {}
     }
   },
   "script_variables": [],
