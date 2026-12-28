@@ -14922,7 +14922,7 @@
   ],
   "tactical_player_unit_id": null,
   "version": "v56",
-  "generated_at": "2026-12-27T18:40:02.897418",
+  "generated_at": "2026-12-27T18:56:12.066366",
   "date": {
     "day": 15,
     "month": 0,
@@ -15116,5 +15116,6 @@
     "turn": 0,
     "events": []
   },
-  "unit_event_read_turns": {}
+  "unit_event_read_turns": {},
+  "conversation_colors": {}
 }
