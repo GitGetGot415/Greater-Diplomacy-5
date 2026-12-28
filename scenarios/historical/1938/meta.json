@@ -1638,14 +1638,6 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1939-07-15"
-              }
-            },
-            {
-              "chain": "AND",
               "type": "At Peace With",
               "variable": "",
               "operator": "==",
@@ -1653,17 +1645,11 @@
             },
             {
               "chain": "AND",
-              "type": "Is At War",
-              "variable": "",
-              "operator": "==",
-              "value": "Poland"
-            },
-            {
-              "chain": "AND",
-              "type": "Is At War",
-              "variable": "",
-              "operator": "==",
-              "value": "German Reich"
+              "type": "countries_at_war",
+              "rule_parameters": {
+                "country": "German Reich",
+                "enemy": "Poland"
+              }
             }
           ],
           "actions": [
@@ -2011,17 +1997,11 @@
             },
             {
               "chain": "AND",
-              "type": "Is At War",
-              "variable": "",
-              "operator": "==",
-              "value": "Czechoslovakia"
-            },
-            {
-              "chain": "AND",
-              "type": "Is At War",
-              "variable": "",
-              "operator": "==",
-              "value": "German Reich"
+              "type": "countries_at_war",
+              "rule_parameters": {
+                "country": "German Reich",
+                "enemy": "Czechoslovakia"
+              }
             }
           ],
           "actions": [

@@ -35,7 +35,7 @@ class Rule:
 # The editor uses the same field names, choices, and bounds as the validator.
 FIELD_LABELS = {
     "technology": "Technology", "level": "Research Level", "points": "Research Points",
-    "provinces": "Provinces", "country": "Country", "building": "Building", "turns": "Construction Turns",
+    "provinces": "Provinces", "country": "Country", "enemy": "Enemy", "building": "Building", "turns": "Construction Turns",
     "resource": "Resource", "amount": "Amount", "axis": "Political Axis", "position": "Political Position",
     "variable": "Scenario Variable", "value": "Value", "date": "Date", "turn": "Turn", "operator": "Operator",
     "quantity": "Amount", "must_control": "Must Control",
@@ -345,6 +345,8 @@ CONDITIONS = {
     "resource_reserve": Rule("Resource Reserve", ("resource", "operator", "amount"), "{resource} {operator} {amount}", _resources),
     "at_war": Rule("At War", ("country",), "Be at war with {country}", lambda ctx, actor, **args: _war_state(ctx, actor, at_war=True, **args)),
     "at_peace": Rule("At Peace", ("country",), "Be at peace with {country}", lambda ctx, actor, **args: _war_state(ctx, actor, at_war=False, **args)),
+    "countries_at_war": Rule("Countries At War", ("country", "enemy"), "{country} is at war with {enemy}",
+                             lambda world, _, country, enemy: _war_state(world, country, enemy, at_war=True)),
     "political_position": Rule("Political Position", ("axis", "operator", "position"), "{axis} {operator} {position}", _political_position),
     "scenario_variable": Rule("Scenario Variable", ("variable", "operator", "value"), "{variable} {operator} {value}", _variable_matches),
     "date": Rule("Date", ("operator", "date"), "Date {operator} {date}", _date),
@@ -529,7 +531,7 @@ def describe_parameters(world, rule, parameters):
     if "source_country" in fields:
         fields["source_country"] = ("Any Owner" if fields["source_country"] is None
                                     else queries.get_country_display_name(fields["source_country"], world.nation_data))
-    for field in ("new_master", "released_country"):
+    for field in ("enemy", "new_master", "released_country"):
         if field in fields:
             fields[field] = queries.get_country_display_name(fields[field], world.nation_data)
     if "unit_type" in fields:

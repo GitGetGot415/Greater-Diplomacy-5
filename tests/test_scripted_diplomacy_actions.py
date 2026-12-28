@@ -834,6 +834,28 @@ class ScriptedConditionRuleTests(unittest.TestCase):
         condition.update(operator="==", value=condition["value"] + ", 1")
         self.assertTrue(self.met(run, condition))
 
+    def test_countries_at_war_needs_those_two_countries_to_fight_each_other(self):
+        """The event's own country is not part of the war, and wars with other countries do not count."""
+        game = StubMapScreen(["A", "B", "C", "D"])
+        nation_data = game.world.nation_data
+        condition = {"type": "countries_at_war", "rule_parameters": {"country": "B", "enemy": "C"}}
+
+        def fires():
+            nation_data["A"].update(scripted_events=[event("Set Variable", "Fired", "1", conditions=[condition])], fired_scripted_events=[])
+            process_scripted_events(game)
+            return bool(nation_data["A"]["fired_scripted_events"])
+
+        self.assertFalse(fires())
+        war_actions.link_war(nation_data, "B", "D")
+        war_actions.link_war(nation_data, "C", "A")
+        self.assertFalse(fires())
+        war_actions.link_war(nation_data, "B", "C")
+        self.assertTrue(fires())
+        condition["rule_parameters"] = {"country": "C", "enemy": "B"}
+        self.assertTrue(fires())
+        self.assertEqual(scenario_options.describe_parameters(
+            game.world, scenario_options.CONDITIONS["countries_at_war"], condition["rule_parameters"]), "C is at war with B")
+
     def test_country_owns_province_needs_that_country_to_own_every_province(self):
         run = self.run_state()
         run.world.id_to_province = {1: {"owner": "B"}, 2: {"owner": "B"}}
