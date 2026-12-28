@@ -455,8 +455,7 @@ def get_air_unit_traits(unit_type, *, context=None):
         traits = [f"Strike / Patrol range: {strike:g} map px; reposition: {reposition:g} px."]
         multiplier = unit_target_damage_multiplier(unit, unit, air_to_air=True, context=context)
         if stats["air_role"] == "fighter" or multiplier != 1:
-            ground = "full damage" if multiplier < 1 else "no bonus"
-            traits.append(f"Air-to-air damage x{multiplier:g}; {ground} against ground targets.")
+            traits.append(f"Air-to-air damage x{multiplier:g}.")
     traits.append("Strikes damage forts." if air_unit_can_damage_forts(unit, context=context)
                   else "Strikes do not damage forts.")
     return traits
