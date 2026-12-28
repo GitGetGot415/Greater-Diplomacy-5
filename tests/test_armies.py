@@ -1391,7 +1391,7 @@ class UnassignedArmyPanelTests(unittest.TestCase):
         self.map.army_panel_visible_in_orders = True
         self.map.selected_unit_records = lambda: [(division, map_data["home"])]
         self.map.selected_map_unit_ids = lambda: Map.selected_map_unit_ids(self.map)
-        self.map.invalidate_map_presentation_cache = lambda: army_panel.prepare(self.map)
+        self.map.invalidate_map_presentation_cache = lambda **_: army_panel.prepare(self.map)
         self.assertTrue(Map.assign_selection_to_army(self.map, army["id"]))
         self.assertEqual(queries.army_for_unit(division, nations)["id"], army["id"])
         self.assertEqual(army_panel._armies(self.map), queries.get_armies("A", nations, map_data))

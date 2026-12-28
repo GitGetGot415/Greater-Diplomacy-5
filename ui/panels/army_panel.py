@@ -915,7 +915,7 @@ def _refresh_presentation(map_screen):
     # Lightweight UI test doubles do not provide the full map cache owner.
     invalidate = getattr(map_screen, "invalidate_map_presentation_cache", None)
     if invalidate is not None:
-        invalidate()
+        invalidate(orders_only=True)
     else:
         prepare(map_screen)
 

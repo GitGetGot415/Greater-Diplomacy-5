@@ -990,14 +990,20 @@ class ProvinceProduction:
         return {resource: amount * multiplier for resource, amount in output.items()} if multiplier != 1.0 else output
 
 
-def calculate_all_economies(map_data, nation_data, *, context=None):
-    """Standardized economy calculator. Single source of truth for UI and Turn Processor."""
+def calculate_all_economies(map_data, nation_data, *, context=None, countries=None):
+    """Standardized economy calculator. Single source of truth for UI and Turn Processor.
+
+    `countries` limits the work to those countries. Income moves between a
+    master and its Integrated Puppets, so include both sides (_economy_group).
+    """
     if context is None:
         context = nation_data
     unit_library = queries.get_unit_library(context)
     production = ProvinceProduction(nation_data, context)
     econ_data = {}
     for name, n_data in list(nation_data.items()):
+        if countries is not None and name not in countries:
+            continue
         research = n_data.get("research", {})
         bergius_bonus = c.BERGIUS_FUEL_BONUS if research.get("bergius_process", 0) > 0 else 0
         breakdown = empty_income_breakdown()
@@ -1137,11 +1143,20 @@ def get_resource_hud_strings(context, include_net=False, target_nation=None):
     return hud_strings
 
 
+def _economy_group(country, nation_data):
+    """The countries whose income decides one country's economy: itself, its Integrated Puppets, and its master."""
+    group = [country]
+    for member in group:
+        group.extend(name for name, record in nation_data.items()
+                     if record.get("master") == member and record.get("puppet_type") == c.PUPPET_TYPE_INTEGRATED and name not in group)
+    return {*group, nation_data.get(country, {}).get("master", "")}
+
+
 def get_economy_projections(target_nation, map_data, nation_data, *, context=None):
     """Pulls a specific nation's UI data from the unified calculator."""
     if context is None:
         context = nation_data
-    all_econ = queries.calculate_all_economies(map_data, nation_data, context=context)
+    all_econ = queries.calculate_all_economies(map_data, nation_data, context=context, countries=_economy_group(target_nation, nation_data))
     p_econ = all_econ.get(target_nation, {})
     
     if not p_econ:

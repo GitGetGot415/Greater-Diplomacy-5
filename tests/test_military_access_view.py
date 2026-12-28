@@ -6,6 +6,7 @@ was answerable without a sweep. Neither was listed anywhere in the UI; access
 showed up solely as the enabled/disabled state of a button.
 """
 
+import random
 import unittest
 
 
@@ -89,6 +90,24 @@ class InheritedPassageTests(unittest.TestCase):
         war_actions.link_war(self.nations, "Subject", "Grantor")
         self.assertFalse(queries.can_ships_enter("Subject", self.port, self.nations))
         self.assertTrue(queries.can_land_units_enter("Subject", self.port, self.nations))
+
+    def test_passage_owners_match_the_rule_for_every_country(self):
+        rng = random.Random(3)
+        names = [f"Fixture {number}" for number in range(9)]
+        allowed = 0
+        for case in range(60):
+            nations = {name: {"military_access": rng.sample(names, 2), "at_war_with": rng.sample(names, rng.randrange(3))} for name in names}
+            for subject in rng.sample(names, 4):
+                nations[subject]["master"] = rng.choice(names)
+            for member in rng.sample(names, 3):
+                queries.set_country_faction(nations, member, "Test Faction")
+            grantors = {name: {owner for owner in names if name in nations[owner]["military_access"]} for name in names}
+            for name in names:
+                expected = {owner for owner in names if queries.can_use_passage(name, owner, nations)}
+                allowed += len(expected)
+                with self.subTest(case=case, name=name):
+                    self.assertEqual(queries.passage_owners(name, nations, grantors), expected)
+        self.assertGreater(allowed, 0)
 
 
 if __name__ == "__main__":

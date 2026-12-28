@@ -669,8 +669,10 @@ AI_MAX_BUILDING_RESEARCH_LEAD = 1
 
 # Worker processes for unit orders (ai_order_workers). They change how long a turn
 # takes, never what the AI decides. Below AI_ORDER_WORKER_MIN_UNITS AI units, one
-# process is about as fast. AI_ORDER_WORKER_MEMORY is the free memory that each new
-# worker needs, in bytes.
+# process is about as fast. Below AI_ORDER_WORKER_MIN_PROCESSORS logical processors,
+# workers take time from the game window. AI_ORDER_WORKER_MEMORY is the free memory
+# that each new worker needs, in bytes.
 AI_ORDER_WORKER_LIMIT = 8
 AI_ORDER_WORKER_MIN_UNITS = 500
+AI_ORDER_WORKER_MIN_PROCESSORS = 4
 AI_ORDER_WORKER_MEMORY = 350_000_000

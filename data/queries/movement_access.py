@@ -2,7 +2,7 @@
 
 import data.constants as c
 from data.queries.geometry import is_water_province
-from data.queries.diplomacy import are_at_war, has_military_access
+from data.queries.diplomacy import are_at_war, get_enemies, has_military_access
 from data.queries.factions import _DIPLO_LOCAL, friendly_nations_view
 from data import queries
 
@@ -19,6 +19,23 @@ def can_use_passage(moving_nation, target_owner, nation_data):
         master = nation_data.get(moving_nation, {}).get("master")
         moving_nation = master if master in nation_data else None
     return False
+
+
+def passage_owners(moving_nation, nation_data, grantors):
+    """Every country that can_use_passage lets `moving_nation` cross, found in one pass.
+
+    `grantors` is {country: the countries that grant it military access}.
+    """
+    owners = set()
+    hostile = set()
+    checked = set()
+    while moving_nation and moving_nation not in checked:
+        hostile.update(get_enemies(moving_nation, nation_data))
+        owners.update(friendly_nations_view(moving_nation, nation_data) - hostile, grantors.get(moving_nation, set()) - hostile)
+        checked.add(moving_nation)
+        master = nation_data.get(moving_nation, {}).get("master")
+        moving_nation = master if master in nation_data else None
+    return owners
 
 
 def needs_military_access_request(moving_nation, target_owner, nation_data):

@@ -362,8 +362,15 @@ def _process_tools():
 
 
 def _worker_count(countries):
-    """Half the logical processors less one for the game window, within the task and free memory."""
-    count = min((os.cpu_count() or 1) // 2 - 1, ai_tuning.AI_ORDER_WORKER_LIMIT, countries)
+    """Half the logical processors less one for the game window, within the task and free memory.
+
+    A small PC still gets two workers. The window then draws more smoothly than
+    beside planning in its own process, where the two take turns.
+    """
+    processors = os.cpu_count() or 1
+    if processors < ai_tuning.AI_ORDER_WORKER_MIN_PROCESSORS:
+        return 0
+    count = min(max(2, processors // 2 - 1), ai_tuning.AI_ORDER_WORKER_LIMIT, countries)
     memory = available_memory()
     if memory is not None:
         count = min(count, len(_workers) + memory // ai_tuning.AI_ORDER_WORKER_MEMORY)

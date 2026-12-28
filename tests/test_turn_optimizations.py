@@ -136,10 +136,31 @@ class PathSearchCacheTests(unittest.TestCase):
             self.assertGreater(enter.call_count, asked)
         self.assertEqual(first, self.route({}, targets=(2, 3, 4), cache=False))
 
-    def test_convoy_entry_depends_on_the_tile_it_leaves_and_is_not_remembered(self):
+    def test_convoys_share_steps_that_depend_on_the_tile_they_leave(self):
+        """A convoy can land from the sea, but it cannot continue over land."""
+        self.provinces[1].update(owner="Ocean", terrain="ocean")
+        self.provinces[2]["is_coastal"] = self.provinces[3]["is_coastal"] = True
+        convoy = {"type": "Convoy", "owner": "A", "speed": 1}
         entries = {}
-        self.route({}, unit={"type": "Convoy", "owner": "A", "speed": 1}, entry_cache=entries)
-        self.assertEqual(entries, {})
+        self.assertEqual(self.route({}, targets=(3,), unit=convoy, water_ids={1}, entry_cache=entries), [3])
+        self.assertEqual(self.route({}, targets=(4,), unit=convoy, water_ids={1}, entry_cache=entries), [])
+        with mock.patch.object(movement, "can_convoy_enter", side_effect=AssertionError("Asked again")):
+            self.assertEqual(self.route({}, targets=(2, 3), unit=convoy, water_ids={1}, entry_cache=entries), [2])
+
+    def test_steps_of_a_country_that_may_not_move_stay_apart(self):
+        """A volunteer shares its host's combat side, but its own country's rules decide whether it moves."""
+        entries = {}
+        volunteer = {"type": "GroundFixture", "owner": "B", "volunteer_host": "A", "speed": 1}
+        rule = lambda _context, country, _rule: "Fixture rule" if country == "B" else ""
+        with mock.patch.object(movement.global_rules, "country_rule_reason", side_effect=rule):
+            self.assertEqual(self.route({}, unit=volunteer, cache=False, entry_cache=entries), [])
+            self.assertEqual(self.route({}, cache=False, entry_cache=entries), [2])
+
+    def test_a_search_keeps_only_the_first_of_equally_long_routes(self):
+        self.provinces[4]["owner"] = "A"
+        found = ai_movement._search_target_paths(
+            self.context, {"type": "GroundFixture", "owner": "A"}, 1, {4}, set(self.provinces), False, False, 1, set(), self.neighbors)
+        self.assertEqual(found, ((2.0, (4, (2, (1, None)))),))
 
     def test_weighted_search_skips_a_neutral_target_and_uses_a_legal_route(self):
         self.provinces[2]["owner"] = "B"

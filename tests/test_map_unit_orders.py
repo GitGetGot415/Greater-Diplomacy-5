@@ -69,6 +69,7 @@ class MapOrderTests(unittest.TestCase):
         game.selected_unit_ids = {id(slow), id(fast)}
         game.unit_selection_drag = None
         game._presentation_cache_revision = 0
+        game._supply_presentation_drops = None
         game.selected_province = None
         game.show_feedback = lambda _text: None
         return game, slow, fast, p3
@@ -344,7 +345,7 @@ class OrdersSelectionRowsTests(unittest.TestCase):
 
         class MapStub(MapDouble):
             unit_view_buttons = {}
-            invalidate_map_presentation_cache = lambda self: None
+            invalidate_map_presentation_cache = lambda self, **_: None
             def __init__(self):
                 self.selected_ids = {id(other_selected_unit)}
                 self.session.tactical_mode = False
@@ -428,7 +429,7 @@ class OrdersSelectionRowsTests(unittest.TestCase):
 
         class MapStub(MapDouble):
             unit_view_buttons = {}
-            invalidate_map_presentation_cache = lambda self: None
+            invalidate_map_presentation_cache = lambda self, **_: None
             player_country = "A"
             tactical_mode = False
 
@@ -483,7 +484,7 @@ class OrdersSelectionRowsTests(unittest.TestCase):
 
         class MapStub(MapDouble):
             unit_view_buttons = {}
-            invalidate_map_presentation_cache = lambda self: None
+            invalidate_map_presentation_cache = lambda self, **_: None
             player_country = "A"
             tactical_mode = False
             map_data = {1: first, 2: second}
@@ -535,7 +536,7 @@ class OrdersSelectionRowsTests(unittest.TestCase):
             "player_country": "A",
             "tactical_mode": False,
             "show_feedback": lambda self, _message: None,
-            "invalidate_map_presentation_cache": lambda self: None,
+            "invalidate_map_presentation_cache": lambda self, **_: None,
         })())
         screen = bare_orders_screen()
         screen.map_screen = map_stub
@@ -797,7 +798,7 @@ class MapOrderGestureTests(unittest.TestCase):
             "unit_selection_drag": None,
             "unit_stack_hitboxes": [],
             "id_to_province": {1: origin, 2: destination},
-            "invalidate_map_presentation_cache": lambda self: None,
+            "invalidate_map_presentation_cache": lambda self, **_: None,
             "show_feedback": lambda self, _message: None,
         })())
 

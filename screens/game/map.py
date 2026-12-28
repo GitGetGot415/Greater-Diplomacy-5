@@ -933,13 +933,16 @@ class Map(StateAccess, Screen):
     ON_DEMAND_LAYERS = frozenset({"relations", "faction_territories"})
     LOADED_MAP_LAYERS = tuple(sorted(set(ALL_MAP_LAYERS) - ON_DEMAND_LAYERS, key=ALL_MAP_LAYERS.index))
 
-    def invalidate_map_presentation_cache(self):
+    def invalidate_map_presentation_cache(self, *, orders_only=False):
         """Discard state-derived map presentation after a player/world change.
 
         Rendering remains free to position cached pixels as the camera moves,
         but it must not derive combat forecasts or rescale an unchanged map
         layer during a planning turn.  State-changing UI actions and visual
         layer refreshes converge here so their caches cannot drift apart.
+
+        `orders_only` states that only unit orders, unit names, or army rosters
+        changed. Those change supply only through planned supply drops.
         """
         self._presentation_cache_revision = (
             self._presentation_cache_revision + 1)
@@ -954,7 +957,7 @@ class Map(StateAccess, Screen):
         self._province_sidebar = None
         army_panel.prepare(self)
         unit_events.refresh_presentation(self)
-        queries.prepare_presentation_supply(self)
+        queries.prepare_presentation_supply(self, orders_only=orders_only)
         # Refresh the inspector with the new turn and fog state.
         if self.selected_province is not None:
             self.refresh_ui()
@@ -1324,7 +1327,7 @@ class Map(StateAccess, Screen):
         except ValueError as exc:
             self.show_feedback(str(exc))
             return False
-        self.invalidate_map_presentation_cache()
+        self.invalidate_map_presentation_cache(orders_only=True)
         self.show_feedback(f"{count_label(len(choices), 'unit')} routed to province {destination['id']}.")
         return True
 
@@ -1355,7 +1358,7 @@ class Map(StateAccess, Screen):
                                    self.world.nation_data, self.world.map_data)
         if army:
             sound_effects.play_ui_sound("create_army")
-            self.invalidate_map_presentation_cache()
+            self.invalidate_map_presentation_cache(orders_only=True)
             self.show_feedback(f"Created {army['name']}.")
         return army
 
@@ -1366,7 +1369,7 @@ class Map(StateAccess, Screen):
             self.session.player_country, army_id, self.selected_map_unit_ids(),
             self.world.nation_data, self.world.map_data)
         if changed:
-            self.invalidate_map_presentation_cache()
+            self.invalidate_map_presentation_cache(orders_only=True)
             self.show_feedback("Selected units assigned to the army.")
         return changed
 
@@ -1377,7 +1380,7 @@ class Map(StateAccess, Screen):
                                         self.selected_map_unit_ids(),
                                         self.world.nation_data, self.world.map_data)
         if changed:
-            self.invalidate_map_presentation_cache()
+            self.invalidate_map_presentation_cache(orders_only=True)
             self.show_feedback("Selected units removed from their armies.")
         return changed
 

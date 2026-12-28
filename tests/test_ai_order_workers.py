@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from data import queries
-from map_logic.ai import ai_movement, ai_order_workers, ai_world
+from map_logic.ai import ai_movement, ai_order_workers, ai_tuning, ai_world
 from map_logic.system32 import combat_rules
 from tests import app_harness
 from tests.air_fixtures import TransportFixture
@@ -36,6 +36,28 @@ class RecordedChannel:
     def recv(self):
         kind, _country, needed = self.requests[-1]
         return copy.deepcopy([(country, self.results[country][kind]) for country in needed])
+
+
+class WorkerCountTests(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch.object(ai_tuning, "AI_ORDER_WORKER_MIN_PROCESSORS", 4))
+        self.enterContext(patch.object(ai_tuning, "AI_ORDER_WORKER_LIMIT", 6))
+        self.enterContext(patch.object(ai_tuning, "AI_ORDER_WORKER_MEMORY", 100))
+        self.enterContext(patch.object(ai_order_workers, "_workers", []))
+
+    def count(self, processors, countries=20, memory=None):
+        with patch.object(ai_order_workers.os, "cpu_count", return_value=processors), \
+                patch.object(ai_order_workers, "available_memory", return_value=memory):
+            return ai_order_workers._worker_count(countries)
+
+    def test_small_pcs_use_two_workers_and_the_smallest_use_none(self):
+        self.assertEqual([self.count(processors) for processors in (None, 2, 4, 6, 8, 12, 64)], [0, 0, 2, 2, 3, 5, 6])
+
+    def test_countries_and_free_memory_limit_the_workers(self):
+        self.assertEqual(self.count(12, countries=3), 3)
+        self.assertEqual(self.count(4, countries=1), 1)
+        self.assertEqual(self.count(4, memory=199), 1)
+        self.assertEqual(self.count(12, memory=400), 4)
 
 
 class IsolatedPlanTests(unittest.TestCase):

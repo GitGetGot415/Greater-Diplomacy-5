@@ -106,54 +106,63 @@ def _tile_pressure(assignments, stacks, tile, capacity=None, factory_bonus=0):
 _PATH_SEARCH_CACHE_LIMIT = 128
 
 
-def _remembered_step_check(context, unit, nation_data, entry_cache):
-    """unit_move_step_check that asks once per destination for each combat owner.
+def _legal_steps(context, unit, is_ship, allow_embark, water_ids, neighbor_ids, entry_cache):
+    """The remembered steps by tile, and how to find them: ((neighbor, whether it is water), ...) from one tile.
 
-    Ground units and warships may enter a tile or not, whichever neighbor they
-    come from. Aircraft landings and convoys also depend on the unit or on the
-    tile it leaves, so they use the full check. Every tile pair must come from
-    the neighbor index, and no unit may be recovering from an air drop.
+    Units with the same owner and the same kind of movement may take the same
+    steps, so `entry_cache` keeps them for one nation's order pass. Aircraft,
+    transports, and units that recover from an air drop have their own rules.
     """
-    can_step = queries.unit_move_step_check(unit, nation_data, context=context)
+    world = world_for(context)
+    provinces = world.id_to_province
     unit_type = unit.get("type", "")
-    if (unit_type.startswith("Convoy") or queries.is_air_unit(unit, context=context)
-            or queries.is_air_transport(unit, context=context)):
-        return can_step
-    entries = entry_cache.setdefault(
-        (queries.get_unit_combat_owner(unit), queries.is_naval_unit(unit_type, context=context)), {})
+    convoy = unit_type.startswith("Convoy")
+    own_rule = (queries.is_air_unit(unit, context=context) or queries.is_air_transport(unit, context=context)
+                or queries.unit_is_air_drop_recovering(unit))
+    if entry_cache is None or own_rule:
+        entry_cache = {}
+    rule = unit.get("owner"), queries.get_unit_combat_owner(unit), convoy, queries.is_naval_unit(unit_type, context=context)
+    # Ground units and warships may enter a tile or not, whichever neighbor they come from.
+    entries = None if convoy or own_rule else entry_cache.setdefault(rule, {})
+    can_step = queries.unit_move_step_check(unit, world.nation_data, context=context)
+    # A land force can plan a sea crossing before it has a conversion order.
+    # Test those edges as a convoy. The order service still validates conversion
+    # at the coast, and normal land movement stops before embarkation.
+    if allow_embark:
+        embarked = unit.copy()
+        queries.load_transport(embarked, "Convoy", context=context)
+        can_sail = queries.unit_move_step_check(embarked, world.nation_data, context=context)
 
-    def check(current, destination):
-        tile = destination["id"]
+    def is_legal(current, tile, crosses_water):
+        if is_ship and not crosses_water:
+            return False  # The AI routes ships between ports through water.
+        if allow_embark and crosses_water:
+            return (current["id"] in water_ids or current.get("is_coastal", False)) and can_sail(current, provinces[tile])
+        if entries is None:
+            return can_step(current, provinces[tile])
         if tile not in entries:
-            entries[tile] = can_step(current, destination)
+            entries[tile] = can_step(current, provinces[tile])
         return entries[tile]
 
-    return check
+    def find(tile):
+        on_water = tile in water_ids
+        return tuple((near, near in water_ids) for near in neighbor_ids.get(tile, ())
+                     if is_legal(provinces[tile], near, on_water or near in water_ids))
+
+    return entry_cache.setdefault((*rule, is_ship, allow_embark), {}), find
 
 
 def _search_target_paths(context, unit, start_id, target_ids, allowed_prov_ids,
                          is_ship, allow_embark, speed, water_ids, neighbor_ids, entry_cache=None):
     """Discover candidate paths without consulting changing assignments."""
-    world = world_for(context)
-    provinces = world.id_to_province
-    nation_data = world.nation_data
-    # A land force can plan a sea crossing before it has a conversion order.
-    # Test those edges as a convoy. The order service still validates conversion
-    # at the coast, and normal land movement stops before embarkation.
-    if entry_cache is None:
-        can_step = queries.unit_move_step_check(unit, nation_data, context=context)
-    else:
-        can_step = _remembered_step_check(context, unit, nation_data, entry_cache)
-    if allow_embark:
-        embarked = unit.copy()
-        queries.load_transport(embarked, "Convoy", context=context)
-        can_sail = queries.unit_move_step_check(embarked, nation_data, context=context)
+    steps, find_steps = _legal_steps(context, unit, is_ship, allow_embark, water_ids, neighbor_ids, entry_cache)
     # Partial paths are cons cells -- (tile_id, cell_it_came_from) -- rather than
     # lists. Extending one is a single tuple instead of copying the whole path,
     # and branches share their common prefix, which matters because this search
     # queues hundreds of thousands of candidates per turn.
     queue = [(0.0, 0, start_id, (start_id, None))]
     visited = {start_id: 0.0}
+    reached = {}
     valid_paths = []
     found_cost = -1.0
     counter = 1
@@ -167,7 +176,7 @@ def _search_target_paths(context, unit, start_id, target_ids, allowed_prov_ids,
     # If already on a target, staying is evaluated as a valid option
     if start_id in target_ids:
         valid_paths.append((0.0, (start_id, None)))
-        found_cost = 0.0
+        reached[start_id] = found_cost = 0.0
 
     while queue:
         current_cost, _, curr, path = heapq.heappop(queue)
@@ -177,33 +186,24 @@ def _search_target_paths(context, unit, start_id, target_ids, allowed_prov_ids,
         if found_cost != -1.0 and current_cost > found_cost + depth_slack:
             break
 
-        current = provinces[curr]
-        curr_is_water = curr in water_ids
-
-        for n_id in neighbor_ids.get(curr, ()):
-            if n_id not in allowed_prov_ids and n_id not in target_ids:
+        if curr not in steps:
+            steps[curr] = find_steps(curr)
+        for n_id, dest_is_water in steps[curr]:
+            allowed = n_id in allowed_prov_ids
+            if not allowed and n_id not in target_ids:
                 continue
-            dest_is_water = n_id in water_ids
-            if is_ship and not (curr_is_water or dest_is_water):
-                continue  # The AI routes ships between ports through water.
-            if allow_embark and (curr_is_water or dest_is_water):
-                if (not curr_is_water and not current.get("is_coastal", False)) or not can_sail(current, provinces[n_id]):
-                    continue
-            elif not can_step(current, provinces[n_id]):
-                continue
-
             # Land unit over water (Convoy) pays the sea penalty; everything else
             # pays its own per-tile rate.
-            step_cost = sea_step if (dest_is_water and not is_ship) else land_step
+            new_cost = current_cost + (sea_step if (dest_is_water and not is_ship) else land_step)
 
-            new_cost = current_cost + step_cost
-
-            if n_id in target_ids:
+            # Only a cheaper route can replace the first one to the same target.
+            if n_id in target_ids and (n_id not in reached or new_cost < reached[n_id]):
+                reached[n_id] = new_cost
                 valid_paths.append((new_cost, (n_id, path)))
                 if found_cost == -1.0:
                     found_cost = new_cost
 
-            if n_id in allowed_prov_ids and (n_id not in visited or new_cost < visited[n_id]):
+            if allowed and (n_id not in visited or new_cost < visited[n_id]):
                 visited[n_id] = new_cost
                 heapq.heappush(queue, (new_cost, counter, n_id, (n_id, path)))
                 counter += 1
@@ -2351,7 +2351,7 @@ class _Crossings:
         self.battles = ctx["active_battles"] | set(ctx["lost_battles"])
         self.friends = {ai_name, *ctx["friendly_nations"]}
         self._marches = None
-        self._held, self._routes, self._walkable = {}, {}, {}
+        self._held, self._routes, self._walkable, self._steps = {}, {}, {}, {}
         self.garrisons = defaultdict(list)
         sailing_to = set()
         for unit, prov in ai_world.for_screen(context).units_by_side.get(ai_name, ()):
@@ -2451,7 +2451,7 @@ class _Crossings:
         if tiles and key not in self._routes:
             found = self._routes[key] = {}
             for cost, cell in _search_target_paths(self.context, unit, start, tiles, self.sea_ids, False, False,
-                                                   speed, self.water_ids, self.neighbor_ids):
+                                                   speed, self.water_ids, self.neighbor_ids, self._steps):
                 tile = cell[0]
                 if tile in found and found[tile][0] <= cost:
                     continue
