@@ -715,7 +715,7 @@ class Map(StateAccess, Screen):
             self.total_ui_h, target_zoom, animate)
 
     def focus_camera_on_army(self, records):
-        """Frame an explicitly selected army at the centre of its live units."""
+        """Center on the live units of a selected army, or on one unit clicked in Orders."""
         center = queries.get_average_province_center(
             [province for _unit, province in records], self.world.loop_map, self.world.map_w)
         if center is None:

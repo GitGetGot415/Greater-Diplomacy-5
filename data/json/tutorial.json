@@ -192,7 +192,7 @@
                         {
                             "type": "steps",
                             "items": [
-                                {"heading": "Select units", "text": "Left-click stacks or drag in Units view. In Orders, right-click a unit row to add or remove it without changing the other selected units. With Mobile controls, tap stacks and hold and release on rows for their right-click action."},
+                                {"heading": "Select units", "text": "Left-click stacks or drag in Units view. In Orders, click a unit row to select the unit and center the map on it. Settings > Center on Clicked Unit turns the centering off. Right-click a unit row to add or remove it without changing the other selected units. With Mobile controls, tap stacks and hold and release on rows for their right-click action."},
                                 {"heading": "Unassigned", "text": "Select divisions under your command that are outside armies with this first, dark grey card. It has no emblem or editing controls. It hides when all those divisions are assigned or Settings > Show Unassigned is OFF. Unassigned divisions keep their map icons."},
                                 {"heading": "Create an army", "text": "In Orders, click + Create Army in the Army tray. (Located on the right side of the screen)"},
                                 {"heading": "Personalize", "text": "Click an army card to select its units. Press E to open Edit Army. Use the Army tab to edit the name and emblem. Use the General tab to add a name and portrait. The general is cosmetic."},

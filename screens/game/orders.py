@@ -428,7 +428,11 @@ class Orders_Screen(UnitCommandControls, Screen):
         self.refresh_ui()
 
     def toggle_selected_unit(self, unit, province=None, additive=False):
-        """Apply the shared map click behavior to one Orders roster row."""
+        """Apply the shared map click behavior to one Orders roster row.
+
+        With Center on Clicked Unit, a left-click always selects the unit and
+        centers the camera on it. A right-click still removes it.
+        """
         if self.read_only or self._command_blocked(unit):
             return
         if additive:
@@ -439,6 +443,10 @@ class Orders_Screen(UnitCommandControls, Screen):
             else:
                 self.map_screen.select_map_units([unit], additive=True)
             selected = self.map_screen.is_unit_selected(unit)
+        elif c.CENTER_ON_CLICKED_UNIT:
+            self.map_screen.select_map_units(
+                [unit], additive=bool(pygame.key.get_mods() & pygame.KMOD_SHIFT))
+            selected = self.map_screen.is_unit_selected(unit)
         else:
             selected = self.map_screen.click_select_map_units(
                 [unit], additive=bool(pygame.key.get_mods() & pygame.KMOD_SHIFT))
@@ -448,6 +456,8 @@ class Orders_Screen(UnitCommandControls, Screen):
             # Selecting another roster member keeps the same army roster open,
             # so preserve its current scroll position while refreshing rows.
             self.inspect_province(province, preserve_scroll=True)
+            if c.CENTER_ON_CLICKED_UNIT and not additive:
+                self.map_screen.focus_camera_on_army([(unit, province)])
         else:
             self.refresh_ui()
 
@@ -1089,7 +1099,8 @@ class Orders_Screen(UnitCommandControls, Screen):
             elif len(player_units) > 1:
                 help_text = "Right-click a province to move selected units. Shift+right-click queues a waypoint."
             else:
-                help_text = "Right-click the map to move | click the row to deselect | hover a command icon for details"
+                row_action = "center on the unit" if c.CENTER_ON_CLICKED_UNIT else "deselect"
+                help_text = f"Right-click the map to move | click the row to {row_action} | hover a command icon for details"
 
         help_lines = self._header_help_lines(help_text, tiny_font)
         help_y = self.panel_top - (LIST_TOP_OFFSET_Y - HEADER_HELP_OFFSET_Y)

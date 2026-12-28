@@ -351,6 +351,8 @@ class OrdersSelectionRowsTests(unittest.TestCase):
                 self.session.tactical_mode = False
                 self.last_selection_additive = None
 
+            focus_camera_on_army = Mock()
+
             def is_unit_selected(self, unit):
                 return id(unit) in self.selected_ids
 
@@ -377,6 +379,8 @@ class OrdersSelectionRowsTests(unittest.TestCase):
         self.assertEqual(map_stub.selected_ids,
                          {id(selected_unit), id(other_selected_unit)})
         self.assertTrue(map_stub.last_selection_additive)
+        # Only a left-click centers the camera.
+        map_stub.focus_camera_on_army.assert_not_called()
 
         screen.toggle_selected_unit(selected_unit, additive=True)
         self.assertEqual(map_stub.selected_ids, {id(other_selected_unit)})
@@ -464,7 +468,8 @@ class OrdersSelectionRowsTests(unittest.TestCase):
 
         self.assertEqual([unit for _key, unit, _province, _index in screen._visible_rows()],
                          [first, second])
-        with patch("screens.game.orders.pygame.key.get_mods", return_value=0):
+        with (patch("screens.game.orders.pygame.key.get_mods", return_value=0),
+              patch.object(c, "CENTER_ON_CLICKED_UNIT", False)):
             screen.toggle_selected_unit(second, origin)
 
         self.assertEqual(screen.scroll.value, -80)

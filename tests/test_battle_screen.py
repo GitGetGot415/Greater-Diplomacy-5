@@ -1592,9 +1592,18 @@ class OrdersScreenRegressionTests(BattleScreenTestCase):
         screen.draw(self.surface)
         self.assertEqual(set(screen.unit_row_icons), {owned_indices[0]})
 
-        # Clicking the sole selected member retains the normal deselect action.
-        screen.toggle_selected_unit(focused_unit)
-        self.assertEqual(self.map.selected_unit_records(), [])
+        # Clicking the sole selected member keeps it selected and centers on it.
+        # Without Center on Clicked Unit, the click deselects it.
+        with mock.patch.object(self.map, "focus_camera_on_army") as focus:
+            with mock.patch.object(c, "CENTER_ON_CLICKED_UNIT", True):
+                screen.toggle_selected_unit(focused_unit, self.province)
+            self.assertEqual([unit for unit, _province in self.map.selected_unit_records()], [focused_unit])
+            focus.assert_called_once_with([(focused_unit, self.province)])
+            focus.reset_mock()
+            with mock.patch.object(c, "CENTER_ON_CLICKED_UNIT", False):
+                screen.toggle_selected_unit(focused_unit, self.province)
+            self.assertEqual(self.map.selected_unit_records(), [])
+            focus.assert_not_called()
 
         # Select All reselects the group, then clears it on a second click.
         screen.select_unit("ALL")

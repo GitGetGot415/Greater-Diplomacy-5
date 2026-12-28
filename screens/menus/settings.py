@@ -61,21 +61,27 @@ SETTINGS_CLEAR_BTN_GAP_X = 10
 SETTINGS_PANEL_COLOR = (34, 40, 52)
 SETTINGS_PANEL_BORDER = (90, 110, 140)
 SETTINGS_BACKGROUND_COLOR = (32, 34, 40)
-GENERAL_SECTION_Y = SETTINGS_FIRST_Y - 30
-GENERAL_ROW_GAP = 34
-GENERAL_OPTION_SIZE = (SETTINGS_OPTION_SIZE[0], 30)
-GENERAL_AUTOSAVE_SLIDER_GAP = 57
-GENERAL_SHORTCUT_GAP = 35
+# General: a scrolling list of option buttons on the left, everything else on the right.
+GENERAL_LIST_BUTTON_SIZE = (220, 30)
+GENERAL_LIST_ROW_HEIGHT = 34
+GENERAL_LIST_INFO_GAP = 8
+GENERAL_LIST_HEADING_OFFSET_Y = 8
+GENERAL_LIST_HEIGHT = 420
+GENERAL_LIST_WIDTH = GENERAL_LIST_BUTTON_SIZE[0] + GENERAL_LIST_INFO_GAP + c.SIZES["scenario_setting_info"][0]
+GENERAL_LIST_BAR_GAP = 8
+GENERAL_LIST_BAR_WIDTH = 15
+GENERAL_LIST_BORDER_PAD = 6
+GENERAL_RIGHT_X = SETTINGS_X + 322
+GENERAL_FIRST_SLIDER_Y = SETTINGS_FIRST_Y + 25
 GENERAL_SLIDER_GAP = 52
-GENERAL_FIRST_SLIDER_Y = SETTINGS_FIRST_Y + 3 * GENERAL_ROW_GAP + 36
-GENERAL_COLOR_Y = GENERAL_FIRST_SLIDER_Y + 3 * GENERAL_SLIDER_GAP - 10
+GENERAL_COLOR_Y = GENERAL_FIRST_SLIDER_Y + 5 * GENERAL_SLIDER_GAP - 13
 GENERAL_COLOR_ROW_GAP = 38
 GENERAL_COLOR_LABEL_WIDTH = 200
-GENERAL_COLOR_SWATCH_X = SETTINGS_SECOND_X + GENERAL_COLOR_LABEL_WIDTH
+GENERAL_COLOR_SWATCH_X = GENERAL_RIGHT_X + GENERAL_COLOR_LABEL_WIDTH
+GENERAL_COLOR_SWATCH_HEIGHT = 30
 GENERAL_COLOR_BUTTON_SIZE = (76, 30)
 GENERAL_COLOR_GAP = 8
-GENERAL_UNIT_ART_Y = GENERAL_COLOR_Y + 2 * GENERAL_COLOR_ROW_GAP + 4
-GENERAL_COMPACT_MARKER_SLIDER_Y = GENERAL_UNIT_ART_Y + 62
+GENERAL_LINK_Y = GENERAL_COLOR_Y + 2 * GENERAL_COLOR_ROW_GAP + 12
 COMPACT_MARKER_ZOOM_LABEL = "Compact Marker Zoom"
 
 SETTINGS_AI_INFO_TITLE = "LLM AI"
@@ -164,6 +170,15 @@ SETTINGS_INFO = {
     "army_group_animations": ("Army Group Animations",
      "Controls the compression and expansion animation when units become or "
      "leave a strategic army-group marker. Disabling it switches immediately."),
+    "center_on_clicked_unit": ("Center on Clicked Unit",
+     "On: left-clicking a unit row in Orders selects the unit and centers the map on it. "
+     "Right-click the row to deselect the unit. \n"
+     "Off: left-clicking a unit row selects the unit without moving the map, and "
+     "left-clicking the only selected unit deselects it. On by default."),
+    "compact_unit_markers": ("Compact Unit Markers",
+     "Replaces unit stacks with smaller army and area markers when the map is zoomed out. "
+     "Compact Marker Zoom sets the zoom level where the markers appear. "
+     "Tactical games do not use them. On by default."),
 }
 
 
@@ -174,6 +189,58 @@ def make_option_buttons(options, on_select, current, size="ai_opinion", color="b
 
 def autosave_interval_text(interval):
     return f"Autosave Every: {count_label(interval, 'Turn')}"
+
+
+def general_list_rows(screen):
+    """The General list in order: a heading string, or (setting, kind, callback)."""
+    rows = [
+        "Interface",
+        ("show_strategic_intro_popup", "toggle", lambda: screen.toggle_intro_popup(False)),
+        ("show_tactical_intro_popup", "toggle", lambda: screen.toggle_intro_popup(True)),
+        ("show_turn_counter", "toggle", screen.toggle_turn_counter),
+        ("disable_popup_confirmations", "toggle", screen.toggle_popup_confirmations),
+        "Controls",
+        ("control_mode", "value", screen.cycle_control_mode),
+        ("map_navigation_mode", "value", screen.toggle_map_navigation_mode),
+        ("center_on_clicked_unit", "toggle", screen.toggle_center_on_clicked_unit),
+        "Units",
+        ("show_unclaimed", "toggle", screen.toggle_show_unclaimed),
+        ("army_group_animations", "toggle", screen.toggle_army_group_animations),
+        ("battle_display_mode", "value", screen.toggle_battle_display_mode),
+        ("compact_unit_markers", "toggle", screen.toggle_compact_unit_markers),
+        "Display",
+        ("fullscreen", "action", screen.toggle_full),
+        ("show_fps", "toggle", screen.toggle_fps),
+        ("checkerboard_water", "toggle", screen.toggle_checkerboard_water),
+    ]
+    if screen.is_standalone:
+        # A standalone game has no tactical mode.
+        rows = [row for row in rows if row[0] != "show_tactical_intro_popup"]
+    return rows
+
+
+def render_general_list(screen):
+    """Build the visible rows of the scrolling option list."""
+    area = pygame.Rect(screen.content_x, SETTINGS_FIRST_Y, GENERAL_LIST_WIDTH, GENERAL_LIST_HEIGHT)
+    screen.scroll.content_rect = area
+    rows = general_list_rows(screen)
+    for index, y in screen.layout_list_rows(len(rows), GENERAL_LIST_ROW_HEIGHT, area.top, view_h=area.height, cull_top=area.top, cull_bottom=area.bottom):
+        row = rows[index]
+        if isinstance(row, str):
+            screen.list_headings.append((row, y + GENERAL_LIST_HEADING_OFFSET_Y))
+            continue
+        key, kind, callback = row
+        label = SETTINGS_INFO[key][0]
+        if kind == "toggle":
+            button = make_toggle_button(area.x, y, GENERAL_LIST_BUTTON_SIZE, label, getattr(screen.controller, key), callback, font_preset="small")
+        elif kind == "value":
+            button = Button(area.x, y, GENERAL_LIST_BUTTON_SIZE, "purple", f"{label}: {getattr(screen.controller, key).title()}", callback, font_preset="small")
+        else:
+            button = Button(area.x, y, GENERAL_LIST_BUTTON_SIZE, "blue", label, callback, font_preset="small")
+            if screen.preview:
+                button.apply_state(enabled=False)
+        screen.add_list_row(button)
+        screen.add_list_row(screen.setting_info_button(key, area.x + GENERAL_LIST_BUTTON_SIZE[0] + GENERAL_LIST_INFO_GAP, y, GENERAL_LIST_BUTTON_SIZE[1]))
 
 
 def render_settings_buttons(settings_screen):
@@ -187,68 +254,35 @@ def render_settings_buttons(settings_screen):
     screen.checkerboard_gradient_slider = screen.checkerboard_speed_slider = None
     screen.compact_unit_marker_zoom_slider = None
     screen.autosave_slider = None
+    screen.list_headings = []
+    screen.scroll.content_rect = None
 
     if screen.sub_state == "GENERAL":
-        rows = (
-            ("show_strategic_intro_popup", screen.show_strategic_intro_popup, lambda: screen.toggle_intro_popup(False)),
-            ("show_tactical_intro_popup", screen.show_tactical_intro_popup, lambda: screen.toggle_intro_popup(True)),
-            ("show_unclaimed", screen.show_unclaimed, screen.toggle_show_unclaimed),
-            ("army_group_animations", screen.army_group_animations, screen.toggle_army_group_animations),
-        )
-        if screen.is_standalone:
-            # A standalone game has no tactical mode.
-            rows = tuple(row for row in rows if row[0] != "show_tactical_intro_popup")
-        for index, (key, enabled, callback) in enumerate(rows):
-            y = SETTINGS_FIRST_Y + index * GENERAL_ROW_GAP
-            screen.elements.append(make_toggle_button(screen.content_x, y, GENERAL_OPTION_SIZE, SETTINGS_INFO[key][0], enabled, callback, font_preset="small"))
-            screen.add_setting_info(key, y, height=GENERAL_OPTION_SIZE[1])
-        values_y = SETTINGS_FIRST_Y + len(rows) * GENERAL_ROW_GAP
-        for index, (key, callback) in enumerate((("battle_display_mode", screen.toggle_battle_display_mode), ("control_mode", screen.cycle_control_mode), ("map_navigation_mode", screen.toggle_map_navigation_mode))):
-            label = f"{SETTINGS_INFO[key][0]}: {getattr(screen, key).title()}"
-            y = values_y + index * GENERAL_ROW_GAP
-            screen.elements.append(Button(screen.content_x, y, GENERAL_OPTION_SIZE, "purple", label, callback, font_preset="small"))
-            screen.add_setting_info(key, y, height=GENERAL_OPTION_SIZE[1])
-        for key, callback in (("show_turn_counter", screen.toggle_turn_counter), ("disable_popup_confirmations", screen.toggle_popup_confirmations)):
-            y += GENERAL_ROW_GAP
-            screen.elements.append(make_toggle_button(screen.content_x, y, GENERAL_OPTION_SIZE, SETTINGS_INFO[key][0], getattr(screen, key), callback, font_preset="small"))
-            screen.add_setting_info(key, y, height=GENERAL_OPTION_SIZE[1])
-        autosave_y = y + GENERAL_AUTOSAVE_SLIDER_GAP
-        interval = screen.controller.autosave_interval_turns
+        render_general_list(screen)
+        # Each slider maps its handle with the same scale as its callback, so rebuilding never moves the handle.
+        controller = screen.controller
         interval_span = c.MAX_AUTOSAVE_INTERVAL_TURNS - c.MIN_AUTOSAVE_INTERVAL_TURNS
-        screen.autosave_slider = Slider(screen.content_x, autosave_y, SETTINGS_SLIDER_WIDTH, autosave_interval_text(interval), interval - c.MIN_AUTOSAVE_INTERVAL_TURNS, screen.set_autosave_interval, visual_max=interval_span, allowed_max=interval_span)
-        screen.elements.append(screen.autosave_slider)
-        shortcuts_y = autosave_y + GENERAL_SHORTCUT_GAP
-        screen.elements.extend([
-            Button(screen.content_x, shortcuts_y, SETTINGS_LINK_SIZE, "purple", "Keybinds", screen.open_keybinds, image=ui_bars.get_ui_image("Keybind.png", scale=0.6), font_preset="small"),
-            Button(screen.content_x + SETTINGS_LINK_SIZE[0] + SETTINGS_LINK_GAP, shortcuts_y, SETTINGS_LINK_SIZE, "purple", "Mouse Settings", screen.open_mouse_settings, image=ui_bars.get_ui_image("Blank.png", scale=0.4, directory=c.MOUSE_DIR), font_preset="small"),
-        ])
+        zoom = controller.compact_unit_marker_zoom
+        zoom_span = c.MAX_COMPACT_UNIT_MARKER_ZOOM - c.MIN_COMPACT_UNIT_MARKER_ZOOM
+        slider_ys = [GENERAL_FIRST_SLIDER_Y + index * GENERAL_SLIDER_GAP for index in range(5)]
+        screen.autosave_slider = Slider(screen.second_x, slider_ys[0], SETTINGS_SLIDER_WIDTH, autosave_interval_text(controller.autosave_interval_turns), controller.autosave_interval_turns - c.MIN_AUTOSAVE_INTERVAL_TURNS, screen.set_autosave_interval, visual_max=interval_span, allowed_max=interval_span)
+        screen.fps_slider = Slider(screen.second_x, slider_ys[1], SETTINGS_SLIDER_WIDTH, f"Max FPS: {controller.target_fps}", (controller.target_fps - c.MIN_TARGET_FPS) / (c.MAX_TARGET_FPS - c.MIN_TARGET_FPS), screen.set_fps)
+        screen.checkerboard_gradient_slider = Slider(screen.second_x, slider_ys[2], SETTINGS_SLIDER_WIDTH, f"Checkerboard Gradient: {controller.checkerboard_gradient_strength:.2f}", controller.checkerboard_gradient_strength, screen.set_checkerboard_gradient, visual_max=c.MAX_CHECKERBOARD_GRADIENT_STRENGTH, allowed_max=c.MAX_CHECKERBOARD_GRADIENT_STRENGTH)
+        screen.checkerboard_speed_slider = Slider(screen.second_x, slider_ys[3], SETTINGS_SLIDER_WIDTH, f"Checkerboard Speed: {controller.checkerboard_scroll_speed:g}", controller.checkerboard_scroll_speed, screen.set_checkerboard_speed, visual_max=c.MAX_CHECKERBOARD_SCROLL_SPEED, allowed_max=c.MAX_CHECKERBOARD_SCROLL_SPEED)
+        screen.compact_unit_marker_zoom_slider = Slider(screen.second_x, slider_ys[4], SETTINGS_SLIDER_WIDTH, f"{COMPACT_MARKER_ZOOM_LABEL}: {zoom:.1f}×", zoom - c.MIN_COMPACT_UNIT_MARKER_ZOOM, screen.set_compact_unit_marker_zoom, visual_max=zoom_span, allowed_max=zoom_span, click_track=True)
+        screen.compact_unit_marker_zoom_slider.disabled = not controller.compact_unit_markers
+        screen.compact_unit_marker_zoom_slider.show_value_when_disabled = True
+        screen.elements.extend([screen.autosave_slider, screen.fps_slider, screen.checkerboard_gradient_slider, screen.checkerboard_speed_slider, screen.compact_unit_marker_zoom_slider])
 
-        display_info_x = screen.second_x + GENERAL_OPTION_SIZE[0] + SETTINGS_INFO_GAP_X
-        for index, (key, callback) in enumerate((("fullscreen", screen.toggle_full), ("show_fps", screen.toggle_fps), ("checkerboard_water", screen.toggle_checkerboard_water))):
-            y = SETTINGS_FIRST_Y + index * GENERAL_ROW_GAP
-            control = Button(screen.second_x, y, GENERAL_OPTION_SIZE, "blue", SETTINGS_INFO[key][0], callback, font_preset="small") if key == "fullscreen" else make_toggle_button(screen.second_x, y, GENERAL_OPTION_SIZE, SETTINGS_INFO[key][0], getattr(screen, key), callback, font_preset="small")
-            if key == "fullscreen" and screen.preview:
-                control.apply_state(enabled=False)
-            screen.elements.append(control)
-            screen.add_setting_info(key, y, x=display_info_x, height=GENERAL_OPTION_SIZE[1])
-        # Use the same MIN_TARGET_FPS..MAX_TARGET_FPS scale as set_fps so rebuilding never moves the handle.
-        screen.fps_slider = Slider(screen.second_x, GENERAL_FIRST_SLIDER_Y, SETTINGS_SLIDER_WIDTH, f"Max FPS: {screen.controller.target_fps}", (screen.controller.target_fps - c.MIN_TARGET_FPS) / (c.MAX_TARGET_FPS - c.MIN_TARGET_FPS), screen.set_fps)
-        screen.checkerboard_gradient_slider = Slider(screen.second_x, GENERAL_FIRST_SLIDER_Y + GENERAL_SLIDER_GAP, SETTINGS_SLIDER_WIDTH, f"Checkerboard Gradient: {screen.controller.checkerboard_gradient_strength:.2f}", screen.controller.checkerboard_gradient_strength, screen.set_checkerboard_gradient, visual_max=c.MAX_CHECKERBOARD_GRADIENT_STRENGTH, allowed_max=c.MAX_CHECKERBOARD_GRADIENT_STRENGTH)
-        screen.checkerboard_speed_slider = Slider(screen.second_x, GENERAL_FIRST_SLIDER_Y + 2 * GENERAL_SLIDER_GAP, SETTINGS_SLIDER_WIDTH, f"Checkerboard Speed: {screen.controller.checkerboard_scroll_speed:g}", screen.controller.checkerboard_scroll_speed, screen.set_checkerboard_speed, visual_max=c.MAX_CHECKERBOARD_SCROLL_SPEED, allowed_max=c.MAX_CHECKERBOARD_SCROLL_SPEED)
-        screen.elements.extend([screen.fps_slider, screen.checkerboard_gradient_slider, screen.checkerboard_speed_slider])
+        links = [
+            ("purple", "Keybinds", screen.open_keybinds, ui_bars.get_ui_image("Keybind.png", scale=0.6)),
+            ("purple", "Mouse Settings", screen.open_mouse_settings, ui_bars.get_ui_image("Blank.png", scale=0.4, directory=c.MOUSE_DIR)),
+        ]
         # A standalone game ships only the classic unit art.
         if not screen.is_standalone:
-            screen.elements.append(Button(screen.second_x, GENERAL_UNIT_ART_Y, SETTINGS_LINK_SIZE, "blue", "Unit Art", screen.open_unit_art, image=ui_bars.get_ui_image("Brush.png", scale=0.6), font_preset="small"))
-        marker_x = screen.second_x + SETTINGS_LINK_SIZE[0] + SETTINGS_LINK_GAP
-        markers_enabled = screen.controller.compact_unit_markers
-        screen.elements.append(make_toggle_button(marker_x, GENERAL_UNIT_ART_Y, GENERAL_OPTION_SIZE, "Compact Unit Markers", markers_enabled, screen.toggle_compact_unit_markers, font_preset="small"))
-        zoom = screen.controller.compact_unit_marker_zoom
-        zoom_span = c.MAX_COMPACT_UNIT_MARKER_ZOOM - c.MIN_COMPACT_UNIT_MARKER_ZOOM
-        marker_zoom_slider = Slider(marker_x, GENERAL_COMPACT_MARKER_SLIDER_Y, GENERAL_OPTION_SIZE[0], f"{COMPACT_MARKER_ZOOM_LABEL}: {zoom:.1f}×", zoom - c.MIN_COMPACT_UNIT_MARKER_ZOOM, screen.set_compact_unit_marker_zoom, visual_max=zoom_span, allowed_max=zoom_span, click_track=True)
-        marker_zoom_slider.disabled = not markers_enabled
-        marker_zoom_slider.show_value_when_disabled = True
-        screen.compact_unit_marker_zoom_slider = marker_zoom_slider
-        screen.elements.append(marker_zoom_slider)
+            links.append(("blue", "Unit Art", screen.open_unit_art, ui_bars.get_ui_image("Brush.png", scale=0.6)))
+        for index, (color, label, callback, image) in enumerate(links):
+            screen.elements.append(Button(screen.second_x + index * (SETTINGS_LINK_SIZE[0] + SETTINGS_LINK_GAP), GENERAL_LINK_Y, SETTINGS_LINK_SIZE, color, label, callback, image=image, font_preset="small"))
 
     elif screen.sub_state == "AI":
         ai_is_on = screen.ai_mode != "OFF"
@@ -273,7 +307,7 @@ def render_settings_buttons(settings_screen):
             screen.ai_thread_slider = Slider(SETTINGS_SECOND_X + 38, SETTINGS_AI_THREAD_Y, SETTINGS_SLIDER_WIDTH, f"Maximum AI Threads: {screen.ai_threads}", (screen.ai_threads - c.MIN_AI_THREADS) / (c.MAX_AI_THREADS - c.MIN_AI_THREADS), screen.set_ai_threads)
             screen.elements.append(screen.ai_thread_slider)
             screen.elements.append(make_toggle_button(SETTINGS_X, SETTINGS_AI_INJECTION_Y, SETTINGS_OPTION_SIZE, SETTINGS_INFO["prompt_injection_protection"][0], screen.prompt_injection_protection, screen.toggle_prompt_injection_protection))
-            screen.add_setting_info("prompt_injection_protection", SETTINGS_AI_INJECTION_Y)
+            screen.elements.append(screen.setting_info_button("prompt_injection_protection", SETTINGS_INFO_X, SETTINGS_AI_INJECTION_Y, SETTINGS_OPTION_SIZE[1]))
 
     # Field rows are shared with drawing so labels, controls and swatches agree.
     for y, kind, key, _label in screen.preference_rows():
@@ -323,7 +357,7 @@ class Settings(Screen):
     GENERAL_RESET_FIELDS = (
         "target_fps", "show_fps", "show_turn_counter", "disable_popup_confirmations", "autosave_interval_turns",
         "checkerboard_water", "checkerboard_gradient_strength", "checkerboard_scroll_speed",
-        "show_strategic_intro_popup", "show_tactical_intro_popup", "show_unclaimed", "map_navigation_mode", "control_mode",
+        "show_strategic_intro_popup", "show_tactical_intro_popup", "show_unclaimed", "center_on_clicked_unit", "map_navigation_mode", "control_mode",
         "battle_display_mode", "army_group_animations", "compact_unit_markers", "compact_unit_marker_zoom", "mouse_button_actions",
     ) + tuple(COLOR_FIELDS)
     CATEGORY_RESET_FIELDS = {
@@ -349,7 +383,7 @@ class Settings(Screen):
         # All content anchors move with the panel; Back remains at the screen edge.
         offset_x = self.content_rect.x - SETTINGS_CONTENT_X
         self.content_x = SETTINGS_X + offset_x
-        self.second_x = SETTINGS_SECOND_X + offset_x
+        self.second_x = GENERAL_RIGHT_X + offset_x
         self.color_swatch_x = GENERAL_COLOR_SWATCH_X + offset_x
         self.bg_color = SETTINGS_BACKGROUND_COLOR
         self.sub_state = "GENERAL"
@@ -373,6 +407,7 @@ class Settings(Screen):
         self.show_strategic_intro_popup = self.controller.show_strategic_intro_popup
         self.show_tactical_intro_popup = self.controller.show_tactical_intro_popup
         self.show_unclaimed = self.controller.show_unclaimed
+        self.center_on_clicked_unit = self.controller.center_on_clicked_unit
 
         self.ai_threads = self.controller.ai_threads
         self.show_fps = self.controller.show_fps
@@ -422,11 +457,16 @@ class Settings(Screen):
         self.cancel_pointer_input()
         super().set_sub_state(state)
 
-    def add_setting_info(self, key, y, *, x=None, height=SETTINGS_OPTION_SIZE[1]):
+    def setting_info_button(self, key, x, y, height):
+        """The [?] button beside a setting control of the given height."""
         title, text = SETTINGS_INFO[key]
-        if x is None:
-            x = self.content_x + SETTINGS_OPTION_SIZE[0] + SETTINGS_INFO_GAP_X
-        self.elements.append(make_info_button(x, y, lambda: dialogs.show_info(title, text), y_offset=(height - c.SIZES["scenario_setting_info"][1]) // 2))
+        return make_info_button(x, y, lambda: dialogs.show_info(title, text), y_offset=(height - c.SIZES["scenario_setting_info"][1]) // 2)
+
+    def additional_events(self, event):
+        # Only General has a scrolling list. A slider drag must not scroll it.
+        if self.sub_state != "GENERAL" or any(isinstance(element, Slider) and element.dragging for element in self.elements):
+            return
+        self.handle_list_scroll(event, content=True)
 
     # ------------------------------------------------------------------ #
     #                       AI PROVIDER TEXT FIELDS                      #
@@ -563,6 +603,14 @@ class Settings(Screen):
         self.show_unclaimed = not self.show_unclaimed
         self.controller.show_unclaimed = self.show_unclaimed
         self.apply_runtime_settings({"show_unclaimed": self.show_unclaimed})
+        self.save_settings()
+        self.refresh_ui()
+
+    def toggle_center_on_clicked_unit(self):
+        """Save whether a left-click on an Orders unit row centers the camera."""
+        self.center_on_clicked_unit = not self.center_on_clicked_unit
+        self.controller.center_on_clicked_unit = self.center_on_clicked_unit
+        self.apply_runtime_settings({"center_on_clicked_unit": self.center_on_clicked_unit})
         self.save_settings()
         self.refresh_ui()
 
@@ -801,13 +849,22 @@ class Settings(Screen):
         """Draws one of the screen's read-only path boxes."""
         ui_elements.draw_text_box(surface, rect, text, pad_x=5)
 
+    def draw_scroll_backdrop(self, surface):
+        """Draw the group headings, clipped with the option list."""
+        font = fonts.get("normal")
+        for label, y in self.list_headings:
+            surface.blit(font.render(label, True, c.UI_TEXT_LIGHT), (self.content_x, y))
+
     def additional_draw(self, surface):
         font = fonts.get("normal")
         heading = fonts.get("heading2").render(dict(self.categories())[self.sub_state], True, c.UI_TEXT_LIGHT)
         surface.blit(heading, (self.content_x, SETTINGS_PANEL_TOP + 22))
         if self.sub_state == "GENERAL":
-            for x, label in ((self.content_x, "Interface & Controls"), (self.second_x, "Display & Appearance")):
-                surface.blit(font.render(label, True, c.UI_TEXT_LIGHT), (x, GENERAL_SECTION_Y))
+            area = self.scroll.content_rect
+            bar_x = area.right + GENERAL_LIST_BAR_GAP
+            frame = pygame.Rect(area.x, area.y, bar_x + GENERAL_LIST_BAR_WIDTH - area.x, area.height)
+            pygame.draw.rect(surface, SETTINGS_PANEL_BORDER, frame.inflate(2 * GENERAL_LIST_BORDER_PAD, 2 * GENERAL_LIST_BORDER_PAD), 1)
+            self.draw_list_scrollbar(surface, bar_x, area.y, area.height, width=GENERAL_LIST_BAR_WIDTH)
         for y, kind, key, label in self.preference_rows():
             if kind == "dir":
                 surface.blit(font.render(label, True, c.UI_TEXT_LIGHT), (self.content_x, y - 30))
@@ -815,7 +872,7 @@ class Settings(Screen):
             else:
                 surface.blit(fonts.get("small").render(label, True, c.UI_TEXT_LIGHT), (self.second_x, y + 6))
                 # Swatches stay flat so the selected color is shown accurately.
-                swatch = pygame.Rect(self.color_swatch_x, y, self.COLOR_BOX_W, GENERAL_OPTION_SIZE[1])
+                swatch = pygame.Rect(self.color_swatch_x, y, self.COLOR_BOX_W, GENERAL_COLOR_SWATCH_HEIGHT)
                 pygame.draw.rect(surface, getattr(self, key), swatch)
                 pygame.draw.rect(surface, SETTINGS_PANEL_BORDER, swatch, 1)
         if self.sub_state == "AI" and self.ai_mode != "OFF":

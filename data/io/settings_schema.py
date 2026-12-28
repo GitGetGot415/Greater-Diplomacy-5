@@ -137,6 +137,7 @@ SETTINGS_FIELDS = (
     _field("music_pitch_timeline", "music_pitch_timeline",
            coerce=_coerce_music_pitch_timeline),
     _field("show_unclaimed", "show_unclaimed"),
+    _field("center_on_clicked_unit", "center_on_clicked_unit"),
     _field("openrouter_api_key", "openrouter_api_key"),
     _field("openrouter_model", "openrouter_model"),
     _field("custom_base_url", "custom_base_url"),

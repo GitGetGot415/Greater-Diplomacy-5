@@ -38,6 +38,7 @@ GOLDEN_JSON_KEYS = {
     "compact_unit_markers", "compact_unit_marker_zoom",
     "music_pitch_timeline",
     "show_unclaimed",
+    "center_on_clicked_unit",
     "openrouter_api_key", "openrouter_model",
     "custom_base_url", "custom_api_key", "custom_model",
     "checkerboard_gradient_strength",
@@ -388,10 +389,80 @@ class SettingsCategoryTests(unittest.TestCase):
         self.save = settings.queries.save_cached_json
         self.screen = settings.Settings(self.controller)
 
+    def find(self, matches):
+        """Return a matching control, scrolling the General list until its center is inside the list."""
+        scroll = self.screen.scroll
+        while True:
+            for element in self.screen.elements:
+                if matches(element) and (not getattr(element, "is_scrollable", False) or scroll.content_rect.collidepoint(element.rect.center)):
+                    return element
+            self.assertGreater(scroll.value, scroll.limit, "The control is not on this page")
+            self.screen.handle_list_scroll(self.pygame.event.Event(self.pygame.MOUSEWHEEL, x=0, y=-1))
+
     def click(self, label):
-        button = next(element for element in self.screen.elements if element.text == label)
-        for kind in (self.pygame.MOUSEBUTTONDOWN, self.pygame.MOUSEBUTTONUP):
-            self.screen.handle_events([self.pygame.event.Event(kind, button=1, pos=button.rect.center)])
+        self.screen.scroll.value = 0
+        self.screen.refresh_ui()
+        self.press(self.find(lambda element: element.text == label).rect.center)
+
+    def press(self, position):
+        with mock.patch.object(self.pygame.mouse, "get_pos", return_value=position):
+            for kind in (self.pygame.MOUSEBUTTONDOWN, self.pygame.MOUSEBUTTONUP):
+                self.screen.handle_events([self.pygame.event.Event(kind, button=1, pos=position)])
+
+    def test_general_list_scrolls_to_every_option_and_keeps_its_position(self):
+        seen = set()
+        scroll = self.screen.scroll
+        while True:
+            seen.update(element.callback for element in self.screen.elements if getattr(element, "is_scrollable", False) and element.text != "?")
+            if scroll.value == scroll.limit:
+                break
+            self.screen.handle_events([self.pygame.event.Event(self.pygame.MOUSEWHEEL, x=0, y=-1)])
+        for callback in (self.screen.toggle_turn_counter, self.screen.toggle_popup_confirmations, self.screen.cycle_control_mode,
+                         self.screen.toggle_map_navigation_mode, self.screen.toggle_center_on_clicked_unit, self.screen.toggle_show_unclaimed,
+                         self.screen.toggle_army_group_animations, self.screen.toggle_battle_display_mode, self.screen.toggle_compact_unit_markers,
+                         self.screen.toggle_full, self.screen.toggle_fps, self.screen.toggle_checkerboard_water):
+            self.assertIn(callback, seen)
+
+        from types import SimpleNamespace
+        self.assertLess(scroll.value, 0)
+        before = scroll.value
+        states = {name: object() for name in ("MAP", "MENU", "REALTIME_LOBBY", "REALTIME_REMOTE_LOBBY", "KEYBINDS")}
+        self.screen.on_enter(SimpleNamespace(states=states), states["KEYBINDS"])
+        self.assertEqual(scroll.value, before)
+
+    def test_slider_drag_does_not_scroll_the_general_list(self):
+        slider = self.screen.fps_slider
+        start = slider.handle_rect.center
+        inside_list = self.screen.scroll.content_rect.center
+        self.screen.handle_events([self.pygame.event.Event(self.pygame.MOUSEBUTTONDOWN, button=1, pos=start)])
+        self.screen.handle_events([self.pygame.event.Event(self.pygame.MOUSEMOTION, pos=inside_list, rel=(-300, -100), mobile_touch=True)])
+        self.screen.handle_events([self.pygame.event.Event(self.pygame.MOUSEWHEEL, x=0, y=-1)])
+        self.assertTrue(slider.dragging)
+        self.assertEqual(self.screen.scroll.value, 0)
+        self.assertEqual(self.controller.target_fps, c.MIN_TARGET_FPS)
+
+    def test_dragging_the_general_list_scrolls_without_pressing_an_option(self):
+        before = settings_schema.from_controller(self.controller)
+        start = self.find(lambda element: element.callback == self.screen.toggle_show_unclaimed).rect.center
+        end = (start[0], start[1] - 60)
+        with mock.patch.object(self.pygame.mouse, "get_pos", return_value=start):
+            self.screen.handle_events([self.pygame.event.Event(self.pygame.MOUSEBUTTONDOWN, button=1, pos=start)])
+        with mock.patch.object(self.pygame.mouse, "get_pos", return_value=end):
+            self.screen.handle_events([self.pygame.event.Event(self.pygame.MOUSEMOTION, pos=end, rel=(0, -60), buttons=(1, 0, 0))])
+            self.screen.handle_events([self.pygame.event.Event(self.pygame.MOUSEBUTTONUP, button=1, pos=end)])
+        self.assertLess(self.screen.scroll.value, 0)
+        self.assertEqual(settings_schema.from_controller(self.controller), before)
+
+    def test_center_on_clicked_unit_starts_on_and_can_be_saved_and_reset(self):
+        self.assertTrue(settings_schema.from_json_dict({"show_fps": False})["center_on_clicked_unit"])
+        for enabled in (False, True, False):
+            self.press(self.find(lambda element: element.callback == self.screen.toggle_center_on_clicked_unit).rect.center)
+            saved = self.save.call_args.args[1]
+            self.assertEqual(settings_schema.from_json_dict(saved)["center_on_clicked_unit"], enabled)
+            self.assertEqual(c.CENTER_ON_CLICKED_UNIT, enabled)
+        self.screen.reset_category_defaults()
+        self.assertTrue(self.save.call_args.args[1]["center_on_clicked_unit"])
+        self.assertTrue(c.CENTER_ON_CLICKED_UNIT)
 
     def test_tutorial_controls_save_independent_choices_and_reset_both(self):
         for tactical_mode, label in ((False, "Show Strategic Tutorial"), (True, "Show Tactical Tutorial")):
@@ -433,7 +504,7 @@ class SettingsCategoryTests(unittest.TestCase):
     def test_turn_counter_starts_off_and_can_be_saved_and_reset(self):
         self.assertFalse(settings_schema.from_json_dict({})["show_turn_counter"])
         for enabled in (True, False, True):
-            button = next(element for element in self.screen.elements if element.callback == self.screen.toggle_turn_counter)
+            button = self.find(lambda element: element.callback == self.screen.toggle_turn_counter)
             self.click(button.text)
             saved = self.save.call_args.args[1]
             self.assertEqual(settings_schema.from_json_dict(saved)["show_turn_counter"], enabled)
@@ -446,7 +517,7 @@ class SettingsCategoryTests(unittest.TestCase):
         self.assertFalse(settings_schema.from_json_dict({})["disable_popup_confirmations"])
 
         def toggle():
-            button = next(element for element in self.screen.elements if element.callback == self.screen.toggle_popup_confirmations)
+            button = self.find(lambda element: element.callback == self.screen.toggle_popup_confirmations)
             self.click(button.text)
 
         with mock.patch.object(self.settings.dialogs, "ask_yes_no") as ask, mock.patch.object(self.screen, "draw"):
@@ -484,7 +555,7 @@ class SettingsCategoryTests(unittest.TestCase):
         self.assertEqual(c.COMPACT_UNIT_MARKER_ZOOM, zoom)
 
         for enabled in (False, True):
-            button = next(element for element in self.screen.elements if element.callback == self.screen.toggle_compact_unit_markers)
+            button = self.find(lambda element: element.callback == self.screen.toggle_compact_unit_markers)
             self.click(button.text)
             self.assertEqual(c.COMPACT_UNIT_MARKERS, enabled)
             self.assertEqual(self.screen.compact_unit_marker_zoom_slider.disabled, not enabled)
