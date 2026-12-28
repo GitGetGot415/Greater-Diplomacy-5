@@ -15,6 +15,7 @@ invites and manual port forwarding continue to work unchanged.
 
 from __future__ import annotations
 
+import html
 import http.client
 import ipaddress
 import json
@@ -30,7 +31,6 @@ import xml.etree.ElementTree as element_tree
 from dataclasses import dataclass, field
 from typing import Any, Callable
 from urllib.parse import urljoin, urlsplit
-from xml.sax.saxutils import escape, quoteattr
 
 from data.platform import IS_WEB
 
@@ -400,11 +400,11 @@ def _router_response(target: str | urllib.request.Request, limit: int, timeout: 
 
 def _soap_request(control_url: str, service_type: str, action: str, arguments: dict[str, str],
                   timeout: float) -> bytes:
-    values = "".join(f"<{name}>{escape(value)}</{name}>" for name, value in arguments.items())
+    values = "".join(f"<{name}>{html.escape(value)}</{name}>" for name, value in arguments.items())
     body = ("<?xml version=\"1.0\"?>"
             "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" "
             "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\">"
-            f"<s:Body><u:{action} xmlns:u={quoteattr(service_type)}>{values}</u:{action}>"
+            f"<s:Body><u:{action} xmlns:u=\"{html.escape(service_type)}\">{values}</u:{action}>"
             "</s:Body></s:Envelope>").encode("utf-8")
     request = urllib.request.Request(control_url, data=body, method="POST", headers={
         "Content-Type": "text/xml; charset=\"utf-8\"",
