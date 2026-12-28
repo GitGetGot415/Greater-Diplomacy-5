@@ -25,6 +25,17 @@ OUTPUT = ROOT / "data" / "migrations" / "released_content.py"
 UNIT_DATA = "data/json/unit_data.json"
 BUILDING_DATA = "data/json/building_data.json"
 LINE_WIDTH = 100
+#: Approved year changes for released equipment that kept its name: (name, old year, new year).
+#: The inventory records the new year, because a load keeps the name and gives the unit its current meaning.
+#: Every other changed meaning stops generation.
+REDATED_EQUIPMENT = {
+    ("Modern Cavalry I", 1930, 1934),
+    ("Modern Cavalry II", 1934, 1938),
+    ("Modern Cavalry III", 1938, 1942),
+    ("Modern Cavalry IV", 1942, 1946),
+    ("Modern Cavalry V", 1946, 1950),
+    ("Modern Cavalry VI", 1950, 1954),
+}
 
 
 def git(*args):
@@ -53,6 +64,11 @@ def release_commits():
     return dict(sorted(releases.items(), key=lambda item: migrations.version_number(item[0])))
 
 
+def equipment_meaning_allowed(name, old, new):
+    """Return whether new repeats the old (family, track, year) or is an approved year change."""
+    return old == new or (old[:2] == new[:2] and (name, old[2], new[2]) in REDATED_EQUIPMENT)
+
+
 def validate_inventory(inventory):
     """Refuse to replace an inventory with fewer releases or released names."""
     if not inventory["RELEASES"]:
@@ -76,9 +92,12 @@ def validate_inventory(inventory):
         if missing:
             raise ValueError(f"Regeneration would remove {name}: {', '.join(missing)}. "
                              "Check the release history and libraries; the existing inventory was kept.")
-        if name in ("RELEASES", "EQUIPMENT") and any(values[stamp] != commit for stamp, commit in old.items()):
-            detail = "recorded release commits" if name == "RELEASES" else "historical equipment meanings"
-            raise ValueError(f"Regeneration would change {detail}. "
+        if name == "RELEASES" and any(values[stamp] != commit for stamp, commit in old.items()):
+            raise ValueError("Regeneration would change recorded release commits. "
+                             "Check the full Git history; the existing inventory was kept.")
+        if name == "EQUIPMENT" and any(not equipment_meaning_allowed(unit, meaning, values[unit])
+                                       for unit, meaning in old.items()):
+            raise ValueError("Regeneration would change historical equipment meanings. "
                              "Check the full Git history; the existing inventory was kept.")
 
 
@@ -142,9 +161,10 @@ def main():
             unit_families.add(unit_family(name, stats))
             description = equipment_description(name, stats)
             if description is not None:
-                if name in equipment and equipment[name] != description:
-                    raise ValueError(f"Released unit {name}: conflicting historical equipment meanings. "
-                                     "Keep the existing inventory and define an explicit compatibility rule.")
+                if name in equipment and not equipment_meaning_allowed(name, equipment[name], description):
+                    raise ValueError(f"Released unit {name}: conflicting historical equipment meanings "
+                                     f"{equipment[name]} and {description}. Keep the existing inventory and "
+                                     "define an explicit compatibility rule, such as REDATED_EQUIPMENT.")
                 equipment[name] = description
         for name in read_json(commit, BUILDING_DATA):
             buildings.add(name)

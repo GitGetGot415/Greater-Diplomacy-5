@@ -1071,6 +1071,38 @@ class ReleasedContentWriterTests(unittest.TestCase):
                     "BUILDING_FAMILIES": ("Fixture Building",),
                     "EQUIPMENT": {"Fixture I": ("Fixture", "fixture", 1900)}})
 
+    def test_approved_equipment_redate_records_only_the_new_year(self):
+        def library(year, family="Fixture Settings"):
+            return {"Fixture Unit I": {"metadata": {"family": family,
+                                                    "research": {"tech": "fixture", "year": year}}}}
+
+        building = {"Fixture Building Lvl 1": {}}
+        previous = self.inventory_text(EQUIPMENT={"Fixture Unit I": ("Fixture Settings", "fixture", 1800)})
+
+        def generate(newer):
+            with mock.patch.object(write_released_content, "REDATED_EQUIPMENT", {("Fixture Unit I", 1800, 1900)}), \
+                    mock.patch.object(write_released_content, "release_commits",
+                                      return_value={"v1": "fixture", "v2": "newer"}), \
+                    mock.patch.object(write_released_content, "read_json",
+                                      side_effect=[library(1800), building, newer, building]), \
+                    mock.patch.object(Path, "exists", return_value=True), \
+                    mock.patch.object(Path, "read_text", return_value=previous), \
+                    mock.patch.object(Path, "write_text") as write, mock.patch("builtins.print"):
+                try:
+                    write_released_content.main()
+                except ValueError:
+                    write.assert_not_called()
+                    raise
+            generated = {}
+            exec(compile(write.call_args.args[0], "released_content.py", "exec"), generated)
+            return generated["EQUIPMENT"]
+
+        self.assertEqual(generate(library(1900)), {"Fixture Unit I": ("Fixture Settings", "fixture", 1900)})
+        for newer in (library(1901), library(1900, "Other Family")):
+            with self.subTest(newer=newer), \
+                    self.assertRaisesRegex(ValueError, "conflicting historical equipment meanings"):
+                generate(newer)
+
     def test_generator_can_import_before_its_output_exists(self):
         code = ("import sys; sys.modules['data.migrations.released_content'] = None; "
                 "import scripts.data.write_released_content")
