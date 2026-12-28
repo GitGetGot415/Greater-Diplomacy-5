@@ -126,6 +126,7 @@ SECTION_PANELS = [
 BAR_BORDER_COLOR = (100, 100, 100)
 BAR_YIELD_COLOR = (150, 255, 150)
 BAR_STAT_COLOR = (200, 200, 200)
+BAR_PENALTY_COLOR = (255, 100, 100)
 
 class Production_Screen(Screen):
     back_state = "MAP"
@@ -410,9 +411,10 @@ class Production_Screen(Screen):
                                 (lambda: self.buy_unit(unit_name)) if can_activate else _no_action)
 
         stats = {**self._trained_stats(unit_name), **quote.cost, "production_time": quote.order["turns_remaining"]}
-        if stats.get("air_role") == "fighter" and id(stats) not in self.air_damage_labels:
-            text = f"(Air Dmg x{stats.get('air_attack_multiplier', 1.0):g})"
-            self.air_damage_labels[id(stats)] = fonts.get("small").render(text, True, c.COLOR_SUCCESS_GREEN)
+        air_damage = stats.get("air_attack_multiplier", 1.0)
+        if (stats.get("air_role") == "fighter" or air_damage != 1) and id(stats) not in self.air_damage_labels:
+            self.air_damage_labels[id(stats)] = fonts.get("small").render(
+                f"(Air Dmg x{air_damage:g})", True, BAR_PENALTY_COLOR if air_damage < 1 else c.COLOR_SUCCESS_GREEN)
         # Shrinks to keep its right edge fixed when x_offset > 0 (the Infantry
         # row's Mot/Mec toggles push its button right) so every bar's right
         # edge still lines up regardless of which row it belongs to.

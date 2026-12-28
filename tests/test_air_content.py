@@ -320,6 +320,13 @@ class AirRulesTests(unittest.TestCase):
                                 for line in traits))
             self.assertTrue(any(f"{stats['air_attack_multiplier']:g}" in line for line in traits))
             self.assertTrue(any(f"{stats['air_range_px']:g}" in line for line in traits))
+        stats = {"air_role": "bomber", "air_range_px": 80}
+        with mock.patch.object(queries, "get_unit_library", return_value={"Test Bomber": stats}):
+            plain = queries.get_air_unit_traits("Test Bomber")
+            stats["air_attack_multiplier"] = 0.25
+            weak = queries.get_air_unit_traits("Test Bomber")
+        self.assertEqual(len(weak), len(plain) + 1)
+        self.assertTrue(any("0.25" in line for line in weak))
         stats = {"air_role": "rocket", "air_range_px": 80,
                  "air_consumable": True, "air_interception_immune": True}
         with mock.patch.object(queries, "get_unit_library", return_value={"Test Rocket": stats}):
@@ -686,24 +693,28 @@ class AirScreenTests(unittest.TestCase):
             self.assertEqual(self.research.get_display_name(tech, level), queries.get_unit_display_name(name))
             self.assertEqual(self.research.tech_year(tech, level), self.research.tech_tree[tech]["years"][level - 1])
 
-    def test_production_fighter_labels_use_current_multipliers_and_cache_results(self):
+    def test_production_air_damage_labels_use_current_multipliers_and_cache_results(self):
         from ui.rendering.font_manager import fonts
         library = dict(self.production.unit_library)
         fighters = [name for name, stats in library.items() if stats.get("air_role") == "fighter"]
-        # Use an artificial multiplier to check data propagation.
+        weak, plain = [name for name, stats in library.items() if stats.get("air_role") == "bomber"][:2]
+        # Use artificial multipliers to check data propagation. A plane that is not a fighter has a label only if it has a multiplier.
         library[fighters[0]] = dict(library[fighters[0]], air_attack_multiplier=2.75)
+        library[weak] = dict(library[weak], air_attack_multiplier=0.25)
+        library[plain] = {key: value for key, value in library[plain].items() if key != "air_attack_multiplier"}
         self.enterContext(mock.patch.object(self.production, "unit_library", library))
-        self.map.world.nation_data[self.country]["custom_production_units"] = fighters
+        self.map.world.nation_data[self.country]["custom_production_units"] = fighters + [weak, plain]
         font_get = fonts.get
         small_font = mock.Mock(wraps=font_get("small"))
         with mock.patch.object(fonts, "get", side_effect=lambda name: small_font if name == "small" else font_get(name)):
             self.production.start_with_province(self.province, self.map)
         rows = [stats for _, stats, _, kind in self.production.active_bars if kind == "UNIT"]
-        fighter_stats = {id(stats): stats for stats in rows if stats.get("air_role") == "fighter"}
+        labeled = {id(stats): stats for stats in rows if stats.get("air_role") == "fighter" or stats.get("air_attack_multiplier", 1.0) != 1.0}
+        self.assertIn(0.25, [stats.get("air_attack_multiplier") for stats in labeled.values()])
         labels = dict(self.production.air_damage_labels)
-        self.assertEqual(set(labels), set(fighter_stats))
+        self.assertEqual(set(labels), set(labeled))
         rendered_text = [call.args[0] for call in small_font.render.call_args_list]
-        for stats in fighter_stats.values():
+        for stats in labeled.values():
             self.assertIn(f"(Air Dmg x{stats.get('air_attack_multiplier', 1.0):g})", rendered_text)
         self.production.additional_draw(self.surface)
         self.production.additional_draw(self.surface)

@@ -57,6 +57,16 @@ class AirMissionPlanningTests(unittest.TestCase):
         self.assertEqual(self.screen["order"], queries.canonical_air_order(
             self.game, self.screen, self.base, self.screen["order"]))
 
+    def test_a_weak_air_multiplier_does_not_plan_the_strongest_wing_last(self):
+        self.library["Support Wing"]["air_attack_multiplier"] = 0.5
+        self.library["Heavy Wing"] = dict(self.library["Support Wing"], attack=900)
+        wings = [(wing(self.base, "Heavy Wing"), self.base), (self.support, self.base), (self.screen, self.base)]
+        # Every aircraft is checked for repair in the order the AI plans them.
+        with patch.dict(self.game.world.scenario_settings, {"fog_of_war": False}), \
+                patch.object(ai_air_orders, "_aircraft_repair_order", return_value=None) as planned:
+            ai_air_orders.assign_air_orders(self.game, "A", wings)
+        self.assertEqual([call.args[2]["type"] for call in planned.call_args_list], ["Screen Wing", "Heavy Wing", "Support Wing"])
+
     def test_another_interceptor_strikes_after_cover_saturates(self):
         # A target valuable enough that even an interceptor's light strike
         # pays; the AI never flies a strike it projects to lose.

@@ -435,7 +435,7 @@ def assign_air_orders(context, country, units_info, *, factories=None, known_sup
     # Plan stronger interceptors first. Unit names do not define the preference.
     units_info.sort(key=lambda item: item[0].get("attack", 0)
                     * combat_rules.effective_damage_multiplier(item[0], world_state.nation_data)
-                    * interception_bonus(item[0]), reverse=True)
+                    * max(0, interception_bonus(item[0])), reverse=True)
 
     # --- 1. Housekeeping ----------------------------------------------------
     pool = []  # (unit, base, candidates) free for a mission
