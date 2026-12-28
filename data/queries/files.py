@@ -79,7 +79,7 @@ def read_saved_content_summary(directory):
         # Dates are display-only here. The loader owns defaults and conversion.
         day, month, year = date.get("day"), date.get("month"), date.get("year")
         if all(isinstance(value, int) for value in (day, month, year)) and 0 <= month < 12:
-            result["date_label"] = f"{day}/{month + 1}/{year}"
+            result["date_label"] = f"{day}/{month + 1}/{f'{-year} BC' if year < 0 else year}"
             details.append(f"Game date: {result['date_label']} (day/month/year)")
         if isinstance(date.get("total_turns"), int):
             details.append(f"Turn: {date['total_turns']}")

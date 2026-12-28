@@ -1,7 +1,25 @@
+import re
+
 import data.constants as c
 
 DAYS_PER_MONTH = 30
 MONTHS_PER_YEAR = 12
+MONTH_NAMES = ("January", "February", "March", "April", "May", "June",
+               "July", "August", "September", "October", "November", "December")
+
+
+def day_number(date):
+    """Read the text from get_date_string as a count of days, or None.
+
+    Negative years are BC. The calendar includes a year 0, shown as 0 AD.
+    """
+    found = re.match(r"\s*(\d+)\s+([A-Za-z]+),\s*(\d+)\s*(AD|BC)?", str(date or ""))
+    if not found or found.group(2) not in MONTH_NAMES:
+        return None
+    year = int(found.group(3)) * (-1 if found.group(4) == "BC" else 1)
+    months = year * MONTHS_PER_YEAR + MONTH_NAMES.index(found.group(2))
+    return months * DAYS_PER_MONTH + int(found.group(1))
+
 
 class TimeHandler:
     def __init__(self, start_year=c.START_YEAR):
@@ -9,11 +27,6 @@ class TimeHandler:
         self.month_index = 0
         self.year = start_year
         self.total_turns = 0 # Track turns since the scenario started
-        
-        self.months = [
-            "January", "February", "March", "April", "May", "June",
-            "July", "August", "September", "October", "November", "December"
-        ]
 
     def process_time(self, amount=15):
         """Increments the day and handles overflow into months and years."""
@@ -44,5 +57,5 @@ class TimeHandler:
 
     def get_date_string(self):
         """Returns a formatted string for the UI."""
-        month_name = self.months[self.month_index]
-        return f"{self.day} {month_name}, {self.year} AD"
+        month_name = MONTH_NAMES[self.month_index]
+        return f"{self.day} {month_name}, {abs(self.year)} {'BC' if self.year < 0 else 'AD'}"

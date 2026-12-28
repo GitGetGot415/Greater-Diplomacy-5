@@ -105,17 +105,22 @@ def condition_operators(world, variable=None):
     return scenario_rules.variable_operators(scenario_rules.script_variable(world, variable))
 
 
+def _date_text(year, month, day):
+    """Write YYYY-MM-DD, with a minus sign before a BC year."""
+    return f"{'-' if year < 0 else ''}{abs(year):04d}-{month:02d}-{day:02d}"
+
+
 def date_text(time_manager):
-    return f"{time_manager.year:04d}-{time_manager.month_index + 1:02d}-{time_manager.day:02d}"
+    return _date_text(time_manager.year, time_manager.month_index + 1, time_manager.day)
 
 
 def parse_date(value):
     try:
-        year, month, day = map(int, value.split("-"))
+        year, month, day = map(int, value.rsplit("-", 2))
     except ValueError:
         return None
-    if (1 <= year and 1 <= month <= MONTHS_PER_YEAR and 1 <= day <= DAYS_PER_MONTH
-            and value == f"{year:04d}-{month:02d}-{day:02d}"):
+    if (1 <= month <= MONTHS_PER_YEAR and 1 <= day <= DAYS_PER_MONTH
+            and value == _date_text(year, month, day)):
         return year, month, day
     return None
 

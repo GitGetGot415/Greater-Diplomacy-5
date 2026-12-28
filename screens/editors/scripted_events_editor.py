@@ -143,7 +143,7 @@ Make Peace With, Be In Faction With, and Trade With work in both directions. The
 Rules do not stop map editor setup or spectator controls. A country that becomes a subject still joins its new master's faction, and a guarantee can still pull a country into a war."""
 
 
-UNTIL_ERROR = "Use a turn number or YYYY-MM-DD. In GD5 every month has 30 days."
+UNTIL_ERROR = "Use a turn number or YYYY-MM-DD, or -YYYY-MM-DD for BC. In GD5 every month has 30 days."
 
 
 # ==========================================

@@ -16,6 +16,7 @@ from ui.widgets import text_utils
 from ui.widgets.table_screen import TableScreen, TableColumn
 from screens.game.research import ResearchCountrySelectScreen
 from map_logic.diplomacy import diplomacy_messages
+from map_logic.system32.time_handler import MONTH_NAMES, day_number
 from ui.widgets.text_detail_screen import TextDetailScreen
 from ui.navigation import screen_runner
 from data.platform import LoadingSteps
@@ -265,8 +266,7 @@ def open_spectator_messages(map_screen):
 
     all_msgs = []
     seen_notices = set()
-    months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-    month_pattern = re.compile(r"\b(?:" + "|".join(months) + r")\b")
+    month_pattern = re.compile(r"\b(?:" + "|".join(MONTH_NAMES) + r")\b")
 
     def display_date(value):
         return month_pattern.sub(lambda match: match.group()[:3].capitalize(), str(value))
@@ -286,17 +286,10 @@ def open_spectator_messages(map_screen):
                             continue
                         seen_notices.add(key)
                     date_str = msg.get("date", "Unknown")
-                    sort_val = 0
-                    try:
-                        if date_str != "Unknown":
-                            parts = date_str.replace(",", "").replace(" AD", "").split(" ")
-                            if len(parts) >= 3:
-                                d = int(parts[0])
-                                m = months.index(parts[1]) if parts[1] in months else 0
-                                y = int(parts[2])
-                                sort_val = (y * 360) + (m * 30) + d
-                    except ValueError:
-                        pass
+                    sort_val = day_number(date_str)
+                    if sort_val is None:
+                        # Undated messages stay the oldest, before any BC date.
+                        sort_val = float("-inf")
 
                     sender_name = queries.get_country_display_name(sender, map_screen.world.nation_data)
                     receiver_name = queries.get_country_display_name(c_name, map_screen.world.nation_data)

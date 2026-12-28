@@ -11,7 +11,6 @@ working.
 
 from map_logic.diplomacy.action_definitions import LITE_RESPONSE_KEYS, REFUSAL_RESPONSE_KEYS, UNILATERAL_ACTIONS
 import collections
-import re
 
 import data.constants as c
 from map_logic.ai import ai_tuning
@@ -21,6 +20,7 @@ from map_logic.ai import ai_prompts
 from map_logic.diplomacy import diplomacy_messages
 
 from map_logic.diplomacy import deal as deal_mod, global_rules, volunteers, military_attaches, peace_scope, restrictions, war_actions, war_calls
+from map_logic.system32.time_handler import day_number
 
 
 def _to_int(value, default=0):
@@ -349,20 +349,6 @@ def labelled(nation_data, nation, other):
     return f"{other} ({standing})" if standing else other
 
 
-_MONTHS = ("January", "February", "March", "April", "May", "June", "July",
-           "August", "September", "October", "November", "December")
-
-
-def _day_number(date):
-    """A date string as time_handler writes it ("30 September, 1939 AD"), as a
-    count of days, or None. The game's calendar has twelve 30-day months."""
-    found = re.match(r"\s*(\d+)\s+([A-Za-z]+),\s*(\d+)\s*(AD|BC)?", str(date or ""))
-    if not found or found.group(2) not in _MONTHS:
-        return None
-    year = int(found.group(3)) * (-1 if found.group(4) == "BC" else 1)
-    return year * 360 + _MONTHS.index(found.group(2)) * 30 + int(found.group(1))
-
-
 #: Turns of slack between a declaration's date and the war's recorded start:
 #: the declaration is dated when it is sent, and war_durations starts counting
 #: when the war is processed.
@@ -383,7 +369,7 @@ def war_origin(nation_data, nation, enemy, current_date=None, days_per_turn=None
     the current war (war_durations), which belongs to an earlier war between
     them. Without a current date the age check cannot run, so it is None too.
     """
-    today = _day_number(current_date)
+    today = day_number(current_date)
     if today is None:
         return None
     data = nation_data.get(nation) or {}
@@ -402,7 +388,7 @@ def war_origin(nation_data, nation, enemy, current_date=None, days_per_turn=None
             who = "you"
         else:
             continue
-        declared = _day_number(msg.get("date"))
+        declared = day_number(msg.get("date"))
         if declared is None or declared < earliest:
             return None
         return who, msg.get("date")

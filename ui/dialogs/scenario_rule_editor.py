@@ -85,7 +85,7 @@ def edit_fields(map_screen, country_id, rule, entry, save, back, *, choose, redr
                     accept(value)
                 else:
                     redraw()
-                    dialogs.show_error("Invalid Date", "Use YYYY-MM-DD. In GD5 every month has 30 days.",
+                    dialogs.show_error("Invalid Date", "Use YYYY-MM-DD, or -YYYY-MM-DD for BC. In GD5 every month has 30 days.",
                                        on_result=lambda: edit(index))
 
             redraw()
