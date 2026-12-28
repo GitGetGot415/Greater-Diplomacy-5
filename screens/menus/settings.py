@@ -23,7 +23,7 @@ MAX_MODEL_NAME_LENGTH = 150
 SETTINGS_CATEGORIES = (("GENERAL", "General"), ("AI", "LLM AI"), ("FILES", "Default Paths"))
 SETTINGS_MARGIN = 32
 SETTINGS_PANEL_TOP = 100
-SETTINGS_PANEL_HEIGHT = 568
+SETTINGS_PANEL_HEIGHT = 604
 SETTINGS_NAV_WIDTH = 240
 SETTINGS_PANEL_GAP = 18
 SETTINGS_CONTENT_X = SETTINGS_MARGIN + SETTINGS_NAV_WIDTH + SETTINGS_PANEL_GAP
@@ -37,8 +37,8 @@ SETTINGS_FIRST_Y = SETTINGS_PANEL_TOP + 80
 SETTINGS_NAV_SIZE = (SETTINGS_NAV_WIDTH - 24, 44)
 SETTINGS_NAV_GAP = 58
 SETTINGS_OPTION_SIZE = (c.SIZES["setting_option"][0], 32)
-SETTINGS_LINK_SIZE = (180, 60)
-SETTINGS_LINK_GAP = 20
+SETTINGS_LINK_SIZE = (330, 43)
+SETTINGS_LINK_GAP = 6
 SETTINGS_SLIDER_WIDTH = 300
 SETTINGS_BACK_POS = (SETTINGS_MARGIN, 28)
 SETTINGS_RESET_Y = SETTINGS_PANEL_TOP + SETTINGS_PANEL_HEIGHT - 56
@@ -61,25 +61,22 @@ SETTINGS_CLEAR_BTN_GAP_X = 10
 SETTINGS_PANEL_COLOR = (34, 40, 52)
 SETTINGS_PANEL_BORDER = (90, 110, 140)
 SETTINGS_BACKGROUND_COLOR = (32, 34, 40)
-# General: a scrolling list of option buttons on the left, everything else on the right.
+# General: two columns of option buttons on the left, everything else on the right.
 GENERAL_LIST_BUTTON_SIZE = (220, 30)
-GENERAL_LIST_ROW_HEIGHT = 34
+GENERAL_LIST_ROW_HEIGHT = 44
 GENERAL_LIST_INFO_GAP = 8
-GENERAL_LIST_HEADING_OFFSET_Y = 8
-GENERAL_LIST_HEIGHT = 420
+GENERAL_LIST_HEADING_OFFSET_Y = 12
 GENERAL_LIST_WIDTH = GENERAL_LIST_BUTTON_SIZE[0] + GENERAL_LIST_INFO_GAP + c.SIZES["scenario_setting_info"][0]
-GENERAL_LIST_BAR_GAP = 8
-GENERAL_LIST_BAR_WIDTH = 15
-GENERAL_LIST_BORDER_PAD = 6
-GENERAL_RIGHT_X = SETTINGS_X + 322
+GENERAL_LIST_COLUMN_GAP = 14
+GENERAL_RIGHT_X = SETTINGS_X + 572
 GENERAL_FIRST_SLIDER_Y = SETTINGS_FIRST_Y + 25
 GENERAL_SLIDER_GAP = 52
 GENERAL_COLOR_Y = GENERAL_FIRST_SLIDER_Y + 5 * GENERAL_SLIDER_GAP - 13
 GENERAL_COLOR_ROW_GAP = 38
-GENERAL_COLOR_LABEL_WIDTH = 200
+GENERAL_COLOR_LABEL_WIDTH = 170
 GENERAL_COLOR_SWATCH_X = GENERAL_RIGHT_X + GENERAL_COLOR_LABEL_WIDTH
 GENERAL_COLOR_SWATCH_HEIGHT = 30
-GENERAL_COLOR_BUTTON_SIZE = (76, 30)
+GENERAL_COLOR_BUTTON_SIZE = (56, 30)
 GENERAL_COLOR_GAP = 8
 GENERAL_LINK_Y = GENERAL_COLOR_Y + 2 * GENERAL_COLOR_ROW_GAP + 12
 COMPACT_MARKER_ZOOM_LABEL = "Compact Marker Zoom"
@@ -193,9 +190,9 @@ def autosave_interval_text(interval):
     return f"Autosave Every: {count_label(interval, 'Turn')}"
 
 
-def general_list_rows(screen):
-    """The General list in order: a heading string, or (setting, kind, callback)."""
-    rows = [
+def general_list_columns(screen):
+    """The General options as two columns. Each row is a heading string, or (setting, kind, callback)."""
+    left = [
         "Interface",
         ("show_strategic_intro_popup", "toggle", lambda: screen.toggle_intro_popup(False)),
         ("show_tactical_intro_popup", "toggle", lambda: screen.toggle_intro_popup(True)),
@@ -205,6 +202,8 @@ def general_list_rows(screen):
         ("control_mode", "value", screen.cycle_control_mode),
         ("map_navigation_mode", "value", screen.toggle_map_navigation_mode),
         ("center_on_clicked_unit", "toggle", screen.toggle_center_on_clicked_unit),
+    ]
+    right = [
         "Units",
         ("show_unclaimed", "toggle", screen.toggle_show_unclaimed),
         ("army_group_animations", "toggle", screen.toggle_army_group_animations),
@@ -217,32 +216,31 @@ def general_list_rows(screen):
     ]
     if screen.is_standalone:
         # A standalone game has no tactical mode.
-        rows = [row for row in rows if row[0] != "show_tactical_intro_popup"]
-    return rows
+        left = [row for row in left if row[0] != "show_tactical_intro_popup"]
+    return left, right
 
 
 def render_general_list(screen):
-    """Build the visible rows of the scrolling option list."""
-    area = pygame.Rect(screen.content_x, SETTINGS_FIRST_Y, GENERAL_LIST_WIDTH, GENERAL_LIST_HEIGHT)
-    screen.scroll.content_rect = area
-    rows = general_list_rows(screen)
-    for index, y in screen.layout_list_rows(len(rows), GENERAL_LIST_ROW_HEIGHT, area.top, view_h=area.height, cull_top=area.top, cull_bottom=area.bottom):
-        row = rows[index]
-        if isinstance(row, str):
-            screen.list_headings.append((row, y + GENERAL_LIST_HEADING_OFFSET_Y))
-            continue
-        key, kind, callback = row
-        label = SETTINGS_INFO[key][0]
-        if kind == "toggle":
-            button = make_toggle_button(area.x, y, GENERAL_LIST_BUTTON_SIZE, label, getattr(screen.controller, key), callback, font_preset="small")
-        elif kind == "value":
-            button = Button(area.x, y, GENERAL_LIST_BUTTON_SIZE, "purple", f"{label}: {getattr(screen.controller, key).title()}", callback, font_preset="small")
-        else:
-            button = Button(area.x, y, GENERAL_LIST_BUTTON_SIZE, "blue", label, callback, font_preset="small")
-            if screen.preview:
-                button.apply_state(enabled=False)
-        screen.add_list_row(button)
-        screen.add_list_row(screen.setting_info_button(key, area.x + GENERAL_LIST_BUTTON_SIZE[0] + GENERAL_LIST_INFO_GAP, y, GENERAL_LIST_BUTTON_SIZE[1]))
+    """Build both columns of the option list."""
+    for column, rows in enumerate(general_list_columns(screen)):
+        x = screen.content_x + column * (GENERAL_LIST_WIDTH + GENERAL_LIST_COLUMN_GAP)
+        for index, row in enumerate(rows):
+            y = SETTINGS_FIRST_Y + index * GENERAL_LIST_ROW_HEIGHT
+            if isinstance(row, str):
+                screen.list_headings.append((row, x, y + GENERAL_LIST_HEADING_OFFSET_Y))
+                continue
+            key, kind, callback = row
+            label = SETTINGS_INFO[key][0]
+            if kind == "toggle":
+                button = make_toggle_button(x, y, GENERAL_LIST_BUTTON_SIZE, label, getattr(screen.controller, key), callback, font_preset="small")
+            elif kind == "value":
+                button = Button(x, y, GENERAL_LIST_BUTTON_SIZE, "purple", f"{label}: {getattr(screen.controller, key).title()}", callback, font_preset="small")
+            else:
+                button = Button(x, y, GENERAL_LIST_BUTTON_SIZE, "blue", label, callback, font_preset="small")
+                if screen.preview:
+                    button.apply_state(enabled=False)
+            screen.elements.append(button)
+            screen.elements.append(screen.setting_info_button(key, x + GENERAL_LIST_BUTTON_SIZE[0] + GENERAL_LIST_INFO_GAP, y, GENERAL_LIST_BUTTON_SIZE[1]))
 
 
 def render_settings_buttons(settings_screen):
@@ -257,7 +255,6 @@ def render_settings_buttons(settings_screen):
     screen.compact_unit_marker_zoom_slider = None
     screen.autosave_slider = None
     screen.list_headings = []
-    screen.scroll.content_rect = None
 
     if screen.sub_state == "GENERAL":
         render_general_list(screen)
@@ -284,7 +281,7 @@ def render_settings_buttons(settings_screen):
         if not screen.is_standalone:
             links.append(("blue", "Unit Art", screen.open_unit_art, ui_bars.get_ui_image("Brush.png", scale=0.6)))
         for index, (color, label, callback, image) in enumerate(links):
-            screen.elements.append(Button(screen.second_x + index * (SETTINGS_LINK_SIZE[0] + SETTINGS_LINK_GAP), GENERAL_LINK_Y, SETTINGS_LINK_SIZE, color, label, callback, image=image, font_preset="small"))
+            screen.elements.append(Button(screen.second_x, GENERAL_LINK_Y + index * (SETTINGS_LINK_SIZE[1] + SETTINGS_LINK_GAP), SETTINGS_LINK_SIZE, color, label, callback, image=image, font_preset="small"))
 
     elif screen.sub_state == "AI":
         ai_is_on = screen.ai_mode != "OFF"
@@ -463,12 +460,6 @@ class Settings(Screen):
         """The [?] button beside a setting control of the given height."""
         title, text = SETTINGS_INFO[key]
         return make_info_button(x, y, lambda: dialogs.show_info(title, text), y_offset=(height - c.SIZES["scenario_setting_info"][1]) // 2)
-
-    def additional_events(self, event):
-        # Only General has a scrolling list. A slider drag must not scroll it.
-        if self.sub_state != "GENERAL" or any(isinstance(element, Slider) and element.dragging for element in self.elements):
-            return
-        self.handle_list_scroll(event, content=True)
 
     # ------------------------------------------------------------------ #
     #                       AI PROVIDER TEXT FIELDS                      #
@@ -851,22 +842,12 @@ class Settings(Screen):
         """Draws one of the screen's read-only path boxes."""
         ui_elements.draw_text_box(surface, rect, text, pad_x=5)
 
-    def draw_scroll_backdrop(self, surface):
-        """Draw the group headings, clipped with the option list."""
-        font = fonts.get("normal")
-        for label, y in self.list_headings:
-            surface.blit(font.render(label, True, c.UI_TEXT_LIGHT), (self.content_x, y))
-
     def additional_draw(self, surface):
         font = fonts.get("normal")
         heading = fonts.get("heading2").render(dict(self.categories())[self.sub_state], True, c.UI_TEXT_LIGHT)
         surface.blit(heading, (self.content_x, SETTINGS_PANEL_TOP + 22))
-        if self.sub_state == "GENERAL":
-            area = self.scroll.content_rect
-            bar_x = area.right + GENERAL_LIST_BAR_GAP
-            frame = pygame.Rect(area.x, area.y, bar_x + GENERAL_LIST_BAR_WIDTH - area.x, area.height)
-            pygame.draw.rect(surface, SETTINGS_PANEL_BORDER, frame.inflate(2 * GENERAL_LIST_BORDER_PAD, 2 * GENERAL_LIST_BORDER_PAD), 1)
-            self.draw_list_scrollbar(surface, bar_x, area.y, area.height, width=GENERAL_LIST_BAR_WIDTH)
+        for label, x, y in self.list_headings:
+            surface.blit(font.render(label, True, c.UI_TEXT_LIGHT), (x, y))
         for y, kind, key, label in self.preference_rows():
             if kind == "dir":
                 surface.blit(font.render(label, True, c.UI_TEXT_LIGHT), (self.content_x, y - 30))
