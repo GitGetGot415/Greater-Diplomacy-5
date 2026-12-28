@@ -29,6 +29,8 @@ class Fixture(unittest.TestCase):
 
     def setUp(self):
         self.game = StubMapScreen(["A", "B"])
+        # These tests need the AI's normal judgment, whatever the shipped default is.
+        self.game.world.scenario_settings["comically_naive_ai"] = False
         self.cores = [self.game.add_province("B", cores=["B"]) for _ in range(4)]
         self.holdings = [self.game.add_province("B", cores=["C"]) for _ in range(4)]
         self.mine = [self.game.add_province("A", cores=["A"]) for _ in range(4)]
@@ -142,8 +144,7 @@ class ComicallyNaiveAiTests(Fixture):
         self.game.set_war("A", "B")
         self.refresh()
 
-    def test_the_rule_is_off_by_default(self):
-        self.assertFalse(c.DEFAULT_COMICALLY_NAIVE_AI)
+    def test_normal_judgment_applies_with_the_rule_off(self):
         self.assertFalse(self.naive_verdict().accepted)
         self.assertFalse(self.engine_verdict().accepted)
         self.at_war()

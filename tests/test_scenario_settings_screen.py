@@ -71,11 +71,11 @@ class AiSectionTests(unittest.TestCase):
                 self.screen.turns_slider, self.screen.chance_slider)
 
     def test_predictive_ai_toggles_saves_and_resets(self):
-        self.assertFalse(c.DEFAULT_PREDICTIVE_AI)
-        self.assertEqual(self.button("Predictive AI").text, "Predictive AI: OFF")
-        self.button("Predictive AI").callback()
-        self.assertTrue(self.screen.settings["predictive_ai"])
-        self.assertEqual(self.button("Predictive AI").text, "Predictive AI: ON")
+        for enabled in (c.DEFAULT_PREDICTIVE_AI, not c.DEFAULT_PREDICTIVE_AI):
+            self.assertEqual(self.screen.settings["predictive_ai"], enabled)
+            self.assertEqual(self.button("Predictive AI").text, f"Predictive AI: {'ON' if enabled else 'OFF'}")
+            if enabled == c.DEFAULT_PREDICTIVE_AI:
+                self.button("Predictive AI").callback()
         self.screen.reset_defaults()
         self.assertEqual(self.screen.settings["predictive_ai"], c.DEFAULT_PREDICTIVE_AI)
 

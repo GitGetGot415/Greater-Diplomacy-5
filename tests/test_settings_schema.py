@@ -79,8 +79,8 @@ class RoundTripTests(unittest.TestCase):
     def test_compact_unit_marker_preferences_load_old_settings_and_round_trip(self):
         names = ("compact_unit_markers", "compact_unit_marker_zoom")
         legacy = settings_schema.from_json_dict({})
-        self.assertTrue(legacy[names[0]])
-        self.assertEqual(legacy[names[1]], c.DEFAULT_COMPACT_UNIT_MARKER_ZOOM)
+        defaults = settings_schema.defaults()
+        self.assertEqual([legacy[name] for name in names], [defaults[name] for name in names])
 
         saved = settings_schema.to_json_dict(dict(compact_unit_markers=False, compact_unit_marker_zoom=3.4))
         loaded = settings_schema.from_json_dict(saved)
@@ -411,16 +411,25 @@ class SettingsCategoryTests(unittest.TestCase):
                          self.screen.toggle_full, self.screen.toggle_fps, self.screen.toggle_checkerboard_water):
             self.assertIn(callback, callbacks)
 
-    def test_center_on_clicked_unit_starts_on_and_can_be_saved_and_reset(self):
-        self.assertTrue(settings_schema.from_json_dict({"show_fps": False})["center_on_clicked_unit"])
-        for enabled in (False, True, False):
+    def test_center_on_clicked_unit_can_be_saved_and_reset(self):
+        default = settings_schema.defaults()["center_on_clicked_unit"]
+        self.assertEqual(settings_schema.from_json_dict({"show_fps": False})["center_on_clicked_unit"], default)
+        for enabled in (not default, default, not default):
             self.press(self.find(lambda element: element.callback == self.screen.toggle_center_on_clicked_unit).rect.center)
             saved = self.save.call_args.args[1]
             self.assertEqual(settings_schema.from_json_dict(saved)["center_on_clicked_unit"], enabled)
             self.assertEqual(c.CENTER_ON_CLICKED_UNIT, enabled)
         self.screen.reset_category_defaults()
-        self.assertTrue(self.save.call_args.args[1]["center_on_clicked_unit"])
-        self.assertTrue(c.CENTER_ON_CLICKED_UNIT)
+        self.assertEqual(self.save.call_args.args[1]["center_on_clicked_unit"], default)
+        self.assertEqual(c.CENTER_ON_CLICKED_UNIT, default)
+
+    def test_help_text_shows_the_current_default(self):
+        for enabled, word in ((True, "On"), (False, "Off")):
+            defaults = {name: enabled for name in self.settings.SETTINGS_INFO}
+            with mock.patch.object(settings_schema, "defaults", return_value=defaults):
+                for key, (title, text) in self.settings.SETTINGS_INFO.items():
+                    with self.subTest(setting=key, enabled=enabled):
+                        self.assertEqual(self.settings.setting_info(key), (title, text.replace("{default}", word)))
 
     def test_tutorial_controls_save_independent_choices_and_reset_both(self):
         for tactical_mode, label in ((False, "Show Strategic Tutorial"), (True, "Show Tactical Tutorial")):
@@ -459,20 +468,23 @@ class SettingsCategoryTests(unittest.TestCase):
         self.click("Keybinds")
         self.assertEqual(self.screen.next_state, "KEYBINDS")
 
-    def test_turn_counter_starts_off_and_can_be_saved_and_reset(self):
-        self.assertFalse(settings_schema.from_json_dict({})["show_turn_counter"])
-        for enabled in (True, False, True):
+    def test_turn_counter_can_be_saved_and_reset(self):
+        default = settings_schema.defaults()["show_turn_counter"]
+        self.assertEqual(settings_schema.from_json_dict({})["show_turn_counter"], default)
+        for enabled in (not default, default, not default):
             button = self.find(lambda element: element.callback == self.screen.toggle_turn_counter)
             self.click(button.text)
             saved = self.save.call_args.args[1]
             self.assertEqual(settings_schema.from_json_dict(saved)["show_turn_counter"], enabled)
             self.assertEqual(c.SHOW_TURN_COUNTER, enabled)
         self.screen.reset_category_defaults()
-        self.assertFalse(self.save.call_args.args[1]["show_turn_counter"])
-        self.assertFalse(c.SHOW_TURN_COUNTER)
+        self.assertEqual(self.save.call_args.args[1]["show_turn_counter"], default)
+        self.assertEqual(c.SHOW_TURN_COUNTER, default)
 
     def test_only_disabling_popup_confirmations_asks_twice(self):
-        self.assertFalse(settings_schema.from_json_dict({})["disable_popup_confirmations"])
+        default = settings_schema.defaults()["disable_popup_confirmations"]
+        self.assertEqual(settings_schema.from_json_dict({})["disable_popup_confirmations"], default)
+        self.screen._set_popup_confirmations_disabled(False)
 
         def toggle():
             button = self.find(lambda element: element.callback == self.screen.toggle_popup_confirmations)
@@ -493,11 +505,14 @@ class SettingsCategoryTests(unittest.TestCase):
             ask.assert_not_called()
         self.assertFalse(c.DISABLE_POPUP_CONFIRMATIONS)
         self.assertFalse(self.save.call_args.args[1]["disable_popup_confirmations"])
-        self.screen._set_popup_confirmations_disabled(True)
+        self.screen._set_popup_confirmations_disabled(not default)
         self.screen.reset_category_defaults()
-        self.assertFalse(c.DISABLE_POPUP_CONFIRMATIONS)
+        self.assertEqual(c.DISABLE_POPUP_CONFIRMATIONS, default)
 
     def test_compact_unit_marker_slider_drags_and_keeps_its_value_when_disabled(self):
+        self.controller.compact_unit_markers = True
+        self.controller.compact_unit_marker_zoom = c.MIN_COMPACT_UNIT_MARKER_ZOOM
+        self.screen.refresh_ui()
         slider = self.screen.compact_unit_marker_zoom_slider
         start = slider.handle_rect.center
         end = slider.rect.center
@@ -508,7 +523,7 @@ class SettingsCategoryTests(unittest.TestCase):
         ):
             self.screen.handle_events([self.pygame.event.Event(kind, pos=pos, **fields)])
         zoom = self.controller.compact_unit_marker_zoom
-        self.assertGreater(zoom, c.DEFAULT_COMPACT_UNIT_MARKER_ZOOM)
+        self.assertGreater(zoom, c.MIN_COMPACT_UNIT_MARKER_ZOOM)
         self.assertEqual(self.save.call_args.args[1]["compact_unit_marker_zoom"], zoom)
         self.assertEqual(c.COMPACT_UNIT_MARKER_ZOOM, zoom)
 
@@ -880,14 +895,10 @@ class SettingsScreenTests(unittest.TestCase):
                 self.assertEqual(getattr(controller, model_attr), defaults[model_attr])
                 self.assertEqual(screen.get_field("MOD"), defaults[model_attr])
                 self.assertEqual(getattr(controller, screen.field_attr("KEY")), "kept-key")
-    def test_show_unclaimed_defaults_on_for_older_settings(self):
-        self.assertTrue(settings_schema.defaults()["show_unclaimed"])
-        self.assertTrue(settings_schema.from_json_dict({"show_fps": False})["show_unclaimed"])
 
     def test_checkerboard_gradient_defaults_and_invalid_saved_values(self):
         name = "checkerboard_gradient_strength"
         default = c.DEFAULT_CHECKERBOARD_GRADIENT_STRENGTH
-        self.assertEqual(default, 0.0)
         self.assertEqual(settings_schema.from_json_dict({})[name], default)
         self.assertEqual(settings_schema.from_json_dict({name: 1.25})[name], 1.25)
         for value in ("bad", True, float("nan"), float("inf")):
@@ -996,15 +1007,16 @@ class SettingsScreenTests(unittest.TestCase):
         controller.ai_mode = "OFF"
         with mock.patch("screens.menus.settings.queries.get_settings", return_value={}):
             screen = Settings(controller)
+        default = settings_schema.defaults()["show_unclaimed"]
         unclaimed = next(item for item in screen.elements if item.text.startswith("Show Unassigned:"))
         with mock.patch("screens.menus.settings.queries.get_settings", return_value={}), \
                 mock.patch("screens.menus.settings.queries.save_global_settings"):
             unclaimed.callback()
-            self.assertFalse(controller.show_unclaimed)
+            self.assertEqual(controller.show_unclaimed, not default)
             screen.reset_defaults()
-        self.assertTrue(screen.show_unclaimed)
-        self.assertTrue(controller.show_unclaimed)
-        self.assertTrue(c.SHOW_UNCLAIMED)
+        self.assertEqual(screen.show_unclaimed, default)
+        self.assertEqual(controller.show_unclaimed, default)
+        self.assertEqual(c.SHOW_UNCLAIMED, default)
 
     def test_army_group_animation_toggle_updates_runtime_and_persists(self):
         from screens.menus.settings import Settings
@@ -1038,7 +1050,7 @@ class NavigationIntroPopupTests(unittest.TestCase):
         self.addCleanup(setattr, message_box._NavigationIntroPopup, "last_topic_index",
                         message_box._NavigationIntroPopup.last_topic_index)
         map_stub = type("MapStub", (MapDouble,), {"navigation_intro_popup": None, "tactical_mode": False})()
-        with mock.patch.object(message_box.queries, "get_settings", return_value={}):
+        with mock.patch.object(message_box.queries, "get_settings", return_value={"show_strategic_intro_popup": True}):
             popup = message_box._NavigationIntroPopup(map_stub)
         surface = pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
         map_stub.navigation_intro_popup = popup
@@ -1177,16 +1189,6 @@ class KeybindIoTests(unittest.TestCase):
         expected = starting_defaults.get_starting_value("settings_config.json", "target_fps")
         with mock.patch.object(c, "TARGET_FPS", expected + 100):
             self.assertEqual(settings_schema.defaults()["target_fps"], expected)
-
-    def test_battle_display_defaults_to_full(self):
-        self.assertEqual(settings_schema.defaults()["battle_display_mode"], "FULL")
-
-    def test_army_group_animations_default_to_enabled(self):
-        self.assertTrue(settings_schema.defaults()["army_group_animations"])
-
-    def test_intro_popup_defaults_to_enabled(self):
-        self.assertTrue(settings_schema.defaults()["show_strategic_intro_popup"])
-        self.assertTrue(settings_schema.defaults()["show_tactical_intro_popup"])
 
 
 if __name__ == "__main__":

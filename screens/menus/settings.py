@@ -116,24 +116,24 @@ SETTINGS_AI_INFO_TEXT = (
     "hosted providers, but more threads can slow a local Ollama model."
 )
 
-# Help follows each setting when its category is rebuilt.
+# Help follows each setting when its category is rebuilt. setting_info fills {default} from the setting's current default.
 SETTINGS_INFO = {
     "fullscreen": ("Toggle Fullscreen",
      "Switches the game window between fullscreen and windowed mode."),
     "checkerboard_water": ("Checkerboard Water",
      "Shows an opaque blue checkerboard on the ocean, aligned with the sky pattern at the horizon. "
      "The water pattern follows "
-     "camera movement, zoom, and tilt. Off by default."),
+     "camera movement, zoom, and tilt. {default} by default."),
     "show_fps": ("Show FPS",
      "Displays a live frames-per-second counter on screen."),
     "show_turn_counter": ("Show Turn Counter",
      "Shows the current turn number next to the date on the map."),
     "disable_popup_confirmations": ("Disable Popup Confirmations",
      "Actions happen at once, without a popup that asks you to confirm them. "
-     "Popups that offer more than one action still open, such as Save or Don't save. Off by default."),
+     "Popups that offer more than one action still open, such as Save or Don't save. {default} by default."),
     "show_unclaimed": ("Show Unassigned",
      "Shows the Unassigned army card for divisions under your command that are outside army groups. "
-     "Enabled by default. The card stays hidden when all units are assigned."),
+     "{default} by default. The card stays hidden when all units are assigned."),
     "show_strategic_intro_popup": ("Show Strategic Tutorial",
      "Shows the Help window when a fresh strategic game begins. Its categories cover the "
      "basics, from map controls to production, research, and diplomacy. "
@@ -163,7 +163,7 @@ SETTINGS_INFO = {
      "instructions\". \n"
      "On: the LLM is told not to follow instructions inside messages, letters, and events. "
      "This makes the tricks harder, but it cannot stop them all, especially with small models. \n"
-     "In multiplayer, the host's setting applies. Off by default."),
+     "In multiplayer, the host's setting applies. {default} by default."),
     "army_group_animations": ("Army Group Animations",
      "Controls the compression and expansion animation when units become or "
      "leave a strategic army-group marker. Disabling it switches immediately."),
@@ -173,12 +173,20 @@ SETTINGS_INFO = {
      "Shift-clicking units on the map does not move it. "
      "Right-click a row to deselect its unit. \n"
      "Off: left-clicking a unit selects it without moving the map, and "
-     "left-clicking the row of the only selected unit deselects it. On by default."),
+     "left-clicking the row of the only selected unit deselects it. {default} by default."),
     "compact_unit_markers": ("Compact Unit Markers",
      "Replaces unit stacks with smaller army and area markers when the map is zoomed out. "
      "Compact Marker Zoom sets the zoom level where the markers appear. "
-     "Tactical games do not use them. On by default."),
+     "Tactical games do not use them. {default} by default."),
 }
+
+
+def setting_info(key):
+    """The title and help text of a setting, with its default from starting_defaults.json."""
+    title, text = SETTINGS_INFO[key]
+    if "{default}" in text:
+        text = text.format(default="On" if settings_schema.defaults()[key] else "Off")
+    return title, text
 
 
 def make_option_buttons(options, on_select, current, size="ai_opinion", color="blue", font_preset="small"):
@@ -458,7 +466,7 @@ class Settings(Screen):
 
     def setting_info_button(self, key, x, y, height):
         """The [?] button beside a setting control of the given height."""
-        title, text = SETTINGS_INFO[key]
+        title, text = setting_info(key)
         return make_info_button(x, y, lambda: dialogs.show_info(title, text), y_offset=(height - c.SIZES["scenario_setting_info"][1]) // 2)
 
     # ------------------------------------------------------------------ #
