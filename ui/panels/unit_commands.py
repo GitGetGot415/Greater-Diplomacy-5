@@ -269,9 +269,9 @@ class UnitCommandControls:
         if game_map.selected_province:
             self.start_with_province(game_map.selected_province, game_map)
 
-    def _mark_draft_changed(self):
+    def _mark_draft_changed(self, *, orders_only=True):
         """Publish one order-edit boundary to the hosting map cache/sync path."""
-        self.map_screen.invalidate_map_presentation_cache()
+        self.map_screen.invalidate_map_presentation_cache(orders_only=orders_only)
 
     def go_to_battle(self):
         """Opens the battle inspector beside Orders without leaving it."""
@@ -1044,7 +1044,8 @@ class UnitCommandControls:
             self.map_screen.show_feedback(str(exc))
             return False
         self.cancel_bombard_targeting(refresh=False)
-        self._mark_draft_changed()
+        # Loaded units leave their tile, so they no longer draw its supply.
+        self._mark_draft_changed(orders_only=False)
         self.refresh_ui()
         return True
 

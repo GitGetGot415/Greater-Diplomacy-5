@@ -268,6 +268,29 @@ class SupplyDropTurnTests(SupplyFixture):
         queries.prepare_presentation_supply(world)
         self.assertEqual(readiness(), 0)
 
+    def test_an_order_edit_rebuilds_the_preview_only_when_planned_drops_change(self):
+        factory, pocket, unit, plane = self.siege()
+        world = game(factory, pocket)
+        readiness = lambda: queries.unit_supply_status(queries.presentation_supply(world), unit).readiness
+        world._supply_presentation_drops = None
+        queries.prepare_presentation_supply(world, orders_only=True)
+        self.assertEqual(readiness(), 1)
+
+        shown = queries.presentation_supply(world)
+        unit["order"] = {"type": "MOVE", "path": [1]}
+        queries.prepare_presentation_supply(world, orders_only=True)
+        self.assertIs(queries.presentation_supply(world), shown)
+
+        plane["order"] = {"type": "MOVE", "path": []}
+        queries.prepare_presentation_supply(world, orders_only=True)
+        self.assertEqual(readiness(), 0)
+
+        # Any other change rebuilds the preview, because it can change supply directly.
+        unit["health"] = 50
+        shown = queries.presentation_supply(world)
+        queries.prepare_presentation_supply(world)
+        self.assertIsNot(queries.presentation_supply(world), shown)
+
     def test_multiplayer_client_adds_planned_drops_to_the_hosts_values(self):
         factory, pocket, unit, plane = self.siege()
         world = game(factory, pocket)

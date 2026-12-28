@@ -1089,18 +1089,23 @@ def _planned_supply_projection(context, projection, viewer, visible, flights):
     return planned
 
 
-def prepare_presentation_supply(context):
+def prepare_presentation_supply(context, *, orders_only=False):
     """Resolve supply at a presentation boundary so drawing only reads values.
 
-    The values include the supply drops the viewer has planned, before any interception.
+    The values include the supply drops the viewer has planned, before any
+    interception. If only orders changed, the values stay valid while the
+    planned drops stay the same.
     """
     projection = getattr(context, "player_supply_projection", None)
+    viewer = queries.get_viewing_country(context)
+    flights = [] if context.session.is_editor else queries.supply_drop_flights(context, viewer)
+    if orders_only and context._supply_presentation_drops == (viewer, flights):
+        return
+    context._supply_presentation_drops = viewer, flights
     context._supply_presentation = {}
     context._movement_speed_presentation = {}
     if context.session.is_editor:
         return
-    viewer = queries.get_viewing_country(context)
-    flights = queries.supply_drop_flights(context, viewer)
     if projection is not None:
         if flights:
             visible, _ = queries.get_map_fog_visibility(context)
