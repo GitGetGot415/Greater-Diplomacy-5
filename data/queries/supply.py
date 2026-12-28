@@ -222,6 +222,7 @@ class SupplySnapshot:
             self.occupied = tuple(key for key, province in self.provinces.items() if province.get("units"))
             self.production = queries.ProvinceProduction(self.nations, context)
             self.income_conversions = {}
+            self.access_grantors = defaultdict(set)
             self.land_access = {}
             self.country_enemies = {}
             self.allies = {}
@@ -242,6 +243,7 @@ class SupplySnapshot:
             self.income_conversions = source.income_conversions
             # Access, enemies and supply-sharing groups read only diplomacy,
             # which fog does not hide, so every view of one phase shares them.
+            self.access_grantors = source.access_grantors
             self.land_access = source.land_access
             self.country_enemies = source.country_enemies
             self.allies = source.allies
@@ -347,10 +349,13 @@ class SupplySnapshot:
 
     def _permitted_land_owners(self, country):
         if country not in self.land_access:
+            if not self.access_grantors:
+                for owner, record in self.nations.items():
+                    for nation in record.get("military_access", ()) if isinstance(record, dict) else ():
+                        self.access_grantors[nation].add(owner)
             with queries.diplomacy_snapshot(freeze_access=False):
-                self.land_access[country] = {owner for owner, record in self.nations.items()
-                                             if isinstance(record, dict) and owner not in c.OWNERLESS_OWNERS
-                                             and queries.can_use_passage(country, owner, self.nations)}
+                owners = queries.passage_owners(country, self.nations, self.access_grantors)
+            self.land_access[country] = {owner for owner in owners.difference(c.OWNERLESS_OWNERS) if isinstance(self.nations.get(owner), dict)}
         return self.land_access[country]
 
     def _traversable(self, country):
