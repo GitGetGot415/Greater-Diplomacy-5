@@ -1123,7 +1123,7 @@
               "type": "date",
               "rule_parameters": {
                 "operator": ">=",
-                "date": "1941-06-15"
+                "date": "1941-05-15"
               }
             }
           ],
@@ -14844,7 +14844,7 @@
   ],
   "tactical_player_unit_id": null,
   "version": "v56",
-  "generated_at": "2026-12-27T01:50:52.860376",
+  "generated_at": "2026-12-27T17:20:11.777523",
   "date": {
     "day": 15,
     "month": 0,
@@ -14904,7 +14904,7 @@
       "strength": "Decent",
       "bypass_scripted_events": false,
       "until": {
-        "date": "1941-06-15"
+        "date": "1941-05-15"
       }
     },
     {
@@ -14914,7 +14914,7 @@
       "strength": "Decent",
       "bypass_scripted_events": false,
       "until": {
-        "date": "1941-06-15"
+        "date": "1941-05-15"
       }
     },
     {

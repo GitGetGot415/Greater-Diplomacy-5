@@ -1131,7 +1131,7 @@
               "type": "date",
               "rule_parameters": {
                 "operator": ">=",
-                "date": "1941-06-15"
+                "date": "1941-05-15"
               }
             }
           ],
@@ -1156,6 +1156,22 @@
               "type": "Spawn Unit",
               "target": "German Reich",
               "unit_type": "Armored Car VI",
+              "message": "268, 304, 356, 274, 412, 411, 349, 399, 269, 231",
+              "ai_generate": true,
+              "send_up_to": false
+            },
+            {
+              "type": "Spawn Unit",
+              "target": "German Reich",
+              "unit_type": "Armored Car VI",
+              "message": "268, 304, 356, 274, 412, 411, 349, 399, 269, 231",
+              "ai_generate": true,
+              "send_up_to": false
+            },
+            {
+              "type": "Spawn Unit",
+              "target": "German Reich",
+              "unit_type": "Light Tank VI",
               "message": "268, 304, 356, 274, 412, 411, 349, 399, 269, 231",
               "ai_generate": true,
               "send_up_to": false
@@ -19049,7 +19065,7 @@
   ],
   "tactical_player_unit_id": null,
   "version": "v56",
-  "generated_at": "2026-12-27T01:46:29.786476",
+  "generated_at": "2026-12-27T16:50:33.668938",
   "date": {
     "day": 15,
     "month": 0,
@@ -19126,7 +19142,7 @@
       "strength": "Decent",
       "bypass_scripted_events": false,
       "until": {
-        "date": "1941-06-15"
+        "date": "1941-05-15"
       }
     },
     {
@@ -19136,7 +19152,7 @@
       "strength": "Decent",
       "bypass_scripted_events": false,
       "until": {
-        "date": "1941-06-15"
+        "date": "1941-05-15"
       }
     },
     {
