@@ -28,8 +28,8 @@ VIDEO_SIZES = {"720p": (1280, 720)} if IS_WEB else {"1080p": (1920, 1080), "1440
 CAPTION_SHARE = 48 / 1080
 CAPTION_FONT_SHARE = 32 / 1080
 CAPTION_COLOR = c.MODAL_BG
-#: The share of a turn that one pixel needs to change its color.
-CAPTURE_FADE = 0.12
+#: The smallest side of a map tile that is drawn again as the borders move.
+TILE_SIZE = 128
 #: How many degrees a name can lean past vertical before it turns to read from the other end.
 MAX_NAME_LEAN = 30
 #: Province fields that drawing needs. The owner comes from the shown turn.
@@ -135,10 +135,8 @@ class TimelapseMap:
         # The worker and the drawing thread share the owners in world.map_data and the shading caches.
         self.turn_lock = threading.RLock()
         self.turn_pictures = _RecentResults(3 if self.prepares_ahead else 2, self.turn_lock)
-        self.delays = _RecentResults(2 if self.prepares_ahead else 1, self.turn_lock)
-        view_lock = threading.RLock()
-        self.views = _RecentResults(2, view_lock)
-        self.changes = _RecentResults(1, view_lock)
+        self.moves = _RecentResults(2 if self.prepares_ahead else 1, self.turn_lock)
+        self.views = _RecentResults(2, threading.Lock())
         self.names = _MovingNames(self.world)
         self.name_angles = self._find_name_angles()
 
@@ -283,50 +281,87 @@ class TimelapseMap:
                         waiting.append(color)
         return groups
 
-    def _capture_delays(self, index):
-        """The capture delay of each map pixel between a turn and the next one."""
+    def _find_moves(self, index):
+        """Return the moving borders between a turn and the next one."""
         old, new = self._owners(index), self._owners(index + 1)
         pixels, slots = refresh_map.filled_province_slots(self)
         if self.slot_pixels is None:
             self.slot_pixels = capture_spread.SlotPixels(slots, pixels.slot_count + 1)
         groups = self._capture_groups(old, new)
-        numbers = {}
+        # Owner 0 is no province.
+        numbers = {None: 0}
         old_owner, new_owner, group = (np.zeros(pixels.slot_count + 1, dtype=np.int32) for _ in range(3))
         for color, province in self.world.map_data.items():
             slot = pixels.slot_for(color)
-            if slot is not None and province.get("terrain") not in refresh_map.VISUAL_WATER_MAPPING:
-                old_owner[slot] = numbers.setdefault(old[color], len(numbers) + 1)
-                new_owner[slot] = numbers.setdefault(new[color], len(numbers) + 1)
+            if slot is not None:
+                water = refresh_map.VISUAL_WATER_MAPPING.get(province.get("terrain"))
+                old_owner[slot] = numbers.setdefault(water or old[color], len(numbers))
+                new_owner[slot] = numbers.setdefault(water or new[color], len(numbers))
                 group[slot] = groups.get(color, 0)
         captured = self.slot_pixels.of(np.flatnonzero(group))
-        return capture_spread.capture_delays(slots, captured, old_owner, new_owner, group, self.world.loop_map)
+        delays = capture_spread.capture_delays(slots, captured, old_owner, new_owner, group, self.world.loop_map)
+
+        old_colors, new_colors = self._owner_colors(numbers, index, index + 1), self._owner_colors(numbers, index + 1, index)
+        new_color = (old_colors != new_colors).any(axis=1)
+        fades = new_color[old_owner] | new_color[new_owner]
+        is_land = np.array([owner is not None and owner not in refresh_map.UNSHADED_OWNERS for owner in numbers])
+        moves = _MovingBorders(self._turn(index)[0], self._turn(index + 1)[0], old_colors, new_colors, is_land)
+        for rect, window in self._tiles_near(*self.slot_pixels.of(np.flatnonzero((group > 0) | fades))):
+            window_slots = slots[window]
+            moves.add_tile(rect, old_owner[window_slots], new_owner[window_slots], delays[window],
+                           old_owner[pixels.slots[window]] > 0, fades[window_slots].any())
+        return moves
+
+    def _owner_colors(self, owners, index, other_index):
+        """Return the color of each owner on a turn. An owner that is not there has its color from the other turn."""
+        colors = {**country_io.nation_colors_from(self._nations(other_index)),
+                  **country_io.nation_colors_from(self._nations(index)),
+                  None: c.COLOR_BLACK, "Ocean": c.OCEAN_DARK_BLUE}
+        return np.array([colors.get(owner, refresh_map.UNOWNED_COLOR) for owner in owners], dtype=np.float32)
+
+    def _tiles_near(self, xs, ys):
+        """Yield (rect, window) for each map tile whose shading can change with these pixels.
+
+        window selects the tile and the pixels around it that its shading needs.
+        """
+        reach = refresh_map.EDGE_BAND_REACH
+        lengths = self.world.map_w, self.world.map_h
+        edges = [np.linspace(0, length, max(1, length // TILE_SIZE) + 1).astype(np.intp) for length in lengths]
+        columns, rows = (np.repeat(np.arange(len(edge) - 1), np.diff(edge)) for edge in edges)
+        # A tile is wider than the shading reaches, so these corners find every tile.
+        near = {place for dx in (-reach, reach) for dy in (-reach, reach)
+                for place in np.unique(columns[(xs + dx) % lengths[0]] * len(rows) + rows[(ys + dy) % lengths[1]]).tolist()}
+        for place in sorted(near):
+            starts = divmod(place, len(rows))
+            (x0, x1), (y0, y1) = (edge[start:start + 2].tolist() for edge, start in zip(edges, starts))
+            # The shading of the full map also continues across the map edges.
+            window = np.ix_(np.arange(x0 - reach, x1 + reach) % lengths[0], np.arange(y0 - reach, y1 + reach) % lengths[1])
+            yield pygame.Rect(x0, y0, x1 - x0, y1 - y0), window
 
     def _turn(self, index):
         return self.turn_pictures.get(index, lambda: self._draw_turn(index))
 
-    def _turn_delays(self, index):
-        return self.delays.get(index, lambda: self._capture_delays(index))
+    def _turn_moves(self, index):
+        return self.moves.get(index, lambda: self._find_moves(index))
 
     def _prepare(self, index):
         try:
             with self.turn_lock:
                 if not self.closed:
-                    self._turn(index)
-                    self._turn(index + 1)
-                    self._turn_delays(index)
+                    self._turn_moves(index)
         finally:
             self.preparing = False
 
     def _prepare_ahead(self, index):
         if (self.prepares_ahead and not self.preparing and 0 <= index < self.last_index
-                and index not in self.delays.results):
+                and index not in self.moves.results):
             self.preparing = True
             run_background(self._prepare, index)
 
     def clear_pictures(self):
         """Draw every turn again, for example with a new water color."""
         with self.turn_lock:
-            for results in (self.turn_pictures, self.views, self.changes):
+            for results in (self.turn_pictures, self.moves, self.views):
                 results.clear()
 
     def close(self):
@@ -338,8 +373,8 @@ class TimelapseMap:
     #                               DRAWING                               #
     # ------------------------------------------------------------------ #
 
-    def _draw_view(self, index, area, size):
-        """Scale the shown area of one turn."""
+    def _draw_view(self, full_map, area, size):
+        """Scale the shown area of a full-size map."""
         left, top, width = area
         zoom = size[0] / width
         map_w, map_h = self.world.map_w, self.world.map_h
@@ -347,10 +382,13 @@ class TimelapseMap:
         y0, y1 = max(0, math.floor(top)), min(map_h, math.ceil(top + size[1] / zoom))
         if not self.world.loop_map:
             x0, x1 = max(0, x0), min(map_w, x1)
-        full_map = self._turn(index)[0]
-        region = pygame.Surface((x1 - x0, y1 - y0), depth=32)
-        for copy_x in range(x0 // map_w * map_w, x1, map_w):
-            region.blit(full_map, (copy_x - x0, -y0))
+        if 0 <= x0 and x1 <= map_w:
+            region = full_map.subsurface((x0, y0, x1 - x0, y1 - y0))
+        else:
+            # A looping map continues across its edge.
+            region = pygame.Surface((x1 - x0, y1 - y0), depth=32)
+            for copy_x in range(x0 // map_w * map_w, x1, map_w):
+                region.blit(full_map, (copy_x - x0, -y0))
         # Enlarge by a whole number first. Each map pixel then keeps the same size and sharp edges.
         if zoom > 1:
             region = pygame.transform.scale_by(region, math.ceil(zoom))
@@ -360,31 +398,6 @@ class TimelapseMap:
         view.fill(c.OCEAN_DARK_BLUE)
         view.blit(region, (round((x0 - left) * zoom), round((y0 - top) * zoom)))
         return view
-
-    def _view(self, index, area, size):
-        return self.views.get((index, area, size), lambda: self._draw_view(index, area, size))
-
-    def _find_change(self, index, area, size):
-        """List the pixels that differ between a turn and the next one, with their colors and delays."""
-        old, new = self._view(index, area, size), self._view(index + 1, area, size)
-        xs, ys = np.nonzero(pygame.surfarray.pixels2d(old) != pygame.surfarray.pixels2d(new))
-        colors = pygame.surfarray.pixels3d(old)[xs, ys].astype(np.float32)
-        difference = pygame.surfarray.pixels3d(new)[xs, ys] - colors
-        left, top, width = area
-        map_x = np.floor(left + (xs + 0.5) * width / size[0]).astype(np.intp)
-        map_y = np.floor(top + (ys + 0.5) * width / size[0]).astype(np.intp)
-        map_x = map_x % self.world.map_w if self.world.loop_map else np.clip(map_x, 0, self.world.map_w - 1)
-        map_y = np.clip(map_y, 0, self.world.map_h - 1)
-        return xs, ys, colors, difference, self._turn_delays(index)[map_x, map_y]
-
-    def _draw_change(self, picture, change, share):
-        xs, ys, colors, difference, delays = change
-        if not len(xs):
-            return
-        amount = np.clip((share * (1 + CAPTURE_FADE) - delays) / CAPTURE_FADE, 0, 1)
-        # Other changes, such as a new country color, fade during the full turn.
-        amount = np.where(np.isnan(amount), np.float32(share), amount)
-        pygame.surfarray.pixels3d(picture)[xs, ys] = (colors + difference * amount[:, None]).astype(np.uint8)
 
     def frame(self, position, size, area=None, show_names=True):
         """Return a new picture of the map and its date.
@@ -399,11 +412,14 @@ class TimelapseMap:
         area = area or self._full_area(view_size)
         frame = pygame.Surface(size, depth=32)
         frame.fill(CAPTION_COLOR)
-        frame.blit(self._view(index, area, view_size), (0, 0))
-        picture = frame.subsurface((0, 0), view_size)
         if share:
-            change = self.changes.get((index, area, view_size), lambda: self._find_change(index, area, view_size))
-            self._draw_change(picture, change, share)
+            moves = self._turn_moves(index)
+            moves.show(share)
+            full_map, version = moves.picture, moves.version
+        else:
+            full_map, version = self._turn(index)[0], index
+        frame.blit(self.views.get((version, area, view_size), lambda: self._draw_view(full_map, area, view_size)), (0, 0))
+        picture = frame.subsurface((0, 0), view_size)
         if show_names:
             following = index + 1 if share else index
             self.names.show((index, following), self._turn(index)[1], self._turn(following)[1],
@@ -418,6 +434,49 @@ class TimelapseMap:
         caption = pygame.Rect(0, view_size[1], size[0], size[1] - view_size[1])
         self._draw_caption(frame, caption, index, share)
         return frame
+
+
+class _MovingBorders:
+    """The full-size map between two turns. The normal shading of the game follows the borders as they move."""
+
+    def __init__(self, old_map, new_map, old_colors, new_colors, is_land):
+        self.old_map, self.new_map = old_map, new_map
+        self.old_colors, self.new_colors = old_colors, new_colors
+        self.is_land = is_land
+        self.picture = old_map.copy()
+        #: A new object each time the picture changes, so a scaled view knows its picture.
+        self.version = object()
+        self.tiles = []
+
+    def add_tile(self, rect, old, new, delays, is_province, fades):
+        """Add a part of the map that changes. The arrays also cover the pixels around it that its shading needs."""
+        changes = ~np.isnan(delays)
+        self.tiles.append(SimpleNamespace(rect=rect, old=old, new=new, delays=delays, is_province=is_province, fades=fades,
+                                          changes=changes & is_province, count=np.count_nonzero(changes), shown=(0, None)))
+
+    def show(self, share):
+        """Change the picture to this share of the turn."""
+        colors = self.old_colors + (self.new_colors - self.old_colors) * share
+        values = refresh_map.shaded_pixel_values(self.picture, colors.astype(np.uint8))
+        reach = refresh_map.EDGE_BAND_REACH
+        inner = slice(reach, -reach), slice(reach, -reach)
+        for tile in self.tiles:
+            captured = tile.delays <= share
+            count = np.count_nonzero(captured)
+            shown = count, share if tile.fades else None
+            if shown == tile.shown:
+                continue
+            tile.shown = shown
+            self.version = object()
+            if not tile.fades and count in (0, tile.count):
+                self.picture.blit(self.new_map if count else self.old_map, tile.rect, tile.rect)
+                continue
+            owners = np.where(captured, tile.new, tile.old)
+            levels = refresh_map.shading_levels(owners, self.is_land[owners])
+            # Borders and the lines between provinces are black.
+            line = refresh_map.border_line(owners, tile.changes & captured, tile.changes & ~captured)
+            picture = values[levels, owners * (tile.is_province & ~line)]
+            pygame.surfarray.pixels2d(self.picture)[tile.rect.left:tile.rect.right, tile.rect.top:tile.rect.bottom] = picture[inner]
 
 
 class _MovingNames:

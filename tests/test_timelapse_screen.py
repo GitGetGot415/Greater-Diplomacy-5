@@ -14,13 +14,20 @@ COLORS = {"A": (200, 20, 20), "B": (20, 20, 200)}
 LEFT, RIGHT = (1, 0, 0), (2, 0, 0)
 
 
-def two_province_map(owners):
-    """A timelapse of a map with a left and a right province. owners lists (left, right) per turn."""
+def two_province_map(owners, line=None):
+    """A timelapse of a map with a left and a right province. owners lists (left, right) per turn.
+
+    line is the column of a black line between the provinces, as in the maps of the game.
+    """
     from ui.rendering import timelapse
 
     id_map = pygame.Surface((64, 32))
     id_map.fill(LEFT)
-    id_map.fill(RIGHT, (32, 0, 32, 32))
+    if line is None:
+        id_map.fill(RIGHT, (32, 0, 32, 32))
+    else:
+        id_map.fill(RIGHT, (line + 1, 0, 63 - line, 32))
+        id_map.fill((0, 0, 0), (line, 0, 1, 32))
     provinces = {
         LEFT: {"json_key": "left", "id": 1, "terrain": "Plains", "center": (16, 16), "neighbors": [2]},
         RIGHT: {"json_key": "right", "id": 2, "terrain": "Plains", "center": (48, 16), "neighbors": [1]},
@@ -76,6 +83,17 @@ class TimelapseMapTests(TimelapseTestCase):
         for turn, close in ((0, 1e-6), (1, 1 - 1e-6)):
             with self.subTest(turn=turn):
                 self.assertLessEqual(abs(pixels(turn) - pixels(close)).max(), 1)
+
+    def test_a_moving_border_looks_like_a_normal_border(self):
+        turn_map = two_province_map([("A", "B"), ("A", "A")], line=31)
+        # The line between the two provinces stays, so look only at the captured province.
+        view = pygame.Rect(330, 0, 310, 340)
+        # A captures 32 columns of land. Go back too, because the slider can.
+        for columns in (1, 2, 16, 30, 31, 5):
+            with self.subTest(columns=columns):
+                moving = turn_map.frame(columns / 32, self.SIZE, show_names=False).subsurface(view)
+                normal = two_province_map([("A", "B")], line=31 + columns).frame(0, self.SIZE, show_names=False).subsurface(view)
+                self.assertEqual(pygame.image.tobytes(moving, "RGB"), pygame.image.tobytes(normal, "RGB"))
 
     def test_a_new_country_color_fades_during_the_turn(self):
         turn_map = two_province_map([("A", "B")] * 2)

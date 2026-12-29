@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from ui.rendering.capture_spread import SHADING_REACH, SlotPixels, capture_delays
+from ui.rendering.capture_spread import SlotPixels, capture_delays
 
 A, B = 1, 2
 
@@ -22,7 +22,9 @@ class CaptureDelayTests(unittest.TestCase):
         # Slot 0 belongs to A, which captures slots 1 and 2.
         row = delays([0] * 4 + [1] * 5 + [2] * 5, [A, B, B], [A, A, A], [0, 1, 1])
         captured = row[4:]
-        self.assertEqual((captured[0], captured[-1]), (0, 1))
+        # The first pixel changes as long after the first turn as the last pixel before the next one.
+        self.assertGreater(captured[0], 0)
+        self.assertAlmostEqual(captured[0], 1 - captured[-1])
         self.assertTrue((np.diff(captured) > 0).all())
 
     def test_a_capture_without_a_border_grows_from_its_middle(self):
@@ -34,12 +36,12 @@ class CaptureDelayTests(unittest.TestCase):
     def test_only_a_looping_map_spreads_across_its_edge(self):
         columns = [1] * 6 + [2] * 6 + [0] * 4
         owners = [A, B, B], [A, A, B], [0, 1, 0]
-        self.assertEqual(delays(columns, *owners, loop_map=True)[0], 0)
-        self.assertGreater(delays(columns, *owners)[0], 0)
+        self.assertEqual(delays(columns, *owners, loop_map=True)[:6].argmin(), 0)
+        self.assertGreater(delays(columns, *owners)[:6].argmin(), 0)
 
-    def test_land_away_from_a_capture_has_no_delay(self):
+    def test_only_captured_land_has_a_delay(self):
         row = delays([0] * 30 + [1] * 4, [A, B], [A, A], [0, 1])
-        self.assertEqual(np.isnan(row).sum(), 30 - SHADING_REACH)
+        self.assertEqual(np.isnan(row).tolist(), [True] * 30 + [False] * 4)
         self.assertTrue(np.isnan(delays([0] * 4, [A], [A], [0])).all())
 
 

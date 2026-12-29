@@ -16,13 +16,16 @@ VISUAL_WATER_MAPPING = {
 }
 
 # Brightness applied to each shading band, indexed by the level ids assigned in
-# _shading_levels: 0 unshaded, then edge_1, edge_3, edge_4, interior.
+# shading_levels: 0 unshaded, then edge_1, edge_3, edge_4, interior.
 _SHADE_FACTORS = (1.0, 0.7, 0.8, 0.6, 0.4)
 
 # Pre-multiplying every possible channel value turns the shading pass into one
 # gather instead of a masked read-multiply-write per band. Built with the same
 # float expression the per-band version used, so the output is bit-identical.
 _SHADE_LUT = np.stack([(np.arange(256) * f).astype(np.uint8) for f in _SHADE_FACTORS])
+
+# Owners whose tiles never get shading.
+UNSHADED_OWNERS = ("Ocean", "Lakes", "Unclaimed")
 
 # The four one-pixel neighbors, as np.roll arguments. np.roll wraps at the map
 # edge, and the shading has always wrapped with it.
@@ -33,7 +36,18 @@ _NEIGHBOR_SHIFTS = ((1, 1), (-1, 1), (1, 0), (-1, 0))
 # comes from at most 2 pixels away. Each of the four edge bands then looks one
 # pixel further than the band before it.
 _GAP_FILL_REACH = 2
-_EDGE_BAND_REACH = 4
+EDGE_BAND_REACH = 4
+
+
+def border_line(owner_2d, first, second):
+    """Find the pixels of first that touch a pixel of second with a different owner.
+
+    A border that moves through a province has no black line in the id map. It gets this line.
+    """
+    line = np.zeros(owner_2d.shape, dtype=bool)
+    for shift, axis in _NEIGHBOR_SHIFTS:
+        line |= np.roll(second, shift, axis) & (np.roll(owner_2d, shift, axis) != owner_2d)
+    return line & first
 
 
 def _roll_into(array, shift, axis, out):
@@ -71,7 +85,7 @@ def _fill_gaps(slots, is_gap_slot, gap):
     return filled
 
 
-def _shading_levels(owner_2d, is_land):
+def shading_levels(owner_2d, is_land):
     """Works out which shading band every pixel falls in.
 
     owner_2d is each pixel's gap-filled owner. The bands depend only on how
@@ -109,6 +123,11 @@ def _shading_levels(owner_2d, is_land):
     np.copyto(level, 3, where=edge_4)
     np.copyto(level, 4, where=remaining)
     return level
+
+
+def shaded_pixel_values(surface, colors):
+    """Return each color at every shading level, as [level, color] pixel values of this surface."""
+    return pygame.surfarray.map_array(surface, _SHADE_LUT[:, colors])
 
 
 # Every layer over the same provinces shares one gap fill, so keep the last.
@@ -159,7 +178,7 @@ class _Layout:
 
     def full_levels(self):
         filled = self.filled()
-        return _shading_levels(self.slot_owner[filled], self.slot_land[filled])
+        return shading_levels(self.slot_owner[filled], self.slot_land[filled])
 
     def patched_levels(self, base):
         """These levels, recomputed only around provinces that changed owner.
@@ -167,16 +186,16 @@ class _Layout:
         `base` is a cached (_Layout, levels) over the same provinces. Returns
         None when the changes cover too much of the map for a patch to save
         time. A pixel's level depends on owners within
-        _GAP_FILL_REACH + _EDGE_BAND_REACH pixels, so only pixels that close to
+        _GAP_FILL_REACH + EDGE_BAND_REACH pixels, so only pixels that close to
         a changed province can change, and recomputing each of those windows
-        with _EDGE_BAND_REACH pixels of margin reproduces the full pass exactly.
+        with EDGE_BAND_REACH pixels of margin reproduces the full pass exactly.
         """
         base_layout, base_levels = base
         width, height = base_levels.shape
         changed = (index for index, (old, new) in enumerate(zip(base_layout.owners, self.owners))
                    if old != new)
-        reach = _GAP_FILL_REACH + _EDGE_BAND_REACH
-        margin = reach + _EDGE_BAND_REACH
+        reach = _GAP_FILL_REACH + EDGE_BAND_REACH
+        margin = reach + EDGE_BAND_REACH
         windows = []
         area = 0
         for index in changed:
@@ -193,14 +212,14 @@ class _Layout:
 
         filled = self.filled()
         levels = base_levels.copy()
-        trim = slice(_EDGE_BAND_REACH, -_EDGE_BAND_REACH)
+        trim = slice(EDGE_BAND_REACH, -EDGE_BAND_REACH)
         for x0, x1, y0, y1 in windows:
             # The modulo matches the wrap-around of the full pass at map edges. Do not
             # use take(): `filled` is Fortran-ordered, so each call copies the full map.
             xs = np.arange(x0 - margin, x1 + margin)
             ys = np.arange(y0 - margin, y1 + margin)
             window = filled[np.ix_(xs % width, ys % height)]
-            patch = _shading_levels(self.slot_owner[window], self.slot_land[window])
+            patch = shading_levels(self.slot_owner[window], self.slot_land[window])
             levels[np.ix_(xs[trim] % width, ys[trim] % height)] = patch[trim, trim]
         return levels
 
@@ -323,7 +342,7 @@ def _build_map_surface(map_screen, get_owner_and_color, inputs=None):
             slot_color[slot] = color
 
     # Process Shading
-    water_ids = [owner_to_int.get("Ocean", -1), owner_to_int.get("Lakes", -1), owner_to_int.get("Unclaimed", -1)]
+    water_ids = [owner_to_int.get(owner, -1) for owner in UNSHADED_OWNERS]
     owner_is_land = np.ones(len(owner_to_int) + 1, dtype=bool)
     owner_is_land[0] = False
     owner_is_land[[owner_id for owner_id in water_ids if owner_id > 0]] = False
@@ -338,8 +357,7 @@ def _build_map_surface(map_screen, get_owner_and_color, inputs=None):
     # Each slot's color at every brightness, as the screen's own pixel values,
     # read back with one lookup per pixel.
     new_surf = pygame.Surface(map_screen.id_map.get_size())
-    shaded = _SHADE_LUT[:, slot_color].reshape(-1, 1, 3)
-    mapped = pygame.surfarray.map_array(new_surf, shaded).ravel()
+    mapped = shaded_pixel_values(new_surf, slot_color).ravel()
     index = level.astype(np.uint32)
     index *= slot_count
     index += pixels.slots

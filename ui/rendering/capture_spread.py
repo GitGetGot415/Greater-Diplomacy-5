@@ -1,4 +1,4 @@
-"""Find when a captured pixel changes color, so that a capture spreads over the map.
+"""Find when a captured pixel changes its owner, so that a capture spreads over the map.
 
 History stores one map for each turn. The spread shows a likely direction from
 the border of the new owner, not the movement of real units.
@@ -8,10 +8,6 @@ import numpy as np
 
 _STRAIGHT = ((1, 0), (-1, 0), (0, 1), (0, -1))
 _DIAGONAL = ((1, 1), (1, -1), (-1, 1), (-1, -1))
-
-#: Border shading changes on this many pixels around captured land.
-#: refresh_map._GAP_FILL_REACH and _EDGE_BAND_REACH set the smallest usable value.
-SHADING_REACH = 8
 
 
 class SlotPixels:
@@ -84,13 +80,13 @@ def _across(distance, width, loop_map):
 
 
 def capture_delays(slots, captured, old_owner, new_owner, group, loop_map):
-    """Return the share of the turn, from 0 to 1, after which each pixel changes.
+    """Return the share of the turn, between 0 and 1, after which each pixel changes its owner.
 
     slots holds the province slot of each pixel. captured is (xs, ys) of the
     pixels in captured provinces. The other arrays have one value for each slot.
-    The owners are numbers, and 0 is water or no province. group is 0 for land
-    that stays, and one number for neighboring provinces that the same country
-    captured. A pixel away from captured land has no delay (NaN).
+    The owners are numbers. group is 0 for land that stays, and one number for
+    neighboring provinces that the same country captured. Other pixels have no
+    delay (NaN).
     """
     delays = np.full(slots.shape, np.nan, dtype=np.float32)
     xs, ys = captured
@@ -119,18 +115,8 @@ def capture_delays(slots, captured, old_owner, new_owner, group, loop_map):
         origin_x, origin_y = _group_origins(xs, ys, groups, seeds, slots.shape[0], loop_map)
         across = _across(xs - origin_x[groups], slots.shape[0], loop_map)
         distance[apart] = np.hypot(across, ys - origin_y[groups])[apart]
-    longest = np.ones(int(groups.max()) + 1, dtype=np.float32)
+    longest = np.zeros(int(groups.max()) + 1, dtype=np.float32)
     np.maximum.at(longest, groups, distance)
-    delays[xs, ys] = values = distance / longest[groups]
-
-    # The shading near captured land changes with the closest captured pixel.
-    for _ in range(SHADING_REACH):
-        rings = []
-        for step in _STRAIGHT:
-            near_x, near_y, inside = _moved(xs, ys, step, slots.shape, loop_map)
-            new = inside & np.isnan(delays[near_x, near_y])
-            near_x, near_y, near_values = near_x[new], near_y[new], values[new]
-            delays[near_x, near_y] = near_values
-            rings.append((near_x, near_y, near_values))
-        xs, ys, values = (np.concatenate(part) for part in zip(*rings))
+    # Half a step before the first change and after the last one keeps the recorded turns exact.
+    delays[xs, ys] = (distance + 0.5) / (longest[groups] + 1)
     return delays
