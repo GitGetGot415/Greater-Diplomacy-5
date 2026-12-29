@@ -13,6 +13,8 @@ LIBRARY = {"Infantry": {"cost_manpower": 1000}, "Ship": {"cost_manpower": 1000, 
 PEACE = "      "
 CELL = 32
 ROWS = 4
+#: With this value, close fronts do not share a number.
+NEVER = -1000
 
 
 def unit(owner, health=100, **fields):
@@ -160,7 +162,7 @@ class FrontNumberTests(unittest.TestCase):
     def test_only_the_front_with_more_soldiers_shows_where_two_overlap(self):
         # The land of B is so narrow that the numbers of its two fronts meet, and they cannot get smaller or move away.
         land, wars = "AABCC", [("A", "B"), ("C", "B")]
-        with mock.patch.object(front_numbers, "MIN_HEIGHT", 1 / 4), mock.patch.object(front_numbers, "MAX_MOVE", 0):
+        with mock.patch.multiple(front_numbers, MIN_HEIGHT=1 / 4, MAX_MOVE=0, SHARE_GAP=NEVER):
             for strong, weak in (("A", "C"), ("C", "A")):
                 with self.subTest(strong=strong):
                     troops = {{"A": 1, "C": 3}[owner]: [unit(owner, health)] for owner, health in ((strong, 100), (weak, 50))}
@@ -174,7 +176,7 @@ class FrontNumberTests(unittest.TestCase):
         turn = front_numbers._Turn(world, owners, {(1, 0, 0): [unit("A")], (4, 0, 0): [unit("C", 50)]}, nations)
         for smallest in (1 / 1000, 1 / 5):
             with self.subTest(smallest=smallest), mock.patch.multiple(
-                    front_numbers, HEIGHT_SCALE=1 / 5, MIN_HEIGHT=smallest, MAX_MOVE=100):
+                    front_numbers, HEIGHT_SCALE=1 / 5, MIN_HEIGHT=smallest, MAX_MOVE=100, SHARE_GAP=NEVER):
                 (strong, weak), = front_numbers.FrontNumbers(world, [], hide_empty=False)._choose([turn])
                 self.assertEqual(front_numbers._too_close(world, strong, weak), 0)
                 heights = [front.values[front_numbers.HEIGHT] / front.height for front in (strong, weak)]
@@ -182,12 +184,62 @@ class FrontNumberTests(unittest.TestCase):
                 self.assertEqual(heights[0] < 1, smallest < 1 / 5)
                 self.assertEqual(strong.move, (0, 0))
 
+    def test_a_side_between_two_close_fronts_has_one_number(self):
+        wide, narrow = "AABBBBBBCC", "AAAABBCCCC"
+        wars = [("A", "B"), ("C", "B")]
+        troops = {1: [unit("A")], 2: [unit("B")], 7: [unit("B", 50)], 8: [unit("C")]}
+        squeezed = {3: [unit("A")], 4: [unit("B")], 5: [unit("B", 50)], 6: [unit("C")]}
+        with mock.patch.multiple(front_numbers, HEIGHT_SCALE=1 / 12, SHARE_GAP=0.5, SPLIT_GAP=0.5):
+            numbers = self.history(10, [(wide, troops), (narrow, squeezed), (narrow, squeezed), (wide, troops)], wars)
+            for position, expected in ((0, [500, 1000, 1000, 1000]), (1, [1000, 1000, 1500]), (1.5, [1000, 1000, 1500]),
+                                       (3, [500, 1000, 1000, 1000])):
+                with self.subTest(position=position):
+                    labels = [(label, front) for front in self.shown(numbers, position) for label in front.labels]
+                    self.assertEqual(sorted(round(label.soldiers) for label, _front in labels), expected)
+                    if len(labels) == 3:
+                        shared, front = next((label, front) for label, front in labels if round(label.soldiers) == 1500)
+                        self.assertEqual(shared.countries, ["B"])
+                        # It is between the numbers of the other sides.
+                        places = sorted((front.values[front_numbers.X] + label.offset[0], label.soldiers) for label, front in labels)
+                        self.assertEqual(round(places[1][1]), 1500)
+
+    def test_a_small_front_does_not_turn_the_shared_number_of_a_large_one(self):
+        world = self.world(4)
+        fronts = []
+        for soldiers, angle in ((1000, 10), (1, 70)):
+            front = front_numbers.SimpleNamespace(
+                values=front_numbers.np.array([50, 50, -angle, 10, 0, 8, soldiers, 0, -8, 500], dtype=float), angle=angle, opacity=1,
+                shown=[True, True], hide_empty=True, countries=[[], []])
+            front.groups = front_numbers._own_groups(front)
+            fronts.append(front)
+        shared = [(front, 0) for front in fronts]
+        for front in fronts:
+            front.groups[0] = shared
+        front_numbers._set_shapes(world, fronts)
+        self.assertEqual([front.heights[0] > 0 for front in fronts], [True, False])
+        self.assertAlmostEqual(fronts[0].labels[0].angle, 10, delta=1)
+
+    def test_a_shared_number_stays_until_the_fronts_are_clearly_apart(self):
+        wars, turns = [("A", "B"), ("C", "B")], []
+        for land, places in (("AAABBBCCC", (2, 3, 5, 6)), ("AAAABCCCC", (3, 4, 4, 5)), ("AAABBBCCC", (2, 3, 5, 6))):
+            units = {}
+            for place, owner in zip(places, "ABBC"):
+                units.setdefault(place, []).append(unit(owner))
+            turns.append((land, units))
+        for split, expected in ((0, [4, 3, 4]), (100, [4, 3, 3])):
+            with self.subTest(split=split), mock.patch.multiple(front_numbers, HEIGHT_SCALE=1 / 20, MIN_HEIGHT=1 / 1000, SHARE_GAP=0, SPLIT_GAP=split):
+                numbers = front_numbers.FrontNumbers(self.world(9), [
+                    ({color: land[color[0]] for color in self.world(9).map_data}, {(x, 0, 0): group for x, group in units.items()},
+                     {"A": {"at_war_with": ["B"]}, "B": {}, "C": {"at_war_with": ["B"]}}) for land, units in turns], hide_empty=False)
+                self.assertEqual([sum(len(front.labels) for front in self.shown(numbers, turn)) for turn in range(3)], expected)
+
     def test_a_large_front_does_not_get_smaller_for_a_small_one(self):
         world = self.world(6)
         owners = {color: "AABBCC"[color[0]] for color in world.map_data}
         turn = front_numbers._Turn(world, owners, {(1, 0, 0): [unit("A")], (4, 0, 0): [unit("C")]},
                                    {"A": {"at_war_with": ["B"]}, "B": {}, "C": {"at_war_with": ["B"]}})
-        fronts, = front_numbers.FrontNumbers(world, [], hide_empty=False)._choose([turn])
+        with mock.patch.object(front_numbers, "SHARE_GAP", NEVER):
+            fronts, = front_numbers.FrontNumbers(world, [], hide_empty=False)._choose([turn])
         large, small = fronts
         for share, shrinks in ((0.9, True), (0.5, False)):
             with self.subTest(share=share), mock.patch.object(front_numbers, "SMALL_FRONT", 0.7):

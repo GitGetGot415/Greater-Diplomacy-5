@@ -5,7 +5,8 @@ landing: troops in enemy land, away from the land of their own side. A side is a
 faction, or one country without a faction. The two numbers of a front share one
 angle and keep their distance, so they turn with the front together. The size of
 the larger number follows the length of the front. The side with fewer soldiers
-has a smaller one. The flags of the countries on a side can follow
+has a smaller one. A side between two close fronts has one number for both. The
+flags of the countries on a side can follow
 its number.
 """
 
@@ -35,6 +36,9 @@ HEIGHT_SCALE = 0.065
 MIN_HEIGHT = 1 / 200
 #: The smallest number of a side, as a share of the number of the other side.
 SMALLEST_SIDE = 0.5
+#: Two fronts of a side share one number for it if the space between their numbers is at most this many number heights.
+#: They share it until the space is larger than the second value.
+SHARE_GAP, SPLIT_GAP = 0.5, 1.5
 #: Where the numbers of two fronts overlap, both get this much smaller in each step, down to this share of their full height.
 SHRINK_STEP = 0.9
 SHARED_SIZE = 0.6
@@ -321,12 +325,12 @@ def _place_numbers(turn, front):
 
 
 def _set_values(world, front, height):
-    """Set the values of a front for numbers of this height."""
+    """Set the values of a front for numbers of this height, and the labels that change with it."""
     along, across = _axes(front.direction)
     front.values = np.array([*front.middle, front.direction, height, *(
         value for place, soldiers, sign in zip(front.places, front.soldiers, (1, -1))
         for value in (np.dot(place, along), sign * max(sign * np.dot(place, across), height * SIDE_GAP / 2), soldiers))])
-    _set_shape(world, front)
+    _set_shapes(world, [front])
 
 
 def _share_space(world, fronts):
@@ -403,29 +407,85 @@ def _numbers(values):
             for place_along, place_across, _soldiers in SIDE_VALUES]
 
 
-def _set_shape(world, front):
-    """Set the heights of the numbers of a front, the lines that they cover, and how far they can be from its middle.
+def _side_soldiers(front, place):
+    """Return the soldiers of a side, together with those of the fronts that share its number."""
+    return sum(member.values[SOLDIERS[side]] for member, side in front.groups[place])
 
-    The height is 0 for a side without a number. Each number with its flags is a
-    line with a round end, as wide as the number is high. A line is (x, y,
-    direction x, direction y, length, width), from the middle of the front.
+
+def _set_shapes(world, fronts):
+    """Set the labels of these fronts, and of the fronts that share a number with them. The values are set before."""
+    for front in {id(member): member for front in fronts for group in front.groups for member, _side in group}.values():
+        _set_shape(world, front)
+
+
+def _set_shape(world, front):
+    """Set the labels of a front, the lines that they cover, and how far they can be from its middle.
+
+    A label is a number with its flags. A side without a label has the height 0.
+    The first front of a group has the label of the group, between the numbers
+    of its members, closer to those with more soldiers. Each label is a line with
+    a round end, as wide as the number is high. A line is (x, y, direction x,
+    direction y, length, width). Labels and lines start from the middle of the
+    front.
     """
-    values = front.values
-    # The flags are at the end of the text, which can read against the direction of the front.
-    along = _axes(-front.angle)[0]
-    front.lines = []
-    visible = [shown and not (front.hide_empty and round(soldiers) == 0) for shown, soldiers in zip(front.shown, values[SOLDIERS])]
-    most = max([soldiers for soldiers, shows in zip(values[SOLDIERS], visible) if shows], default=0)
-    front.heights = [max(values[HEIGHT] * max(SMALLEST_SIDE, math.sqrt(soldiers / most) if most else 1), MIN_HEIGHT * world.map_w)
-                     if shows else 0 for soldiers, shows in zip(values[SOLDIERS], visible)]
-    for place, soldiers, countries, height in zip(_numbers(values), values[SOLDIERS], front.countries, front.heights):
-        if not height:
+    front.labels, front.lines, front.heights = [], [], [0, 0]
+    for place, group in enumerate(front.groups):
+        soldiers = _side_soldiers(front, place)
+        if group[0][0] is not front or front.hide_empty and round(soldiers) == 0 or not any(
+                member.shown[side] for member, side in group):
             continue
+        # The larger of the two sides has the full height. A hidden side does not count.
+        others = [_side_soldiers(member, 1 - side) for member, side in group if member.shown[1 - side]]
+        share = math.sqrt(soldiers / max([soldiers, *others])) if soldiers else SMALLEST_SIDE if any(others) else 1
+        height = float(max(max(member.values[HEIGHT] for member, _side in group) * max(SMALLEST_SIDE, share), MIN_HEIGHT * world.map_w))
+        middle = front.values[[X, Y]]
+        # A small front does not move or turn the number of a large one.
+        weights = np.array([member.values[SOLDIERS[side]] + 1 for member, side in group])
+        offset = weights @ [_shortest(world, _numbers(member.values)[side] - middle) for member, side in group] / weights.sum()
+        angle, countries = front.angle, list(dict.fromkeys(country for member, side in group for country in member.countries[side]))
+        if len(group) > 1:
+            # Text has the same direction after half a turn, so the mean uses the double angles.
+            angles = np.radians([2 * member.angle for member, _side in group])
+            angle = country_names.readable_angle(math.degrees(math.atan2(weights @ np.sin(angles), weights @ np.cos(angles))) / 2, front.angle)
+        front.heights[place] = height
+        front.labels.append(SimpleNamespace(place=place, offset=offset, soldiers=soldiers, countries=countries, height=height,
+                                            angle=angle, opacity=max(member.opacity for member, _side in group)))
+        # The flags are at the end of the text, which can read against the direction of the front.
+        along = _axes(-angle)[0]
         half = max(0, len(soldiers_text(soldiers)) * CHARACTER_WIDTH - 1) * height / 2
-        start = place - values[[X, Y]] - along * half
-        front.lines.append((*start.tolist(), *along.tolist(), float(2 * half + _flag_places(len(countries))[1] * height),
-                            float(height)))
+        front.lines.append((*(offset - along * half).tolist(), *along.tolist(),
+                            float(2 * half + _flag_places(len(countries))[1] * height), height))
     front.reach = max((math.hypot(x, y) + length + width / 2 for x, y, _along_x, _along_y, length, width in front.lines), default=0)
+
+
+def _own_groups(front):
+    """Return the groups of a front that shares no number: one for each side. A group has pairs of a front and the place of the side."""
+    return [[(front, 0)], [(front, 1)]]
+
+
+def _share_numbers(world, fronts):
+    """Find the fronts of the same side that are so close that the side shows one number for them."""
+    for front in fronts:
+        _set_values(world, front, front.height)
+    lines = [(front, label.place, line) for front in fronts for label, line in zip(front.labels, front.lines)]
+    close = {}
+    for index, (front, place, line) in enumerate(lines):
+        for other, other_place, other_line in lines[:index]:
+            if front is other or front.sides[place] != other.sides[other_place]:
+                continue
+            x, y = _shortest(world, other.values[[X, Y]] - front.values[[X, Y]]).tolist()
+            gap = _line_distance(line[:5], (other_line[0] + x, other_line[1] + y, *other_line[2:5])) - (line[5] + other_line[5]) / 2
+            shared = front.before and other.before and any(member is other.before for member, _side in front.before.groups[place])
+            if gap <= (SPLIT_GAP if shared else SHARE_GAP) * (line[5] + other_line[5]) / 2:
+                close[frozenset(((id(front), place), (id(other), other_place)))] = gap, front, place, other, other_place
+    for _gap, front, place, other, other_place in sorted(close.values(), key=lambda pair: pair[0]):
+        first, second = other.groups[other_place], front.groups[place]
+        # Each front of a group is close to all others, so a row of fronts does not become one group.
+        if first is not second and all(frozenset(((id(one), side), (id(two), other_side))) in close
+                                       for one, side in first for two, other_side in second):
+            group = first + second
+            for member, side in group:
+                member.groups[side] = group
 
 
 def _too_close(world, first, second):
@@ -484,7 +544,8 @@ class FrontNumbers:
                     self.tracks.append(track := [])
                 track.append((number, front))
                 open_tracks[id(front)] = track
-        self.tracks = [self._finished(track, turns) for track in self.tracks]
+        tracks_of = {id(front): number for number, track in enumerate(self.tracks) for _turn, front in track}
+        self.tracks = [self._finished(track, turns, tracks_of) for track in self.tracks]
         for number, track in enumerate(self.tracks):
             for later in self.tracks[number + 1:]:
                 if (track.first < later.first <= track.last + 1 + 2 * MAX_LEAD and track.land & later.land
@@ -501,7 +562,7 @@ class FrontNumbers:
             _count_soldiers(turn, fronts)
             fronts = [front for front in fronts if sum(front.soldiers) >= 1]
             for front in fronts:
-                front.shown, front.hide_empty = [True, True], self.hide_empty
+                front.shown, front.hide_empty, front.opacity, front.groups = [True, True], self.hide_empty, 1, _own_groups(front)
                 if not self.show_flags:
                     front.countries = [[], []]
             found.append(fronts)
@@ -512,6 +573,7 @@ class FrontNumbers:
                 if front.before and not any(front.before is before for before in result[-1]):
                     front.before = None
                 _place_numbers(turn, front)
+            _share_numbers(self.world, fronts)
             _share_space(self.world, fronts)
             chosen = []
             for front in sorted(fronts, key=lambda front: -sum(front.soldiers)):
@@ -520,7 +582,7 @@ class FrontNumbers:
             result.append(chosen)
         return result
 
-    def _finished(self, track, turns):
+    def _finished(self, track, turns, tracks_of):
         (first, first_front), (last, last_front) = track[0], track[-1]
         rows = [front.values for _number, front in track]
         for front, number, place in ((first_front, first - 1, 0), (last_front, last + 1, len(rows) + 1)):
@@ -530,6 +592,9 @@ class FrontNumbers:
             rows.insert(place, values)
         return SimpleNamespace(first=first, last=last, rows=np.array(rows), angles=[front.angle for _number, front in track],
                                countries=[front.countries for _number, front in track], shown=[front.shown for _number, front in track],
+                               # For each turn and side, the numbers of the tracks that share its number, with the place of the side.
+                               groups=[[[(tracks_of[id(member)], side) for member, side in group if id(member) in tracks_of]
+                                        for group in front.groups] for _number, front in track],
                                land=set().union(*(front.land for _number, front in track)),
                                fighters=[set().union(*(front.fighters[place] for _number, front in track)) for place in (0, 1)],
                                earlier=[], later=[])
@@ -567,7 +632,7 @@ class FrontNumbers:
                             self._end(track, border_time) if position >= end else math.inf, fade)
 
     def at(self, position, turns, weights, fade, border_time=recorded_time):
-        """Return each visible front with its values, the heights of its numbers, the angle of its text, its opacity, and its countries.
+        """Return each visible front with its values, labels, opacity, and country records.
 
         weights mix the values of these turns. fade is the time that a number
         takes to appear or disappear, in turns. border_time(turn, starts,
@@ -575,8 +640,8 @@ class FrontNumbers:
         this turn start or stop to move. involves(province, winner, loser)
         selects the captures.
         """
-        fronts = []
-        for track in self.tracks:
+        fronts, groups = {}, []
+        for number, track in enumerate(self.tracks):
             opacity = self._opacity(track, position, fade, border_time)
             if opacity > 0:
                 rows = track.rows[np.clip(np.array(turns) - track.first + 1, 0, len(track.rows) - 1)]
@@ -586,17 +651,25 @@ class FrontNumbers:
                 for (_along, across, _soldiers), sign in zip(SIDE_VALUES, (1, -1)):
                     values[across] = sign * max(sign * values[across], values[HEIGHT] * SIDE_GAP / 2)
                 shown = max(track.first, min(int(position), track.last)) - track.first
-                fronts.append(SimpleNamespace(
+                fronts[number] = front = SimpleNamespace(
                     values=values, angle=country_names.readable_angle(_text_angle(values[DIRECTION]), track.angles[shown]),
                     opacity=opacity, countries=track.countries[shown], nations=self.nations[track.first + shown],
-                    shown=track.shown[shown], hide_empty=self.hide_empty))
+                    shown=track.shown[shown], hide_empty=self.hide_empty)
+                front.groups = _own_groups(front)
+                groups += [group for group in track.groups[shown] if len(group) > 1]
+        for group in groups:
+            # A front can stay longer than the others, so the groups of two turns can be mixed here.
+            members = [member for number, side in group if number in fronts for member in fronts[number].groups[side]]
+            members = list({(id(member), side): (member, side) for member, side in members}.values())
+            for member, side in members:
+                member.groups[side] = members
+        fronts = list(fronts.values())
+        _set_shapes(self.world, fronts)
         self._push_apart(fronts)
         return fronts
 
     def _push_apart(self, fronts):
         """Move the numbers of fronts that come too close to each other between turns."""
-        for front in fronts:
-            _set_shape(self.world, front)
         if len(fronts) < 2:
             return
         reach = np.array([front.reach for front in fronts])
@@ -623,14 +696,12 @@ class FrontNumbers:
         font = fonts.get("country_name_display")
         offsets = (0, -self.world.map_w, self.world.map_w) if self.world.loop_map else (0,)
         for front in fronts:
-            values = front.values
-            for place, soldiers, countries, height in zip(_numbers(values), values[SOLDIERS], front.countries, front.heights):
-                if not height:
-                    continue
-                scale = height * zoom / font.get_height()
-                text = soldiers_text(soldiers)
+            for label_of_side in front.labels:
+                place = front.values[[X, Y]] + label_of_side.offset
+                scale = label_of_side.height * zoom / font.get_height()
+                text = soldiers_text(label_of_side.soldiers)
                 size = [round(length * scale) for length in font.size(text)]
-                flags, flags_width = _flag_places(len(countries))
+                flags, flags_width = _flag_places(len(label_of_side.countries))
                 space = math.ceil(flags_width * size[1])
                 reach = size[0] + space
                 x = place[0] % self.world.map_w if self.world.loop_map else place[0]
@@ -643,12 +714,12 @@ class FrontNumbers:
                 label.blit(pygame.transform.smoothscale(font.render(text, True, c.COLOR_WHITE).convert_alpha(), size), (space, 0))
                 shadow = label.copy()
                 shadow.fill(country_names.SHADOW_COLOR, special_flags=pygame.BLEND_RGB_MULT)
-                for country, flag in zip(countries, flags):
+                for country, flag in zip(label_of_side.countries, flags):
                     left_edge, top_edge, width, height = (round(length * size[1]) for length in flag)
                     if width and height:
                         flag_icons.draw_flag(label, country, front.nations, space + size[0] + left_edge, top_edge, (width, height))
                 for surface, shift in ((shadow, 2), (label, 0)):
-                    surface = pygame.transform.rotozoom(surface, front.angle, 1)
-                    surface.set_alpha(round(255 * front.opacity))
+                    surface = pygame.transform.rotozoom(surface, label_of_side.angle, 1)
+                    surface.set_alpha(round(255 * label_of_side.opacity))
                     for point_x, point_y in places:
                         picture.blit(surface, surface.get_rect(center=(int(point_x) + shift, int(point_y) + shift)))
