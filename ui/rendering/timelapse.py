@@ -269,11 +269,43 @@ class TimelapseMap:
         full_map.blit(refresh_map.political_map_surface(self), (0, 0))
         return full_map
 
-    def _capture_groups(self, old, new):
+    def _changed_land(self, old, new):
+        """Return the land provinces that have a new owner."""
+        return [color for color, owner in new.items()
+                if owner != old[color] and self.world.map_data[color].get("terrain") not in refresh_map.VISUAL_WATER_MAPPING]
+
+    def _event_transfers(self, index, old, new):
+        """Return the land that changed its owner after a turn without a capture, such as in a peace deal or a release.
+
+        History does not record the reason. Land is captured only by units that
+        entered it, from a country that is still an enemy, is gone, or never owned it.
+        """
+        def at_war(turn, first, second):
+            nations = self._nations(turn)
+            return any(two in nations.get(one, {}).get("at_war_with", ()) for one, two in ((first, second), (second, first)))
+
+        entered = {}
+        for color, key in self.json_keys.items():
+            for unit in self.turns[index + 1][1].get("provinces", {}).get(key, {}).get("units", ()):
+                origin = unit.get("_previous_province_id")
+                if origin is not None:
+                    # A fast unit can take the province that it came from and move on in the same turn.
+                    for province in (self.world.map_data[color]["id"], origin):
+                        entered.setdefault(province, set()).add(unit.get("owner"))
+        living = set(new.values())
+        transfers = set()
+        for color in self._changed_land(old, new):
+            loser, winner = old[color], new[color]
+            enemies = (loser in c.OWNERLESS_OWNERS or at_war(index + 1, loser, winner)
+                       or loser not in living and at_war(index, loser, winner))
+            if not enemies or not entered.get(self.world.map_data[color]["id"], set()) - {loser}:
+                transfers.add(color)
+        return transfers
+
+    def _capture_groups(self, new, changed):
         """Number the captured provinces. Neighbors that the same country captured share a number."""
         provinces = self.world.map_data
-        captured = {provinces[color]["id"]: color for color, owner in new.items()
-                    if owner != old[color] and provinces[color].get("terrain") not in refresh_map.VISUAL_WATER_MAPPING}
+        captured = {provinces[color]["id"]: color for color in changed}
         groups = {}
         for first in captured.values():
             if first in groups:
@@ -318,13 +350,14 @@ class TimelapseMap:
             self.slot_owners[index] = slot_owners
         return self.slot_owners[index]
 
-    def _find_captures(self, index, smooth):
-        """Return the captured pixels between a turn and the next one, and their delays, as (xs, ys, delays)."""
+    def _find_captures(self, index, smooth, instant_events):
+        """Return the pixels that change owner between a turn and the next one, and their delays, as (xs, ys, delays)."""
         old, new = self._owners(index), self._owners(index + 1)
         pixels, slots = refresh_map.filled_province_slots(self)
         if self.slot_pixels is None:
             self.slot_pixels = capture_spread.SlotPixels(slots, pixels.slot_count + 1)
-        groups = self._capture_groups(old, new)
+        transfers = self._event_transfers(index, old, new) if instant_events else ()
+        groups = self._capture_groups(new, [color for color in self._changed_land(old, new) if color not in transfers])
         group = np.zeros(pixels.slot_count + 1, dtype=np.int32)
         for color, number in groups.items():
             slot = pixels.slot_for(color)
@@ -348,9 +381,15 @@ class TimelapseMap:
                 delays[members] = capture_spread.front_delays(
                     slots, (xs[members], ys[members]), delays[members], index, self.last_index,
                     lambda turn: self._slot_owners(turn) == owner, land, self.world.loop_map)
+        if transfers:
+            # This land changes at once, when the next turn starts.
+            event_slots = [slot for slot in map(pixels.slot_for, transfers) if slot is not None]
+            event_xs, event_ys = self.slot_pixels.of(event_slots)
+            xs, ys = np.concatenate((xs, event_xs)), np.concatenate((ys, event_ys))
+            delays = np.concatenate((delays, np.ones(len(event_xs), dtype=delays.dtype)))
         return xs, ys, delays
 
-    def _find_moves(self, index, smooth):
+    def _find_moves(self, index, smooth, instant_events):
         """Return the moving borders between a turn and the next one."""
         # A smooth border can pass captured land some turns early or late.
         shift = capture_spread.MAX_SHIFT if smooth else 0
@@ -361,7 +400,8 @@ class TimelapseMap:
         numbers = self.owner_numbers
         layers, moving = [], []
         for turn in turns:
-            xs, ys, delays = self.captures.get((turn, smooth), lambda: self._find_captures(turn, smooth))
+            xs, ys, delays = self.captures.get((turn, smooth, instant_events),
+                                               lambda: self._find_captures(turn, smooth, instant_events))
             delays = delays + (turn - index)
             layer = np.full(slots.shape, np.nan, dtype=np.float32)
             layer[xs, ys] = delays
@@ -417,22 +457,23 @@ class TimelapseMap:
     def _turn(self, index):
         return self.turn_pictures.get(index, lambda: self._draw_turn(index))
 
-    def _turn_moves(self, index, smooth):
-        return self.moves.get((index, smooth), lambda: self._find_moves(index, smooth))
+    def _turn_moves(self, index, smooth, instant_events):
+        return self.moves.get((index, smooth, instant_events), lambda: self._find_moves(index, smooth, instant_events))
 
-    def _prepare(self, index, smooth):
+    def _prepare(self, *key):
         try:
             with self.turn_lock:
                 if not self.closed:
-                    self._turn_moves(index, smooth)
+                    self._turn_moves(*key)
         finally:
             self.preparing = False
 
-    def _prepare_ahead(self, index, smooth):
+    def _prepare_ahead(self, index, smooth, instant_events):
+        key = index, smooth, instant_events
         if (self.prepares_ahead and not self.preparing and 0 <= index < self.last_index
-                and (index, smooth) not in self.moves.results):
+                and key not in self.moves.results):
             self.preparing = True
-            run_background(self._prepare, index, smooth)
+            run_background(self._prepare, *key)
 
     def clear_pictures(self):
         """Draw every turn again after a map setting changes."""
@@ -477,13 +518,14 @@ class TimelapseMap:
         view.blit(region, (round((x0 - left) * zoom), round((y0 - top) * zoom)))
         return view
 
-    def frame(self, position, size, area=None, show_names=True, smooth=False):
+    def frame(self, position, size, area=None, show_names=True, smooth=False, instant_events=False):
         """Return a new picture of the map and its date.
 
         position counts recorded turns from 0. Position 2.5 is halfway between
         the third and the fourth turn. area is a result of shown_area, or None
         for the full map. smooth moves the borders and names without a stop at each
         turn, so they are not always at their recorded place on a turn.
+        instant_events changes land at once if no units captured it.
         """
         index = min(int(position), self.last_index)
         share = position - index if index < self.last_index else 0
@@ -492,7 +534,7 @@ class TimelapseMap:
         frame = pygame.Surface(size, depth=32)
         frame.fill(CAPTION_COLOR)
         if share or smooth and index < self.last_index:
-            moves = self._turn_moves(index, smooth)
+            moves = self._turn_moves(index, smooth, instant_events)
             moves.show(share)
             full_map, version = moves.picture, moves.version
         else:
@@ -512,7 +554,7 @@ class TimelapseMap:
             self.direction = 1 if index > self.drawn_index else -1
             self.drawn_index = index
         if share:
-            self._prepare_ahead(index + self.direction, smooth)
+            self._prepare_ahead(index + self.direction, smooth, instant_events)
 
         caption = pygame.Rect(0, view_size[1], size[0], size[1] - view_size[1])
         self._draw_caption(frame, caption, index, share)

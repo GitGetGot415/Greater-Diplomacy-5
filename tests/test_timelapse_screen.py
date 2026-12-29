@@ -215,6 +215,61 @@ class TimelapseMapTests(TimelapseTestCase):
         self.assertEqual(names["A"]["opacity"], 255)
         self.assertEqual(names["B"]["opacity"], 128)
 
+    def transfer_map(self, owners, wars=((), ()), units=(), left_units=()):
+        """A two-province map with a new owner of the right province. wars has the pairs at war on each turn."""
+        turn_map = two_province_map(owners)
+        for (_turn, snapshot), pairs in zip(turn_map.turns, wars):
+            for first, second in pairs:
+                snapshot["nation_data"].setdefault(first, {})["at_war_with"] = [second]
+        provinces = turn_map.turns[1][1]["provinces"]
+        provinces["right"]["units"], provinces["left"]["units"] = list(units), list(left_units)
+        return turn_map
+
+    def test_only_land_that_units_captured_is_not_an_event_transfer(self):
+        war = ("A", "B"),
+        attacker = {"owner": "A", "_previous_province_id": 1}
+        cases = {
+            "capture": ([("A", "B"), ("A", "A")], (war, ()), [attacker], [], False),
+            "capture from an enemy that lives": ([("B", "B"), ("B", "A")], (war, war), [attacker], [], False),
+            "capture by an ally": ([("B", "B"), ("B", "A")], (war, war), [{"owner": "C", "_previous_province_id": 1}], [], False),
+            "capture on the way": ([("B", "B"), ("B", "A")], (war, war), [], [{"owner": "A", "_previous_province_id": 2}], False),
+            "land without an owner": ([("A", "Unclaimed"), ("A", "A")], ((), ()), [attacker], [], False),
+            "peace deal": ([("B", "B"), ("B", "A")], (war, ()), [attacker], [], True),
+            "trade": ([("B", "B"), ("B", "A")], ((), ()), [], [], True),
+            "trade with old units there": ([("B", "B"), ("B", "A")], ((), ()), [attacker], [], True),
+            "annexation": ([("A", "B"), ("A", "A")], ((), ()), [attacker], [], True),
+            "rebellion": ([("B", "B"), ("B", "A")], ((), war), [{"owner": "A"}], [], True),
+            "only units of the loser": ([("B", "B"), ("B", "A")], (war, war), [{"owner": "B", "_previous_province_id": 1}], [], True),
+        }
+        for name, (owners, wars, units, left_units, event) in cases.items():
+            with self.subTest(name):
+                turn_map = self.transfer_map(owners, wars, units, left_units)
+                found = turn_map._event_transfers(0, turn_map._owners(0), turn_map._owners(1))
+                self.assertEqual(found, {RIGHT} if event else set())
+
+    def test_event_transfers_change_at_once_on_their_turn(self):
+        view = pygame.Rect((0, 0), (self.SIZE[0], 340))
+
+        def picture(turn_map, position, smooth, instant):
+            frame = turn_map.frame(position, self.SIZE, show_names=False, smooth=smooth, instant_events=instant)
+            # A failed check then prints a number, not a full picture.
+            return hash(pygame.image.tobytes(frame.subsurface(view), "RGB"))
+
+        war = ("A", "B"),
+        attacker = {"owner": "A", "_previous_province_id": 1}
+        trade = self.transfer_map([("A", "B"), ("A", "A")])
+        capture = self.transfer_map([("A", "B"), ("A", "A")], (war, ()), [attacker])
+        for smooth in (False, True):
+            with self.subTest(smooth=smooth):
+                start, end = (picture(trade, turn, smooth, True) for turn in (0, 1))
+                self.assertNotEqual(start, end)
+                for position in (0.1, 0.5, 0.99):
+                    self.assertEqual(picture(trade, position, smooth, True), start)
+                # Without the option, the land changes step by step. A capture always does.
+                self.assertNotIn(picture(trade, 0.1, smooth, False), (start, end))
+                self.assertNotIn(picture(capture, 0.1, smooth, True), (start, end))
+                self.assertEqual(picture(capture, 0.1, smooth, True), picture(capture, 0.1, smooth, False))
+
     def test_a_name_near_vertical_keeps_its_reading_direction(self):
         from ui.rendering.timelapse import MAX_NAME_LEAN, readable_angle
 
@@ -411,7 +466,16 @@ class TimelapseScreenTests(TimelapseTestCase):
                 if button:
                     button_named(screen, button).callback()
                 screen.draw(self.surface)
-        self.assertEqual([call.args[-1] for call in frame.call_args_list], [False, True, False, True])
+        self.assertEqual([call.args[-2] for call in frame.call_args_list], [False, True, False, True])
+
+    def test_the_event_transfer_option_changes_the_picture(self):
+        screen = self.viewer()
+        with mock.patch.object(screen.turn_map, "frame", wraps=screen.turn_map.frame) as frame:
+            screen.draw(self.surface)
+            for state in ("OFF", "ON"):
+                button_named(screen, f"Instant Event Transfers: {state}").callback()
+                screen.draw(self.surface)
+        self.assertEqual([call.args[-1] for call in frame.call_args_list], [False, True, False])
 
     def test_the_picture_is_drawn_once_for_each_shown_turn(self):
         screen = self.viewer()
@@ -430,6 +494,7 @@ class TimelapseScreenTests(TimelapseTestCase):
         screen.seconds_field.set_text("0.7")
         screen.toggle_names()
         screen.toggle_smooth()
+        screen.toggle_instant_events()
         screen.turn_map.camera.pos.x += 3
         area = screen.turn_map.shown_area()
         with mock.patch.object(timelapse_screen.file_exchange, "export_file") as export:
@@ -445,7 +510,7 @@ class TimelapseScreenTests(TimelapseTestCase):
         rate = timelapse_screen.video_export.VIDEO_FPS
         self.assertEqual((path, count), ("chosen.mp4", round(3 * 0.7 * rate)))
         self.assertEqual(size, timelapse.VIDEO_SIZES[screen.video_size])
-        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False, True)})
+        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False, True, True)})
         # Each turn starts at its exact time, and the last turn stays for a full turn.
         positions = [call.args[0] for call in frame.call_args_list]
         self.assertAlmostEqual(positions[rate], 1 / 0.7)

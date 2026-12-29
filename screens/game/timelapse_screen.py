@@ -87,6 +87,8 @@ class TimelapseScreen(Screen):
         self.show_names = True
         # Borders speed up and slow down over several turns, without a stop at each turn.
         self.smooth_border_changes = False
+        # Land from peace deals, releases, and other events changes at once instead of moving its border.
+        self.instant_event_transfers = False
         # Show only recorded turns, without the scenes between them.
         self.snap_turns = False
         self.playing = False
@@ -144,6 +146,9 @@ class TimelapseScreen(Screen):
         y += CONTROL_HEIGHT + CONTROL_GAP
         self.elements.append(make_toggle_button(COLUMN_X, y, wide, "Smooth Border Changes", self.smooth_border_changes,
                                                 self.toggle_smooth, font_preset="button_small"))
+        y += CONTROL_HEIGHT + CONTROL_GAP
+        self.elements.append(make_toggle_button(COLUMN_X, y, wide, "Instant Event Transfers", self.instant_event_transfers,
+                                                self.toggle_instant_events, font_preset="button_small"))
         label, callback = (("Export Video", self.export_video) if self.on_load is None
                            else ("Load This Turn", self.load_turn))
         finish = Button(COLUMN_X, VIEW_RECT.bottom - CONTROL_HEIGHT, wide, "purple", label, callback)
@@ -219,6 +224,10 @@ class TimelapseScreen(Screen):
 
     def toggle_smooth(self):
         self.smooth_border_changes = not self.smooth_border_changes
+        self.refresh_ui()
+
+    def toggle_instant_events(self):
+        self.instant_event_transfers = not self.instant_event_transfers
         self.refresh_ui()
 
     def toggle_snap(self):
@@ -303,7 +312,8 @@ class TimelapseScreen(Screen):
 
     def picture_options(self):
         """The options of TimelapseMap.frame after the size. Snap to Turns shows the turns exactly as recorded."""
-        return self.turn_map.shown_area(), self.show_names, self.smooth_border_changes and not self.snap_turns
+        return (self.turn_map.shown_area(), self.show_names, self.smooth_border_changes and not self.snap_turns,
+                self.instant_event_transfers)
 
     def export_video(self):
         self.playing = False
