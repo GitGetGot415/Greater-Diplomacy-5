@@ -804,7 +804,7 @@
     "is_coastal": true,
     "center": [1315, 138],
     "neighbors": [82, 53, 68, 5],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -813,7 +813,7 @@
     "resources": {},
     "json_key": "(48, 0, 0)",
     "map_color": [48, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(49, 0, 0)": {
     "id": 49,
@@ -889,7 +889,7 @@
     "is_coastal": true,
     "center": [1278, 142],
     "neighbors": [48, 81, 68, 5],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -898,7 +898,7 @@
     "resources": {},
     "json_key": "(53, 0, 0)",
     "map_color": [53, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(54, 0, 0)": {
     "id": 54,
@@ -1144,7 +1144,7 @@
     "is_coastal": false,
     "center": [1298, 158],
     "neighbors": [97, 104, 48, 81, 82, 53],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -1153,7 +1153,7 @@
     "resources": {},
     "json_key": "(68, 0, 0)",
     "map_color": [68, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(69, 0, 0)": {
     "id": 69,
@@ -1248,7 +1248,7 @@
     "is_coastal": true,
     "center": [1228, 164],
     "neighbors": [81, 5, 113, 103],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -1257,7 +1257,7 @@
     "resources": {},
     "json_key": "(74, 0, 0)",
     "map_color": [74, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(75, 0, 0)": {
     "id": 75,
@@ -1367,7 +1367,7 @@
     "is_coastal": true,
     "center": [1264, 167],
     "neighbors": [68, 5, 104, 74, 113, 53],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -1376,7 +1376,7 @@
     "resources": {},
     "json_key": "(81, 0, 0)",
     "map_color": [81, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(82, 0, 0)": {
     "id": 82,
@@ -1384,7 +1384,7 @@
     "is_coastal": false,
     "center": [1328, 168],
     "neighbors": [48, 97, 106, 68],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -1393,7 +1393,7 @@
     "resources": {},
     "json_key": "(82, 0, 0)",
     "map_color": [82, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(83, 0, 0)": {
     "id": 83,
@@ -1608,7 +1608,7 @@
     "is_coastal": true,
     "center": [1178, 178],
     "neighbors": [5, 103, 108, 50, 120, 90],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -1617,7 +1617,7 @@
     "resources": {},
     "json_key": "(94, 0, 0)",
     "map_color": [94, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(95, 0, 0)": {
     "id": 95,
@@ -1659,7 +1659,7 @@
     "is_coastal": false,
     "center": [1312, 186],
     "neighbors": [68, 104, 106, 82, 148],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -1668,7 +1668,7 @@
     "resources": {},
     "json_key": "(97, 0, 0)",
     "map_color": [97, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(98, 0, 0)": {
     "id": 98,
@@ -1761,7 +1761,7 @@
     "is_coastal": true,
     "center": [1211, 183],
     "neighbors": [5, 135, 74, 113, 120, 94],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -1770,7 +1770,7 @@
     "resources": {},
     "json_key": "(103, 0, 0)",
     "map_color": [103, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(104, 0, 0)": {
     "id": 104,
@@ -1778,7 +1778,7 @@
     "is_coastal": false,
     "center": [1289, 191],
     "neighbors": [97, 68, 138, 81, 113, 148],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -1787,7 +1787,7 @@
     "resources": {},
     "json_key": "(104, 0, 0)",
     "map_color": [104, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(105, 0, 0)": {
     "id": 105,
@@ -1812,7 +1812,7 @@
     "is_coastal": false,
     "center": [1349, 200],
     "neighbors": [170, 97, 82, 148],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -1821,7 +1821,7 @@
     "resources": {},
     "json_key": "(106, 0, 0)",
     "map_color": [106, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(107, 0, 0)": {
     "id": 107,
@@ -1931,7 +1931,7 @@
     "is_coastal": false,
     "center": [1250, 191],
     "neighbors": [135, 103, 104, 74, 138, 81, 156],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -1940,7 +1940,7 @@
     "resources": {},
     "json_key": "(113, 0, 0)",
     "map_color": [113, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(114, 0, 0)": {
     "id": 114,
@@ -2068,7 +2068,7 @@
     "is_coastal": true,
     "center": [1199, 201],
     "neighbors": [135, 167, 103, 108, 94],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -2077,7 +2077,7 @@
     "resources": {},
     "json_key": "(120, 0, 0)",
     "map_color": [120, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(121, 0, 0)": {
     "id": 121,
@@ -2341,7 +2341,7 @@
     "is_coastal": false,
     "center": [1229, 206],
     "neighbors": [167, 103, 113, 120, 156],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -2350,7 +2350,7 @@
     "resources": {},
     "json_key": "(135, 0, 0)",
     "map_color": [135, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(136, 0, 0)": {
     "id": 136,
@@ -2392,7 +2392,7 @@
     "is_coastal": false,
     "center": [1272, 211],
     "neighbors": [104, 202, 113, 148, 183, 156],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -2401,7 +2401,7 @@
     "resources": {},
     "json_key": "(138, 0, 0)",
     "map_color": [138, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(139, 0, 0)": {
     "id": 139,
@@ -2562,26 +2562,8 @@
     "is_coastal": false,
     "center": [1316, 217],
     "neighbors": [192, 97, 104, 106, 170, 138, 183],
-    "owner": "Russia",
-    "units": [
-      {
-        "unit_id": "44983238abfa4e8e99aef6d07dc75e42",
-        "type": "Flintlock Infantry II",
-        "owner": "Russia",
-        "health": 610,
-        "max_health": 610,
-        "speed": 1,
-        "attack": 52,
-        "defense": 0,
-        "level": 0,
-        "order": {
-          "type": "MOVE",
-          "path": []
-        },
-        "naval_unit": false,
-        "custom_name": "45th Infantry Division (1805)"
-      }
-    ],
+    "owner": "The Rot",
+    "units": [],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -2589,7 +2571,7 @@
     "resources": {},
     "json_key": "(148, 0, 0)",
     "map_color": [148, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(149, 0, 0)": {
     "id": 149,
@@ -2716,7 +2698,7 @@
     "is_coastal": false,
     "center": [1246, 221],
     "neighbors": [135, 167, 138, 203, 202, 113],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -2725,7 +2707,7 @@
     "resources": {},
     "json_key": "(156, 0, 0)",
     "map_color": [156, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(157, 0, 0)": {
     "id": 157,
@@ -2903,7 +2885,7 @@
     "is_coastal": true,
     "center": [1211, 231],
     "neighbors": [135, 203, 108, 182, 214, 120, 156, 223],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -2914,7 +2896,7 @@
     },
     "json_key": "(167, 0, 0)",
     "map_color": [167, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(168, 0, 0)": {
     "id": 168,
@@ -2956,7 +2938,7 @@
     "is_coastal": false,
     "center": [1359, 238],
     "neighbors": [192, 233, 106, 148, 251],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -2965,7 +2947,7 @@
     "resources": {},
     "json_key": "(170, 0, 0)",
     "map_color": [170, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(171, 0, 0)": {
     "id": 171,
@@ -3195,7 +3177,7 @@
     "is_coastal": false,
     "center": [1296, 241],
     "neighbors": [192, 202, 138, 148, 249, 250],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -3204,7 +3186,7 @@
     "resources": {},
     "json_key": "(183, 0, 0)",
     "map_color": [183, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(184, 0, 0)": {
     "id": 184,
@@ -3439,7 +3421,7 @@
     "is_coastal": false,
     "center": [1326, 241],
     "neighbors": [170, 148, 183, 249, 251],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -3448,7 +3430,7 @@
     "resources": {},
     "json_key": "(192, 0, 0)",
     "map_color": [192, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(193, 0, 0)": {
     "id": 193,
@@ -3644,7 +3626,7 @@
     "is_coastal": false,
     "center": [1267, 249],
     "neighbors": [265, 138, 203, 275, 183, 250, 156],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -3653,7 +3635,7 @@
     "resources": {},
     "json_key": "(202, 0, 0)",
     "map_color": [202, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(203, 0, 0)": {
     "id": 203,
@@ -3661,7 +3643,7 @@
     "is_coastal": false,
     "center": [1244, 244],
     "neighbors": [167, 265, 202, 214, 156],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -3670,7 +3652,7 @@
     "resources": {},
     "json_key": "(203, 0, 0)",
     "map_color": [203, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(204, 0, 0)": {
     "id": 204,
@@ -3866,7 +3848,7 @@
     "is_coastal": true,
     "center": [1230, 253],
     "neighbors": [167, 265, 203, 254, 223],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -3875,7 +3857,7 @@
     "resources": {},
     "json_key": "(214, 0, 0)",
     "map_color": [214, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(215, 0, 0)": {
     "id": 215,
@@ -4336,7 +4318,7 @@
     "resources": {},
     "json_key": "(228, 0, 0)",
     "map_color": [228, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["Estonia", "Russia"]
   },
   "(229, 0, 0)": {
     "id": 229,
@@ -4370,7 +4352,7 @@
     "resources": {},
     "json_key": "(230, 0, 0)",
     "map_color": [230, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["Estonia", "Russia"]
   },
   "(231, 0, 0)": {
     "id": 231,
@@ -4387,7 +4369,7 @@
     "resources": {},
     "json_key": "(231, 0, 0)",
     "map_color": [231, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["Estonia", "Russia"]
   },
   "(232, 0, 0)": {
     "id": 232,
@@ -4412,7 +4394,7 @@
     "is_coastal": false,
     "center": [1373, 265],
     "neighbors": [296, 170, 251],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -4421,7 +4403,7 @@
     "resources": {},
     "json_key": "(233, 0, 0)",
     "map_color": [233, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(234, 0, 0)": {
     "id": 234,
@@ -4490,7 +4472,7 @@
     "resources": {},
     "json_key": "(235, 0, 0)",
     "map_color": [235, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["Estonia", "Russia"]
   },
   "(236, 0, 0)": {
     "id": 236,
@@ -4711,7 +4693,7 @@
     "resources": {},
     "json_key": "(248, 0, 0)",
     "map_color": [248, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["Estonia", "Russia"]
   },
   "(249, 0, 0)": {
     "id": 249,
@@ -4719,7 +4701,7 @@
     "is_coastal": true,
     "center": [1315, 267],
     "neighbors": [192, 310, 183, 250, 251, 319],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -4728,7 +4710,7 @@
     "resources": {},
     "json_key": "(249, 0, 0)",
     "map_color": [249, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(250, 0, 0)": {
     "id": 250,
@@ -4736,7 +4718,7 @@
     "is_coastal": false,
     "center": [1294, 271],
     "neighbors": [202, 275, 310, 183, 249],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -4745,7 +4727,7 @@
     "resources": {},
     "json_key": "(250, 0, 0)",
     "map_color": [250, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(251, 0, 0)": {
     "id": 251,
@@ -4753,7 +4735,7 @@
     "is_coastal": true,
     "center": [1339, 273],
     "neighbors": [192, 326, 296, 233, 170, 298, 249, 319],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -4762,7 +4744,7 @@
     "resources": {},
     "json_key": "(251, 0, 0)",
     "map_color": [251, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(252, 0, 0)": {
     "id": 252,
@@ -4779,7 +4761,7 @@
     "resources": {},
     "json_key": "(252, 0, 0)",
     "map_color": [252, 0, 0],
-    "cores": ["Russia"]
+    "cores": ["Estonia", "Russia"]
   },
   "(253, 0, 0)": {
     "id": 253,
@@ -4847,7 +4829,7 @@
     "resources": {},
     "json_key": "(0, 1, 0)",
     "map_color": [0, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Estonia", "Russia"]
   },
   "(1, 1, 0)": {
     "id": 257,
@@ -4864,7 +4846,7 @@
     "resources": {},
     "json_key": "(1, 1, 0)",
     "map_color": [1, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Estonia", "Russia"]
   },
   "(2, 1, 0)": {
     "id": 258,
@@ -4966,7 +4948,7 @@
     "resources": {},
     "json_key": "(7, 1, 0)",
     "map_color": [7, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Estonia", "Russia"]
   },
   "(8, 1, 0)": {
     "id": 264,
@@ -4991,7 +4973,7 @@
     "is_coastal": true,
     "center": [1256, 274],
     "neighbors": [324, 202, 203, 275, 214, 254, 286],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -5000,7 +4982,7 @@
     "resources": {},
     "json_key": "(9, 1, 0)",
     "map_color": [9, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(10, 1, 0)": {
     "id": 266,
@@ -5068,7 +5050,7 @@
     "resources": {},
     "json_key": "(13, 1, 0)",
     "map_color": [13, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Estonia", "Russia"]
   },
   "(14, 1, 0)": {
     "id": 270,
@@ -5161,7 +5143,7 @@
     "is_coastal": false,
     "center": [1278, 280],
     "neighbors": [324, 265, 202, 310, 250],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -5170,7 +5152,7 @@
     "resources": {},
     "json_key": "(19, 1, 0)",
     "map_color": [19, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(20, 1, 0)": {
     "id": 276,
@@ -5204,7 +5186,7 @@
     "resources": {},
     "json_key": "(21, 1, 0)",
     "map_color": [21, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Estonia", "Russia"]
   },
   "(22, 1, 0)": {
     "id": 278,
@@ -5221,7 +5203,7 @@
     "resources": {},
     "json_key": "(22, 1, 0)",
     "map_color": [22, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Estonia", "Russia"]
   },
   "(23, 1, 0)": {
     "id": 279,
@@ -5383,7 +5365,7 @@
     "is_coastal": true,
     "center": [1240, 286],
     "neighbors": [324, 265, 274, 340, 347, 254],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -5392,7 +5374,7 @@
     "resources": {},
     "json_key": "(30, 1, 0)",
     "map_color": [30, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(31, 1, 0)": {
     "id": 287,
@@ -5460,7 +5442,7 @@
     "resources": {},
     "json_key": "(34, 1, 0)",
     "map_color": [34, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Latvia", "Russia"]
   },
   "(35, 1, 0)": {
     "id": 291,
@@ -5477,7 +5459,7 @@
     "resources": {},
     "json_key": "(35, 1, 0)",
     "map_color": [35, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Estonia", "Russia"]
   },
   "(36, 1, 0)": {
     "id": 292,
@@ -5553,7 +5535,7 @@
     "is_coastal": false,
     "center": [1368, 285],
     "neighbors": [233, 298, 335, 307, 251],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -5562,7 +5544,7 @@
     "resources": {},
     "json_key": "(40, 1, 0)",
     "map_color": [40, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(41, 1, 0)": {
     "id": 297,
@@ -5587,7 +5569,7 @@
     "is_coastal": false,
     "center": [1343, 289],
     "neighbors": [296, 251, 326, 335],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -5596,7 +5578,7 @@
     "resources": {},
     "json_key": "(42, 1, 0)",
     "map_color": [42, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(43, 1, 0)": {
     "id": 299,
@@ -5682,7 +5664,7 @@
     "resources": {},
     "json_key": "(46, 1, 0)",
     "map_color": [46, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Latvia", "Russia"]
   },
   "(47, 1, 0)": {
     "id": 303,
@@ -5699,7 +5681,7 @@
     "resources": {},
     "json_key": "(47, 1, 0)",
     "map_color": [47, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Latvia", "Russia"]
   },
   "(48, 1, 0)": {
     "id": 304,
@@ -5758,7 +5740,7 @@
     "is_coastal": false,
     "center": [1386, 297],
     "neighbors": [296, 361, 364, 366, 335],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -5767,7 +5749,7 @@
     "resources": {},
     "json_key": "(51, 1, 0)",
     "map_color": [51, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(52, 1, 0)": {
     "id": 308,
@@ -5809,16 +5791,16 @@
     "is_coastal": true,
     "center": [1297, 296],
     "neighbors": [324, 326, 360, 368, 275, 249, 250, 319],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory", "Basic Recruitment Center"],
+    "buildings": [],
     "resources": {},
     "json_key": "(54, 1, 0)",
     "map_color": [54, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(55, 1, 0)": {
     "id": 311,
@@ -5852,7 +5834,7 @@
     "resources": {},
     "json_key": "(56, 1, 0)",
     "map_color": [56, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Latvia", "Russia"]
   },
   "(57, 1, 0)": {
     "id": 313,
@@ -5903,7 +5885,7 @@
     "resources": {},
     "json_key": "(59, 1, 0)",
     "map_color": [59, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Latvia", "Russia"]
   },
   "(60, 1, 0)": {
     "id": 316,
@@ -5937,7 +5919,7 @@
     "resources": {},
     "json_key": "(61, 1, 0)",
     "map_color": [61, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Latvia", "Russia"]
   },
   "(62, 1, 0)": {
     "id": 318,
@@ -5954,7 +5936,7 @@
     "resources": {},
     "json_key": "(62, 1, 0)",
     "map_color": [62, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Latvia", "Russia"]
   },
   "(63, 1, 0)": {
     "id": 319,
@@ -6047,7 +6029,7 @@
     "is_coastal": false,
     "center": [1268, 296],
     "neighbors": [360, 265, 275, 310, 347, 286],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -6056,7 +6038,7 @@
     "resources": {},
     "json_key": "(68, 1, 0)",
     "map_color": [68, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(69, 1, 0)": {
     "id": 325,
@@ -6081,7 +6063,7 @@
     "is_coastal": true,
     "center": [1322, 307],
     "neighbors": [387, 298, 335, 368, 310, 251, 382, 319],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -6090,7 +6072,7 @@
     "resources": {},
     "json_key": "(70, 1, 0)",
     "map_color": [70, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(71, 1, 0)": {
     "id": 327,
@@ -6175,7 +6157,7 @@
     "resources": {},
     "json_key": "(75, 1, 0)",
     "map_color": [75, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Latvia", "Russia"]
   },
   "(76, 1, 0)": {
     "id": 332,
@@ -6234,7 +6216,7 @@
     "is_coastal": false,
     "center": [1346, 303],
     "neighbors": [326, 296, 361, 298, 307, 382],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -6243,7 +6225,7 @@
     "resources": {},
     "json_key": "(79, 1, 0)",
     "map_color": [79, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(80, 1, 0)": {
     "id": 336,
@@ -6380,7 +6362,7 @@
     "resources": {},
     "json_key": "(83, 1, 0)",
     "map_color": [83, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Latvia", "Russia"]
   },
   "(84, 1, 0)": {
     "id": 340,
@@ -6448,7 +6430,7 @@
     "resources": {},
     "json_key": "(87, 1, 0)",
     "map_color": [87, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Latvia", "Russia"]
   },
   "(88, 1, 0)": {
     "id": 344,
@@ -6465,7 +6447,7 @@
     "resources": {},
     "json_key": "(88, 1, 0)",
     "map_color": [88, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Latvia", "Russia"]
   },
   "(89, 1, 0)": {
     "id": 345,
@@ -6499,7 +6481,7 @@
     "resources": {},
     "json_key": "(90, 1, 0)",
     "map_color": [90, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Latvia", "Russia"]
   },
   "(91, 1, 0)": {
     "id": 347,
@@ -6507,7 +6489,7 @@
     "is_coastal": false,
     "center": [1251, 309],
     "neighbors": [324, 390, 360, 340, 373, 286],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -6516,7 +6498,7 @@
     "resources": {},
     "json_key": "(91, 1, 0)",
     "map_color": [91, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(92, 1, 0)": {
     "id": 348,
@@ -6746,7 +6728,7 @@
     "is_coastal": false,
     "center": [1277, 316],
     "neighbors": [416, 324, 390, 368, 310, 347, 413],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -6755,7 +6737,7 @@
     "resources": {},
     "json_key": "(104, 1, 0)",
     "map_color": [104, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(105, 1, 0)": {
     "id": 361,
@@ -6763,7 +6745,7 @@
     "is_coastal": false,
     "center": [1360, 317],
     "neighbors": [419, 364, 335, 307, 382],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -6772,7 +6754,7 @@
     "resources": {},
     "json_key": "(105, 1, 0)",
     "map_color": [105, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(106, 1, 0)": {
     "id": 362,
@@ -6814,7 +6796,7 @@
     "is_coastal": false,
     "center": [1377, 316],
     "neighbors": [361, 307, 419, 366],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -6823,7 +6805,7 @@
     "resources": {},
     "json_key": "(108, 1, 0)",
     "map_color": [108, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(109, 1, 0)": {
     "id": 365,
@@ -6848,16 +6830,16 @@
     "is_coastal": false,
     "center": [1392, 321],
     "neighbors": [420, 307, 364, 419],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory", "Basic Recruitment Center"],
+    "buildings": [],
     "resources": {},
     "json_key": "(110, 1, 0)",
     "map_color": [110, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(111, 1, 0)": {
     "id": 367,
@@ -6882,7 +6864,7 @@
     "is_coastal": false,
     "center": [1298, 315],
     "neighbors": [416, 387, 326, 360, 310],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -6891,7 +6873,7 @@
     "resources": {},
     "json_key": "(112, 1, 0)",
     "map_color": [112, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(113, 1, 0)": {
     "id": 369,
@@ -6925,7 +6907,7 @@
     "resources": {},
     "json_key": "(114, 1, 0)",
     "map_color": [114, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Poland"]
   },
   "(115, 1, 0)": {
     "id": 371,
@@ -7045,7 +7027,7 @@
     "resources": {},
     "json_key": "(119, 1, 0)",
     "map_color": [119, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Lithuania", "Poland"]
   },
   "(120, 1, 0)": {
     "id": 376,
@@ -7252,7 +7234,7 @@
     "resources": {},
     "json_key": "(124, 1, 0)",
     "map_color": [124, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Poland"]
   },
   "(125, 1, 0)": {
     "id": 381,
@@ -7277,7 +7259,7 @@
     "is_coastal": false,
     "center": [1341, 327],
     "neighbors": [387, 419, 326, 361, 335, 434],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -7286,7 +7268,7 @@
     "resources": {},
     "json_key": "(126, 1, 0)",
     "map_color": [126, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(127, 1, 0)": {
     "id": 383,
@@ -7362,7 +7344,7 @@
     "is_coastal": false,
     "center": [1312, 327],
     "neighbors": [416, 326, 368, 434, 382],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -7371,7 +7353,7 @@
     "resources": {},
     "json_key": "(131, 1, 0)",
     "map_color": [131, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(132, 1, 0)": {
     "id": 388,
@@ -7413,102 +7395,16 @@
     "is_coastal": false,
     "center": [1251, 325],
     "neighbors": [360, 373, 437, 408, 347, 413],
-    "owner": "Russia",
-    "units": [
-      {
-        "unit_id": "859f65cfaa1144ce9eaee49210008ff7",
-        "type": "Flintlock Infantry II",
-        "owner": "Russia",
-        "health": 610,
-        "max_health": 610,
-        "speed": 1,
-        "attack": 52,
-        "defense": 0,
-        "level": 0,
-        "order": {
-          "type": "MOVE",
-          "path": []
-        },
-        "naval_unit": false,
-        "custom_name": "26th Infantry Division (1805)"
-      },
-      {
-        "unit_id": "b7bb2b088e844516adf6d8c9ca70e3e2",
-        "type": "Flintlock Infantry II",
-        "owner": "Russia",
-        "health": 610,
-        "max_health": 610,
-        "speed": 1,
-        "attack": 52,
-        "defense": 0,
-        "level": 0,
-        "order": {
-          "type": "MOVE",
-          "path": []
-        },
-        "naval_unit": false,
-        "custom_name": "27th Infantry Division (1805)"
-      },
-      {
-        "unit_id": "3b9ff64b4ce1451e83c8a5fe897d5a34",
-        "type": "Flintlock Infantry II",
-        "owner": "Russia",
-        "health": 610,
-        "max_health": 610,
-        "speed": 1,
-        "attack": 52,
-        "defense": 0,
-        "level": 0,
-        "order": {
-          "type": "MOVE",
-          "path": []
-        },
-        "naval_unit": false,
-        "custom_name": "28th Infantry Division (1805)"
-      },
-      {
-        "unit_id": "0187317f320f40bab7d9056d968e301f",
-        "type": "Early Cavalry II",
-        "owner": "Russia",
-        "health": 210,
-        "max_health": 210,
-        "speed": 2,
-        "attack": 300,
-        "defense": 0,
-        "level": 0,
-        "order": {
-          "type": "MOVE",
-          "path": []
-        },
-        "naval_unit": false,
-        "custom_name": "8th Cavalry Division (1805)"
-      },
-      {
-        "unit_id": "dd34234f6f0345a1a1a48d08d9076cca",
-        "type": "Smoothbore Artillery II",
-        "owner": "Russia",
-        "health": 61,
-        "max_health": 61,
-        "speed": 1,
-        "attack": 52,
-        "defense": 0,
-        "level": 0,
-        "order": {
-          "type": "MOVE",
-          "path": []
-        },
-        "naval_unit": false,
-        "custom_name": "6th Artillery Division (1805)"
-      }
-    ],
+    "owner": "The Rot",
+    "units": [],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory", "Basic Recruitment Center"],
+    "buildings": [],
     "resources": {},
     "json_key": "(134, 1, 0)",
     "map_color": [134, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(135, 1, 0)": {
     "id": 391,
@@ -7980,7 +7876,7 @@
     "is_coastal": false,
     "center": [1268, 337],
     "neighbors": [416, 452, 390, 360, 437],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -7989,7 +7885,7 @@
     "resources": {},
     "json_key": "(157, 1, 0)",
     "map_color": [157, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(158, 1, 0)": {
     "id": 414,
@@ -8049,7 +7945,7 @@
     "is_coastal": false,
     "center": [1295, 342],
     "neighbors": [387, 452, 360, 490, 368, 434, 500, 413],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -8058,7 +7954,7 @@
     "resources": {},
     "json_key": "(160, 1, 0)",
     "map_color": [160, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(161, 1, 0)": {
     "id": 417,
@@ -8092,7 +7988,7 @@
     "resources": {},
     "json_key": "(162, 1, 0)",
     "map_color": [162, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Lithuania", "Poland"]
   },
   "(163, 1, 0)": {
     "id": 419,
@@ -8100,7 +7996,7 @@
     "is_coastal": false,
     "center": [1363, 342],
     "neighbors": [420, 361, 491, 364, 366, 496, 434, 382],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -8109,7 +8005,7 @@
     "resources": {},
     "json_key": "(163, 1, 0)",
     "map_color": [163, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(164, 1, 0)": {
     "id": 420,
@@ -8117,7 +8013,7 @@
     "is_coastal": false,
     "center": [1386, 346],
     "neighbors": [496, 419, 366, 479],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -8126,7 +8022,7 @@
     "resources": {},
     "json_key": "(164, 1, 0)",
     "map_color": [164, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(165, 1, 0)": {
     "id": 421,
@@ -8340,25 +8236,7 @@
     "center": [1131, 346],
     "neighbors": [489, 399, 432, 401, 498, 532, 442],
     "owner": "Russia",
-    "units": [
-      {
-        "unit_id": "56c53581e9784191b79a83a6214dc52d",
-        "type": "Flintlock Infantry II",
-        "owner": "Russia",
-        "health": 610,
-        "max_health": 610,
-        "speed": 1,
-        "attack": 52,
-        "defense": 0,
-        "level": 0,
-        "order": {
-          "type": "MOVE",
-          "path": []
-        },
-        "naval_unit": false,
-        "custom_name": "37th Infantry Division (1805)"
-      }
-    ],
+    "units": [],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -8459,7 +8337,7 @@
     "is_coastal": false,
     "center": [1327, 345],
     "neighbors": [416, 514, 387, 419, 490, 491, 382],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -8468,7 +8346,7 @@
     "resources": {},
     "json_key": "(178, 1, 0)",
     "map_color": [178, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(179, 1, 0)": {
     "id": 435,
@@ -8515,7 +8393,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory", "Basic Recruitment Center"],
+    "buildings": [],
     "resources": {
       "Iron": 150
     },
@@ -8589,7 +8467,7 @@
     "resources": {},
     "json_key": "(185, 1, 0)",
     "map_color": [185, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Lithuania", "Poland"]
   },
   "(186, 1, 0)": {
     "id": 442,
@@ -8717,7 +8595,7 @@
     "is_coastal": false,
     "center": [968, 343],
     "neighbors": [417, 482, 456, 441, 410],
-    "owner": "Prussia",
+    "owner": "Russia",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -8726,7 +8604,7 @@
     "resources": {},
     "json_key": "(191, 1, 0)",
     "map_color": [191, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Lithuania", "Poland"]
   },
   "(192, 1, 0)": {
     "id": 448,
@@ -8802,7 +8680,7 @@
     "is_coastal": false,
     "center": [1277, 352],
     "neighbors": [416, 513, 523, 500, 437, 413],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -8811,7 +8689,7 @@
     "resources": {},
     "json_key": "(196, 1, 0)",
     "map_color": [196, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(197, 1, 0)": {
     "id": 453,
@@ -9503,7 +9381,7 @@
     "is_coastal": false,
     "center": [1397, 364],
     "neighbors": [579, 420, 486, 584, 496],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -9512,7 +9390,7 @@
     "resources": {},
     "json_key": "(223, 1, 0)",
     "map_color": [223, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(224, 1, 0)": {
     "id": 480,
@@ -9780,7 +9658,7 @@
     "is_coastal": false,
     "center": [1423, 364],
     "neighbors": [593, 579, 479],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -9789,7 +9667,7 @@
     "resources": {},
     "json_key": "(230, 1, 0)",
     "map_color": [230, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(231, 1, 0)": {
     "id": 487,
@@ -9866,7 +9744,7 @@
     "is_coastal": false,
     "center": [1320, 361],
     "neighbors": [416, 514, 561, 434, 500],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -9875,7 +9753,7 @@
     "resources": {},
     "json_key": "(234, 1, 0)",
     "map_color": [234, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(235, 1, 0)": {
     "id": 491,
@@ -9883,7 +9761,7 @@
     "is_coastal": false,
     "center": [1354, 364],
     "neighbors": [514, 419, 614, 584, 496, 434],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -9892,7 +9770,7 @@
     "resources": {},
     "json_key": "(235, 1, 0)",
     "map_color": [235, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(236, 1, 0)": {
     "id": 492,
@@ -9986,7 +9864,7 @@
     "is_coastal": false,
     "center": [1371, 366],
     "neighbors": [419, 420, 584, 491, 479],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -9995,7 +9873,7 @@
     "resources": {},
     "json_key": "(240, 1, 0)",
     "map_color": [240, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(241, 1, 0)": {
     "id": 497,
@@ -10054,7 +9932,7 @@
     "is_coastal": false,
     "center": [1294, 363],
     "neighbors": [416, 452, 490, 523, 560, 561],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -10063,7 +9941,7 @@
     "resources": {},
     "json_key": "(244, 1, 0)",
     "map_color": [244, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(245, 1, 0)": {
     "id": 501,
@@ -10310,7 +10188,7 @@
     "is_coastal": false,
     "center": [1335, 372],
     "neighbors": [613, 614, 490, 491, 621, 561, 434],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -10319,7 +10197,7 @@
     "resources": {},
     "json_key": "(2, 2, 0)",
     "map_color": [2, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(3, 2, 0)": {
     "id": 515,
@@ -11890,7 +11768,7 @@
     "is_coastal": false,
     "center": [1401, 384],
     "neighbors": [486, 584, 682, 593, 479],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -11899,7 +11777,7 @@
     "resources": {},
     "json_key": "(67, 2, 0)",
     "map_color": [67, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(68, 2, 0)": {
     "id": 580,
@@ -12061,7 +11939,7 @@
     "is_coastal": false,
     "center": [1373, 393],
     "neighbors": [736, 579, 614, 682, 491, 496, 730, 479],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -12070,7 +11948,7 @@
     "resources": {},
     "json_key": "(72, 2, 0)",
     "map_color": [72, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(73, 2, 0)": {
     "id": 585,
@@ -12492,7 +12370,7 @@
     "is_coastal": false,
     "center": [1431, 391],
     "neighbors": [579, 486, 682, 718, 668],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -12501,7 +12379,7 @@
     "resources": {},
     "json_key": "(81, 2, 0)",
     "map_color": [81, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(82, 2, 0)": {
     "id": 594,
@@ -12922,7 +12800,7 @@
     "is_coastal": false,
     "center": [1353, 393],
     "neighbors": [706, 514, 584, 491, 621, 730],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -12931,7 +12809,7 @@
     "resources": {},
     "json_key": "(102, 2, 0)",
     "map_color": [102, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(103, 2, 0)": {
     "id": 615,
@@ -13041,7 +12919,7 @@
     "is_coastal": false,
     "center": [1338, 391],
     "neighbors": [706, 514, 613, 614],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -13050,7 +12928,7 @@
     "resources": {},
     "json_key": "(109, 2, 0)",
     "map_color": [109, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(110, 2, 0)": {
     "id": 622,
@@ -14451,7 +14329,7 @@
     "is_coastal": false,
     "center": [1461, 405],
     "neighbors": [593, 755, 718],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -14460,7 +14338,7 @@
     "resources": {},
     "json_key": "(156, 2, 0)",
     "map_color": [156, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(157, 2, 0)": {
     "id": 669,
@@ -14949,16 +14827,16 @@
     "is_coastal": false,
     "center": [1408, 408],
     "neighbors": [736, 579, 584, 811, 718, 593, 758],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory", "Basic Recruitment Center"],
+    "buildings": [],
     "resources": {},
     "json_key": "(170, 2, 0)",
     "map_color": [170, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(171, 2, 0)": {
     "id": 683,
@@ -15217,7 +15095,7 @@
     "resources": {},
     "json_key": "(180, 2, 0)",
     "map_color": [180, 2, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Poland"]
   },
   "(181, 2, 0)": {
     "id": 693,
@@ -16019,7 +15897,7 @@
     "is_coastal": false,
     "center": [1441, 425],
     "neighbors": [902, 682, 811, 593, 755, 668],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -16028,7 +15906,7 @@
     "resources": {},
     "json_key": "(206, 2, 0)",
     "map_color": [206, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(207, 2, 0)": {
     "id": 719,
@@ -16381,7 +16259,7 @@
     "is_coastal": false,
     "center": [1362, 419],
     "neighbors": [736, 706, 614, 584, 794],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -16390,7 +16268,7 @@
     "resources": {},
     "json_key": "(218, 2, 0)",
     "map_color": [218, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(219, 2, 0)": {
     "id": 731,
@@ -16553,7 +16431,7 @@
     "is_coastal": false,
     "center": [1378, 427],
     "neighbors": [584, 682, 882, 758, 730, 794],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -16562,7 +16440,7 @@
     "resources": {},
     "json_key": "(224, 2, 0)",
     "map_color": [224, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(225, 2, 0)": {
     "id": 737,
@@ -16912,7 +16790,7 @@
     "is_coastal": false,
     "center": [1474, 434],
     "neighbors": [888, 902, 668, 718],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -16921,7 +16799,7 @@
     "resources": {},
     "json_key": "(243, 2, 0)",
     "map_color": [243, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(244, 2, 0)": {
     "id": 756,
@@ -16981,7 +16859,7 @@
     "is_coastal": false,
     "center": [1397, 436],
     "neighbors": [736, 682, 811, 882, 920],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -16990,7 +16868,7 @@
     "resources": {},
     "json_key": "(246, 2, 0)",
     "map_color": [246, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(247, 2, 0)": {
     "id": 759,
@@ -18285,7 +18163,7 @@
     "is_coastal": false,
     "center": [1423, 443],
     "neighbors": [902, 682, 718, 758, 920],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -18294,7 +18172,7 @@
     "resources": {},
     "json_key": "(43, 3, 0)",
     "map_color": [43, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(44, 3, 0)": {
     "id": 812,
@@ -20656,7 +20534,7 @@
     "is_coastal": true,
     "center": [1480, 464],
     "neighbors": [755, 1021, 902],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -20665,7 +20543,7 @@
     "resources": {},
     "json_key": "(120, 3, 0)",
     "map_color": [120, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(121, 3, 0)": {
     "id": 889,
@@ -20998,7 +20876,7 @@
     "is_coastal": false,
     "center": [1059, 457],
     "neighbors": [841, 969, 851, 916, 947, 889],
-    "owner": "Moldavia",
+    "owner": "Russia",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -21007,7 +20885,7 @@
     "resources": {},
     "json_key": "(130, 3, 0)",
     "map_color": [130, 3, 0],
-    "cores": ["Moldavia"]
+    "cores": ["Poland"]
   },
   "(131, 3, 0)": {
     "id": 899,
@@ -21066,7 +20944,7 @@
     "is_coastal": true,
     "center": [1447, 467],
     "neighbors": [811, 718, 755, 920, 888, 1021, 991],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -21075,7 +20953,7 @@
     "resources": {},
     "json_key": "(134, 3, 0)",
     "map_color": [134, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(135, 3, 0)": {
     "id": 903,
@@ -21492,7 +21370,7 @@
     "is_coastal": false,
     "center": [1419, 465],
     "neighbors": [902, 811, 882, 758, 955, 991],
-    "owner": "Russia",
+    "owner": "The Rot",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -21501,7 +21379,7 @@
     "resources": {},
     "json_key": "(152, 3, 0)",
     "map_color": [152, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["The Rot"]
   },
   "(153, 3, 0)": {
     "id": 921,
@@ -22109,7 +21987,7 @@
     "is_coastal": false,
     "center": [1072, 469],
     "neighbors": [1025, 898, 969, 1002, 941, 1046, 889],
-    "owner": "Moldavia",
+    "owner": "Russia",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -22118,7 +21996,7 @@
     "resources": {},
     "json_key": "(179, 3, 0)",
     "map_color": [179, 3, 0],
-    "cores": ["Moldavia"]
+    "cores": ["Poland"]
   },
   "(180, 3, 0)": {
     "id": 948,
@@ -22486,7 +22364,7 @@
     "is_coastal": false,
     "center": [747, 471],
     "neighbors": [1027, 963, 1001, 880, 885, 952],
-    "owner": "Austrian Empire",
+    "owner": "Salzburg",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -22495,7 +22373,7 @@
     "resources": {},
     "json_key": "(196, 3, 0)",
     "map_color": [196, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Salzburg"]
   },
   "(197, 3, 0)": {
     "id": 965,
@@ -23160,25 +23038,7 @@
     "center": [1413, 484],
     "neighbors": [1059, 902, 920, 955, 1021],
     "owner": "Russia",
-    "units": [
-      {
-        "unit_id": "30e7f63f15cb4b0d9f939214decf1755",
-        "type": "Flintlock Infantry II",
-        "owner": "Russia",
-        "health": 610,
-        "max_health": 610,
-        "speed": 1,
-        "attack": 52,
-        "defense": 0,
-        "level": 0,
-        "order": {
-          "type": "MOVE",
-          "path": []
-        },
-        "naval_unit": false,
-        "custom_name": "44th Infantry Division (1805)"
-      }
-    ],
+    "units": [],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -24230,7 +24090,7 @@
     "resources": {},
     "json_key": "(22, 4, 0)",
     "map_color": [22, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Russia", "Ottoman Empire"]
   },
   "(23, 4, 0)": {
     "id": 1047,
@@ -24324,7 +24184,7 @@
     "is_coastal": false,
     "center": [1015, 489],
     "neighbors": [996, 1096, 1100, 1013, 1051],
-    "owner": "Austrian Empire",
+    "owner": "Moldavia",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -24333,7 +24193,7 @@
     "resources": {},
     "json_key": "(26, 4, 0)",
     "map_color": [26, 4, 0],
-    "cores": ["Austrian Empire", "Hungary"]
+    "cores": ["Moldavia"]
   },
   "(27, 4, 0)": {
     "id": 1051,
@@ -24367,7 +24227,7 @@
     "resources": {},
     "json_key": "(28, 4, 0)",
     "map_color": [28, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Russia", "Ottoman Empire"]
   },
   "(29, 4, 0)": {
     "id": 1053,
@@ -25104,7 +24964,7 @@
     "resources": {},
     "json_key": "(52, 4, 0)",
     "map_color": [52, 4, 0],
-    "cores": ["Russia"]
+    "cores": ["Crimea", "Russia"]
   },
   "(53, 4, 0)": {
     "id": 1077,
@@ -25225,7 +25085,7 @@
     "resources": {},
     "json_key": "(55, 4, 0)",
     "map_color": [55, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Russia", "Ottoman Empire"]
   },
   "(56, 4, 0)": {
     "id": 1080,
@@ -25307,7 +25167,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory", "Basic Recruitment Center"],
     "resources": {},
     "json_key": "(58, 4, 0)",
     "map_color": [58, 4, 0],
@@ -25541,7 +25401,7 @@
     "is_coastal": false,
     "center": [995, 502],
     "neighbors": [1096, 1129, 1070, 1008, 1140, 1013],
-    "owner": "Wallachia",
+    "owner": "Austrian Empire",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -25550,7 +25410,7 @@
     "resources": {},
     "json_key": "(68, 4, 0)",
     "map_color": [68, 4, 0],
-    "cores": ["Wallachia"]
+    "cores": ["Austrian Empire", "Hungary"]
   },
   "(69, 4, 0)": {
     "id": 1093,
@@ -25567,7 +25427,7 @@
     "resources": {},
     "json_key": "(69, 4, 0)",
     "map_color": [69, 4, 0],
-    "cores": ["Russia"]
+    "cores": ["Crimea", "Russia"]
   },
   "(70, 4, 0)": {
     "id": 1094,
@@ -25609,7 +25469,7 @@
     "is_coastal": false,
     "center": [1009, 502],
     "neighbors": [1122, 1092, 1100, 1140, 1013, 1050],
-    "owner": "Wallachia",
+    "owner": "Austrian Empire",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -25618,7 +25478,7 @@
     "resources": {},
     "json_key": "(72, 4, 0)",
     "map_color": [72, 4, 0],
-    "cores": ["Wallachia"]
+    "cores": ["Austrian Empire", "Hungary"]
   },
   "(73, 4, 0)": {
     "id": 1097,
@@ -26028,7 +25888,7 @@
     "resources": {},
     "json_key": "(86, 4, 0)",
     "map_color": [86, 4, 0],
-    "cores": ["Russia"]
+    "cores": ["Crimea", "Russia"]
   },
   "(87, 4, 0)": {
     "id": 1111,
@@ -26236,7 +26096,7 @@
     "resources": {},
     "json_key": "(93, 4, 0)",
     "map_color": [93, 4, 0],
-    "cores": ["Russia"]
+    "cores": ["Crimea", "Russia"]
   },
   "(94, 4, 0)": {
     "id": 1118,
@@ -26477,7 +26337,7 @@
     "resources": {},
     "json_key": "(106, 4, 0)",
     "map_color": [106, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Wallachia", "Bulgaria", "Ottoman Empire"]
   },
   "(107, 4, 0)": {
     "id": 1131,
@@ -26494,7 +26354,7 @@
     "resources": {},
     "json_key": "(107, 4, 0)",
     "map_color": [107, 4, 0],
-    "cores": ["Russia"]
+    "cores": ["Crimea", "Russia"]
   },
   "(108, 4, 0)": {
     "id": 1132,
@@ -26631,7 +26491,7 @@
     "resources": {},
     "json_key": "(114, 4, 0)",
     "map_color": [114, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bosnia and Herzegovina"]
   },
   "(115, 4, 0)": {
     "id": 1139,
@@ -26648,7 +26508,7 @@
     "resources": {},
     "json_key": "(115, 4, 0)",
     "map_color": [115, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bosnia and Herzegovina"]
   },
   "(116, 4, 0)": {
     "id": 1140,
@@ -26920,11 +26780,11 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory", "Basic Recruitment Center"],
     "resources": {},
     "json_key": "(120, 4, 0)",
     "map_color": [120, 4, 0],
-    "cores": ["Russia"]
+    "cores": ["Crimea", "Russia"]
   },
   "(121, 4, 0)": {
     "id": 1145,
@@ -26993,7 +26853,7 @@
     "resources": {},
     "json_key": "(123, 4, 0)",
     "map_color": [123, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bosnia and Herzegovina"]
   },
   "(124, 4, 0)": {
     "id": 1148,
@@ -27113,7 +26973,7 @@
     "resources": {},
     "json_key": "(126, 4, 0)",
     "map_color": [126, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bosnia and Herzegovina"]
   },
   "(127, 4, 0)": {
     "id": 1151,
@@ -27646,7 +27506,7 @@
     "resources": {},
     "json_key": "(148, 4, 0)",
     "map_color": [148, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Wallachia", "Bulgaria", "Ottoman Empire"]
   },
   "(149, 4, 0)": {
     "id": 1173,
@@ -27714,7 +27574,7 @@
     "resources": {},
     "json_key": "(152, 4, 0)",
     "map_color": [152, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bosnia and Herzegovina"]
   },
   "(153, 4, 0)": {
     "id": 1177,
@@ -27731,7 +27591,7 @@
     "resources": {},
     "json_key": "(153, 4, 0)",
     "map_color": [153, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bosnia and Herzegovina"]
   },
   "(154, 4, 0)": {
     "id": 1178,
@@ -28005,7 +27865,7 @@
     "resources": {},
     "json_key": "(165, 4, 0)",
     "map_color": [165, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bulgaria", "Ottoman Empire"]
   },
   "(166, 4, 0)": {
     "id": 1190,
@@ -28142,7 +28002,7 @@
     "resources": {},
     "json_key": "(172, 4, 0)",
     "map_color": [172, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bulgaria", "Ottoman Empire"]
   },
   "(173, 4, 0)": {
     "id": 1197,
@@ -28280,7 +28140,7 @@
     "resources": {},
     "json_key": "(177, 4, 0)",
     "map_color": [177, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bulgaria", "Ottoman Empire"]
   },
   "(178, 4, 0)": {
     "id": 1202,
@@ -28485,7 +28345,7 @@
     "resources": {},
     "json_key": "(185, 4, 0)",
     "map_color": [185, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bulgaria", "Ottoman Empire"]
   },
   "(186, 4, 0)": {
     "id": 1210,
@@ -28571,7 +28431,7 @@
     "resources": {},
     "json_key": "(189, 4, 0)",
     "map_color": [189, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bulgaria", "Ottoman Empire"]
   },
   "(190, 4, 0)": {
     "id": 1214,
@@ -28642,7 +28502,7 @@
     "resources": {},
     "json_key": "(192, 4, 0)",
     "map_color": [192, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Montenegro"]
   },
   "(193, 4, 0)": {
     "id": 1217,
@@ -28677,7 +28537,7 @@
     "resources": {},
     "json_key": "(193, 4, 0)",
     "map_color": [193, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Serbia", "Ottoman Empire"]
   },
   "(194, 4, 0)": {
     "id": 1218,
@@ -28798,7 +28658,7 @@
     "resources": {},
     "json_key": "(196, 4, 0)",
     "map_color": [196, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bulgaria", "Ottoman Empire"]
   },
   "(197, 4, 0)": {
     "id": 1221,
@@ -28936,7 +28796,7 @@
     "resources": {},
     "json_key": "(199, 4, 0)",
     "map_color": [199, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bulgaria", "Ottoman Empire"]
   },
   "(200, 4, 0)": {
     "id": 1224,
@@ -28970,7 +28830,7 @@
     "resources": {},
     "json_key": "(201, 4, 0)",
     "map_color": [201, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Serbia", "Ottoman Empire"]
   },
   "(202, 4, 0)": {
     "id": 1226,
@@ -29072,7 +28932,7 @@
     "resources": {},
     "json_key": "(207, 4, 0)",
     "map_color": [207, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Serbia", "Ottoman Empire"]
   },
   "(208, 4, 0)": {
     "id": 1232,
@@ -29191,7 +29051,7 @@
     "resources": {},
     "json_key": "(214, 4, 0)",
     "map_color": [214, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bosnia and Herzegovina"]
   },
   "(215, 4, 0)": {
     "id": 1239,
@@ -29277,7 +29137,7 @@
     "resources": {},
     "json_key": "(218, 4, 0)",
     "map_color": [218, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Montenegro"]
   },
   "(219, 4, 0)": {
     "id": 1243,
@@ -29294,7 +29154,7 @@
     "resources": {},
     "json_key": "(219, 4, 0)",
     "map_color": [219, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bulgaria", "Ottoman Empire"]
   },
   "(220, 4, 0)": {
     "id": 1244,
@@ -29311,7 +29171,7 @@
     "resources": {},
     "json_key": "(220, 4, 0)",
     "map_color": [220, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Georgia"]
   },
   "(221, 4, 0)": {
     "id": 1245,
@@ -29362,7 +29222,7 @@
     "resources": {},
     "json_key": "(223, 4, 0)",
     "map_color": [223, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Serbia", "Ottoman Empire"]
   },
   "(224, 4, 0)": {
     "id": 1248,
@@ -29379,7 +29239,7 @@
     "resources": {},
     "json_key": "(224, 4, 0)",
     "map_color": [224, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Serbia", "Ottoman Empire"]
   },
   "(225, 4, 0)": {
     "id": 1249,
@@ -29414,7 +29274,7 @@
     "resources": {},
     "json_key": "(225, 4, 0)",
     "map_color": [225, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bulgaria", "Ottoman Empire"]
   },
   "(226, 4, 0)": {
     "id": 1250,
@@ -29500,7 +29360,7 @@
     "resources": {},
     "json_key": "(228, 4, 0)",
     "map_color": [228, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bulgaria", "Ottoman Empire"]
   },
   "(229, 4, 0)": {
     "id": 1253,
@@ -29671,7 +29531,7 @@
     "resources": {},
     "json_key": "(237, 4, 0)",
     "map_color": [237, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Serbia", "Ottoman Empire"]
   },
   "(238, 4, 0)": {
     "id": 1262,
@@ -29688,7 +29548,7 @@
     "resources": {},
     "json_key": "(238, 4, 0)",
     "map_color": [238, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bulgaria", "Ottoman Empire"]
   },
   "(239, 4, 0)": {
     "id": 1263,
@@ -29775,7 +29635,7 @@
     "resources": {},
     "json_key": "(243, 4, 0)",
     "map_color": [243, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bulgaria", "Ottoman Empire"]
   },
   "(244, 4, 0)": {
     "id": 1268,
@@ -29809,7 +29669,7 @@
     "resources": {},
     "json_key": "(245, 4, 0)",
     "map_color": [245, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Serbia", "Ottoman Empire"]
   },
   "(246, 4, 0)": {
     "id": 1270,
@@ -29826,7 +29686,7 @@
     "resources": {},
     "json_key": "(246, 4, 0)",
     "map_color": [246, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bulgaria", "Ottoman Empire"]
   },
   "(247, 4, 0)": {
     "id": 1271,
@@ -29963,7 +29823,7 @@
     "resources": {},
     "json_key": "(253, 4, 0)",
     "map_color": [253, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Montenegro"]
   },
   "(254, 4, 0)": {
     "id": 1278,
@@ -29980,7 +29840,7 @@
     "resources": {},
     "json_key": "(254, 4, 0)",
     "map_color": [254, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Serbia", "Ottoman Empire"]
   },
   "(255, 4, 0)": {
     "id": 1279,
@@ -29997,7 +29857,7 @@
     "resources": {},
     "json_key": "(255, 4, 0)",
     "map_color": [255, 4, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Georgia"]
   },
   "(0, 5, 0)": {
     "id": 1280,
@@ -30014,7 +29874,7 @@
     "resources": {},
     "json_key": "(0, 5, 0)",
     "map_color": [0, 5, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bulgaria", "Ottoman Empire"]
   },
   "(1, 5, 0)": {
     "id": 1281,
@@ -30031,7 +29891,7 @@
     "resources": {},
     "json_key": "(1, 5, 0)",
     "map_color": [1, 5, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bulgaria", "Ottoman Empire"]
   },
   "(2, 5, 0)": {
     "id": 1282,
@@ -30116,7 +29976,7 @@
     "resources": {},
     "json_key": "(6, 5, 0)",
     "map_color": [6, 5, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Albania", "Ottoman Empire"]
   },
   "(7, 5, 0)": {
     "id": 1287,
@@ -30338,7 +30198,7 @@
     "resources": {},
     "json_key": "(16, 5, 0)",
     "map_color": [16, 5, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Albania", "Ottoman Empire"]
   },
   "(17, 5, 0)": {
     "id": 1297,
@@ -30355,7 +30215,7 @@
     "resources": {},
     "json_key": "(17, 5, 0)",
     "map_color": [17, 5, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bulgaria", "Ottoman Empire"]
   },
   "(18, 5, 0)": {
     "id": 1298,
@@ -30389,7 +30249,7 @@
     "resources": {},
     "json_key": "(19, 5, 0)",
     "map_color": [19, 5, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["North Macedonia", "Ottoman Empire"]
   },
   "(20, 5, 0)": {
     "id": 1300,
@@ -30458,7 +30318,7 @@
     "resources": {},
     "json_key": "(20, 5, 0)",
     "map_color": [20, 5, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bulgaria", "Ottoman Empire"]
   },
   "(21, 5, 0)": {
     "id": 1301,
@@ -30493,7 +30353,7 @@
     "resources": {},
     "json_key": "(21, 5, 0)",
     "map_color": [21, 5, 0],
-    "cores": ["Qajar Persia"]
+    "cores": ["Azerbaijan"]
   },
   "(22, 5, 0)": {
     "id": 1302,
@@ -30527,7 +30387,7 @@
     "resources": {},
     "json_key": "(23, 5, 0)",
     "map_color": [23, 5, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["North Macedonia", "Ottoman Empire"]
   },
   "(24, 5, 0)": {
     "id": 1304,
@@ -30648,7 +30508,7 @@
     "resources": {},
     "json_key": "(27, 5, 0)",
     "map_color": [27, 5, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["North Macedonia", "Ottoman Empire"]
   },
   "(28, 5, 0)": {
     "id": 1308,
@@ -30667,7 +30527,7 @@
     },
     "json_key": "(28, 5, 0)",
     "map_color": [28, 5, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Bulgaria", "Ottoman Empire"]
   },
   "(29, 5, 0)": {
     "id": 1309,
@@ -30959,7 +30819,7 @@
     "resources": {},
     "json_key": "(43, 5, 0)",
     "map_color": [43, 5, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["North Macedonia", "Ottoman Empire"]
   },
   "(44, 5, 0)": {
     "id": 1324,
@@ -31096,7 +30956,7 @@
     "resources": {},
     "json_key": "(47, 5, 0)",
     "map_color": [47, 5, 0],
-    "cores": ["Russia"]
+    "cores": ["Azerbaijan"]
   },
   "(48, 5, 0)": {
     "id": 1328,
@@ -31233,7 +31093,7 @@
     "resources": {},
     "json_key": "(50, 5, 0)",
     "map_color": [50, 5, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Albania", "Ottoman Empire"]
   },
   "(51, 5, 0)": {
     "id": 1331,
@@ -31284,7 +31144,7 @@
     "resources": {},
     "json_key": "(53, 5, 0)",
     "map_color": [53, 5, 0],
-    "cores": ["Qajar Persia"]
+    "cores": ["Azerbaijan"]
   },
   "(54, 5, 0)": {
     "id": 1334,
@@ -31301,7 +31161,7 @@
     "resources": {},
     "json_key": "(54, 5, 0)",
     "map_color": [54, 5, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["North Macedonia", "Ottoman Empire"]
   },
   "(55, 5, 0)": {
     "id": 1335,
@@ -31608,7 +31468,7 @@
     "resources": {},
     "json_key": "(60, 5, 0)",
     "map_color": [60, 5, 0],
-    "cores": ["Russia"]
+    "cores": ["Azerbaijan"]
   },
   "(61, 5, 0)": {
     "id": 1341,
@@ -31710,7 +31570,7 @@
     "resources": {},
     "json_key": "(66, 5, 0)",
     "map_color": [66, 5, 0],
-    "cores": ["Qajar Persia"]
+    "cores": ["Azerbaijan"]
   },
   "(67, 5, 0)": {
     "id": 1347,
@@ -31933,7 +31793,7 @@
     "resources": {},
     "json_key": "(77, 5, 0)",
     "map_color": [77, 5, 0],
-    "cores": ["Russia"]
+    "cores": ["Armenia"]
   },
   "(78, 5, 0)": {
     "id": 1358,
@@ -31950,7 +31810,7 @@
     "resources": {},
     "json_key": "(78, 5, 0)",
     "map_color": [78, 5, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Albania", "Ottoman Empire"]
   },
   "(79, 5, 0)": {
     "id": 1359,
@@ -32001,7 +31861,7 @@
     "resources": {},
     "json_key": "(81, 5, 0)",
     "map_color": [81, 5, 0],
-    "cores": ["Russia"]
+    "cores": ["Armenia"]
   },
   "(82, 5, 0)": {
     "id": 1362,
@@ -32018,7 +31878,7 @@
     "resources": {},
     "json_key": "(82, 5, 0)",
     "map_color": [82, 5, 0],
-    "cores": ["Qajar Persia"]
+    "cores": ["Azerbaijan"]
   },
   "(83, 5, 0)": {
     "id": 1363,
@@ -32174,7 +32034,7 @@
     "resources": {},
     "json_key": "(90, 5, 0)",
     "map_color": [90, 5, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Albania", "Ottoman Empire"]
   },
   "(91, 5, 0)": {
     "id": 1371,
@@ -32517,7 +32377,7 @@
     "resources": {},
     "json_key": "(106, 5, 0)",
     "map_color": [106, 5, 0],
-    "cores": ["Qajar Persia"]
+    "cores": ["Azerbaijan"]
   },
   "(107, 5, 0)": {
     "id": 1387,
@@ -32740,7 +32600,7 @@
     "resources": {},
     "json_key": "(116, 5, 0)",
     "map_color": [116, 5, 0],
-    "cores": ["Qajar Persia"]
+    "cores": ["Armenia"]
   },
   "(117, 5, 0)": {
     "id": 1397,
@@ -32808,7 +32668,7 @@
     "resources": {},
     "json_key": "(120, 5, 0)",
     "map_color": [120, 5, 0],
-    "cores": ["Qajar Persia"]
+    "cores": ["Azerbaijan"]
   },
   "(121, 5, 0)": {
     "id": 1401,
@@ -32860,7 +32720,7 @@
     "resources": {},
     "json_key": "(121, 5, 0)",
     "map_color": [121, 5, 0],
-    "cores": ["Qajar Persia"]
+    "cores": ["Azerbaijan"]
   },
   "(122, 5, 0)": {
     "id": 1402,
@@ -33098,7 +32958,7 @@
     "resources": {},
     "json_key": "(135, 5, 0)",
     "map_color": [135, 5, 0],
-    "cores": ["Ottoman Empire"]
+    "cores": ["Albania", "Ottoman Empire"]
   },
   "(136, 5, 0)": {
     "id": 1416,
@@ -33183,7 +33043,7 @@
     "resources": {},
     "json_key": "(140, 5, 0)",
     "map_color": [140, 5, 0],
-    "cores": ["Qajar Persia"]
+    "cores": ["Armenia"]
   },
   "(141, 5, 0)": {
     "id": 1421,
@@ -33200,7 +33060,7 @@
     "resources": {},
     "json_key": "(141, 5, 0)",
     "map_color": [141, 5, 0],
-    "cores": ["Qajar Persia"]
+    "cores": ["Azerbaijan"]
   },
   "(142, 5, 0)": {
     "id": 1422,
@@ -33526,7 +33386,7 @@
     "resources": {},
     "json_key": "(151, 5, 0)",
     "map_color": [151, 5, 0],
-    "cores": ["Azerbaijan"]
+    "cores": ["Armenia"]
   },
   "(152, 5, 0)": {
     "id": 1432,
@@ -33852,7 +33712,7 @@
     "resources": {},
     "json_key": "(166, 5, 0)",
     "map_color": [166, 5, 0],
-    "cores": ["Qajar Persia"]
+    "cores": ["Azerbaijan"]
   },
   "(167, 5, 0)": {
     "id": 1447,

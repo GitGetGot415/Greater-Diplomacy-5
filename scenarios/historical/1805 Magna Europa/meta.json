@@ -41,7 +41,8 @@
       "portrait_data": "DEFAULT",
       "adjective": "",
       "pending_diplomacy": {},
-      "diplo_responses": {}
+      "diplo_responses": {},
+      "military_attaches": []
     },
     "Lakes": {
       "name": "Lakes",
@@ -84,7 +85,8 @@
       "portrait_data": "DEFAULT",
       "adjective": "Lakean",
       "pending_diplomacy": {},
-      "diplo_responses": {}
+      "diplo_responses": {},
+      "military_attaches": []
     },
     "Unclaimed": {
       "name": "Unclaimed",
@@ -127,7 +129,8 @@
       "portrait_data": "DEFAULT",
       "adjective": "Unclaimed",
       "pending_diplomacy": {},
-      "diplo_responses": {}
+      "diplo_responses": {},
+      "military_attaches": []
     },
     "Rome": {},
     "Carthage": {},
@@ -143,9 +146,97 @@
     "Weimar Republic": {},
     "Canada": {},
     "Soviet Union": {},
-    "Hungary": {},
+    "Hungary": {
+      "name": "Hungary",
+      "color": [255, 128, 0],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Hungarian",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
     "Italy": {},
-    "Bulgaria": {},
+    "Bulgaria": {
+      "name": "Bulgaria",
+      "color": [0, 128, 0],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Bulgarian",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
     "Romania": {},
     "Spain": {
       "name": "Spain",
@@ -250,10 +341,55 @@
         "Salzburg": 0,
         "Austrian Empire": 0
       },
+      "military_attaches": [],
       "faction": "French Alliance",
       "is_faction_leader": false
     },
-    "Belgium": {},
+    "Belgium": {
+      "name": "Belgium",
+      "color": [255, 255, 0],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Belgian",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
     "Netherlands": {},
     "Luxembourg": {},
     "Ukraine": {},
@@ -432,6 +568,7 @@
           }
         }
       },
+      "military_attaches": [],
       "faction": "Third Coalition",
       "is_faction_leader": false
     },
@@ -553,6 +690,7 @@
           }
         }
       },
+      "military_attaches": [],
       "faction": "Third Coalition",
       "is_faction_leader": false
     },
@@ -701,7 +839,8 @@
             "reason": ""
           }
         }
-      }
+      },
+      "military_attaches": []
     },
     "Serbia": {
       "name": "Serbia",
@@ -822,9 +961,54 @@
             "reason": ""
           }
         }
-      }
+      },
+      "military_attaches": []
     },
-    "Norway": {},
+    "Norway": {
+      "name": "Norway",
+      "color": [255, 0, 0],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Norwegian",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
     "Portugal": {},
     "United Kingdom": {
       "name": "United Kingdom",
@@ -968,6 +1152,7 @@
           }
         }
       },
+      "military_attaches": [],
       "faction": "Third Coalition",
       "is_faction_leader": true
     },
@@ -982,10 +1167,186 @@
     "Australia": {},
     "New Zealand": {},
     "Denmark": {},
-    "Finland": {},
-    "Estonia": {},
-    "Latvia": {},
-    "Lithuania": {},
+    "Finland": {
+      "name": "Finland",
+      "color": [159, 255, 255],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Finnish",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
+    "Estonia": {
+      "name": "Estonia",
+      "color": [0, 128, 255],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Estonian",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
+    "Latvia": {
+      "name": "Latvia",
+      "color": [185, 7, 70],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Latvian",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
+    "Lithuania": {
+      "name": "Lithuania",
+      "color": [255, 255, 128],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Lithuanian",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
     "Switzerland": {
       "name": "Switzerland",
       "color": [255, 0, 0],
@@ -1091,7 +1452,8 @@
             "reason": ""
           }
         }
-      }
+      },
+      "military_attaches": []
     },
     "Iran": {},
     "Iraq": {},
@@ -1106,11 +1468,187 @@
     "Ecuador": {},
     "Algeria": {},
     "Tunisia": {},
-    "Poland": {},
+    "Poland": {
+      "name": "Poland",
+      "color": [255, 128, 192],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Polish",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
     "Belarus": {},
-    "Ireland": {},
-    "Greece": {},
-    "Albania": {},
+    "Ireland": {
+      "name": "Ireland",
+      "color": [0, 255, 64],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Irish",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
+    "Greece": {
+      "name": "Greece",
+      "color": [0, 255, 255],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Greek",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
+    "Albania": {
+      "name": "Albania",
+      "color": [128, 0, 64],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Albanian",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
     "Brazil": {},
     "Cuba": {},
     "Tibet": {},
@@ -1143,9 +1681,141 @@
     "Israel": {},
     "Syria": {},
     "Lebanon": {},
-    "Azerbaijan": {},
-    "Armenia": {},
-    "Georgia": {},
+    "Azerbaijan": {
+      "name": "Azerbaijan",
+      "color": [255, 174, 136],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Azerbaijanian",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
+    "Armenia": {
+      "name": "Armenia",
+      "color": [115, 14, 140],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Armenian",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
+    "Georgia": {
+      "name": "Georgia",
+      "color": [0, 97, 193],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Georgian",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
     "Manchukuo": {},
     "Afghanistan": {},
     "Morocco": {
@@ -1243,7 +1913,8 @@
       "adjective": "Moroccan",
       "pending_diplomacy": {},
       "diplo_responses": {},
-      "armies": []
+      "armies": [],
+      "military_attaches": []
     },
     "Scotland": {},
     "Japanese Empire": {},
@@ -1358,7 +2029,8 @@
       "puppet_type": "Autonomous",
       "war_durations": {
         "Serbia": 0
-      }
+      },
+      "military_attaches": []
     },
     "Zulu": {},
     "Zapatistas": {},
@@ -1492,7 +2164,8 @@
             "reason": ""
           }
         }
-      }
+      },
+      "military_attaches": []
     },
     "Belize": {},
     "Puerto Rico": {},
@@ -1642,7 +2315,8 @@
             "reason": ""
           }
         }
-      }
+      },
+      "military_attaches": []
     },
     "Papua New Guinea": {},
     "Omsk": {},
@@ -1788,13 +2462,58 @@
           }
         }
       },
+      "military_attaches": [],
       "faction": "French Alliance",
       "is_faction_leader": true
     },
     "French Sudan": {},
     "Iowa": {},
     "Mali Empire": {},
-    "Crimea": {},
+    "Crimea": {
+      "name": "Crimea",
+      "color": [185, 185, 0],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Crimean",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
     "Catalonia": {},
     "California": {},
     "Danzig": {},
@@ -1936,7 +2655,8 @@
             "reason": ""
           }
         }
-      }
+      },
+      "military_attaches": []
     },
     "Par\u00e1": {},
     "New England": {},
@@ -2079,7 +2799,8 @@
             "reason": ""
           }
         }
-      }
+      },
+      "military_attaches": []
     },
     "Kashmir": {},
     "Great Lakes Republic": {},
@@ -2235,7 +2956,8 @@
             "reason": ""
           }
         }
-      }
+      },
+      "military_attaches": []
     },
     "Ohio": {},
     "Pennsylvania": {},
@@ -2377,6 +3099,7 @@
         "Salzburg": 0,
         "Austrian Empire": 0
       },
+      "military_attaches": [],
       "faction": "French Alliance",
       "is_faction_leader": false
     },
@@ -2494,7 +3217,8 @@
             "reason": ""
           }
         }
-      }
+      },
+      "military_attaches": []
     },
     "Benin": {},
     "Botswana": {},
@@ -2665,7 +3389,8 @@
             "reason": ""
           }
         }
-      }
+      },
+      "military_attaches": []
     },
     "Kingdom of Two Sicilies": {},
     "Magadan": {},
@@ -2688,7 +3413,51 @@
     "Cherokee": {},
     "Sardinia": {},
     "Sarawak": {},
-    "Rhineland": {},
+    "Rhineland": {
+      "name": "Rhineland",
+      "color": [255, 200, 0],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Rhinish",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
     "Commune of Lemuria": {},
     "Bornu": {},
     "Champa": {},
@@ -2812,7 +3581,8 @@
             "reason": ""
           }
         }
-      }
+      },
+      "military_attaches": []
     },
     "Gran Colombia": {},
     "Dominion of Canada": {},
@@ -2878,7 +3648,51 @@
     "Croissant Republic": {},
     "Mongol Empire": {},
     "Republic of South Africa": {},
-    "Bosnia and Herzegovina": {},
+    "Bosnia and Herzegovina": {
+      "name": "Bosnia and Herzegovina",
+      "color": [255, 200, 0],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "adjective": "Bosnia and Herzegovinan",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
     "Amur": {},
     "Andalusia": {},
     "United Colonies": {},
@@ -2967,7 +3781,8 @@
       "portrait_data": "DEFAULT",
       "adjective": "Rotten",
       "pending_diplomacy": {},
-      "diplo_responses": {}
+      "diplo_responses": {},
+      "military_attaches": []
     },
     "Voroniya": {},
     "Vinland": {},
@@ -3077,7 +3892,8 @@
       "adjective": "Papal",
       "pending_diplomacy": {},
       "diplo_responses": {},
-      "armies": []
+      "armies": [],
+      "military_attaches": []
     },
     "Western Sahara": {},
     "Eswatini": {},
@@ -3208,7 +4024,8 @@
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
       "diplo_responses": {},
-      "armies": []
+      "armies": [],
+      "military_attaches": []
     },
     "Communist Greece": {},
     "Glasgow": {},
@@ -3324,10 +4141,55 @@
             "reason": ""
           }
         }
-      }
+      },
+      "military_attaches": []
     },
     "New Brunswick": {},
-    "Venice": {},
+    "Venice": {
+      "name": "Venice",
+      "color": [0, 128, 255],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "ww1_tank": 0,
+        "armored_car": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "main_battle_tank": 0,
+        "destroyer": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "general_recruitment": 0,
+        "recruitment_buildings": 0,
+        "basic_recruitment": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "adjective": "Venitian",
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
     "North German Confederation": {},
     "Washington DC": {},
     "Vermont": {},
@@ -3510,7 +4372,61 @@
     "French Polynesia": {},
     "Slovenia": {},
     "Chechnya": {},
-    "North Macedonia": {},
+    "North Macedonia": {
+      "name": "North Macedonia",
+      "color": [255, 128, 128],
+      "research": {
+        "infantry_type": 9,
+        "cavalry": 5,
+        "militia": 0,
+        "artillery": 0,
+        "trucks": 0,
+        "armored_personnel_carriers": 0,
+        "infantry_fighting_vehicle": 0,
+        "civilian_car": 0,
+        "ww1_armored_car": 0,
+        "armored_car": 0,
+        "ww1_tank": 0,
+        "light_tank": 0,
+        "medium_tank": 0,
+        "heavy_tank": 0,
+        "super_heavy_tank": 0,
+        "landkreuzer_p1000_ratte": 0,
+        "landkreuzer_p1500_monster": 0,
+        "electromagnetic_launcher": 0,
+        "railgun": 0,
+        "main_battle_tank": 0,
+        "ww1_railroad_gun": 0,
+        "ww2_railroad_gun": 0,
+        "dreadnought": 0,
+        "battleship": 0,
+        "destroyer": 0,
+        "aircraft_carrier": 0,
+        "submarine": 0,
+        "basic_factory": 0,
+        "factory": 0,
+        "bergius_process": 0,
+        "fuel_refining": 0,
+        "basic_recruitment": 0,
+        "recruitment_buildings": 0,
+        "general_recruitment": 0,
+        "resource_refining": 0
+      },
+      "manpower": 0,
+      "materials": 0,
+      "fuel": 0,
+      "is_playable": true,
+      "at_war_with": [],
+      "adjective": "North Macedonian",
+      "leader_name": "",
+      "leader_title": "",
+      "flag_data": "DEFAULT",
+      "portrait_data": "DEFAULT",
+      "military_attaches": [],
+      "pending_diplomacy": {},
+      "diplo_responses": {},
+      "armies": []
+    },
     "Trinidad and Tobago": {},
     "Cura\u00e7ao": {},
     "Bahrain": {},
@@ -3639,6 +4555,7 @@
         "Salzburg": 0,
         "Austrian Empire": 0
       },
+      "military_attaches": [],
       "faction": "French Alliance",
       "is_faction_leader": false
     },
@@ -3745,6 +4662,7 @@
         "Salzburg": 0,
         "Austrian Empire": 0
       },
+      "military_attaches": [],
       "faction": "French Alliance",
       "is_faction_leader": false
     },
@@ -3853,7 +4771,8 @@
             "reason": ""
           }
         }
-      }
+      },
+      "military_attaches": []
     },
     "Hesse-Darmstadt": {
       "name": "Hesse-Darmstadt",
@@ -3950,7 +4869,8 @@
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
       "diplo_responses": {},
-      "armies": []
+      "armies": [],
+      "military_attaches": []
     },
     "Hanover": {
       "name": "Hanover",
@@ -4067,6 +4987,7 @@
           }
         }
       },
+      "military_attaches": [],
       "faction": "French Alliance",
       "is_faction_leader": false
     },
@@ -4175,7 +5096,8 @@
             "reason": ""
           }
         }
-      }
+      },
+      "military_attaches": []
     },
     "Nassau": {
       "name": "Nassau",
@@ -4272,7 +5194,8 @@
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
       "diplo_responses": {},
-      "armies": []
+      "armies": [],
+      "military_attaches": []
     },
     "Salzburg": {
       "name": "Salzburg",
@@ -4382,6 +5305,7 @@
         "W\u00fcrttemberg": 0,
         "Baden": 0
       },
+      "military_attaches": [],
       "faction": "Third Coalition",
       "is_faction_leader": false
     },
@@ -4480,7 +5404,8 @@
       "portrait_data": "DEFAULT",
       "pending_diplomacy": {},
       "diplo_responses": {},
-      "armies": []
+      "armies": [],
+      "military_attaches": []
     },
     "Kingdom of Italy": {
       "name": "Kingdom of Italy",
@@ -4587,6 +5512,7 @@
         "Salzburg": 0,
         "Austrian Empire": 0
       },
+      "military_attaches": [],
       "faction": "French Alliance",
       "is_faction_leader": false
     },
@@ -4695,6 +5621,7 @@
         "Salzburg": 0,
         "Austrian Empire": 0
       },
+      "military_attaches": [],
       "faction": "French Alliance",
       "is_faction_leader": false
     },
@@ -4803,6 +5730,7 @@
         "Salzburg": 0,
         "Austrian Empire": 0
       },
+      "military_attaches": [],
       "faction": "French Alliance",
       "is_faction_leader": false
     },
@@ -4932,6 +5860,7 @@
           }
         }
       },
+      "military_attaches": [],
       "faction": "Third Coalition",
       "is_faction_leader": false
     },
@@ -5040,6 +5969,7 @@
         "Salzburg": 0,
         "Austrian Empire": 0
       },
+      "military_attaches": [],
       "faction": "French Alliance",
       "is_faction_leader": false
     },
@@ -5148,7 +6078,8 @@
             "reason": ""
           }
         }
-      }
+      },
+      "military_attaches": []
     },
     "Moldavia": {
       "name": "Moldavia",
@@ -5250,7 +6181,8 @@
       "puppet_type": "Autonomous",
       "war_durations": {
         "Serbia": 0
-      }
+      },
+      "military_attaches": []
     },
     "Algiers": {
       "name": "Algiers",
@@ -5357,7 +6289,8 @@
             "reason": ""
           }
         }
-      }
+      },
+      "military_attaches": []
     },
     "Tunis": {
       "name": "Tunis",
@@ -5464,7 +6397,8 @@
             "reason": ""
           }
         }
-      }
+      },
+      "military_attaches": []
     },
     "Tripoli": {
       "name": "Tripoli",
@@ -5571,7 +6505,8 @@
             "reason": ""
           }
         }
-      }
+      },
+      "military_attaches": []
     },
     "Egypt Eyalet": {
       "name": "Egypt Eyalet",
@@ -5673,7 +6608,8 @@
       "puppet_type": "Autonomous",
       "war_durations": {
         "Serbia": 0
-      }
+      },
+      "military_attaches": []
     },
     "Qajar Persia": {
       "name": "Qajar Persia",
@@ -5773,7 +6709,8 @@
       "armies": [],
       "war_durations": {
         "Russia": 0
-      }
+      },
+      "military_attaches": []
     },
     "WAR_PRE_MAPS": {
       "Serbia": {
@@ -6099,7 +7036,8 @@
       "armies": [],
       "manpower": 0,
       "materials": 0,
-      "fuel": 0
+      "fuel": 0,
+      "military_attaches": []
     },
     "FACTION_WAR_MAPS": {
       "French Alliance": {
@@ -8199,7 +9137,7 @@
   "script_variables": [],
   "tactical_player_unit_id": null,
   "version": "v57",
-  "generated_at": "2026-12-28T15:58:37.577768",
+  "generated_at": "2026-12-28T16:54:35.498013",
   "date": {
     "day": 15,
     "month": 8,
