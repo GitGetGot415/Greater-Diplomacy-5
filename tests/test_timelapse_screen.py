@@ -329,11 +329,12 @@ class TimelapseMapTests(TimelapseTestCase):
         self.assertEqual(jump, 299)
         self.assertGreater(steps.pop(jump), 10 * max(steps))
 
-    def test_frontline_numbers_count_between_turns_and_fade_at_peace(self):
+    def test_frontline_numbers_count_between_turns_and_change_at_once_with_a_war(self):
         from ui.rendering import front_numbers
 
-        turn_map = two_province_map([("A", "B")] * 3)
-        soldiers = iter((1000, 3000, None))
+        # The war starts on turn 1 and ends on turn 3.
+        turn_map = two_province_map([("A", "B")] * 5)
+        soldiers = iter((None, 1000, 3000, None, None))
 
         def labels(*_args):
             count = next(soldiers)
@@ -346,13 +347,16 @@ class TimelapseMapTests(TimelapseTestCase):
 
         with mock.patch.object(front_numbers, "front_blobs", side_effect=labels):
             shown = {}
-            for position in (0, 0.5, 1, 1.5, 2):
-                self.assertEqual(picture(position, show_fronts=True) != picture(position), position < 2)
-                shown[position] = [(round(blob["soldiers"]), blob["opacity"]) for blob in turn_map.fronts.country_text_blobs]
-        self.assertEqual(shown, {0: [(1000, 255)], 0.5: [(2000, 255)], 1: [(3000, 255)], 1.5: [(3000, 128)], 2: []})
-        # The first and last turn are also exact with smooth borders.
-        turn_map.frame(0, self.SIZE, smooth=True, show_fronts=True)
-        self.assertEqual(round(turn_map.fronts.country_text_blobs[0]["soldiers"]), 1000)
+            for smooth in (False, True):
+                for position in (0, 0.5, 0.99, 1, 1.5, 2, 2.99, 3, 3.5, 4):
+                    with self.subTest(smooth=smooth, position=position):
+                        numbers = picture(position, smooth=smooth, show_fronts=True)
+                        self.assertEqual(numbers != picture(position, smooth=smooth), 1 <= position < 3)
+                        visible = [blob for blob in turn_map.fronts.country_text_blobs if blob["opacity"]]
+                        self.assertEqual([blob["opacity"] for blob in visible], [255] if 1 <= position < 3 else [])
+                        shown[smooth, position] = [round(blob["soldiers"]) for blob in visible]
+        self.assertEqual([shown[False, position] for position in (1, 1.5, 2, 2.99)], [[1000], [2000], [3000], [3000]])
+        self.assertLess(shown[True, 1], shown[True, 2])
 
     def test_a_name_near_vertical_keeps_its_reading_direction(self):
         from ui.rendering.timelapse import MAX_NAME_LEAN, readable_angle

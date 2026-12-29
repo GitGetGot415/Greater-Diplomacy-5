@@ -265,7 +265,7 @@ class TimelapseMap:
         return places
 
     def _find_front_places(self):
-        """Return the places of the frontline numbers on every turn. They always move and fade between turns."""
+        """Return the places of the frontline numbers on every turn. Instant events do not change how they move."""
         places = _NamePlaces(self.fronts)
         for index in range(len(self)):
             provinces = self.turns[index][1].get("provinces", {})
@@ -710,6 +710,8 @@ class _MovingNames:
     FOLLOWED = ("cx", "cy", "length", "thickness", "angle")
     #: A smooth name also follows the size that hides the names of small landmasses.
     BLENDED = (*FOLLOWED, "count")
+    #: Labels appear and disappear slowly between turns. Without this, they change at once when a turn starts.
+    FADES = True
 
     def __init__(self, world):
         self.session = SimpleNamespace(tactical_mode=False, selection_mode=False)
@@ -729,7 +731,8 @@ class _MovingNames:
         for shown, (blob, change, fade) in zip(self.country_text_blobs, self.moves):
             if change:
                 shown.update((field, blob[field] + change[field] * share) for field in self.FOLLOWED)
-            shown["opacity"] = round(255 * (share if fade > 0 else 1 - share if fade else 1))
+            faded = share if self.FADES else 0
+            shown["opacity"] = round(255 * (faded if fade > 0 else 1 - faded if fade else 1))
 
     def show_smooth(self, name_places, turn, turns, weights, nations_of):
         """Show each name at the mix of its places on several turns. nations_of returns the countries of a turn."""
@@ -744,7 +747,8 @@ class _MovingNames:
                     # A name that is not there keeps its closest place while it fades.
                     known = [track[max(first, min(step, last))] for step in steps]
                     blobs.append(track[max(first, min(2 * turn + 1, last))])
-                    places.append([[*(blob[field] for field in self.BLENDED), step in track] for step, blob in zip(steps, known)])
+                    there = [(step if self.FADES else 2 * turn + 1) in track for step in steps]
+                    places.append([[*(blob[field] for field in self.BLENDED), is_there] for blob, is_there in zip(known, there)])
             places = np.array(places, dtype=float).reshape(len(blobs), len(turns), 2, len(self.BLENDED) + 1)
             before, after = places[:, :, 0], places[:, :, 1]
             # Mix the places without the jumps at events. Then add the jumps until the shown turn, so each shows at once.
@@ -822,6 +826,7 @@ class _MovingFronts(_MovingNames):
 
     FOLLOWED = (*_MovingNames.FOLLOWED, "soldiers")
     BLENDED = (*FOLLOWED, "count")
+    FADES = False
 
     def _set_names(self, blobs, nations):
         self.country_text_blobs = [dict(blob) for blob in blobs]
