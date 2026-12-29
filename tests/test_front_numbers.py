@@ -329,6 +329,20 @@ class FrontNumberTests(unittest.TestCase):
         kept, = self.history(4, [(whole, troops), (small, troops)]).tracks
         self.assertEqual((kept.first, kept.last), (0, 1))
 
+    def test_a_number_does_not_move_to_a_front_that_shares_only_the_land_behind_it(self):
+        # The land around both borders overlaps in each case.
+        depth = front_numbers.FRONT_DEPTH
+        columns = 3 * depth + 6
+        for moved, tracks in ((depth + 1, 1), (depth + 2, 2)):
+            with self.subTest(moved=moved):
+                turns = [("A" * width + "B" * (columns - width), {width - 1: [unit("A")], width: [unit("B")]})
+                         for width in (depth + 1, depth + 1 + moved)]
+                numbers = self.history(columns, turns)
+                self.assertEqual(len(numbers.tracks), tracks)
+                places = [front.values[front_numbers.X] for position in (0, 0.5) for front in self.shown(numbers, position)]
+                self.assertEqual(len(places), 2)
+                (self.assertEqual if tracks == 2 else self.assertNotEqual)(*places)
+
     def test_a_front_goes_on_when_a_country_joins_a_faction(self):
         world = self.world(4)
         owners = {color: "AABB"[color[0]] for color in world.map_data}

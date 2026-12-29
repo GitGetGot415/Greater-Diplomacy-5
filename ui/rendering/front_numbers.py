@@ -199,7 +199,12 @@ def _find_fronts(turn):
 
 
 def _link_fronts(old, new):
-    """Find the front that each new one continues. They share the most land, and countries on both sides."""
+    """Find the front that each new one continues. They share the most land, and countries on both sides.
+
+    The border of one is also in the land of the other. If only the land behind
+    two borders is shared, they are different fronts, so a number does not move
+    from one to the other.
+    """
     close = []
     for new_index, front in enumerate(new):
         for old_index, before in enumerate(old):
@@ -207,7 +212,7 @@ def _link_fronts(old, new):
                 if all(before_side == side or before_fighters & fighters for before_side, before_fighters, side, fighters in zip(
                         before.sides, before.fighters, front.sides[::step], front.fighters[::step])):
                     shared = len(front.land & before.land)
-                    if shared:
+                    if any(one.land & provinces for one, two in ((before, front), (front, before)) for provinces in two.provinces):
                         close.append((-shared, old_index, new_index, step))
                     break
     used = set()
