@@ -616,7 +616,7 @@ class WoundedUnitsDoNotChargeTests(unittest.TestCase):
 
 
 class LoneGuardTests(unittest.TestCase):
-    """One guard stays on each quiet border, war or no war."""
+    """One guard stays on each quiet border, war or no war, unless unclaimed land is next to it."""
 
     def test_a_lone_guard_leaves_a_rot_border_for_a_living_neighbor(self):
         screen = GridScreen({1: ("Avaria", [2, 3]), 2: ("The Rot", [1, 3]),
@@ -627,6 +627,16 @@ class LoneGuardTests(unittest.TestCase):
         self.assertEqual(ai_world.build(screen).land_border_tiles["Avaria"], {3})
         ai_movement.process_ai_unit_orders(screen, countries=["Avaria"])
         self.assertEqual(guard["order"]["path"], [3])
+
+    def test_a_lone_guard_leaves_a_quiet_border_for_unclaimed_land(self):
+        for owner, path in (("Unclaimed", [3]), ("Avaria", [])):
+            with self.subTest(owner=owner):
+                screen = GridScreen({1: ("Avaria", [2, 3]), 2: ("Cirenia", [1]), 3: (owner, [1])})
+                guard = fixture_unit()
+                screen.place(1, guard)
+
+                ai_movement.process_ai_unit_orders(screen, countries=["Avaria"])
+                self.assertEqual((guard.get("order") or {}).get("path", []), path)
 
     def test_a_lone_guard_holds_its_peace_border_in_wartime(self):
         # 1 and 3 border neutral Cirenia; 4 joins them. A guard stands on 1.

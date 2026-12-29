@@ -3223,25 +3223,6 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
         if front is not None and id(unit) in front.guards(curr_id):
             continue
 
-        # If we are the only unit on a peace border, hold the line.
-        # Do not apply this to war_borders because we WANT to push forward into enemy_targets.
-        # Volunteers came to fight, so the host's own army guards its quiet borders.
-        guest = _is_guest(ai_name, unit)
-        is_defensive_hold = curr_id in peace_borders and curr_id not in war_borders and not guest
-
-        # Break the hold if there's an active battle literally 1 tile away!
-        # A wounded unit is not going to that battle, so it keeps the hold.
-        is_near_battle = any(n in land_battles for n in prov.get("neighbors", []))
-        if is_near_battle and not wounded:
-            is_defensive_hold = False
-
-        # The real number of units here, not the weighted assignment: the
-        # rear-guard penalty adds AI_REAR_GUARD_PENALTY to a guarded quiet
-        # border, which made every lone guard read as surplus and walk away.
-        if not is_naval_combatant and is_defensive_hold:
-            if target_stacks.get(curr_id, 0) <= 1:
-                continue # Stay put!
-
         adjacent_unclaimed = [n for n in prov.get("neighbors", []) if n in unclaimed_targets]
 
         # PREVENT ILLEGAL CONVOY MOVES
@@ -3261,6 +3242,26 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
             if assign(unit, prov, path):
                 claim(path[-1], from_tile=curr_id)
                 continue
+
+        # If we are the only unit on a peace border, hold the line. This comes after
+        # the unclaimed step, because empty land next door is worth leaving the border for.
+        # Do not apply this to war_borders because we WANT to push forward into enemy_targets.
+        # Volunteers came to fight, so the host's own army guards its quiet borders.
+        guest = _is_guest(ai_name, unit)
+        is_defensive_hold = curr_id in peace_borders and curr_id not in war_borders and not guest
+
+        # Break the hold if there's an active battle literally 1 tile away!
+        # A wounded unit is not going to that battle, so it keeps the hold.
+        is_near_battle = any(n in land_battles for n in prov.get("neighbors", []))
+        if is_near_battle and not wounded:
+            is_defensive_hold = False
+
+        # The real number of units here, not the weighted assignment: the
+        # rear-guard penalty adds AI_REAR_GUARD_PENALTY to a guarded quiet
+        # border, which made every lone guard read as surplus and walk away.
+        if not is_naval_combatant and is_defensive_hold:
+            if target_stacks.get(curr_id, 0) <= 1:
+                continue # Stay put!
 
         # A wounded unit does not charge: it would be the weakest body in the
         # fight, and this branch is what used to send a routed stack straight
