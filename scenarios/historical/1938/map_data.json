@@ -2880,7 +2880,7 @@
         "health": 3200,
         "max_health": 3200,
         "speed": 1,
-        "attack": 300,
+        "attack": 280,
         "defense": 60,
         "level": 0,
         "order": {
@@ -3929,7 +3929,7 @@
         "health": 3200,
         "max_health": 3200,
         "speed": 1,
-        "attack": 300,
+        "attack": 280,
         "defense": 60,
         "level": 0,
         "order": {
@@ -5124,7 +5124,7 @@
         "health": 3200,
         "max_health": 3200,
         "speed": 1,
-        "attack": 300,
+        "attack": 280,
         "defense": 60,
         "level": 0,
         "order": {
@@ -5608,7 +5608,7 @@
         "health": 3200,
         "max_health": 3200,
         "speed": 1,
-        "attack": 300,
+        "attack": 280,
         "defense": 60,
         "level": 0,
         "order": {
@@ -7870,7 +7870,7 @@
         "health": 3200,
         "max_health": 3200,
         "speed": 1,
-        "attack": 300,
+        "attack": 280,
         "defense": 60,
         "level": 0,
         "order": {
@@ -8518,7 +8518,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory"],
     "resources": {},
     "cores": ["Soviet Union", "Russia"],
     "json_key": "(112, 1, 0)",
@@ -13130,7 +13130,7 @@
         "health": 3200,
         "max_health": 3200,
         "speed": 1,
-        "attack": 300,
+        "attack": 280,
         "defense": 60,
         "level": 0,
         "order": {
@@ -14570,7 +14570,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory"],
     "resources": {
       "Oil": 50
     },

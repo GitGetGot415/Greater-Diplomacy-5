@@ -3696,7 +3696,7 @@
         "health": 3200,
         "max_health": 3200,
         "speed": 1,
-        "attack": 300,
+        "attack": 280,
         "defense": 60,
         "level": 0,
         "order": {
@@ -5020,7 +5020,7 @@
         "health": 3200,
         "max_health": 3200,
         "speed": 1,
-        "attack": 300,
+        "attack": 280,
         "defense": 60,
         "level": 0,
         "order": {
@@ -6421,7 +6421,7 @@
         "health": 3200,
         "max_health": 3200,
         "speed": 1,
-        "attack": 300,
+        "attack": 280,
         "defense": 60,
         "level": 0,
         "order": {
@@ -7024,7 +7024,7 @@
         "health": 3200,
         "max_health": 3200,
         "speed": 1,
-        "attack": 300,
+        "attack": 280,
         "defense": 60,
         "level": 0,
         "order": {
@@ -9800,7 +9800,7 @@
         "health": 3200,
         "max_health": 3200,
         "speed": 1,
-        "attack": 300,
+        "attack": 280,
         "defense": 60,
         "level": 0,
         "order": {
@@ -16391,7 +16391,7 @@
         "health": 3200,
         "max_health": 3200,
         "speed": 1,
-        "attack": 300,
+        "attack": 280,
         "defense": 60,
         "level": 0,
         "order": {
@@ -19487,7 +19487,7 @@
         "health": 3200,
         "max_health": 3200,
         "speed": 1,
-        "attack": 300,
+        "attack": 280,
         "defense": 60,
         "level": 0,
         "order": {
@@ -22693,7 +22693,7 @@
         "health": 3200,
         "max_health": 3200,
         "speed": 1,
-        "attack": 300,
+        "attack": 280,
         "defense": 60,
         "level": 0,
         "order": {
