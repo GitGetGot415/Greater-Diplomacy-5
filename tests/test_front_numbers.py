@@ -62,7 +62,7 @@ class FrontNumberTests(unittest.TestCase):
         for front in found:
             places = front_numbers._numbers(front.values)
             for side, soldiers, place, countries in zip(front.sides, front.soldiers, places, front.countries):
-                labels.setdefault(names[side], []).append({"soldiers": soldiers, "cx": place[0], "countries": countries})
+                labels.setdefault(names[side], []).append({"soldiers": soldiers, "cx": place[0], "countries": list(countries)})
         return labels
 
     def history(self, columns, turns, wars=(("A", "B"),), short_turns=0, **options):
@@ -210,7 +210,7 @@ class FrontNumberTests(unittest.TestCase):
         for soldiers, angle in ((1000, 10), (1, 70)):
             front = front_numbers.SimpleNamespace(
                 values=front_numbers.np.array([50, 50, -angle, 10, 0, 8, soldiers, 0, -8, 500], dtype=float), angle=angle, opacity=1,
-                shown=[True, True], hide_empty=True, countries=[[], []])
+                shown=[True, True], hide_empty=True, countries=[{}, {}], countries_after=[{}, {}], turn_share=0)
             front.groups = front_numbers._own_groups(front)
             fronts.append(front)
         shared = [(front, 0) for front in fronts]
@@ -510,7 +510,7 @@ class FrontNumberTests(unittest.TestCase):
                 # The soldiers of the master and the puppet count together.
                 units = {(1, 0, 0): [unit("P", 40), unit("A", 30), unit("C", 50)]}
                 front, = front_numbers.FrontNumbers(world, [(owners, units, nations)], show_flags=True).tracks
-                self.assertIn(flags, front.countries[0])
+                self.assertIn(flags, [list(countries) for countries in front.countries[0]])
 
     def test_flags_keep_their_order_when_the_armies_change(self):
         world = self.world(4)
@@ -519,22 +519,57 @@ class FrontNumberTests(unittest.TestCase):
         turns = [(owners, {(1, 0, 0): group}, nations) for group in (
             [unit("A", 90), unit("C", 50)], [unit("A", 10), unit("C"), unit("D")], [unit("D")])]
         front, = front_numbers.FrontNumbers(world, turns, show_flags=True).tracks
-        self.assertEqual([next(countries for countries in sides if "A" in countries) for sides in front.countries],
+        self.assertEqual([next(list(countries) for countries in sides if "A" in countries) for sides in front.countries],
                          [["A", "C"], ["A", "C", "D"], ["A", "D"]])
 
     def test_flags_do_not_cover_each_other_or_the_number(self):
-        for count in range(1, 12):
-            with self.subTest(count=count):
-                places, width = front_numbers._flag_places(count)
-                self.assertEqual(len(places), count)
-                for number, (left, top, wide, high) in enumerate(places):
-                    self.assertGreater(left, 0)
-                    self.assertGreaterEqual(top, 0)
-                    self.assertLessEqual(top + high, 1)
-                    self.assertLessEqual(left + wide, width)
-                    for other_left, other_top, other_wide, other_high in places[:number]:
-                        self.assertTrue(left >= other_left + other_wide or top >= other_top + other_high
-                                        or other_top >= top + high)
+        armies = [dict.fromkeys(range(count), 1000) for count in range(1, 12)]
+        armies += [{number: soldiers for number, soldiers in enumerate(group)} for group in ((900, 60, 40, 0), (5, 1000, 0, 300, 300), (0, 0))]
+        for before in armies:
+            for after in (before, dict(zip(before, reversed(before.values()))), {}):
+                for share in (0, 0.4, 0.99):
+                    with self.subTest(before=before, after=after, share=share):
+                        places, width = front_numbers._flag_places(before, after, share)
+                        self.assertEqual(len(places), len(before))
+                        for number, (left, top, wide, high) in enumerate(places):
+                            self.assertGreater(left, 0)
+                            self.assertGreaterEqual(top, -1e-9)
+                            self.assertLessEqual(top + high, 1 + 1e-9)
+                            self.assertLessEqual(left + wide, width + 1e-9)
+                            for other_left, other_top, other_wide, other_high in places[:number]:
+                                self.assertTrue(left >= other_left + other_wide or other_left >= left + wide
+                                                or top >= other_top + other_high or other_top >= top + high)
+
+    def test_a_country_with_fewer_soldiers_has_a_smaller_flag(self):
+        def heights(before, after, share):
+            return [height for _left, _top, _width, height in front_numbers._flag_places(before, after, share)[0]]
+
+        with mock.patch.object(front_numbers, "SMALLEST_FLAG", 0.1):
+            large, middle, small, empty = heights({"A": 640, "B": 320, "C": 40, "D": 0}, {}, 0)
+            self.assertAlmostEqual(large / small, 4)
+            self.assertAlmostEqual((middle / small) ** 2, 8)
+            self.assertAlmostEqual(empty, front_numbers.FLAGS_HEIGHT * 0.1)
+            # The sizes change without a jump until the next turn.
+            before, after = {"A": 900, "B": 100}, {"A": 100, "B": 900}
+            first = [heights(before, after, share)[0] for share in (0, 0.25, 0.5, 0.75, 1)]
+            self.assertEqual(first, sorted(first, reverse=True))
+            self.assertAlmostEqual(first[-1], heights(after, after, 0)[0])
+
+    def test_the_flags_of_a_front_follow_its_soldiers_between_turns(self):
+        world = self.world(4)
+        owners = {color: "AABB"[color[0]] for color in world.map_data}
+        nations = {**{name: {"at_war_with": ["B"], "faction": "Pact"} for name in "AC"}, "B": {}}
+        turns = [(owners, {(1, 0, 0): [unit("A", most), unit("C", 100 - most)]}, nations) for most in (90, 10, 10)]
+        numbers = front_numbers.FrontNumbers(world, turns, show_flags=True)
+        sizes = []
+        for position in (0, 0.5, 0.999, 1, 1.5, 2):
+            front, = self.shown(numbers, position)
+            label = next(label for label in front.labels if "A" in label.countries)
+            sizes.append(label.flags[label.countries.index("A")][3])
+        self.assertGreater(sizes[0], sizes[1])
+        self.assertGreater(sizes[1], sizes[2])
+        for size in sizes[2:]:
+            self.assertAlmostEqual(size, sizes[3], delta=0.01)
 
 
 if __name__ == "__main__":

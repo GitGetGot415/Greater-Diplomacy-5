@@ -7,7 +7,8 @@ or one country without a faction. The two numbers of a front share one angle and
 keep their distance, so they turn with the front together. The size of the
 larger number follows the length of the front. The side with fewer soldiers has
 a smaller one. A side between two close fronts has one number for both. The
-flags of the countries on a side can follow its number.
+flags of the countries on a side can follow its number. The area of a flag
+follows the share of the soldiers that its country has there.
 """
 
 import math
@@ -61,11 +62,11 @@ MAX_MOVE = 7
 SIDE_GAP = 1.5
 #: The width of a character, as a share of its height.
 CHARACTER_WIDTH = 0.5
-#: The height of the flags beside a number, and the space around them, in number heights.
+#: The height of the flag of a country with all soldiers of a side, and the space around flags, in number heights.
 FLAGS_HEIGHT = 0.8
 FLAG_GAP = 0.1
-#: More flags than this use two rows of smaller flags.
-MAX_FLAGS_IN_ONE_ROW = 2
+#: The smallest flag, as a share of this height.
+SMALLEST_FLAG = 0.35
 #: How often to push the numbers of close fronts apart in one picture.
 PUSH_ROUNDS = 8
 
@@ -100,18 +101,50 @@ def soldiers_text(soldiers):
     return f"{round(soldiers):,}"
 
 
-@lru_cache(maxsize=None)
-def _flag_places(count):
+def _flag_heights(countries, soldiers):
+    """Return the height of the flag of each country, in number heights. soldiers is {country: soldiers} of a side."""
+    total = sum(soldiers.values())
+    return [FLAGS_HEIGHT * max(SMALLEST_FLAG, math.sqrt(soldiers.get(country, 0) / total if total else 1 / len(countries)))
+            for country in countries]
+
+
+def _flag_places(soldiers, soldiers_after, share):
     """Return the places of the flags beside a number, and the full width that they need, in number heights.
 
-    Each place is (left, top, width, height), from the right end and the top of the number.
+    soldiers is {country: soldiers} on the shown turn, and soldiers_after on the
+    turn after it. share is the part of the time between them that is over. Each
+    place is (left, top, width, height), from the right end and the top of the
+    number.
     """
-    rows = 1 if count <= MAX_FLAGS_IN_ONE_ROW else 2
-    height = (FLAGS_HEIGHT - FLAG_GAP * (rows - 1)) / rows
-    width = height * c.FLAG_SIZE[0] / c.FLAG_SIZE[1]
-    places = [(FLAG_GAP + number // rows * (width + FLAG_GAP), (1 - FLAGS_HEIGHT) / 2 + number % rows * (height + FLAG_GAP), width, height)
-              for number in range(count)]
-    return places, max((left + width for left, _top, width, _height in places), default=0)
+    sizes = list(zip(_flag_heights(soldiers, soldiers), _flag_heights(soldiers, soldiers_after)))
+    # Small flags share a column. It has space for their largest sizes, so flags change their column only on a turn.
+    columns = []
+    for number, size in enumerate(sizes):
+        column = next((column for column in columns
+                       if sum(max(sizes[other]) + FLAG_GAP / 2 for other in column) + max(size) <= 1), None)
+        if column is None:
+            columns.append(column := [])
+        column.append(number)
+    places, left = {}, 0
+    for column in columns:
+        heights = [sizes[number][0] * (1 - share) + sizes[number][1] * share for number in column]
+        widths = [height * c.FLAG_SIZE[0] / c.FLAG_SIZE[1] for height in heights]
+        left += FLAG_GAP
+        top = (1 - sum(heights) - FLAG_GAP / 2 * (len(column) - 1)) / 2
+        for number, width, height in zip(column, widths, heights):
+            places[number] = left + (max(widths) - width) / 2, top, width, height
+            top += height + FLAG_GAP / 2
+        left += max(widths)
+    return [places[number] for number in range(len(sizes))], left
+
+
+def _add_soldiers(groups):
+    """Add several {country: soldiers} together. The countries keep their order."""
+    result = {}
+    for countries in groups:
+        for country, soldiers in countries.items():
+            result[country] = result.get(country, 0) + soldiers
+    return result
 
 
 class _Turn:
@@ -327,10 +360,10 @@ def _link_fronts(old, new):
 
 
 def _count_soldiers(turn, fronts):
-    """Set the soldiers and the countries of each side. A unit counts for the closest front of its side only."""
+    """Set the soldiers of each side, and of each country there. A unit counts for the closest front of its side only."""
     largest_first = sorted(fronts, key=lambda front: -sum(map(len, front.provinces)))
     for front in fronts:
-        front.soldiers, front.countries = [0, 0], [[], []]
+        front.soldiers, front.countries = [0, 0], [{}, {}]
     for side in {side for front in fronts for side in front.sides}:
         own_fronts = [front for front in largest_first if side in front.sides]
         sources = {}
@@ -352,7 +385,8 @@ def _count_soldiers(turn, fronts):
                 flags[master] = flags.get(master, 0) + number
             # The flags keep their order, so they do not change places each turn.
             earlier = [country for country in front.before.countries[place] if country in flags] if front.before else []
-            front.countries[place] = earlier + sorted(flags.keys() - set(earlier), key=lambda country: (-flags[country], country))
+            new = sorted(flags.keys() - set(earlier), key=lambda country: (-flags[country], country))
+            front.countries[place] = {country: flags[country] for country in earlier + new}
 
 
 def _landing_land(turn, front, main, place):
@@ -571,19 +605,22 @@ def _set_shape(world, front):
         # A small front does not move or turn the number of a large one.
         weights = np.array([member.values[SOLDIERS[side]] + 1 for member, side in group])
         offset = weights @ [_shortest(world, _numbers(member.values)[side] - middle) for member, side in group] / weights.sum()
-        angle, countries = front.angle, list(dict.fromkeys(country for member, side in group for country in member.countries[side]))
+        angle = front.angle
         if len(group) > 1:
             # Text has the same direction after half a turn, so the mean uses the double angles.
             angles = np.radians([2 * member.angle for member, _side in group])
             angle = country_names.readable_angle(math.degrees(math.atan2(weights @ np.sin(angles), weights @ np.cos(angles))) / 2, front.angle)
         front.heights[place] = height
-        front.labels.append(SimpleNamespace(place=place, offset=offset, soldiers=soldiers, countries=countries, height=height,
-                                            angle=angle, opacity=max(member.opacity for member, _side in group)))
+        countries = _add_soldiers(member.countries[side] for member, side in group)
+        flags, flags_width = _flag_places(countries, _add_soldiers(member.countries_after[side] for member, side in group), front.turn_share)
+        front.labels.append(SimpleNamespace(place=place, offset=offset, soldiers=soldiers, countries=list(countries), height=height,
+                                            flags=flags, flags_width=flags_width, angle=angle,
+                                            opacity=max(member.opacity for member, _side in group)))
         # The flags are at the end of the text, which can read against the direction of the front.
         along = _axes(-angle)[0]
         half = max(0, len(soldiers_text(soldiers)) * CHARACTER_WIDTH - 1) * height / 2
         front.lines.append((*(offset - along * half).tolist(), *along.tolist(),
-                            float(2 * half + _flag_places(len(countries))[1] * height), height))
+                            float(2 * half + flags_width * height), height))
     front.reach = max((math.hypot(x, y) + length + width / 2 for x, y, _along_x, _along_y, length, width in front.lines), default=0)
 
 
@@ -707,7 +744,8 @@ class FrontNumbers:
         for front in (front for fronts in found for front in fronts):
             front.shown, front.hide_empty, front.opacity, front.groups = [True, True], self.hide_empty, 1, _own_groups(front)
             if not self.show_flags:
-                front.countries = [[], []]
+                front.countries = [{}, {}]
+            front.countries_after, front.turn_share = front.countries, 0
         _hide_defenders(turns, found)
         result = []
         for turn, fronts in zip(turns, found):
@@ -801,12 +839,15 @@ class FrontNumbers:
                 values = np.array(weights) @ self._rows(track, turns)
                 shown = max(track.first, min(int(position), track.last)) - track.first
                 countries, visible = track.countries[shown], track.shown[shown]
+                # The flags change their size between two turns of the front.
+                between = track.first <= position < track.last
+                countries_after = track.countries[shown + 1] if between else countries
                 for joined, order in track.joined:
                     if position >= joined.last:
                         before = [weight * (turn <= joined.last) for turn, weight in zip(turns, weights)]
                         values[SOLDIERS] += (np.array(before) @ self._rows(joined, turns))[SOLDIERS][::order]
                         if position < joined.last + 1:
-                            countries = [list(dict.fromkeys(own + others)) for own, others in zip(countries, joined.countries[-1][::order])]
+                            countries = [_add_soldiers(both) for both in zip(countries, joined.countries[-1][::order])]
                             visible = [own or other for own, other in zip(visible, joined.shown[-1][::order])]
                 # Smooth weights can be negative close to the first and the last turn.
                 values[SOLDIERS] = np.maximum(values[SOLDIERS], 0)
@@ -814,7 +855,8 @@ class FrontNumbers:
                     values[across] = sign * max(sign * values[across], values[HEIGHT] * SIDE_GAP / 2)
                 fronts[number] = front = SimpleNamespace(
                     values=values, angle=country_names.readable_angle(_text_angle(values[DIRECTION]), track.angles[shown]),
-                    opacity=opacity, countries=countries, nations=self.nations[track.first + shown],
+                    opacity=opacity, countries=countries, countries_after=countries_after,
+                    turn_share=position % 1, nations=self.nations[track.first + shown],
                     shown=visible, hide_empty=self.hide_empty)
                 front.groups = _own_groups(front)
                 if track.joins and position >= track.last:
@@ -866,8 +908,7 @@ class FrontNumbers:
                 scale = label_of_side.height * zoom / font.get_height()
                 text = soldiers_text(label_of_side.soldiers)
                 size = [round(length * scale) for length in font.size(text)]
-                flags, flags_width = _flag_places(len(label_of_side.countries))
-                space = math.ceil(flags_width * size[1])
+                space = math.ceil(label_of_side.flags_width * size[1])
                 reach = size[0] + space
                 x = place[0] % self.world.map_w if self.world.loop_map else place[0]
                 places = [((x + offset - left) * zoom, (place[1] - top) * zoom) for offset in offsets]
@@ -879,7 +920,7 @@ class FrontNumbers:
                 label.blit(pygame.transform.smoothscale(font.render(text, True, c.COLOR_WHITE).convert_alpha(), size), (space, 0))
                 shadow = label.copy()
                 shadow.fill(country_names.SHADOW_COLOR, special_flags=pygame.BLEND_RGB_MULT)
-                for country, flag in zip(label_of_side.countries, flags):
+                for country, flag in zip(label_of_side.countries, label_of_side.flags):
                     left_edge, top_edge, width, height = (round(length * size[1]) for length in flag)
                     if width and height:
                         flag_icons.draw_flag(label, country, front.nations, space + size[0] + left_edge, top_edge, (width, height))
