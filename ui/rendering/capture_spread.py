@@ -4,29 +4,23 @@ History stores one map for each turn. The spread shows a likely direction from
 the border of the new owner. Without such a border, it starts at the side where
 the units entered.
 
-Smooth borders do not stop at each turn. Captures of different turns overlap,
-and a border moves on through the land that a country takes one part after the
-other. It is then not always at its recorded place, but within MAX_SHIFT turns.
+Smooth borders do not stop at each turn. Each country has one front, and its
+position is a mix of its places on several turns. A border is then not always at
+its recorded place, but within MAX_SHIFT turns.
 """
+
+import math
 
 import numpy as np
 
 _STRAIGHT = ((1, 0), (-1, 0), (0, 1), (0, -1))
 _DIAGONAL = ((1, 1), (1, -1), (-1, 1), (-1, -1))
-#: The most turns that a smooth border can be before or after its recorded time.
-#: TimelapseMap draws the captures of one turn before and after the shown turn, so this cannot be more than 1.
-MAX_SHIFT = 1
-#: A border that starts or stops alone does so this many turns before or after its own turn.
-#: At half a turn, the captures of one turn slow down while those of the next turn speed up.
-OVERLAP = 0.5
-#: The fewest turns that a capture takes.
-MIN_LENGTH = 0.5
-#: A border needs this much more time where it starts or stops than where it only passes.
-SLOW_END = 1.5
-#: How often the times of linked captures move toward each other. More rounds suit longer advances.
-BALANCE_ROUNDS = 200
-#: The points of a speed curve. More points than the steps of a spread show no corners.
-CURVE_POINTS = 257
+#: The most turns that a smooth border can be before or after its recorded time. More turns look smoother.
+MAX_SHIFT = 2
+#: How far from a captured pixel to look for the front of a country, in map pixels.
+FRONT_REACH = 48
+#: The times in each turn at which the position of a smooth front is calculated.
+TIMES_PER_TURN = 20
 
 
 class SlotPixels:
@@ -150,78 +144,105 @@ def capture_delays(slots, captured, old_owner, new_owner, group, loop_map, entri
     return delays
 
 
-def _joined_times(captures, links):
-    """Number the start and the end of each capture. Linked captures share the number between them.
+def turn_weights(times, last_turn):
+    """Return (turns, weights), where weights has how much each of these recorded turns counts at each time.
 
-    A border moves on from one capture to the next one there. The starts are
-    first in the result, then the ends.
+    A value that follows these weights has no sudden change of speed or
+    direction. On turn 0 and last_turn it is exactly the recorded value.
     """
-    numbers = list(range(2 * captures))
+    reach = MAX_SHIFT + 1
+    turns = np.arange(math.floor(times.min()) - reach, math.ceil(times.max()) + reach + 1)
+    # A cubic B-spline, which is zero from two of its steps away.
+    steps = np.abs(times[:, None] - turns) * 2 / reach
+    weights = np.where(steps < 1, 4 - 6 * steps ** 2 + 3 * steps ** 3, np.maximum(2 - steps, 0) ** 3)
+    weights /= weights.sum(axis=1, keepdims=True)
+    # Values continue in a straight line past the first and the last turn, which keeps these two exact.
+    outside = np.maximum(-turns, turns - last_turn)
+    for column in np.argsort(-outside, kind="stable")[:np.count_nonzero(outside > 0)]:
+        edge = 0 if turns[column] < 0 else last_turn
+        weights[:, edge - turns[0]] += 2 * weights[:, column]
+        weights[:, 2 * edge - turns[column] - turns[0]] -= weights[:, column]
+    return turns[outside <= 0], weights[:, outside <= 0]
 
-    def first(number):
-        while numbers[number] != number:
-            number = numbers[number]
-        return number
 
-    for earlier, later in links:
-        numbers[first(captures + earlier)] = first(later)
-    return np.array([first(number) for number in numbers], dtype=np.intp)
+def _distances(mask, columns, rows):
+    """Return the distance from each of these pixels to the mask, up to FRONT_REACH.
 
-
-def smooth_timings(turns, areas, links, last_turn):
-    """Return (start, end, start speed, end speed) for each capture, so that borders move without a stop at each turn.
-
-    turns and areas have the turn and the pixels of each capture. links has
-    pairs of captures (earlier, later) where the border moves on from the first
-    one. Nothing moves before turn 0 or after last_turn. Times are in turns from
-    the turn of the capture. A speed of 1 moves through the full capture in one turn.
+    The mask has at least FRONT_REACH columns on both sides of the pixels.
     """
-    count = len(turns)
-    if not count:
-        return []
-    turns = np.asarray(turns)
-    # The width of the land that a border crosses.
-    widths = np.sqrt(areas)
-    numbers = _joined_times(count, links)
-    starts, ends = numbers[:count], numbers[count:]
-    joined = np.bincount(numbers, minlength=2 * count) > 1
-
-    # A joined time can change between these limits. A border that starts or stops alone does so at a fixed time.
-    recorded = np.concatenate((turns, turns + 1)).astype(float)
-    low, high = np.full(2 * count, -np.inf), np.full(2 * count, np.inf)
-    np.maximum.at(low, numbers, recorded - MAX_SHIFT)
-    np.minimum.at(high, numbers, recorded + MAX_SHIFT)
-    high = np.minimum(high, last_turn - MIN_LENGTH)
-    alone = np.concatenate((np.maximum(turns - OVERLAP, 0), np.minimum(turns + 1 + OVERLAP, last_turn)))
-    low, high = np.where(joined, low, alone), np.where(joined, high, alone)
-
-    # Give each joined time the mean of the times around it, nearer ones first. The border then has an even speed.
-    crossing = widths * np.where(joined[starts] & joined[ends], 1, SLOW_END)
-    pull = 1 / crossing
-    total = np.bincount(numbers, np.concatenate((pull, pull)), 2 * count)
-    total[total == 0] = 1
-    times = (low + high) / 2
-    for _ in range(BALANCE_ROUNDS):
-        around = np.bincount(numbers, np.concatenate((pull * times[ends], pull * times[starts])), 2 * count) / total
-        times = np.clip((times + around) / 2, low, high)
-    for turn in np.unique(turns):
-        members = turns == turn
-        np.maximum.at(times, ends[members], times[starts[members]] + MIN_LENGTH)
-
-    # A border has the same speed on the map on both sides of a joined time.
-    lengths = times[ends] - times[starts]
-    slowness = np.bincount(numbers, np.tile(lengths / widths, 2), 2 * count)
-    speeds = np.where(joined, np.bincount(numbers, minlength=2 * count) / np.where(joined, slowness, 1), 0)
-    return list(zip((times[starts] - turns).tolist(), (times[ends] - turns).tolist(),
-                    (speeds[starts] / widths).tolist(), (speeds[ends] / widths).tolist()))
+    height = mask.shape[1]
+    ys = np.arange(height, dtype=np.float32)
+    along = np.where(mask, np.float32(0), np.float32(2 * height + FRONT_REACH))
+    down = np.minimum.accumulate(along - ys, axis=1) + ys
+    up = np.minimum.accumulate((along + ys)[:, ::-1], axis=1)[:, ::-1] - ys
+    squares = np.minimum(np.minimum(down, up), FRONT_REACH).ravel() ** 2
+    places = columns * height + rows
+    nearest = squares[places]
+    for shift in range(1, FRONT_REACH + 1):
+        if shift ** 2 >= nearest.max():
+            break
+        for place in (places - shift * height, places + shift * height):
+            np.minimum(nearest, squares[place] + np.float32(shift ** 2), out=nearest)
+    return np.sqrt(nearest)
 
 
-def smooth_delays(delays, timing):
-    """Move the delays of one group to a curve that starts and ends at the times and speeds of its timing."""
-    start, end, start_speed, end_speed = timing
-    length = end - start
-    # A cubic curve with an end that is more than three times as steep as its mean would go back.
-    first, last = min(start_speed * length, 3), min(end_speed * length, 3)
-    time = np.linspace(0, 1, CURVE_POINTS)
-    moved = time ** 2 * (3 - 2 * time) + first * time * (1 - time) ** 2 - last * time ** 2 * (1 - time)
-    return start + length * np.interp(delays, moved, time)
+def front_delays(slots, captured, delays, turn, last_turn, owned, land, loop_map):
+    """Return the time when the smooth front of the new owner passes each pixel of one captured group.
+
+    captured is (xs, ys) and delays has the result of capture_delays for them.
+    owned(turn) tells for each slot whether the new owner has it on that turn,
+    and land tells which slots are land. Times are in turns from the turn of the
+    capture.
+    """
+    xs, ys = captured
+    width, height = slots.shape
+    times = np.linspace(-MAX_SHIFT, 1 + MAX_SHIFT, (2 * MAX_SHIFT + 1) * TIMES_PER_TURN + 1)
+    times = np.clip(times, -turn, last_turn - turn)
+    turns, weights = turn_weights(times + turn, last_turn)
+
+    # Look only at the map around the group. The group can be on both sides of the map edge.
+    columns = xs[0] + _across(xs - xs[0], width, loop_map).astype(np.intp)
+    across = np.arange(columns.min() - FRONT_REACH, columns.max() + FRONT_REACH + 1)
+    down = np.arange(max(0, ys.min() - FRONT_REACH), min(height, ys.max() + FRONT_REACH + 1))
+    around = slots[np.ix_(across % width, down)]
+    if not loop_map:
+        # Slot 0 is no province.
+        around[(across < 0) | (across >= width)] = 0
+    columns, rows = columns - across[0], ys - down[0]
+    present = np.zeros(len(land), dtype=bool)
+    present[around] = True
+    own_slots = slots[xs, ys]
+
+    # The distance from the front: positive on land of the new owner, and negative before the front.
+    # The front is between two pixels, so it is half a pixel closer than the nearest pixel on its other side.
+    fronts = np.empty((len(turns), len(xs)), dtype=np.float32)
+    known = {}
+    for row, number in enumerate(turns.tolist()):
+        has = owned(number)
+        key = (has & present).tobytes()
+        if key not in known:
+            distance = np.empty(len(xs), dtype=np.float32)
+            inside = has[own_slots]
+            for side, sign, mask in ((inside, 1, land & ~has), (~inside, -1, has)):
+                if side.any():
+                    distance[side] = sign * (_distances(mask[around], columns[side], rows[side]) - 0.5)
+            known[key] = distance
+        fronts[row] = known[key]
+    before, after = np.searchsorted(turns, (turn, turn + 1))
+    if fronts[before].max() < -0.5:
+        # The group does not touch land of its new owner. Keep the side where the units entered.
+        fronts[:after], fronts[after:] = -delays, 1 - delays
+    # Look at one capture only. The new owner can also have this land earlier, or lose it later.
+    for row in range(before - 1, -1, -1):
+        fronts[row] = np.where(fronts[row] > 0, fronts[row + 1], fronts[row])
+    for row in range(after + 1, len(turns)):
+        fronts[row] = np.where(fronts[row] < 0, fronts[row - 1], fronts[row])
+
+    places = weights.astype(np.float32) @ fronts
+    passed = places > 0
+    passed[-1] = True
+    first = np.maximum(passed.argmax(axis=0), 1)
+    pixels = np.arange(len(xs))
+    start, end = places[first - 1, pixels], places[first, pixels]
+    share = np.clip(start / np.minimum(start - end, -1e-6), 0, 1)
+    return times[first - 1] + (times[first] - times[first - 1]) * share

@@ -138,11 +138,13 @@ class TimelapseMap:
         self.turn_pictures = _RecentResults(3 if self.prepares_ahead else 2, self.turn_lock)
         self.moves = _RecentResults(2 if self.prepares_ahead else 1, self.turn_lock)
         # Smooth borders need the captures of the turns before and after the shown one, and the worker one more.
-        self.captures = _RecentResults(4 if self.prepares_ahead else 3, self.turn_lock)
-        self.timings = None
+        self.captures = _RecentResults(2 * capture_spread.MAX_SHIFT + (2 if self.prepares_ahead else 1), self.turn_lock)
+        # Owner 0 is no province.
+        self.owner_numbers = {None: 0}
+        self.slot_owners = {}
         self.views = _RecentResults(2, threading.Lock())
         self.names = _MovingNames(self.world)
-        self.name_angles = self._find_name_angles()
+        self.landmasses = self._find_landmasses()
 
     def __len__(self):
         return len(self.turns)
@@ -230,41 +232,42 @@ class TimelapseMap:
     def _nations(self, index):
         return self.turns[index][1].get("nation_data", {})
 
-    def _landmasses(self, owners):
-        """Give the provinces these owners, and return the country landmasses."""
+    def _show_owners(self, owners):
+        """Give the provinces these owners."""
         for color, owner in owners.items():
             self.world.map_data[color]["owner"] = owner
-        return country_names.landmass_blobs(self, lambda province: province["owner"])
 
-    def _find_name_angles(self):
-        """Return the name angle of each landmass on each turn.
+    def _find_landmasses(self):
+        """Return the country landmasses of each turn.
 
-        Each angle continues from the turn before it. Finding all of them first
-        shows the same names after a jump to a turn as after playing to it.
+        The angle of each name continues from the turn before it. Finding all of
+        them first shows the same names after a jump to a turn as after playing to it.
         """
-        angles = []
+        landmasses = []
         old_owners, old = None, []
         for index in range(len(self)):
             owners = self._owners(index)
+            pairs = None
             if owners != old_owners:
-                new = self._landmasses(owners)
-                for new_index, (old_index, _change) in self.names.pairs(old, new).items():
+                self._show_owners(owners)
+                new = country_names.landmass_blobs(self, lambda province: province["owner"])
+                pairs = self.names.pairs(old, new)
+                for new_index, (old_index, _change) in pairs.items():
                     new[new_index]["angle"] = readable_angle(new[new_index]["angle"], old[old_index]["angle"])
                 old_owners, old = owners, new
-            angles.append(tuple(blob["angle"] for blob in old))
-        return angles
+            self.names.add_turn(old, pairs)
+            landmasses.append(old)
+        return landmasses
 
     def _draw_turn(self, index):
-        """Return the full-size map and the country landmasses of one turn."""
-        landmasses = self._landmasses(self._owners(index))
-        for blob, angle in zip(landmasses, self.name_angles[index]):
-            blob["angle"] = angle
+        """Return the full-size map of one turn."""
+        self._show_owners(self._owners(index))
         self.nation_colors = country_io.nation_colors_from(self._nations(index))
         # Fill the water before scaling. Scaling mixes the color key into the coast.
         full_map = pygame.Surface(self.id_map.get_size(), depth=32)
         full_map.fill(c.OCEAN_DARK_BLUE)
         full_map.blit(refresh_map.political_map_surface(self), (0, 0))
-        return full_map, landmasses
+        return full_map
 
     def _capture_groups(self, old, new):
         """Number the captured provinces. Neighbors that the same country captured share a number."""
@@ -301,62 +304,22 @@ class TimelapseMap:
                     entries.add((color, colors[origin]))
         return entries
 
-    def _capture_links(self, groups, owners, wait):
-        """Return pairs of captures (turn, group) where the second one starts from the land of the first one.
-
-        groups and owners have a value for each turn. The country waits this many turns between the two.
-        """
-        links = set()
-        for turn in range(wait + 1, len(groups)):
-            first, last = groups[turn - wait - 1], groups[turn]
-            for color, group in last.items():
-                for near in map(self.colors_by_id.get, self.world.map_data[color].get("neighbors", ())):
-                    if (near in first and owners[turn][near] == owners[turn + 1][color]
-                            and not any(near in later for later in groups[turn - wait:turn + 1])):
-                        links.add(((turn - wait - 1, first[near]), (turn, group)))
-        return links
-
-    def _find_timings(self):
-        """Return {group: timing} of the captures of each turn for smooth borders."""
-        owners = [self._owners(index) for index in range(len(self))]
-        groups = [self._capture_groups(old, new) for old, new in zip(owners, owners[1:])]
-        links = self._capture_links(groups, owners, 0)
-        # A border also moves on slowly while its country waits for one turn.
-        moves_on, continues = {earlier for earlier, _later in links}, {later for _earlier, later in links}
-        links.update((earlier, later) for earlier, later in self._capture_links(groups, owners, 1)
-                     if earlier not in moves_on and later not in continues)
-
-        pixels = refresh_map.filled_province_slots(self)[0]
-        areas = {}
-        for turn, members in enumerate(groups):
-            for color, group in members.items():
+    def _slot_owners(self, index):
+        """Return the owner number of each province slot on a turn."""
+        if index not in self.slot_owners:
+            pixels = refresh_map.filled_province_slots(self)[0]
+            owners = self._owners(index)
+            slot_owners = np.zeros(pixels.slot_count + 1, dtype=np.int32)
+            for color, province in self.world.map_data.items():
                 slot = pixels.slot_for(color)
-                area = 0 if slot is None else int(self.slot_pixels.counts[slot])
-                # Start at 1, because a province can have no pixels on the map.
-                areas[turn, group] = areas.get((turn, group), 1) + area
-        numbers = {capture: number for number, capture in enumerate(areas)}
-        timings = capture_spread.smooth_timings(
-            [turn for turn, _group in areas], list(areas.values()),
-            sorted((numbers[earlier], numbers[later]) for earlier, later in links), self.last_index)
-        by_turn = [{} for _ in groups]
-        for (turn, group), timing in zip(areas, timings):
-            by_turn[turn][group] = timing
-        return by_turn
+                if slot is not None:
+                    water = refresh_map.VISUAL_WATER_MAPPING.get(province.get("terrain"))
+                    slot_owners[slot] = self.owner_numbers.setdefault(water or owners[color], len(self.owner_numbers))
+            self.slot_owners[index] = slot_owners
+        return self.slot_owners[index]
 
-    def _slot_owners(self, index, numbers):
-        """Return the owner number of each province slot on a turn. New owners get the next number."""
-        pixels = refresh_map.filled_province_slots(self)[0]
-        owners = self._owners(index)
-        slot_owners = np.zeros(pixels.slot_count + 1, dtype=np.int32)
-        for color, province in self.world.map_data.items():
-            slot = pixels.slot_for(color)
-            if slot is not None:
-                water = refresh_map.VISUAL_WATER_MAPPING.get(province.get("terrain"))
-                slot_owners[slot] = numbers.setdefault(water or owners[color], len(numbers))
-        return slot_owners
-
-    def _find_captures(self, index):
-        """Return the captured pixels between a turn and the next one as (xs, ys, groups, delays)."""
+    def _find_captures(self, index, smooth):
+        """Return the captured pixels between a turn and the next one, and their delays, as (xs, ys, delays)."""
         old, new = self._owners(index), self._owners(index + 1)
         pixels, slots = refresh_map.filled_province_slots(self)
         if self.slot_pixels is None:
@@ -367,39 +330,38 @@ class TimelapseMap:
             slot = pixels.slot_for(color)
             if slot is not None:
                 group[slot] = number
-        numbers = {None: 0}
-        old_owner, new_owner = self._slot_owners(index, numbers), self._slot_owners(index + 1, numbers)
-        captured = self.slot_pixels.of(np.flatnonzero(group))
+        old_owner, new_owner = self._slot_owners(index), self._slot_owners(index + 1)
+        captured = xs, ys = self.slot_pixels.of(np.flatnonzero(group))
         entries = [(pixels.slot_for(color), pixels.slot_for(origin))
                    for color, origin in self._capture_entries(index, old, new, groups)]
         entries = [pair for pair in entries if None not in pair]
-        delays = capture_spread.capture_delays(slots, captured, old_owner, new_owner, group, self.world.loop_map, entries)
-        return *captured, group[slots[captured]], delays[captured]
-
-    def _turn_captures(self, index, smooth):
-        """Return the captured pixels of a turn and their delays as (xs, ys, delays)."""
-        xs, ys, groups, delays = self.captures.get(index, lambda: self._find_captures(index))
+        delays = capture_spread.capture_delays(
+            slots, captured, old_owner, new_owner, group, self.world.loop_map, entries)[captured]
         if smooth:
-            if self.timings is None:
-                self.timings = self._find_timings()
-            linear, delays = delays, np.empty_like(delays)
-            for group in np.unique(groups).tolist():
-                members = groups == group
-                delays[members] = capture_spread.smooth_delays(linear[members], self.timings[index][group])
+            water = [self.owner_numbers.get(name, 0) for name in refresh_map.VISUAL_WATER_MAPPING.values()]
+            land = ~np.isin(old_owner, [0, *water])
+            own_slots = slots[captured]
+            members_of = group[own_slots]
+            for number in np.unique(members_of).tolist():
+                members = np.flatnonzero(members_of == number)
+                owner = new_owner[own_slots[members[0]]]
+                delays[members] = capture_spread.front_delays(
+                    slots, (xs[members], ys[members]), delays[members], index, self.last_index,
+                    lambda turn: self._slot_owners(turn) == owner, land, self.world.loop_map)
         return xs, ys, delays
 
     def _find_moves(self, index, smooth):
         """Return the moving borders between a turn and the next one."""
-        # A smooth border can finish the captures of one turn late, or start those of the next turn early.
-        turns = [turn for turn in ((index - 1, index, index + 1) if smooth else (index,)) if 0 <= turn < self.last_index]
+        # A smooth border can pass captured land some turns early or late.
+        shift = capture_spread.MAX_SHIFT if smooth else 0
+        turns = range(max(0, index - shift), min(self.last_index, index + shift + 1))
         slots = refresh_map.filled_province_slots(self)[1]
         shown_slots = refresh_map.shown_province_slots(self)[1]
-        # Owner 0 is no province.
-        numbers = {None: 0}
-        slot_owners = {turn: self._slot_owners(turn, numbers) for turn in (*turns, turns[-1] + 1)}
+        slot_owners = {turn: self._slot_owners(turn) for turn in (*turns, turns[-1] + 1)}
+        numbers = self.owner_numbers
         layers, moving = [], []
         for turn in turns:
-            xs, ys, delays = self._turn_captures(turn, smooth)
+            xs, ys, delays = self.captures.get((turn, smooth), lambda: self._find_captures(turn, smooth))
             delays = delays + (turn - index)
             layer = np.full(slots.shape, np.nan, dtype=np.float32)
             layer[xs, ys] = delays
@@ -415,12 +377,14 @@ class TimelapseMap:
         fades = np.any([new_color[owners] for owners in slot_owners.values()], axis=0)
         moving.append(self.slot_pixels.of(np.flatnonzero(fades)))
         is_land = np.array([owner is not None and owner not in refresh_map.UNSHADED_OWNERS for owner in numbers])
-        moves = _MovingBorders(self._turn(index)[0], self._turn(index + 1)[0], old_colors, new_colors, is_land)
+        moves = _MovingBorders(self._turn(index), self._turn(index + 1), old_colors, new_colors, is_land)
         for rect, window in self._tiles_near(*(np.concatenate(places) for places in zip(*moving))):
             window_slots = slots[window]
             moves.add_tile(rect, slot_owners[turns[0]][window_slots],
                            [(turn - index, layer[window], slot_owners[turn + 1][window_slots]) for turn, layer in layers],
                            slot_owners[index][shown_slots[window]] > 0, fades[window_slots].any())
+        # Smooth borders are between their recorded places when the turn starts. The worker draws them ahead of time here.
+        moves.show(0)
         return moves
 
     def _owner_colors(self, owners, *turns):
@@ -474,6 +438,7 @@ class TimelapseMap:
         """Draw every turn again after a map setting changes."""
         with self.turn_lock:
             self.slot_pixels = None
+            self.slot_owners.clear()
             for results in (self.turn_pictures, self.captures, self.moves, self.views):
                 results.clear()
 
@@ -517,8 +482,8 @@ class TimelapseMap:
 
         position counts recorded turns from 0. Position 2.5 is halfway between
         the third and the fourth turn. area is a result of shown_area, or None
-        for the full map. smooth moves the borders without a stop at each turn,
-        so they are not always at their recorded place on a turn.
+        for the full map. smooth moves the borders and names without a stop at each
+        turn, so they are not always at their recorded place on a turn.
         """
         index = min(int(position), self.last_index)
         share = position - index if index < self.last_index else 0
@@ -531,14 +496,18 @@ class TimelapseMap:
             moves.show(share)
             full_map, version = moves.picture, moves.version
         else:
-            full_map, version = self._turn(index)[0], index
+            full_map, version = self._turn(index), index
         frame.blit(self.views.get((version, area, view_size), lambda: self._draw_view(full_map, area, view_size)), (0, 0))
         picture = frame.subsurface((0, 0), view_size)
         if show_names:
-            following = index + 1 if share else index
-            self.names.show((index, following), self._turn(index)[1], self._turn(following)[1],
-                            {**self._nations(following), **self._nations(index)})
-            self.names.draw(picture, share, area)
+            if smooth:
+                turns, weights = capture_spread.turn_weights(np.array([index + share]), self.last_index)
+                self.names.show_smooth(index, turns.tolist(), weights[0], self._nations)
+            else:
+                following = index + 1 if share else index
+                self.names.show((index, following), self.landmasses[index], self.landmasses[following],
+                                {**self._nations(following), **self._nations(index)}, share)
+            self.names.draw(picture, area)
         if index != self.drawn_index:
             self.direction = 1 if index > self.drawn_index else -1
             self.drawn_index = index
@@ -574,7 +543,7 @@ class _MovingBorders:
             count = np.count_nonzero(changes)
             if count:
                 # A map without province gaps also has no line at a moving border.
-                layers.append((delays, new, changes & is_province & c.SHOW_PROVINCE_GAPS))
+                layers.append((delays, new, changes & is_province & c.SHOW_PROVINCE_GAPS, count))
                 before.append(count if turn < 0 else 0)
                 after.append(count if turn <= 0 else 0)
         # With these numbers of captured pixels, the tile looks as on a recorded turn.
@@ -589,7 +558,7 @@ class _MovingBorders:
         reach = refresh_map.EDGE_BAND_REACH
         inner = slice(reach, -reach), slice(reach, -reach)
         for tile in self.tiles:
-            captured = [delays <= share for delays, _new, _lines in tile.layers]
+            captured = [delays <= share for delays, _new, _lines, _total in tile.layers]
             counts = tuple(np.count_nonzero(layer) for layer in captured)
             shown = counts, share if tile.fades else None
             if shown == tile.shown:
@@ -600,13 +569,16 @@ class _MovingBorders:
                 self.picture.blit(tile.recorded[counts], tile.rect, tile.rect)
                 continue
             owners = tile.old
-            for layer, (_delays, new, _lines) in zip(captured, tile.layers):
-                owners = np.where(layer, new, owners)
+            line = np.zeros(owners.shape, dtype=bool)
+            for layer, count, (_delays, new, _lines, _total) in zip(captured, counts, tile.layers):
+                if count:
+                    owners = np.where(layer, new, owners)
             levels = refresh_map.shading_levels(owners, self.is_land[owners])
             # Borders and the lines between provinces are black.
-            line = np.zeros(owners.shape, dtype=bool)
-            for layer, (_delays, _new, lines) in zip(captured, tile.layers):
-                line |= refresh_map.border_line(owners, lines & layer, lines & ~layer)
+            for layer, count, (_delays, _new, lines, total) in zip(captured, counts, tile.layers):
+                # A capture that did not start, or is complete, has no moving border.
+                if 0 < count < total:
+                    line |= refresh_map.border_line(owners, lines & layer, lines & ~layer)
             picture = values[levels, owners * (tile.is_province & ~line)]
             pygame.surfarray.pixels2d(self.picture)[tile.rect.left:tile.rect.right, tile.rect.top:tile.rect.bottom] = picture[inner]
 
@@ -620,6 +592,8 @@ class _MovingNames:
     core_text_blobs = ()
     #: The landmass values that a name follows.
     FOLLOWED = ("cx", "cy", "length", "thickness", "angle")
+    #: A smooth name also follows the size that hides the names of small landmasses.
+    BLENDED = (*FOLLOWED, "count")
 
     def __init__(self, world):
         self.session = SimpleNamespace(tactical_mode=False, selection_mode=False)
@@ -629,18 +603,70 @@ class _MovingNames:
         self.country_text_blobs = []
         self.moves = []
         self.shown_names = {}
+        #: Each name as {turn: landmass} for the turns that it is there, and the names of the last added turn.
+        self.tracks = []
+        self.last_tracks = []
+        self.turn_count = 0
 
-    def show(self, key, old, new, nations):
-        """Match the landmasses of two turns. key names the turns, so one turn is matched once."""
-        if key == self.key:
-            return
-        self.key = key
+    def add_turn(self, landmasses, pairs):
+        """Continue the names on the next turn. pairs has the result of the pairs method, or None if nothing moved."""
+        if pairs is not None:
+            old, self.last_tracks = self.last_tracks, []
+            for new_index in range(len(landmasses)):
+                if new_index not in pairs:
+                    self.tracks.append({})
+                self.last_tracks.append(old[pairs[new_index][0]] if new_index in pairs else self.tracks[-1])
+        turn = self.turn_count
+        self.turn_count += 1
+        for track, blob in zip(self.last_tracks, landmasses):
+            before = track.get(turn - 1)
+            if before:
+                # On a looping map, a name continues past the map edge.
+                change = self._change(before, blob)
+                blob = {**blob, **{field: before[field] + change[field] for field in self.FOLLOWED}}
+            track[turn] = blob
+
+    def show(self, key, old, new, nations, share):
+        """Show the names at a share of the time between two turns. key names the turns, so one turn is matched once."""
+        if key != self.key:
+            self.key = key
+            self.moves = [(blob, None, 0) for blob in old] if old is new else self._match(old, new)
+            self._set_names([blob for blob, _change, _fade in self.moves], nations)
+        for shown, (blob, change, fade) in zip(self.country_text_blobs, self.moves):
+            if change:
+                shown.update((field, blob[field] + change[field] * share) for field in self.FOLLOWED)
+            shown["opacity"] = round(255 * (share if fade > 0 else 1 - share if fade else 1))
+
+    def show_smooth(self, turn, turns, weights, nations_of):
+        """Show each name at the mix of its places on several turns. nations_of returns the countries of a turn."""
+        key = "smooth", turn, *turns
+        if key != self.key:
+            self.key = key
+            blobs, places, present = [], [], []
+            for track in self.tracks:
+                if any(number in track for number in turns):
+                    first, last = min(track), max(track)
+                    # A name that is not there keeps its closest place while it fades.
+                    known = [track[max(first, min(number, last))] for number in turns]
+                    blobs.append(track[max(first, min(turn, last))])
+                    places.append([[blob[field] for field in self.BLENDED] for blob in known])
+                    present.append([number in track for number in turns])
+            self.moves = np.array(places, dtype=float).reshape(-1, len(turns), len(self.BLENDED)), np.array(present, dtype=float)
+            nations = {}
+            for number in sorted(turns, key=lambda number: -abs(number - turn)):
+                nations.update(nations_of(number))
+            self._set_names(blobs, nations)
+        if self.country_text_blobs:
+            places, present = self.moves
+            for shown, place, opacity in zip(self.country_text_blobs, np.einsum("nti,t->ni", places, weights).tolist(),
+                                             np.clip(present @ weights, 0, 1).tolist()):
+                shown.update(zip(self.BLENDED, place), opacity=round(255 * opacity))
+
+    def _set_names(self, blobs, nations):
         self.world.nation_data = nations
-        moves = [(blob, None, 0) for blob in old] if old is new else self._match(old, new)
         # The label code recognizes a list by its id. The earlier list still exists here, so the ids differ.
-        self.country_text_blobs = [dict(blob) for blob, _change, _fade in moves]
-        self.moves = moves
-        names = {blob["owner"]: nations.get(blob["owner"], {}).get("name") for blob, _change, _fade in moves}
+        self.country_text_blobs = [dict(blob) for blob in blobs]
+        names = {blob["owner"]: nations.get(blob["owner"], {}).get("name") for blob in blobs}
         if any(owner not in self.shown_names or self.shown_names[owner] != name for owner, name in names.items()):
             country_names.clear_country_name_cache(self)
             self.shown_names = names
@@ -677,14 +703,10 @@ class _MovingNames:
                 + [(blob, None, -1) for index, blob in enumerate(old) if index not in used]
                 + [(blob, None, 1) for index, blob in enumerate(new) if index not in pairs])
 
-    def draw(self, picture, share, area):
+    def draw(self, picture, area):
         left, top, width = area
         self.camera.pos.update(left, top)
         self.camera.zoom = picture.get_width() / width
-        for shown, (blob, change, fade) in zip(self.country_text_blobs, self.moves):
-            if change:
-                shown.update((field, blob[field] + change[field] * share) for field in self.FOLLOWED)
-            shown["opacity"] = round(255 * (share if fade > 0 else 1 - share if fade else 1))
         country_names.draw_country_names(self, picture, smooth=True)
 
 

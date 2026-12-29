@@ -127,14 +127,29 @@ class TimelapseMapTests(TimelapseTestCase):
         return sum(color.r > color.b for color in (picture.get_at((x, 170)) for x in range(self.SIZE[0]))) / self.SIZE[0]
 
     def test_a_smooth_border_moves_on_while_its_country_waits_for_one_turn(self):
-        for owned, wait, moves in (((1, 2, 2, 3), (1.3, 1.7), True), ((1, 2, 2, 2, 3), (1.6, 2.4), False)):
-            with self.subTest(owned=owned):
-                turn_map = strip_map(owned)
-                before, after = (self.border(turn_map, position) for position in wait)
-                self.assertEqual(before < after, moves)
-                self.assertEqual(*(self.border(turn_map, position, smooth=False) for position in wait))
+        turn_map = strip_map((1, 2, 2, 3))
+        self.assertLess(self.border(turn_map, 1.2), self.border(turn_map, 1.8))
+        self.assertEqual(self.border(turn_map, 1.2, smooth=False), self.border(turn_map, 1.8, smooth=False))
 
-    def test_a_smooth_border_moves_fastest_between_its_first_and_last_turn(self):
+    def test_smooth_borders_and_names_are_exact_on_the_first_and_last_turn(self):
+        turn_map = strip_map((1, 2, 3, 4))
+        for turn in (0, 3):
+            with self.subTest(turn=turn):
+                smooth, recorded = (turn_map.frame(turn, self.SIZE, smooth=smooth) for smooth in (True, False))
+                self.assertEqual(pygame.image.tobytes(smooth, "RGB"), pygame.image.tobytes(recorded, "RGB"))
+
+    def test_a_smooth_name_has_no_sudden_change_at_a_turn(self):
+        def speed_changes(smooth):
+            turn_map = strip_map((1, 1, 2, 2, 3, 3, 4, 4))
+            places = []
+            for step in range(71):
+                turn_map.frame(step / 10, self.SIZE, smooth=smooth)
+                places.append(next(blob["cx"] for blob in turn_map.names.country_text_blobs if blob["owner"] == "A"))
+            return max(abs(after - 2 * now + before) for before, now, after in zip(places, places[1:], places[2:]))
+
+        self.assertLess(speed_changes(True), speed_changes(False) / 4)
+
+    def test_a_smooth_border_moves_through_the_turns_without_a_jump(self):
         turn_map = strip_map((1, 2, 3, 4))
 
         def border(position, shown_by=turn_map):
@@ -143,9 +158,6 @@ class TimelapseMapTests(TimelapseTestCase):
         places = [border(turn / 4) for turn in range(13)]
         self.assertEqual(places, sorted(places))
         self.assertEqual((places[0], places[-1]), (0.25, 1))
-        first, middle, last = (places[turn + 4] - places[turn] for turn in (0, 4, 8))
-        self.assertGreater(middle, first)
-        self.assertGreater(middle, last)
         # The border has no jump at a turn, and an earlier picture does not change a later one.
         for turn in (1, 2, 3):
             with self.subTest(turn=turn):

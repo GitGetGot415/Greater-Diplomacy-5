@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from ui.rendering.capture_spread import MAX_SHIFT, SlotPixels, capture_delays, smooth_delays, smooth_timings
+from ui.rendering.capture_spread import MAX_SHIFT, SlotPixels, capture_delays, front_delays, turn_weights
 
 A, B = 1, 2
 
@@ -57,70 +57,90 @@ class CaptureDelayTests(unittest.TestCase):
         self.assertTrue(np.isnan(delays([0] * 4, [A], [A], [0])).all())
 
 
-class SmoothBorderTests(unittest.TestCase):
-    LINEAR = np.linspace(0, 1, 101)
+class TurnWeightTests(unittest.TestCase):
+    def test_the_first_and_last_turn_are_exact(self):
+        for last_turn in (1, 2, 3, 20):
+            with self.subTest(last_turn=last_turn):
+                values = np.random.default_rng(last_turn).random(last_turn + 1)
+                turns, weights = turn_weights(np.array([0.0, last_turn]), last_turn)
+                self.assertTrue(((turns >= 0) & (turns <= last_turn)).all())
+                np.testing.assert_allclose(weights @ values[turns], values[[0, -1]], atol=1e-9)
 
-    def times(self, turns, links=(), areas=None, last_turn=20):
-        """The times when the border passes the parts of each capture, in turns from turn 0."""
-        timings = smooth_timings(turns, areas or [100] * len(turns), links, last_turn)
-        return [turn + smooth_delays(self.LINEAR, timing) for turn, timing in zip(turns, timings)]
+    def test_an_even_movement_stays_even(self):
+        times = np.linspace(0, 12, 121)
+        turns, weights = turn_weights(times, 12)
+        np.testing.assert_allclose(weights @ turns, times, atol=0.02)
 
-    def test_no_captures_have_no_timings(self):
-        self.assertEqual(smooth_timings([], [], [], 5), [])
 
-    def test_a_capture_alone_starts_and_stops_slowly_around_its_turn(self):
-        times, = self.times([5])
+class SmoothFrontTests(unittest.TestCase):
+    WIDTH = 10
+
+    def times(self, owned, loop_map=False, shift=0, delays=None):
+        """When the front of A passes each column that it takes, as {turn: times}.
+
+        owned has the slots of A on each turn. The slots are in a row, and slot 0 is no province.
+        shift moves the row around a looping map.
+        """
+        count = max(max(slots) for slots in owned) + 1
+        slots = np.repeat(np.roll(np.repeat(np.arange(count + 1), self.WIDTH), shift)[:, None], 3, axis=1)
+        has = [np.isin(np.arange(count + 1), list(slots_of_a)) for slots_of_a in owned]
+        land = np.arange(count + 1) > 0
+        result = {}
+        for turn, (before, after) in enumerate(zip(has, has[1:])):
+            if (after & ~before).any():
+                xs, ys = np.nonzero((after & ~before)[slots])
+                order = np.argsort((xs - shift) % len(slots), kind="stable")
+                xs, ys = xs[order], ys[order]
+                linear = np.linspace(0.01, 0.99, len(xs)) if delays is None else delays(len(xs))
+                found = front_delays(slots, (xs, ys), linear, turn, len(owned) - 1, has.__getitem__, land, loop_map)
+                result[turn] = turn + found[ys == 1]
+        return result
+
+    def test_a_front_starts_and_stops_slowly(self):
+        times = self.times([{1}] * 6 + [{1, 2}] * 6)[5]
         steps = np.diff(times)
-        self.assertLess(times[0], 5)
-        self.assertGreater(times[-1], 6)
-        self.assertAlmostEqual(times[50], 5.5)
-        self.assertGreater(min(steps[0], steps[-1]), 2 * steps[50])
+        self.assertTrue((steps > 0).all())
+        self.assertGreater(min(steps[0], steps[-1]), 1.5 * steps[len(steps) // 2])
+        self.assertGreaterEqual(times[0], 5 - MAX_SHIFT)
+        self.assertLessEqual(times[-1], 6 + MAX_SHIFT)
 
-    def test_separate_captures_on_each_turn_keep_the_map_moving_evenly(self):
-        moved = np.sort(np.concatenate(self.times(range(20))))
-        # Look at the middle turns, because the first and last ones have captures on one side only.
-        counts = np.histogram(moved, np.arange(50, 151) / 10)[0]
-        self.assertGreater(counts.min(), 0.5 * counts.mean())
-
-    def test_a_border_moves_through_linked_captures_without_a_stop(self):
-        # The last two of these captures have a turn between them where the country waits.
-        for turns in ((5, 6), (5, 6, 7), tuple(range(5, 14)), (5, 7), (5, 6, 8)):
-            with self.subTest(turns=turns):
-                parts = self.times(turns, [(number, number + 1) for number in range(len(turns) - 1)])
-                for earlier, later in zip(parts, parts[1:]):
-                    self.assertAlmostEqual(earlier[-1], later[0])
-                steps = np.diff(np.concatenate([parts[0]] + [part[1:] for part in parts[1:]]))
+    def test_a_front_does_not_stop_between_captures(self):
+        # A takes one slot on each turn. In the second case, it waits for a turn in the middle.
+        for owned in ([4, 4, 4, 5, 6, 7, 8, 9, 9, 9], [4, 4, 4, 5, 6, 6, 7, 8, 8, 8]):
+            with self.subTest(owned=owned):
+                times = np.concatenate(list(self.times([set(range(1, count)) for count in owned]).values()))
+                steps = np.diff(times)
                 self.assertTrue((steps > 0).all())
-                # The border is slow only at its start and its end.
-                self.assertGreater(min(steps[0], steps[-1]), 2 * steps[10:-10].max())
+                # The speed changes a little from each pixel to the next one, also between two captures.
+                middle = steps[self.WIDTH // 2:-self.WIDTH // 2]
+                self.assertLess(np.maximum(middle[1:] / middle[:-1], middle[:-1] / middle[1:]).max(), 1.5)
 
-    def test_a_border_keeps_its_speed_on_the_map_in_a_larger_capture(self):
-        areas = [100, 400, 100]
-        parts = self.times([5, 6, 7], [(0, 1), (1, 2)], areas)
-        # The width of the land is the square root of its area.
-        steps = [np.diff(part) / area ** 0.5 for part, area in zip(parts, areas)]
-        for earlier, later in zip(steps, steps[1:]):
-            self.assertAlmostEqual(earlier[-1] / later[0], 1, delta=0.1)
-        # The wider land takes longer.
-        self.assertGreater(np.ptp(parts[1]), max(np.ptp(parts[0]), np.ptp(parts[2])))
+    def test_captures_stay_in_the_recorded_time(self):
+        for last_turn in (1, 2, 5):
+            times = self.times([set(range(1, turn + 2)) for turn in range(last_turn + 1)])
+            self.assertGreater(min(part.min() for part in times.values()), 0)
+            self.assertLessEqual(max(part.max() for part in times.values()), last_turn)
 
-    def test_smooth_captures_stay_near_their_turn_and_in_the_recorded_time(self):
-        random = np.random.default_rng(1)
-        for _ in range(30):
-            last_turn = int(random.integers(1, 9))
-            turns = [turn for turn in range(last_turn) for _ in range(random.integers(0, 5))]
-            areas = [int(area) for area in random.integers(1, 100000, len(turns))]
-            links = [(first, second) for first, turn in enumerate(turns) for second, other in enumerate(turns)
-                     if other == turn + 1 and random.random() < 0.4]
-            parts = self.times(turns, links, areas, last_turn)
-            for first, second in links:
-                self.assertAlmostEqual(parts[first][-1], parts[second][0])
-            for turn, times in zip(turns, parts):
-                with self.subTest(turns=turns, links=links, areas=areas):
-                    self.assertTrue((np.diff(times) > 0).all())
-                    self.assertGreaterEqual(times[0], 0)
-                    self.assertLessEqual(times[-1], last_turn)
-                    self.assertLessEqual(abs(times[[0, -1]] - (turn, turn + 1)).max(), MAX_SHIFT + 1e-9)
+    def test_land_that_is_lost_and_taken_again_has_two_captures(self):
+        times = self.times([{1}, {1}, {1, 2}, {1}, {1, 2}, {1, 2}])
+        self.assertEqual(list(times), [1, 3])
+        for turn, part in times.items():
+            self.assertLessEqual(abs(part - turn - 0.5).max(), MAX_SHIFT + 0.5)
+
+    def test_a_capture_without_a_border_keeps_its_direction(self):
+        # A has slot 1, and takes slot 4 far from it.
+        owned = [{1}] * 5 + [{1, 4}] * 5
+        for name, delays in (("from the left", lambda count: np.linspace(0.01, 0.99, count)),
+                             ("from the right", lambda count: np.linspace(0.99, 0.01, count))):
+            with self.subTest(name):
+                times = self.times(owned, delays=delays)[4]
+                self.assertTrue((np.diff(times) * (1 if name == "from the left" else -1) > 0).all())
+
+    def test_a_front_crosses_the_edge_of_a_looping_map(self):
+        owned = [{1, 2}] * 5 + [{1, 2, 3}] * 5
+        expected = self.times(owned, loop_map=True)[4]
+        # The captured slot is now on both sides of the map edge.
+        np.testing.assert_allclose(self.times(owned, loop_map=True, shift=self.WIDTH // 2)[4], expected, atol=1e-5)
 
 
 class SlotPixelsTests(unittest.TestCase):
