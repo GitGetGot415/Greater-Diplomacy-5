@@ -85,6 +85,8 @@ class TimelapseScreen(Screen):
         self.turn_seconds = DEFAULT_TURN_SECONDS
         self.video_size = next(iter(timelapse.VIDEO_SIZES))
         self.show_names = True
+        # Borders speed up and slow down over several turns, without a stop at each turn.
+        self.smooth_borders = False
         # Show only recorded turns, without the scenes between them.
         self.snap_turns = False
         self.playing = False
@@ -139,6 +141,9 @@ class TimelapseScreen(Screen):
             y += CONTROL_HEIGHT + CONTROL_GAP
             self.elements.append(Button(COLUMN_X, y, wide, "blue", f"Resolution: {self.video_size}",
                                         self.next_video_size, font_preset="button_small"))
+        y += CONTROL_HEIGHT + CONTROL_GAP
+        self.elements.append(make_toggle_button(COLUMN_X, y, wide, "Smooth Borders", self.smooth_borders,
+                                                self.toggle_smooth, font_preset="button_small"))
         label, callback = (("Export Video", self.export_video) if self.on_load is None
                            else ("Load This Turn", self.load_turn))
         finish = Button(COLUMN_X, VIEW_RECT.bottom - CONTROL_HEIGHT, wide, "purple", label, callback)
@@ -210,6 +215,10 @@ class TimelapseScreen(Screen):
 
     def toggle_names(self):
         self.show_names = not self.show_names
+        self.refresh_ui()
+
+    def toggle_smooth(self):
+        self.smooth_borders = not self.smooth_borders
         self.refresh_ui()
 
     def toggle_snap(self):
@@ -292,19 +301,22 @@ class TimelapseScreen(Screen):
         """The video also shows the last turn for the time of one turn."""
         return len(self.turn_map) * self.turn_seconds
 
+    def picture_options(self):
+        """The options of TimelapseMap.frame after the size. Snap to Turns shows the turns exactly as recorded."""
+        return self.turn_map.shown_area(), self.show_names, self.smooth_borders and not self.snap_turns
+
     def export_video(self):
         self.playing = False
         self.update_controls()
         file_name = file_exchange.export_file_name(f"{self.name} Timelapse", "Timelapse", ".mp4")
         # The viewer stays open behind the export, so keep the settings of this moment.
-        size, area, show_names = timelapse.VIDEO_SIZES[self.video_size], self.turn_map.shown_area(), self.show_names
-        snap_turns = self.snap_turns
+        size, options, snap_turns = timelapse.VIDEO_SIZES[self.video_size], self.picture_options(), self.snap_turns
         pictures_per_turn = self.turn_seconds * video_export.VIDEO_FPS
         count = max(1, round(self.video_seconds() * video_export.VIDEO_FPS))
 
         def draw(picture):
             position = picture / pictures_per_turn
-            return self.turn_map.frame(int(position) if snap_turns else position, size, area, show_names)
+            return self.turn_map.frame(int(position) if snap_turns else position, size, *options)
 
         file_exchange.export_file(file_name, lambda path: video_export.export_steps(path, count, size, draw),
                                   game_state=self)
@@ -315,7 +327,7 @@ class TimelapseScreen(Screen):
 
     def update_preview(self):
         """Draw a picture only when it changes."""
-        key = self.position, VIEW_RECT.size, self.turn_map.shown_area(), self.show_names
+        key = self.position, VIEW_RECT.size, *self.picture_options()
         if key != self.preview_key:
             self.preview = self.turn_map.frame(*key)
             self.preview_key = key

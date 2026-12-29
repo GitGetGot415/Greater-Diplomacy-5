@@ -39,6 +39,25 @@ def two_province_map(owners, line=None):
     return timelapse.TimelapseMap(turns, provinces, id_map, False)
 
 
+def strip_map(turns, count=4):
+    """A timelapse of provinces in a row. Country A has one more province on each turn. B has the others."""
+    from ui.rendering import timelapse
+
+    id_map = pygame.Surface((32 * count, 32))
+    provinces = {}
+    for number in range(count):
+        color = (number + 1, 0, 0)
+        id_map.fill(color, (32 * number, 0, 32, 32))
+        neighbors = [near for near in (number - 1, number + 1) if 0 <= near < count]
+        provinces[color] = {"json_key": str(number), "id": number, "terrain": "Plains",
+                            "center": (32 * number + 16, 16), "neighbors": neighbors}
+    nations = {name: {"color": color} for name, color in COLORS.items()}
+    return timelapse.TimelapseMap(
+        {str(turn): {"date_str": "", "nation_data": nations,
+                     "provinces": {str(number): {"owner": "A" if number <= turn else "B"} for number in range(count)}}
+         for turn in range(turns)}, provinces, id_map, False)
+
+
 def button_named(screen, text):
     return next(element for element in screen.elements if getattr(element, "text", None) == text)
 
@@ -101,6 +120,31 @@ class TimelapseMapTests(TimelapseTestCase):
         for turn, close in ((0, 1e-6), (1, 1 - 1e-6)):
             with self.subTest(turn=turn):
                 self.assertLessEqual(abs(pixels(turn) - pixels(close)).max(), 1)
+
+    def test_a_smooth_border_moves_fastest_between_its_first_and_last_turn(self):
+        turn_map = strip_map(4)
+
+        def border(position, shown_by=turn_map):
+            """The share of the picture that A has."""
+            picture = shown_by.frame(position, self.SIZE, show_names=False, smooth=True)
+            return sum(color.r > color.b for color in (picture.get_at((x, 170)) for x in range(self.SIZE[0]))) / self.SIZE[0]
+
+        places = [border(turn / 4) for turn in range(13)]
+        self.assertEqual(places, sorted(places))
+        self.assertEqual((places[0], places[-1]), (0.25, 1))
+        first, middle, last = (places[turn + 4] - places[turn] for turn in (0, 4, 8))
+        self.assertGreater(middle, first)
+        self.assertGreater(middle, last)
+        # The border has no jump at a turn, and an earlier picture does not change a later one.
+        for turn in (1, 2, 3):
+            with self.subTest(turn=turn):
+                self.assertAlmostEqual(border(turn - 1e-6), border(turn), delta=0.01)
+                self.assertEqual(border(turn - 0.5, strip_map(4)), border(turn - 0.5))
+        # The same map still shows the exact turns without smooth borders.
+        recorded = turn_map.frame(1, self.SIZE, show_names=False)
+        self.assertEqual(pygame.image.tobytes(recorded, "RGB"),
+                         pygame.image.tobytes(strip_map(4).frame(1, self.SIZE, show_names=False), "RGB"))
+        self.assertNotEqual(sum(recorded.get_at((x, 170)).r > recorded.get_at((x, 170)).b for x in range(640)) / 640, places[4])
 
     def test_a_moving_border_looks_like_a_normal_border(self):
         turn_map = two_province_map([("A", "B"), ("A", "A")], line=31)
@@ -340,6 +384,15 @@ class TimelapseScreenTests(TimelapseTestCase):
                 shown.append((screen.position, screen.playing))
         self.assertEqual(shown, [(2, True), (2, True), (3, False)])
 
+    def test_smooth_borders_show_unless_the_view_snaps_to_turns(self):
+        screen = self.viewer()
+        with mock.patch.object(screen.turn_map, "frame", wraps=screen.turn_map.frame) as frame:
+            for button in (None, "Smooth Borders: OFF", "Snap to Turns: OFF", "Snap to Turns: ON"):
+                if button:
+                    button_named(screen, button).callback()
+                screen.draw(self.surface)
+        self.assertEqual([call.args[-1] for call in frame.call_args_list], [False, True, False, True])
+
     def test_the_picture_is_drawn_once_for_each_shown_turn(self):
         screen = self.viewer()
         with mock.patch.object(screen.turn_map, "frame", wraps=screen.turn_map.frame) as frame:
@@ -356,6 +409,7 @@ class TimelapseScreenTests(TimelapseTestCase):
         screen = self.viewer()
         screen.seconds_field.set_text("0.7")
         screen.toggle_names()
+        screen.toggle_smooth()
         screen.turn_map.camera.pos.x += 3
         area = screen.turn_map.shown_area()
         with mock.patch.object(timelapse_screen.file_exchange, "export_file") as export:
@@ -371,7 +425,7 @@ class TimelapseScreenTests(TimelapseTestCase):
         rate = timelapse_screen.video_export.VIDEO_FPS
         self.assertEqual((path, count), ("chosen.mp4", round(3 * 0.7 * rate)))
         self.assertEqual(size, timelapse.VIDEO_SIZES[screen.video_size])
-        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False)})
+        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False, True)})
         # Each turn starts at its exact time, and the last turn stays for a full turn.
         positions = [call.args[0] for call in frame.call_args_list]
         self.assertAlmostEqual(positions[rate], 1 / 0.7)

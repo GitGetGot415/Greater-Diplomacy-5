@@ -3,12 +3,20 @@
 History stores one map for each turn. The spread shows a likely direction from
 the border of the new owner. Without such a border, it starts at the side where
 the units entered.
+
+Smooth borders do not stop at each turn. A border that moves for several turns
+speeds up during its first turn and slows down during its last turn, so on the
+turns between them it can be up to half a turn from its recorded place.
 """
 
 import numpy as np
 
 _STRAIGHT = ((1, 0), (-1, 0), (0, 1), (0, -1))
 _DIAGONAL = ((1, 1), (1, -1), (-1, 1), (-1, -1))
+#: The start, the end, and the speeds there of a capture that starts and stops in its own turn.
+SINGLE_TURN = (0, 1, 0, 0)
+#: The points of a speed curve. More points than the steps of a spread show no corners.
+CURVE_POINTS = 257
 
 
 class SlotPixels:
@@ -19,6 +27,7 @@ class SlotPixels:
         # NumPy sorts 16-bit slots with a radix sort, so this stays quick on large maps.
         self.order = np.argsort(flat, kind="stable").astype(np.int32)
         self.ends = np.cumsum(np.bincount(flat, minlength=slot_count))
+        self.counts = np.diff(self.ends, prepend=0)
         self.height = slots.shape[1]
 
     def of(self, slots):
@@ -129,3 +138,60 @@ def capture_delays(slots, captured, old_owner, new_owner, group, loop_map, entri
     # Half a step before the first change and after the last one keeps the recorded turns exact.
     delays[xs, ys] = (distance + 0.5) / (longest[groups] + 1)
     return delays
+
+
+def _joints(links):
+    """Join linked groups into (earlier groups, later groups). A border moves on between them without a stop."""
+    joints = []
+    for earlier, later in links:
+        touching = [joint for joint in joints if earlier in joint[0] or later in joint[1]]
+        joints = [joint for joint in joints if joint not in touching]
+        joints.append(({earlier}.union(*(joint[0] for joint in touching)), {later}.union(*(joint[1] for joint in touching))))
+    return joints
+
+
+def _turns_moved(joints):
+    """Count the turns that the border moved before each joint. Of joined groups, the one with the fewest turns counts."""
+    moved, counts = {}, []
+    for turn in joints:
+        counts.append([1 + min(moved.get(group, 0) for group in earlier) for earlier, _later in turn])
+        moved = {group: count for (_earlier, later), count in zip(turn, counts[-1]) for group in later}
+    return counts
+
+
+def smooth_timings(links, areas):
+    """Return {group: (start, end, start speed, end speed)} for each turn. Other groups have SINGLE_TURN.
+
+    links has the pairs (group, group on the next turn) of each two turns that
+    follow each other, where the second capture continues the first one. areas
+    has {group: pixels} for each turn. Times are in turns from the start of the
+    turn of the group. A speed of 1 moves through the full group in one turn.
+    """
+    joints = [_joints(pairs) for pairs in links]
+    before = _turns_moved(joints)
+    after = _turns_moved([[(later, earlier) for earlier, later in turn] for turn in reversed(joints)])[::-1]
+    timings = [{} for _ in range(len(links) + 1)]
+    for turn, (turn_joints, *counts) in enumerate(zip(joints, before, after)):
+        for (earlier, later), moved, left in zip(turn_joints, *counts):
+            # A border at full speed after one turn, until one turn before its end, is here at this time.
+            shift = (left - moved) / (2 * (left + moved))
+            speed = (left + moved) / (left + moved - 1)
+            # A border has the same speed on the map on both sides of a joint, so it is slower for a larger group.
+            smallest = min([areas[turn][group] for group in earlier] + [areas[turn + 1][group] for group in later])
+            for group in earlier:
+                start, _end, start_speed, _end_speed = timings[turn].get(group, SINGLE_TURN)
+                timings[turn][group] = start, 1 + shift, start_speed, speed * (smallest / areas[turn][group]) ** 0.5
+            for group in later:
+                timings[turn + 1][group] = shift, 1, speed * (smallest / areas[turn + 1][group]) ** 0.5, 0
+    return timings
+
+
+def smooth_delays(delays, timing):
+    """Move the delays of one group to a curve that starts and ends at the times and speeds of its timing."""
+    start, end, start_speed, end_speed = timing
+    length = end - start
+    # A cubic curve with an end that is more than three times as steep as its mean would go back.
+    first, last = min(start_speed * length, 3), min(end_speed * length, 3)
+    time = np.linspace(0, 1, CURVE_POINTS)
+    moved = time ** 2 * (3 - 2 * time) + first * time * (1 - time) ** 2 - last * time ** 2 * (1 - time)
+    return start + length * np.interp(delays, moved, time)
