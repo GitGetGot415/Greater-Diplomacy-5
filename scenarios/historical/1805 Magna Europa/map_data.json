@@ -16131,7 +16131,7 @@
     "resources": {},
     "json_key": "(213, 2, 0)",
     "map_color": [213, 2, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Bohemia", "Austrian Empire"]
   },
   "(214, 2, 0)": {
     "id": 726,
@@ -16148,7 +16148,7 @@
     "resources": {},
     "json_key": "(214, 2, 0)",
     "map_color": [214, 2, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Bohemia", "Austrian Empire"]
   },
   "(215, 2, 0)": {
     "id": 727,
@@ -16389,7 +16389,7 @@
     "resources": {},
     "json_key": "(221, 2, 0)",
     "map_color": [221, 2, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Bohemia", "Austrian Empire"]
   },
   "(222, 2, 0)": {
     "id": 734,
@@ -16491,7 +16491,7 @@
     "resources": {},
     "json_key": "(227, 2, 0)",
     "map_color": [227, 2, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Bohemia", "Austrian Empire"]
   },
   "(228, 2, 0)": {
     "id": 740,
@@ -16593,7 +16593,7 @@
     "resources": {},
     "json_key": "(233, 2, 0)",
     "map_color": [233, 2, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Bohemia", "Austrian Empire"]
   },
   "(234, 2, 0)": {
     "id": 746,
@@ -16697,7 +16697,7 @@
     "resources": {},
     "json_key": "(237, 2, 0)",
     "map_color": [237, 2, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Bohemia", "Austrian Empire"]
   },
   "(238, 2, 0)": {
     "id": 750,
@@ -16714,7 +16714,7 @@
     "resources": {},
     "json_key": "(238, 2, 0)",
     "map_color": [238, 2, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Bohemia", "Austrian Empire"]
   },
   "(239, 2, 0)": {
     "id": 751,
@@ -17209,7 +17209,7 @@
     "resources": {},
     "json_key": "(3, 3, 0)",
     "map_color": [3, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Bohemia", "Austrian Empire"]
   },
   "(4, 3, 0)": {
     "id": 772,
@@ -17226,7 +17226,7 @@
     "resources": {},
     "json_key": "(4, 3, 0)",
     "map_color": [4, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Bohemia", "Austrian Empire"]
   },
   "(5, 3, 0)": {
     "id": 773,
@@ -17294,7 +17294,7 @@
     "resources": {},
     "json_key": "(8, 3, 0)",
     "map_color": [8, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Bohemia", "Austrian Empire"]
   },
   "(9, 3, 0)": {
     "id": 777,
@@ -17345,7 +17345,7 @@
     "resources": {},
     "json_key": "(11, 3, 0)",
     "map_color": [11, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Bohemia", "Austrian Empire"]
   },
   "(12, 3, 0)": {
     "id": 780,
@@ -17672,7 +17672,7 @@
     "resources": {},
     "json_key": "(22, 3, 0)",
     "map_color": [22, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Bohemia", "Austrian Empire"]
   },
   "(23, 3, 0)": {
     "id": 791,
@@ -17861,7 +17861,7 @@
     "resources": {},
     "json_key": "(28, 3, 0)",
     "map_color": [28, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Bohemia", "Austrian Empire"]
   },
   "(29, 3, 0)": {
     "id": 797,
@@ -17895,7 +17895,7 @@
     "resources": {},
     "json_key": "(30, 3, 0)",
     "map_color": [30, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Bohemia", "Austrian Empire"]
   },
   "(31, 3, 0)": {
     "id": 799,
@@ -18138,7 +18138,7 @@
     "resources": {},
     "json_key": "(41, 3, 0)",
     "map_color": [41, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Bohemia", "Austrian Empire"]
   },
   "(42, 3, 0)": {
     "id": 810,
@@ -18206,7 +18206,7 @@
     "resources": {},
     "json_key": "(45, 3, 0)",
     "map_color": [45, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Bohemia", "Austrian Empire"]
   },
   "(46, 3, 0)": {
     "id": 814,
@@ -18223,7 +18223,7 @@
     "resources": {},
     "json_key": "(46, 3, 0)",
     "map_color": [46, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Bohemia", "Austrian Empire"]
   },
   "(47, 3, 0)": {
     "id": 815,
@@ -18977,7 +18977,7 @@
     "resources": {},
     "json_key": "(67, 3, 0)",
     "map_color": [67, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Bohemia", "Austrian Empire"]
   },
   "(68, 3, 0)": {
     "id": 836,
@@ -19390,7 +19390,7 @@
     "resources": {},
     "json_key": "(80, 3, 0)",
     "map_color": [80, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Bohemia", "Austrian Empire"]
   },
   "(81, 3, 0)": {
     "id": 849,
@@ -19922,7 +19922,7 @@
     "resources": {},
     "json_key": "(99, 3, 0)",
     "map_color": [99, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Bohemia", "Austrian Empire"]
   },
   "(100, 3, 0)": {
     "id": 868,

@@ -3661,7 +3661,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory", "Basic Recruitment Center"],
+    "buildings": [],
     "resources": {
       "Coal": 50
     },
@@ -3766,7 +3766,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory", "Basic Recruitment Center"],
+    "buildings": [],
     "resources": {},
     "cores": ["United Kingdom", "Scotland"],
     "json_key": "(185, 0, 0)",
@@ -3834,7 +3834,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory", "Basic Recruitment Center"],
+    "buildings": [],
     "resources": {},
     "cores": ["Russia"],
     "json_key": "(189, 0, 0)",
@@ -4381,7 +4381,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory", "Basic Recruitment Center"],
+    "buildings": [],
     "resources": {},
     "cores": ["Russia"],
     "json_key": "(215, 0, 0)",
@@ -5083,7 +5083,7 @@
     "owner": "Russia",
     "units": [
       {
-        "unit_id": "22d6ce806b764c1e9f2d9547f0ce0749",
+        "unit_id": "1cca6f5f900b4032b7d0d69d22d9347e",
         "type": "Local Militia II",
         "owner": "Russia",
         "health": 210,
@@ -5097,7 +5097,7 @@
           "path": []
         },
         "naval_unit": false,
-        "custom_name": "2nd Militia Division (1805)"
+        "custom_name": "1st Militia Division (1805)"
       }
     ],
     "building_queue": [],
@@ -5413,7 +5413,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory", "Basic Recruitment Center"],
     "resources": {},
     "cores": ["Prussia"],
     "json_key": "(255, 0, 0)",
@@ -5739,7 +5739,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory", "Basic Recruitment Center"],
+    "buildings": [],
     "resources": {},
     "cores": ["Prussia"],
     "json_key": "(12, 1, 0)",
@@ -6083,7 +6083,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory", "Recruitment Building Lvl 1"],
     "resources": {},
     "cores": ["Batavian Republic"],
     "json_key": "(21, 1, 0)",
@@ -6325,7 +6325,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory", "Recruitment Building Lvl 1"],
     "resources": {
       "Fish": 150
     },
@@ -7774,7 +7774,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory", "Basic Recruitment Center"],
+    "buildings": [],
     "resources": {
       "Wheat": 200
     },
@@ -8433,7 +8433,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Belgium"],
+    "cores": ["Napoleonic France", "Belgium"],
     "json_key": "(99, 1, 0)",
     "map_color": [99, 1, 0]
   },
@@ -8587,7 +8587,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory", "Basic Recruitment Center"],
+    "buildings": [],
     "resources": {},
     "cores": ["Kazakh Khanate"],
     "json_key": "(105, 1, 0)",
@@ -8641,7 +8641,7 @@
     "orders": [],
     "buildings": ["Basic Factory", "Recruitment Building Lvl 1"],
     "resources": {},
-    "cores": ["Belgium"],
+    "cores": ["Napoleonic France", "Belgium"],
     "json_key": "(106, 1, 0)",
     "map_color": [106, 1, 0]
   },
@@ -9335,7 +9335,7 @@
     "resources": {
       "Coal": 50
     },
-    "cores": ["Belgium"],
+    "cores": ["Napoleonic France", "Belgium"],
     "json_key": "(132, 1, 0)",
     "map_color": [132, 1, 0]
   },
@@ -9352,7 +9352,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Austrian Empire"],
+    "cores": ["Bohemia", "Austrian Empire"],
     "json_key": "(133, 1, 0)",
     "map_color": [133, 1, 0]
   },
@@ -9404,7 +9404,7 @@
     "orders": [],
     "buildings": ["Basic Factory", "Recruitment Building Lvl 1"],
     "resources": {},
-    "cores": ["Belgium"],
+    "cores": ["Napoleonic France", "Belgium"],
     "json_key": "(135, 1, 0)",
     "map_color": [135, 1, 0]
   },
@@ -9473,7 +9473,7 @@
     "orders": [],
     "buildings": ["Basic Factory", "Recruitment Building Lvl 1"],
     "resources": {},
-    "cores": ["Rhineland"],
+    "cores": ["Napoleonic France", "Rhineland"],
     "json_key": "(136, 1, 0)",
     "map_color": [136, 1, 0]
   },
@@ -9803,7 +9803,7 @@
     "resources": {
       "Coal": 50
     },
-    "cores": ["Belgium"],
+    "cores": ["Napoleonic France", "Belgium"],
     "json_key": "(150, 1, 0)",
     "map_color": [150, 1, 0]
   },
@@ -9927,7 +9927,7 @@
     "resources": {
       "Iron": 80
     },
-    "cores": ["Austrian Empire"],
+    "cores": ["Bohemia", "Austrian Empire"],
     "json_key": "(154, 1, 0)",
     "map_color": [154, 1, 0]
   },
@@ -9942,7 +9942,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory", "Basic Recruitment Center"],
+    "buildings": [],
     "resources": {
       "Coal": 50
     },
@@ -9996,7 +9996,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory", "Basic Recruitment Center"],
+    "buildings": [],
     "resources": {},
     "cores": ["Poland"],
     "json_key": "(156, 1, 0)",
@@ -10257,7 +10257,7 @@
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
     "resources": {},
-    "cores": ["Austrian Empire"],
+    "cores": ["Bohemia", "Austrian Empire"],
     "json_key": "(163, 1, 0)",
     "map_color": [163, 1, 0]
   },
@@ -10308,7 +10308,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Austrian Empire"],
+    "cores": ["Bohemia", "Austrian Empire"],
     "json_key": "(166, 1, 0)",
     "map_color": [166, 1, 0]
   },
@@ -10392,9 +10392,9 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory", "Recruitment Building Lvl 1"],
     "resources": {},
-    "cores": ["Rhineland"],
+    "cores": ["Napoleonic France", "Rhineland"],
     "json_key": "(168, 1, 0)",
     "map_color": [168, 1, 0]
   },
@@ -10428,7 +10428,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Belgium"],
+    "cores": ["Napoleonic France", "Luxembourg", "Belgium"],
     "json_key": "(170, 1, 0)",
     "map_color": [170, 1, 0]
   },
@@ -10479,7 +10479,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Russia"],
+    "cores": ["Kazakh Khanate"],
     "json_key": "(173, 1, 0)",
     "map_color": [173, 1, 0]
   },
@@ -11051,7 +11051,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Austrian Empire"],
+    "cores": ["Bohemia", "Austrian Empire"],
     "json_key": "(196, 1, 0)",
     "map_color": [196, 1, 0]
   },
@@ -11153,7 +11153,7 @@
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
     "resources": {},
-    "cores": ["Austrian Empire"],
+    "cores": ["Bohemia", "Austrian Empire"],
     "json_key": "(202, 1, 0)",
     "map_color": [202, 1, 0]
   },
@@ -11652,9 +11652,9 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory", "Basic Recruitment Center"],
+    "buildings": [],
     "resources": {},
-    "cores": ["Austrian Empire"],
+    "cores": ["Bohemia", "Austrian Empire"],
     "json_key": "(223, 1, 0)",
     "map_color": [223, 1, 0]
   },
@@ -12517,7 +12517,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory", "Basic Recruitment Center"],
+    "buildings": [],
     "resources": {},
     "cores": ["Austrian Empire"],
     "json_key": "(253, 1, 0)",
@@ -13017,7 +13017,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory", "Basic Recruitment Center"],
     "resources": {
       "Fish": 150
     },
@@ -13225,7 +13225,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory", "Basic Recruitment Center"],
+    "buildings": [],
     "resources": {},
     "cores": ["Austrian Empire"],
     "json_key": "(27, 2, 0)",
@@ -13553,7 +13553,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory", "Basic Recruitment Center"],
+    "buildings": [],
     "resources": {},
     "cores": ["Austrian Empire", "Hungary"],
     "json_key": "(40, 2, 0)",
@@ -13742,7 +13742,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory", "Recruitment Building Lvl 1"],
     "resources": {},
     "cores": ["Napoleonic France"],
     "json_key": "(47, 2, 0)",
@@ -14557,7 +14557,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Russia"],
+    "cores": ["Kazakh Khanate"],
     "json_key": "(79, 2, 0)",
     "map_color": [79, 2, 0]
   },
@@ -14675,7 +14675,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": ["Basic Factory", "Basic Recruitment Center"],
+    "buildings": [],
     "resources": {},
     "cores": ["Austrian Empire"],
     "json_key": "(84, 2, 0)",
@@ -15383,7 +15383,7 @@
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
     "resources": {},
-    "cores": ["Venice"],
+    "cores": ["Kingdom of Italy", "Venice"],
     "json_key": "(112, 2, 0)",
     "map_color": [112, 2, 0]
   },
@@ -15694,7 +15694,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Austrian Empire"],
+    "cores": ["Kingdom of Italy", "Austrian Empire"],
     "json_key": "(120, 2, 0)",
     "map_color": [120, 2, 0]
   },
@@ -16193,7 +16193,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Kingdom of Italy"],
+    "cores": ["Napoleonic France", "Kingdom of Italy", "Kingdom of Sardinia"],
     "json_key": "(142, 2, 0)",
     "map_color": [142, 2, 0]
   },
@@ -16455,7 +16455,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Venice"],
+    "cores": ["Kingdom of Italy", "Venice"],
     "json_key": "(149, 2, 0)",
     "map_color": [149, 2, 0]
   },
@@ -16522,9 +16522,9 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory", "Recruitment Building Lvl 1"],
     "resources": {},
-    "cores": ["Kingdom of Sardinia"],
+    "cores": ["Napoleonic France", "Kingdom of Italy", "Kingdom of Sardinia"],
     "json_key": "(150, 2, 0)",
     "map_color": [150, 2, 0]
   },
@@ -17075,7 +17075,7 @@
     "orders": [],
     "buildings": ["Basic Factory", "Recruitment Building Lvl 1"],
     "resources": {},
-    "cores": ["Kingdom of Sardinia"],
+    "cores": ["Napoleonic France", "Kingdom of Italy", "Kingdom of Sardinia"],
     "json_key": "(173, 2, 0)",
     "map_color": [173, 2, 0]
   },
@@ -17241,7 +17241,23 @@
     "center": [1540, 373],
     "neighbors": [741, 657, 756, 661, 695, 696],
     "owner": "Kingdom of Italy",
-    "units": [],
+    "units": [
+      {
+        "unit_id": "0c74446d933a4357b9356f4a9f4000de",
+        "type": "Flintlock Infantry II",
+        "owner": "Kingdom of Italy",
+        "health": 610,
+        "max_health": 610,
+        "speed": 1,
+        "attack": 52,
+        "defense": 0,
+        "level": 0,
+        "order": {
+          "type": "MOVE",
+          "path": []
+        }
+      }
+    ],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
@@ -17316,7 +17332,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Kingdom of Italy"],
+    "cores": ["Napoleonic France", "Kingdom of Italy"],
     "json_key": "(183, 2, 0)",
     "map_color": [183, 2, 0]
   },
@@ -19319,7 +19335,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory", "Recruitment Building Lvl 1"],
     "resources": {},
     "cores": ["Napoleonic France"],
     "json_key": "(3, 3, 0)",
@@ -45089,7 +45105,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Papua New Guinea"],
     "json_key": "(235, 6, 0)",
     "map_color": [235, 6, 0]
   },
@@ -45500,7 +45516,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Papua New Guinea"],
     "json_key": "(255, 6, 0)",
     "map_color": [255, 6, 0]
   },
@@ -45602,7 +45618,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Papua New Guinea"],
     "json_key": "(5, 7, 0)",
     "map_color": [5, 7, 0]
   },
@@ -45808,7 +45824,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Papua New Guinea"],
     "json_key": "(14, 7, 0)",
     "map_color": [14, 7, 0]
   },
@@ -45859,7 +45875,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Papua New Guinea"],
     "json_key": "(17, 7, 0)",
     "map_color": [17, 7, 0]
   },
@@ -45876,7 +45892,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Papua New Guinea"],
     "json_key": "(18, 7, 0)",
     "map_color": [18, 7, 0]
   },
@@ -46013,7 +46029,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Papua New Guinea"],
     "json_key": "(25, 7, 0)",
     "map_color": [25, 7, 0]
   },
@@ -46184,7 +46200,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Papua New Guinea"],
     "json_key": "(34, 7, 0)",
     "map_color": [34, 7, 0]
   },
@@ -46321,7 +46337,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Papua New Guinea"],
     "json_key": "(41, 7, 0)",
     "map_color": [41, 7, 0]
   },
@@ -46406,7 +46422,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Papua New Guinea"],
     "json_key": "(46, 7, 0)",
     "map_color": [46, 7, 0]
   },
@@ -46610,7 +46626,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Papua New Guinea"],
     "json_key": "(58, 7, 0)",
     "map_color": [58, 7, 0]
   },
@@ -46678,7 +46694,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Papua New Guinea"],
     "json_key": "(62, 7, 0)",
     "map_color": [62, 7, 0]
   },
@@ -46798,7 +46814,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Papua New Guinea"],
     "json_key": "(68, 7, 0)",
     "map_color": [68, 7, 0]
   },
@@ -47090,7 +47106,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Papua New Guinea"],
     "json_key": "(80, 7, 0)",
     "map_color": [80, 7, 0]
   },
@@ -47419,7 +47435,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Papua New Guinea"],
     "json_key": "(95, 7, 0)",
     "map_color": [95, 7, 0]
   },
