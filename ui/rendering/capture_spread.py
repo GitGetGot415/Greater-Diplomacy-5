@@ -1,0 +1,118 @@
+"""Find when a captured pixel changes color, so that a capture spreads over the map.
+
+History stores one map for each turn. The spread shows a likely direction from
+the border of the new owner, not the movement of real units.
+"""
+
+import numpy as np
+
+_STRAIGHT = ((1, 0), (-1, 0), (0, 1), (0, -1))
+_DIAGONAL = ((1, 1), (1, -1), (-1, 1), (-1, -1))
+
+#: Border shading changes on this many pixels around captured land.
+#: refresh_map._GAP_FILL_REACH and _EDGE_BAND_REACH set the smallest usable value.
+SHADING_REACH = 8
+
+
+def _moved(xs, ys, step, shape, loop_map):
+    """Move pixels by one step. Return them with a mask of those that stay on the map."""
+    width, height = shape
+    xs, ys = xs + step[0], ys + step[1]
+    inside = (ys >= 0) & (ys < height)
+    if loop_map:
+        xs %= width
+    else:
+        inside &= (xs >= 0) & (xs < width)
+    return np.clip(xs, 0, width - 1), np.clip(ys, 0, height - 1), inside
+
+
+def _steps_from(seeds, links):
+    """Count the steps from the seeds to each pixel. Return -1 where no path exists."""
+    steps = np.full(len(seeds), -1, dtype=np.int32)
+    order = np.empty(len(seeds), dtype=np.int32)
+    front = np.flatnonzero(seeds)
+    steps[front] = 0
+    step = 0
+    while len(front):
+        step += 1
+        # Diagonal steps on every second round make the front round, not a diamond.
+        reached = np.concatenate([link[front] for link in (links[:4] if step % 2 else links)])
+        reached = reached[reached >= 0]
+        reached = reached[steps[reached] < 0]
+        steps[reached] = step
+        # Keep each pixel once.
+        numbers = np.arange(len(reached), dtype=np.int32)
+        order[reached] = numbers
+        front = reached[order[reached] == numbers]
+    return steps
+
+
+def _group_origins(xs, ys, groups, seeds, width, loop_map):
+    """Return one start point per group: a pixel at the new owner's border, or else the middle."""
+    count = int(groups.max()) + 1
+    first_x, first_y = np.zeros(count, dtype=np.int64), np.zeros(count, dtype=np.int64)
+    first_x[groups], first_y[groups] = xs, ys
+    sizes = np.maximum(np.bincount(groups, minlength=count), 1)
+    # Measure from one pixel of the group, so a group across the map edge keeps its middle.
+    from_first = _across(xs - first_x[groups], width, loop_map)
+    origin_x = first_x + np.bincount(groups, from_first, count) / sizes
+    origin_y = np.bincount(groups, ys, count) / sizes
+    origin_x[groups[seeds]], origin_y[groups[seeds]] = xs[seeds], ys[seeds]
+    return origin_x, origin_y
+
+
+def _across(distance, width, loop_map):
+    """The shorter way around a looping map."""
+    return (distance + width / 2) % width - width / 2 if loop_map else distance
+
+
+def capture_delays(slots, old_owner, new_owner, group, loop_map):
+    """Return the share of the turn, from 0 to 1, after which each pixel changes.
+
+    slots holds the province slot of each pixel. The other arrays have one value
+    for each slot. The owners are numbers, and 0 is water or no province. group
+    is 0 for land that stays, and one number for neighboring provinces that the
+    same country captured. A pixel away from captured land has no delay (NaN).
+    """
+    delays = np.full(slots.shape, np.nan, dtype=np.float32)
+    xs, ys = np.nonzero(group[slots])
+    if not len(xs):
+        return delays
+    own_slots = slots[xs, ys]
+    groups, owners = group[own_slots].astype(np.intp), new_owner[own_slots]
+    numbers = np.full(slots.shape, -1, dtype=np.int32)
+    numbers[xs, ys] = np.arange(len(xs), dtype=np.int32)
+
+    links = []
+    seeds = np.zeros(len(xs), dtype=bool)
+    for step in _STRAIGHT + _DIAGONAL:
+        near_x, near_y, inside = _moved(xs, ys, step, slots.shape, loop_map)
+        link = np.where(inside, numbers[near_x, near_y], -1)
+        link[(link >= 0) & (groups[link] != groups)] = -1
+        links.append(link)
+        if step in _STRAIGHT:
+            near_slots = slots[near_x, near_y]
+            seeds |= inside & (group[near_slots] == 0) & (old_owner[near_slots] == owners)
+    distance = _steps_from(seeds, links).astype(np.float32)
+
+    # An island or a landing has no path from the border. It grows from one point.
+    apart = distance < 0
+    if apart.any():
+        origin_x, origin_y = _group_origins(xs, ys, groups, seeds, slots.shape[0], loop_map)
+        across = _across(xs - origin_x[groups], slots.shape[0], loop_map)
+        distance[apart] = np.hypot(across, ys - origin_y[groups])[apart]
+    longest = np.ones(int(groups.max()) + 1, dtype=np.float32)
+    np.maximum.at(longest, groups, distance)
+    delays[xs, ys] = values = distance / longest[groups]
+
+    # The shading near captured land changes with the closest captured pixel.
+    for _ in range(SHADING_REACH):
+        rings = []
+        for step in _STRAIGHT:
+            near_x, near_y, inside = _moved(xs, ys, step, slots.shape, loop_map)
+            new = inside & np.isnan(delays[near_x, near_y])
+            near_x, near_y, near_values = near_x[new], near_y[new], values[new]
+            delays[near_x, near_y] = near_values
+            rings.append((near_x, near_y, near_values))
+        xs, ys, values = (np.concatenate(part) for part in zip(*rings))
+    return delays

@@ -4,11 +4,14 @@ Timelapse plays the turns and exports them as a video. History opens the same
 view on the latest turn, so a player sees the map before returning to a turn.
 """
 
+import math
+
 import pygame
 
 import data.constants as c
 from data.io import video_export
 from data.platform import LoadingSteps
+from screens.game import map_input
 from ui.dialogs import file_exchange
 from ui.navigation import screen_runner
 from ui.navigation.screen import Screen
@@ -16,35 +19,48 @@ from ui.rendering import timelapse
 from ui.rendering.font_manager import fonts
 from ui.sound_effects import play_ui_sound
 from ui.widgets.text_utils import fit_text
-from ui.widgets.ui_elements import Button, Slider, draw_pixel_panel, make_back_button, make_toggle_button
+from ui.widgets.ui_elements import Button, Slider, TextField, draw_pixel_panel, make_back_button, make_toggle_button
 
 # ==========================================
 # LAYOUT
 # ==========================================
 
 MARGIN = 24
-VIEW_RECT = pygame.Rect(MARGIN, 76, c.SCREEN_WIDTH - 2 * MARGIN, 500)
+#: The picture has the shape of the video, so it shows exactly what an export shows.
+VIEW_RECT = pygame.Rect(MARGIN, 76, 960, 540)
+MAP_RECT = pygame.Rect(VIEW_RECT.topleft, timelapse.map_size(VIEW_RECT.size))
 VIEW_COLOR = (15, 17, 22)
+VIEW_BORDER = 4
 # The slider label starts 25 pixels above the track.
-SLIDER_Y = VIEW_RECT.bottom + 36
-CONTROLS_Y = c.SCREEN_HEIGHT - 64
+SLIDER_Y = VIEW_RECT.bottom + 44
+COLUMN_X = VIEW_RECT.right + MARGIN
+COLUMN_WIDTH = c.SCREEN_WIDTH - MARGIN - COLUMN_X
 CONTROL_HEIGHT = 44
 CONTROL_GAP = 10
 STEP_WIDTH = 50
-PLAY_WIDTH = 120
-OPTION_WIDTH = 190
-FINISH_WIDTH = 220
+FIELD_SIZE = (112, 34)
 TITLE_MAX_WIDTH = c.SCREEN_WIDTH - 2 * 150
 
 # ==========================================
 # PLAYBACK
 # ==========================================
 
-#: Turns shown each second, in the preview and in the exported video.
-SPEEDS = (1, 2, 5, 10, 15)
-DEFAULT_SPEED = 5
+#: The time that each turn takes, in the preview and in the exported video.
+DEFAULT_TURN_SECONDS = 1.0
+MIN_TURN_SECONDS, MAX_TURN_SECONDS = 0.05, 60
 #: One turn is a picture, not a timelapse.
 MIN_TURNS = 2
+
+
+def seconds_text(seconds):
+    """Show a number of seconds without zeros at its end."""
+    return f"{seconds:.2f}".rstrip("0").rstrip(".")
+
+
+def length_text(seconds):
+    """Show a video length as minutes and seconds."""
+    minutes, seconds = divmod(math.ceil(seconds), 60)
+    return f"{minutes}:{seconds:02}"
 
 
 class TimelapseScreen(Screen):
@@ -63,147 +79,215 @@ class TimelapseScreen(Screen):
         self.on_load = on_load
         title = "Timelapse" if on_load is None else "History"
         self.title = fit_text(f"{title}: {name}" if name else title, fonts.get(self.title_preset), TITLE_MAX_WIDTH)
-        self.index = 0 if on_load is None else self.last_index
-        self.speed = DEFAULT_SPEED
+        # The time in the recorded turns. 2.5 is halfway between the third and the fourth turn.
+        self.position = 0 if on_load is None else self.last_index
+        self.turn_seconds = DEFAULT_TURN_SECONDS
+        self.video_size = next(iter(timelapse.VIDEO_SIZES))
         self.show_names = True
         self.playing = False
         self.play_started = 0
-        self.play_index = 0
+        self.play_position = 0
         self.preview = None
         self.preview_key = None
         self.export_problem = export_problem
-        self.slider = Slider(VIEW_RECT.x, SLIDER_Y, VIEW_RECT.width, self.turn_text(), self.index,
+        turn_map.open_camera(MAP_RECT)
+        self.slider = Slider(VIEW_RECT.x, SLIDER_Y, VIEW_RECT.width, self.turn_text(), self.position,
                              self.drag_to, visual_max=max(1, self.last_index), allowed_max=max(1, self.last_index),
                              click_track=True)
+        self.seconds_field = TextField(
+            COLUMN_X + COLUMN_WIDTH - FIELD_SIZE[0], VIEW_RECT.y + CONTROL_HEIGHT + CONTROL_GAP, *FIELD_SIZE,
+            seconds_text(self.turn_seconds), max_length=5, label="Seconds per Turn", on_change=self.type_seconds)
         self.refresh_ui()
 
     @property
     def last_index(self):
         return len(self.turn_map) - 1
 
+    @property
+    def index(self):
+        """The recorded turn at the shown time."""
+        return int(self.position)
+
+    @property
+    def listening_for(self):
+        return self.seconds_field.active
+
     def turn_text(self):
         return f"Turn: {self.turn_map.turn_number(self.index)} / {self.turn_map.turn_number(self.last_index)}"
 
     def refresh_ui(self):
-        x = MARGIN
-        controls = []
-        for width, build in (
-                (STEP_WIDTH, lambda *place: Button(*place, "blue", "<", lambda: self.step(-1))),
-                (PLAY_WIDTH, lambda *place: Button(*place, "green", "Play", self.toggle_play)),
-                (STEP_WIDTH, lambda *place: Button(*place, "blue", ">", lambda: self.step(1))),
-                (OPTION_WIDTH, lambda *place: Button(*place, "blue", "", self.next_speed, font_preset="button_small")),
-                (OPTION_WIDTH, lambda *place: make_toggle_button(
-                    *place, "Country Names", self.show_names, self.toggle_names, font_preset="button_small"))):
-            controls.append(build(x, CONTROLS_Y, (width, CONTROL_HEIGHT)))
-            x += width + CONTROL_GAP
-        self.back_step, self.play_button, self.next_step, self.speed_button, _names = controls
+        top = VIEW_RECT.y
+        play_width = COLUMN_WIDTH - 2 * (STEP_WIDTH + CONTROL_GAP)
+        play_x = COLUMN_X + STEP_WIDTH + CONTROL_GAP
+        self.back_step = Button(COLUMN_X, top, (STEP_WIDTH, CONTROL_HEIGHT), "blue", "<", lambda: self.step(-1))
+        self.play_button = Button(play_x, top, (play_width, CONTROL_HEIGHT), "green", "Play", self.toggle_play)
+        self.next_step = Button(play_x + play_width + CONTROL_GAP, top, (STEP_WIDTH, CONTROL_HEIGHT), "blue", ">",
+                                lambda: self.step(1))
+        self.elements = [make_back_button(self.exit_screen), self.slider, self.back_step, self.play_button,
+                         self.next_step, self.seconds_field]
+
+        # The video length is between the field and these options.
+        wide = COLUMN_WIDTH, CONTROL_HEIGHT
+        y = self.seconds_field.rect.bottom + CONTROL_GAP + CONTROL_HEIGHT
+        self.elements.append(make_toggle_button(COLUMN_X, y, wide, "Country Names", self.show_names,
+                                                self.toggle_names, font_preset="button_small"))
+        if self.on_load is None and len(timelapse.VIDEO_SIZES) > 1:
+            y += CONTROL_HEIGHT + CONTROL_GAP
+            self.elements.append(Button(COLUMN_X, y, wide, "blue", f"Resolution: {self.video_size}",
+                                        self.next_video_size, font_preset="button_small"))
         label, callback = (("Export Video", self.export_video) if self.on_load is None
                            else ("Load This Turn", self.load_turn))
-        finish = Button(c.SCREEN_WIDTH - MARGIN - FINISH_WIDTH, CONTROLS_Y, (FINISH_WIDTH, CONTROL_HEIGHT),
-                        "purple", label, callback)
+        finish = Button(COLUMN_X, VIEW_RECT.bottom - CONTROL_HEIGHT, wide, "purple", label, callback)
         finish.apply_state(enabled=self.export_problem is None, color="purple")
-        self.elements = [make_back_button(self.exit_screen), self.slider, *controls, finish]
+        self.elements.append(finish)
         self.update_controls()
 
     def update_controls(self):
         """Update the controls in place. New buttons would lose a press while the turns play."""
-        self.back_step.apply_state(enabled=self.index > 0, color="blue")
-        self.next_step.apply_state(enabled=self.index < self.last_index, color="blue")
+        self.back_step.apply_state(enabled=self.position > 0, color="blue")
+        self.next_step.apply_state(enabled=self.position < self.last_index, color="blue")
         self.play_button.text = "Pause" if self.playing else "Play"
         self.play_button.apply_state(enabled=self.last_index > 0, color="orange" if self.playing else "green")
-        self.speed_button.text = f"Speed: {self.speed} {'Turn' if self.speed == 1 else 'Turns'}/s"
 
     # ------------------------------------------------------------------ #
     #                              PLAYBACK                               #
     # ------------------------------------------------------------------ #
 
-    def show_index(self, index):
-        self.index = max(0, min(index, self.last_index))
+    def show_position(self, position):
+        self.position = max(0, min(position, self.last_index))
         self.slider.text = self.turn_text()
         if not self.slider.dragging:
-            self.slider.set_value(self.index)
+            self.slider.set_value(self.position)
         self.update_controls()
 
     def drag_to(self, value):
         self.playing = False
-        self.show_index(round(value))
+        self.show_position(round(value))
 
     def step(self, change):
+        """Go to the recorded turn before or after the shown time."""
         self.playing = False
-        self.show_index(self.index + change)
+        self.show_position(math.floor(self.position) + 1 if change > 0 else math.ceil(self.position) - 1)
 
     def start_clock(self):
-        """Count turns from the shown one, so a speed change does not jump."""
+        """Count from the shown time, so a speed change does not jump."""
         self.play_started = pygame.time.get_ticks()
-        self.play_index = self.index
+        self.play_position = self.position
 
     def toggle_play(self):
         self.playing = not self.playing
-        if self.playing and self.index == self.last_index:
-            self.show_index(0)
+        if not self.playing:
+            # A paused picture shows a recorded turn.
+            self.show_position(self.index)
+        elif self.position == self.last_index:
+            self.show_position(0)
         self.start_clock()
         self.update_controls()
 
-    def next_speed(self):
-        self.speed = SPEEDS[(SPEEDS.index(self.speed) + 1) % len(SPEEDS)]
-        self.start_clock()
-        self.update_controls()
+    def type_seconds(self, text):
+        """Use a typed number at once. Other text keeps the earlier speed."""
+        try:
+            seconds = float(text)
+        except ValueError:
+            return
+        if math.isfinite(seconds):
+            self.turn_seconds = max(MIN_TURN_SECONDS, min(seconds, MAX_TURN_SECONDS))
+            self.start_clock()
 
     def toggle_names(self):
         self.show_names = not self.show_names
         self.refresh_ui()
 
+    def next_video_size(self):
+        sizes = list(timelapse.VIDEO_SIZES)
+        self.video_size = sizes[(sizes.index(self.video_size) + 1) % len(sizes)]
+        self.refresh_ui()
+
     def update(self):
+        self.turn_map.update_camera()
+        if not self.seconds_field.active and self.seconds_field.text != seconds_text(self.turn_seconds):
+            # Show the speed in use after a player types something else.
+            self.turn_seconds = float(seconds_text(self.turn_seconds))
+            self.seconds_field.text = seconds_text(self.turn_seconds)
         if not self.playing:
             return
-        elapsed = pygame.time.get_ticks() - self.play_started
-        # A slow device skips turns here, so the preview keeps the speed of the video.
-        index = min(self.play_index + elapsed * self.speed // 1000, self.last_index)
-        if index == self.last_index:
-            self.playing = False
-            self.show_index(index)
-        elif index != self.index:
-            self.show_index(index)
+        elapsed = (pygame.time.get_ticks() - self.play_started) / 1000
+        # A slow device skips pictures here, so the preview keeps the speed of the video.
+        self.playing = self.play_position + elapsed / self.turn_seconds < self.last_index
+        self.show_position(self.play_position + elapsed / self.turn_seconds)
+
+    # ------------------------------------------------------------------ #
+    #                               CAMERA                                #
+    # ------------------------------------------------------------------ #
+
+    def touch_map_at(self, position):
+        return self.turn_map if MAP_RECT.collidepoint(position) else None
+
+    def additional_events(self, event):
+        on_ui = not MAP_RECT.collidepoint(getattr(event, "pos", None) or pygame.mouse.get_pos())
+        if event.type == pygame.KEYDOWN and self.listening_for or event.type == pygame.MOUSEWHEEL and on_ui:
+            return
+        camera = self.turn_map.camera
+        camera.handle_input(event, self.turn_map, on_ui, pan_buttons=map_input.mouse_buttons_for_map_panning())
+        if event.type == pygame.MOUSEBUTTONUP:
+            camera.finish_pan_drag(event.button)
 
     # ------------------------------------------------------------------ #
     #                              ACTIONS                                #
     # ------------------------------------------------------------------ #
 
+    def handle_back_key(self):
+        if self.seconds_field.active:
+            self.seconds_field.active = False
+        else:
+            super().handle_back_key()
+
+    def finish_exit(self):
+        self.turn_map.close()
+        super().finish_exit()
+
     def load_turn(self):
         self.on_load(self.turn_map.turn_number(self.index))
         self.exit_screen()
 
+    def video_seconds(self):
+        """The video also shows the last turn for the time of one turn."""
+        return len(self.turn_map) * self.turn_seconds
+
     def export_video(self):
         self.playing = False
-        self.update_controls()
+        self.show_position(self.index)
         file_name = file_exchange.export_file_name(f"{self.name} Timelapse", "Timelapse", ".mp4")
+        # The viewer stays open behind the export, so keep the settings of this moment.
+        size, area, show_names = timelapse.VIDEO_SIZES[self.video_size], self.turn_map.shown_area(), self.show_names
+        turns_per_picture = 1 / (self.turn_seconds * video_export.VIDEO_FPS)
+        count = max(1, round(self.video_seconds() * video_export.VIDEO_FPS))
 
-        def produce(path):
-            return video_export.export_steps(
-                path, len(self.turn_map), self.turn_map.frame_size, self.speed,
-                lambda index: self.turn_map.frame(index, self.show_names))
+        def draw(picture):
+            return self.turn_map.frame(picture * turns_per_picture, size, area, show_names)
 
-        file_exchange.export_file(file_name, produce, game_state=self)
+        file_exchange.export_file(file_name, lambda path: video_export.export_steps(path, count, size, draw),
+                                  game_state=self)
 
     # ------------------------------------------------------------------ #
     #                              DRAWING                                #
     # ------------------------------------------------------------------ #
 
     def update_preview(self):
-        """Draw the shown turn once. A drag can pass many turns between two frames."""
-        key = self.index, self.show_names
-        if key == self.preview_key:
-            return
-        frame = self.turn_map.frame(*key)
-        width, height = frame.get_size()
-        scale = min(VIEW_RECT.width / width, VIEW_RECT.height / height)
-        self.preview = pygame.transform.smoothscale(frame, (int(width * scale), int(height * scale)))
-        self.preview_key = key
+        """Draw a picture only when it changes."""
+        key = self.position, VIEW_RECT.size, self.turn_map.shown_area(), self.show_names
+        if key != self.preview_key:
+            self.preview = self.turn_map.frame(*key)
+            self.preview_key = key
 
     def additional_draw(self, surface):
         self.update_preview()
-        draw_pixel_panel(surface, VIEW_RECT, VIEW_COLOR, recessed=True)
-        surface.blit(self.preview, self.preview.get_rect(center=VIEW_RECT.center))
+        draw_pixel_panel(surface, VIEW_RECT.inflate(2 * VIEW_BORDER, 2 * VIEW_BORDER), VIEW_COLOR, recessed=True)
+        surface.blit(self.preview, VIEW_RECT)
+        font = fonts.get("normal")
+        if self.on_load is None:
+            text = font.render(f"Video Length: {length_text(self.video_seconds())}", True, c.UI_TEXT_BRIGHT)
+            surface.blit(text, (COLUMN_X, self.seconds_field.rect.bottom + CONTROL_GAP + 6))
         if self.export_problem:
             text = fonts.get("small").render(self.export_problem, True, c.UI_TEXT_MUTED)
             surface.blit(text, text.get_rect(bottomright=(VIEW_RECT.right, SLIDER_Y - 8)))
@@ -223,7 +307,7 @@ def open_timelapse(read, name="", *, on_load=None, on_empty=None, map_screen=Non
         turn_map = read()
         problem = None
         if on_load is None and turn_map.turns:
-            problem = yield from video_export.problem_steps(turn_map.frame_size, DEFAULT_SPEED)
+            problem = yield from video_export.problem_steps(next(iter(timelapse.VIDEO_SIZES.values())))
         return turn_map, problem
 
     def show(result):

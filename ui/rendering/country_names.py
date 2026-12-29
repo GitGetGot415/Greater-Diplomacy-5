@@ -33,8 +33,11 @@ def clear_country_name_cache(map_screen):
         delattr(map_screen, '_country_name_blob_sort_cache')
 
 
-def _transformed_name_surfaces(map_screen, surf, shadow, blob):
-    """Return cached transformed text for a label at the current camera view."""
+def _transformed_name_surfaces(map_screen, surf, shadow, blob, smooth=False):
+    """Return cached transformed text for a label at the current camera view.
+
+    smooth blends the pixels of the text. The game map keeps them sharp.
+    """
     cache = getattr(map_screen, '_country_name_transform_cache', None)
     if cache is None:
         cache = {}
@@ -55,25 +58,29 @@ def _transformed_name_surfaces(map_screen, surf, shadow, blob):
     if cached is not None:
         return cached
 
-    scaled_text = pygame.transform.scale(surf, (scaled_w, scaled_h))
-    scaled_shadow = pygame.transform.scale(shadow, (scaled_w, scaled_h))
+    scale = pygame.transform.smoothscale if smooth else pygame.transform.scale
+    scaled_text = scale(surf, (scaled_w, scaled_h))
+    scaled_shadow = scale(shadow, (scaled_w, scaled_h))
     if abs(angle) > 2:
-        scaled_text = pygame.transform.rotate(scaled_text, angle)
-        scaled_shadow = pygame.transform.rotate(scaled_shadow, angle)
+        if smooth:
+            scaled_text = pygame.transform.rotozoom(scaled_text, angle, 1)
+            scaled_shadow = pygame.transform.rotozoom(scaled_shadow, angle, 1)
+        else:
+            scaled_text = pygame.transform.rotate(scaled_text, angle)
+            scaled_shadow = pygame.transform.rotate(scaled_shadow, angle)
 
     scaled_text = map_utils.apply_tilt(
         scaled_text, map_screen.camera.tilt_factor, APPLY_TILT_TO_TEXT)
     scaled_shadow = map_utils.apply_tilt(
         scaled_shadow, map_screen.camera.tilt_factor, APPLY_TILT_TO_TEXT)
-    scaled_text.set_alpha(255)
-    scaled_shadow.set_alpha(255)
 
     if len(cache) >= _TRANSFORMED_NAME_CACHE_LIMIT:
         cache.clear()
     cache[key] = (scaled_text, scaled_shadow)
     return scaled_text, scaled_shadow
 
-def draw_country_names(map_screen, surface):
+def draw_country_names(map_screen, surface, *, smooth=False):
+    """Draw a name on each landmass. A landmass can carry an opacity from 0 to 255."""
     # --- LAYER 3.5: COUNTRY NAMES ---
     # Keep tactical unit selection clear; active games follow the Names toggle.
     if map_screen.show_country_names and not (map_screen.session.tactical_mode and map_screen.session.selection_mode):
@@ -175,8 +182,12 @@ def draw_country_names(map_screen, surface):
                     if -200 < sx < surface.get_width() + 200 and 0 < sy < surface.get_height():
                         
                         scaled_text, scaled_shadow = _transformed_name_surfaces(
-                            map_screen, surf, shadow, blob)
+                            map_screen, surf, shadow, blob, smooth)
                         if scaled_text is not None:
+                            # Two landmasses of one country can share these surfaces.
+                            opacity = blob.get("opacity", 255)
+                            scaled_text.set_alpha(opacity)
+                            scaled_shadow.set_alpha(opacity)
                             # Center the rotated rect exactly on the calculated coordinates
                             txt_rect = scaled_text.get_rect(center=(int(sx), int(sy)))
                             

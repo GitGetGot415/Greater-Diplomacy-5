@@ -610,7 +610,7 @@ class FolderRowTests(SharedUiTestCase):
 
         screen = save_browser()
         button = button_named(screen, label)
-        turn_map = mock.MagicMock(turns=[("1", {})] * turn_count, frame_size=(2, 2))
+        turn_map = mock.MagicMock(turns=[("1", {})] * turn_count)
         turn_map.__len__.return_value = turn_count
         turn_map.turn_number.return_value = 1
         with mock.patch.object(load_game.timelapse, "saved_timelapse", return_value=turn_map), \

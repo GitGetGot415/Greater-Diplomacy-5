@@ -19,8 +19,10 @@ from data.io import browser_video
 from data.io.game_files import VIDEO_ENCODERS
 from data.platform import IS_WEB, LoadingSteps
 
-#: Every timelapse speed divides this rate, so each turn gets the same number of video frames.
+#: Pictures in each second of a video.
 VIDEO_FPS = 30
+#: The x264 quality. A lower number keeps more detail in thin borders and small names.
+VIDEO_QUALITY = 16
 STATUS = "Exporting Video..."
 GAME_ROOT = Path(__file__).resolve().parents[2]
 
@@ -38,38 +40,38 @@ def _encoder_path():
     return next((str(Path(folder) / name) for folder in folders if folder and (Path(folder) / name).is_file()), None)
 
 
-def problem_steps(size, speed):
+def problem_steps(size):
     """Return why this device cannot export videos, or None when it can.
 
     Use this with yield from in a loading stage. It yields None while a browser answers.
     """
     if IS_WEB:
-        supported = yield from browser_video.supported_steps(size, speed)
+        supported = yield from browser_video.supported_steps(size, VIDEO_FPS)
         return None if supported else "This browser cannot make MP4 videos."
     return None if _encoder_path() else "This version of the game has no video encoder."
 
 
-def export_steps(path, count, size, speed, draw):
+def export_steps(path, count, size, draw):
     """Return loading stages that write one picture for each index below count.
 
-    draw(index) returns a surface of size. speed is the number of pictures each second.
+    draw(index) returns a surface of size. The video shows VIDEO_FPS pictures each second.
     """
-    steps = (browser_video.encode_steps(path, count, size, speed, draw, STATUS) if IS_WEB
-             else _encode(path, count, size, speed, draw))
+    steps = (browser_video.encode_steps(path, count, size, VIDEO_FPS, draw, STATUS) if IS_WEB
+             else _encode(path, count, size, draw))
     return LoadingSteps(steps, count + 1)
 
 
-def _encoder_command(path, size, speed):
+def _encoder_command(path, size):
     return [
         _encoder_path(), "-loglevel", "error", "-y",
-        "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{size[0]}x{size[1]}", "-r", str(speed), "-i", "pipe:0",
+        "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{size[0]}x{size[1]}", "-r", str(VIDEO_FPS), "-i", "pipe:0",
         # Video players expect these color rules for large pictures.
         "-vf", "scale=out_color_matrix=bt709:out_range=tv",
-        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(VIDEO_FPS), "-movflags", "+faststart", path,
+        "-c:v", "libx264", "-crf", str(VIDEO_QUALITY), "-pix_fmt", "yuv420p", "-movflags", "+faststart", path,
     ]
 
 
-def _encode(path, count, size, speed, draw):
+def _encode(path, count, size, draw):
     """Write to a temporary file, so a failed export keeps an existing video."""
     descriptor, part_path = tempfile.mkstemp(prefix=".timelapse-", suffix=".mp4", dir=os.path.dirname(os.path.abspath(path)))
     os.close(descriptor)
@@ -77,7 +79,7 @@ def _encode(path, count, size, speed, draw):
         # A pipe for the errors could fill and stop the encoder, so they go to a file.
         with tempfile.TemporaryFile() as errors:
             encoder = subprocess.Popen(
-                _encoder_command(part_path, size, speed), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                _encoder_command(part_path, size), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                 stderr=errors, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             try:
                 for index in range(count):

@@ -18,7 +18,9 @@ PAN_KEYBIND_ACTIONS = {
 }
 
 class MapCamera:
-    def __init__(self, min_zoom):
+    def __init__(self, min_zoom, viewport=None):
+        # The part of the window that shows the map. None means the full window.
+        self.viewport = viewport or pygame.Rect(0, 0, c.SCREEN_WIDTH, c.SCREEN_HEIGHT)
         self.zoom = min_zoom
         self.target_zoom = min_zoom
         self.pos = pygame.Vector2(0, 0)
@@ -226,6 +228,7 @@ class MapCamera:
                 self.zoom += (self.target_zoom - self.zoom) * self.lerp_speed
             else:
                 mx, my = self._touch_zoom_anchor or pygame.mouse.get_pos()
+                mx, my = mx - self.viewport.x, my - self.viewport.y
                 world_x = (mx / self.zoom) + self.pos.x
                 if self_map.world.loop_map:
                     world_x %= self_map.world.map_w
@@ -263,7 +266,7 @@ class MapCamera:
             if not self_map.session.selection_mode and not getattr(self_map, "hide_raised_rect", False):
                 left_ui_offset = c.UI_LEFT_OFFSET
             min_x = -left_ui_offset / self.zoom
-            max_x = self_map.world.map_w - (c.SCREEN_WIDTH / self.zoom)
+            max_x = self_map.world.map_w - (self.viewport.width / self.zoom)
             self.pos.x = max(min_x, min(self.pos.x, max(min_x, max_x)))
 
         max_y = self_map.world.map_h - ((SCREEN_HEIGHT - self_map.total_ui_h) / (self.zoom * self.tilt_factor))

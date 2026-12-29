@@ -123,6 +123,20 @@ def _filled_slots(pixels, is_gap_slot):
     return _FILLED[2]
 
 
+def filled_province_slots(map_view):
+    """Return (pixels, slots), where slots also covers the thin black lines between provinces.
+
+    pixels is the ProvincePixels of the id map. pixels.slot_count marks a pixel with no province near it.
+    """
+    pixels = province_pixels.for_id_map(map_view.id_map)
+    is_gap_slot = np.ones(pixels.slot_count, dtype=bool)
+    for color_key in map_view.world.map_data:
+        slot = pixels.slot_for(color_key)
+        if slot is not None:
+            is_gap_slot[slot] = False
+    return pixels, _filled_slots(pixels, is_gap_slot)
+
+
 class _Layout:
     """One way of grouping provinces by owner, as a layer build resolved it.
 

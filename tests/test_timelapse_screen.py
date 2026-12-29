@@ -46,26 +46,71 @@ class TimelapseTestCase(unittest.TestCase):
 
 
 class TimelapseMapTests(TimelapseTestCase):
+    # The map is 64 by 32 pixels, so one map pixel is 10 picture pixels wide.
+    SIZE = (640, 360)
+    LEFT_POINT, RIGHT_POINT = (160, 170), (480, 170)
+
     def test_each_frame_shows_the_owners_of_its_own_turn(self):
         turn_map = two_province_map([("A", "A"), ("A", "B")])
-        frames = [turn_map.frame(index, show_names=False) for index in (0, 1, 0)]
-        left, right = (turn_map.map_size[0] // 4, 16), (turn_map.map_size[0] * 3 // 4, 16)
+        frames = [turn_map.frame(index, self.SIZE, show_names=False) for index in (0, 1, 0)]
 
-        self.assertEqual(frames[0].get_at(right), frames[0].get_at(left))
-        self.assertNotEqual(frames[1].get_at(right), frames[1].get_at(left))
-        self.assertEqual(frames[2].get_at(right), frames[0].get_at(right))
+        self.assertEqual(frames[0].get_at(self.RIGHT_POINT), frames[0].get_at(self.LEFT_POINT))
+        self.assertNotEqual(frames[1].get_at(self.RIGHT_POINT), frames[1].get_at(self.LEFT_POINT))
+        self.assertEqual(frames[2].get_at(self.RIGHT_POINT), frames[0].get_at(self.RIGHT_POINT))
+
+    def test_a_capture_spreads_from_the_border_of_the_new_owner(self):
+        turn_map = two_province_map([("A", "B"), ("A", "A")])
+        near, far = (400, 170), (600, 170)
+        start, middle, end = (turn_map.frame(position, self.SIZE, show_names=False) for position in (0, 0.5, 1))
+        self.assertEqual(middle.get_at(near), end.get_at(near))
+        self.assertEqual(middle.get_at(far), start.get_at(far))
+        self.assertNotEqual(start.get_at(far), end.get_at(far))
+
+    def test_the_spread_starts_and_ends_on_the_recorded_turns(self):
+        turn_map = two_province_map([("A", "B"), ("A", "A")])
+        view = pygame.Rect((0, 0), (self.SIZE[0], 340))
+
+        def pixels(position):
+            return pygame.surfarray.array3d(turn_map.frame(position, self.SIZE, show_names=False).subsurface(view)).astype(int)
+
+        for turn, close in ((0, 1e-6), (1, 1 - 1e-6)):
+            with self.subTest(turn=turn):
+                self.assertLessEqual(abs(pixels(turn) - pixels(close)).max(), 1)
+
+    def test_a_new_country_color_fades_during_the_turn(self):
+        turn_map = two_province_map([("A", "B")] * 2)
+        turn_map.turns[1][1]["nation_data"]["A"] = {"color": (20, 200, 20)}
+        reds = [turn_map.frame(position, self.SIZE, show_names=False).get_at(self.LEFT_POINT).r for position in (0, 0.5, 1)]
+        self.assertGreater(reds[0], reds[1])
+        self.assertGreater(reds[1], reds[2])
+
+    def test_an_area_shows_the_same_place_at_every_size(self):
+        turn_map = two_province_map([("A", "B")])
+        for area, owner in (((4, 8, 16), self.LEFT_POINT), ((44, 8, 16), self.RIGHT_POINT)):
+            expected = turn_map.frame(0, self.SIZE, show_names=False).get_at(owner)
+            for size in (self.SIZE, (1280, 720)):
+                with self.subTest(area=area, size=size):
+                    frame = turn_map.frame(0, size, area, show_names=False)
+                    self.assertEqual(frame.get_size(), size)
+                    self.assertEqual(frame.get_at((size[0] // 2, size[1] // 2)), expected)
+
+    def test_names_move_with_their_country_and_fade_when_it_is_gone(self):
+        turn_map = two_province_map([("A", "B"), ("A", "A")])
+        turn_map.frame(0.5, self.SIZE)
+        names = {blob["owner"]: blob for blob in turn_map.names.country_text_blobs}
+        # A moves from the middle of the left province to the middle of the map.
+        self.assertEqual(names["A"]["cx"], 24)
+        self.assertEqual(names["A"]["opacity"], 255)
+        self.assertEqual(names["B"]["opacity"], 128)
 
     def test_turns_are_in_number_order(self):
         turn_map = two_province_map([("A", "B")] * 3)
         self.assertEqual([turn_map.turn_number(index) for index in range(len(turn_map))], [9, 10, 11])
 
-    def test_a_frame_size_suits_the_video_encoder(self):
+    def test_the_video_sizes_suit_the_video_encoder(self):
         from ui.rendering import timelapse
-        for step in (2, 16):
-            with self.subTest(step=step), mock.patch.object(timelapse, "FRAME_SIZE_STEP", step):
-                turn_map = two_province_map([("A", "B")])
-                self.assertEqual([length % step for length in turn_map.frame_size], [0, 0])
-                self.assertEqual(turn_map.frame(0).get_size(), turn_map.frame_size)
+        for size in timelapse.VIDEO_SIZES.values():
+            self.assertEqual([length % 2 for length in size], [0, 0])
 
     def test_a_saved_timelapse_uses_the_saved_provinces(self):
         from data.map import history_io, load_map
@@ -82,7 +127,7 @@ class TimelapseMapTests(TimelapseTestCase):
         with mock.patch.object(load_map, "_read_save_metadata", return_value={"loop_map": True}), \
                 mock.patch.object(load_map, "_read_saved_provinces", return_value=provinces):
             turn_map = timelapse.saved_timelapse(directory)
-        turn_map.frame(0)
+        turn_map.frame(0, (64, 32))
         self.assertEqual(turn_map.turn_number(0), 5)
         self.assertEqual(turn_map.world.map_data[LEFT]["owner"], "A")
         self.assertTrue(turn_map.world.loop_map)
@@ -98,27 +143,82 @@ class TimelapseScreenTests(TimelapseTestCase):
         loaded.assert_called_once_with(10)
         self.assertTrue(screen.done)
 
-    def test_play_shows_turns_at_the_chosen_speed_and_stops_at_the_end(self):
+    def test_play_shows_every_time_at_the_typed_speed_and_stops_at_the_end(self):
         screen = self.viewer(turns=4)
-        screen.speed = 2
+        screen.seconds_field.set_text("0.5")
         with mock.patch.object(pygame.time, "get_ticks") as ticks:
             ticks.return_value = 1000
             screen.toggle_play()
             shown = []
             for ticks.return_value in (1400, 1500, 2100, 9000):
                 screen.update()
-                shown.append(screen.index)
-            self.assertEqual(shown, [0, 1, 2, 3])
+                shown.append((round(screen.position, 3), screen.index))
+            self.assertEqual(shown, [(0.8, 0), (1, 1), (2.2, 2), (3, 3)])
             self.assertFalse(screen.playing)
             # Play at the end starts again from the first turn.
             screen.toggle_play()
-        self.assertEqual((screen.index, screen.playing), (0, True))
+        self.assertEqual((screen.position, screen.playing), (0, True))
+
+    def test_pause_and_the_step_buttons_show_recorded_turns(self):
+        screen = self.viewer(turns=4)
+        for action, expected in ((screen.toggle_play, 1), (lambda: screen.step(1), 2), (lambda: screen.step(-1), 1)):
+            screen.playing = True
+            screen.show_position(1.5)
+            action()
+            self.assertEqual((screen.position, screen.playing), (expected, False))
+
+    def test_a_speed_that_is_not_a_usable_number_keeps_a_valid_one(self):
+        from screens.game import timelapse_screen
+
+        screen = self.viewer()
+        for text, expected in (("0.75", 0.75), ("abc", 0.75), ("", 0.75), ("nan", 0.75), ("inf", 0.75),
+                               ("0", timelapse_screen.MIN_TURN_SECONDS), ("9999", timelapse_screen.MAX_TURN_SECONDS)):
+            with self.subTest(text=text):
+                screen.seconds_field.set_text(text)
+                self.assertEqual(screen.turn_seconds, expected)
+                screen.update()
+                self.assertEqual(float(screen.seconds_field.text), expected)
+
+    def test_the_wheel_zooms_only_over_the_map(self):
+        from screens.game import timelapse_screen
+
+        screen = self.viewer()
+        camera = screen.turn_map.camera
+        full = camera.target_zoom
+        wheel = pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=1)
+        for position, zooms in (((5, 5), False), (timelapse_screen.MAP_RECT.center, True)):
+            # The full view of this tiny map can be larger than the normal zoom limit.
+            with self.subTest(position=position), mock.patch.object(timelapse_screen.c, "MAX_CAMERA_ZOOM", full * 4), \
+                    mock.patch("pygame.mouse.get_pos", return_value=position):
+                screen.handle_events([wheel])
+                self.assertEqual(camera.target_zoom > full, zooms)
+
+    def test_zoom_keeps_the_place_under_the_pointer(self):
+        from screens.game import timelapse_screen
+
+        screen = self.viewer()
+        camera, view = screen.turn_map.camera, timelapse_screen.MAP_RECT
+        # A zoomed map fills the view, so no edge moves the camera.
+        camera.zoom = camera.target_zoom = 60
+        camera.pos.update(24, 10)
+        camera.target_pos = pygame.Vector2(camera.pos)
+        pointer = view.x + 600, view.y + 200
+
+        def place():
+            return pygame.Vector2(600, 200) / camera.zoom + camera.pos
+
+        before = place()
+        camera.target_zoom = 80
+        with mock.patch("pygame.mouse.get_pos", return_value=pointer):
+            screen.update()
+        self.assertGreater(camera.zoom, 60)
+        self.assertLess(before.distance_to(place()), 0.02)
 
     def test_playing_keeps_the_same_buttons_so_a_press_is_not_lost(self):
         screen = self.viewer()
         before = list(screen.elements)
         screen.toggle_play()
-        screen.show_index(1)
+        screen.show_position(1)
         self.assertEqual(screen.elements, before)
 
     def test_dragging_the_slider_shows_a_turn_and_stops_playback(self):
@@ -136,12 +236,15 @@ class TimelapseScreenTests(TimelapseTestCase):
             screen.draw(self.surface)
         self.assertEqual([call.args[0] for call in frame.call_args_list], [0, 1])
 
-    def test_export_writes_every_turn_with_the_preview_settings(self):
+    def test_export_writes_the_full_time_with_the_preview_settings(self):
         from screens.game import timelapse_screen
+        from ui.rendering import timelapse
 
         screen = self.viewer()
-        screen.next_speed()
+        screen.seconds_field.set_text("0.7")
         screen.toggle_names()
+        screen.turn_map.camera.pos.x += 3
+        area = screen.turn_map.shown_area()
         with mock.patch.object(timelapse_screen.file_exchange, "export_file") as export:
             button_named(screen, "Export Video").callback()
         file_name, produce = export.call_args.args
@@ -149,10 +252,17 @@ class TimelapseScreenTests(TimelapseTestCase):
         with mock.patch.object(timelapse_screen.video_export, "export_steps") as steps, \
                 mock.patch.object(screen.turn_map, "frame") as frame:
             self.assertIs(produce("chosen.mp4"), steps.return_value)
-            path, count, size, speed, draw = steps.call_args.args
-            draw(2)
-        self.assertEqual((path, count, size, speed), ("chosen.mp4", 3, screen.turn_map.frame_size, screen.speed))
-        frame.assert_called_once_with(2, False)
+            path, count, size, draw = steps.call_args.args
+            for picture in range(count):
+                draw(picture)
+        rate = timelapse_screen.video_export.VIDEO_FPS
+        self.assertEqual((path, count), ("chosen.mp4", round(3 * 0.7 * rate)))
+        self.assertEqual(size, timelapse.VIDEO_SIZES[screen.video_size])
+        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False)})
+        # Each turn starts at its exact time, and the last turn stays for a full turn.
+        positions = [call.args[0] for call in frame.call_args_list]
+        self.assertAlmostEqual(positions[rate], 1 / 0.7)
+        self.assertEqual(sum(position >= 2 - 1e-9 for position in positions), round(0.7 * rate))
 
     def test_export_is_disabled_when_the_device_cannot_make_a_video(self):
         self.assertTrue(button_named(self.viewer(export_problem="No encoder."), "Export Video").disabled)

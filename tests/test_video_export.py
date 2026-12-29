@@ -49,12 +49,12 @@ class ExportTestCase(unittest.TestCase):
 @unittest.skipUnless(video_export._encoder_path(), "No video encoder for this system")
 class DesktopExportTests(ExportTestCase):
     def test_every_picture_reaches_the_finished_video(self):
-        steps = video_export.export_steps(self.path, 3, SIZE, 10, draw)
+        steps = video_export.export_steps(self.path, 3, SIZE, draw)
         self.assertEqual(len(list(steps)), steps.total)
         with open(self.path, "rb") as file:
             table = sample_table(file.read())
         frames = struct.unpack(">I", table["stsz"][8:12])[0]
-        self.assertEqual(frames, 3 * video_export.VIDEO_FPS // 10)
+        self.assertEqual(frames, 3)
         self.assertEqual(os.listdir(self.directory), ["timelapse.mp4"])
 
     def test_a_failed_export_keeps_the_existing_video_and_no_partial_file(self):
@@ -71,7 +71,7 @@ class DesktopExportTests(ExportTestCase):
                 with open(self.path, "wb") as file:
                     file.write(b"earlier video")
                 with self.assertRaises(error):
-                    list(video_export.export_steps(self.path, 3, size, 10, draw_picture))
+                    list(video_export.export_steps(self.path, 3, size, draw_picture))
                 with open(self.path, "rb") as file:
                     self.assertEqual(file.read(), b"earlier video")
                 self.assertEqual(os.listdir(self.directory), ["timelapse.mp4"])
@@ -80,7 +80,7 @@ class DesktopExportTests(ExportTestCase):
 class UnsupportedSystemTests(unittest.TestCase):
     def test_a_missing_encoder_gives_a_reason(self):
         with mock.patch.object(video_export, "VIDEO_ENCODERS", {}), self.assertRaises(StopIteration) as answer:
-            next(video_export.problem_steps(SIZE, 5))
+            next(video_export.problem_steps(SIZE))
         self.assertTrue(answer.exception.value)
 
 
