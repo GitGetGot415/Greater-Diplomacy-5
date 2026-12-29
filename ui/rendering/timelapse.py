@@ -285,6 +285,7 @@ class TimelapseMap:
         """Return the moving borders between a turn and the next one."""
         old, new = self._owners(index), self._owners(index + 1)
         pixels, slots = refresh_map.filled_province_slots(self)
+        shown_slots = refresh_map.shown_province_slots(self)[1]
         if self.slot_pixels is None:
             self.slot_pixels = capture_spread.SlotPixels(slots, pixels.slot_count + 1)
         groups = self._capture_groups(old, new)
@@ -309,7 +310,7 @@ class TimelapseMap:
         for rect, window in self._tiles_near(*self.slot_pixels.of(np.flatnonzero((group > 0) | fades))):
             window_slots = slots[window]
             moves.add_tile(rect, old_owner[window_slots], new_owner[window_slots], delays[window],
-                           old_owner[pixels.slots[window]] > 0, fades[window_slots].any())
+                           old_owner[shown_slots[window]] > 0, fades[window_slots].any())
         return moves
 
     def _owner_colors(self, owners, index, other_index):
@@ -359,8 +360,9 @@ class TimelapseMap:
             run_background(self._prepare, index)
 
     def clear_pictures(self):
-        """Draw every turn again, for example with a new water color."""
+        """Draw every turn again after a map setting changes."""
         with self.turn_lock:
+            self.slot_pixels = None
             for results in (self.turn_pictures, self.moves, self.views):
                 results.clear()
 
@@ -451,8 +453,10 @@ class _MovingBorders:
     def add_tile(self, rect, old, new, delays, is_province, fades):
         """Add a part of the map that changes. The arrays also cover the pixels around it that its shading needs."""
         changes = ~np.isnan(delays)
+        # A map without province gaps also has no line at a moving border.
+        lines = changes & is_province & c.SHOW_PROVINCE_GAPS
         self.tiles.append(SimpleNamespace(rect=rect, old=old, new=new, delays=delays, is_province=is_province, fades=fades,
-                                          changes=changes & is_province, count=np.count_nonzero(changes), shown=(0, None)))
+                                          lines=lines, count=np.count_nonzero(changes), shown=(0, None)))
 
     def show(self, share):
         """Change the picture to this share of the turn."""
@@ -474,7 +478,7 @@ class _MovingBorders:
             owners = np.where(captured, tile.new, tile.old)
             levels = refresh_map.shading_levels(owners, self.is_land[owners])
             # Borders and the lines between provinces are black.
-            line = refresh_map.border_line(owners, tile.changes & captured, tile.changes & ~captured)
+            line = refresh_map.border_line(owners, tile.lines & captured, tile.lines & ~captured)
             picture = values[levels, owners * (tile.is_province & ~line)]
             pygame.surfarray.pixels2d(self.picture)[tile.rect.left:tile.rect.right, tile.rect.top:tile.rect.bottom] = picture[inner]
 

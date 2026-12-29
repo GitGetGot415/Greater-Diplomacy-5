@@ -139,6 +139,7 @@
         "compact_unit_marker_zoom": 2.0,
         "music_pitch_timeline": "STATIC",
         "show_unclaimed": true,
+        "show_province_gaps": true,
         "center_on_clicked_unit": false,
         "openrouter_api_key": "",
         "openrouter_model": "inclusionai/ling-3.0-tiny:free",

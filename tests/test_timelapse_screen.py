@@ -8,6 +8,7 @@ from unittest import mock
 
 import pygame
 
+import data.constants as c
 from tests import app_harness
 
 COLORS = {"A": (200, 20, 20), "B": (20, 20, 200)}
@@ -46,6 +47,11 @@ class TimelapseTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.controller, cls.surface = app_harness.boot()
+
+    def setUp(self):
+        gaps = mock.patch.object(c, "SHOW_PROVINCE_GAPS", True)
+        gaps.start()
+        self.addCleanup(gaps.stop)
 
     def viewer(self, turns=3, **options):
         from screens.game.timelapse_screen import TimelapseScreen
@@ -94,6 +100,18 @@ class TimelapseMapTests(TimelapseTestCase):
                 moving = turn_map.frame(columns / 32, self.SIZE, show_names=False).subsurface(view)
                 normal = two_province_map([("A", "B")], line=31 + columns).frame(0, self.SIZE, show_names=False).subsurface(view)
                 self.assertEqual(pygame.image.tobytes(moving, "RGB"), pygame.image.tobytes(normal, "RGB"))
+
+    def test_hidden_province_gaps_leave_no_black_lines(self):
+        def black_pixels(turn_map, position):
+            picture = pygame.surfarray.array3d(turn_map.frame(position, self.SIZE, show_names=False).subsurface((0, 0, 640, 340)))
+            return int((picture.max(axis=2) == 0).sum())
+
+        owners = [("A", "B"), ("A", "A")]
+        for position in (0, 0.5, 1):
+            with self.subTest(position=position):
+                self.assertGreater(black_pixels(two_province_map(owners, line=31), position), 0)
+                with mock.patch.object(c, "SHOW_PROVINCE_GAPS", False):
+                    self.assertEqual(black_pixels(two_province_map(owners, line=31), position), 0)
 
     def test_a_new_country_color_fades_during_the_turn(self):
         turn_map = two_province_map([("A", "B")] * 2)
@@ -444,6 +462,20 @@ class TimelapseScreenTests(TimelapseTestCase):
             modal_stack.active().update()
             screen.draw(self.surface)
             self.assertEqual(screen.preview.get_at((5, 5))[:3], new_color)
+
+    def test_hidden_province_gaps_show_after_settings(self):
+        from ui.navigation import modal_stack
+
+        screen = self.open_viewer(mock.Mock())
+        screen.show_position(0.5)
+        screen.draw(self.surface)
+        screen.open_overlay("SETTINGS")
+        with mock.patch.object(c, "SHOW_PROVINCE_GAPS", False), \
+                mock.patch.object(screen.turn_map, "clear_pictures", wraps=screen.turn_map.clear_pictures) as clear:
+            modal_stack.active().screen.exit_screen()
+            modal_stack.active().update()
+            screen.draw(self.surface)
+            clear.assert_called_once_with()
 
     def test_the_map_button_needs_two_recorded_turns(self):
         from screens.game import map_buttons

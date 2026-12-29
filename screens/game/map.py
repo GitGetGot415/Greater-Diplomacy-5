@@ -175,6 +175,7 @@ class Map(StateAccess, Screen):
 
     def on_enter(self, app, previous):
         self.controller = app
+        self.update_province_gaps()
         queries.prepare_presentation_supply(self)
         self.refresh_ui()
         self._resource_hud_economy_key = None
@@ -450,7 +451,8 @@ class Map(StateAccess, Screen):
         if self.load_path and not self.session.selection_mode and not self.session.is_editor:
             self.focus_camera_on_country(self.session.player_country)
 
-        self.active_map = self.political_map if self.base_layer == "POLITICAL" else self.terrain_map
+        self._shows_province_gaps = c.SHOW_PROVINCE_GAPS
+        self.active_map = self.political_map if self.base_layer == "POLITICAL" else refresh_map.shown_terrain_map(self)
         self.map_mode = self.base_layer
 
     def _init_selection_state(self):
@@ -818,7 +820,7 @@ class Map(StateAccess, Screen):
         if layer_name.lower() in self.ON_DEMAND_LAYERS:
             self.rebuild_on_demand_layer(layer_name.lower())
         layer_map = {
-            "TERRAIN": self.terrain_map,
+            "TERRAIN": refresh_map.shown_terrain_map(self),
             "POLITICAL": self.political_map,
             "RELATIONS": self.relations_map,
             "FACTIONS": self.factions_map,
@@ -1039,6 +1041,15 @@ class Map(StateAccess, Screen):
         """Rebuild a layer because its view opens now."""
         map_renderer.clear_viewport_scale_cache(self)
         self.MAP_LAYER_REFRESHERS[layer](self)
+
+    def update_province_gaps(self):
+        """Draw the map again after Settings changes the space between provinces."""
+        if self._shows_province_gaps == c.SHOW_PROVINCE_GAPS:
+            return
+        self._shows_province_gaps = c.SHOW_PROVINCE_GAPS
+        self.refresh_map_layers(*self.ALL_MAP_LAYERS)
+        if self.map_mode == "TERRAIN":
+            self.active_map = refresh_map.shown_terrain_map(self)
 
     def refresh_diplomacy_maps(self):
         """Unified helper to quickly refresh only diplomacy-related overlays."""

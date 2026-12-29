@@ -314,6 +314,9 @@ class ResearchIndexTests(unittest.TestCase):
 
 class MapSurfaceCacheTests(unittest.TestCase):
     def setUp(self):
+        gaps = mock.patch.object(c, "SHOW_PROVINCE_GAPS", True)
+        gaps.start()
+        self.addCleanup(gaps.stop)
         self.screen = map_double(
             id_map=pygame.Surface((12, 6)), map_mode="POLITICAL", player_country="A",
             nation_colors={"A": (200, 30, 20), "B": (30, 200, 20)},
@@ -832,6 +835,9 @@ class MapLayerShadingTests(unittest.TestCase):
     COLUMNS, ROWS = 16, 10
 
     def setUp(self):
+        gaps = mock.patch.object(c, "SHOW_PROVINCE_GAPS", True)
+        gaps.start()
+        self.addCleanup(gaps.stop)
         self.rng = random.Random(7)
         self.owners = ["A", "B", "C", "D"]
         self.screen = map_double(
@@ -910,15 +916,75 @@ class MapLayerShadingTests(unittest.TestCase):
         before = self.political()
         province = self.screen.world.id_to_province[5]
         map_utils.update_single_province_surface(
-            self.screen.political_map, self.screen.id_map, province["map_color"], [1, 2, 3])
+            self.screen.political_map, self.screen, province["map_color"], [1, 2, 3])
         after = pygame.surfarray.array3d(self.screen.political_map)
         inside = np.all(pygame.surfarray.array3d(self.screen.id_map) == province["map_color"], axis=2)
         self.assertTrue(np.all(after[inside] == (1, 2, 3)))
         self.assertTrue(np.array_equal(after[~inside], before[~inside]))
         # A color no pixel shows paints nothing.
         map_utils.update_single_province_surface(
-            self.screen.political_map, self.screen.id_map, (250, 251, 252), (9, 9, 9))
+            self.screen.political_map, self.screen, (250, 251, 252), (9, 9, 9))
         self.assertTrue(np.array_equal(pygame.surfarray.array3d(self.screen.political_map), after))
+
+    def test_hidden_province_gaps_join_provinces_but_keep_empty_areas(self):
+        from ui.rendering import map_utils
+
+        # A large area with no province, over parts of four provinces.
+        self.screen.id_map.fill((0, 0, 0), (30, 30, 12, 12))
+        for province in self.screen.world.map_data.values():
+            province["terrain"], province["owner"] = "plains", "A"
+        self.screen.terrain_map = self.screen.id_map.copy()
+        shown = self.political()
+        line = self.CELL * 3 - 1, 4
+        self.assertEqual(tuple(shown[line]), (0, 0, 0))
+        self.assertIs(refresh_map.shown_terrain_map(self.screen), self.screen.terrain_map)
+
+        with mock.patch.object(c, "SHOW_PROVINCE_GAPS", False):
+            joined = self.political()
+            terrain = pygame.surfarray.array3d(refresh_map.shown_terrain_map(self.screen))
+            empty = np.zeros(joined.shape[:2], dtype=bool)
+            empty[30:42, 30:42] = True
+            for name, picture in (("political", joined), ("terrain", terrain)):
+                with self.subTest(layer=name):
+                    self.assertTrue((picture.any(axis=2) != empty).all())
+            # All land has one owner, so nothing far from the empty area shows where a province ends.
+            self.assertEqual(len(np.unique(joined[:20].reshape(-1, 3), axis=0)), 1)
+
+            # The editor brush paints a province together with its part of the lines.
+            painted = np.zeros(joined.shape[:2], dtype=bool)
+            for color in self.screen.world.map_data:
+                map_utils.update_single_province_surface(self.screen.political_map, self.screen, color, (1, 2, 3))
+            painted = (pygame.surfarray.array3d(self.screen.political_map) == (1, 2, 3)).all(axis=2)
+            self.assertTrue((painted != empty).all())
+        self.assertTrue(np.array_equal(self.political()[line], shown[line]))
+
+    def test_a_hidden_line_leaves_no_mark_where_it_meets_a_coast(self):
+        def picture(turns, line):
+            """Land on one side of a coast. line splits the land into two provinces."""
+            colors = np.zeros((24, 24, 3), dtype=np.uint8)
+            colors[:12], colors[13:] = (1, 7, 9), (3, 7, 9)
+            if line:
+                colors[:12, 13:], colors[:12, 12] = (2, 7, 9), 0
+            self.screen.id_map = pygame.surfarray.make_surface(np.rot90(colors, turns))
+            return self.political()
+
+        for number, terrain in ((1, "plains"), (2, "plains"), (3, "ocean")):
+            self.screen.world.map_data[(number, 7, 9)].update(terrain=terrain, owner="A")
+        with mock.patch.object(c, "SHOW_PROVINCE_GAPS", False):
+            for turns in range(4):
+                with self.subTest(turns=turns):
+                    # The map edge also crosses the line, so compare only the pixels around the coast.
+                    split, whole = (np.rot90(picture(turns, line), -turns)[6:18, 6:18] for line in (True, False))
+                    self.assertTrue(np.array_equal(split, whole))
+
+    def test_hidden_province_gaps_leave_no_lines_in_the_fog(self):
+        with mock.patch.object(queries, "get_map_fog_visibility", return_value=(set(), set())), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.screen.world.scenario_settings["fog_of_war_strength"] = "lite"
+            for gaps, alphas in ((True, 2), (False, 1), (True, 2)):
+                with self.subTest(gaps=gaps), mock.patch.object(c, "SHOW_PROVINCE_GAPS", gaps):
+                    refresh_map.refresh_fog_map(self.screen)
+                    self.assertEqual(len(np.unique(pygame.surfarray.array_alpha(self.screen.fog_map))), alphas)
 
 
 if __name__ == "__main__":

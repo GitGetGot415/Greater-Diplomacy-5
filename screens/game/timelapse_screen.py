@@ -270,15 +270,17 @@ class TimelapseScreen(Screen):
         """Open Settings or Music. Back returns to the same time and view, and the timelapse stays paused."""
         self.playing = False
         self.update_controls()
-        water = c.OCEAN_DARK_BLUE
+        look = c.OCEAN_DARK_BLUE, c.SHOW_PROVINCE_GAPS
 
         def closed():
-            if c.OCEAN_DARK_BLUE != water:
+            if (c.OCEAN_DARK_BLUE, c.SHOW_PROVINCE_GAPS) != look:
                 self.turn_map.clear_pictures()
                 self.preview_key = None
             if state == "SETTINGS":
-                # The screen under the timelapse can show a setting that changed.
-                self.controller.active_state.on_enter(self.controller, self.controller.states[state])
+                # The game map uses the same shading caches as the worker of the timelapse.
+                with self.turn_map.turn_lock:
+                    # The screen under the timelapse can show a setting that changed.
+                    self.controller.active_state.on_enter(self.controller, self.controller.states[state])
 
         screen_runner.open_state_over(self.controller, state, self, closed)
 

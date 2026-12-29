@@ -85,6 +85,42 @@ def _fill_gaps(slots, is_gap_slot, gap):
     return filled
 
 
+# The neighbors that close a line, as np.roll steps along (x, y). The first province in this order gets the pixel.
+# The three neighbors above and to the left come first, so all pixels along a coast choose the same side.
+_LINE_NEIGHBORS = ((0, 1), (1, 1), (1, 0), (-1, 1), (1, -1), (-1, 0), (0, -1), (-1, -1))
+
+
+def _fill_lines(slots, is_gap_slot, gap):
+    """Fill the gaps for a map that hides them.
+
+    _fill_gaps leaves one odd pixel where a line between provinces meets a coast,
+    which would show the hidden line. This fill also looks at diagonal neighbors,
+    so a coast looks the same with and without a line behind it.
+    """
+    filled = np.where(is_gap_slot[slots], slots.dtype.type(gap), slots)
+    for _ in range(_GAP_FILL_REACH):
+        before = filled.copy()
+        for step in _LINE_NEIGHBORS:
+            is_gap = filled == gap
+            np.copyto(filled, np.roll(before, step, (0, 1)), where=is_gap)
+    return filled
+
+
+def _widen(mask, combine):
+    """Combine each pixel of a mask with the pixels up to _GAP_FILL_REACH away."""
+    for axis in (0, 1):
+        for _ in range(_GAP_FILL_REACH):
+            mask = combine(combine(mask, np.roll(mask, 1, axis)), np.roll(mask, -1, axis))
+    return mask
+
+
+def _close_lines(is_gap, filled, gap):
+    """Give the lines between provinces to those provinces, but keep larger areas without a province empty."""
+    # Only an area that is wider than two fills keeps pixels here, and they grow back to its full size.
+    empty = _widen(_widen(is_gap, np.logical_and), np.logical_or)
+    return np.where(empty, filled.dtype.type(gap), filled)
+
+
 def shading_levels(owner_2d, is_land):
     """Works out which shading band every pixel falls in.
 
@@ -136,10 +172,35 @@ _FILLED = None
 
 def _filled_slots(pixels, is_gap_slot):
     global _FILLED
-    key = is_gap_slot.tobytes()
+    key = is_gap_slot.tobytes(), c.SHOW_PROVINCE_GAPS
     if _FILLED is None or _FILLED[0] is not pixels or _FILLED[1] != key:
-        _FILLED = (pixels, key, _fill_gaps(pixels.slots, is_gap_slot, pixels.slot_count))
+        fill = _fill_gaps if c.SHOW_PROVINCE_GAPS else _fill_lines
+        _FILLED = (pixels, key, fill(pixels.slots, is_gap_slot, pixels.slot_count))
     return _FILLED[2]
+
+
+# The slots of the last map that hides its province gaps.
+_CLOSED = None
+
+
+def _shown_slots(pixels, is_gap_slot):
+    """Return the slot that each pixel shows. pixels.slot_count marks an empty pixel.
+
+    The province gap setting decides if the lines between provinces are empty.
+    """
+    global _CLOSED
+    if c.SHOW_PROVINCE_GAPS:
+        return pixels.slots
+    filled = _filled_slots(pixels, is_gap_slot)
+    if _CLOSED is None or _CLOSED[0] is not filled:
+        _CLOSED = (filled, _close_lines(is_gap_slot[pixels.slots], filled, pixels.slot_count))
+    return _CLOSED[1]
+
+
+def shown_province_slots(map_view):
+    """Return (pixels, slots) with the slot that each pixel shows on every map layer. See _shown_slots."""
+    pixels = province_pixels.for_id_map(map_view.id_map)
+    return pixels, _shown_slots(pixels, _gap_slots(pixels, map_view))
 
 
 def filled_province_slots(map_view):
@@ -148,12 +209,54 @@ def filled_province_slots(map_view):
     pixels is the ProvincePixels of the id map. pixels.slot_count marks a pixel with no province near it.
     """
     pixels = province_pixels.for_id_map(map_view.id_map)
+    return pixels, _filled_slots(pixels, _gap_slots(pixels, map_view))
+
+
+def _gap_slots(pixels, map_view):
+    """Mark the id map colors that no province uses."""
     is_gap_slot = np.ones(pixels.slot_count, dtype=bool)
     for color_key in map_view.world.map_data:
         slot = pixels.slot_for(color_key)
         if slot is not None:
             is_gap_slot[slot] = False
-    return pixels, _filled_slots(pixels, is_gap_slot)
+    return is_gap_slot
+
+
+def shown_pixels_of(map_view, color_key):
+    """Return (xs, ys) of the pixels that show a province, or None when no pixel shows it."""
+    pixels = province_pixels.for_id_map(map_view.id_map)
+    slot = pixels.slot_for(color_key)
+    if slot is None:
+        return None
+    if c.SHOW_PROVINCE_GAPS:
+        return pixels.pixels_of(slot)
+    slots = shown_province_slots(map_view)[1]
+    x0, x1, y0, y1 = pixels.bounds_of(slot)
+    # The gap fill reaches this far, also across the map edges.
+    columns = np.arange(x0 - _GAP_FILL_REACH, x1 + _GAP_FILL_REACH) % slots.shape[0]
+    rows = np.arange(y0 - _GAP_FILL_REACH, y1 + _GAP_FILL_REACH) % slots.shape[1]
+    xs, ys = np.nonzero(slots[np.ix_(columns, rows)] == slot)
+    return columns[xs], rows[ys]
+
+
+def shown_terrain_map(map_screen):
+    """Return the terrain picture for the province gap setting. Saves keep the original terrain_map."""
+    if c.SHOW_PROVINCE_GAPS:
+        return map_screen.terrain_map
+    cache = map_screen._map_surface_cache
+    cached = cache.get("shown_terrain")
+    if cached is None or cached[0] is not map_screen.terrain_map:
+        pixels, slots = shown_province_slots(map_screen)
+        surface = map_screen.terrain_map.copy()
+        colors = pygame.surfarray.pixels3d(surface)
+        # A province has one terrain color, so any of its pixels gives it.
+        slot_color = np.zeros((pixels.slot_count + 1, 3), dtype=np.uint8)
+        slot_color[pixels.slots] = colors
+        lines = (slots != pixels.slots) & (slots != pixels.slot_count)
+        colors[lines] = slot_color[slots[lines]]
+        del colors  # Unlocks the surface.
+        cached = cache["shown_terrain"] = (map_screen.terrain_map, surface)
+    return cached[1]
 
 
 class _Layout:
@@ -234,7 +337,8 @@ class _Layout:
 # the cache keeps its oldest entries until it is full rather than clearing, and
 # a miss patches the closest entry instead of sweeping the whole map again.
 _LEVEL_CACHE = {}
-_LEVEL_CACHE_PIXELS = None
+# The pixels and the province gap setting of the cached levels.
+_LEVEL_CACHE_SOURCE = (None, None)
 # Political, cores and faction territories are each rebuilt every turn, and
 # each must still find its previous turn's entry, with room for a preview.
 _LEVEL_CACHE_LIMIT = 6
@@ -243,10 +347,10 @@ _PATCH_AREA_LIMIT = 0.25
 
 
 def _cached_shading_levels(layout, layout_key):
-    global _LEVEL_CACHE_PIXELS
-    if _LEVEL_CACHE_PIXELS is not layout.pixels:
+    global _LEVEL_CACHE_SOURCE
+    if _LEVEL_CACHE_SOURCE[0] is not layout.pixels or _LEVEL_CACHE_SOURCE[1] != c.SHOW_PROVINCE_GAPS:
         _LEVEL_CACHE.clear()
-        _LEVEL_CACHE_PIXELS = layout.pixels
+        _LEVEL_CACHE_SOURCE = layout.pixels, c.SHOW_PROVINCE_GAPS
 
     entry = _LEVEL_CACHE.pop(layout_key, None)
     if entry is None:
@@ -276,7 +380,7 @@ def invalidate_map_surface_cache(map_screen, *attrs):
     index for the manual Refresh Maps action, including externally edited map
     assets.
     """
-    global _FILLED
+    global _FILLED, _CLOSED
     # Optional for editor/test screens that have not rendered a layer yet.
     cache = map_screen._map_surface_cache
     if cache is not None:
@@ -289,7 +393,7 @@ def invalidate_map_surface_cache(map_screen, *attrs):
         map_screen._fog_surface_cache = None
     if not attrs:
         _LEVEL_CACHE.clear()
-        _FILLED = None
+        _FILLED = _CLOSED = None
         province_pixels.clear()
 
 
@@ -327,11 +431,11 @@ def _build_map_surface(map_screen, get_owner_and_color, inputs=None):
     slot_count = pixels.slot_count
 
     # One entry per id-map color. Colors no province uses stay owner 0 and
-    # black, and so does the extra last entry the gap fill uses as its marker.
+    # black, and so does the extra last entry that marks an empty pixel.
     owner_to_int = {}
     owner_seq = []
     slot_owner = np.zeros(slot_count + 1, dtype=np.uint32)
-    slot_color = np.zeros((slot_count, 3), dtype=np.uint8)
+    slot_color = np.zeros((slot_count + 1, 3), dtype=np.uint8)
     for color_key, owner, color in inputs:
         if owner not in owner_to_int:
             owner_to_int[owner] = len(owner_to_int) + 1
@@ -359,8 +463,8 @@ def _build_map_surface(map_screen, get_owner_and_color, inputs=None):
     new_surf = pygame.Surface(map_screen.id_map.get_size())
     mapped = shaded_pixel_values(new_surf, slot_color).ravel()
     index = level.astype(np.uint32)
-    index *= slot_count
-    index += pixels.slots
+    index *= slot_count + 1
+    index += _shown_slots(pixels, layout.is_gap_slot)
     pygame.surfarray.blit_array(new_surf, mapped[index])
 
     # Now that the water is actually (255, 0, 255), this will punch out the transparency mask.
@@ -389,12 +493,12 @@ def _refresh_mode(map_screen, label, attr, mode, get_data):
     if cache is None:
         cache = map_screen._map_surface_cache = {}
     cached = cache.get(attr)
-    if (cached is not None and cached[0] is map_screen.id_map and cached[1] == inputs
+    if (cached is not None and cached[0] is map_screen.id_map and cached[1] == inputs and cached[3] == c.SHOW_PROVINCE_GAPS
             and getattr(map_screen, attr, None) is cached[2]):
         surface = cached[2]
     else:
         surface = _build_map_surface(map_screen, get_data, inputs=inputs)
-        cache[attr] = (map_screen.id_map, inputs, surface)
+        cache[attr] = (map_screen.id_map, inputs, surface, c.SHOW_PROVINCE_GAPS)
     setattr(map_screen, attr, surface)
     if map_screen.map_mode == mode:
         map_screen.active_map = surface
@@ -667,18 +771,18 @@ def refresh_fog_map(map_screen):
     inputs = tuple(inputs)
     # Optional for lightweight screen doubles; Map owns the live cache.
     cached = map_screen._fog_surface_cache
-    if cached is not None and cached[0] is map_screen.id_map and cached[1] == inputs:
+    if cached is not None and cached[0] is map_screen.id_map and cached[1] == inputs and cached[3] == c.SHOW_PROVINCE_GAPS:
         map_screen.fog_map = cached[2]
         return
 
     # Colors no province uses stay fully fogged.
-    pixels = province_pixels.for_id_map(map_screen.id_map)
-    slot_alpha = np.full(pixels.slot_count, FOG_OF_WAR_ALPHA, dtype=np.uint8)
+    pixels, shown_slots = shown_province_slots(map_screen)
+    slot_alpha = np.full(pixels.slot_count + 1, FOG_OF_WAR_ALPHA, dtype=np.uint8)
     for color_key, alpha in inputs:
         slot = pixels.slot_for(color_key)
         if slot is not None:
             slot_alpha[slot] = alpha
-    alpha_2d = slot_alpha[pixels.slots]
+    alpha_2d = slot_alpha[shown_slots]
 
     fog_surf = pygame.Surface(map_screen.id_map.get_size(), pygame.SRCALPHA)
     fog_surf.fill((0, 0, 0, 0)) # Base transparent layer
@@ -694,5 +798,5 @@ def refresh_fog_map(map_screen):
     del rgb_array
 
     map_screen.fog_map = fog_surf
-    map_screen._fog_surface_cache = (map_screen.id_map, inputs, fog_surf)
+    map_screen._fog_surface_cache = (map_screen.id_map, inputs, fog_surf, c.SHOW_PROVINCE_GAPS)
     print(f"Fog map refreshed in {pygame.time.get_ticks() - timer} ms")

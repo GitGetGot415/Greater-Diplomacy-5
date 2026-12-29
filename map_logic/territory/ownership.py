@@ -104,7 +104,7 @@ def conquer_province(context, province, new_owner, *, refresh_visuals=True, chec
             refresh_map.invalidate_map_surface_cache(context, "political_map")
             map_utils.update_single_province_surface(
                 context.political_map, 
-                context.id_map, 
+                context, 
                 province["map_color"], 
                 new_color
             )
@@ -327,7 +327,7 @@ def refresh_core_tint(context, province, cores=None):
     color = get_mixed_core_color(cores) if cores is not None else (255, 255, 255)
     refresh_map.invalidate_map_surface_cache(context, "cores_map")
     map_utils.update_single_province_surface(
-        context.cores_map, context.id_map, province["map_color"], color)
+        context.cores_map, context, province["map_color"], color)
     if context.map_mode == "CORES":
         context.active_map = context.cores_map
 

@@ -1,7 +1,7 @@
 import pygame
 
 import data.constants as c
-from ui.rendering import province_pixels
+from ui.rendering import refresh_map
 
 def avoid_chroma(color):
     """Nudges a nation color off the chroma key used as the map's colorkey.
@@ -16,20 +16,19 @@ def avoid_chroma(color):
         return (r - 1, g, b)
     return color
 
-def update_single_province_surface(political_surf, id_map, province_color_id, new_nation_color):
+def update_single_province_surface(political_surf, map_view, province_color_id, new_nation_color):
     """
-    Paints exactly the pixels of one province, in one flat color.
+    Paints exactly the pixels that show one province, in one flat color.
     Guarantees other tiles remain untouched.
 
     The province's pixels come from the id map's cached index, so a repaint
     touches only that province instead of scanning the whole id map for its
     color and blitting a map-sized sticker.
     """
-    pixels = province_pixels.for_id_map(id_map)
-    slot = pixels.slot_for(province_color_id)
-    if slot is None:
+    shown = refresh_map.shown_pixels_of(map_view, province_color_id)
+    if shown is None:
         return  # No pixel shows this color.
-    xs, ys = pixels.pixels_of(slot)
+    xs, ys = shown
     surface_pixels = pygame.surfarray.pixels3d(political_surf)
     surface_pixels[xs, ys] = tuple(new_nation_color)[:3]
     del surface_pixels  # Unlocks the surface.

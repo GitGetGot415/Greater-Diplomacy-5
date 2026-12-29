@@ -187,6 +187,9 @@ COMPACT_UNIT_MARKER_ZOOM = DEFAULT_COMPACT_UNIT_MARKER_ZOOM
 DEFAULT_SHOW_UNCLAIMED = get_starting_value("settings_config.json", "show_unclaimed")
 SHOW_UNCLAIMED = DEFAULT_SHOW_UNCLAIMED
 
+# Show the thin lines between provinces on every map. Without them, neighbors with one owner look like one area.
+SHOW_PROVINCE_GAPS = get_starting_value("settings_config.json", "show_province_gaps")
+
 # Center the camera on a unit when the player left-clicks it on the map or its row in Orders.
 CENTER_ON_CLICKED_UNIT = get_starting_value("settings_config.json", "center_on_clicked_unit")
 
@@ -1511,6 +1514,7 @@ RUNTIME_SETTINGS = {
     "compact_unit_markers": "COMPACT_UNIT_MARKERS",
     "compact_unit_marker_zoom": "COMPACT_UNIT_MARKER_ZOOM",
     "show_unclaimed": "SHOW_UNCLAIMED",
+    "show_province_gaps": "SHOW_PROVINCE_GAPS",
     "center_on_clicked_unit": "CENTER_ON_CLICKED_UNIT",
     "show_turn_counter": "SHOW_TURN_COUNTER",
     "disable_popup_confirmations": "DISABLE_POPUP_CONFIRMATIONS",

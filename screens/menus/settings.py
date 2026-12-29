@@ -124,6 +124,9 @@ SETTINGS_INFO = {
      "Shows an opaque blue checkerboard on the ocean, aligned with the sky pattern at the horizon. "
      "The water pattern follows "
      "camera movement, zoom, and tilt. {default} by default."),
+    "show_province_gaps": ("Show Province Gaps",
+     "Shows the thin space between provinces on the map and in timelapses. "
+     "Without it, provinces with the same owner look like one area until you point at one. {default} by default."),
     "show_fps": ("Show FPS",
      "Displays a live frames-per-second counter on screen."),
     "show_turn_counter": ("Show Turn Counter",
@@ -221,6 +224,7 @@ def general_list_columns(screen):
         ("fullscreen", "action", screen.toggle_full),
         ("show_fps", "toggle", screen.toggle_fps),
         ("checkerboard_water", "toggle", screen.toggle_checkerboard_water),
+        ("show_province_gaps", "toggle", screen.toggle_province_gaps),
     ]
     if screen.is_standalone:
         # A standalone game has no tactical mode.
@@ -363,7 +367,7 @@ class Settings(Screen):
     # Category resets retain credentials, models, URLs, audio, and Unit Art.
     GENERAL_RESET_FIELDS = (
         "target_fps", "show_fps", "show_turn_counter", "disable_popup_confirmations", "autosave_interval_turns",
-        "checkerboard_water", "checkerboard_gradient_strength", "checkerboard_scroll_speed",
+        "checkerboard_water", "show_province_gaps", "checkerboard_gradient_strength", "checkerboard_scroll_speed",
         "show_strategic_intro_popup", "show_tactical_intro_popup", "show_unclaimed", "center_on_clicked_unit", "map_navigation_mode", "control_mode",
         "battle_display_mode", "army_group_animations", "compact_unit_markers", "compact_unit_marker_zoom", "mouse_button_actions",
     ) + tuple(COLOR_FIELDS)
@@ -421,6 +425,7 @@ class Settings(Screen):
         self.show_turn_counter = self.controller.show_turn_counter
         self.disable_popup_confirmations = self.controller.disable_popup_confirmations
         self.checkerboard_water = self.controller.checkerboard_water
+        self.show_province_gaps = self.controller.show_province_gaps
         self.map_navigation_mode = self.controller.map_navigation_mode
         self.control_mode = self.controller.control_mode
         self.battle_display_mode = self.controller.battle_display_mode
@@ -549,6 +554,14 @@ class Settings(Screen):
         self.checkerboard_water = not self.checkerboard_water
         self.controller.checkerboard_water = self.checkerboard_water
         self.apply_runtime_settings({"checkerboard_water": self.checkerboard_water})
+        self.save_settings()
+        self.refresh_ui()
+
+    def toggle_province_gaps(self):
+        """Save whether maps show the space between provinces. An open map changes when the player returns to it."""
+        self.show_province_gaps = not self.show_province_gaps
+        self.controller.show_province_gaps = self.show_province_gaps
+        self.apply_runtime_settings({"show_province_gaps": self.show_province_gaps})
         self.save_settings()
         self.refresh_ui()
 

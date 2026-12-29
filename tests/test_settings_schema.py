@@ -38,6 +38,7 @@ GOLDEN_JSON_KEYS = {
     "compact_unit_markers", "compact_unit_marker_zoom",
     "music_pitch_timeline",
     "show_unclaimed",
+    "show_province_gaps",
     "center_on_clicked_unit",
     "openrouter_api_key", "openrouter_model",
     "custom_base_url", "custom_api_key", "custom_model",
@@ -408,7 +409,7 @@ class SettingsCategoryTests(unittest.TestCase):
         for callback in (self.screen.toggle_turn_counter, self.screen.toggle_popup_confirmations, self.screen.cycle_control_mode,
                          self.screen.toggle_map_navigation_mode, self.screen.toggle_center_on_clicked_unit, self.screen.toggle_show_unclaimed,
                          self.screen.toggle_army_group_animations, self.screen.toggle_battle_display_mode, self.screen.toggle_compact_unit_markers,
-                         self.screen.toggle_full, self.screen.toggle_fps, self.screen.toggle_checkerboard_water):
+                         self.screen.toggle_full, self.screen.toggle_fps, self.screen.toggle_checkerboard_water, self.screen.toggle_province_gaps):
             self.assertIn(callback, callbacks)
 
     def test_center_on_clicked_unit_can_be_saved_and_reset(self):
@@ -422,6 +423,19 @@ class SettingsCategoryTests(unittest.TestCase):
         self.screen.reset_category_defaults()
         self.assertEqual(self.save.call_args.args[1]["center_on_clicked_unit"], default)
         self.assertEqual(c.CENTER_ON_CLICKED_UNIT, default)
+
+    def test_province_gaps_can_be_saved_and_reset(self):
+        default = settings_schema.defaults()["show_province_gaps"]
+        self.addCleanup(setattr, c, "SHOW_PROVINCE_GAPS", c.SHOW_PROVINCE_GAPS)
+        self.assertEqual(settings_schema.from_json_dict({"show_fps": False})["show_province_gaps"], default)
+        for enabled in (not default, default, not default):
+            self.press(self.find(lambda element: element.callback == self.screen.toggle_province_gaps).rect.center)
+            saved = self.save.call_args.args[1]
+            self.assertEqual(settings_schema.from_json_dict(saved)["show_province_gaps"], enabled)
+            self.assertEqual(c.SHOW_PROVINCE_GAPS, enabled)
+        self.screen.reset_category_defaults()
+        self.assertEqual(self.save.call_args.args[1]["show_province_gaps"], default)
+        self.assertEqual(c.SHOW_PROVINCE_GAPS, default)
 
     def test_help_text_shows_the_current_default(self):
         for enabled, word in ((True, "On"), (False, "Off")):
