@@ -24,7 +24,7 @@ from map_logic.diplomacy.action_definitions import UNILATERAL_ACTIONS, action_di
 from map_logic.system32 import turn_manager, unit_events
 from screens.editors import menus as editor_menus
 from screens.editors import scripted_events_editor
-from screens.game import map_input, spectator_controls
+from screens.game import map_input, spectator_controls, timelapse_screen
 from screens.game.focus_tree import open_focus_tree
 from screens.game.politics_screen import Politics_Screen
 from screens.setup import player_setup
@@ -70,7 +70,8 @@ LEFT_UI_BAR_SQUARE_ROWS = {
 LEFT_UI_BAR_SQUARE_SIZE = (36, 36)
 LEFT_UI_BAR_SQUARE_STEP_X = (LEFT_UI_BAR_BUTTON_SIZE[0] - LEFT_UI_BAR_SQUARE_SIZE[0]) // 2
 # These labels need a smaller font to fit beside their icons.
-LEFT_UI_BAR_FONT_SIZES = {"Metadata": 18, "Automation": 14, "Focus Trees": 14, "Factories": 18}
+LEFT_UI_BAR_FONT_SIZES = {"Metadata": 18, "Automation": 14, "Focus Trees": 14, "Factories": 18,
+                          "Timelapse": 14}
 # The slider label starts 25 pixels above the track.
 CAMERA_TILT_SLIDER_GAP = 30
 CAMERA_TILT_SLIDER_WIDTH = 120
@@ -518,11 +519,13 @@ def _build_left_bar_buttons(map_screen):
         ("btn_gp_focus", 9, "Focus Trees", "no_mission", lambda: open_focus_tree(map_screen)),
         ("btn_gp_factories", 10, "Factories", "industry",
          _sub_screen_opener(map_screen, "screens.game.factories_screen", "Factories_Screen")),
+        ("btn_gp_timelapse", 11, "Timelapse", "clock", lambda: timelapse_screen.open_live_timelapse(map_screen)),
     )
     for attr, row, label, icon_name, action in left_bar_buttons:
         sound_kind = {"btn_gp_music": "open_music", "btn_gp_settings": "open_settings",
                       "btn_gp_rd": "research", "btn_gp_edit": "paper", "btn_gp_claims": "paper",
-                      "btn_gp_puppets": "puppets", "btn_gp_factories": None}.get(attr, "click")
+                      "btn_gp_puppets": "puppets", "btn_gp_factories": None,
+                      "btn_gp_timelapse": None}.get(attr, "click")
         if attr == "btn_gp_msgs":
             if map_screen.session.is_editor:
                 sound_kind = "paper"
@@ -541,7 +544,7 @@ def _build_left_bar_buttons(map_screen):
                                    image=image, show_text=not is_square,
                                    font_size=LEFT_UI_BAR_FONT_SIZES.get(label), sound_kind=sound_kind))
 
-    slider_y = map_screen.btn_gp_factories.rect.bottom + CAMERA_TILT_SLIDER_GAP
+    slider_y = map_screen.btn_gp_timelapse.rect.bottom + CAMERA_TILT_SLIDER_GAP
     map_screen.slider_camera_tilt = Slider(LEFT_UI_BAR_X, slider_y, CAMERA_TILT_SLIDER_WIDTH, "Camera Tilt", map_screen.camera_tilt_slider_val, map_screen.set_camera_tilt)
 
 
@@ -734,6 +737,7 @@ def render_buttons(map_screen):
         map_screen.btn_ed_unit, map_screen.btn_ed_refresh, map_screen.btn_ed_edited, map_screen.btn_ed_date, map_screen.btn_ed_diplo, map_screen.btn_ed_personality, map_screen.btn_ed_scripts, map_screen.btn_ed_bulk,
         map_screen.btn_next_turn, map_screen.btn_import_turn, map_screen.btn_skip_ai, map_screen.btn_multi_turn, map_screen.btn_declare_indep, map_screen.btn_gp_edit, map_screen.btn_gp_econ, map_screen.btn_gp_rd, map_screen.btn_gp_msgs,
         map_screen.btn_gp_save, map_screen.btn_gp_settings, map_screen.btn_gp_music, map_screen.btn_gp_faction, map_screen.btn_gp_claims, map_screen.btn_gp_puppets, map_screen.btn_gp_automation, map_screen.btn_gp_politics, map_screen.btn_gp_focus, map_screen.btn_gp_factories,
+        map_screen.btn_gp_timelapse,
         map_screen.btn_go_orders, map_screen.btn_go_production,
         *map_screen.country_action_buttons,
         map_screen.btn_spectator, map_screen.btn_tactical, map_screen.btn_setup_focus_trees, map_screen.btn_setup_scripted_events, map_screen.btn_close_info, map_screen.btn_exit_to_menu, map_screen.btn_realtime_details,
@@ -1120,8 +1124,11 @@ def _update_gameplay_buttons(map_screen, is_sel, is_thinking):
     for btn in (map_screen.btn_gp_edit, map_screen.btn_gp_econ, map_screen.btn_gp_rd,
                 map_screen.btn_gp_msgs, map_screen.btn_gp_save, map_screen.btn_gp_faction,
                 map_screen.btn_gp_claims, map_screen.btn_gp_puppets,
-                map_screen.btn_gp_automation, map_screen.btn_gp_politics, map_screen.btn_gp_factories):
+                map_screen.btn_gp_automation, map_screen.btn_gp_politics, map_screen.btn_gp_factories,
+                map_screen.btn_gp_timelapse):
         btn.visible = country_visible
+    map_screen.btn_gp_timelapse.apply_state(
+        enabled=len(map_screen.world.history) >= timelapse_screen.MIN_TURNS, color="pink")
     country = map_screen.session.player_country
     map_screen.btn_gp_focus.visible = country_visible
     focus_progress = focus_trees.progress_for(map_screen.world, country)

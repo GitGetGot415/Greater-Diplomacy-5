@@ -783,6 +783,12 @@ class Slider:
         self.last_display_string = self.get_display_string()
         self.last_sound_tick = 0
 
+    def set_value(self, value):
+        """Move the handle to a value that did not come from the pointer. The callback does not run."""
+        self.value = max(0.0, min(value, self.allowed_max))
+        ratio = self.value / self.visual_max if self.visual_max > 0 else 0
+        self.handle_rect.centerx = self.rect.left + int(self.rect.width * ratio)
+
     def get_display_string(self):
         """
         Determines the exact text to render. 

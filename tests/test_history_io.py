@@ -27,6 +27,18 @@ def sample_history():
     }
 
 
+def map_fields(history):
+    """The expected result of read_map_turns, written without history_io.MAP_FIELDS."""
+    turns = {}
+    for turn, snapshot in history.items():
+        turns[turn] = {key: snapshot[key] for key in ("date_str",) if key in snapshot}
+        for records, kept in (("provinces", ("owner",)), ("nation_data", ("name", "color"))):
+            if records in snapshot:
+                turns[turn][records] = {name: {key: record[key] for key in kept if key in record}
+                                        for name, record in snapshot[records].items()}
+    return turns
+
+
 class HistoryIOTests(unittest.TestCase):
 
     def setUp(self):
@@ -59,39 +71,47 @@ class HistoryIOTests(unittest.TestCase):
 
     def test_no_history_reads_as_empty(self):
         self.assertEqual(history_io.read(self.dir), {})
-        self.assertEqual(history_io.read_turn_dates(self.dir), {})
+        self.assertEqual(history_io.read_map_turns(self.dir), {})
 
-    def test_turn_dates_support_full_and_delta_files_in_both_storage_forms(self):
+    def test_map_turns_support_full_and_delta_files_in_both_storage_forms(self):
         history = {
-            "7": {"date_str": "First date", "nation_data": {"A": {"materials": 10}}},
-            "9": {"date_str": "First date", "nation_data": {"B": {"materials": 20}}},
+            "7": {"date_str": "First date", "nation_data": {"A": {"materials": 10, "color": [1, 2, 3]}},
+                  "provinces": {"a": {"owner": "A", "units": [1]}, "b": {"owner": "A"}}},
+            "9": {"date_str": "First date", "provinces": {"b": {"owner": "B"}, "a": {"owner": "A", "units": []}},
+                  "nation_data": {"B": {"materials": 20, "name": "Bruland"}, "A": {"color": [4, 5, 6]}}},
             "10": {"nation_data": {}},
-            "11": {"date_str": "Last date", "nation_data": {}},
+            "11": {"date_str": "Last date", "nation_data": {}, "provinces": {"a": {"units": [2]}}, "wars": {"A": ["B"]}},
         }
-        expected = {"7": "First date", "9": "First date", "10": "Turn 10", "11": "Last date"}
+        expected = map_fields(history)
         for filename, opener in ((history_io.PLAIN_NAME, open), (history_io.GZ_NAME, gzip.open)):
             for payload in (history, history_io.encode_history(history)):
                 with self.subTest(filename=filename, delta="_history_format" in payload):
                     with opener(os.path.join(self.dir, filename), "wt", encoding="utf-8") as handle:
                         json.dump(payload, handle)
                     with mock.patch.object(history_io.pickle, "dumps", side_effect=AssertionError(
-                            "The history menu must not copy full snapshots")):
-                        self.assertEqual(history_io.read_turn_dates(self.dir), expected)
+                            "The map screens must not copy full snapshots")):
+                        self.assertEqual(history_io.read_map_turns(self.dir), expected)
                     self.assertEqual(history_io.read(self.dir), history)
                     os.remove(os.path.join(self.dir, filename))
 
-    def test_turn_dates_prefer_compressed_history_and_keep_the_payload_unchanged(self):
+    def test_map_turns_of_a_running_game_keep_the_same_fields(self):
+        history = sample_history()
+        before = copy.deepcopy(history)
+        self.assertEqual(history_io.map_turns(history), map_fields(history))
+        self.assertEqual(history, before)
+
+    def test_map_turns_prefer_compressed_history_and_keep_the_payload_unchanged(self):
         history = sample_history()
         payload = history_io.encode_history(history)
         before = copy.deepcopy(payload)
-        expected = {turn: snapshot["date_str"] for turn, snapshot in history.items()}
-        self.assertEqual(history_io.decode_history(payload, dates_only=True), expected)
+        expected = map_fields(history)
+        self.assertEqual(history_io.decode_history(payload, map_only=True), expected)
         self.assertEqual(payload, before)
         with open(os.path.join(self.dir, history_io.PLAIN_NAME), "w", encoding="utf-8") as handle:
             json.dump({"99": {"date_str": "Stale date"}}, handle)
         with gzip.open(os.path.join(self.dir, history_io.GZ_NAME), "wt", encoding="utf-8") as handle:
             json.dump(payload, handle)
-        self.assertEqual(history_io.read_turn_dates(self.dir), expected)
+        self.assertEqual(history_io.read_map_turns(self.dir), expected)
 
     def test_writing_empty_history_removes_old_files_and_writes_nothing(self):
         for filename in (history_io.GZ_NAME, history_io.PLAIN_NAME):
@@ -115,8 +135,7 @@ class HistoryIOTests(unittest.TestCase):
             json.dump(sample_history(), f)
 
         self.assertEqual(history_io.read(self.dir), sample_history())
-        self.assertEqual(history_io.read_turn_dates(self.dir),
-                         {turn: snapshot["date_str"] for turn, snapshot in sample_history().items()})
+        self.assertEqual(history_io.read_map_turns(self.dir), map_fields(sample_history()))
 
     def test_a_non_object_history_payload_is_treated_as_unavailable(self):
         with open(os.path.join(self.dir, history_io.PLAIN_NAME), "w", encoding="utf-8") as f:
@@ -333,8 +352,7 @@ class HistoryIOTests(unittest.TestCase):
                 with gzip.open(os.path.join(self.dir, history_io.GZ_NAME), "wt", encoding="utf-8") as handle:
                     json.dump(payload, handle)
                 self.assertEqual(history_io.read(self.dir), sample_history())
-                self.assertEqual(history_io.read_turn_dates(self.dir),
-                                 {turn: snapshot["date_str"] for turn, snapshot in sample_history().items()})
+                self.assertEqual(history_io.read_map_turns(self.dir), map_fields(sample_history()))
 
 
 if __name__ == "__main__":

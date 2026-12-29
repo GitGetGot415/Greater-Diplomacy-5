@@ -586,6 +586,7 @@ class FolderRowTests(SharedUiTestCase):
     def test_ironman_disables_history_and_allows_loading_the_current_turn(self):
         screen = save_browser(ironman_mode=True)
         self.assertTrue(button_named(screen, "History").disabled)
+        self.assertTrue(button_named(screen, "Timelapse").disabled)
         self.assertFalse(button_named(screen, "Load Game").disabled)
 
     def test_save_selection_and_actions_use_the_selected_folder(self):
@@ -595,23 +596,28 @@ class FolderRowTests(SharedUiTestCase):
             button_named(screen, "Save").callback()
         load.assert_not_called()
         for label, handler in (("Load Game", "load_specific_save"), ("History", "open_history_menu"),
+                               ("Timelapse", "open_timelapse_menu"),
                                ("Rename", "start_rename"), ("Export", "export_save_zip"), ("Delete…", "start_delete")):
             with self.subTest(label=label), mock.patch.object(screen, handler) as called:
                 button_named(screen, label).callback()
                 called.assert_called_once_with("Save")
 
-    def history_click_sounds(self, turn_dates):
-        """Every sound one click on History makes, including the button's own."""
+    def turn_viewer_click_sounds(self, label, turn_count):
+        """Every sound one click on History or Timelapse makes, including the button's own."""
+        from screens.game import timelapse_screen
         from screens.menus import load_game
         from ui import sound_effects
 
         screen = save_browser()
-        button = button_named(screen, "History")
-        with mock.patch.object(load_game.history_io, "read_turn_dates", return_value=turn_dates), \
-                mock.patch.object(load_game.pickers, "open_listbox_selector"), \
+        button = button_named(screen, label)
+        turn_map = mock.MagicMock(turns=[("1", {})] * turn_count, frame_size=(2, 2))
+        turn_map.__len__.return_value = turn_count
+        turn_map.turn_number.return_value = 1
+        with mock.patch.object(load_game.timelapse, "saved_timelapse", return_value=turn_map), \
+                mock.patch.object(timelapse_screen, "TimelapseScreen"), \
                 mock.patch.object(sound_effects, "play_ui_sound") as sound, \
-                mock.patch.object(load_game, "play_ui_sound", sound), \
-                mock.patch.object(load_game.screen_runner, "run_loading") as loading, \
+                mock.patch.object(timelapse_screen, "play_ui_sound", sound), \
+                mock.patch.object(timelapse_screen.screen_runner, "run_loading") as loading, \
                 mock.patch("pygame.mouse.get_pos", return_value=button.rect.center):
             button.handle_event(click(button.rect.center))
             button.handle_event(pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=button.rect.center))
@@ -621,15 +627,16 @@ class FolderRowTests(SharedUiTestCase):
                 next(steps)
             loading.call_args.kwargs["on_done"](completed.exception.value)
         from ui.navigation import modal_stack
-        if turn_dates == {}:
-            modal_stack.pop()
+        modal_stack.pop()
         return [call.args[0] for call in sound.call_args_list]
 
     def test_history_with_nothing_to_show_plays_only_the_info_sound(self):
-        self.assertEqual(self.history_click_sounds({}), ["info"])
+        self.assertEqual(self.turn_viewer_click_sounds("History", 0), ["info"])
+        self.assertEqual(self.turn_viewer_click_sounds("Timelapse", 1), ["info"])
 
     def test_history_with_turns_plays_only_time_select(self):
-        self.assertEqual(self.history_click_sounds({"1": "January 1900"}), ["time_select"])
+        self.assertEqual(self.turn_viewer_click_sounds("History", 1), ["time_select"])
+        self.assertEqual(self.turn_viewer_click_sounds("Timelapse", 2), ["time_select"])
 
 
 class ButtonMenuPageTests(SharedUiTestCase):
@@ -1201,16 +1208,18 @@ class OneSoundPerClickTests(SharedUiTestCase):
             self.assertEqual(self.click_sounds(row, load_game), ["click"])
         self.assertTrue(screen.done)
 
-    def test_history_refuses_a_newer_save_before_its_turn_list(self):
+    def test_history_refuses_a_newer_save_before_reading_its_turns(self):
         from screens.menus import load_game
 
-        _screen, row = self.load_game_row("History")
-        with mock.patch.object(load_game, "newer_version_message", return_value="Update the game."), \
-                mock.patch.object(load_game.pickers, "open_listbox_selector") as picker:
-            self.assertEqual(self.click_sounds(row, load_game), ["info"])
-        picker.assert_not_called()
+        for label in ("History", "Timelapse"):
+            _screen, row = self.load_game_row(label)
+            with self.subTest(label=label), \
+                    mock.patch.object(load_game, "newer_version_message", return_value="Update the game."), \
+                    mock.patch.object(load_game.timelapse_screen, "open_timelapse") as viewer:
+                self.assertEqual(self.click_sounds(row, load_game), ["info"])
+                viewer.assert_not_called()
 
-    def test_a_turn_from_the_history_list_does_not_click_a_second_time(self):
+    def test_a_turn_from_the_history_menu_does_not_click_a_second_time(self):
         from screens.menus import load_game
 
         screen, _row = self.load_game_row("History")
