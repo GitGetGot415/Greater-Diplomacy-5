@@ -387,7 +387,7 @@ class TimelapseScreenTests(TimelapseTestCase):
     def test_smooth_borders_show_unless_the_view_snaps_to_turns(self):
         screen = self.viewer()
         with mock.patch.object(screen.turn_map, "frame", wraps=screen.turn_map.frame) as frame:
-            for button in (None, "Smooth Borders: OFF", "Snap to Turns: OFF", "Snap to Turns: ON"):
+            for button in (None, "Smooth Border Changes: OFF", "Snap to Turns: OFF", "Snap to Turns: ON"):
                 if button:
                     button_named(screen, button).callback()
                 screen.draw(self.surface)

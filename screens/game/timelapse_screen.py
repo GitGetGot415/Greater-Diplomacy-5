@@ -86,7 +86,7 @@ class TimelapseScreen(Screen):
         self.video_size = next(iter(timelapse.VIDEO_SIZES))
         self.show_names = True
         # Borders speed up and slow down over several turns, without a stop at each turn.
-        self.smooth_borders = False
+        self.smooth_border_changes = False
         # Show only recorded turns, without the scenes between them.
         self.snap_turns = False
         self.playing = False
@@ -142,7 +142,7 @@ class TimelapseScreen(Screen):
             self.elements.append(Button(COLUMN_X, y, wide, "blue", f"Resolution: {self.video_size}",
                                         self.next_video_size, font_preset="button_small"))
         y += CONTROL_HEIGHT + CONTROL_GAP
-        self.elements.append(make_toggle_button(COLUMN_X, y, wide, "Smooth Borders", self.smooth_borders,
+        self.elements.append(make_toggle_button(COLUMN_X, y, wide, "Smooth Border Changes", self.smooth_border_changes,
                                                 self.toggle_smooth, font_preset="button_small"))
         label, callback = (("Export Video", self.export_video) if self.on_load is None
                            else ("Load This Turn", self.load_turn))
@@ -218,7 +218,7 @@ class TimelapseScreen(Screen):
         self.refresh_ui()
 
     def toggle_smooth(self):
-        self.smooth_borders = not self.smooth_borders
+        self.smooth_border_changes = not self.smooth_border_changes
         self.refresh_ui()
 
     def toggle_snap(self):
@@ -303,7 +303,7 @@ class TimelapseScreen(Screen):
 
     def picture_options(self):
         """The options of TimelapseMap.frame after the size. Snap to Turns shows the turns exactly as recorded."""
-        return self.turn_map.shown_area(), self.show_names, self.smooth_borders and not self.snap_turns
+        return self.turn_map.shown_area(), self.show_names, self.smooth_border_changes and not self.snap_turns
 
     def export_video(self):
         self.playing = False
