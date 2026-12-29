@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from ui.rendering.capture_spread import SINGLE_TURN, SlotPixels, capture_delays, smooth_delays, smooth_timings
+from ui.rendering.capture_spread import MAX_SHIFT, SlotPixels, capture_delays, smooth_delays, smooth_timings
 
 A, B = 1, 2
 
@@ -60,60 +60,67 @@ class CaptureDelayTests(unittest.TestCase):
 class SmoothBorderTests(unittest.TestCase):
     LINEAR = np.linspace(0, 1, 101)
 
-    def times(self, links, areas):
-        """The times when the border passes the parts of each group, in turns from the first turn."""
-        timings = smooth_timings(links, areas)
-        return [{group: turn + smooth_delays(self.LINEAR, timings[turn].get(group, SINGLE_TURN)) for group in groups}
-                for turn, groups in enumerate(areas)]
+    def times(self, turns, links=(), areas=None, last_turn=20):
+        """The times when the border passes the parts of each capture, in turns from turn 0."""
+        timings = smooth_timings(turns, areas or [100] * len(turns), links, last_turn)
+        return [turn + smooth_delays(self.LINEAR, timing) for turn, timing in zip(turns, timings)]
 
-    def test_a_capture_of_one_turn_starts_and_stops_slowly(self):
-        (times,), = [turn.values() for turn in self.times([], [{1: 9}])]
+    def test_no_captures_have_no_timings(self):
+        self.assertEqual(smooth_timings([], [], [], 5), [])
+
+    def test_a_capture_alone_starts_and_stops_slowly_around_its_turn(self):
+        times, = self.times([5])
         steps = np.diff(times)
-        self.assertEqual((times[0], times[-1]), (0, 1))
-        self.assertAlmostEqual(times[50], 0.5)
-        self.assertGreater(steps[0], steps[50])
-        self.assertGreater(steps[-1], steps[50])
+        self.assertLess(times[0], 5)
+        self.assertGreater(times[-1], 6)
+        self.assertAlmostEqual(times[50], 5.5)
+        self.assertGreater(min(steps[0], steps[-1]), 2 * steps[50])
 
-    def test_a_border_moves_through_several_turns_without_a_stop(self):
-        for count in (2, 3, 4, 9):
-            with self.subTest(turns=count):
-                turns = self.times([{(1, 1)}] * (count - 1), [{1: 9}] * count)
-                times = np.concatenate([turns[0][1]] + [turn[1][1:] for turn in turns[1:]])
-                steps = np.diff(times)
-                self.assertAlmostEqual(times[0], 0)
-                self.assertAlmostEqual(times[-1], count)
+    def test_separate_captures_on_each_turn_keep_the_map_moving_evenly(self):
+        moved = np.sort(np.concatenate(self.times(range(20))))
+        # Look at the middle turns, because the first and last ones have captures on one side only.
+        counts = np.histogram(moved, np.arange(50, 151) / 10)[0]
+        self.assertGreater(counts.min(), 0.5 * counts.mean())
+
+    def test_a_border_moves_through_linked_captures_without_a_stop(self):
+        # The last two of these captures have a turn between them where the country waits.
+        for turns in ((5, 6), (5, 6, 7), tuple(range(5, 14)), (5, 7), (5, 6, 8)):
+            with self.subTest(turns=turns):
+                parts = self.times(turns, [(number, number + 1) for number in range(len(turns) - 1)])
+                for earlier, later in zip(parts, parts[1:]):
+                    self.assertAlmostEqual(earlier[-1], later[0])
+                steps = np.diff(np.concatenate([parts[0]] + [part[1:] for part in parts[1:]]))
                 self.assertTrue((steps > 0).all())
                 # The border is slow only at its start and its end.
-                joints = steps[99:-1:100]
-                self.assertLess(joints.max(), 2 * steps.min())
-                self.assertGreater(min(steps[0], steps[-1]), 2 * joints.max())
-                self.assertLessEqual(abs(times[::100] - np.arange(count + 1)).max(), 0.5)
+                self.assertGreater(min(steps[0], steps[-1]), 2 * steps[10:-10].max())
 
-    def test_the_middle_of_three_turns_is_the_fastest(self):
-        lengths = [np.ptp(turn[1]) for turn in self.times([{(1, 1)}] * 2, [{1: 9}] * 3)]
-        self.assertLess(lengths[1], min(lengths[0], lengths[2]))
-
-    def test_a_border_enters_a_large_group_at_its_own_speed(self):
-        small, large = 100, 400
-        first, second = self.times([{(1, 1)}], [{1: small}, {1: large}])
+    def test_a_border_keeps_its_speed_on_the_map_in_a_larger_capture(self):
+        areas = [100, 400, 100]
+        parts = self.times([5, 6, 7], [(0, 1), (1, 2)], areas)
         # The width of the land is the square root of its area.
-        speeds = small ** 0.5 / np.diff(first[1])[-1], large ** 0.5 / np.diff(second[1])[0]
-        self.assertAlmostEqual(speeds[0] / speeds[1], 1, delta=0.1)
+        steps = [np.diff(part) / area ** 0.5 for part, area in zip(parts, areas)]
+        for earlier, later in zip(steps, steps[1:]):
+            self.assertAlmostEqual(earlier[-1] / later[0], 1, delta=0.1)
+        # The wider land takes longer.
+        self.assertGreater(np.ptp(parts[1]), max(np.ptp(parts[0]), np.ptp(parts[2])))
 
-    def test_groups_that_split_and_join_stay_connected(self):
-        # Group 1 continues into 1 and 2. Group 3 starts later, and joins group 2 on the last turn.
-        areas = [{1: 9}, {1: 5, 2: 30, 3: 9}, {1: 9}]
-        links = [{(1, 1), (1, 2)}, {(2, 1), (3, 1)}]
-        turns = self.times(links, areas)
-        for turn, pairs in enumerate(links):
-            for earlier, later in pairs:
-                self.assertAlmostEqual(turns[turn][earlier][-1], turns[turn + 1][later][0])
-        for turn, groups in enumerate(turns):
-            for group, times in groups.items():
-                with self.subTest(turn=turn, group=group):
+    def test_smooth_captures_stay_near_their_turn_and_in_the_recorded_time(self):
+        random = np.random.default_rng(1)
+        for _ in range(30):
+            last_turn = int(random.integers(1, 9))
+            turns = [turn for turn in range(last_turn) for _ in range(random.integers(0, 5))]
+            areas = [int(area) for area in random.integers(1, 100000, len(turns))]
+            links = [(first, second) for first, turn in enumerate(turns) for second, other in enumerate(turns)
+                     if other == turn + 1 and random.random() < 0.4]
+            parts = self.times(turns, links, areas, last_turn)
+            for first, second in links:
+                self.assertAlmostEqual(parts[first][-1], parts[second][0])
+            for turn, times in zip(turns, parts):
+                with self.subTest(turns=turns, links=links, areas=areas):
                     self.assertTrue((np.diff(times) > 0).all())
-        # These start or stop alone, so they do so exactly on a turn.
-        self.assertEqual((turns[1][3][0], turns[1][1][-1]), (1, 2))
+                    self.assertGreaterEqual(times[0], 0)
+                    self.assertLessEqual(times[-1], last_turn)
+                    self.assertLessEqual(abs(times[[0, -1]] - (turn, turn + 1)).max(), MAX_SHIFT + 1e-9)
 
 
 class SlotPixelsTests(unittest.TestCase):

@@ -39,8 +39,8 @@ def two_province_map(owners, line=None):
     return timelapse.TimelapseMap(turns, provinces, id_map, False)
 
 
-def strip_map(turns, count=4):
-    """A timelapse of provinces in a row. Country A has one more province on each turn. B has the others."""
+def strip_map(owned, count=4):
+    """A timelapse of provinces in a row. owned is the number that country A has on each turn. B has the others."""
     from ui.rendering import timelapse
 
     id_map = pygame.Surface((32 * count, 32))
@@ -54,8 +54,8 @@ def strip_map(turns, count=4):
     nations = {name: {"color": color} for name, color in COLORS.items()}
     return timelapse.TimelapseMap(
         {str(turn): {"date_str": "", "nation_data": nations,
-                     "provinces": {str(number): {"owner": "A" if number <= turn else "B"} for number in range(count)}}
-         for turn in range(turns)}, provinces, id_map, False)
+                     "provinces": {str(number): {"owner": "A" if number < first else "B"} for number in range(count)}}
+         for turn, first in enumerate(owned)}, provinces, id_map, False)
 
 
 def button_named(screen, text):
@@ -121,13 +121,24 @@ class TimelapseMapTests(TimelapseTestCase):
             with self.subTest(turn=turn):
                 self.assertLessEqual(abs(pixels(turn) - pixels(close)).max(), 1)
 
+    def border(self, turn_map, position, smooth=True):
+        """The share of a strip_map that A has in the picture."""
+        picture = turn_map.frame(position, self.SIZE, show_names=False, smooth=smooth)
+        return sum(color.r > color.b for color in (picture.get_at((x, 170)) for x in range(self.SIZE[0]))) / self.SIZE[0]
+
+    def test_a_smooth_border_moves_on_while_its_country_waits_for_one_turn(self):
+        for owned, wait, moves in (((1, 2, 2, 3), (1.3, 1.7), True), ((1, 2, 2, 2, 3), (1.6, 2.4), False)):
+            with self.subTest(owned=owned):
+                turn_map = strip_map(owned)
+                before, after = (self.border(turn_map, position) for position in wait)
+                self.assertEqual(before < after, moves)
+                self.assertEqual(*(self.border(turn_map, position, smooth=False) for position in wait))
+
     def test_a_smooth_border_moves_fastest_between_its_first_and_last_turn(self):
-        turn_map = strip_map(4)
+        turn_map = strip_map((1, 2, 3, 4))
 
         def border(position, shown_by=turn_map):
-            """The share of the picture that A has."""
-            picture = shown_by.frame(position, self.SIZE, show_names=False, smooth=True)
-            return sum(color.r > color.b for color in (picture.get_at((x, 170)) for x in range(self.SIZE[0]))) / self.SIZE[0]
+            return self.border(shown_by, position)
 
         places = [border(turn / 4) for turn in range(13)]
         self.assertEqual(places, sorted(places))
@@ -139,12 +150,9 @@ class TimelapseMapTests(TimelapseTestCase):
         for turn in (1, 2, 3):
             with self.subTest(turn=turn):
                 self.assertAlmostEqual(border(turn - 1e-6), border(turn), delta=0.01)
-                self.assertEqual(border(turn - 0.5, strip_map(4)), border(turn - 0.5))
+                self.assertEqual(border(turn - 0.5, strip_map((1, 2, 3, 4))), border(turn - 0.5))
         # The same map still shows the exact turns without smooth borders.
-        recorded = turn_map.frame(1, self.SIZE, show_names=False)
-        self.assertEqual(pygame.image.tobytes(recorded, "RGB"),
-                         pygame.image.tobytes(strip_map(4).frame(1, self.SIZE, show_names=False), "RGB"))
-        self.assertNotEqual(sum(recorded.get_at((x, 170)).r > recorded.get_at((x, 170)).b for x in range(640)) / 640, places[4])
+        self.assertEqual([self.border(turn_map, turn, smooth=False) for turn in range(4)], [0.25, 0.5, 0.75, 1])
 
     def test_a_moving_border_looks_like_a_normal_border(self):
         turn_map = two_province_map([("A", "B"), ("A", "A")], line=31)

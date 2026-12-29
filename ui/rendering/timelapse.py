@@ -301,26 +301,47 @@ class TimelapseMap:
                     entries.add((color, colors[origin]))
         return entries
 
+    def _capture_links(self, groups, owners, wait):
+        """Return pairs of captures (turn, group) where the second one starts from the land of the first one.
+
+        groups and owners have a value for each turn. The country waits this many turns between the two.
+        """
+        links = set()
+        for turn in range(wait + 1, len(groups)):
+            first, last = groups[turn - wait - 1], groups[turn]
+            for color, group in last.items():
+                for near in map(self.colors_by_id.get, self.world.map_data[color].get("neighbors", ())):
+                    if (near in first and owners[turn][near] == owners[turn + 1][color]
+                            and not any(near in later for later in groups[turn - wait:turn + 1])):
+                        links.add(((turn - wait - 1, first[near]), (turn, group)))
+        return links
+
     def _find_timings(self):
-        """Return the timing of each captured group for smooth borders, for every turn."""
+        """Return {group: timing} of the captures of each turn for smooth borders."""
         owners = [self._owners(index) for index in range(len(self))]
         groups = [self._capture_groups(old, new) for old, new in zip(owners, owners[1:])]
-        links = []
-        for index, (earlier, later) in enumerate(zip(groups, groups[1:]), 1):
-            # The later capture starts from land that the same country took just before.
-            links.append({(earlier[near], group) for color, group in later.items()
-                          for near in map(self.colors_by_id.get, self.world.map_data[color].get("neighbors", ()))
-                          if near in earlier and near not in later and owners[index][near] == owners[index + 1][color]})
+        links = self._capture_links(groups, owners, 0)
+        # A border also moves on slowly while its country waits for one turn.
+        moves_on, continues = {earlier for earlier, _later in links}, {later for _earlier, later in links}
+        links.update((earlier, later) for earlier, later in self._capture_links(groups, owners, 1)
+                     if earlier not in moves_on and later not in continues)
+
         pixels = refresh_map.filled_province_slots(self)[0]
-        areas = []
-        for turn in groups:
-            # Start at 1, because a province can have no pixels on the map.
-            areas.append(dict.fromkeys(turn.values(), 1))
-            for color, group in turn.items():
+        areas = {}
+        for turn, members in enumerate(groups):
+            for color, group in members.items():
                 slot = pixels.slot_for(color)
-                if slot is not None:
-                    areas[-1][group] += int(self.slot_pixels.counts[slot])
-        return capture_spread.smooth_timings(links, areas)
+                area = 0 if slot is None else int(self.slot_pixels.counts[slot])
+                # Start at 1, because a province can have no pixels on the map.
+                areas[turn, group] = areas.get((turn, group), 1) + area
+        numbers = {capture: number for number, capture in enumerate(areas)}
+        timings = capture_spread.smooth_timings(
+            [turn for turn, _group in areas], list(areas.values()),
+            sorted((numbers[earlier], numbers[later]) for earlier, later in links), self.last_index)
+        by_turn = [{} for _ in groups]
+        for (turn, group), timing in zip(areas, timings):
+            by_turn[turn][group] = timing
+        return by_turn
 
     def _slot_owners(self, index, numbers):
         """Return the owner number of each province slot on a turn. New owners get the next number."""
@@ -364,8 +385,7 @@ class TimelapseMap:
             linear, delays = delays, np.empty_like(delays)
             for group in np.unique(groups).tolist():
                 members = groups == group
-                timing = self.timings[index].get(group, capture_spread.SINGLE_TURN)
-                delays[members] = capture_spread.smooth_delays(linear[members], timing)
+                delays[members] = capture_spread.smooth_delays(linear[members], self.timings[index][group])
         return xs, ys, delays
 
     def _find_moves(self, index, smooth):

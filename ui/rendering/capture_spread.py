@@ -4,17 +4,27 @@ History stores one map for each turn. The spread shows a likely direction from
 the border of the new owner. Without such a border, it starts at the side where
 the units entered.
 
-Smooth borders do not stop at each turn. A border that moves for several turns
-speeds up during its first turn and slows down during its last turn, so on the
-turns between them it can be up to half a turn from its recorded place.
+Smooth borders do not stop at each turn. Captures of different turns overlap,
+and a border moves on through the land that a country takes one part after the
+other. It is then not always at its recorded place, but within MAX_SHIFT turns.
 """
 
 import numpy as np
 
 _STRAIGHT = ((1, 0), (-1, 0), (0, 1), (0, -1))
 _DIAGONAL = ((1, 1), (1, -1), (-1, 1), (-1, -1))
-#: The start, the end, and the speeds there of a capture that starts and stops in its own turn.
-SINGLE_TURN = (0, 1, 0, 0)
+#: The most turns that a smooth border can be before or after its recorded time.
+#: TimelapseMap draws the captures of one turn before and after the shown turn, so this cannot be more than 1.
+MAX_SHIFT = 1
+#: A border that starts or stops alone does so this many turns before or after its own turn.
+#: At half a turn, the captures of one turn slow down while those of the next turn speed up.
+OVERLAP = 0.5
+#: The fewest turns that a capture takes.
+MIN_LENGTH = 0.5
+#: A border needs this much more time where it starts or stops than where it only passes.
+SLOW_END = 1.5
+#: How often the times of linked captures move toward each other. More rounds suit longer advances.
+BALANCE_ROUNDS = 200
 #: The points of a speed curve. More points than the steps of a spread show no corners.
 CURVE_POINTS = 257
 
@@ -140,50 +150,70 @@ def capture_delays(slots, captured, old_owner, new_owner, group, loop_map, entri
     return delays
 
 
-def _joints(links):
-    """Join linked groups into (earlier groups, later groups). A border moves on between them without a stop."""
-    joints = []
-    for earlier, later in links:
-        touching = [joint for joint in joints if earlier in joint[0] or later in joint[1]]
-        joints = [joint for joint in joints if joint not in touching]
-        joints.append(({earlier}.union(*(joint[0] for joint in touching)), {later}.union(*(joint[1] for joint in touching))))
-    return joints
+def _joined_times(captures, links):
+    """Number the start and the end of each capture. Linked captures share the number between them.
 
-
-def _turns_moved(joints):
-    """Count the turns that the border moved before each joint. Of joined groups, the one with the fewest turns counts."""
-    moved, counts = {}, []
-    for turn in joints:
-        counts.append([1 + min(moved.get(group, 0) for group in earlier) for earlier, _later in turn])
-        moved = {group: count for (_earlier, later), count in zip(turn, counts[-1]) for group in later}
-    return counts
-
-
-def smooth_timings(links, areas):
-    """Return {group: (start, end, start speed, end speed)} for each turn. Other groups have SINGLE_TURN.
-
-    links has the pairs (group, group on the next turn) of each two turns that
-    follow each other, where the second capture continues the first one. areas
-    has {group: pixels} for each turn. Times are in turns from the start of the
-    turn of the group. A speed of 1 moves through the full group in one turn.
+    A border moves on from one capture to the next one there. The starts are
+    first in the result, then the ends.
     """
-    joints = [_joints(pairs) for pairs in links]
-    before = _turns_moved(joints)
-    after = _turns_moved([[(later, earlier) for earlier, later in turn] for turn in reversed(joints)])[::-1]
-    timings = [{} for _ in range(len(links) + 1)]
-    for turn, (turn_joints, *counts) in enumerate(zip(joints, before, after)):
-        for (earlier, later), moved, left in zip(turn_joints, *counts):
-            # A border at full speed after one turn, until one turn before its end, is here at this time.
-            shift = (left - moved) / (2 * (left + moved))
-            speed = (left + moved) / (left + moved - 1)
-            # A border has the same speed on the map on both sides of a joint, so it is slower for a larger group.
-            smallest = min([areas[turn][group] for group in earlier] + [areas[turn + 1][group] for group in later])
-            for group in earlier:
-                start, _end, start_speed, _end_speed = timings[turn].get(group, SINGLE_TURN)
-                timings[turn][group] = start, 1 + shift, start_speed, speed * (smallest / areas[turn][group]) ** 0.5
-            for group in later:
-                timings[turn + 1][group] = shift, 1, speed * (smallest / areas[turn + 1][group]) ** 0.5, 0
-    return timings
+    numbers = list(range(2 * captures))
+
+    def first(number):
+        while numbers[number] != number:
+            number = numbers[number]
+        return number
+
+    for earlier, later in links:
+        numbers[first(captures + earlier)] = first(later)
+    return np.array([first(number) for number in numbers], dtype=np.intp)
+
+
+def smooth_timings(turns, areas, links, last_turn):
+    """Return (start, end, start speed, end speed) for each capture, so that borders move without a stop at each turn.
+
+    turns and areas have the turn and the pixels of each capture. links has
+    pairs of captures (earlier, later) where the border moves on from the first
+    one. Nothing moves before turn 0 or after last_turn. Times are in turns from
+    the turn of the capture. A speed of 1 moves through the full capture in one turn.
+    """
+    count = len(turns)
+    if not count:
+        return []
+    turns = np.asarray(turns)
+    # The width of the land that a border crosses.
+    widths = np.sqrt(areas)
+    numbers = _joined_times(count, links)
+    starts, ends = numbers[:count], numbers[count:]
+    joined = np.bincount(numbers, minlength=2 * count) > 1
+
+    # A joined time can change between these limits. A border that starts or stops alone does so at a fixed time.
+    recorded = np.concatenate((turns, turns + 1)).astype(float)
+    low, high = np.full(2 * count, -np.inf), np.full(2 * count, np.inf)
+    np.maximum.at(low, numbers, recorded - MAX_SHIFT)
+    np.minimum.at(high, numbers, recorded + MAX_SHIFT)
+    high = np.minimum(high, last_turn - MIN_LENGTH)
+    alone = np.concatenate((np.maximum(turns - OVERLAP, 0), np.minimum(turns + 1 + OVERLAP, last_turn)))
+    low, high = np.where(joined, low, alone), np.where(joined, high, alone)
+
+    # Give each joined time the mean of the times around it, nearer ones first. The border then has an even speed.
+    crossing = widths * np.where(joined[starts] & joined[ends], 1, SLOW_END)
+    pull = 1 / crossing
+    total = np.bincount(numbers, np.concatenate((pull, pull)), 2 * count)
+    total[total == 0] = 1
+    times = (low + high) / 2
+    for _ in range(BALANCE_ROUNDS):
+        around = np.bincount(numbers, np.concatenate((pull * times[ends], pull * times[starts])), 2 * count) / total
+        times = np.clip((times + around) / 2, low, high)
+    for turn in np.unique(turns):
+        members = turns == turn
+        np.maximum.at(times, ends[members], times[starts[members]] + MIN_LENGTH)
+
+    # A border has the same speed on the map on both sides of a joined time.
+    lengths = times[ends] - times[starts]
+    slowness = np.bincount(numbers, np.tile(lengths / widths, 2), 2 * count)
+    speeds = np.where(joined, np.bincount(numbers, minlength=2 * count) / np.where(joined, slowness, 1), 0)
+    return list(zip((times[starts] - turns).tolist(), (times[ends] - turns).tolist(),
+                    (speeds[starts] / widths).tolist(), (speeds[ends] / widths).tolist()))
 
 
 def smooth_delays(delays, timing):
