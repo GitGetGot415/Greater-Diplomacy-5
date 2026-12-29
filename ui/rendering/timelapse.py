@@ -13,12 +13,13 @@ import numpy as np
 import pygame
 
 import data.constants as c
+from data import queries
 from data.io import country_io
 from data.map import history_io, load_map
 from data.platform import IS_WEB, run_background
 from map_logic.system32.time_handler import MONTH_NAMES, date_from_day_number, day_number
 from ui.camera.camera_handler import MapCamera
-from ui.rendering import capture_spread, country_names, front_numbers, refresh_map
+from ui.rendering import capture_spread, country_names, front_numbers, frontline_glow, refresh_map
 from ui.rendering.font_manager import fonts
 
 #: Video sizes by name. H.264 needs an even width and height, and Android encoders need multiples of 16.
@@ -140,6 +141,8 @@ class TimelapseMap:
         self.name_places = {False: self._find_name_places(False)}
         # The frontline numbers, without and with flags. They are found when they are needed.
         self.fronts = {}
+        # The edges of the provinces, for the frontline glow. They are found when they are needed.
+        self.province_edges = None
 
     def __len__(self):
         return len(self.turns)
@@ -262,6 +265,31 @@ class TimelapseMap:
             units = {color: provinces.get(key, {}).get("units") for color, key in self.json_keys.items()}
             turns.append((self._owners(index), units, self._nations(index)))
         return front_numbers.FrontNumbers(self.world, turns, show_flags)
+
+    def _wars(self, index):
+        """Return a table that tells for each pair of owner numbers if they are at war on a turn."""
+        nations = self._nations(index)
+        at_war = np.zeros((len(self.owner_numbers),) * 2, dtype=bool)
+        for country in nations:
+            for enemy in queries.get_enemies(country, nations):
+                if country in self.owner_numbers and enemy in self.owner_numbers:
+                    pair = self.owner_numbers[country], self.owner_numbers[enemy]
+                    at_war[pair] = at_war[pair[::-1]] = True
+        return at_war
+
+    def _front_points(self, index, moves):
+        """Return the map points on the borders between countries at war. moves has the moving borders, or None on a recorded turn."""
+        if self.province_edges is None or index not in self.slot_owners:
+            # The worker uses the same shading caches and owner numbers.
+            with self.turn_lock:
+                if self.province_edges is None:
+                    self.province_edges = frontline_glow.ProvinceEdges(
+                        refresh_map.filled_province_slots(self)[1], self.world.loop_map)
+                self._slot_owners(index)
+        at_war = self._wars(index)
+        if moves is None:
+            return self.province_edges.fronts(self.slot_owners[index], at_war)
+        return np.concatenate((self.province_edges.fronts(self.slot_owners[index], at_war, moves.moving), moves.front_points(at_war)))
 
     def _draw_turn(self, index):
         """Return the full-size map of one turn."""
@@ -421,7 +449,7 @@ class TimelapseMap:
         fades = np.any([new_color[owners] for owners in slot_owners.values()], axis=0)
         moving.append(self.slot_pixels.of(np.flatnonzero(fades)))
         is_land = np.array([owner is not None and owner not in refresh_map.UNSHADED_OWNERS for owner in numbers])
-        moves = _MovingBorders(self._turn(index), self._turn(index + 1), old_colors, new_colors, is_land)
+        moves = _MovingBorders(self._turn(index), self._turn(index + 1), old_colors, new_colors, is_land, self.world.loop_map)
         for rect, window in self._tiles_near(*(np.concatenate(places) for places in zip(*moving))):
             window_slots = slots[window]
             moves.add_tile(rect, slot_owners[turns[0]][window_slots],
@@ -482,7 +510,7 @@ class TimelapseMap:
     def clear_pictures(self):
         """Draw every turn again after a map setting changes."""
         with self.turn_lock:
-            self.slot_pixels = None
+            self.slot_pixels = self.province_edges = None
             self.slot_owners.clear()
             for results in (self.turn_pictures, self.captures, self.moves, self.views):
                 results.clear()
@@ -523,7 +551,7 @@ class TimelapseMap:
         return view
 
     def frame(self, position, size, area=None, show_names=True, smooth=False, instant_events=False, front_fade=None,
-              front_flags=False):
+              front_flags=False, front_glow=False):
         """Return a new picture of the map and its date.
 
         position counts recorded turns from 0. Position 2.5 is halfway between
@@ -533,7 +561,8 @@ class TimelapseMap:
         instant_events changes land at once if no units captured it, and the
         names with it. front_fade adds the soldiers on each side of a frontline.
         It is the time that these numbers take to appear or disappear, in turns.
-        front_flags adds the flags of the countries on each side.
+        front_flags adds the flags of the countries on each side. front_glow
+        highlights the borders between countries at war.
         """
         index = min(int(position), self.last_index)
         share = position - index if index < self.last_index else 0
@@ -541,6 +570,7 @@ class TimelapseMap:
         area = area or self._full_area(view_size)
         frame = pygame.Surface(size, depth=32)
         frame.fill(CAPTION_COLOR)
+        moves = None
         if share or smooth and index < self.last_index:
             moves = self._turn_moves(index, smooth, instant_events)
             moves.show(share)
@@ -549,6 +579,8 @@ class TimelapseMap:
             full_map, version = self._turn(index), index
         frame.blit(self.views.get((version, area, view_size), lambda: self._draw_view(full_map, area, view_size)), (0, 0))
         picture = frame.subsurface((0, 0), view_size)
+        if front_glow:
+            frontline_glow.draw(picture, area, self._front_points(index, moves), self.world.map_w if self.world.loop_map else None)
         # How much each recorded turn counts for the places of the names and numbers.
         turns, weights = [index, min(index + 1, self.last_index)], [1 - share, share]
         if smooth:
@@ -587,14 +619,17 @@ class TimelapseMap:
 class _MovingBorders:
     """The full-size map between two turns. The normal shading of the game follows the borders as they move."""
 
-    def __init__(self, old_map, new_map, old_colors, new_colors, is_land):
+    def __init__(self, old_map, new_map, old_colors, new_colors, is_land, loop_map):
         self.old_map, self.new_map = old_map, new_map
         self.old_colors, self.new_colors = old_colors, new_colors
         self.is_land = is_land
+        self.loop_map = loop_map
         self.picture = old_map.copy()
         #: A new object each time the picture changes, so a scaled view knows its picture.
         self.version = object()
         self.tiles = []
+        #: The pixels of all tiles.
+        self.moving = np.zeros(old_map.get_size(), dtype=bool)
 
     def add_tile(self, rect, old, captures, is_province, fades):
         """Add a part of the map that changes. The arrays also cover the pixels around it that its shading needs.
@@ -614,7 +649,33 @@ class _MovingBorders:
         # With these numbers of captured pixels, the tile looks as on a recorded turn.
         recorded = {tuple(before): self.old_map, tuple(after): self.new_map}
         self.tiles.append(SimpleNamespace(rect=rect, old=old, layers=layers, is_province=is_province, fades=fades,
-                                          recorded=recorded, shown=(tuple(before), None)))
+                                          recorded=recorded, shown=(tuple(before), None), share=0, fronts=(None, None)))
+        self.moving[rect.left:rect.right, rect.top:rect.bottom] = True
+
+    @staticmethod
+    def _owners(tile, captured, counts):
+        owners = tile.old
+        for layer, count, (_delays, new, _lines, _total) in zip(captured, counts, tile.layers):
+            if count:
+                owners = np.where(layer, new, owners)
+        return owners
+
+    def front_points(self, at_war):
+        """Return the points on borders between countries at war in the shown picture. The wars are those of the first turn."""
+        width, height = self.picture.get_size()
+        reach = refresh_map.EDGE_BAND_REACH
+        inner = slice(reach, 1 - reach), slice(reach, 1 - reach)
+        for tile in self.tiles:
+            counts = tile.shown[0]
+            if tile.fronts[0] != counts:
+                owners = self._owners(tile, [delays <= tile.share for delays, *_rest in tile.layers], counts)[inner].copy()
+                # The map ends here, so the pixels on its other side are not neighbors.
+                if tile.rect.right == width and not self.loop_map:
+                    owners[-1] = owners[-2]
+                if tile.rect.bottom == height:
+                    owners[:, -1] = owners[:, -2]
+                tile.fronts = counts, frontline_glow.pixel_fronts(owners, at_war, *tile.rect.topleft)
+        return np.concatenate([np.empty((0, 2)), *(tile.fronts[1] for tile in self.tiles)])
 
     def show(self, share):
         """Change the picture to this share of the turn."""
@@ -628,16 +689,13 @@ class _MovingBorders:
             shown = counts, share if tile.fades else None
             if shown == tile.shown:
                 continue
-            tile.shown = shown
+            tile.shown, tile.share = shown, share
             self.version = object()
             if not tile.fades and counts in tile.recorded:
                 self.picture.blit(tile.recorded[counts], tile.rect, tile.rect)
                 continue
-            owners = tile.old
+            owners = self._owners(tile, captured, counts)
             line = np.zeros(owners.shape, dtype=bool)
-            for layer, count, (_delays, new, _lines, _total) in zip(captured, counts, tile.layers):
-                if count:
-                    owners = np.where(layer, new, owners)
             levels = refresh_map.shading_levels(owners, self.is_land[owners])
             # Borders and the lines between provinces are black.
             for layer, count, (_delays, _new, lines, total) in zip(captured, counts, tile.layers):

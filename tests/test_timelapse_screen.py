@@ -1,5 +1,6 @@
 """Timelapse and History show recorded turns before a player exports or loads one."""
 
+import math
 import os
 import shutil
 import tempfile
@@ -350,6 +351,57 @@ class TimelapseMapTests(TimelapseTestCase):
                         flags = picture(position, smooth=smooth, front_fade=0, front_flags=True)
                         self.assertEqual(flags != numbers, 1 <= position < 3)
 
+    @staticmethod
+    def declare_war(turn_map, *turns):
+        """A is at war with B on these turns only."""
+        for turn in turns:
+            nations = turn_map.turns[turn][1]["nation_data"]
+            nations["A"] = {**nations["A"], "at_war_with": ["B"]}
+
+    def glow(self, turn_map, position, **options):
+        """Return the map points that glow at a time."""
+        from ui.rendering import frontline_glow
+
+        with mock.patch.object(frontline_glow, "draw") as draw:
+            turn_map.frame(position, self.SIZE, show_names=False, front_glow=True, **options)
+        return sorted(map(tuple, draw.call_args.args[2].tolist()))
+
+    def test_the_glow_is_on_the_border_from_the_start_to_the_end_of_a_war(self):
+        turn_map = two_province_map([("A", "B")] * 5)
+        self.declare_war(turn_map, 1, 2)
+        border = [(32, y + 0.5) for y in range(32)]
+        for smooth in (False, True):
+            for position in (0, 0.5, 0.99, 1, 1.5, 2, 2.99, 3, 3.5, 4):
+                with self.subTest(smooth=smooth, position=position):
+                    self.assertEqual(self.glow(turn_map, position, smooth=smooth), border if 1 <= position < 3 else [])
+                    plain, lit = (turn_map.frame(position, self.SIZE, show_names=False, smooth=smooth, front_glow=glow)
+                                  for glow in (False, True))
+                    self.assertEqual(plain.get_at((320, 170)) != lit.get_at((320, 170)), 1 <= position < 3)
+                    self.assertEqual(plain.get_at(self.LEFT_POINT), lit.get_at(self.LEFT_POINT))
+
+    def test_the_glow_moves_with_the_border(self):
+        for smooth in (False, True):
+            with self.subTest(smooth=smooth):
+                turn_map = strip_map([1, 2, 3])
+                self.declare_war(turn_map, 0, 1, 2)
+                places = []
+                for step in range(9):
+                    points = self.glow(turn_map, step / 4, smooth=smooth)
+                    # The border goes from the top to the bottom of the map at all times.
+                    self.assertEqual({math.floor(y) for _x, y in points}, set(range(32)))
+                    places.append(sum(x for x, _y in points) / len(points))
+                self.assertEqual(places, sorted(set(places)))
+                self.assertEqual((places[0], places[-1]), (32, 96))
+
+    def test_the_glow_crosses_the_map_edge_only_on_a_looping_map(self):
+        for loop_map in (False, True):
+            with self.subTest(loop_map=loop_map):
+                turn_map = strip_map([1, 2])
+                turn_map.world.loop_map = loop_map
+                self.declare_war(turn_map, 0, 1)
+                for position in (0, 0.5, 1):
+                    self.assertEqual(any(x == 128 for x, _y in self.glow(turn_map, position)), loop_map)
+
     def test_a_name_near_vertical_keeps_its_reading_direction(self):
         from ui.rendering.country_names import MAX_NAME_LEAN, readable_angle
 
@@ -578,6 +630,18 @@ class TimelapseScreenTests(TimelapseTestCase):
                 screen.draw(self.surface)
         self.assertEqual([call.args[5] for call in frame.call_args_list], [False, True, False])
 
+    def test_the_glow_option_changes_the_picture_without_frontline_numbers(self):
+        # Fog of war hides troops, but not borders and wars.
+        screen = self.viewer(can_show_fronts=False)
+        before = screen.frontline_glow
+        with mock.patch.object(screen.turn_map, "frame", wraps=screen.turn_map.frame) as frame:
+            screen.draw(self.surface)
+            button = next(element for element in screen.elements if getattr(element, "text", "").startswith("Frontline Glow"))
+            self.assertFalse(button.disabled)
+            button.callback()
+            screen.draw(self.surface)
+        self.assertEqual([call.args[8] for call in frame.call_args_list], [before, not before])
+
     def test_the_frontline_option_changes_the_picture(self):
         screen = self.viewer()
         before = screen.frontline_numbers
@@ -647,6 +711,7 @@ class TimelapseScreenTests(TimelapseTestCase):
         screen.seconds_field.set_text("0.7")
         screen.show_names, screen.smooth_border_changes, screen.instant_event_transfers = False, True, True
         screen.frontline_numbers, screen.front_fade, screen.frontline_flags = True, 0.35, True
+        screen.frontline_glow = True
         screen.turn_map.camera.pos.x += 3
         area = screen.turn_map.shown_area()
         with mock.patch.object(timelapse_screen.file_exchange, "export_file") as export:
@@ -662,7 +727,7 @@ class TimelapseScreenTests(TimelapseTestCase):
         rate = timelapse_screen.video_export.VIDEO_FPS
         self.assertEqual((path, count), ("chosen.mp4", round(3 * 0.7 * rate)))
         self.assertEqual(size, timelapse.VIDEO_SIZES[screen.video_size])
-        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False, True, True, 0.35 / 0.7, True)})
+        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False, True, True, 0.35 / 0.7, True, True)})
         # Each turn starts at its exact time, and the last turn stays for a full turn.
         positions = [call.args[0] for call in frame.call_args_list]
         self.assertAlmostEqual(positions[rate], 1 / 0.7)

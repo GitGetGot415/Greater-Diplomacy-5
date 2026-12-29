@@ -41,6 +41,7 @@ CONTROL_HEIGHT = 44
 CONTROL_GAP = 10
 #: The options of the Timelapse menu are thinner than its other buttons.
 OPTION_HEIGHT = 34
+OPTION_GAP = 6
 STEP_WIDTH = 50
 FIELD_SIZE = (112, 34)
 # History has only one row of controls below its picture, so the picture is larger.
@@ -277,6 +278,8 @@ class TimelapseScreen(TurnViewer):
         self.smooth_border_changes = True
         # Land from peace deals, releases, and other events changes at once instead of moving its border.
         self.instant_event_transfers = True
+        # A fiery glow along the borders between countries at war.
+        self.frontline_glow = False
         # The soldiers on each side of a frontline.
         self.frontline_numbers = False
         # The flags of the countries beside these numbers.
@@ -311,19 +314,20 @@ class TimelapseScreen(TurnViewer):
         self.play_button = Button(play_x, self.BACK_STEP.y, (self.NEXT_STEP.left - CONTROL_GAP - play_x, CONTROL_HEIGHT),
                                   "green", "Play", self.toggle_play)
         controls = [self.play_button, self.seconds_field]
-        y = self.NAMES.bottom + CONTROL_GAP
+        y = self.NAMES.bottom + OPTION_GAP
         if len(timelapse.VIDEO_SIZES) > 1:
             controls.append(Button(COLUMN_X, y, (COLUMN_WIDTH, OPTION_HEIGHT), "blue", f"Resolution: {self.video_size}",
                                    self.next_video_size, font_preset="button_small"))
-            y += OPTION_HEIGHT + CONTROL_GAP
+            y += OPTION_HEIGHT + OPTION_GAP
         shows_fronts = self.can_show_fronts and self.frontline_numbers
         for label, is_on, on_click, enabled in (
                 ("Smooth Border Changes", self.smooth_border_changes, self.toggle_smooth, True),
                 ("Instant Event Transfers", self.instant_event_transfers, self.toggle_instant_events, True),
+                ("Frontline Glow", self.frontline_glow, self.toggle_glow, True),
                 ("Frontline Numbers", self.frontline_numbers, self.toggle_fronts, self.can_show_fronts),
                 ("Frontline Flags", self.frontline_flags, self.toggle_flags, shows_fronts)):
             controls.append(self.make_option(y, label, is_on, on_click, enabled))
-            y += OPTION_HEIGHT + CONTROL_GAP
+            y += OPTION_HEIGHT + OPTION_GAP
         self.fade_slider.disabled = not shows_fronts
         export = Button(COLUMN_X, VIEW_RECT.bottom - CONTROL_HEIGHT, (COLUMN_WIDTH, CONTROL_HEIGHT), "purple", "Export Video",
                         self.export_video)
@@ -377,6 +381,10 @@ class TimelapseScreen(TurnViewer):
 
     def toggle_instant_events(self):
         self.instant_event_transfers = not self.instant_event_transfers
+        self.refresh_ui()
+
+    def toggle_glow(self):
+        self.frontline_glow = not self.frontline_glow
         self.refresh_ui()
 
     def toggle_fronts(self):
@@ -444,7 +452,7 @@ class TimelapseScreen(TurnViewer):
         front_fade = 0 if self.snap_turns else self.front_fade / self.turn_seconds
         return (*super().picture_options(), self.smooth_border_changes and not self.snap_turns,
                 self.instant_event_transfers, front_fade if self.frontline_numbers else None,
-                self.frontline_flags)
+                self.frontline_flags, self.frontline_glow)
 
     def export_video(self):
         self.playing = False
