@@ -1,7 +1,8 @@
 """Check the Linux build against the Windows build it is based on.
 
-The Linux build is the Windows build with two differences and no others:
-where the output goes, and the separator PyInstaller wants in --add-binary.
+The Linux build is the Windows build with three differences and no others:
+where the output goes, the separator PyInstaller wants in --add-binary, and the
+video encoder program.
 """
 
 import os
@@ -25,6 +26,7 @@ class LinuxBuildTests(unittest.TestCase):
         differences = [(left, right) for left, right in zip(windows, linux) if left != right]
         expected = [(manifest.WINDOWS_DIST_DIR, manifest.LINUX_DIST_DIR)]
         expected += [(binary + ";.", binary + ":.") for binary in manifest.NATIVE_BINARIES]
+        expected += [(manifest.VIDEO_ENCODERS["Windows"] + ";.", manifest.VIDEO_ENCODERS["Linux"] + ":.")]
         self.assertEqual(differences, expected)
 
     def test_linux_ships_the_same_inventory_as_windows(self):

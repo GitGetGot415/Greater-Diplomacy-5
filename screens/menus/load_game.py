@@ -1,16 +1,15 @@
 import os
 from ui import dialogs
-from ui.dialogs import pickers
 from ui.dialogs import file_exchange
-from data.map import history_io, load_map
+from data.map import history_io
 from ui.widgets.content_browser import ContentBrowserScreen
-from screens.game import map_launch
+from screens.game import map_launch, timelapse_screen
 from screens.setup.scenario_settings import saved_scenario_settings_text
 from ui.widgets.ui_elements import Button, make_back_button
 from ui.sound_effects import play_ui_sound
-from ui.navigation import screen_runner
+from ui.rendering import timelapse
 from ui.rendering.standalone_background import StandaloneBackground
-from data.platform import IS_WEB, LoadingSteps
+from data.platform import IS_WEB
 from data.io import standalone_game
 import data.constants as c
 from data import queries
@@ -22,7 +21,7 @@ class Load_Game(ContentBrowserScreen):
     back_state = "MENU"
     title = "Load Game"
     content_label = "saves"
-    ACTION_COUNT = 5
+    ACTION_COUNT = 6
 
     def __init__(self, *, standalone=None, preview=False, standalone_settings=None):
         super().__init__()
@@ -77,11 +76,15 @@ class Load_Game(ContentBrowserScreen):
             ironman_mode = self.summary_for(self.selected_entry)["ironman_mode"]
             self.add_browser_action("History", lambda: self.call_selected(self.open_history_menu), 0, "purple",
                                     enabled=self.selection_can_open and not ironman_mode, sound_kind=None)
-            self.add_browser_action("Scenario Settings", self.show_scenario_settings, 1, "pink",
-                                    enabled=self.selection_can_open and not self.preview, sound_kind=None)
-            self.add_browser_action("Rename", lambda: self.call_selected(self.start_rename), 2, "blue")
-            self.add_browser_action("Export", lambda: self.call_selected(self.export_save_zip), 3, "green")
-            self.add_browser_action("Delete…", lambda: self.call_selected(self.start_delete), 4, "red")
+            self.add_browser_action("Timelapse", lambda: self.call_selected(self.open_timelapse_menu), 1, "yellow",
+                                    enabled=self.selection_can_open and not ironman_mode, sound_kind=None)
+            settings_button = self.add_browser_action(
+                "Scenario Settings", self.show_scenario_settings, 2, "pink",
+                enabled=self.selection_can_open and not self.preview, sound_kind=None)
+            settings_button.fit_text = True
+            self.add_browser_action("Rename", lambda: self.call_selected(self.start_rename), 3, "blue")
+            self.add_browser_action("Export", lambda: self.call_selected(self.export_save_zip), 4, "green")
+            self.add_browser_action("Delete…", lambda: self.call_selected(self.start_delete), 5, "red")
         self.open_button = self.add_primary_action("Load Game") if self.selection_can_open else None
 
     def is_pinned(self, entry):
@@ -114,41 +117,28 @@ class Load_Game(ContentBrowserScreen):
             lambda path: self.load_specific_save(path, play_sound=False))
 
     def open_history_menu(self, folder_name):
+        self.open_turn_viewer(folder_name, on_load=lambda turn: self.load_specific_save(folder_name, history_turn=turn))
+
+    def open_timelapse_menu(self, folder_name):
+        self.open_turn_viewer(folder_name)
+
+    def open_turn_viewer(self, folder_name, on_load=None):
+        """Show the recorded turns of a save. on_load receives the turn that the player chooses."""
         save_dir = os.path.join(self.managed_dir, folder_name)
-        # Refused here, because a click on a turn in the list already plays a sound.
         message = newer_version_message(save_dir)
         if message:
             dialogs.show_info("Update Required", message)
             return
-        def read_dates():
-            yield "Loading History..."
-            return load_map.read_save_history_dates(save_dir)
 
-        def show_turns(turn_dates):
-            if not turn_dates:
-                has_file = any(os.path.exists(os.path.join(save_dir, name))
-                               for name in (history_io.GZ_NAME, history_io.PLAIN_NAME))
-                dialogs.show_info("No History", "History file is empty." if has_file
-                                         else "No history available for this save.")
-                return
+        def show_empty(turn_count):
+            has_file = any(os.path.exists(os.path.join(save_dir, name))
+                           for name in (history_io.GZ_NAME, history_io.PLAIN_NAME))
+            dialogs.show_info("No History", "A timelapse needs at least two turns." if turn_count
+                              else "History file is empty." if has_file
+                              else "No history available for this save.")
 
-            play_ui_sound("time_select")
-            turns = sorted([int(k) for k in turn_dates])
-            turn_by_label = {}
-            items = []
-            for t in turns:
-                date_str = turn_dates[str(t)]
-                label = f"Turn {t}: {date_str}"
-                items.append(label)
-                turn_by_label[label] = t
-
-            def on_select(label):
-                self.load_specific_save(folder_name, history_turn=turn_by_label[label])
-
-            pickers.open_listbox_selector(self, f"History: {folder_name}", "Select a past turn to load:",
-                                          items, on_select)
-
-        screen_runner.run_loading(LoadingSteps(read_dates(), 1), "Loading History...", on_done=show_turns)
+        timelapse_screen.open_timelapse(lambda: timelapse.saved_timelapse(save_dir), folder_name,
+                                        on_load=on_load, on_empty=show_empty)
 
     def load_specific_save(self, folder_name, history_turn=None, *, play_sound=True):
         if self.preview:
@@ -157,7 +147,7 @@ class Load_Game(ContentBrowserScreen):
         if message:
             dialogs.show_info("Update Required", message)
             return
-        # A history row already played its selection sound.
+        # The History screen's button already played a sound.
         if history_turn is None and play_sound:
             play_ui_sound("click")
         self.selected_save_path = os.path.join(self.managed_dir, folder_name)

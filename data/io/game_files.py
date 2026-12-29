@@ -19,6 +19,8 @@ SOURCE_PACKAGES = ("data", "ui", "screens", "map_logic")
 SOURCE_FILES = ("main.py", "mod_loader.py", "beepbox_audio.py")
 DESKTOP_SOURCE_FILES = SOURCE_FILES + ("soloud.py",)
 NATIVE_BINARIES = ("win64-libsoloud.dll", "mac64-libsoloud.dylib", "lin64-libsoloud.so")
+#: The video export program for each platform.system() name. A release ships only its own.
+VIDEO_ENCODERS = {"Windows": "win64-ffmpeg.exe", "Darwin": "mac64-ffmpeg", "Linux": "lin64-ffmpeg"}
 LICENSE_FILE = "LICENSE"
 # Standalone games are exported here, one folder per game.
 EXPORTS_DIR = "exports"

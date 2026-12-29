@@ -67,10 +67,17 @@ def _require_turn_history(save_meta):
         raise ValueError("Ironman mode disables turn history.")
 
 
-def read_save_history_dates(load_path):
-    """Read the selectable turns for a save."""
-    _require_turn_history(_read_save_metadata(load_path))
-    return history_io.read_turn_dates(load_path)
+def read_save_map_turns(load_path):
+    """Read what the History and Timelapse screens draw for a save.
+
+    Return (turns, provinces, loop_map). See history_io.MAP_FIELDS for the turns.
+    provinces has the same id_map color keys and json_key fields as a live map.
+    """
+    save_meta = _read_save_metadata(load_path)
+    _require_turn_history(save_meta)
+    provinces = {_province_color(key): dict(province, json_key=key)
+                 for key, province in _read_saved_provinces(load_path).items()}
+    return history_io.read_map_turns(load_path), provinces, bool((save_meta or {}).get("loop_map"))
 
 
 def read_scenario_country_selection(load_path, *, legacy_export_settings=None):
@@ -501,6 +508,11 @@ def _restore_tactical_player(context, save_meta):
     session.current_player_index = 0
 
 
+def _province_color(json_key):
+    """The id_map color that a saved province key names, such as "(10, 20, 30)"."""
+    return tuple(map(int, json_key.strip("()").split(",")))
+
+
 def _province_owner(province):
     return c.WATER_MAPPING.get(province.get("terrain", "plains"), province.get("owner", "None"))
 
@@ -519,7 +531,7 @@ def _load_provinces(context, raw_map_data, save_meta, disabled_units):
             world_state.raw_json_data, save_meta["provinces"])
 
     for k, v in world_state.raw_json_data.items():
-        color_tuple = tuple(map(int, k.strip("()").split(",")))
+        color_tuple = _province_color(k)
 
         v["owner"] = _province_owner(v)
         # The map is between turns, so no capture is pending. A selected past

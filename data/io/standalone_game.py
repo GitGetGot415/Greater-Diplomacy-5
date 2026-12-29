@@ -16,7 +16,7 @@ import data.constants as c
 from data import queries
 from data.map import load_map
 from data.io.game_files import (ASSETS_ROOT_DIR, DESKTOP_SOURCE_FILES, EXPORTS_DIR, LICENSE_FILE, MUSIC_ASSET_DIR,
-                                NATIVE_BINARIES, SOURCE_PACKAGES, asset_files, distribution_asset_path, package_files)
+                                NATIVE_BINARIES, SOURCE_PACKAGES, VIDEO_ENCODERS, asset_files, distribution_asset_path, package_files)
 from data.io.starting_defaults import write_preference_defaults
 from data.io import standalone_music
 from data.platform import CHARACTERS_DIR, LoadingSteps
@@ -138,7 +138,8 @@ def _wanted_asset(path, flags):
 def _export_copies(scenario_dir, destination, scenario_target):
     """List (source, target) pairs for every file a standalone game needs."""
     copies = [(name, os.path.join(destination, name))
-              for name in DESKTOP_SOURCE_FILES + NATIVE_BINARIES + (LICENSE_FILE,) if os.path.isfile(name)]
+              for name in (*DESKTOP_SOURCE_FILES, *NATIVE_BINARIES, *VIDEO_ENCODERS.values(), LICENSE_FILE)
+              if os.path.isfile(name)]
     for package in SOURCE_PACKAGES:
         copies.extend((path, os.path.join(destination, relative)) for path, relative in package_files(".", package)
                       if _wanted_package_file(relative.as_posix(), package))

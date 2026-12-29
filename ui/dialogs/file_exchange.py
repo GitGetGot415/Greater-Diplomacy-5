@@ -11,12 +11,14 @@ import pygame
 from pathlib import Path
 from data.map import history_io
 from data.number_utils import format_size
-from data.platform import CHARACTERS_DIR, CUSTOM_SUBDIR, IS_WEB, download_file, downloads_dir, sync_persisted_dir
+from data.platform import (CHARACTERS_DIR, CUSTOM_SUBDIR, IS_WEB, LoadingSteps, download_file, downloads_dir,
+                           sync_persisted_dir)
 from data.queries.content import IMAGE_EXTENSIONS
 from data.queries.files import (MAX_IMPORT_ZIP_BYTES, extract_and_flatten_zip, portable_save_name,
                                 read_saved_content_summary, zip_unpacked_size)
 from ui import dialogs
 from ui.dialogs import pickers
+from ui.navigation import screen_runner
 
 
 def ask_load_large_file(title, detail, on_result, no_label="Cancel"):
@@ -96,6 +98,7 @@ def export_file(file_name, produce, *, game_state=None):
     """Choose an export destination, starting in Downloads, then produce the file.
 
     Web exports use the existing browser download bridge and virtual filesystem.
+    A long export returns LoadingSteps from produce, which run behind the loading bar.
     """
     default_path = file_name if IS_WEB else os.path.join(downloads_dir(), file_name)
 
@@ -106,28 +109,41 @@ def export_file(file_name, produce, *, game_state=None):
             action = "exported" if status == "saved" else "downloaded"
             dialogs.show_success("Export Success", f"{file_name} {action}.")
 
+    def produced(dest_path):
+        if IS_WEB:
+            download_file(dest_path, on_result=downloaded)
+        else:
+            dialogs.show_success("Export Success", f"Exported to {dest_path}")
+
+    def failed(error):
+        dialogs.show_error("Export Failed", str(error))
+
     def export(dest_path, _overwrite):
         try:
             if not IS_WEB:
                 os.makedirs(os.path.dirname(os.path.abspath(dest_path)), exist_ok=True)
-            produce(dest_path)
-
-            if IS_WEB:
-                download_file(dest_path, on_result=downloaded)
+            work = produce(dest_path)
+            if isinstance(work, LoadingSteps):
+                screen_runner.run_loading(work, on_done=lambda _result: produced(dest_path), on_error=failed)
             else:
-                dialogs.show_success("Export Success", f"Exported to {dest_path}")
+                produced(dest_path)
             return dest_path
         except (OSError, ValueError, pygame.error, zipfile.BadZipFile, zipfile.LargeZipFile) as e:
-            dialogs.show_error("Export Failed", str(e))
+            failed(e)
             return None
 
     return choose_save_destination(default_path, export, game_state=game_state, title="Export File")
 
 
+def export_file_name(name, fallback_name, ending):
+    """Make a portable file name from a display name."""
+    safe_name = "".join(char for char in name if char.isalnum() or char in " _-").strip() or fallback_name
+    return portable_save_name(f"{safe_name}{ending}")
+
+
 def export_png(surface, name, fallback_name, *, suffix="", game_state=None):
     """Export an image surface with a file name derived from its display name."""
-    safe_name = "".join(char for char in name if char.isalnum() or char in " _-").strip() or fallback_name
-    file_name = portable_save_name(f"{safe_name}{suffix}.png")
+    file_name = export_file_name(name, fallback_name, f"{suffix}.png")
     return export_file(file_name, lambda path: pygame.image.save(surface, path), game_state=game_state)
 
 

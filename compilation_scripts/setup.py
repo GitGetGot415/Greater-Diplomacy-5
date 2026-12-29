@@ -36,7 +36,7 @@ OPTIONS = {
     'packages': list(manifest.RUNTIME_PACKAGES + manifest.NATIVE_PACKAGES + manifest.MAC_DATA_PACKAGES),
     'includes': list(manifest.MAC_INCLUDES),
     'excludes': ['PyInstaller', 'PySide6', 'PyQt6', 'PyQt5'],
-    'resources': ['mac64-libsoloud.dylib'],
+    'resources': ['mac64-libsoloud.dylib', manifest.VIDEO_ENCODERS['Darwin']],
 }
 
 

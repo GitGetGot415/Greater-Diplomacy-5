@@ -189,6 +189,96 @@ def draw_country_names(map_screen, surface):
                                 fac_name = queries.get_country_faction(country, map_screen.world.nation_data).upper()
                                 drawn_factions.add(fac_name)
 
+def landmass_blobs(map_screen, grouping_key_func):
+    """Return the visual center, rotation, and spread of every connected landmass.
+
+    grouping_key_func gives the country that a province belongs to.
+    """
+    blobs = []
+    visited = set()
+
+    # Iterate through every province by ID
+    for prov_id, prov in map_screen.world.id_to_province.items():
+        if prov_id in map_screen.extreme_hidden_provinces:
+            continue
+
+        group_val = grouping_key_func(prov)
+        if not group_val or group_val in c.UNPLAYABLE_NATIONS:
+            continue
+
+        # If we haven't checked this province yet, it's a new landmass
+        if prov_id not in visited:
+            comp = []
+            unwrapped_centers = []
+            queue = [(prov, prov["center"][0], prov["center"][1])]
+            visited.add(prov_id)
+
+            # Flood-fill to find all connected provinces with the SAME grouping key
+            while queue:
+                curr, uw_x, uw_y = queue.pop(0)
+                comp.append(curr)
+                unwrapped_centers.append((uw_x, uw_y))
+
+                for n_id in curr.get("neighbors", []):
+                    if n_id not in visited:
+                        n_prov = map_screen.world.id_to_province.get(n_id)
+                        if n_prov and grouping_key_func(n_prov) == group_val:
+                            visited.add(n_id)
+
+                            n_cx, n_cy = n_prov["center"]
+                            dx = n_cx - (uw_x % map_screen.world.map_w)
+
+                            if map_screen.world.loop_map:
+                                if dx > map_screen.world.map_w / 2:
+                                    dx -= map_screen.world.map_w
+                                elif dx < -map_screen.world.map_w / 2:
+                                    dx += map_screen.world.map_w
+
+                            next_uw_x = uw_x + dx
+
+                            queue.append((n_prov, next_uw_x, n_cy))
+
+            count = len(comp)
+            if count == 0: continue
+
+            # 1. Average center (Mean) using unwrapped coordinates
+            avg_x = sum(cx for cx, cy in unwrapped_centers) / count
+            avg_y = sum(cy for cx, cy in unwrapped_centers) / count
+
+            # 2. Covariance Matrix calculations (for rotation and scale)
+            c_xx = sum((cx - avg_x)**2 for cx, cy in unwrapped_centers) / count
+            c_yy = sum((cy - avg_y)**2 for cx, cy in unwrapped_centers) / count
+            c_xy = sum((cx - avg_x) * (cy - avg_y) for cx, cy in unwrapped_centers) / count
+
+            # Calculate angle (math.atan2 handles division by zero safely)
+            # atan2 returns radians, we need degrees. Pygame rotates counter-clockwise.
+            angle_rad = 0.5 * math.atan2(2 * c_xy, c_xx - c_yy)
+            display_angle = -math.degrees(angle_rad) 
+
+            # 3. Calculate Principal Axes (Length and Thickness) via Eigenvalues
+            W = (c_xx + c_yy) / 2.0
+            D = math.sqrt(((c_xx - c_yy) / 2.0)**2 + c_xy**2)
+
+            major_variance = max(W + D, 1.0)
+            minor_variance = max(W - D, 1.0)
+
+            # Convert variance to spatial distance. 
+            # 3.0 is a tuning constant (adjust if all text is globally too big/small)
+            country_length = math.sqrt(major_variance) * 3.0
+            country_thickness = math.sqrt(minor_variance) * 3.0
+
+            blobs.append({
+                "owner": group_val, # Reusing "owner" key so the renderer accepts it generically
+                "cx": avg_x % map_screen.world.map_w if map_screen.world.loop_map else avg_x,
+                "cy": avg_y,
+                "length": country_length,
+                "thickness": country_thickness,
+                "spread": math.sqrt(c_xx + c_yy),
+                "count": count, 
+                "angle": display_angle
+            })
+    return blobs
+
 def update_country_centers(map_screen):
     # Calculates the visual center, rotation, and physical spread for every country landmass.
     
@@ -197,94 +287,8 @@ def update_country_centers(map_screen):
     # Text source and landmass geometry have changed together.
     clear_country_name_cache(map_screen)
 
-    def get_blobs(grouping_key_func):
-        blobs = []
-        visited = set()
-        
-        # Iterate through every province by ID
-        for prov_id, prov in map_screen.world.id_to_province.items():
-            if prov_id in map_screen.extreme_hidden_provinces:
-                continue
-                
-            group_val = grouping_key_func(prov)
-            if not group_val or group_val in c.UNPLAYABLE_NATIONS:
-                continue
-            
-            # If we haven't checked this province yet, it's a new landmass
-            if prov_id not in visited:
-                comp = []
-                unwrapped_centers = []
-                queue = [(prov, prov["center"][0], prov["center"][1])]
-                visited.add(prov_id)
-                
-                # Flood-fill to find all connected provinces with the SAME grouping key
-                while queue:
-                    curr, uw_x, uw_y = queue.pop(0)
-                    comp.append(curr)
-                    unwrapped_centers.append((uw_x, uw_y))
-                    
-                    for n_id in curr.get("neighbors", []):
-                        if n_id not in visited:
-                            n_prov = map_screen.world.id_to_province.get(n_id)
-                            if n_prov and grouping_key_func(n_prov) == group_val:
-                                visited.add(n_id)
-                                
-                                n_cx, n_cy = n_prov["center"]
-                                dx = n_cx - (uw_x % map_screen.world.map_w)
-                                
-                                if map_screen.world.loop_map:
-                                    if dx > map_screen.world.map_w / 2:
-                                        dx -= map_screen.world.map_w
-                                    elif dx < -map_screen.world.map_w / 2:
-                                        dx += map_screen.world.map_w
-                                        
-                                next_uw_x = uw_x + dx
-                                
-                                queue.append((n_prov, next_uw_x, n_cy))
-                
-                count = len(comp)
-                if count == 0: continue
-                
-                # 1. Average center (Mean) using unwrapped coordinates
-                avg_x = sum(cx for cx, cy in unwrapped_centers) / count
-                avg_y = sum(cy for cx, cy in unwrapped_centers) / count
-                
-                # 2. Covariance Matrix calculations (for rotation and scale)
-                c_xx = sum((cx - avg_x)**2 for cx, cy in unwrapped_centers) / count
-                c_yy = sum((cy - avg_y)**2 for cx, cy in unwrapped_centers) / count
-                c_xy = sum((cx - avg_x) * (cy - avg_y) for cx, cy in unwrapped_centers) / count
-                
-                # Calculate angle (math.atan2 handles division by zero safely)
-                # atan2 returns radians, we need degrees. Pygame rotates counter-clockwise.
-                angle_rad = 0.5 * math.atan2(2 * c_xy, c_xx - c_yy)
-                display_angle = -math.degrees(angle_rad) 
-                
-                # 3. Calculate Principal Axes (Length and Thickness) via Eigenvalues
-                W = (c_xx + c_yy) / 2.0
-                D = math.sqrt(((c_xx - c_yy) / 2.0)**2 + c_xy**2)
-                
-                major_variance = max(W + D, 1.0)
-                minor_variance = max(W - D, 1.0)
-                
-                # Convert variance to spatial distance. 
-                # 3.0 is a tuning constant (adjust if all text is globally too big/small)
-                country_length = math.sqrt(major_variance) * 3.0
-                country_thickness = math.sqrt(minor_variance) * 3.0
-                
-                blobs.append({
-                    "owner": group_val, # Reusing "owner" key so the renderer accepts it generically
-                    "cx": avg_x % map_screen.world.map_w if map_screen.world.loop_map else avg_x,
-                    "cy": avg_y,
-                    "length": country_length,
-                    "thickness": country_thickness,
-                    "spread": math.sqrt(c_xx + c_yy),
-                    "count": count, 
-                    "angle": display_angle
-                })
-        return blobs
-
     # Generate separate blobs for political owners and primary cores
-    map_screen.country_text_blobs = get_blobs(lambda p: p.get("owner"))
-    map_screen.core_text_blobs = get_blobs(lambda p: p.get("cores")[0] if p.get("cores") else None)
+    map_screen.country_text_blobs = landmass_blobs(map_screen, lambda p: p.get("owner"))
+    map_screen.core_text_blobs = landmass_blobs(map_screen, lambda p: p.get("cores")[0] if p.get("cores") else None)
 
     print(f"Country centers / names refreshed in {pygame.time.get_ticks() - timer} ms")

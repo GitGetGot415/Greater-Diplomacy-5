@@ -6,7 +6,8 @@ A list change can carry an offset when entries were inserted at its front.
 Reading restores independent full snapshots for all existing callers.
 Files with full snapshots remain supported in plain and compressed files.
 Use read for history files. It prefers the compressed file.
-Use read_turn_dates for the menu. It does not retain full snapshots.
+Use read_map_turns for the History and Timelapse screens. It keeps only the fields
+that a map picture needs.
 Buffered text writes avoid json.dump's many small writes.
 """
 
@@ -24,6 +25,12 @@ import data.constants as c
 GZ_NAME = "history.json.gz"
 PLAIN_NAME = "history.json"
 DELTA_FORMAT = "gd5-history-delta-v1"
+
+#: What a picture of the map needs from a snapshot. A nested dict lists the kept
+#: fields of a record. ANY_KEY stands for every key. True keeps the whole value.
+ANY_KEY = "*"
+MAP_FIELDS = {"date_str": True, "provinces": {ANY_KEY: {"owner": True}},
+              "nation_data": {ANY_KEY: {"name": True, "color": True}}}
 
 
 def dump_text(obj, indent=None):
@@ -190,6 +197,35 @@ def _restore_delta(previous, delta):
     raise ValueError("invalid history delta operation")
 
 
+def _keep_fields(value, fields):
+    """Copy a snapshot value with only the listed fields."""
+    if fields is True or not isinstance(value, dict):
+        return value
+    if ANY_KEY in fields:
+        return {key: _keep_fields(item, fields[ANY_KEY]) for key, item in value.items()}
+    return {key: _keep_fields(value[key], kept) for key, kept in fields.items() if key in value}
+
+
+def _keep_delta_fields(delta, fields):
+    """Reduce a delta to the listed fields. An invalid delta stays as it is, so restoring it fails."""
+    if fields is True or not isinstance(delta, list) or not delta:
+        return delta
+    if delta[0] == "set" and len(delta) == 2:
+        return ["set", _keep_fields(delta[1], fields)]
+    if delta[0] == "dict" and len(delta) == 4 and isinstance(delta[2], dict):
+        every = fields.get(ANY_KEY)
+        changes = {key: _keep_delta_fields(change, every or fields[key])
+                   for key, change in delta[2].items() if every or key in fields}
+        # The saved order lists fields that are not kept, and a picture does not use it.
+        return ["dict", delta[1], changes, None]
+    return delta
+
+
+def map_turns(history):
+    """Reduce full snapshots, such as a running game's history, to MAP_FIELDS."""
+    return {turn: _keep_fields(snapshot, MAP_FIELDS) for turn, snapshot in history.items()}
+
+
 def encode_history(history):
     """Store one initial snapshot and the changes for each later turn."""
     previous = None
@@ -200,16 +236,15 @@ def encode_history(history):
     return {"_history_format": DELTA_FORMAT, "turns": turns}
 
 
-def decode_history(payload, *, dates_only=False):
-    """Read full snapshots, or only turn dates for the history menu."""
+def decode_history(payload, *, map_only=False):
+    """Read full snapshots, or only the MAP_FIELDS of each turn."""
     if not isinstance(payload, dict):
         raise ValueError("history root must be an object")
     if "_history_format" not in payload:
-        if dates_only:
+        if map_only:
             if not all(isinstance(snapshot, dict) for snapshot in payload.values()):
                 raise ValueError("history snapshot must be an object")
-            return {turn: snapshot.get("date_str", f"Turn {turn}")
-                    for turn, snapshot in payload.items()}
+            return map_turns(payload)
         return payload
     if payload["_history_format"] != DELTA_FORMAT or not isinstance(payload.get("turns"), list):
         raise ValueError("unsupported history format")
@@ -220,20 +255,15 @@ def decode_history(payload, *, dates_only=False):
                 or not isinstance(entry[0], str) or entry[0] in history):
             raise ValueError("invalid history turn entry")
         turn, delta = entry
-        if dates_only and isinstance(delta, list) and delta:
-            # Apply only date changes. Loading still validates the full snapshot.
-            if delta[0] == "set" and len(delta) == 2 and isinstance(delta[1], dict):
-                delta = ["set", {key: value for key, value in delta[1].items() if key == "date_str"}]
-            elif delta[0] == "dict" and len(delta) == 4 and isinstance(delta[2], dict):
-                delta = ["dict", delta[1],
-                         {key: value for key, value in delta[2].items() if key == "date_str"}, None]
+        if map_only:
+            # Apply only the kept changes. Loading still validates the full snapshot.
+            delta = _keep_delta_fields(delta, MAP_FIELDS)
         snapshot = _restore_delta(previous, delta)
         if not isinstance(snapshot, dict):
             raise ValueError("history snapshot must be an object")
-        if dates_only:
-            # The menu needs one current snapshot, not a copy of every turn.
-            history[turn] = snapshot.get("date_str", f"Turn {turn}")
-            previous = snapshot
+        if map_only:
+            # These turns are only read, so unchanged records can stay shared between them.
+            previous = history[turn] = snapshot
         else:
             # Timeline edits or save migrations must not change another turn.
             # Pickle copies this JSON data faster than deepcopy.
@@ -347,15 +377,15 @@ def write(save_path, history, compress=True, encoder=None):
 
 def read(load_path):
     """Load independent full snapshots, compressed or plain."""
-    return _read(load_path, dates_only=False)
+    return _read(load_path, map_only=False)
 
 
-def read_turn_dates(load_path):
-    """Load turn dates without copying and retaining the full timeline."""
-    return _read(load_path, dates_only=True)
+def read_map_turns(load_path):
+    """Load only the MAP_FIELDS of each turn. The turns share records, so do not change them."""
+    return _read(load_path, map_only=True)
 
 
-def _read(load_path, *, dates_only):
+def _read(load_path, *, map_only):
     """Load history data. Return an empty dictionary when no file is usable.
 
     A corrupt or unreadable history costs the timeline, not the save, so this
@@ -371,7 +401,7 @@ def _read(load_path, *, dates_only):
         try:
             with opener(path) as f:
                 payload = json.load(f)
-            return decode_history(payload, dates_only=dates_only)
+            return decode_history(payload, map_only=map_only)
         except (OSError, EOFError, UnicodeError, ValueError) as e:
             print(f"[ERROR] Could not load {os.path.basename(path)}: {e}")
             # A partially written compressed file should not hide a valid

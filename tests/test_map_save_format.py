@@ -680,7 +680,7 @@ class MapSaveFormatTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Ironman"):
                     load_map.load_backend_state(directory, scenario_settings={}, history_turn=3, skip_initial_income=True)
             with self.assertRaisesRegex(ValueError, "Ironman"):
-                load_map.read_save_history_dates(directory)
+                load_map.read_save_map_turns(directory)
 
             scenario = load_map.load_backend_state(directory, scenario_settings={}, is_scenario=True, skip_initial_income=True)
             self.assertFalse(scenario.world.ironman_mode)

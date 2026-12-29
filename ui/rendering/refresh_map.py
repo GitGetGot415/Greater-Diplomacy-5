@@ -370,13 +370,22 @@ def _refresh_mode(map_screen, label, attr, mode, get_data):
     return surface
 
 
-def refresh_political_map(map_screen):
-    """Rebuilds the entire political map surface instantly using a NumPy LUT."""
+def _political_data(map_screen):
+    """The owner and color of a province on the political map."""
     def get_data(data):
         owner = data.get("owner", "Unclaimed")
         return owner, map_screen.nation_colors.get(owner, UNOWNED_COLOR)
+    return get_data
 
-    _refresh_mode(map_screen, "Political", "political_map", "POLITICAL", get_data)
+
+def refresh_political_map(map_screen):
+    """Rebuilds the entire political map surface instantly using a NumPy LUT."""
+    _refresh_mode(map_screen, "Political", "political_map", "POLITICAL", _political_data(map_screen))
+
+
+def political_map_surface(map_view):
+    """Draw a political map for any view with world.map_data, nation_colors, and id_map."""
+    return _build_map_surface(map_view, _political_data(map_view))
 
 #: The viewpoint country's own land on the relations map.
 RELATIONS_VIEWPOINT_COLOR = (0, 0, 255)
