@@ -6665,7 +6665,7 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory", "Basic Recruitment Center"],
     "resources": {},
     "json_key": "(100, 1, 0)",
     "map_color": [100, 1, 0],
