@@ -348,6 +348,8 @@ class TimelapseMapTests(TimelapseTestCase):
                     with self.subTest(smooth=smooth, position=position):
                         numbers = picture(position, smooth=smooth, front_fade=0)
                         self.assertEqual(numbers != picture(position, smooth=smooth), 1 <= position < 3)
+                        flags = picture(position, smooth=smooth, front_fade=0, front_flags=True)
+                        self.assertEqual(flags != numbers, 1 <= position < 3)
 
     def test_a_name_near_vertical_keeps_its_reading_direction(self):
         from ui.rendering.country_names import MAX_NAME_LEAN, readable_angle
@@ -597,9 +599,23 @@ class TimelapseScreenTests(TimelapseTestCase):
         screen.fade_slider.callback(0.5)
         for turn_seconds in (0.25, 1, 2):
             screen.turn_seconds = turn_seconds
-            self.assertEqual(screen.picture_options()[-1] * turn_seconds, 0.5)
+            self.assertEqual(screen.picture_options()[4] * turn_seconds, 0.5)
         screen.toggle_snap()
-        self.assertEqual(screen.picture_options()[-1], 0)
+        self.assertEqual(screen.picture_options()[4], 0)
+
+    def test_the_flag_option_needs_frontline_numbers(self):
+        screen = self.viewer()
+
+        def button():
+            return next(element for element in screen.elements if getattr(element, "text", "").startswith("Frontline Flags"))
+
+        for numbers in (False, True):
+            screen.frontline_numbers = numbers
+            screen.refresh_ui()
+            self.assertEqual(button().disabled, not numbers)
+        before = screen.frontline_flags
+        button().callback()
+        self.assertEqual((screen.frontline_flags, screen.picture_options()[5]), (not before, not before))
 
     def test_fog_of_war_in_the_running_game_disables_frontline_numbers(self):
         from screens.game import timelapse_screen
@@ -631,7 +647,7 @@ class TimelapseScreenTests(TimelapseTestCase):
         screen = self.viewer()
         screen.seconds_field.set_text("0.7")
         screen.show_names, screen.smooth_border_changes, screen.instant_event_transfers = False, True, True
-        screen.frontline_numbers, screen.front_fade = True, 0.35
+        screen.frontline_numbers, screen.front_fade, screen.frontline_flags = True, 0.35, True
         screen.turn_map.camera.pos.x += 3
         area = screen.turn_map.shown_area()
         with mock.patch.object(timelapse_screen.file_exchange, "export_file") as export:
@@ -647,7 +663,7 @@ class TimelapseScreenTests(TimelapseTestCase):
         rate = timelapse_screen.video_export.VIDEO_FPS
         self.assertEqual((path, count), ("chosen.mp4", round(3 * 0.7 * rate)))
         self.assertEqual(size, timelapse.VIDEO_SIZES[screen.video_size])
-        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False, True, True, 0.35 / 0.7)})
+        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False, True, True, 0.35 / 0.7, True)})
         # Each turn starts at its exact time, and the last turn stays for a full turn.
         positions = [call.args[0] for call in frame.call_args_list]
         self.assertAlmostEqual(positions[rate], 1 / 0.7)

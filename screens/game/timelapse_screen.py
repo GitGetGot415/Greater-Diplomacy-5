@@ -39,6 +39,8 @@ COLUMN_X = VIEW_RECT.right + MARGIN
 COLUMN_WIDTH = c.SCREEN_WIDTH - MARGIN - COLUMN_X
 CONTROL_HEIGHT = 44
 CONTROL_GAP = 10
+#: The options of the Timelapse menu are thinner than its other buttons.
+OPTION_HEIGHT = 34
 STEP_WIDTH = 50
 FIELD_SIZE = (112, 34)
 # History has only one row of controls below its picture, so the picture is larger.
@@ -263,9 +265,9 @@ class TimelapseScreen(TurnViewer):
     NEXT_STEP = BACK_STEP.move(COLUMN_WIDTH - STEP_WIDTH, 0)
     SECONDS = pygame.Rect((COLUMN_X + COLUMN_WIDTH - FIELD_SIZE[0], BACK_STEP.bottom + CONTROL_GAP), FIELD_SIZE)
     # The video length is between the field and this option.
-    NAMES = pygame.Rect(COLUMN_X, SECONDS.bottom + CONTROL_GAP + CONTROL_HEIGHT, COLUMN_WIDTH, CONTROL_HEIGHT)
+    NAMES = pygame.Rect(COLUMN_X, SECONDS.bottom + CONTROL_GAP + CONTROL_HEIGHT, COLUMN_WIDTH, OPTION_HEIGHT)
     # The label of this slider is above its track, and Export Video is below it.
-    FADE = COLUMN_X + CONTROL_GAP, VIEW_RECT.bottom - CONTROL_HEIGHT - 48, COLUMN_WIDTH - 2 * CONTROL_GAP
+    FADE = COLUMN_X + CONTROL_GAP, VIEW_RECT.bottom - CONTROL_HEIGHT - 40, COLUMN_WIDTH - 2 * CONTROL_GAP
 
     def __init__(self, turn_map, name, *, export_problem=None, can_show_fronts=True, controller=None):
         super().__init__(turn_map, name, controller=controller)
@@ -277,6 +279,8 @@ class TimelapseScreen(TurnViewer):
         self.instant_event_transfers = True
         # The soldiers on each side of a frontline.
         self.frontline_numbers = False
+        # The flags of the countries beside these numbers.
+        self.frontline_flags = False
         self.can_show_fronts = can_show_fronts
         # The seconds that these numbers take to appear or disappear.
         self.front_fade = 0
@@ -296,36 +300,37 @@ class TimelapseScreen(TurnViewer):
     def listening_for(self):
         return self.seconds_field.active
 
+    def make_option(self, y, label, is_on, on_click, enabled=True):
+        button = make_toggle_button(COLUMN_X, y, (COLUMN_WIDTH, OPTION_HEIGHT), label, is_on, on_click, font_preset="button_small")
+        if not enabled:
+            button.apply_state(enabled=False)
+        return button
+
     def own_controls(self):
         play_x = self.BACK_STEP.right + CONTROL_GAP
         self.play_button = Button(play_x, self.BACK_STEP.y, (self.NEXT_STEP.left - CONTROL_GAP - play_x, CONTROL_HEIGHT),
                                   "green", "Play", self.toggle_play)
         controls = [self.play_button, self.seconds_field]
-        wide = COLUMN_WIDTH, CONTROL_HEIGHT
-        y = self.NAMES.y
+        y = self.NAMES.bottom + CONTROL_GAP
         if len(timelapse.VIDEO_SIZES) > 1:
-            y += CONTROL_HEIGHT + CONTROL_GAP
-            controls.append(Button(COLUMN_X, y, wide, "blue", f"Resolution: {self.video_size}",
+            controls.append(Button(COLUMN_X, y, (COLUMN_WIDTH, OPTION_HEIGHT), "blue", f"Resolution: {self.video_size}",
                                    self.next_video_size, font_preset="button_small"))
-        y += CONTROL_HEIGHT + CONTROL_GAP
-        controls.append(make_toggle_button(COLUMN_X, y, wide, "Smooth Border Changes", self.smooth_border_changes,
-                                           self.toggle_smooth, font_preset="button_small"))
-        y += CONTROL_HEIGHT + CONTROL_GAP
-        controls.append(make_toggle_button(COLUMN_X, y, wide, "Instant Event Transfers", self.instant_event_transfers,
-                                           self.toggle_instant_events, font_preset="button_small"))
-        y += CONTROL_HEIGHT + CONTROL_GAP
-        fronts = make_toggle_button(COLUMN_X, y, wide, "Frontline Numbers", self.frontline_numbers,
-                                    self.toggle_fronts, font_preset="button_small")
-        if not self.can_show_fronts:
-            fronts.apply_state(enabled=False)
-        self.fade_slider.disabled = not (self.can_show_fronts and self.frontline_numbers)
-        controls += [fronts, self.fade_slider]
-        export = Button(COLUMN_X, VIEW_RECT.bottom - CONTROL_HEIGHT, wide, "purple", "Export Video", self.export_video)
+            y += OPTION_HEIGHT + CONTROL_GAP
+        shows_fronts = self.can_show_fronts and self.frontline_numbers
+        for label, is_on, on_click, enabled in (
+                ("Smooth Border Changes", self.smooth_border_changes, self.toggle_smooth, True),
+                ("Instant Event Transfers", self.instant_event_transfers, self.toggle_instant_events, True),
+                ("Frontline Numbers", self.frontline_numbers, self.toggle_fronts, self.can_show_fronts),
+                ("Frontline Flags", self.frontline_flags, self.toggle_flags, shows_fronts)):
+            controls.append(self.make_option(y, label, is_on, on_click, enabled))
+            y += OPTION_HEIGHT + CONTROL_GAP
+        self.fade_slider.disabled = not shows_fronts
+        export = Button(COLUMN_X, VIEW_RECT.bottom - CONTROL_HEIGHT, (COLUMN_WIDTH, CONTROL_HEIGHT), "purple", "Export Video",
+                        self.export_video)
         export.apply_state(enabled=self.export_problem is None, color="purple")
         # Snap to Turns belongs to the slider, so it is beside the track.
-        return [*controls, export, make_toggle_button(
-            COLUMN_X, self.slider.rect.centery - CONTROL_HEIGHT // 2, wide, "Snap to Turns", self.snap_turns,
-            self.toggle_snap, font_preset="button_small")]
+        snap = self.make_option(self.slider.rect.centery - OPTION_HEIGHT // 2, "Snap to Turns", self.snap_turns, self.toggle_snap)
+        return [*controls, self.fade_slider, export, snap]
 
     def update_controls(self):
         super().update_controls()
@@ -386,6 +391,10 @@ class TimelapseScreen(TurnViewer):
         self.fade_slider.text = self.fade_text()
         self.fade_slider.set_value(self.front_fade)
 
+    def toggle_flags(self):
+        self.frontline_flags = not self.frontline_flags
+        self.refresh_ui()
+
     def toggle_snap(self):
         self.snap_turns = not self.snap_turns
         self.show_position(self.position)
@@ -434,7 +443,8 @@ class TimelapseScreen(TurnViewer):
         """The options of TimelapseMap.frame after the size. Snap to Turns shows the turns exactly as recorded."""
         front_fade = 0 if self.snap_turns else self.front_fade / self.turn_seconds
         return (*super().picture_options(), self.smooth_border_changes and not self.snap_turns,
-                self.instant_event_transfers, front_fade if self.frontline_numbers else None)
+                self.instant_event_transfers, front_fade if self.frontline_numbers else None,
+                self.frontline_flags)
 
     def export_video(self):
         self.playing = False
