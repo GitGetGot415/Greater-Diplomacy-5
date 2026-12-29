@@ -79,6 +79,7 @@ CREDITS_DATA = [
                 "link_text": "Pr1nted",
                 "info": (
                     "Added:\n"
+                    "- Multiplayer Compatibility between OpenDoctrines and GD5\n"
                     "- Conversion between OpenDoctrines and GD5\n"
                     "- Conversion between Unciv and GD5\n"
                     "- Linux Compilation\n"
