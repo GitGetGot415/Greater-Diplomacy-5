@@ -302,6 +302,35 @@ class FrontNumberTests(unittest.TestCase):
         gap = {(x, y, 0): "A" if x < 2 else "C" if y == 1 else "B" for x in range(4) for y in range(ROWS)}
         self.assertEqual(len(self.history(4, [(gap, {1: [unit("A")], 2: [unit("B")]})]).tracks), 1)
 
+    def test_a_side_that_attacks_from_two_lands_has_two_fronts(self):
+        # A is so narrow that both borders are close, as Finland is between Sweden and the Soviet Union.
+        troops = {2: [unit("B")], 3: [unit("A")], 4: [unit("B")]}
+        for land, most, fronts in (("BBBABBB", 1, 2), ("BBBABBB", 3 * ROWS, 1)):
+            with self.subTest(most=most), mock.patch.object(front_numbers, "BEACHHEAD_LAND", most):
+                self.assertEqual(len(self.history(7, [(land, troops)]).tracks), fronts)
+        # The two parts of B are one land here.
+        around = {(x, y, 0): "A" if x == 3 and y else "B" for x in range(7) for y in range(ROWS)}
+        with mock.patch.object(front_numbers, "BEACHHEAD_LAND", 1):
+            self.assertEqual(len(self.history(7, [(around, {2: [unit("B")], 3: [unit("A")]})]).tracks), 1)
+
+    def test_a_front_of_too_few_turns_has_no_numbers(self):
+        shortest = front_numbers.SHORTEST_FRONT
+        troops = {2: [unit("A")], 3: [unit("B")]}
+        war, peace = ("AAABBB", troops), (PEACE, troops)
+        for before, turns, after, tracks in ((1, shortest - 1, 1, 0), (1, shortest, 1, 1), (0, shortest - 1, 1, 1), (1, shortest - 1, 0, 1)):
+            with self.subTest(before=before, turns=turns, after=after):
+                self.assertEqual(len(self.history(6, [peace] * before + [war] * turns + [peace] * after).tracks), tracks)
+
+    def test_a_front_that_splits_for_a_short_time_keeps_its_soldiers(self):
+        # B is on one side of A, and for too few turns on the other side too.
+        one, both = "AAAAABB", "BBAAABB"
+        troops = {2: [unit("A")], 4: [unit("A")], 5: [unit("B")]}
+        turns = [(one, troops)] + [(both, {**troops, 1: [unit("B")]})] * (front_numbers.SHORTEST_FRONT - 1) + [(one, troops)]
+        numbers = self.history(7, turns)
+        self.assertEqual(len(numbers.tracks), 1)
+        front, = self.shown(numbers, 1)
+        self.assertEqual(sorted(front.values[front_numbers.SOLDIERS].round()), [2000, 2000])
+
     def test_a_small_part_of_a_border_stays_with_the_larger_part(self):
         for soldiers, fronts in ((10, 1), (40, 2)):
             with self.subTest(soldiers=soldiers), mock.patch.object(front_numbers, "SMALL_PART", 0.2):
@@ -329,9 +358,10 @@ class FrontNumberTests(unittest.TestCase):
 
     def test_a_landing_with_much_land_shows_both_sides_when_it_joins(self):
         troops = {0: [unit("A")] * 2, 1: [unit("B")], 5: [unit("A")], 6: [unit("B")]}
-        for most, counts in ((ROWS, {1, 2}), (ROWS - 1, {2})):
+        apart, joined = ({(x, y, 0): "A" if x < own or x == 5 and y else "B" for x in range(8) for y in range(ROWS)} for own in (1, 4))
+        for most, counts in ((ROWS - 1, {1, 2}), (ROWS - 2, {2})):
             with self.subTest(most=most), mock.patch.multiple(front_numbers, HEIGHT_SCALE=1 / 1000, MIN_HEIGHT=1 / 1000, BEACHHEAD_LAND=most):
-                numbers = self.history(8, [("ABBBBABB", troops), ("AAAABABB", troops)])
+                numbers = self.history(8, [(apart, troops), (joined, troops)])
                 self.assertEqual({sum(front.shown) for front in self.shown(numbers, 0)}, counts)
 
     def test_a_landing_that_joins_soon_shows_only_the_attacker(self):
@@ -381,8 +411,9 @@ class FrontNumberTests(unittest.TestCase):
         self.assertGreater(len(directions), 10)
 
     def test_a_front_of_one_turn_counts_toward_the_soldiers_of_the_turn_after_it(self):
-        numbers = self.history(6, [(PEACE, {2: [unit("A")]}), ("AAABBB", {2: [unit("A")], 3: [unit("B")]}),
-                                   (PEACE, {2: [unit("A", 50)], 3: [unit("B")]})])
+        with mock.patch.object(front_numbers, "SHORTEST_FRONT", 1):
+            numbers = self.history(6, [(PEACE, {2: [unit("A")]}), ("AAABBB", {2: [unit("A")], 3: [unit("B")]}),
+                                       (PEACE, {2: [unit("A", 50)], 3: [unit("B")]})])
         shown = [sorted(round(value) for value in self.shown(numbers, position)[0].values[front_numbers.SOLDIERS]) for position in (1, 1.5)]
         self.assertEqual(shown, [[1000, 1000], [750, 1000]])
         self.assertEqual([len(self.shown(numbers, position)) for position in (0, 0.99, 2)], [0, 0, 0])
@@ -444,7 +475,8 @@ class FrontNumberTests(unittest.TestCase):
         numbers = self.history(6, [peace] * 4 + [war] * 2 + [peace] * 4)
         self.assertEqual([shown_at(numbers, position) for position in (2.4, 2.5, 4, 6, 7.4, 7.5)], [0, 1, 1, 1, 1, 0])
         # Two wars at the same place are one after the other.
-        numbers = self.history(6, [peace] * 3 + [war, peace, war] + [peace] * 3)
+        with mock.patch.object(front_numbers, "SHORTEST_FRONT", 1):
+            numbers = self.history(6, [peace] * 3 + [war, peace, war] + [peace] * 3)
         self.assertEqual({shown_at(numbers, step / 10) for step in range(15, 75)}, {1})
 
     def test_close_fronts_move_apart_between_turns(self):
