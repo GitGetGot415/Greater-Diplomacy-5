@@ -17255,7 +17255,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1805)"
       }
     ],
     "building_queue": [],
@@ -20697,14 +20699,14 @@
     "is_coastal": false,
     "center": [2141, 419],
     "neighbors": [748, 782, 942, 719, 913],
-    "owner": "Emirate of Bukhara",
+    "owner": "Kokand",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Emirate of Bukhara"],
+    "cores": ["Kokand"],
     "json_key": "(52, 3, 0)",
     "map_color": [52, 3, 0]
   },
