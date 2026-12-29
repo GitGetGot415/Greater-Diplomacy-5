@@ -41,15 +41,14 @@ CONTROL_HEIGHT = 44
 CONTROL_GAP = 10
 #: The options of the Timelapse menu are thinner than its other buttons.
 OPTION_HEIGHT = 34
-OPTION_GAP = 6
 STEP_WIDTH = 50
 FIELD_SIZE = (112, 34)
 # History has only one row of controls below its picture, so the picture is larger.
 HISTORY_ROW_Y = c.SCREEN_HEIGHT - 16 - CONTROL_HEIGHT
 HISTORY_VIEW = pygame.Rect(MARGIN, VIEW_RECT.y, c.SCREEN_WIDTH - 2 * MARGIN, HISTORY_ROW_Y - 24 - VIEW_RECT.y)
 #: Country Names, to the left of the Settings and Music buttons.
-HISTORY_NAMES = pygame.Rect(0, OVERLAY_BUTTON_TOP, 190, OVERLAY_BUTTON_SIZE[1])
-HISTORY_NAMES.right = c.SCREEN_WIDTH - MARGIN - 2 * (OVERLAY_BUTTON_SIZE[0] + OVERLAY_BUTTON_GAP)
+NAMES_RECT = pygame.Rect(0, OVERLAY_BUTTON_TOP, 190, OVERLAY_BUTTON_SIZE[1])
+NAMES_RECT.right = c.SCREEN_WIDTH - MARGIN - 2 * (OVERLAY_BUTTON_SIZE[0] + OVERLAY_BUTTON_GAP)
 
 # ==========================================
 # PLAYBACK
@@ -84,8 +83,9 @@ class TurnViewer(Screen):
     """
 
     menu_name = ""
-    title_max_width = c.SCREEN_WIDTH - 2 * 150
-    VIEW = SLIDER = BACK_STEP = NEXT_STEP = NAMES = None
+    #: The title is centered, so it needs the same space on both sides.
+    title_max_width = 2 * (NAMES_RECT.left - CONTROL_GAP) - c.SCREEN_WIDTH
+    VIEW = SLIDER = BACK_STEP = NEXT_STEP = None
     #: Show only recorded turns, without the scenes between them.
     snap_turns = True
 
@@ -124,7 +124,7 @@ class TurnViewer(Screen):
         self.back_step = Button(*self.BACK_STEP.topleft, self.BACK_STEP.size, "blue", "<", lambda: self.step(-1))
         self.next_step = Button(*self.NEXT_STEP.topleft, self.NEXT_STEP.size, "blue", ">", lambda: self.step(1))
         self.elements = [make_back_button(self.exit_screen), self.slider, self.back_step, self.next_step,
-                         make_toggle_button(*self.NAMES.topleft, self.NAMES.size, "Country Names", self.show_names,
+                         make_toggle_button(*NAMES_RECT.topleft, NAMES_RECT.size, "Country Names", self.show_names,
                                             self.toggle_names, font_preset="button_small"),
                          *self.own_controls()]
         for button in make_overlay_buttons(c.SCREEN_WIDTH - MARGIN, self.open_overlay):
@@ -229,9 +229,6 @@ class HistoryScreen(TurnViewer):
     """Show each recorded turn exactly, and return to one. on_load receives its turn number."""
 
     menu_name = "History"
-    NAMES = HISTORY_NAMES
-    #: The title is centered, so it needs the same space on both sides.
-    title_max_width = 2 * (HISTORY_NAMES.left - CONTROL_GAP) - c.SCREEN_WIDTH
     VIEW = HISTORY_VIEW
     BACK_STEP = pygame.Rect(MARGIN, HISTORY_ROW_Y, STEP_WIDTH, CONTROL_HEIGHT)
     LOAD = pygame.Rect(COLUMN_X, HISTORY_ROW_Y, COLUMN_WIDTH, CONTROL_HEIGHT)
@@ -265,8 +262,8 @@ class TimelapseScreen(TurnViewer):
     BACK_STEP = pygame.Rect(COLUMN_X, VIEW_RECT.y, STEP_WIDTH, CONTROL_HEIGHT)
     NEXT_STEP = BACK_STEP.move(COLUMN_WIDTH - STEP_WIDTH, 0)
     SECONDS = pygame.Rect((COLUMN_X + COLUMN_WIDTH - FIELD_SIZE[0], BACK_STEP.bottom + CONTROL_GAP), FIELD_SIZE)
-    # The video length is between the field and this option.
-    NAMES = pygame.Rect(COLUMN_X, SECONDS.bottom + CONTROL_GAP + CONTROL_HEIGHT, COLUMN_WIDTH, OPTION_HEIGHT)
+    # The video length is between the field and the options.
+    OPTIONS_Y = SECONDS.bottom + CONTROL_GAP + CONTROL_HEIGHT
     # The label of this slider is above its track, and Export Video is below it.
     FADE = COLUMN_X + CONTROL_GAP, VIEW_RECT.bottom - CONTROL_HEIGHT - 40, COLUMN_WIDTH - 2 * CONTROL_GAP
 
@@ -314,11 +311,11 @@ class TimelapseScreen(TurnViewer):
         self.play_button = Button(play_x, self.BACK_STEP.y, (self.NEXT_STEP.left - CONTROL_GAP - play_x, CONTROL_HEIGHT),
                                   "green", "Play", self.toggle_play)
         controls = [self.play_button, self.seconds_field]
-        y = self.NAMES.bottom + OPTION_GAP
+        y = self.OPTIONS_Y
         if len(timelapse.VIDEO_SIZES) > 1:
             controls.append(Button(COLUMN_X, y, (COLUMN_WIDTH, OPTION_HEIGHT), "blue", f"Resolution: {self.video_size}",
                                    self.next_video_size, font_preset="button_small"))
-            y += OPTION_HEIGHT + OPTION_GAP
+            y += OPTION_HEIGHT + CONTROL_GAP
         shows_fronts = self.can_show_fronts and self.frontline_numbers
         for label, is_on, on_click, enabled in (
                 ("Smooth Border Changes", self.smooth_border_changes, self.toggle_smooth, True),
@@ -327,7 +324,7 @@ class TimelapseScreen(TurnViewer):
                 ("Frontline Numbers", self.frontline_numbers, self.toggle_fronts, self.can_show_fronts),
                 ("Frontline Flags", self.frontline_flags, self.toggle_flags, shows_fronts)):
             controls.append(self.make_option(y, label, is_on, on_click, enabled))
-            y += OPTION_HEIGHT + OPTION_GAP
+            y += OPTION_HEIGHT + CONTROL_GAP
         self.fade_slider.disabled = not shows_fronts
         export = Button(COLUMN_X, VIEW_RECT.bottom - CONTROL_HEIGHT, (COLUMN_WIDTH, CONTROL_HEIGHT), "purple", "Export Video",
                         self.export_video)
