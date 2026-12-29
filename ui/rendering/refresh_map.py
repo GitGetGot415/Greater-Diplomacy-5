@@ -591,18 +591,17 @@ def refresh_cores_map(map_screen):
 
     _refresh_mode(map_screen, "Cores", "cores_map", "CORES", get_data)
 
-def refresh_factions_map(map_screen):
-    """Rebuilds the factions map surface instantly using a NumPy LUT."""
+def faction_view_colors(nation_data, nation_colors):
+    """Return a function that gives the color of an owner on the factions map."""
     faction_colors = {}
     
     def get_faction_color(fac_name):
         h = sum(ord(c) * (i+1) for i, c in enumerate(fac_name))
         return ((h * 123) % 200 + 55, (h * 321) % 200 + 55, (h * 213) % 200 + 55)
         
-    def get_data(data):
-        owner = data.get("owner", "Unclaimed")
-        fac = queries.get_country_faction(owner, map_screen.world.nation_data)
-        
+    def get_color(owner):
+        fac = queries.get_country_faction(owner, nation_data)
+
         if owner in c.UNOWNED_LAND_OWNERS:
             color = UNOWNED_COLOR
         elif not fac:
@@ -612,13 +611,24 @@ def refresh_factions_map(map_screen):
             # Resolve leaders once per faction, not once per province, even
             # when unchanged pixels let the whole surface be reused.
             if fac not in faction_colors:
-                leader = queries.get_faction_leader(fac, map_screen.world.nation_data)
-                faction_colors[fac] = (map_screen.nation_colors[leader]
-                                      if leader and leader in map_screen.nation_colors
+                leader = queries.get_faction_leader(fac, nation_data)
+                faction_colors[fac] = (nation_colors[leader]
+                                      if leader and leader in nation_colors
                                       else get_faction_color(fac))
             color = faction_colors[fac]
-        return owner, color
-        
+        return color
+
+    return get_color
+
+
+def refresh_factions_map(map_screen):
+    """Rebuilds the factions map surface instantly using a NumPy LUT."""
+    get_color = faction_view_colors(map_screen.world.nation_data, map_screen.nation_colors)
+
+    def get_data(data):
+        owner = data.get("owner", "Unclaimed")
+        return owner, get_color(owner)
+
     _refresh_mode(map_screen, "Factions", "factions_map", "FACTIONS", get_data)
 
 def refresh_faction_territories_map(map_screen):

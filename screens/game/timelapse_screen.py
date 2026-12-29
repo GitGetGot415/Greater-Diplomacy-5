@@ -46,9 +46,10 @@ FIELD_SIZE = (112, 34)
 # History has only one row of controls below its picture, so the picture is larger.
 HISTORY_ROW_Y = c.SCREEN_HEIGHT - 16 - CONTROL_HEIGHT
 HISTORY_VIEW = pygame.Rect(MARGIN, VIEW_RECT.y, c.SCREEN_WIDTH - 2 * MARGIN, HISTORY_ROW_Y - 24 - VIEW_RECT.y)
-#: Country Names, to the left of the Settings and Music buttons.
-NAMES_RECT = pygame.Rect(0, OVERLAY_BUTTON_TOP, 190, OVERLAY_BUTTON_SIZE[1])
+#: Factions and Names, to the left of the Settings and Music buttons.
+NAMES_RECT = pygame.Rect(0, OVERLAY_BUTTON_TOP, 120, OVERLAY_BUTTON_SIZE[1])
 NAMES_RECT.right = c.SCREEN_WIDTH - MARGIN - 2 * (OVERLAY_BUTTON_SIZE[0] + OVERLAY_BUTTON_GAP)
+FACTIONS_RECT = NAMES_RECT.move(-NAMES_RECT.width - OVERLAY_BUTTON_GAP, 0)
 
 # ==========================================
 # PLAYBACK
@@ -84,7 +85,7 @@ class TurnViewer(Screen):
 
     menu_name = ""
     #: The title is centered, so it needs the same space on both sides.
-    title_max_width = 2 * (NAMES_RECT.left - CONTROL_GAP) - c.SCREEN_WIDTH
+    title_max_width = 2 * (FACTIONS_RECT.left - CONTROL_GAP) - c.SCREEN_WIDTH
     VIEW = SLIDER = BACK_STEP = NEXT_STEP = None
     #: Show only recorded turns, without the scenes between them.
     snap_turns = True
@@ -99,6 +100,8 @@ class TurnViewer(Screen):
         # The time in the recorded turns. 2.5 is halfway between the third and the fourth turn.
         self.position = position
         self.show_names = False
+        # The factions map instead of the political map.
+        self.show_factions = False
         self.preview = None
         self.preview_key = None
         self.controller = controller
@@ -124,7 +127,9 @@ class TurnViewer(Screen):
         self.back_step = Button(*self.BACK_STEP.topleft, self.BACK_STEP.size, "blue", "<", lambda: self.step(-1))
         self.next_step = Button(*self.NEXT_STEP.topleft, self.NEXT_STEP.size, "blue", ">", lambda: self.step(1))
         self.elements = [make_back_button(self.exit_screen), self.slider, self.back_step, self.next_step,
-                         make_toggle_button(*NAMES_RECT.topleft, NAMES_RECT.size, "Country Names", self.show_names,
+                         make_toggle_button(*FACTIONS_RECT.topleft, FACTIONS_RECT.size, "Factions", self.show_factions,
+                                            self.toggle_factions, font_preset="button_small"),
+                         make_toggle_button(*NAMES_RECT.topleft, NAMES_RECT.size, "Names", self.show_names,
                                             self.toggle_names, font_preset="button_small"),
                          *self.own_controls()]
         for button in make_overlay_buttons(c.SCREEN_WIDTH - MARGIN, self.open_overlay):
@@ -163,6 +168,10 @@ class TurnViewer(Screen):
 
     def toggle_names(self):
         self.show_names = not self.show_names
+        self.refresh_ui()
+
+    def toggle_factions(self):
+        self.show_factions = not self.show_factions
         self.refresh_ui()
 
     def update(self):
@@ -210,7 +219,7 @@ class TurnViewer(Screen):
 
     def picture_options(self):
         """The options of TimelapseMap.frame after the size."""
-        return self.turn_map.shown_area(), self.show_names
+        return self.turn_map.shown_area(), self.show_names, self.show_factions
 
     def update_preview(self):
         """Draw a picture only when it changes."""

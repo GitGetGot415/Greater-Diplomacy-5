@@ -1,4 +1,4 @@
-"""Draw the political map at any time between the recorded turns.
+"""Draw the political map or the factions map at any time between the recorded turns.
 
 The preview and the exported video show the same picture from TimelapseMap.frame,
 so a player sees the video before it is exported.
@@ -342,10 +342,19 @@ class TimelapseMap:
         still = self.province_edges.fronts(self.slot_owners[index], war_opacity, moves.moving)
         return [np.concatenate(parts) for parts in zip(still, moves.front_points(war_opacity))]
 
-    def _draw_turn(self, index):
+    def _colors(self, index, factions):
+        """Return the color of each country on a turn. factions uses the colors of the factions map."""
+        nations = self._nations(index)
+        colors = country_io.nation_colors_from(nations)
+        if factions:
+            get_color = refresh_map.faction_view_colors(nations, colors)
+            colors = {country: get_color(country) for country in nations}
+        return colors
+
+    def _draw_turn(self, index, factions):
         """Return the full-size map of one turn."""
         self._show_owners(self._owners(index))
-        self.nation_colors = country_io.nation_colors_from(self._nations(index))
+        self.nation_colors = self._colors(index, factions)
         # Fill the water before scaling. Scaling mixes the color key into the coast.
         full_map = pygame.Surface(self.id_map.get_size(), depth=32)
         full_map.fill(c.OCEAN_DARK_BLUE)
@@ -481,7 +490,7 @@ class TimelapseMap:
             delays = np.concatenate((delays, np.ones(len(event_xs), dtype=delays.dtype)))
         return xs, ys, delays
 
-    def _find_moves(self, index, smooth, instant_events):
+    def _find_moves(self, index, smooth, instant_events, factions):
         """Return the moving borders between a turn and the next one."""
         # A smooth border can pass captured land some turns early or late.
         shift = capture_spread.MAX_SHIFT if smooth else 0
@@ -503,13 +512,13 @@ class TimelapseMap:
             moving.append((xs[shown], ys[shown]))
 
         others = [turn for turn in slot_owners if turn not in (index, index + 1)]
-        old_colors = self._owner_colors(numbers, index, index + 1, *others)
-        new_colors = self._owner_colors(numbers, index + 1, index, *others)
+        old_colors = self._owner_colors(factions, numbers, index, index + 1, *others)
+        new_colors = self._owner_colors(factions, numbers, index + 1, index, *others)
         new_color = (old_colors != new_colors).any(axis=1)
         fades = np.any([new_color[owners] for owners in slot_owners.values()], axis=0)
         moving.append(self.slot_pixels.of(np.flatnonzero(fades)))
         is_land = np.array([owner is not None and owner not in refresh_map.UNSHADED_OWNERS for owner in numbers])
-        moves = _MovingBorders(self._turn(index), self._turn(index + 1), old_colors, new_colors, is_land, self.world.loop_map)
+        moves = _MovingBorders(self._turn(index, factions), self._turn(index + 1, factions), old_colors, new_colors, is_land, self.world.loop_map)
         for rect, window in self._tiles_near(*(np.concatenate(places) for places in zip(*moving))):
             window_slots = slots[window]
             moves.add_tile(rect, slot_owners[turns[0]][window_slots],
@@ -519,11 +528,11 @@ class TimelapseMap:
         moves.show(0)
         return moves
 
-    def _owner_colors(self, owners, *turns):
+    def _owner_colors(self, factions, owners, *turns):
         """Return the color of each owner on the first of these turns that has it."""
         colors = {}
         for turn in reversed(turns):
-            colors.update(country_io.nation_colors_from(self._nations(turn)))
+            colors.update(self._colors(turn, factions))
         colors.update({None: c.COLOR_BLACK, "Ocean": c.OCEAN_DARK_BLUE})
         return np.array([colors.get(owner, refresh_map.UNOWNED_COLOR) for owner in owners], dtype=np.float32)
 
@@ -546,11 +555,11 @@ class TimelapseMap:
             window = np.ix_(np.arange(x0 - reach, x1 + reach) % lengths[0], np.arange(y0 - reach, y1 + reach) % lengths[1])
             yield pygame.Rect(x0, y0, x1 - x0, y1 - y0), window
 
-    def _turn(self, index):
-        return self.turn_pictures.get(index, lambda: self._draw_turn(index))
+    def _turn(self, index, factions):
+        return self.turn_pictures.get((index, factions), lambda: self._draw_turn(index, factions))
 
-    def _turn_moves(self, index, smooth, instant_events):
-        return self.moves.get((index, smooth, instant_events), lambda: self._find_moves(index, smooth, instant_events))
+    def _turn_moves(self, *key):
+        return self.moves.get(key, lambda: self._find_moves(*key))
 
     def _prepare(self, *key):
         try:
@@ -560,8 +569,8 @@ class TimelapseMap:
         finally:
             self.preparing = False
 
-    def _prepare_ahead(self, index, smooth, instant_events):
-        key = index, smooth, instant_events
+    def _prepare_ahead(self, index, *options):
+        key = index, *options
         if (self.prepares_ahead and not self.preparing and 0 <= index < self.last_index
                 and key not in self.moves.results):
             self.preparing = True
@@ -611,13 +620,14 @@ class TimelapseMap:
         view.blit(region, (round((x0 - left) * zoom), round((y0 - top) * zoom)))
         return view
 
-    def frame(self, position, size, area=None, show_names=True, smooth=False, instant_events=False, show_fronts=False,
+    def frame(self, position, size, area=None, show_names=True, factions=False, smooth=False, instant_events=False, show_fronts=False,
               front_fade=0, front_flags=False, front_glow=False):
         """Return a new picture of the map and its date.
 
         position counts recorded turns from 0. Position 2.5 is halfway between
         the third and the fourth turn. area is a result of shown_area, or None
-        for the full map. smooth moves the borders and names without a stop at each
+        for the full map. factions shows the factions map instead of the
+        political map, with the names of the factions. smooth moves the borders and names without a stop at each
         turn, so they are not always at their recorded place on a turn.
         instant_events changes land at once if no units captured it, and the
         names with it. show_fronts adds the soldiers on each side of a frontline.
@@ -633,11 +643,11 @@ class TimelapseMap:
         frame.fill(CAPTION_COLOR)
         moves = None
         if share or smooth and index < self.last_index:
-            moves = self._turn_moves(index, smooth, instant_events)
+            moves = self._turn_moves(index, smooth, instant_events, factions)
             moves.show(share)
             full_map, version = moves.picture, moves.version
         else:
-            full_map, version = self._turn(index), index
+            full_map, version = self._turn(index, factions), (index, factions)
         frame.blit(self.views.get((version, area, view_size), lambda: self._draw_view(full_map, area, view_size)), (0, 0))
         picture = frame.subsurface((0, 0), view_size)
         # The numbers and the glow of a war start and end with its moving borders.
@@ -663,6 +673,7 @@ class TimelapseMap:
                 new = places.before_events(following) if share else places.after_events(index)
                 self.names.show((places, index, following), places.after_events(index), new,
                                 {**self._nations(following), **self._nations(index)}, share)
+            self.names.base_layer = "FACTIONS" if factions else "POLITICAL"
             self.names.draw(picture, area)
         if show_fronts:
             if front_flags not in self.fronts:
@@ -673,7 +684,7 @@ class TimelapseMap:
             self.direction = 1 if index > self.drawn_index else -1
             self.drawn_index = index
         if share:
-            self._prepare_ahead(index + self.direction, smooth, instant_events)
+            self._prepare_ahead(index + self.direction, smooth, instant_events, factions)
 
         caption = pygame.Rect(0, view_size[1], size[0], size[1] - view_size[1])
         self._draw_caption(frame, caption, index, share)
@@ -885,7 +896,7 @@ class _MovingNames:
         self.world.nation_data = nations
         # The label code recognizes a list by its id. The earlier list still exists here, so the ids differ.
         self.country_text_blobs = [dict(blob) for blob in blobs]
-        names = {blob["owner"]: nations.get(blob["owner"], {}).get("name") for blob in blobs}
+        names = {blob["owner"]: [nations.get(blob["owner"], {}).get(field) for field in ("name", "faction")] for blob in blobs}
         if any(owner not in self.shown_names or self.shown_names[owner] != name for owner, name in names.items()):
             country_names.clear_country_name_cache(self)
             self.shown_names = names

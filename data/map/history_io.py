@@ -33,7 +33,8 @@ ANY_KEY = "*"
 MAP_FIELDS = {"date_str": True,
               "provinces": {ANY_KEY: {"owner": True, "units": [{"owner": True, "_previous_province_id": True, "type": True,
                                                               "original_type": True, "health": True, "max_health": True}]}},
-              "nation_data": {ANY_KEY: {"name": True, "color": True, "at_war_with": True, "faction": True, "flag_data": True}}}
+              "nation_data": {ANY_KEY: {"name": True, "color": True, "at_war_with": True, "faction": True, "is_faction_leader": True,
+                                      "flag_data": True}}}
 
 
 def dump_text(obj, indent=None):

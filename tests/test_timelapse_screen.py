@@ -351,6 +351,35 @@ class TimelapseMapTests(TimelapseTestCase):
                         flags = picture(position, smooth=smooth, show_fronts=True, front_flags=True)
                         self.assertEqual(flags != numbers, 1 <= position < 3)
 
+    def test_the_factions_view_uses_the_colors_and_names_of_the_factions(self):
+        from ui.rendering import country_names, refresh_map
+
+        turn_map = two_province_map([("A", "B")] * 3)
+        # B joins the faction of A on the second turn, and A leaves it on the third.
+        members = [{"A": True}, {"A": True, "B": False}, {"B": True}]
+        for (_turn, snapshot), leads in zip(turn_map.turns, members):
+            snapshot["nation_data"] = {name: {**nation, "name": name, **({"faction": "Pact", "is_faction_leader": leads[name]} if name in leads else {})}
+                                       for name, nation in snapshot["nation_data"].items()}
+        neutral = refresh_map.faction_view_colors({"A": {}}, COLORS)("A")
+        expected = [(COLORS["A"], neutral), (COLORS["A"], COLORS["A"]), (neutral, COLORS["B"])]
+        for turn, colors in enumerate(expected):
+            with self.subTest(turn=turn):
+                self.assertEqual([turn_map._colors(turn, True)[name] for name in "AB"], list(colors))
+                picture = turn_map.frame(turn, self.SIZE, show_names=False, factions=True)
+                self.assertEqual(picture.get_at(self.LEFT_POINT) == picture.get_at(self.RIGHT_POINT), colors[0] == colors[1])
+        # The view changes back at once, also between turns.
+        for position in (0, 0.5, 1):
+            political, factions, again = (turn_map.frame(position, self.SIZE, show_names=False, factions=shown) for shown in (False, True, False))
+            pixels = [pygame.image.tobytes(picture, "RGB") for picture in (political, factions, again)]
+            self.assertEqual(pixels[0], pixels[2])
+            self.assertNotEqual(pixels[0], pixels[1])
+        with mock.patch.object(country_names, "draw_country_names") as draw:
+            layers = []
+            draw.side_effect = lambda names, *_args, **_options: layers.append(names.base_layer)
+            for shown in (True, False):
+                turn_map.frame(0, self.SIZE, factions=shown)
+        self.assertEqual(layers, ["FACTIONS", "POLITICAL"])
+
     @staticmethod
     def declare_war(turn_map, *turns):
         """A is at war with B on these turns only."""
@@ -534,14 +563,16 @@ class TimelapseScreenTests(TimelapseTestCase):
         loaded.assert_called_once_with(10)
         self.assertTrue(screen.done)
 
-    def test_history_has_no_playback_and_only_the_name_option(self):
+    def test_history_has_no_playback_and_only_the_map_options(self):
         screen = self.history()
         labels = [getattr(element, "text", "") for element in screen.elements]
-        self.assertEqual([label.split(":")[0] for label in labels if label.endswith((": ON", ": OFF"))], ["Country Names"])
+        self.assertEqual([label.split(":")[0] for label in labels if label.endswith((": ON", ": OFF"))], ["Factions", "Names"])
         self.assertNotIn("Play", labels)
-        before = screen.show_names
-        next(element for element in screen.elements if element.text.startswith("Country Names")).callback()
-        self.assertNotEqual(screen.show_names, before)
+        for label, option in (("Names", "show_names"), ("Factions", "show_factions")):
+            before = getattr(screen, option)
+            next(element for element in screen.elements if element.text.startswith(label)).callback()
+            self.assertNotEqual(getattr(screen, option), before)
+        self.assertEqual(screen.picture_options()[1:], (screen.show_names, screen.show_factions))
 
     def test_history_shows_only_exact_recorded_turns(self):
         screen = self.history()
@@ -670,7 +701,7 @@ class TimelapseScreenTests(TimelapseTestCase):
                 if button:
                     button_named(screen, button).callback()
                 screen.draw(self.surface)
-        self.assertEqual([call.args[4] for call in frame.call_args_list], [False, True, False, True])
+        self.assertEqual([call.args[5] for call in frame.call_args_list], [False, True, False, True])
 
     def test_the_event_transfer_option_changes_the_picture(self):
         screen = self.viewer()
@@ -681,7 +712,7 @@ class TimelapseScreenTests(TimelapseTestCase):
             for state in ("OFF", "ON"):
                 button_named(screen, f"Instant Event Transfers: {state}").callback()
                 screen.draw(self.surface)
-        self.assertEqual([call.args[5] for call in frame.call_args_list], [False, True, False])
+        self.assertEqual([call.args[6] for call in frame.call_args_list], [False, True, False])
 
     def test_the_glow_option_changes_the_picture_without_frontline_numbers(self):
         # Fog of war hides troops, but not borders and wars.
@@ -693,7 +724,7 @@ class TimelapseScreenTests(TimelapseTestCase):
             self.assertFalse(button.disabled)
             button.callback()
             screen.draw(self.surface)
-        self.assertEqual([call.args[9] for call in frame.call_args_list], [before, not before])
+        self.assertEqual([call.args[10] for call in frame.call_args_list], [before, not before])
 
     def test_the_frontline_option_changes_the_picture(self):
         screen = self.viewer()
@@ -702,7 +733,7 @@ class TimelapseScreenTests(TimelapseTestCase):
             screen.draw(self.surface)
             next(element for element in screen.elements if getattr(element, "text", "").startswith("Frontline Numbers")).callback()
             screen.draw(self.surface)
-        self.assertEqual([call.args[6] for call in frame.call_args_list], [before, not before])
+        self.assertEqual([call.args[7] for call in frame.call_args_list], [before, not before])
 
     def test_the_fade_slider_needs_the_glow_or_the_numbers(self):
         screen = self.viewer()
@@ -721,9 +752,9 @@ class TimelapseScreenTests(TimelapseTestCase):
         screen.fade_slider.callback(0.5)
         for turn_seconds in (0.25, 1, 2):
             screen.turn_seconds = turn_seconds
-            self.assertEqual(screen.picture_options()[5] * turn_seconds, 0.5)
+            self.assertEqual(screen.picture_options()[6] * turn_seconds, 0.5)
         screen.toggle_snap()
-        self.assertEqual(screen.picture_options()[5], 0)
+        self.assertEqual(screen.picture_options()[6], 0)
 
     def test_the_flag_option_needs_frontline_numbers(self):
         screen = self.viewer()
@@ -737,7 +768,7 @@ class TimelapseScreenTests(TimelapseTestCase):
             self.assertEqual(button().disabled, not numbers)
         before = screen.frontline_flags
         button().callback()
-        self.assertEqual((screen.frontline_flags, screen.picture_options()[6]), (not before, not before))
+        self.assertEqual((screen.frontline_flags, screen.picture_options()[7]), (not before, not before))
 
     def test_fog_of_war_in_the_running_game_disables_frontline_numbers(self):
         from screens.game import timelapse_screen
@@ -770,7 +801,7 @@ class TimelapseScreenTests(TimelapseTestCase):
         screen.seconds_field.set_text("0.7")
         screen.show_names, screen.smooth_border_changes, screen.instant_event_transfers = False, True, True
         screen.frontline_numbers, screen.front_fade, screen.frontline_flags = True, 0.35, True
-        screen.frontline_glow = True
+        screen.frontline_glow = screen.show_factions = True
         screen.turn_map.camera.pos.x += 3
         area = screen.turn_map.shown_area()
         with mock.patch.object(timelapse_screen.file_exchange, "export_file") as export:
@@ -786,7 +817,7 @@ class TimelapseScreenTests(TimelapseTestCase):
         rate = timelapse_screen.video_export.VIDEO_FPS
         self.assertEqual((path, count), ("chosen.mp4", round(3 * 0.7 * rate)))
         self.assertEqual(size, timelapse.VIDEO_SIZES[screen.video_size])
-        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False, True, True, True, 0.35 / 0.7, True, True)})
+        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False, True, True, True, True, 0.35 / 0.7, True, True)})
         # Each turn starts at its exact time, and the last turn stays for a full turn.
         positions = [call.args[0] for call in frame.call_args_list]
         self.assertAlmostEqual(positions[rate], 1 / 0.7)
