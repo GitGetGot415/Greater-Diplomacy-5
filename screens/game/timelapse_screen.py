@@ -285,9 +285,9 @@ class TimelapseScreen(TurnViewer):
         self.turn_seconds = DEFAULT_TURN_SECONDS
         self.video_size = next(iter(timelapse.VIDEO_SIZES))
         # Borders speed up and slow down over several turns, without a stop at each turn.
-        self.smooth_border_changes = True
+        self.smooth_border_changes = False
         # Land from peace deals, releases, and other events changes at once instead of moving its border.
-        self.instant_event_transfers = True
+        self.instant_event_transfers = False
         # A fiery glow along the borders between countries at war.
         self.frontline_glow = False
         # The soldiers on each side of a frontline.
@@ -295,7 +295,7 @@ class TimelapseScreen(TurnViewer):
         # The flags of the countries beside these numbers.
         self.frontline_flags = False
         # No number for a side with 0 soldiers.
-        self.hide_empty_sides = True
+        self.hide_empty_sides = False
         # No numbers for a front that lasts at most this many turns. The picture uses the second value.
         self.short_turns = self.shown_short_turns = front_numbers.SHORT_TURNS
         self.short_slider = Slider(*self.SHORT, self.short_text(), self.short_turns, self.drag_short,
