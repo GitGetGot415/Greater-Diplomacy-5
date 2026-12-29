@@ -9137,7 +9137,7 @@
   "script_variables": [],
   "tactical_player_unit_id": null,
   "version": "v57",
-  "generated_at": "2026-12-28T16:54:35.498013",
+  "generated_at": "2026-12-28T17:04:30.222073",
   "date": {
     "day": 15,
     "month": 8,
@@ -9155,7 +9155,7 @@
     "ai_disabled": false,
     "force_time_appropriate_research": true,
     "use_scripted_events": true,
-    "base_days_per_turn": 30
+    "base_days_per_turn": 15
   },
   "scenario_metadata": {
     "author": "",

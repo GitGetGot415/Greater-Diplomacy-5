@@ -8924,11 +8924,11 @@
     "building_queue": [],
     "unit_queue": [],
     "orders": [],
-    "buildings": [],
+    "buildings": ["Basic Factory", "Basic Recruitment Center"],
     "resources": {},
     "json_key": "(205, 1, 0)",
     "map_color": [205, 1, 0],
-    "cores": ["Sweden"]
+    "cores": ["Mecklenburg", "Sweden"]
   },
   "(206, 1, 0)": {
     "id": 462,
