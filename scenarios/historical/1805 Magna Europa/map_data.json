@@ -5084,7 +5084,7 @@
     "resources": {},
     "json_key": "(15, 1, 0)",
     "map_color": [15, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(16, 1, 0)": {
     "id": 272,
@@ -5169,7 +5169,7 @@
     "resources": {},
     "json_key": "(20, 1, 0)",
     "map_color": [20, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(21, 1, 0)": {
     "id": 277,
@@ -5391,7 +5391,7 @@
     "resources": {},
     "json_key": "(31, 1, 0)",
     "map_color": [31, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(32, 1, 0)": {
     "id": 288,
@@ -5476,7 +5476,7 @@
     "resources": {},
     "json_key": "(36, 1, 0)",
     "map_color": [36, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(37, 1, 0)": {
     "id": 293,
@@ -5715,7 +5715,7 @@
     "resources": {},
     "json_key": "(49, 1, 0)",
     "map_color": [49, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(50, 1, 0)": {
     "id": 306,
@@ -5766,7 +5766,7 @@
     "resources": {},
     "json_key": "(52, 1, 0)",
     "map_color": [52, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(53, 1, 0)": {
     "id": 309,
@@ -5817,7 +5817,7 @@
     "resources": {},
     "json_key": "(55, 1, 0)",
     "map_color": [55, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(56, 1, 0)": {
     "id": 312,
@@ -5970,7 +5970,7 @@
     "resources": {},
     "json_key": "(64, 1, 0)",
     "map_color": [64, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(65, 1, 0)": {
     "id": 321,
@@ -6055,7 +6055,7 @@
     "resources": {},
     "json_key": "(69, 1, 0)",
     "map_color": [69, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(70, 1, 0)": {
     "id": 326,
@@ -6089,7 +6089,7 @@
     "resources": {},
     "json_key": "(71, 1, 0)",
     "map_color": [71, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(72, 1, 0)": {
     "id": 328,
@@ -6106,7 +6106,7 @@
     "resources": {},
     "json_key": "(72, 1, 0)",
     "map_color": [72, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(73, 1, 0)": {
     "id": 329,
@@ -6242,7 +6242,7 @@
     "resources": {},
     "json_key": "(80, 1, 0)",
     "map_color": [80, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(81, 1, 0)": {
     "id": 337,
@@ -6515,7 +6515,7 @@
     "resources": {},
     "json_key": "(92, 1, 0)",
     "map_color": [92, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(93, 1, 0)": {
     "id": 349,
@@ -6532,7 +6532,7 @@
     "resources": {},
     "json_key": "(93, 1, 0)",
     "map_color": [93, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(94, 1, 0)": {
     "id": 350,
@@ -6669,7 +6669,7 @@
     "resources": {},
     "json_key": "(100, 1, 0)",
     "map_color": [100, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(101, 1, 0)": {
     "id": 357,
@@ -6771,7 +6771,7 @@
     "resources": {},
     "json_key": "(106, 1, 0)",
     "map_color": [106, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(107, 1, 0)": {
     "id": 363,
@@ -6907,7 +6907,7 @@
     "resources": {},
     "json_key": "(114, 1, 0)",
     "map_color": [114, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(115, 1, 0)": {
     "id": 371,
@@ -6941,7 +6941,7 @@
     "resources": {},
     "json_key": "(116, 1, 0)",
     "map_color": [116, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(117, 1, 0)": {
     "id": 373,
@@ -7061,7 +7061,7 @@
     "resources": {},
     "json_key": "(121, 1, 0)",
     "map_color": [121, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(122, 1, 0)": {
     "id": 378,
@@ -7217,7 +7217,7 @@
     },
     "json_key": "(123, 1, 0)",
     "map_color": [123, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(124, 1, 0)": {
     "id": 380,
@@ -7234,7 +7234,7 @@
     "resources": {},
     "json_key": "(124, 1, 0)",
     "map_color": [124, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(125, 1, 0)": {
     "id": 381,
@@ -7251,7 +7251,7 @@
     "resources": {},
     "json_key": "(125, 1, 0)",
     "map_color": [125, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Poland", "Belarus"]
   },
   "(126, 1, 0)": {
     "id": 382,
@@ -7370,7 +7370,7 @@
     "resources": {},
     "json_key": "(132, 1, 0)",
     "map_color": [132, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(133, 1, 0)": {
     "id": 389,
@@ -7421,7 +7421,7 @@
     "resources": {},
     "json_key": "(135, 1, 0)",
     "map_color": [135, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(136, 1, 0)": {
     "id": 392,
@@ -7455,7 +7455,7 @@
     "resources": {},
     "json_key": "(137, 1, 0)",
     "map_color": [137, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(138, 1, 0)": {
     "id": 394,
@@ -7680,7 +7680,7 @@
     "resources": {},
     "json_key": "(148, 1, 0)",
     "map_color": [148, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(149, 1, 0)": {
     "id": 405,
@@ -7714,7 +7714,7 @@
     "resources": {},
     "json_key": "(150, 1, 0)",
     "map_color": [150, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(151, 1, 0)": {
     "id": 407,
@@ -7783,7 +7783,7 @@
     "resources": {},
     "json_key": "(151, 1, 0)",
     "map_color": [151, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(152, 1, 0)": {
     "id": 408,
@@ -7851,7 +7851,7 @@
     "resources": {},
     "json_key": "(155, 1, 0)",
     "map_color": [155, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(156, 1, 0)": {
     "id": 412,
@@ -8039,7 +8039,7 @@
     "resources": {},
     "json_key": "(165, 1, 0)",
     "map_color": [165, 1, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Scotland"]
   },
   "(166, 1, 0)": {
     "id": 422,
@@ -8073,7 +8073,7 @@
     "resources": {},
     "json_key": "(167, 1, 0)",
     "map_color": [167, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(168, 1, 0)": {
     "id": 424,
@@ -8621,7 +8621,7 @@
     "resources": {},
     "json_key": "(192, 1, 0)",
     "map_color": [192, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(193, 1, 0)": {
     "id": 449,
@@ -8655,7 +8655,7 @@
     "resources": {},
     "json_key": "(194, 1, 0)",
     "map_color": [194, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(195, 1, 0)": {
     "id": 451,
@@ -8672,7 +8672,7 @@
     "resources": {},
     "json_key": "(195, 1, 0)",
     "map_color": [195, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(196, 1, 0)": {
     "id": 452,
@@ -8757,7 +8757,7 @@
     "resources": {},
     "json_key": "(200, 1, 0)",
     "map_color": [200, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(201, 1, 0)": {
     "id": 457,
@@ -8774,7 +8774,7 @@
     "resources": {},
     "json_key": "(201, 1, 0)",
     "map_color": [201, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(202, 1, 0)": {
     "id": 458,
@@ -8791,7 +8791,7 @@
     "resources": {},
     "json_key": "(202, 1, 0)",
     "map_color": [202, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Poland", "Belarus"]
   },
   "(203, 1, 0)": {
     "id": 459,
@@ -8808,7 +8808,7 @@
     "resources": {},
     "json_key": "(203, 1, 0)",
     "map_color": [203, 1, 0],
-    "cores": ["Russia"]
+    "cores": ["Poland", "Belarus"]
   },
   "(204, 1, 0)": {
     "id": 460,
@@ -8945,7 +8945,7 @@
     "resources": {},
     "json_key": "(206, 1, 0)",
     "map_color": [206, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(207, 1, 0)": {
     "id": 463,
@@ -9031,7 +9031,7 @@
     "resources": {},
     "json_key": "(209, 1, 0)",
     "map_color": [209, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(210, 1, 0)": {
     "id": 466,
@@ -9048,7 +9048,7 @@
     "resources": {},
     "json_key": "(210, 1, 0)",
     "map_color": [210, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(211, 1, 0)": {
     "id": 467,
@@ -9373,7 +9373,7 @@
     "resources": {},
     "json_key": "(222, 1, 0)",
     "map_color": [222, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(223, 1, 0)": {
     "id": 479,
@@ -9545,7 +9545,7 @@
     "resources": {},
     "json_key": "(226, 1, 0)",
     "map_color": [226, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(227, 1, 0)": {
     "id": 483,
@@ -9856,7 +9856,7 @@
     "resources": {},
     "json_key": "(239, 1, 0)",
     "map_color": [239, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(240, 1, 0)": {
     "id": 496,
@@ -10129,7 +10129,7 @@
     "resources": {},
     "json_key": "(254, 1, 0)",
     "map_color": [254, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(255, 1, 0)": {
     "id": 511,
@@ -10146,7 +10146,7 @@
     "resources": {},
     "json_key": "(255, 1, 0)",
     "map_color": [255, 1, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(0, 2, 0)": {
     "id": 512,
@@ -10163,7 +10163,7 @@
     "resources": {},
     "json_key": "(0, 2, 0)",
     "map_color": [0, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(1, 2, 0)": {
     "id": 513,
@@ -10267,7 +10267,7 @@
     "resources": {},
     "json_key": "(6, 2, 0)",
     "map_color": [6, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(7, 2, 0)": {
     "id": 519,
@@ -10370,7 +10370,7 @@
     "resources": {},
     "json_key": "(9, 2, 0)",
     "map_color": [9, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(10, 2, 0)": {
     "id": 522,
@@ -10558,7 +10558,7 @@
     "resources": {},
     "json_key": "(19, 2, 0)",
     "map_color": [19, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(20, 2, 0)": {
     "id": 532,
@@ -10626,7 +10626,7 @@
     "resources": {},
     "json_key": "(23, 2, 0)",
     "map_color": [23, 2, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Wales"]
   },
   "(24, 2, 0)": {
     "id": 536,
@@ -10643,7 +10643,7 @@
     "resources": {},
     "json_key": "(24, 2, 0)",
     "map_color": [24, 2, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Wales"]
   },
   "(25, 2, 0)": {
     "id": 537,
@@ -10935,7 +10935,7 @@
     "resources": {},
     "json_key": "(40, 2, 0)",
     "map_color": [40, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(41, 2, 0)": {
     "id": 553,
@@ -10952,7 +10952,7 @@
     "resources": {},
     "json_key": "(41, 2, 0)",
     "map_color": [41, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["Poland", "Belarus"]
   },
   "(42, 2, 0)": {
     "id": 554,
@@ -10986,7 +10986,7 @@
     "resources": {},
     "json_key": "(43, 2, 0)",
     "map_color": [43, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(44, 2, 0)": {
     "id": 556,
@@ -11106,7 +11106,7 @@
     "resources": {},
     "json_key": "(47, 2, 0)",
     "map_color": [47, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["Poland", "Belarus"]
   },
   "(48, 2, 0)": {
     "id": 560,
@@ -11193,7 +11193,7 @@
     "resources": {},
     "json_key": "(52, 2, 0)",
     "map_color": [52, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(53, 2, 0)": {
     "id": 565,
@@ -11553,7 +11553,7 @@
     "resources": {},
     "json_key": "(56, 2, 0)",
     "map_color": [56, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(57, 2, 0)": {
     "id": 569,
@@ -11570,7 +11570,7 @@
     "resources": {},
     "json_key": "(57, 2, 0)",
     "map_color": [57, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(58, 2, 0)": {
     "id": 570,
@@ -11692,7 +11692,7 @@
     "resources": {},
     "json_key": "(62, 2, 0)",
     "map_color": [62, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(63, 2, 0)": {
     "id": 575,
@@ -11743,7 +11743,7 @@
     "resources": {},
     "json_key": "(65, 2, 0)",
     "map_color": [65, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(66, 2, 0)": {
     "id": 578,
@@ -11982,7 +11982,7 @@
     "resources": {},
     "json_key": "(74, 2, 0)",
     "map_color": [74, 2, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Wales"]
   },
   "(75, 2, 0)": {
     "id": 587,
@@ -12362,7 +12362,7 @@
     "resources": {},
     "json_key": "(80, 2, 0)",
     "map_color": [80, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(81, 2, 0)": {
     "id": 593,
@@ -12619,7 +12619,7 @@
     "resources": {},
     "json_key": "(93, 2, 0)",
     "map_color": [93, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(94, 2, 0)": {
     "id": 606,
@@ -12636,7 +12636,7 @@
     "resources": {},
     "json_key": "(94, 2, 0)",
     "map_color": [94, 2, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Wales"]
   },
   "(95, 2, 0)": {
     "id": 607,
@@ -12655,7 +12655,7 @@
     },
     "json_key": "(95, 2, 0)",
     "map_color": [95, 2, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Wales"]
   },
   "(96, 2, 0)": {
     "id": 608,
@@ -12894,7 +12894,7 @@
     "resources": {},
     "json_key": "(107, 2, 0)",
     "map_color": [107, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(108, 2, 0)": {
     "id": 620,
@@ -12980,7 +12980,7 @@
     "resources": {},
     "json_key": "(111, 2, 0)",
     "map_color": [111, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(112, 2, 0)": {
     "id": 624,
@@ -12997,7 +12997,7 @@
     "resources": {},
     "json_key": "(112, 2, 0)",
     "map_color": [112, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(113, 2, 0)": {
     "id": 625,
@@ -13014,7 +13014,7 @@
     "resources": {},
     "json_key": "(113, 2, 0)",
     "map_color": [113, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(114, 2, 0)": {
     "id": 626,
@@ -13048,7 +13048,7 @@
     "resources": {},
     "json_key": "(115, 2, 0)",
     "map_color": [115, 2, 0],
-    "cores": ["United Kingdom"]
+    "cores": ["United Kingdom", "Wales"]
   },
   "(116, 2, 0)": {
     "id": 628,
@@ -13168,7 +13168,7 @@
     "resources": {},
     "json_key": "(119, 2, 0)",
     "map_color": [119, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Belarus"]
   },
   "(120, 2, 0)": {
     "id": 632,
@@ -13185,7 +13185,7 @@
     "resources": {},
     "json_key": "(120, 2, 0)",
     "map_color": [120, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(121, 2, 0)": {
     "id": 633,
@@ -13443,7 +13443,7 @@
     "resources": {},
     "json_key": "(126, 2, 0)",
     "map_color": [126, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(127, 2, 0)": {
     "id": 639,
@@ -13633,7 +13633,7 @@
     "resources": {},
     "json_key": "(136, 2, 0)",
     "map_color": [136, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(137, 2, 0)": {
     "id": 649,
@@ -13650,7 +13650,7 @@
     "resources": {},
     "json_key": "(137, 2, 0)",
     "map_color": [137, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(138, 2, 0)": {
     "id": 650,
@@ -13925,7 +13925,7 @@
     "resources": {},
     "json_key": "(145, 2, 0)",
     "map_color": [145, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(146, 2, 0)": {
     "id": 658,
@@ -14028,7 +14028,7 @@
     "resources": {},
     "json_key": "(146, 2, 0)",
     "map_color": [146, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(147, 2, 0)": {
     "id": 659,
@@ -14321,7 +14321,7 @@
     "resources": {},
     "json_key": "(155, 2, 0)",
     "map_color": [155, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(156, 2, 0)": {
     "id": 668,
@@ -14441,7 +14441,7 @@
     "resources": {},
     "json_key": "(161, 2, 0)",
     "map_color": [161, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(162, 2, 0)": {
     "id": 674,
@@ -14458,7 +14458,7 @@
     "resources": {},
     "json_key": "(162, 2, 0)",
     "map_color": [162, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(163, 2, 0)": {
     "id": 675,
@@ -14664,7 +14664,7 @@
     "resources": {},
     "json_key": "(165, 2, 0)",
     "map_color": [165, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(166, 2, 0)": {
     "id": 678,
@@ -14819,7 +14819,7 @@
     "resources": {},
     "json_key": "(169, 2, 0)",
     "map_color": [169, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(170, 2, 0)": {
     "id": 682,
@@ -14870,7 +14870,7 @@
     "resources": {},
     "json_key": "(172, 2, 0)",
     "map_color": [172, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(173, 2, 0)": {
     "id": 685,
@@ -15112,7 +15112,7 @@
     "resources": {},
     "json_key": "(181, 2, 0)",
     "map_color": [181, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(182, 2, 0)": {
     "id": 694,
@@ -15166,7 +15166,7 @@
     "resources": {},
     "json_key": "(183, 2, 0)",
     "map_color": [183, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(184, 2, 0)": {
     "id": 696,
@@ -15322,7 +15322,7 @@
     "resources": {},
     "json_key": "(188, 2, 0)",
     "map_color": [188, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(189, 2, 0)": {
     "id": 701,
@@ -15786,7 +15786,7 @@
     "resources": {},
     "json_key": "(200, 2, 0)",
     "map_color": [200, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(201, 2, 0)": {
     "id": 713,
@@ -16114,7 +16114,7 @@
     "resources": {},
     "json_key": "(212, 2, 0)",
     "map_color": [212, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(213, 2, 0)": {
     "id": 725,
@@ -16251,7 +16251,7 @@
     "resources": {},
     "json_key": "(217, 2, 0)",
     "map_color": [217, 2, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Austrian Empire", "Ukraine"]
   },
   "(218, 2, 0)": {
     "id": 730,
@@ -16508,7 +16508,7 @@
     "resources": {},
     "json_key": "(228, 2, 0)",
     "map_color": [228, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(229, 2, 0)": {
     "id": 741,
@@ -16525,7 +16525,7 @@
     "resources": {},
     "json_key": "(229, 2, 0)",
     "map_color": [229, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(230, 2, 0)": {
     "id": 742,
@@ -16542,7 +16542,7 @@
     "resources": {},
     "json_key": "(230, 2, 0)",
     "map_color": [230, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(231, 2, 0)": {
     "id": 743,
@@ -16559,7 +16559,7 @@
     "resources": {},
     "json_key": "(231, 2, 0)",
     "map_color": [231, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(232, 2, 0)": {
     "id": 744,
@@ -16731,7 +16731,7 @@
     "resources": {},
     "json_key": "(239, 2, 0)",
     "map_color": [239, 2, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Austrian Empire", "Ukraine"]
   },
   "(240, 2, 0)": {
     "id": 752,
@@ -16748,7 +16748,7 @@
     "resources": {},
     "json_key": "(240, 2, 0)",
     "map_color": [240, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(241, 2, 0)": {
     "id": 753,
@@ -16765,7 +16765,7 @@
     "resources": {},
     "json_key": "(241, 2, 0)",
     "map_color": [241, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(242, 2, 0)": {
     "id": 754,
@@ -16782,7 +16782,7 @@
     "resources": {},
     "json_key": "(242, 2, 0)",
     "map_color": [242, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(243, 2, 0)": {
     "id": 755,
@@ -16919,7 +16919,7 @@
     "resources": {},
     "json_key": "(249, 2, 0)",
     "map_color": [249, 2, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(250, 2, 0)": {
     "id": 762,
@@ -16936,7 +16936,7 @@
     "resources": {},
     "json_key": "(250, 2, 0)",
     "map_color": [250, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(251, 2, 0)": {
     "id": 763,
@@ -17124,7 +17124,7 @@
     "resources": {},
     "json_key": "(254, 2, 0)",
     "map_color": [254, 2, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Austrian Empire", "Ukraine"]
   },
   "(255, 2, 0)": {
     "id": 767,
@@ -17141,7 +17141,7 @@
     "resources": {},
     "json_key": "(255, 2, 0)",
     "map_color": [255, 2, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(0, 3, 0)": {
     "id": 768,
@@ -17158,7 +17158,7 @@
     "resources": {},
     "json_key": "(0, 3, 0)",
     "map_color": [0, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(1, 3, 0)": {
     "id": 769,
@@ -17362,7 +17362,7 @@
     "resources": {},
     "json_key": "(12, 3, 0)",
     "map_color": [12, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Austrian Empire", "Ukraine"]
   },
   "(13, 3, 0)": {
     "id": 781,
@@ -17689,7 +17689,7 @@
     "resources": {},
     "json_key": "(23, 3, 0)",
     "map_color": [23, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(24, 3, 0)": {
     "id": 792,
@@ -17706,7 +17706,7 @@
     "resources": {},
     "json_key": "(24, 3, 0)",
     "map_color": [24, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(25, 3, 0)": {
     "id": 793,
@@ -17878,7 +17878,7 @@
     "resources": {},
     "json_key": "(29, 3, 0)",
     "map_color": [29, 3, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(30, 3, 0)": {
     "id": 798,
@@ -17964,7 +17964,7 @@
     "resources": {},
     "json_key": "(31, 3, 0)",
     "map_color": [31, 3, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(32, 3, 0)": {
     "id": 800,
@@ -17983,7 +17983,7 @@
     },
     "json_key": "(32, 3, 0)",
     "map_color": [32, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(33, 3, 0)": {
     "id": 801,
@@ -18017,7 +18017,7 @@
     "resources": {},
     "json_key": "(34, 3, 0)",
     "map_color": [34, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Austrian Empire", "Ukraine"]
   },
   "(35, 3, 0)": {
     "id": 803,
@@ -18034,7 +18034,7 @@
     "resources": {},
     "json_key": "(35, 3, 0)",
     "map_color": [35, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Austrian Empire", "Ukraine"]
   },
   "(36, 3, 0)": {
     "id": 804,
@@ -18051,7 +18051,7 @@
     "resources": {},
     "json_key": "(36, 3, 0)",
     "map_color": [36, 3, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(37, 3, 0)": {
     "id": 805,
@@ -18068,7 +18068,7 @@
     "resources": {},
     "json_key": "(37, 3, 0)",
     "map_color": [37, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(38, 3, 0)": {
     "id": 806,
@@ -18085,7 +18085,7 @@
     "resources": {},
     "json_key": "(38, 3, 0)",
     "map_color": [38, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(39, 3, 0)": {
     "id": 807,
@@ -18155,7 +18155,7 @@
     "resources": {},
     "json_key": "(42, 3, 0)",
     "map_color": [42, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(43, 3, 0)": {
     "id": 811,
@@ -18240,7 +18240,7 @@
     "resources": {},
     "json_key": "(47, 3, 0)",
     "map_color": [47, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Austrian Empire", "Ukraine"]
   },
   "(48, 3, 0)": {
     "id": 816,
@@ -18257,7 +18257,7 @@
     "resources": {},
     "json_key": "(48, 3, 0)",
     "map_color": [48, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(49, 3, 0)": {
     "id": 817,
@@ -18326,7 +18326,7 @@
     "resources": {},
     "json_key": "(50, 3, 0)",
     "map_color": [50, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(51, 3, 0)": {
     "id": 819,
@@ -18601,7 +18601,7 @@
     "resources": {},
     "json_key": "(59, 3, 0)",
     "map_color": [59, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Austrian Empire", "Ukraine"]
   },
   "(60, 3, 0)": {
     "id": 828,
@@ -18926,7 +18926,7 @@
     "resources": {},
     "json_key": "(64, 3, 0)",
     "map_color": [64, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Austrian Empire", "Ukraine"]
   },
   "(65, 3, 0)": {
     "id": 833,
@@ -18994,7 +18994,7 @@
     "resources": {},
     "json_key": "(68, 3, 0)",
     "map_color": [68, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(69, 3, 0)": {
     "id": 837,
@@ -19174,7 +19174,7 @@
     "is_coastal": false,
     "center": [1020, 446],
     "neighbors": [897, 815, 851, 916, 761, 925, 799],
-    "owner": "Moldavia",
+    "owner": "Austrian Empire",
     "units": [],
     "building_queue": [],
     "unit_queue": [],
@@ -19183,7 +19183,7 @@
     "resources": {},
     "json_key": "(72, 3, 0)",
     "map_color": [72, 3, 0],
-    "cores": ["Moldavia"]
+    "cores": ["Austrian Empire", "Ukraine"]
   },
   "(73, 3, 0)": {
     "id": 841,
@@ -19200,7 +19200,7 @@
     "resources": {},
     "json_key": "(73, 3, 0)",
     "map_color": [73, 3, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(74, 3, 0)": {
     "id": 842,
@@ -19407,7 +19407,7 @@
     "resources": {},
     "json_key": "(81, 3, 0)",
     "map_color": [81, 3, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(82, 3, 0)": {
     "id": 850,
@@ -19424,7 +19424,7 @@
     "resources": {},
     "json_key": "(82, 3, 0)",
     "map_color": [82, 3, 0],
-    "cores": ["Austrian Empire", "Hungary"]
+    "cores": ["Austrian Empire", "Hungary", "Ukraine"]
   },
   "(83, 3, 0)": {
     "id": 851,
@@ -19441,7 +19441,7 @@
     "resources": {},
     "json_key": "(83, 3, 0)",
     "map_color": [83, 3, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(84, 3, 0)": {
     "id": 852,
@@ -19458,7 +19458,7 @@
     "resources": {},
     "json_key": "(84, 3, 0)",
     "map_color": [84, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(85, 3, 0)": {
     "id": 853,
@@ -19580,7 +19580,7 @@
     "resources": {},
     "json_key": "(88, 3, 0)",
     "map_color": [88, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(89, 3, 0)": {
     "id": 857,
@@ -19597,7 +19597,7 @@
     "resources": {},
     "json_key": "(89, 3, 0)",
     "map_color": [89, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(90, 3, 0)": {
     "id": 858,
@@ -19614,7 +19614,7 @@
     "resources": {},
     "json_key": "(90, 3, 0)",
     "map_color": [90, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(91, 3, 0)": {
     "id": 859,
@@ -19751,7 +19751,7 @@
     "resources": {},
     "json_key": "(97, 3, 0)",
     "map_color": [97, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(98, 3, 0)": {
     "id": 866,
@@ -19939,7 +19939,7 @@
     "resources": {},
     "json_key": "(100, 3, 0)",
     "map_color": [100, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Austrian Empire", "Ukraine"]
   },
   "(101, 3, 0)": {
     "id": 869,
@@ -20247,7 +20247,7 @@
     "resources": {},
     "json_key": "(106, 3, 0)",
     "map_color": [106, 3, 0],
-    "cores": ["Austrian Empire", "Hungary"]
+    "cores": ["Austrian Empire", "Hungary", "Ukraine"]
   },
   "(107, 3, 0)": {
     "id": 875,
@@ -20281,7 +20281,7 @@
     "resources": {},
     "json_key": "(108, 3, 0)",
     "map_color": [108, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(109, 3, 0)": {
     "id": 877,
@@ -20300,7 +20300,7 @@
     },
     "json_key": "(109, 3, 0)",
     "map_color": [109, 3, 0],
-    "cores": ["Napoleonic France"]
+    "cores": ["Napoleonic France", "Brittany"]
   },
   "(110, 3, 0)": {
     "id": 878,
@@ -20368,7 +20368,7 @@
     "resources": {},
     "json_key": "(113, 3, 0)",
     "map_color": [113, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(114, 3, 0)": {
     "id": 882,
@@ -20402,7 +20402,7 @@
     "resources": {},
     "json_key": "(115, 3, 0)",
     "map_color": [115, 3, 0],
-    "cores": ["Napoleonic France"]
+    "cores": ["Napoleonic France", "Brittany"]
   },
   "(116, 3, 0)": {
     "id": 884,
@@ -20509,7 +20509,7 @@
     },
     "json_key": "(118, 3, 0)",
     "map_color": [118, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(119, 3, 0)": {
     "id": 887,
@@ -20526,7 +20526,7 @@
     "resources": {},
     "json_key": "(119, 3, 0)",
     "map_color": [119, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(120, 3, 0)": {
     "id": 888,
@@ -20560,7 +20560,7 @@
     "resources": {},
     "json_key": "(121, 3, 0)",
     "map_color": [121, 3, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(122, 3, 0)": {
     "id": 890,
@@ -20663,7 +20663,7 @@
     "resources": {},
     "json_key": "(122, 3, 0)",
     "map_color": [122, 3, 0],
-    "cores": ["Napoleonic France"]
+    "cores": ["Napoleonic France", "Brittany"]
   },
   "(123, 3, 0)": {
     "id": 891,
@@ -20680,7 +20680,7 @@
     "resources": {},
     "json_key": "(123, 3, 0)",
     "map_color": [123, 3, 0],
-    "cores": ["Napoleonic France"]
+    "cores": ["Napoleonic France", "Brittany"]
   },
   "(124, 3, 0)": {
     "id": 892,
@@ -20868,7 +20868,7 @@
     "resources": {},
     "json_key": "(129, 3, 0)",
     "map_color": [129, 3, 0],
-    "cores": ["Austrian Empire"]
+    "cores": ["Austrian Empire", "Ukraine"]
   },
   "(130, 3, 0)": {
     "id": 898,
@@ -20885,7 +20885,7 @@
     "resources": {},
     "json_key": "(130, 3, 0)",
     "map_color": [130, 3, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(131, 3, 0)": {
     "id": 899,
@@ -20902,7 +20902,7 @@
     "resources": {},
     "json_key": "(131, 3, 0)",
     "map_color": [131, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(132, 3, 0)": {
     "id": 900,
@@ -20936,7 +20936,7 @@
     "resources": {},
     "json_key": "(133, 3, 0)",
     "map_color": [133, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(134, 3, 0)": {
     "id": 902,
@@ -21294,7 +21294,7 @@
     "resources": {},
     "json_key": "(147, 3, 0)",
     "map_color": [147, 3, 0],
-    "cores": ["Austrian Empire", "Hungary"]
+    "cores": ["Austrian Empire", "Hungary", "Ukraine"]
   },
   "(148, 3, 0)": {
     "id": 916,
@@ -21345,7 +21345,7 @@
     "resources": {},
     "json_key": "(150, 3, 0)",
     "map_color": [150, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(151, 3, 0)": {
     "id": 919,
@@ -21362,7 +21362,7 @@
     "resources": {},
     "json_key": "(151, 3, 0)",
     "map_color": [151, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(152, 3, 0)": {
     "id": 920,
@@ -21396,7 +21396,7 @@
     "resources": {},
     "json_key": "(153, 3, 0)",
     "map_color": [153, 3, 0],
-    "cores": ["Napoleonic France"]
+    "cores": ["Napoleonic France", "Brittany"]
   },
   "(154, 3, 0)": {
     "id": 922,
@@ -21619,7 +21619,7 @@
     "resources": {},
     "json_key": "(158, 3, 0)",
     "map_color": [158, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(159, 3, 0)": {
     "id": 927,
@@ -21636,7 +21636,7 @@
     "resources": {},
     "json_key": "(159, 3, 0)",
     "map_color": [159, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(160, 3, 0)": {
     "id": 928,
@@ -21653,7 +21653,7 @@
     "resources": {},
     "json_key": "(160, 3, 0)",
     "map_color": [160, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(161, 3, 0)": {
     "id": 929,
@@ -21670,7 +21670,7 @@
     "resources": {},
     "json_key": "(161, 3, 0)",
     "map_color": [161, 3, 0],
-    "cores": ["Napoleonic France"]
+    "cores": ["Napoleonic France", "Brittany"]
   },
   "(162, 3, 0)": {
     "id": 930,
@@ -21809,7 +21809,7 @@
     "resources": {},
     "json_key": "(168, 3, 0)",
     "map_color": [168, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(169, 3, 0)": {
     "id": 937,
@@ -21894,7 +21894,7 @@
     "resources": {},
     "json_key": "(173, 3, 0)",
     "map_color": [173, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(174, 3, 0)": {
     "id": 942,
@@ -21996,7 +21996,7 @@
     "resources": {},
     "json_key": "(179, 3, 0)",
     "map_color": [179, 3, 0],
-    "cores": ["Poland"]
+    "cores": ["Poland", "Ukraine"]
   },
   "(180, 3, 0)": {
     "id": 948,
@@ -22116,7 +22116,7 @@
     "resources": {},
     "json_key": "(185, 3, 0)",
     "map_color": [185, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(186, 3, 0)": {
     "id": 954,
@@ -22133,7 +22133,7 @@
     "resources": {},
     "json_key": "(186, 3, 0)",
     "map_color": [186, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(187, 3, 0)": {
     "id": 955,
@@ -22184,7 +22184,7 @@
     "resources": {},
     "json_key": "(189, 3, 0)",
     "map_color": [189, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(190, 3, 0)": {
     "id": 958,
@@ -22201,7 +22201,7 @@
     "resources": {},
     "json_key": "(190, 3, 0)",
     "map_color": [190, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(191, 3, 0)": {
     "id": 959,
@@ -22218,7 +22218,7 @@
     "resources": {},
     "json_key": "(191, 3, 0)",
     "map_color": [191, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(192, 3, 0)": {
     "id": 960,
@@ -22235,7 +22235,7 @@
     "resources": {},
     "json_key": "(192, 3, 0)",
     "map_color": [192, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(193, 3, 0)": {
     "id": 961,
@@ -22753,7 +22753,7 @@
     "resources": {},
     "json_key": "(210, 3, 0)",
     "map_color": [210, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(211, 3, 0)": {
     "id": 979,
@@ -22908,7 +22908,7 @@
     "resources": {},
     "json_key": "(217, 3, 0)",
     "map_color": [217, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(218, 3, 0)": {
     "id": 986,
@@ -22943,7 +22943,7 @@
     "resources": {},
     "json_key": "(218, 3, 0)",
     "map_color": [218, 3, 0],
-    "cores": ["Napoleonic France"]
+    "cores": ["Napoleonic France", "Brittany"]
   },
   "(219, 3, 0)": {
     "id": 987,
@@ -23012,7 +23012,7 @@
     "resources": {},
     "json_key": "(221, 3, 0)",
     "map_color": [221, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(222, 3, 0)": {
     "id": 990,
@@ -23029,7 +23029,7 @@
     "resources": {},
     "json_key": "(222, 3, 0)",
     "map_color": [222, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(223, 3, 0)": {
     "id": 991,
@@ -23167,7 +23167,7 @@
     "resources": {},
     "json_key": "(230, 3, 0)",
     "map_color": [230, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(231, 3, 0)": {
     "id": 999,
@@ -23235,7 +23235,7 @@
     "resources": {},
     "json_key": "(234, 3, 0)",
     "map_color": [234, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(235, 3, 0)": {
     "id": 1003,
@@ -23457,7 +23457,7 @@
     "resources": {},
     "json_key": "(246, 3, 0)",
     "map_color": [246, 3, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(247, 3, 0)": {
     "id": 1015,
@@ -23697,7 +23697,7 @@
     "resources": {},
     "json_key": "(2, 4, 0)",
     "map_color": [2, 4, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(3, 4, 0)": {
     "id": 1027,
@@ -23766,7 +23766,7 @@
     "resources": {},
     "json_key": "(4, 4, 0)",
     "map_color": [4, 4, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(5, 4, 0)": {
     "id": 1029,
@@ -23987,7 +23987,7 @@
     "resources": {},
     "json_key": "(17, 4, 0)",
     "map_color": [17, 4, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(18, 4, 0)": {
     "id": 1042,
@@ -24295,7 +24295,7 @@
     "resources": {},
     "json_key": "(32, 4, 0)",
     "map_color": [32, 4, 0],
-    "cores": ["Russia"]
+    "cores": ["Russia", "Ukraine"]
   },
   "(33, 4, 0)": {
     "id": 1057,
@@ -24964,7 +24964,7 @@
     "resources": {},
     "json_key": "(52, 4, 0)",
     "map_color": [52, 4, 0],
-    "cores": ["Crimea", "Russia"]
+    "cores": ["Crimea", "Russia", "Ukraine"]
   },
   "(53, 4, 0)": {
     "id": 1077,
@@ -25427,7 +25427,7 @@
     "resources": {},
     "json_key": "(69, 4, 0)",
     "map_color": [69, 4, 0],
-    "cores": ["Crimea", "Russia"]
+    "cores": ["Crimea", "Russia", "Ukraine"]
   },
   "(70, 4, 0)": {
     "id": 1094,
@@ -25888,7 +25888,7 @@
     "resources": {},
     "json_key": "(86, 4, 0)",
     "map_color": [86, 4, 0],
-    "cores": ["Crimea", "Russia"]
+    "cores": ["Crimea", "Russia", "Ukraine"]
   },
   "(87, 4, 0)": {
     "id": 1111,
@@ -26096,7 +26096,7 @@
     "resources": {},
     "json_key": "(93, 4, 0)",
     "map_color": [93, 4, 0],
-    "cores": ["Crimea", "Russia"]
+    "cores": ["Crimea", "Russia", "Ukraine"]
   },
   "(94, 4, 0)": {
     "id": 1118,
@@ -26354,7 +26354,7 @@
     "resources": {},
     "json_key": "(107, 4, 0)",
     "map_color": [107, 4, 0],
-    "cores": ["Crimea", "Russia"]
+    "cores": ["Crimea", "Russia", "Ukraine"]
   },
   "(108, 4, 0)": {
     "id": 1132,
@@ -26784,7 +26784,7 @@
     "resources": {},
     "json_key": "(120, 4, 0)",
     "map_color": [120, 4, 0],
-    "cores": ["Crimea", "Russia"]
+    "cores": ["Crimea", "Russia", "Ukraine"]
   },
   "(121, 4, 0)": {
     "id": 1145,
