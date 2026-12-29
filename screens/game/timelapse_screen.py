@@ -84,11 +84,12 @@ class TimelapseScreen(Screen):
         self.position = 0 if on_load is None else self.last_index
         self.turn_seconds = DEFAULT_TURN_SECONDS
         self.video_size = next(iter(timelapse.VIDEO_SIZES))
-        self.show_names = True
+        # The Timelapse menu starts with smooth movement. The History menu starts with the exact map of each turn.
+        self.show_names = on_load is not None
         # Borders speed up and slow down over several turns, without a stop at each turn.
-        self.smooth_border_changes = False
+        self.smooth_border_changes = on_load is None
         # Land from peace deals, releases, and other events changes at once instead of moving its border.
-        self.instant_event_transfers = False
+        self.instant_event_transfers = on_load is None
         # Show only recorded turns, without the scenes between them.
         self.snap_turns = False
         self.playing = False

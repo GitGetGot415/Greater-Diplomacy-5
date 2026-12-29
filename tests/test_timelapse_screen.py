@@ -516,6 +516,8 @@ class TimelapseScreenTests(TimelapseTestCase):
 
     def test_smooth_borders_show_unless_the_view_snaps_to_turns(self):
         screen = self.viewer()
+        screen.smooth_border_changes = False
+        screen.refresh_ui()
         with mock.patch.object(screen.turn_map, "frame", wraps=screen.turn_map.frame) as frame:
             for button in (None, "Smooth Border Changes: OFF", "Snap to Turns: OFF", "Snap to Turns: ON"):
                 if button:
@@ -525,6 +527,8 @@ class TimelapseScreenTests(TimelapseTestCase):
 
     def test_the_event_transfer_option_changes_the_picture(self):
         screen = self.viewer()
+        screen.instant_event_transfers = False
+        screen.refresh_ui()
         with mock.patch.object(screen.turn_map, "frame", wraps=screen.turn_map.frame) as frame:
             screen.draw(self.surface)
             for state in ("OFF", "ON"):
@@ -547,9 +551,7 @@ class TimelapseScreenTests(TimelapseTestCase):
 
         screen = self.viewer()
         screen.seconds_field.set_text("0.7")
-        screen.toggle_names()
-        screen.toggle_smooth()
-        screen.toggle_instant_events()
+        screen.show_names, screen.smooth_border_changes, screen.instant_event_transfers = False, True, True
         screen.turn_map.camera.pos.x += 3
         area = screen.turn_map.shown_area()
         with mock.patch.object(timelapse_screen.file_exchange, "export_file") as export:
