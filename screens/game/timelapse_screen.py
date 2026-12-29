@@ -55,6 +55,9 @@ HISTORY_NAMES.right = c.SCREEN_WIDTH - MARGIN - 2 * (OVERLAY_BUTTON_SIZE[0] + OV
 #: The time that each turn takes, in the preview and in the exported video.
 DEFAULT_TURN_SECONDS = 1.0
 MIN_TURN_SECONDS, MAX_TURN_SECONDS = 0.05, 60
+#: The longest time that frontline numbers can take to appear or disappear, and the steps of its slider, in seconds.
+MAX_FRONT_FADE = 2
+FRONT_FADE_STEP = 0.05
 #: One turn is a picture, not a timelapse.
 MIN_TURNS = 2
 
@@ -261,6 +264,8 @@ class TimelapseScreen(TurnViewer):
     SECONDS = pygame.Rect((COLUMN_X + COLUMN_WIDTH - FIELD_SIZE[0], BACK_STEP.bottom + CONTROL_GAP), FIELD_SIZE)
     # The video length is between the field and this option.
     NAMES = pygame.Rect(COLUMN_X, SECONDS.bottom + CONTROL_GAP + CONTROL_HEIGHT, COLUMN_WIDTH, CONTROL_HEIGHT)
+    # The label of this slider is above its track, and Export Video is below it.
+    FADE = COLUMN_X + CONTROL_GAP, VIEW_RECT.bottom - CONTROL_HEIGHT - 48, COLUMN_WIDTH - 2 * CONTROL_GAP
 
     def __init__(self, turn_map, name, *, export_problem=None, can_show_fronts=True, controller=None):
         super().__init__(turn_map, name, controller=controller)
@@ -273,6 +278,11 @@ class TimelapseScreen(TurnViewer):
         # The soldiers on each side of a frontline.
         self.frontline_numbers = False
         self.can_show_fronts = can_show_fronts
+        # The seconds that these numbers take to appear or disappear.
+        self.front_fade = 0
+        self.fade_slider = Slider(*self.FADE, self.fade_text(), self.front_fade, self.drag_fade,
+                                  visual_max=MAX_FRONT_FADE, allowed_max=MAX_FRONT_FADE, click_track=True)
+        self.fade_slider.show_value_when_disabled = True
         self.snap_turns = False
         self.playing = False
         self.play_started = 0
@@ -308,7 +318,8 @@ class TimelapseScreen(TurnViewer):
                                     self.toggle_fronts, font_preset="button_small")
         if not self.can_show_fronts:
             fronts.apply_state(enabled=False)
-        controls.append(fronts)
+        self.fade_slider.disabled = not (self.can_show_fronts and self.frontline_numbers)
+        controls += [fronts, self.fade_slider]
         export = Button(COLUMN_X, VIEW_RECT.bottom - CONTROL_HEIGHT, wide, "purple", "Export Video", self.export_video)
         export.apply_state(enabled=self.export_problem is None, color="purple")
         # Snap to Turns belongs to the slider, so it is beside the track.
@@ -367,6 +378,14 @@ class TimelapseScreen(TurnViewer):
         self.frontline_numbers = not self.frontline_numbers
         self.refresh_ui()
 
+    def fade_text(self):
+        return f"Frontline Fade: {seconds_text(self.front_fade)} s"
+
+    def drag_fade(self, value):
+        self.front_fade = round(round(value / FRONT_FADE_STEP) * FRONT_FADE_STEP, 2)
+        self.fade_slider.text = self.fade_text()
+        self.fade_slider.set_value(self.front_fade)
+
     def toggle_snap(self):
         self.snap_turns = not self.snap_turns
         self.show_position(self.position)
@@ -413,8 +432,9 @@ class TimelapseScreen(TurnViewer):
 
     def picture_options(self):
         """The options of TimelapseMap.frame after the size. Snap to Turns shows the turns exactly as recorded."""
+        front_fade = 0 if self.snap_turns else self.front_fade / self.turn_seconds
         return (*super().picture_options(), self.smooth_border_changes and not self.snap_turns,
-                self.instant_event_transfers, self.frontline_numbers)
+                self.instant_event_transfers, front_fade if self.frontline_numbers else None)
 
     def export_video(self):
         self.playing = False

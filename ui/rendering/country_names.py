@@ -22,6 +22,16 @@ NAME_ABS_MIN_TILES_TO_SHOW = 1  # if a country only has this many tiles
 # tilting every label again.
 _TRANSFORMED_NAME_CACHE_LIMIT = 512
 
+#: How many degrees a name can lean past vertical before it turns to read from the other end.
+MAX_NAME_LEAN = 30
+
+
+def readable_angle(angle, previous):
+    """Return the angle or its opposite direction, whichever needs the smaller turn and is still readable."""
+    return min((choice for choice in (angle - 180, angle, angle + 180) if abs(choice) <= 90 + MAX_NAME_LEAN),
+               key=lambda choice: abs(choice - previous))
+
+
 def clear_country_name_cache(map_screen):
     """Clears cached name surfaces so they are re-rendered on the next update."""
     if hasattr(map_screen, 'country_name_surfs'):

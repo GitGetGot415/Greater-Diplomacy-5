@@ -4,12 +4,15 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
+import numpy as np
+
 from data import queries
 from data.queries import strength
 from ui.rendering import front_numbers
 
 LIBRARY = {"Infantry": {"cost_manpower": 1000}, "Ship": {"cost_manpower": 1000, "naval_unit": True},
            "Plane": {"cost_manpower": 1000, "air_role": "fighter"}}
+PEACE = "      "
 CELL = 32
 ROWS = 4
 
@@ -52,10 +55,32 @@ class FrontNumberTests(unittest.TestCase):
         owners = {color: land[color[0]] for color in world.map_data}
         placed = {(column, 0, 0): group for column, group in units.items()}
         names = {queries.get_country_faction_id(nations, name) or name: (factions or {}).get(name, name) for name in nations}
+        turn = front_numbers._Turn(world, owners, placed, nations)
+        found = front_numbers.FrontNumbers(world, [(owners, placed, nations)])._choose(turn, front_numbers._find_fronts(turn))
         labels = {}
-        for blob in front_numbers.front_blobs(world, owners, placed, nations):
-            labels.setdefault(names[blob["owner"][0]], []).append(blob)
+        for front in found:
+            places = front_numbers._numbers(front.values)
+            for side, soldiers, place in zip(front.sides, front.soldiers, places):
+                labels.setdefault(names[side], []).append({"soldiers": soldiers, "cx": place[0]})
         return labels
+
+    def history(self, columns, turns, wars=(("A", "B"),), **options):
+        """The numbers of several turns. Each turn has the owner of each column, or of each province color, and the units."""
+        world = self.world(columns, **options)
+        nations = {name: {} for turn in turns for name in "ABC"}
+        for first, second in wars:
+            nations[first].setdefault("at_war_with", []).append(second)
+        recorded = []
+        for land, units in turns:
+            owners = land if isinstance(land, dict) else {color: land[color[0]] for color in world.map_data}
+            recorded.append((owners, {(column, 0, 0): group for column, group in units.items()}, nations if land != PEACE else {}))
+        return front_numbers.FrontNumbers(world, recorded)
+
+    @staticmethod
+    def shown(numbers, position, fade=0):
+        """Return the fronts at a time that moves in a straight line between two turns."""
+        turn = min(int(position), numbers.last_turn)
+        return numbers.at(position, [turn, min(turn + 1, numbers.last_turn)], [1 - position + turn, position - turn], fade)
 
     def soldiers(self, *args, **options):
         return {side: sorted(round(label["soldiers"]) for label in labels) for side, labels in self.fronts(*args, **options).items()}
@@ -121,6 +146,72 @@ class FrontNumberTests(unittest.TestCase):
                 with self.subTest(strong=strong):
                     troops = {{"A": 1, "C": 3}[owner]: [unit(owner, health)] for owner, health in ((strong, 100), (weak, 50))}
                     self.assertEqual(set(self.fronts(land, wars, troops)), {strong, "B"})
+
+    def test_the_two_numbers_keep_their_distance_while_the_front_turns(self):
+        # The border goes from vertical to horizontal, so each number has a quarter turn between the two maps.
+        columns = ROWS
+        upright = {(x, y, 0): "A" if x < 2 else "B" for x in range(columns) for y in range(ROWS)}
+        level = {(x, y, 0): "A" if y < 2 else "B" for x in range(columns) for y in range(ROWS)}
+        troops = {0: [unit("A")], 3: [unit("A"), unit("B")]}
+        numbers = self.history(columns, [(upright, troops), (level, troops), (upright, troops)])
+        self.assertEqual(len(numbers.tracks), 1)
+        directions = set()
+        for step in range(41):
+            (values, _angle, _opacity), = self.shown(numbers, step / 20)
+            first, second = front_numbers._numbers(values)
+            across = front_numbers._axes(values[front_numbers.DIRECTION])[1]
+            directions.add(round(values[front_numbers.DIRECTION]))
+            self.assertGreaterEqual((first - second) @ across, front_numbers.SIDE_GAP * values[front_numbers.HEIGHT] - 1e-6)
+        self.assertGreater(len(directions), 10)
+
+    def test_a_front_of_one_turn_counts_toward_the_soldiers_of_the_turn_after_it(self):
+        numbers = self.history(6, [(PEACE, {2: [unit("A")]}), ("AAABBB", {2: [unit("A")], 3: [unit("B")]}),
+                                   (PEACE, {2: [unit("A", 50)], 3: [unit("B")]})])
+        shown = [sorted(round(value) for value in self.shown(numbers, position)[0][0][front_numbers.SOLDIERS]) for position in (1, 1.5)]
+        self.assertEqual(shown, [[1000, 1000], [750, 1000]])
+        self.assertEqual([len(self.shown(numbers, position)) for position in (0, 0.99, 2)], [0, 0, 0])
+
+    def test_a_front_keeps_its_numbers_when_it_gets_smaller(self):
+        whole = {(x, y, 0): "A" if x < 2 else "B" for x in range(4) for y in range(ROWS)}
+        # Only one province of B is left.
+        small = {color: "B" if color == (3, 0, 0) else "A" for color in whole}
+        troops = {1: [unit("A")], 3: [unit("B")]}
+        with mock.patch.object(front_numbers, "MIN_FRONT_PROVINCES", 2 * ROWS):
+            self.assertEqual([len(self.history(4, turns).tracks) for turns in ([(small, troops)], [(whole, troops)])], [0, 1])
+            kept, = self.history(4, [(whole, troops), (small, troops)]).tracks
+        self.assertEqual((kept.first, kept.last), (0, 1))
+
+    def test_a_front_goes_on_when_a_country_joins_a_faction(self):
+        world = self.world(4)
+        owners = {color: "AABB"[color[0]] for color in world.map_data}
+        troops = {(1, 0, 0): [unit("A")], (2, 0, 0): [unit("B")]}
+        turns = [(owners, troops, {"A": {"at_war_with": ["B"], "faction": faction}, "B": {}}) for faction in (None, "Pact", None)]
+        front, = front_numbers.FrontNumbers(world, turns).tracks
+        self.assertEqual((front.first, front.last), (0, 2))
+
+    def test_numbers_fade_after_the_front_starts_and_after_it_ends(self):
+        troops = {2: [unit("A")], 3: [unit("B")]}
+        war = "AAABBB", troops
+        numbers = self.history(6, [(PEACE, {}), war, war, (PEACE, troops), (PEACE, troops), (PEACE, troops)])
+        def opacity(position, fade):
+            return [round(opacity, 3) for _values, _angle, opacity in self.shown(numbers, position, fade)]
+
+        self.assertEqual([opacity(position, 0) for position in (0.9, 1, 2.9, 3)], [[], [1], [1], []])
+        self.assertEqual([opacity(position, 0.5) for position in (0.9, 1.25, 1.5, 3, 3.25, 3.5)], [[], [0.5], [1], [1], [0.5], []])
+        # A fade that is longer than the war starts to go back from the place that it reached.
+        self.assertEqual([opacity(position, 4) for position in (2, 3, 4)], [[0.25], [0.5], [0.25]])
+        # The start and the end of the recording are not the start and the end of a war.
+        whole = self.history(6, [war, war])
+        self.assertEqual([self.shown(whole, position, 1)[0][2] for position in (0, 0.5, 1)], [1, 1, 1])
+
+    def test_close_fronts_move_apart_between_turns(self):
+        numbers = self.history(6, [("AAABBB", {2: [unit("A")]})])
+        first = numbers.tracks[0].rows[1]
+        second = first + np.eye(len(first))[front_numbers.X] * first[front_numbers.HEIGHT] / 2
+        self.assertGreater(front_numbers._too_close(numbers.world, first, second), 0)
+        before = second[front_numbers.X] - first[front_numbers.X]
+        numbers._push_apart([first, second])
+        self.assertGreater(second[front_numbers.X] - first[front_numbers.X], before)
 
 
 if __name__ == "__main__":

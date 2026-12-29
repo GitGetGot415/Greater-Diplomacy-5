@@ -329,37 +329,28 @@ class TimelapseMapTests(TimelapseTestCase):
         self.assertEqual(jump, 299)
         self.assertGreater(steps.pop(jump), 10 * max(steps))
 
-    def test_frontline_numbers_count_between_turns_and_change_at_once_with_a_war(self):
-        from ui.rendering import front_numbers
-
+    def test_frontline_numbers_show_from_the_start_to_the_end_of_a_war(self):
         # The war starts on turn 1 and ends on turn 3.
         turn_map = two_province_map([("A", "B")] * 5)
-        soldiers = iter((None, 1000, 3000, None, None))
-
-        def labels(*_args):
-            count = next(soldiers)
-            return [] if count is None else [{"owner": ("A", "B"), "cx": 16, "cy": 16, "length": 20, "thickness": 8, "angle": 0,
-                                             "spread": 20, "count": 4, "soldiers": count}]
+        for turn, soldiers in ((1, 50), (2, 100)):
+            snapshot = turn_map.turns[turn][1]
+            snapshot["nation_data"]["A"]["at_war_with"] = ["B"]
+            snapshot["provinces"]["left"]["units"] = [{"owner": "A", "type": "Infantry", "health": soldiers, "max_health": 100}]
 
         def picture(position, **options):
             frame = turn_map.frame(position, self.SIZE, show_names=False, **options)
             return hash(pygame.image.tobytes(frame.subsurface((0, 0, 640, 340)), "RGB"))
 
-        with mock.patch.object(front_numbers, "front_blobs", side_effect=labels):
-            shown = {}
+        with mock.patch("ui.rendering.front_numbers.MIN_FRONT_PROVINCES", 2), \
+                mock.patch("data.queries.get_unit_library", return_value={"Infantry": {"cost_manpower": 1000}}):
             for smooth in (False, True):
                 for position in (0, 0.5, 0.99, 1, 1.5, 2, 2.99, 3, 3.5, 4):
                     with self.subTest(smooth=smooth, position=position):
-                        numbers = picture(position, smooth=smooth, show_fronts=True)
+                        numbers = picture(position, smooth=smooth, front_fade=0)
                         self.assertEqual(numbers != picture(position, smooth=smooth), 1 <= position < 3)
-                        visible = [blob for blob in turn_map.fronts.country_text_blobs if blob["opacity"]]
-                        self.assertEqual([blob["opacity"] for blob in visible], [255] if 1 <= position < 3 else [])
-                        shown[smooth, position] = [round(blob["soldiers"]) for blob in visible]
-        self.assertEqual([shown[False, position] for position in (1, 1.5, 2, 2.99)], [[1000], [2000], [3000], [3000]])
-        self.assertLess(shown[True, 1], shown[True, 2])
 
     def test_a_name_near_vertical_keeps_its_reading_direction(self):
-        from ui.rendering.timelapse import MAX_NAME_LEAN, readable_angle
+        from ui.rendering.country_names import MAX_NAME_LEAN, readable_angle
 
         limit = 90 + MAX_NAME_LEAN
         for previous, angle, expected in ((-89, 82, -98), (89, -82, 98), (10, 40, 40), (-60, 60 - 1, 59),
@@ -593,7 +584,22 @@ class TimelapseScreenTests(TimelapseTestCase):
             screen.draw(self.surface)
             next(element for element in screen.elements if getattr(element, "text", "").startswith("Frontline Numbers")).callback()
             screen.draw(self.surface)
-        self.assertEqual([call.args[6] for call in frame.call_args_list], [before, not before])
+        self.assertEqual([call.args[6] is not None for call in frame.call_args_list], [before, not before])
+        self.assertEqual(screen.fade_slider.disabled, before)
+
+    def test_the_fade_slider_uses_seconds_at_any_speed_and_snap_shows_exact_turns(self):
+        screen = self.viewer()
+        screen.frontline_numbers = True
+        screen.refresh_ui()
+        for value, seconds in ((0.76, 0.75), (0.04, 0.05), (0, 0)):
+            screen.fade_slider.callback(value)
+            self.assertEqual((screen.front_fade, screen.fade_slider.value), (seconds, seconds))
+        screen.fade_slider.callback(0.5)
+        for turn_seconds in (0.25, 1, 2):
+            screen.turn_seconds = turn_seconds
+            self.assertEqual(screen.picture_options()[-1] * turn_seconds, 0.5)
+        screen.toggle_snap()
+        self.assertEqual(screen.picture_options()[-1], 0)
 
     def test_fog_of_war_in_the_running_game_disables_frontline_numbers(self):
         from screens.game import timelapse_screen
@@ -625,7 +631,7 @@ class TimelapseScreenTests(TimelapseTestCase):
         screen = self.viewer()
         screen.seconds_field.set_text("0.7")
         screen.show_names, screen.smooth_border_changes, screen.instant_event_transfers = False, True, True
-        screen.frontline_numbers = True
+        screen.frontline_numbers, screen.front_fade = True, 0.35
         screen.turn_map.camera.pos.x += 3
         area = screen.turn_map.shown_area()
         with mock.patch.object(timelapse_screen.file_exchange, "export_file") as export:
@@ -641,7 +647,7 @@ class TimelapseScreenTests(TimelapseTestCase):
         rate = timelapse_screen.video_export.VIDEO_FPS
         self.assertEqual((path, count), ("chosen.mp4", round(3 * 0.7 * rate)))
         self.assertEqual(size, timelapse.VIDEO_SIZES[screen.video_size])
-        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False, True, True, True)})
+        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False, True, True, 0.35 / 0.7)})
         # Each turn starts at its exact time, and the last turn stays for a full turn.
         positions = [call.args[0] for call in frame.call_args_list]
         self.assertAlmostEqual(positions[rate], 1 / 0.7)
