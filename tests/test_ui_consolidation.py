@@ -615,6 +615,7 @@ class FolderRowTests(SharedUiTestCase):
         turn_map.turn_number.return_value = 1
         with mock.patch.object(load_game.timelapse, "saved_timelapse", return_value=turn_map), \
                 mock.patch.object(timelapse_screen, "TimelapseScreen"), \
+                mock.patch.object(timelapse_screen, "HistoryScreen"), \
                 mock.patch.object(sound_effects, "play_ui_sound") as sound, \
                 mock.patch.object(timelapse_screen, "play_ui_sound", sound), \
                 mock.patch.object(timelapse_screen.screen_runner, "run_loading") as loading, \

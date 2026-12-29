@@ -76,6 +76,10 @@ class TimelapseTestCase(unittest.TestCase):
         from screens.game.timelapse_screen import TimelapseScreen
         return TimelapseScreen(two_province_map([("A", "B")] * turns), "Save", **options)
 
+    def history(self, on_load=None):
+        from screens.game.timelapse_screen import HistoryScreen
+        return HistoryScreen(two_province_map([("A", "B"), ("A", "A"), ("B", "A")]), "Save", on_load or mock.Mock())
+
 
 class TimelapseMapTests(TimelapseTestCase):
     # The map is 64 by 32 pixels, so one map pixel is 10 picture pixels wide.
@@ -397,12 +401,31 @@ class TimelapseMapTests(TimelapseTestCase):
 class TimelapseScreenTests(TimelapseTestCase):
     def test_history_starts_on_the_latest_turn_and_loads_the_shown_turn(self):
         loaded = mock.Mock()
-        screen = self.viewer(on_load=loaded)
+        screen = self.history(loaded)
         self.assertEqual(screen.index, screen.last_index)
         button_named(screen, "<").callback()
         button_named(screen, "Load This Turn").callback()
         loaded.assert_called_once_with(10)
         self.assertTrue(screen.done)
+
+    def test_history_has_no_playback_and_only_the_name_option(self):
+        screen = self.history()
+        labels = [getattr(element, "text", "") for element in screen.elements]
+        self.assertEqual([label.split(":")[0] for label in labels if label.endswith((": ON", ": OFF"))], ["Country Names"])
+        self.assertNotIn("Play", labels)
+        before = screen.show_names
+        next(element for element in screen.elements if element.text.startswith("Country Names")).callback()
+        self.assertNotEqual(screen.show_names, before)
+
+    def test_history_shows_only_exact_recorded_turns(self):
+        screen = self.history()
+        with mock.patch.object(screen.turn_map, "frame", wraps=screen.turn_map.frame) as frame:
+            self.drag_slider(screen, 0.6)
+            screen.draw(self.surface)
+        self.assertEqual((screen.position, screen.slider.value), (1, 1))
+        self.assertEqual(frame.call_args.args[0], 1)
+        exact = screen.turn_map.frame(1, screen.preview.get_size(), screen.turn_map.shown_area(), screen.show_names)
+        self.assertEqual(hash(pygame.image.tobytes(screen.preview, "RGB")), hash(pygame.image.tobytes(exact, "RGB")))
 
     def test_play_shows_every_time_at_the_typed_speed_and_stops_at_the_end(self):
         screen = self.viewer(turns=4)
@@ -447,7 +470,7 @@ class TimelapseScreenTests(TimelapseTestCase):
         camera = screen.turn_map.camera
         full = camera.target_zoom
         wheel = pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=1)
-        for position, zooms in (((5, 5), False), (timelapse_screen.MAP_RECT.center, True)):
+        for position, zooms in (((5, 5), False), (screen.map_rect.center, True)):
             # The full view of this tiny map can be larger than the normal zoom limit.
             with self.subTest(position=position), mock.patch.object(timelapse_screen.c, "MAX_CAMERA_ZOOM", full * 4), \
                     mock.patch("pygame.mouse.get_pos", return_value=position):
@@ -455,10 +478,8 @@ class TimelapseScreenTests(TimelapseTestCase):
                 self.assertEqual(camera.target_zoom > full, zooms)
 
     def test_zoom_keeps_the_place_under_the_pointer(self):
-        from screens.game import timelapse_screen
-
         screen = self.viewer()
-        camera, view = screen.turn_map.camera, timelapse_screen.MAP_RECT
+        camera, view = screen.turn_map.camera, screen.map_rect
         # A zoomed map fills the view, so no edge moves the camera.
         camera.zoom = camera.target_zoom = 60
         camera.pos.update(24, 10)

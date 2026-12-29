@@ -1,7 +1,7 @@
 """Show the map on each recorded turn, for the Timelapse and History menus.
 
-Timelapse plays the turns and exports them as a video. History opens the same
-view on the latest turn, so a player sees the map before returning to a turn.
+Timelapse plays the turns and exports them as a video. History opens on the
+latest turn, so a player sees the map before returning to a turn.
 """
 
 import math
@@ -19,7 +19,9 @@ from ui.rendering import timelapse
 from ui.rendering.font_manager import fonts
 from ui.sound_effects import play_ui_sound
 from ui.widgets.text_utils import fit_text
-from ui.widgets.ui_elements import Button, Slider, TextField, draw_pixel_panel, make_back_button, make_overlay_buttons, make_toggle_button
+from ui.widgets.ui_elements import (OVERLAY_BUTTON_GAP, OVERLAY_BUTTON_SIZE, OVERLAY_BUTTON_TOP, Button, Slider,
+                                    TextField, draw_pixel_panel, make_back_button, make_overlay_buttons,
+                                    make_toggle_button)
 
 # ==========================================
 # LAYOUT
@@ -28,7 +30,6 @@ from ui.widgets.ui_elements import Button, Slider, TextField, draw_pixel_panel, 
 MARGIN = 24
 #: The picture has the shape of the video, so it shows exactly what an export shows.
 VIEW_RECT = pygame.Rect(MARGIN, 76, 960, 540)
-MAP_RECT = pygame.Rect(VIEW_RECT.topleft, timelapse.map_size(VIEW_RECT.size))
 VIEW_COLOR = (15, 17, 22)
 VIEW_BORDER = 4
 # The slider label starts 25 pixels above the track.
@@ -39,7 +40,12 @@ CONTROL_HEIGHT = 44
 CONTROL_GAP = 10
 STEP_WIDTH = 50
 FIELD_SIZE = (112, 34)
-TITLE_MAX_WIDTH = c.SCREEN_WIDTH - 2 * 150
+# History has only one row of controls below its picture, so the picture is larger.
+HISTORY_ROW_Y = c.SCREEN_HEIGHT - 16 - CONTROL_HEIGHT
+HISTORY_VIEW = pygame.Rect(MARGIN, VIEW_RECT.y, c.SCREEN_WIDTH - 2 * MARGIN, HISTORY_ROW_Y - 24 - VIEW_RECT.y)
+#: Country Names, to the left of the Settings and Music buttons.
+HISTORY_NAMES = pygame.Rect(0, OVERLAY_BUTTON_TOP, 190, OVERLAY_BUTTON_SIZE[1])
+HISTORY_NAMES.right = c.SCREEN_WIDTH - MARGIN - 2 * (OVERLAY_BUTTON_SIZE[0] + OVERLAY_BUTTON_GAP)
 
 # ==========================================
 # PLAYBACK
@@ -63,49 +69,37 @@ def length_text(seconds):
     return f"{minutes}:{seconds:02}"
 
 
-class TimelapseScreen(Screen):
-    """Play recorded turns, or step through them.
+class TurnViewer(Screen):
+    """Show recorded turns on a map with a slider. TimelapseScreen and HistoryScreen add their own controls.
 
-    on_load receives a turn number and makes this the History menu.
-    Without it, this is the Timelapse menu, which exports a video.
-    export_problem says why this device cannot export one.
+    A subclass sets the places of the shared controls. SLIDER is the left end, top, and width of the track.
     controller opens Settings and Music over this screen.
     """
 
-    def __init__(self, turn_map, name, *, on_load=None, export_problem=None, controller=None):
+    menu_name = ""
+    title_max_width = c.SCREEN_WIDTH - 2 * 150
+    VIEW = SLIDER = BACK_STEP = NEXT_STEP = NAMES = None
+    #: Show only recorded turns, without the scenes between them.
+    snap_turns = True
+
+    def __init__(self, turn_map, name, *, position=0, controller=None):
         super().__init__()
         self.bg_color = (25, 28, 35)
         self.turn_map = turn_map
         self.name = name
-        self.on_load = on_load
-        title = "Timelapse" if on_load is None else "History"
-        self.title = fit_text(f"{title}: {name}" if name else title, fonts.get(self.title_preset), TITLE_MAX_WIDTH)
+        self.title = fit_text(f"{self.menu_name}: {name}" if name else self.menu_name, fonts.get(self.title_preset),
+                              self.title_max_width)
         # The time in the recorded turns. 2.5 is halfway between the third and the fourth turn.
-        self.position = 0 if on_load is None else self.last_index
-        self.turn_seconds = DEFAULT_TURN_SECONDS
-        self.video_size = next(iter(timelapse.VIDEO_SIZES))
+        self.position = position
         self.show_names = False
-        # Borders speed up and slow down over several turns, without a stop at each turn.
-        self.smooth_border_changes = True
-        # Land from peace deals, releases, and other events changes at once instead of moving its border.
-        self.instant_event_transfers = True
-        # Show only recorded turns, without the scenes between them.
-        self.snap_turns = False
-        self.playing = False
-        self.play_started = 0
-        self.play_position = 0
         self.preview = None
         self.preview_key = None
-        self.export_problem = export_problem
         self.controller = controller
-        turn_map.open_camera(MAP_RECT)
-        self.slider = Slider(VIEW_RECT.x, SLIDER_Y, VIEW_RECT.width, self.turn_text(), self.position,
+        self.map_rect = pygame.Rect(self.VIEW.topleft, timelapse.map_size(self.VIEW.size))
+        turn_map.open_camera(self.map_rect)
+        self.slider = Slider(*self.SLIDER, self.turn_text(), self.position,
                              self.drag_to, visual_max=max(1, self.last_index), allowed_max=max(1, self.last_index),
                              click_track=True)
-        self.seconds_field = TextField(
-            COLUMN_X + COLUMN_WIDTH - FIELD_SIZE[0], VIEW_RECT.y + CONTROL_HEIGHT + CONTROL_GAP, *FIELD_SIZE,
-            seconds_text(self.turn_seconds), max_length=5, label="Seconds per Turn", on_change=self.type_seconds)
-        self.refresh_ui()
 
     @property
     def last_index(self):
@@ -116,48 +110,16 @@ class TimelapseScreen(Screen):
         """The recorded turn at the shown time."""
         return int(self.position)
 
-    @property
-    def listening_for(self):
-        return self.seconds_field.active
-
     def turn_text(self):
         return f"Turn: {self.turn_map.turn_number(self.index)} / {self.turn_map.turn_number(self.last_index)}"
 
     def refresh_ui(self):
-        top = VIEW_RECT.y
-        play_width = COLUMN_WIDTH - 2 * (STEP_WIDTH + CONTROL_GAP)
-        play_x = COLUMN_X + STEP_WIDTH + CONTROL_GAP
-        self.back_step = Button(COLUMN_X, top, (STEP_WIDTH, CONTROL_HEIGHT), "blue", "<", lambda: self.step(-1))
-        self.play_button = Button(play_x, top, (play_width, CONTROL_HEIGHT), "green", "Play", self.toggle_play)
-        self.next_step = Button(play_x + play_width + CONTROL_GAP, top, (STEP_WIDTH, CONTROL_HEIGHT), "blue", ">",
-                                lambda: self.step(1))
-        self.elements = [make_back_button(self.exit_screen), self.slider, self.back_step, self.play_button,
-                         self.next_step, self.seconds_field]
-
-        # The video length is between the field and these options.
-        wide = COLUMN_WIDTH, CONTROL_HEIGHT
-        y = self.seconds_field.rect.bottom + CONTROL_GAP + CONTROL_HEIGHT
-        self.elements.append(make_toggle_button(COLUMN_X, y, wide, "Country Names", self.show_names,
-                                                self.toggle_names, font_preset="button_small"))
-        if self.on_load is None and len(timelapse.VIDEO_SIZES) > 1:
-            y += CONTROL_HEIGHT + CONTROL_GAP
-            self.elements.append(Button(COLUMN_X, y, wide, "blue", f"Resolution: {self.video_size}",
-                                        self.next_video_size, font_preset="button_small"))
-        y += CONTROL_HEIGHT + CONTROL_GAP
-        self.elements.append(make_toggle_button(COLUMN_X, y, wide, "Smooth Border Changes", self.smooth_border_changes,
-                                                self.toggle_smooth, font_preset="button_small"))
-        y += CONTROL_HEIGHT + CONTROL_GAP
-        self.elements.append(make_toggle_button(COLUMN_X, y, wide, "Instant Event Transfers", self.instant_event_transfers,
-                                                self.toggle_instant_events, font_preset="button_small"))
-        label, callback = (("Export Video", self.export_video) if self.on_load is None
-                           else ("Load This Turn", self.load_turn))
-        finish = Button(COLUMN_X, VIEW_RECT.bottom - CONTROL_HEIGHT, wide, "purple", label, callback)
-        finish.apply_state(enabled=self.export_problem is None, color="purple")
-        self.elements.append(finish)
-        # This option belongs to the slider, so it is beside the track.
-        self.elements.append(make_toggle_button(
-            COLUMN_X, self.slider.rect.centery - CONTROL_HEIGHT // 2, wide, "Snap to Turns", self.snap_turns,
-            self.toggle_snap, font_preset="button_small"))
+        self.back_step = Button(*self.BACK_STEP.topleft, self.BACK_STEP.size, "blue", "<", lambda: self.step(-1))
+        self.next_step = Button(*self.NEXT_STEP.topleft, self.NEXT_STEP.size, "blue", ">", lambda: self.step(1))
+        self.elements = [make_back_button(self.exit_screen), self.slider, self.back_step, self.next_step,
+                         make_toggle_button(*self.NAMES.topleft, self.NAMES.size, "Country Names", self.show_names,
+                                            self.toggle_names, font_preset="button_small"),
+                         *self.own_controls()]
         for button in make_overlay_buttons(c.SCREEN_WIDTH - MARGIN, self.open_overlay):
             if self.controller is None:
                 # A menu preview in an editor has no running game to change.
@@ -165,16 +127,14 @@ class TimelapseScreen(Screen):
             self.elements.append(button)
         self.update_controls()
 
+    def own_controls(self):
+        """Return the controls that only this menu has."""
+        raise NotImplementedError
+
     def update_controls(self):
         """Update the controls in place. New buttons would lose a press while the turns play."""
         self.back_step.apply_state(enabled=self.position > 0, color="blue")
         self.next_step.apply_state(enabled=self.position < self.last_index, color="blue")
-        self.play_button.text = "Pause" if self.playing else "Play"
-        self.play_button.apply_state(enabled=self.last_index > 0, color="orange" if self.playing else "green")
-
-    # ------------------------------------------------------------------ #
-    #                              PLAYBACK                               #
-    # ------------------------------------------------------------------ #
 
     def show_position(self, position):
         position = max(0, min(position, self.last_index))
@@ -185,7 +145,6 @@ class TimelapseScreen(Screen):
         self.update_controls()
 
     def drag_to(self, value):
-        self.playing = False
         self.show_position(round(value) if self.snap_turns else value)
         if self.snap_turns:
             # The handle also stops only at turns.
@@ -193,8 +152,172 @@ class TimelapseScreen(Screen):
 
     def step(self, change):
         """Go to the recorded turn before or after the shown time."""
-        self.playing = False
         self.show_position(math.floor(self.position) + 1 if change > 0 else math.ceil(self.position) - 1)
+
+    def toggle_names(self):
+        self.show_names = not self.show_names
+        self.refresh_ui()
+
+    def update(self):
+        self.turn_map.update_camera()
+
+    # ------------------------------------------------------------------ #
+    #                               CAMERA                                #
+    # ------------------------------------------------------------------ #
+
+    def touch_map_at(self, position):
+        return self.turn_map if self.map_rect.collidepoint(position) else None
+
+    def additional_events(self, event):
+        on_ui = not self.map_rect.collidepoint(getattr(event, "pos", None) or pygame.mouse.get_pos())
+        if event.type == pygame.KEYDOWN and self.listening_for or event.type == pygame.MOUSEWHEEL and on_ui:
+            return
+        camera = self.turn_map.camera
+        camera.handle_input(event, self.turn_map, on_ui, pan_buttons=map_input.mouse_buttons_for_map_panning())
+        if event.type == pygame.MOUSEBUTTONUP:
+            camera.finish_pan_drag(event.button)
+
+    def finish_exit(self):
+        self.turn_map.close()
+        super().finish_exit()
+
+    def open_overlay(self, state):
+        """Open Settings or Music. Back returns to the same time and view."""
+        look = c.OCEAN_DARK_BLUE, c.SHOW_PROVINCE_GAPS
+
+        def closed():
+            if (c.OCEAN_DARK_BLUE, c.SHOW_PROVINCE_GAPS) != look:
+                self.turn_map.clear_pictures()
+                self.preview_key = None
+            if state == "SETTINGS":
+                # The game map uses the same shading caches as the worker of the timelapse.
+                with self.turn_map.turn_lock:
+                    # The screen under the timelapse can show a setting that changed.
+                    self.controller.active_state.on_enter(self.controller, self.controller.states[state])
+
+        screen_runner.open_state_over(self.controller, state, self, closed)
+
+    # ------------------------------------------------------------------ #
+    #                              DRAWING                                #
+    # ------------------------------------------------------------------ #
+
+    def picture_options(self):
+        """The options of TimelapseMap.frame after the size."""
+        return self.turn_map.shown_area(), self.show_names
+
+    def update_preview(self):
+        """Draw a picture only when it changes."""
+        key = self.position, self.VIEW.size, *self.picture_options()
+        if key != self.preview_key:
+            self.preview = self.turn_map.frame(*key)
+            self.preview_key = key
+
+    def additional_draw(self, surface):
+        self.update_preview()
+        draw_pixel_panel(surface, self.VIEW.inflate(2 * VIEW_BORDER, 2 * VIEW_BORDER), VIEW_COLOR, recessed=True)
+        surface.blit(self.preview, self.VIEW)
+
+
+class HistoryScreen(TurnViewer):
+    """Show each recorded turn exactly, and return to one. on_load receives its turn number."""
+
+    menu_name = "History"
+    NAMES = HISTORY_NAMES
+    #: The title is centered, so it needs the same space on both sides.
+    title_max_width = 2 * (HISTORY_NAMES.left - CONTROL_GAP) - c.SCREEN_WIDTH
+    VIEW = HISTORY_VIEW
+    BACK_STEP = pygame.Rect(MARGIN, HISTORY_ROW_Y, STEP_WIDTH, CONTROL_HEIGHT)
+    LOAD = pygame.Rect(COLUMN_X, HISTORY_ROW_Y, COLUMN_WIDTH, CONTROL_HEIGHT)
+    NEXT_STEP = BACK_STEP.move(LOAD.left - CONTROL_GAP - BACK_STEP.right, 0)
+    SLIDER = (BACK_STEP.right + 2 * CONTROL_GAP, BACK_STEP.centery - 10,
+              NEXT_STEP.left - BACK_STEP.right - 4 * CONTROL_GAP)
+
+    def __init__(self, turn_map, name, on_load, *, controller=None):
+        super().__init__(turn_map, name, position=len(turn_map) - 1, controller=controller)
+        self.on_load = on_load
+        self.refresh_ui()
+
+    def own_controls(self):
+        return [Button(*self.LOAD.topleft, self.LOAD.size, "purple", "Load This Turn", self.load_turn)]
+
+    def load_turn(self):
+        self.on_load(self.turn_map.turn_number(self.index))
+        self.exit_screen()
+
+
+class TimelapseScreen(TurnViewer):
+    """Play recorded turns and export them as a video. export_problem says why this device cannot export one."""
+
+    menu_name = "Timelapse"
+    VIEW = VIEW_RECT
+    SLIDER = VIEW_RECT.x, SLIDER_Y, VIEW_RECT.width
+    BACK_STEP = pygame.Rect(COLUMN_X, VIEW_RECT.y, STEP_WIDTH, CONTROL_HEIGHT)
+    NEXT_STEP = BACK_STEP.move(COLUMN_WIDTH - STEP_WIDTH, 0)
+    SECONDS = pygame.Rect((COLUMN_X + COLUMN_WIDTH - FIELD_SIZE[0], BACK_STEP.bottom + CONTROL_GAP), FIELD_SIZE)
+    # The video length is between the field and this option.
+    NAMES = pygame.Rect(COLUMN_X, SECONDS.bottom + CONTROL_GAP + CONTROL_HEIGHT, COLUMN_WIDTH, CONTROL_HEIGHT)
+
+    def __init__(self, turn_map, name, *, export_problem=None, controller=None):
+        super().__init__(turn_map, name, controller=controller)
+        self.turn_seconds = DEFAULT_TURN_SECONDS
+        self.video_size = next(iter(timelapse.VIDEO_SIZES))
+        # Borders speed up and slow down over several turns, without a stop at each turn.
+        self.smooth_border_changes = True
+        # Land from peace deals, releases, and other events changes at once instead of moving its border.
+        self.instant_event_transfers = True
+        self.snap_turns = False
+        self.playing = False
+        self.play_started = 0
+        self.play_position = 0
+        self.export_problem = export_problem
+        self.seconds_field = TextField(*self.SECONDS, seconds_text(self.turn_seconds), max_length=5,
+                                       label="Seconds per Turn", on_change=self.type_seconds)
+        self.refresh_ui()
+
+    @property
+    def listening_for(self):
+        return self.seconds_field.active
+
+    def own_controls(self):
+        play_x = self.BACK_STEP.right + CONTROL_GAP
+        self.play_button = Button(play_x, self.BACK_STEP.y, (self.NEXT_STEP.left - CONTROL_GAP - play_x, CONTROL_HEIGHT),
+                                  "green", "Play", self.toggle_play)
+        controls = [self.play_button, self.seconds_field]
+        wide = COLUMN_WIDTH, CONTROL_HEIGHT
+        y = self.NAMES.y
+        if len(timelapse.VIDEO_SIZES) > 1:
+            y += CONTROL_HEIGHT + CONTROL_GAP
+            controls.append(Button(COLUMN_X, y, wide, "blue", f"Resolution: {self.video_size}",
+                                   self.next_video_size, font_preset="button_small"))
+        y += CONTROL_HEIGHT + CONTROL_GAP
+        controls.append(make_toggle_button(COLUMN_X, y, wide, "Smooth Border Changes", self.smooth_border_changes,
+                                           self.toggle_smooth, font_preset="button_small"))
+        y += CONTROL_HEIGHT + CONTROL_GAP
+        controls.append(make_toggle_button(COLUMN_X, y, wide, "Instant Event Transfers", self.instant_event_transfers,
+                                           self.toggle_instant_events, font_preset="button_small"))
+        export = Button(COLUMN_X, VIEW_RECT.bottom - CONTROL_HEIGHT, wide, "purple", "Export Video", self.export_video)
+        export.apply_state(enabled=self.export_problem is None, color="purple")
+        # Snap to Turns belongs to the slider, so it is beside the track.
+        return [*controls, export, make_toggle_button(
+            COLUMN_X, self.slider.rect.centery - CONTROL_HEIGHT // 2, wide, "Snap to Turns", self.snap_turns,
+            self.toggle_snap, font_preset="button_small")]
+
+    def update_controls(self):
+        super().update_controls()
+        self.play_button.text = "Pause" if self.playing else "Play"
+        self.play_button.apply_state(enabled=self.last_index > 0, color="orange" if self.playing else "green")
+
+    # ------------------------------------------------------------------ #
+    #                              PLAYBACK                               #
+    # ------------------------------------------------------------------ #
+
+    def drag_to(self, value):
+        self.playing = False
+        super().drag_to(value)
+
+    def step(self, change):
+        self.playing = False
+        super().step(change)
 
     def start_clock(self):
         """Count from the shown time, so a speed change does not jump."""
@@ -218,10 +341,6 @@ class TimelapseScreen(Screen):
             self.turn_seconds = max(MIN_TURN_SECONDS, min(seconds, MAX_TURN_SECONDS))
             self.start_clock()
 
-    def toggle_names(self):
-        self.show_names = not self.show_names
-        self.refresh_ui()
-
     def toggle_smooth(self):
         self.smooth_border_changes = not self.smooth_border_changes
         self.refresh_ui()
@@ -242,7 +361,7 @@ class TimelapseScreen(Screen):
         self.refresh_ui()
 
     def update(self):
-        self.turn_map.update_camera()
+        super().update()
         if not self.seconds_field.active and self.seconds_field.text != seconds_text(self.turn_seconds):
             # Show the speed in use after a player types something else.
             self.turn_seconds = float(seconds_text(self.turn_seconds))
@@ -255,22 +374,6 @@ class TimelapseScreen(Screen):
         self.show_position(self.play_position + elapsed / self.turn_seconds)
 
     # ------------------------------------------------------------------ #
-    #                               CAMERA                                #
-    # ------------------------------------------------------------------ #
-
-    def touch_map_at(self, position):
-        return self.turn_map if MAP_RECT.collidepoint(position) else None
-
-    def additional_events(self, event):
-        on_ui = not MAP_RECT.collidepoint(getattr(event, "pos", None) or pygame.mouse.get_pos())
-        if event.type == pygame.KEYDOWN and self.listening_for or event.type == pygame.MOUSEWHEEL and on_ui:
-            return
-        camera = self.turn_map.camera
-        camera.handle_input(event, self.turn_map, on_ui, pan_buttons=map_input.mouse_buttons_for_map_panning())
-        if event.type == pygame.MOUSEBUTTONUP:
-            camera.finish_pan_drag(event.button)
-
-    # ------------------------------------------------------------------ #
     #                              ACTIONS                                #
     # ------------------------------------------------------------------ #
 
@@ -280,31 +383,11 @@ class TimelapseScreen(Screen):
         else:
             super().handle_back_key()
 
-    def finish_exit(self):
-        self.turn_map.close()
-        super().finish_exit()
-
     def open_overlay(self, state):
-        """Open Settings or Music. Back returns to the same time and view, and the timelapse stays paused."""
+        """The timelapse stays paused after Settings or Music closes."""
         self.playing = False
         self.update_controls()
-        look = c.OCEAN_DARK_BLUE, c.SHOW_PROVINCE_GAPS
-
-        def closed():
-            if (c.OCEAN_DARK_BLUE, c.SHOW_PROVINCE_GAPS) != look:
-                self.turn_map.clear_pictures()
-                self.preview_key = None
-            if state == "SETTINGS":
-                # The game map uses the same shading caches as the worker of the timelapse.
-                with self.turn_map.turn_lock:
-                    # The screen under the timelapse can show a setting that changed.
-                    self.controller.active_state.on_enter(self.controller, self.controller.states[state])
-
-        screen_runner.open_state_over(self.controller, state, self, closed)
-
-    def load_turn(self):
-        self.on_load(self.turn_map.turn_number(self.index))
-        self.exit_screen()
+        super().open_overlay(state)
 
     def video_seconds(self):
         """The video also shows the last turn for the time of one turn."""
@@ -312,7 +395,7 @@ class TimelapseScreen(Screen):
 
     def picture_options(self):
         """The options of TimelapseMap.frame after the size. Snap to Turns shows the turns exactly as recorded."""
-        return (self.turn_map.shown_area(), self.show_names, self.smooth_border_changes and not self.snap_turns,
+        return (*super().picture_options(), self.smooth_border_changes and not self.snap_turns,
                 self.instant_event_transfers)
 
     def export_video(self):
@@ -331,25 +414,10 @@ class TimelapseScreen(Screen):
         file_exchange.export_file(file_name, lambda path: video_export.export_steps(path, count, size, draw),
                                   game_state=self)
 
-    # ------------------------------------------------------------------ #
-    #                              DRAWING                                #
-    # ------------------------------------------------------------------ #
-
-    def update_preview(self):
-        """Draw a picture only when it changes."""
-        key = self.position, VIEW_RECT.size, *self.picture_options()
-        if key != self.preview_key:
-            self.preview = self.turn_map.frame(*key)
-            self.preview_key = key
-
     def additional_draw(self, surface):
-        self.update_preview()
-        draw_pixel_panel(surface, VIEW_RECT.inflate(2 * VIEW_BORDER, 2 * VIEW_BORDER), VIEW_COLOR, recessed=True)
-        surface.blit(self.preview, VIEW_RECT)
-        font = fonts.get("normal")
-        if self.on_load is None:
-            text = font.render(f"Video Length: {length_text(self.video_seconds())}", True, c.UI_TEXT_BRIGHT)
-            surface.blit(text, (COLUMN_X, self.seconds_field.rect.bottom + CONTROL_GAP + 6))
+        super().additional_draw(surface)
+        text = fonts.get("normal").render(f"Video Length: {length_text(self.video_seconds())}", True, c.UI_TEXT_BRIGHT)
+        surface.blit(text, (COLUMN_X, self.seconds_field.rect.bottom + CONTROL_GAP + 6))
         if self.export_problem:
             text = fonts.get("small").render(self.export_problem, True, c.UI_TEXT_MUTED)
             surface.blit(text, text.get_rect(bottomright=(VIEW_RECT.right, SLIDER_Y - 8)))
@@ -379,9 +447,11 @@ def open_timelapse(read, name="", *, on_load=None, on_empty=None, map_screen=Non
             on_empty(len(turn_map))
             return
         play_ui_sound("time_select")
-        screen_runner.run_screen(TimelapseScreen(turn_map, name, on_load=on_load, export_problem=problem,
-                                                 controller=controller),
-                                 clear_hover_for=map_screen)
+        if on_load is None:
+            screen = TimelapseScreen(turn_map, name, export_problem=problem, controller=controller)
+        else:
+            screen = HistoryScreen(turn_map, name, on_load, controller=controller)
+        screen_runner.run_screen(screen, clear_hover_for=map_screen)
 
     screen_runner.run_loading(LoadingSteps(steps(), 1), status, on_done=show)
 
