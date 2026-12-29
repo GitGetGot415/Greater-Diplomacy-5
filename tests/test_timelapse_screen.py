@@ -103,6 +103,33 @@ class TimelapseMapTests(TimelapseTestCase):
         self.assertEqual(names["A"]["opacity"], 255)
         self.assertEqual(names["B"]["opacity"], 128)
 
+    def test_a_name_near_vertical_keeps_its_reading_direction(self):
+        from ui.rendering.timelapse import MAX_NAME_LEAN, readable_angle
+
+        limit = 90 + MAX_NAME_LEAN
+        for previous, angle, expected in ((-89, 82, -98), (89, -82, 98), (10, 40, 40), (-60, 60 - 1, 59),
+                                          # A name past vertical returns, or turns around at the limit.
+                                          (-98, -80, -80), (-limit, 90 - MAX_NAME_LEAN - 1, 89 - MAX_NAME_LEAN)):
+            with self.subTest(previous=previous, angle=angle):
+                self.assertEqual(readable_angle(angle, previous), expected)
+
+    def test_a_name_turns_with_its_country_and_does_not_fade(self):
+        from ui.rendering import country_names
+
+        def landmasses(turn_map, _owner):
+            # The country leans over vertical on the second turn, and turns far on the third.
+            angle = {"A": -89, "B": 82, "Unclaimed": 20}[turn_map.world.map_data[RIGHT]["owner"]]
+            return [{"owner": "A", "cx": 32, "cy": 16, "length": 40, "thickness": 20, "spread": 9, "count": 5, "angle": angle}]
+
+        with mock.patch.object(country_names, "landmass_blobs", landmasses):
+            turn_map = two_province_map([("A", "A"), ("A", "B"), ("A", "Unclaimed")])
+            # Jump to the last turns first. The angle must not depend on what was shown before.
+            for position, expected in ((1.5, (20 - 98) / 2), (2, 20), (1, -98), (0.5, -93.5), (0, -89)):
+                with self.subTest(position=position):
+                    turn_map.frame(position, self.SIZE)
+                    names = turn_map.names.country_text_blobs
+                    self.assertEqual([(name["angle"], name["opacity"]) for name in names], [(expected, 255)])
+
     def test_turns_are_in_number_order(self):
         turn_map = two_province_map([("A", "B")] * 3)
         self.assertEqual([turn_map.turn_number(index) for index in range(len(turn_map))], [9, 10, 11])

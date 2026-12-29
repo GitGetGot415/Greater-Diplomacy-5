@@ -29,8 +29,8 @@ CAPTION_FONT_SHARE = 32 / 1080
 CAPTION_COLOR = c.MODAL_BG
 #: The share of a turn that one pixel needs to change its color.
 CAPTURE_FADE = 0.12
-#: Name angles are the same after half a turn. A larger change would turn a name upside down.
-MAX_NAME_TURN = 90
+#: How many degrees a name can lean past vertical before it turns to read from the other end.
+MAX_NAME_LEAN = 30
 #: Province fields that drawing needs. The owner comes from the shown turn.
 PROVINCE_FIELDS = ("id", "terrain", "center", "neighbors")
 
@@ -43,6 +43,12 @@ def turn_label(turn, snapshot):
 def map_size(size):
     """The part of a picture above its caption."""
     return size[0], size[1] - round(size[1] * CAPTION_SHARE)
+
+
+def readable_angle(angle, previous):
+    """Return the angle or its opposite direction, whichever needs the smaller turn and is still readable."""
+    return min((choice for choice in (angle - 180, angle, angle + 180) if abs(choice) <= 90 + MAX_NAME_LEAN),
+               key=lambda choice: abs(choice - previous))
 
 
 class _RecentResults:
@@ -122,6 +128,7 @@ class TimelapseMap:
         self.views = _RecentResults(2, view_lock)
         self.changes = _RecentResults(1, view_lock)
         self.names = _MovingNames(self.world)
+        self.name_angles = self._find_name_angles()
 
     def __len__(self):
         return len(self.turns)
@@ -179,16 +186,41 @@ class TimelapseMap:
     def _nations(self, index):
         return self.turns[index][1].get("nation_data", {})
 
+    def _landmasses(self, owners):
+        """Give the provinces these owners, and return the country landmasses."""
+        for color, owner in owners.items():
+            self.world.map_data[color]["owner"] = owner
+        return country_names.landmass_blobs(self, lambda province: province["owner"])
+
+    def _find_name_angles(self):
+        """Return the name angle of each landmass on each turn.
+
+        Each angle continues from the turn before it. Finding all of them first
+        shows the same names after a jump to a turn as after playing to it.
+        """
+        angles = []
+        old_owners, old = None, []
+        for index in range(len(self)):
+            owners = self._owners(index)
+            if owners != old_owners:
+                new = self._landmasses(owners)
+                for new_index, (old_index, _change) in self.names.pairs(old, new).items():
+                    new[new_index]["angle"] = readable_angle(new[new_index]["angle"], old[old_index]["angle"])
+                old_owners, old = owners, new
+            angles.append(tuple(blob["angle"] for blob in old))
+        return angles
+
     def _draw_turn(self, index):
         """Return the full-size map and the country landmasses of one turn."""
-        for color, owner in self._owners(index).items():
-            self.world.map_data[color]["owner"] = owner
+        landmasses = self._landmasses(self._owners(index))
+        for blob, angle in zip(landmasses, self.name_angles[index]):
+            blob["angle"] = angle
         self.nation_colors = country_io.nation_colors_from(self._nations(index))
         # Fill the water before scaling. Scaling mixes the color key into the coast.
         full_map = pygame.Surface(self.id_map.get_size(), depth=32)
         full_map.fill(c.OCEAN_DARK_BLUE)
         full_map.blit(refresh_map.political_map_surface(self), (0, 0))
-        return full_map, country_names.landmass_blobs(self, lambda province: province["owner"])
+        return full_map, landmasses
 
     def _capture_groups(self, old, new):
         """Number the captured provinces. Neighbors that the same country captured share a number."""
@@ -374,27 +406,31 @@ class _MovingNames:
             change["cx"] = (change["cx"] + self.world.map_w / 2) % self.world.map_w - self.world.map_w / 2
         return change
 
-    def _match(self, old, new):
-        """Return (landmass, change, fade). fade is -1 for a name that disappears and 1 for a new one."""
-        pairs = []
+    def pairs(self, old, new):
+        """Match the closest landmasses of each country. Return {new index: (old index, change)}."""
+        close = []
         for old_index, old_blob in enumerate(old):
             for new_index, new_blob in enumerate(new):
                 if old_blob["owner"] == new_blob["owner"]:
                     change = self._change(old_blob, new_blob)
                     distance = math.hypot(change["cx"], change["cy"])
                     # A name does not travel to a distant landmass.
-                    if (distance <= max(old_blob["length"], new_blob["length"])
-                            and abs(change["angle"]) <= MAX_NAME_TURN):
-                        pairs.append((distance, old_index, new_index, change))
-        moves, used_old, used_new = [], set(), set()
-        for _distance, old_index, new_index, change in sorted(pairs, key=lambda pair: pair[:3]):
-            if old_index not in used_old and new_index not in used_new:
-                used_old.add(old_index)
-                used_new.add(new_index)
-                moves.append((old[old_index], change, 0))
-        moves += [(blob, None, -1) for index, blob in enumerate(old) if index not in used_old]
-        moves += [(blob, None, 1) for index, blob in enumerate(new) if index not in used_new]
-        return moves
+                    if distance <= max(old_blob["length"], new_blob["length"]):
+                        close.append((distance, old_index, new_index, change))
+        pairs, used = {}, set()
+        for _distance, old_index, new_index, change in sorted(close, key=lambda pair: pair[:3]):
+            if old_index not in used and new_index not in pairs:
+                used.add(old_index)
+                pairs[new_index] = old_index, change
+        return pairs
+
+    def _match(self, old, new):
+        """Return (landmass, change, fade). fade is -1 for a name that disappears and 1 for a new one."""
+        pairs = self.pairs(old, new)
+        used = {old_index for old_index, _change in pairs.values()}
+        return ([(old[old_index], change, 0) for old_index, change in pairs.values()]
+                + [(blob, None, -1) for index, blob in enumerate(old) if index not in used]
+                + [(blob, None, 1) for index, blob in enumerate(new) if index not in pairs])
 
     def draw(self, picture, share, area):
         left, top, width = area
