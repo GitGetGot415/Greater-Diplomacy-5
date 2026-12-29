@@ -21,6 +21,17 @@ def day_number(date):
     return months * DAYS_PER_MONTH + int(found.group(1))
 
 
+def _date_text(day, month_index, year):
+    return f"{day} {MONTH_NAMES[month_index]}, {abs(year)} {'BC' if year < 0 else 'AD'}"
+
+
+def date_from_day_number(number):
+    """Write a count of days from day_number as the text from get_date_string."""
+    months, day = divmod(number - 1, DAYS_PER_MONTH)
+    year, month_index = divmod(months, MONTHS_PER_YEAR)
+    return _date_text(day + 1, month_index, year)
+
+
 class TimeHandler:
     def __init__(self, start_year=c.START_YEAR):
         self.day = c.DEFAULT_DAYS_PER_TURN
@@ -57,5 +68,4 @@ class TimeHandler:
 
     def get_date_string(self):
         """Returns a formatted string for the UI."""
-        month_name = MONTH_NAMES[self.month_index]
-        return f"{self.day} {month_name}, {abs(self.year)} {'BC' if self.year < 0 else 'AD'}"
+        return _date_text(self.day, self.month_index, self.year)

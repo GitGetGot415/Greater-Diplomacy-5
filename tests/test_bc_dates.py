@@ -7,7 +7,7 @@ import unittest
 
 from data import queries
 from map_logic import scenario_options, scenario_rules
-from map_logic.system32.time_handler import DAYS_PER_MONTH, MONTHS_PER_YEAR, TimeHandler, day_number
+from map_logic.system32.time_handler import DAYS_PER_MONTH, MONTHS_PER_YEAR, TimeHandler, date_from_day_number, day_number
 
 
 def clock(year, month_index=0, day=1):
@@ -35,6 +35,14 @@ class BCDateTests(unittest.TestCase):
             previous = current
         self.assertGreater(time.year, 0)
         self.assertIsNone(day_number("Unknown"))
+
+    def test_a_day_number_gives_back_the_text_of_its_date(self):
+        time = clock(-1, 10, 20)
+        for _ in range(3 * DAYS_PER_MONTH * MONTHS_PER_YEAR // 7):
+            text = time.get_date_string()
+            self.assertEqual(date_from_day_number(day_number(text)), text)
+            time.process_time(7)
+        self.assertGreater(time.year, 0)
 
     def test_event_dates_round_trip_and_compare_across_year_zero(self):
         dates = [(-218, 2, 15), (-1, 11, 30), (0, 0, 1), (1, 0, 1), (1939, 8, 1)]

@@ -16,6 +16,7 @@ import data.constants as c
 from data.io import country_io
 from data.map import history_io, load_map
 from data.platform import IS_WEB, run_background
+from map_logic.system32.time_handler import MONTH_NAMES, date_from_day_number, day_number
 from ui.camera.camera_handler import MapCamera
 from ui.rendering import capture_spread, country_names, refresh_map
 from ui.rendering.font_manager import fonts
@@ -35,9 +36,12 @@ MAX_NAME_LEAN = 30
 PROVINCE_FIELDS = ("id", "terrain", "center", "neighbors")
 
 
-def turn_label(turn, snapshot):
-    """The turn number and its date, as the caption and the History screen show them."""
-    return f"Turn {turn}: {snapshot.get('date_str', '')}".rstrip(": ")
+def split_date(date):
+    """Split a date into its day and the rest, such as "3" and "April, 1939 AD"."""
+    if day_number(date) is None:
+        return "", date
+    day, _space, month = date.partition(" ")
+    return day, month
 
 
 def map_size(size):
@@ -186,6 +190,36 @@ class TimelapseMap:
     def _owners(self, index):
         owners = self.turns[index][1].get("provinces", {})
         return {color: owners.get(key, {}).get("owner", "Unclaimed") for color, key in self.json_keys.items()}
+
+    def _recorded_date(self, index):
+        return self.turns[index][1].get("date_str", "")
+
+    def _date(self, index, share):
+        """The date at a time between two turns. Each day between them takes the same time."""
+        date = self._recorded_date(index)
+        if not share:
+            return date
+        first, last = day_number(date), day_number(self._recorded_date(index + 1))
+        if first is None or last is None:
+            return date
+        return date_from_day_number(math.floor(first + (last - first) * share))
+
+    def _draw_caption(self, frame, caption, index, share):
+        """Draw the turn, the day, and the month in fixed columns, so they do not shake as the days pass."""
+        font = fonts.get_size(round(frame.get_height() * CAPTION_FONT_SHARE))
+        day, month = split_date(self._date(index, share))
+        last_day, last_month = split_date(self._recorded_date(self.last_index))
+        year = last_month.partition(",")[2]
+        months = [f"{name},{year}" for name in MONTH_NAMES] if last_day else [last_month]
+        space = font.size(" ")[0]
+        turn_width = font.size(f"Turn {'0' * len(str(self.turns[-1][0]))}:")[0] + space
+        day_width = font.size("00")[0] + space if last_day else 0
+        left = caption.centerx - (turn_width + day_width + max(font.size(text)[0] for text in months)) // 2
+        month_x = left + turn_width + day_width
+        for text, anchor, x in ((f"Turn {self.turns[index][0]}:", "midleft", left),
+                                (day, "midright", month_x - space), (month, "midleft", month_x)):
+            picture = font.render(text, True, c.COLOR_WHITE)
+            frame.blit(picture, picture.get_rect(**{anchor: (x, caption.centery)}))
 
     def _nations(self, index):
         return self.turns[index][1].get("nation_data", {})
@@ -370,9 +404,7 @@ class TimelapseMap:
             self._prepare_ahead(index + 1)
 
         caption = pygame.Rect(0, view_size[1], size[0], size[1] - view_size[1])
-        font = fonts.get_size(round(size[1] * CAPTION_FONT_SHARE))
-        text = font.render(turn_label(*self.turns[index]), True, c.COLOR_WHITE)
-        frame.blit(text, text.get_rect(center=caption.center))
+        self._draw_caption(frame, caption, index, share)
         return frame
 
 

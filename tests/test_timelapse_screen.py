@@ -130,6 +130,18 @@ class TimelapseMapTests(TimelapseTestCase):
                     names = turn_map.names.country_text_blobs
                     self.assertEqual([(name["angle"], name["opacity"]) for name in names], [(expected, 255)])
 
+    def test_the_days_between_two_turns_take_the_same_time(self):
+        turn_map = two_province_map([("A", "B")] * 3)
+        for (_turn, snapshot), date in zip(turn_map.turns, ("28 December, 5 AD", "3 January, 6 AD", "Unknown")):
+            snapshot["date_str"] = date
+        # Months have 30 days, so these turns are five days apart.
+        dates = [turn_map._date(0, share / 10) for share in range(10)]
+        self.assertEqual(dates, [date for date in ("28 December, 5 AD", "29 December, 5 AD", "30 December, 5 AD",
+                                                   "1 January, 6 AD", "2 January, 6 AD") for _ in range(2)])
+        # A date that the game cannot read stays as recorded.
+        self.assertEqual(turn_map._date(1, 0.5), "3 January, 6 AD")
+        self.assertEqual(turn_map._date(2, 0), "Unknown")
+
     def test_turns_are_in_number_order(self):
         turn_map = two_province_map([("A", "B")] * 3)
         self.assertEqual([turn_map.turn_number(index) for index in range(len(turn_map))], [9, 10, 11])
