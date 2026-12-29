@@ -287,7 +287,7 @@ class TimelapseScreen(TurnViewer):
         # Borders speed up and slow down over several turns, without a stop at each turn.
         self.smooth_border_changes = False
         # Land from peace deals, releases, and other events changes at once instead of moving its border.
-        self.instant_event_transfers = False
+        self.instant_event_transfers = True
         # A fiery glow along the borders between countries at war.
         self.frontline_glow = False
         # The soldiers on each side of a frontline.
@@ -338,8 +338,8 @@ class TimelapseScreen(TurnViewer):
             y += OPTION_HEIGHT + OPTION_GAP
         shows_fronts = self.can_show_fronts and self.frontline_numbers
         for label, is_on, on_click, enabled in (
-                ("Smooth Border Changes", self.smooth_border_changes, self.toggle_smooth, True),
                 ("Instant Event Transfers", self.instant_event_transfers, self.toggle_instant_events, True),
+                ("Smooth Border Changes", self.smooth_border_changes, self.toggle_smooth, True),
                 ("Frontline Glow", self.frontline_glow, self.toggle_glow, True),
                 ("Frontline Numbers", self.frontline_numbers, self.toggle_fronts, self.can_show_fronts),
                 ("Frontline Flags", self.frontline_flags, self.toggle_flags, shows_fronts),
