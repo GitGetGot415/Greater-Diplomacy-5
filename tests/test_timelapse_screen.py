@@ -198,9 +198,9 @@ class TimelapseScreenTests(TimelapseTestCase):
             screen.toggle_play()
         self.assertEqual((screen.position, screen.playing), (0, True))
 
-    def test_pause_and_the_step_buttons_show_recorded_turns(self):
+    def test_pause_keeps_the_scene_and_the_step_buttons_show_recorded_turns(self):
         screen = self.viewer(turns=4)
-        for action, expected in ((screen.toggle_play, 1), (lambda: screen.step(1), 2), (lambda: screen.step(-1), 1)):
+        for action, expected in ((screen.toggle_play, 1.5), (lambda: screen.step(1), 2), (lambda: screen.step(-1), 1)):
             screen.playing = True
             screen.show_position(1.5)
             action()
@@ -260,11 +260,37 @@ class TimelapseScreenTests(TimelapseTestCase):
         screen.show_position(1)
         self.assertEqual(screen.elements, before)
 
-    def test_dragging_the_slider_shows_a_turn_and_stops_playback(self):
+    def drag_slider(self, screen, turn):
+        """Drag the slider handle to a time with real pointer events."""
+        slider = screen.slider
+        start = slider.handle_rect.center
+        end = slider.rect.x + round(slider.rect.width * turn / slider.visual_max), slider.rect.centery
+        for event in (pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=start),
+                      pygame.event.Event(pygame.MOUSEMOTION, pos=end, rel=(1, 0), buttons=(1, 0, 0), mobile_touch=True),
+                      pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=end)):
+            slider.handle_event(event)
+
+    def test_dragging_the_slider_shows_the_scenes_between_turns(self):
         screen = self.viewer()
         screen.toggle_play()
-        screen.slider.callback(1.6)
-        self.assertEqual((screen.index, screen.playing), (2, False))
+        self.drag_slider(screen, 1.6)
+        self.assertAlmostEqual(screen.position, 1.6, places=2)
+        self.assertFalse(screen.playing)
+
+    def test_snap_stops_the_slider_and_playback_only_at_turns(self):
+        screen = self.viewer(turns=4)
+        self.drag_slider(screen, 1.6)
+        button_named(screen, "Snap to Turns: OFF").callback()
+        self.assertEqual((screen.position, screen.slider.value), (1, 1))
+        self.drag_slider(screen, 1.6)
+        self.assertEqual((screen.position, screen.slider.value), (2, 2))
+        with mock.patch.object(pygame.time, "get_ticks", return_value=0) as ticks:
+            screen.toggle_play()
+            shown = []
+            for ticks.return_value in (400, 900, 1000):
+                screen.update()
+                shown.append((screen.position, screen.playing))
+        self.assertEqual(shown, [(2, True), (2, True), (3, False)])
 
     def test_the_picture_is_drawn_once_for_each_shown_turn(self):
         screen = self.viewer()
@@ -302,6 +328,25 @@ class TimelapseScreenTests(TimelapseTestCase):
         positions = [call.args[0] for call in frame.call_args_list]
         self.assertAlmostEqual(positions[rate], 1 / 0.7)
         self.assertEqual(sum(position >= 2 - 1e-9 for position in positions), round(0.7 * rate))
+
+    def test_export_with_snap_shows_each_turn_without_scenes_between_them(self):
+        from screens.game import timelapse_screen
+
+        screen = self.viewer()
+        screen.seconds_field.set_text("0.5")
+        screen.toggle_snap()
+        with mock.patch.object(timelapse_screen.file_exchange, "export_file") as export:
+            button_named(screen, "Export Video").callback()
+        with mock.patch.object(timelapse_screen.video_export, "export_steps") as steps, \
+                mock.patch.object(screen.turn_map, "frame") as frame:
+            export.call_args.args[1]("chosen.mp4")
+            _path, count, _size, draw = steps.call_args.args
+            # A change after the export starts must not change the video.
+            screen.toggle_snap()
+            for picture in range(count):
+                draw(picture)
+        each = timelapse_screen.video_export.VIDEO_FPS // 2
+        self.assertEqual([call.args[0] for call in frame.call_args_list], [turn for turn in range(3) for _ in range(each)])
 
     def test_export_is_disabled_when_the_device_cannot_make_a_video(self):
         self.assertTrue(button_named(self.viewer(export_problem="No encoder."), "Export Video").disabled)
@@ -343,7 +388,7 @@ class TimelapseScreenTests(TimelapseTestCase):
 
                 self.assertIs(modal_stack.active(), viewer)
                 self.assertFalse(shown.done or screen.done)
-                self.assertEqual((screen.position, screen.playing, screen.turn_map.shown_area()), (1, False, area))
+                self.assertEqual((screen.position, screen.playing, screen.turn_map.shown_area()), (1.5, False, area))
                 # Only Settings can change what the screen under the viewer shows.
                 self.assertEqual(under.on_enter.called, state == "SETTINGS")
 

@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from ui.rendering.capture_spread import SHADING_REACH, capture_delays
+from ui.rendering.capture_spread import SHADING_REACH, SlotPixels, capture_delays
 
 A, B = 1, 2
 
@@ -12,7 +12,8 @@ A, B = 1, 2
 def delays(columns, old, new, group, loop_map=False):
     """Delays along a map strip. columns gives the province slot of each column."""
     slots = np.repeat(np.array(columns)[:, None], 3, axis=1)
-    result = capture_delays(slots, np.array(old), np.array(new), np.array(group), loop_map)
+    captured = SlotPixels(slots, len(group)).of(np.flatnonzero(group))
+    result = capture_delays(slots, captured, np.array(old), np.array(new), np.array(group), loop_map)
     return result[:, 1]
 
 
@@ -40,6 +41,17 @@ class CaptureDelayTests(unittest.TestCase):
         row = delays([0] * 30 + [1] * 4, [A, B], [A, A], [0, 1])
         self.assertEqual(np.isnan(row).sum(), 30 - SHADING_REACH)
         self.assertTrue(np.isnan(delays([0] * 4, [A], [A], [0])).all())
+
+
+class SlotPixelsTests(unittest.TestCase):
+    def test_each_slot_lists_all_its_pixels(self):
+        slots = np.array([[0, 2, 2], [3, 0, 2]], dtype=np.uint16)
+        # Slot 1 has no pixels.
+        pixels = SlotPixels(slots, 4)
+        for chosen in ([], [0], [1], [2, 3], [0, 1, 2, 3]):
+            with self.subTest(slots=chosen):
+                found = sorted(zip(*(part.tolist() for part in pixels.of(chosen))))
+                self.assertEqual(found, [tuple(place) for place in np.argwhere(np.isin(slots, chosen)).tolist()])
 
 
 if __name__ == "__main__":

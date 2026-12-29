@@ -14,6 +14,23 @@ _DIAGONAL = ((1, 1), (1, -1), (-1, 1), (-1, -1))
 SHADING_REACH = 8
 
 
+class SlotPixels:
+    """List the pixels of any province slot quickly. Building this once reads the full map."""
+
+    def __init__(self, slots, slot_count):
+        flat = slots.ravel()
+        # NumPy sorts 16-bit slots with a radix sort, so this stays quick on large maps.
+        self.order = np.argsort(flat, kind="stable").astype(np.int32)
+        self.ends = np.cumsum(np.bincount(flat, minlength=slot_count))
+        self.height = slots.shape[1]
+
+    def of(self, slots):
+        """Return (xs, ys) of every pixel in these slots."""
+        parts = [self.order[(self.ends[slot - 1] if slot else 0):self.ends[slot]] for slot in slots]
+        pixels = np.concatenate(parts) if parts else self.order[:0]
+        return np.divmod(pixels.astype(np.intp), self.height)
+
+
 def _moved(xs, ys, step, shape, loop_map):
     """Move pixels by one step. Return them with a mask of those that stay on the map."""
     width, height = shape
@@ -66,16 +83,17 @@ def _across(distance, width, loop_map):
     return (distance + width / 2) % width - width / 2 if loop_map else distance
 
 
-def capture_delays(slots, old_owner, new_owner, group, loop_map):
+def capture_delays(slots, captured, old_owner, new_owner, group, loop_map):
     """Return the share of the turn, from 0 to 1, after which each pixel changes.
 
-    slots holds the province slot of each pixel. The other arrays have one value
-    for each slot. The owners are numbers, and 0 is water or no province. group
-    is 0 for land that stays, and one number for neighboring provinces that the
-    same country captured. A pixel away from captured land has no delay (NaN).
+    slots holds the province slot of each pixel. captured is (xs, ys) of the
+    pixels in captured provinces. The other arrays have one value for each slot.
+    The owners are numbers, and 0 is water or no province. group is 0 for land
+    that stays, and one number for neighboring provinces that the same country
+    captured. A pixel away from captured land has no delay (NaN).
     """
     delays = np.full(slots.shape, np.nan, dtype=np.float32)
-    xs, ys = np.nonzero(group[slots])
+    xs, ys = captured
     if not len(xs):
         return delays
     own_slots = slots[xs, ys]

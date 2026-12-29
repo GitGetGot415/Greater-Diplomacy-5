@@ -85,6 +85,8 @@ class TimelapseScreen(Screen):
         self.turn_seconds = DEFAULT_TURN_SECONDS
         self.video_size = next(iter(timelapse.VIDEO_SIZES))
         self.show_names = True
+        # Show only recorded turns, without the scenes between them.
+        self.snap_turns = False
         self.playing = False
         self.play_started = 0
         self.play_position = 0
@@ -142,6 +144,10 @@ class TimelapseScreen(Screen):
         finish = Button(COLUMN_X, VIEW_RECT.bottom - CONTROL_HEIGHT, wide, "purple", label, callback)
         finish.apply_state(enabled=self.export_problem is None, color="purple")
         self.elements.append(finish)
+        # This option belongs to the slider, so it is beside the track.
+        self.elements.append(make_toggle_button(
+            COLUMN_X, self.slider.rect.centery - CONTROL_HEIGHT // 2, wide, "Snap to Turns", self.snap_turns,
+            self.toggle_snap, font_preset="button_small"))
         for button in make_overlay_buttons(c.SCREEN_WIDTH - MARGIN, self.open_overlay):
             if self.controller is None:
                 # A menu preview in an editor has no running game to change.
@@ -161,7 +167,8 @@ class TimelapseScreen(Screen):
     # ------------------------------------------------------------------ #
 
     def show_position(self, position):
-        self.position = max(0, min(position, self.last_index))
+        position = max(0, min(position, self.last_index))
+        self.position = int(position) if self.snap_turns else position
         self.slider.text = self.turn_text()
         if not self.slider.dragging:
             self.slider.set_value(self.position)
@@ -169,7 +176,10 @@ class TimelapseScreen(Screen):
 
     def drag_to(self, value):
         self.playing = False
-        self.show_position(round(value))
+        self.show_position(round(value) if self.snap_turns else value)
+        if self.snap_turns:
+            # The handle also stops only at turns.
+            self.slider.set_value(self.position)
 
     def step(self, change):
         """Go to the recorded turn before or after the shown time."""
@@ -183,10 +193,7 @@ class TimelapseScreen(Screen):
 
     def toggle_play(self):
         self.playing = not self.playing
-        if not self.playing:
-            # A paused picture shows a recorded turn.
-            self.show_position(self.index)
-        elif self.position == self.last_index:
+        if self.playing and self.position == self.last_index:
             self.show_position(0)
         self.start_clock()
         self.update_controls()
@@ -203,6 +210,12 @@ class TimelapseScreen(Screen):
 
     def toggle_names(self):
         self.show_names = not self.show_names
+        self.refresh_ui()
+
+    def toggle_snap(self):
+        self.snap_turns = not self.snap_turns
+        self.show_position(self.position)
+        self.start_clock()
         self.refresh_ui()
 
     def next_video_size(self):
@@ -254,9 +267,9 @@ class TimelapseScreen(Screen):
         super().finish_exit()
 
     def open_overlay(self, state):
-        """Open Settings or Music. Back returns to the same turn and view, and the timelapse stays paused."""
+        """Open Settings or Music. Back returns to the same time and view, and the timelapse stays paused."""
         self.playing = False
-        self.show_position(self.index)
+        self.update_controls()
         water = c.OCEAN_DARK_BLUE
 
         def closed():
@@ -279,15 +292,17 @@ class TimelapseScreen(Screen):
 
     def export_video(self):
         self.playing = False
-        self.show_position(self.index)
+        self.update_controls()
         file_name = file_exchange.export_file_name(f"{self.name} Timelapse", "Timelapse", ".mp4")
         # The viewer stays open behind the export, so keep the settings of this moment.
         size, area, show_names = timelapse.VIDEO_SIZES[self.video_size], self.turn_map.shown_area(), self.show_names
-        turns_per_picture = 1 / (self.turn_seconds * video_export.VIDEO_FPS)
+        snap_turns = self.snap_turns
+        pictures_per_turn = self.turn_seconds * video_export.VIDEO_FPS
         count = max(1, round(self.video_seconds() * video_export.VIDEO_FPS))
 
         def draw(picture):
-            return self.turn_map.frame(picture * turns_per_picture, size, area, show_names)
+            position = picture / pictures_per_turn
+            return self.turn_map.frame(int(position) if snap_turns else position, size, area, show_names)
 
         file_exchange.export_file(file_name, lambda path: video_export.export_steps(path, count, size, draw),
                                   game_state=self)

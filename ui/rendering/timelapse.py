@@ -123,11 +123,15 @@ class TimelapseMap:
         self.camera = None
         self.min_zoom = 1
 
-        # One worker prepares the next turn, so the picture does not stop at each turn.
+        # One worker prepares the turn that follows in the direction of the playback or the slider,
+        # so the picture does not stop at each turn.
         # Browsers have no worker, so they keep only the turns in the picture.
         self.prepares_ahead = not IS_WEB
         self.preparing = False
         self.closed = False
+        self.drawn_index = 0
+        self.direction = 1
+        self.slot_pixels = None
         # The worker and the drawing thread share the owners in world.map_data and the shading caches.
         self.turn_lock = threading.RLock()
         self.turn_pictures = _RecentResults(3 if self.prepares_ahead else 2, self.turn_lock)
@@ -283,6 +287,8 @@ class TimelapseMap:
         """The capture delay of each map pixel between a turn and the next one."""
         old, new = self._owners(index), self._owners(index + 1)
         pixels, slots = refresh_map.filled_province_slots(self)
+        if self.slot_pixels is None:
+            self.slot_pixels = capture_spread.SlotPixels(slots, pixels.slot_count + 1)
         groups = self._capture_groups(old, new)
         numbers = {}
         old_owner, new_owner, group = (np.zeros(pixels.slot_count + 1, dtype=np.int32) for _ in range(3))
@@ -292,7 +298,8 @@ class TimelapseMap:
                 old_owner[slot] = numbers.setdefault(old[color], len(numbers) + 1)
                 new_owner[slot] = numbers.setdefault(new[color], len(numbers) + 1)
                 group[slot] = groups.get(color, 0)
-        return capture_spread.capture_delays(slots, old_owner, new_owner, group, self.world.loop_map)
+        captured = self.slot_pixels.of(np.flatnonzero(group))
+        return capture_spread.capture_delays(slots, captured, old_owner, new_owner, group, self.world.loop_map)
 
     def _turn(self, index):
         return self.turn_pictures.get(index, lambda: self._draw_turn(index))
@@ -304,13 +311,15 @@ class TimelapseMap:
         try:
             with self.turn_lock:
                 if not self.closed:
+                    self._turn(index)
                     self._turn(index + 1)
                     self._turn_delays(index)
         finally:
             self.preparing = False
 
     def _prepare_ahead(self, index):
-        if self.prepares_ahead and not self.preparing and index < self.last_index and index not in self.delays.results:
+        if (self.prepares_ahead and not self.preparing and 0 <= index < self.last_index
+                and index not in self.delays.results):
             self.preparing = True
             run_background(self._prepare, index)
 
@@ -400,8 +409,11 @@ class TimelapseMap:
             self.names.show((index, following), self._turn(index)[1], self._turn(following)[1],
                             {**self._nations(following), **self._nations(index)})
             self.names.draw(picture, share, area)
+        if index != self.drawn_index:
+            self.direction = 1 if index > self.drawn_index else -1
+            self.drawn_index = index
         if share:
-            self._prepare_ahead(index + 1)
+            self._prepare_ahead(index + self.direction)
 
         caption = pygame.Rect(0, view_size[1], size[0], size[1] - view_size[1])
         self._draw_caption(frame, caption, index, share)
