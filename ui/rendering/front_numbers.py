@@ -26,12 +26,15 @@ from ui.widgets import flag_icons
 
 #: How many provinces behind the border a unit can be and still count.
 FRONT_DEPTH = 2
-#: Borders and landings of the same two sides are one front if they are this many provinces apart.
+#: Borders and landings of the same two sides are one front if they are this many provinces apart, on both sides.
 JOIN_DISTANCE = 2
-#: A beachhead holds at most this many provinces. It has no numbers if a front with more soldiers of its side is at most
-#: this share of the map width away.
+#: Parts of a border that are this close on one side only are also one front if one has less than this share of the
+#: soldiers of the other.
+SMALL_PART = 0.1
+#: A beachhead holds at most this many provinces. It has no numbers if a front between the same two sides, with more
+#: soldiers of its side, is at most this many provinces away over land.
 BEACHHEAD_LAND = 3
-BEACHHEAD_DISTANCE = 1 / 15
+BEACHHEAD_DISTANCE = 4
 #: A landing that joins the main front of its side within this many turns shows only the number of the attacker.
 LANDING_TURNS = 3
 #: A front with four times the length has numbers of twice the height. This is the height for a front as long as the map
@@ -158,48 +161,63 @@ class _Turn:
 
 def _find_fronts(turn):
     """Return every front of a turn. Each list in a front has one entry for each side."""
-    borders = defaultdict(lambda: defaultdict(set))
+    # The parts of a border are pairs of provinces, one of each side. A landing is one province for both sides.
+    borders = defaultdict(set)
     landings = defaultdict(lambda: defaultdict(set))
     for province in turn.land:
         owner = turn.owners[province]
         for neighbor in turn.neighbors(province):
             other = turn.owners[neighbor]
-            if owner != other and turn.side(owner) != turn.side(other) and turn.at_war(owner, other):
-                borders[frozenset((turn.side(owner), turn.side(other)))][turn.side(owner)].add(province)
+            if (owner != other and turn.side(owner) != turn.side(other) and turn.at_war(owner, other)
+                    and turn.side(owner) < turn.side(other)):
+                borders[turn.side(owner), turn.side(other)].add((province, neighbor))
         for unit in turn.units.get(province, ()):
             other = unit.get("owner")
             if (other != owner and turn.side(owner) != turn.side(other) and turn.at_war(owner, other)
                     and queries.get_unit_soldiers(unit)):
-                landings[frozenset((turn.side(owner), turn.side(other)))][province].add(other)
+                landings[tuple(sorted((turn.side(owner), turn.side(other))))][province].add(other)
     for sides, provinces in landings.items():
-        at_border = turn.near(dict.fromkeys(set().union(*borders[sides].values())), JOIN_DISTANCE)
-        for province in provinces.keys() - at_border.keys():
-            for side in sides:
-                borders[sides][side].add(province)
+        at_border = turn.near(dict.fromkeys(set().union(*borders[sides])), JOIN_DISTANCE)
+        borders[sides] |= {(province, province) for province in provinces.keys() - at_border.keys()}
     fronts = []
-    for border in borders.values():
-        sides = sorted(border)
-        waiting = set().union(*border.values())
+    for sides, waiting in borders.items():
+        close = {province: turn.near({province: None}, JOIN_DISTANCE).keys() for province in set().union(*waiting)}
         while waiting:
-            # One province between two parts of a border does not split the front.
+            # A short gap does not split a front, but a country between two parts of a border does.
             group = edge = {min(waiting)}
             while edge:
-                edge = turn.near(dict.fromkeys(edge), JOIN_DISTANCE).keys() & waiting - group
+                edge = {pair for pair in waiting - group if any(pair[0] in close[one] and pair[1] in close[two] for one, two in edge)}
                 group = group | edge
-            waiting -= group
-            provinces = [border[side] & group for side in sides]
+            waiting = waiting - group
+            provinces = [set(own) for own in zip(*group)]
             # In a landing, the side without land has only units.
-            owners = [{country for province in own for country in {turn.owners[province], *landings[frozenset(sides)][province]}
+            owners = [{country for province in own for country in {turn.owners[province], *landings[sides][province]}
                        if turn.side(country) == side}
                       for side, own in zip(sides, provinces)]
             # A member of a faction can be neutral in this war.
             fighters = [{country for country in turn.nations if turn.side(country) == side
                          and any(turn.at_war(country, enemy) for enemy in enemies)}
                         for side, enemies in zip(sides, reversed(owners))]
-            if all(provinces):
-                fronts.append(SimpleNamespace(sides=sides, provinces=provinces, owners=owners, fighters=fighters, before=None,
-                                              land=turn.near(dict.fromkeys(group), FRONT_DEPTH).keys()))
+            fronts.append(SimpleNamespace(sides=list(sides), provinces=provinces, owners=owners, fighters=fighters, before=None,
+                                          joins=None, land=turn.near(dict.fromkeys(set().union(*group)), FRONT_DEPTH).keys()))
     return fronts
+
+
+def _join_small_parts(turn, fronts):
+    """Return the fronts, with each small part of a border joined to the larger front beside it. The soldiers are counted before."""
+    smallest_first = sorted(fronts, key=lambda front: sum(front.soldiers))
+    joined = set()
+    for number, front in enumerate(smallest_first):
+        close = [turn.near(dict.fromkeys(provinces), JOIN_DISTANCE).keys() for provinces in front.provinces]
+        main = next((other for other in reversed(smallest_first[number + 1:]) if other.sides == front.sides
+                     and any(near & provinces for near, provinces in zip(close, other.provinces))), None)
+        if main is None or sum(front.soldiers) >= SMALL_PART * sum(main.soldiers):
+            continue
+        joined.add(id(front))
+        for name in ("provinces", "owners", "fighters"):
+            setattr(main, name, [own | small for own, small in zip(getattr(main, name), getattr(front, name))])
+        main.land |= front.land
+    return [front for front in fronts if id(front) not in joined]
 
 
 def _link_fronts(old, new):
@@ -207,7 +225,8 @@ def _link_fronts(old, new):
 
     The border of one is also in the land of the other. If only the land behind
     two borders is shared, they are different fronts, so a number does not move
-    from one to the other.
+    from one to the other. An old front that another one takes in joins the new
+    front, if its border is still there on both sides.
     """
     close = []
     for new_index, front in enumerate(new):
@@ -224,9 +243,16 @@ def _link_fronts(old, new):
         front = new[new_index]
         if front.before is None and old_index not in used:
             used.add(old_index)
-            front.before = old[old_index]
+            front.before, front.step = old[old_index], step
             for name in ("sides", "provinces", "owners", "fighters"):
                 setattr(front, name, getattr(front, name)[::step])
+    for _shared, old_index, new_index, step in sorted(close):
+        before, front = old[old_index], new[new_index]
+        # The sides of the two fronts can have a different order.
+        order = step * front.step if front.before else 1
+        if (front.before and old_index not in used and before.joins is None
+                and all(mine & others for mine, others in zip(before.provinces, front.provinces[::order]))):
+            before.joins = front, order
 
 
 def _count_soldiers(turn, fronts):
@@ -255,48 +281,42 @@ def _count_soldiers(turn, fronts):
             front.countries[place] = earlier + sorted(present.difference(earlier), key=lambda country: (-soldiers.get(country, 0), country))
 
 
-def _is_beachhead(turn, front, main, place):
-    """Return whether one side of a front only has a small place at the coast, near a front with more of its soldiers."""
+def _landing_land(turn, front, main, place):
+    """Return the land of a small landing of one side of a front, or nothing if it is not one.
+
+    There is no way over its own land to the main front, where its side has more
+    soldiers.
+    """
     side = front.sides[place]
-    if side not in main.sides or front.soldiers[place] >= main.soldiers[main.sides.index(side)]:
-        return False
+    if side not in main.sides:
+        return set()
+    main_place = main.sides.index(side)
+    if front.soldiers[place] >= main.soldiers[main_place]:
+        return set()
     found = edge = {province for province in front.provinces[place] if turn.side(turn.owners[province]) == side}
     while edge and len(found) <= BEACHHEAD_LAND:
         edge = {near for province in edge for near in turn.neighbors(province) if turn.side(turn.owners[near]) == side} - found
         found = found | edge
     # Troops that hold no land yet are in the provinces of the front.
     held = found or front.provinces[place]
-    if len(held) > BEACHHEAD_LAND or held & main.provinces[main.sides.index(side)] or not any(
-            near not in turn.land for province in held for near in turn.land[province].get("neighbors", ())):
-        return False
-    places, main_places = (np.array([turn.land[province]["center"] for province in set().union(*one.provinces)], dtype=float)
-                           for one in (front, main))
-    ways = _shortest(turn.world, places[:, None] - main_places[None])
-    return np.hypot(ways[..., 0], ways[..., 1]).min() <= BEACHHEAD_DISTANCE * turn.world.map_w
+    return set() if len(held) > BEACHHEAD_LAND or held & main.provinces[main_place] else held
+
+
+def _is_beachhead(turn, front, main, place):
+    """Return whether one side of a front only has a landing at the coast, near a larger front between the same sides."""
+    return (set(front.sides) == set(main.sides)
+            and any(near not in turn.land for province in _landing_land(turn, front, main, place)
+                    for near in turn.land[province].get("neighbors", ()))
+            and not set().union(*main.provinces).isdisjoint(
+                turn.near(dict.fromkeys(set().union(*front.provinces)), BEACHHEAD_DISTANCE)))
 
 
 def _without_beachheads(turn, fronts):
-    """Return the fronts without the beachheads near a front that stays."""
-    _count_soldiers(turn, fronts)
+    """Return the fronts without the beachheads near a front that stays. The soldiers are counted before."""
     mains = [[number for number, main in enumerate(fronts) if main is not front
               and any(_is_beachhead(turn, front, main, place) for place in (0, 1))] for front in fronts]
     # A beachhead with only other beachheads near it stays.
     return [front for front, near in zip(fronts, mains) if all(mains[number] for number in near)]
-
-
-def _is_landing(turn, front, main, place):
-    """Return whether one side of a front is a small force without a way over its own land to its main front."""
-    side = front.sides[place]
-    if side not in main.sides:
-        return False
-    main_place = main.sides.index(side)
-    if not 1 <= front.soldiers[place] < main.soldiers[main_place]:
-        return False
-    found = edge = {province for province in front.provinces[place] if turn.side(turn.owners[province]) == side}
-    while edge:
-        edge = {near for province in edge for near in turn.neighbors(province) if turn.side(turn.owners[near]) == side} - found
-        found = found | edge
-    return not found & main.provinces[main_place]
 
 
 def _hide_defenders(turns, fronts):
@@ -315,7 +335,7 @@ def _hide_defenders(turns, fronts):
                 # The landing can also be the one that continues, if the joined front is closer to it.
                 for landing, main in ((front, other), (other, front)):
                     for place in (0, 1):
-                        if _is_landing(turn, landing, main, place):
+                        if landing.soldiers[place] >= 1 and _landing_land(turn, landing, main, place):
                             landing.shown = [place == 0, place == 1]
                 front, other = front.before, other.before
 
@@ -583,7 +603,13 @@ class FrontNumbers:
                 track.append((number, front))
                 open_tracks[id(front)] = track
         tracks_of = {id(front): number for number, track in enumerate(self.tracks) for _turn, front in track}
+        joins = [track[-1][1].joins for track in self.tracks]
         self.tracks = [self._finished(track, turns, tracks_of) for track in self.tracks]
+        for track, joined in zip(self.tracks, joins):
+            main = self.tracks[tracks_of[id(joined[0])]] if joined and id(joined[0]) in tracks_of else None
+            if main and main.first <= track.last:
+                track.joins = main
+                main.joined.append((track, joined[1]))
         for number, track in enumerate(self.tracks):
             for later in self.tracks[number + 1:]:
                 if (track.first < later.first <= track.last + 1 + 2 * MAX_LEAD and track.land & later.land
@@ -595,7 +621,11 @@ class FrontNumbers:
         """Return the fronts of each turn that have numbers. The numbers of two fronts do not overlap."""
         found = []
         for turn in turns:
-            fronts = _without_beachheads(turn, _find_fronts(turn))
+            fronts = _find_fronts(turn)
+            _count_soldiers(turn, fronts)
+            fronts = _join_small_parts(turn, fronts)
+            _count_soldiers(turn, fronts)
+            fronts = _without_beachheads(turn, fronts)
             _link_fronts(found[-1] if found else [], fronts)
             _count_soldiers(turn, fronts)
             fronts = [front for front in fronts if sum(front.soldiers) >= 1]
@@ -635,7 +665,9 @@ class FrontNumbers:
                                         for group in front.groups] for _number, front in track],
                                land=set().union(*(front.land for _number, front in track)),
                                fighters=[set().union(*(front.fighters[place] for _number, front in track)) for place in (0, 1)],
-                               earlier=[], later=[])
+                               earlier=[], later=[],
+                               # The track that takes this one in, and those that this one takes in, with the order of their sides.
+                               joins=None, joined=[])
 
     @staticmethod
     def _border_time(track, turn, starts, border_time):
@@ -644,7 +676,12 @@ class FrontNumbers:
             winner in first and loser in second or winner in second and loser in first))
 
     def _end(self, track, border_time):
-        """Return when a front starts to disappear. A front that takes its place appears at that time."""
+        """Return when a front starts to disappear. A front that takes its place appears at that time.
+
+        A front that is part of another one on the next turn joins it at once, so no soldiers show twice.
+        """
+        if track.joins:
+            return track.last
         end = track.last + 1
         if track.last == self.last_turn:
             return math.inf
@@ -657,12 +694,17 @@ class FrontNumbers:
         start = self._border_time(track, track.first, True, border_time)
         return min(track.first, max([start, *(self._end(earlier, border_time) for earlier in track.earlier)]))
 
+    @staticmethod
+    def _rows(track, turns):
+        """Return the values of a track for each of these turns."""
+        return track.rows[np.clip(np.array(turns) - track.first + 1, 0, len(track.rows) - 1)]
+
     def _opacity(self, track, position, fade, border_time):
         """Return how visible a front is, from 0 to 1.
 
         A front that is there at the start of the recording does not appear, and one at its end does not disappear.
         """
-        end = track.last + 1
+        end = track.last + (not track.joins)
         if position < track.first - MAX_LEAD or position >= end + MAX_LEAD + fade:
             return 0
         # Look for moving borders only when they can change the result.
@@ -678,26 +720,37 @@ class FrontNumbers:
         this turn start or stop to move. involves(province, winner, loser)
         selects the captures.
         """
-        fronts, groups = {}, []
+        fronts, groups, left = {}, [], set()
         for number, track in enumerate(self.tracks):
             opacity = self._opacity(track, position, fade, border_time)
             if opacity > 0:
-                rows = track.rows[np.clip(np.array(turns) - track.first + 1, 0, len(track.rows) - 1)]
-                values = np.array(weights) @ rows
+                values = np.array(weights) @ self._rows(track, turns)
+                shown = max(track.first, min(int(position), track.last)) - track.first
+                countries, visible = track.countries[shown], track.shown[shown]
+                for joined, order in track.joined:
+                    if position >= joined.last:
+                        before = [weight * (turn <= joined.last) for turn, weight in zip(turns, weights)]
+                        values[SOLDIERS] += (np.array(before) @ self._rows(joined, turns))[SOLDIERS][::order]
+                        if position < joined.last + 1:
+                            countries = [list(dict.fromkeys(own + others)) for own, others in zip(countries, joined.countries[-1][::order])]
+                            visible = [own or other for own, other in zip(visible, joined.shown[-1][::order])]
                 # Smooth weights can be negative close to the first and the last turn.
                 values[SOLDIERS] = np.maximum(values[SOLDIERS], 0)
                 for (_along, across, _soldiers), sign in zip(SIDE_VALUES, (1, -1)):
                     values[across] = sign * max(sign * values[across], values[HEIGHT] * SIDE_GAP / 2)
-                shown = max(track.first, min(int(position), track.last)) - track.first
                 fronts[number] = front = SimpleNamespace(
                     values=values, angle=country_names.readable_angle(_text_angle(values[DIRECTION]), track.angles[shown]),
-                    opacity=opacity, countries=track.countries[shown], nations=self.nations[track.first + shown],
-                    shown=track.shown[shown], hide_empty=self.hide_empty)
+                    opacity=opacity, countries=countries, nations=self.nations[track.first + shown],
+                    shown=visible, hide_empty=self.hide_empty)
                 front.groups = _own_groups(front)
+                if track.joins and position >= track.last:
+                    # The other front already has these soldiers. A number that both shared does not fade beside it.
+                    front.shown = [own and len(group) == 1 for own, group in zip(visible, track.groups[shown])]
+                    left.add(number)
                 groups += [group for group in track.groups[shown] if len(group) > 1]
         for group in groups:
             # A front can stay longer than the others, so the groups of two turns can be mixed here.
-            members = [member for number, side in group if number in fronts for member in fronts[number].groups[side]]
+            members = [member for number, side in group if number in fronts and number not in left for member in fronts[number].groups[side]]
             members = list({(id(member), side): (member, side) for member, side in members}.values())
             for member, side in members:
                 member.groups[side] = members

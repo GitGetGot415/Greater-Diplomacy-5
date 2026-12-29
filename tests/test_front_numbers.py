@@ -272,11 +272,12 @@ class FrontNumberTests(unittest.TestCase):
         # A holds the first column. Its beachhead is beside the sea in the last column.
         columns = 9
         world = self.world(columns, water=(columns - 1,))
-        nations = {"A": {"at_war_with": ["B"]}, "B": {}}
+        nations = {"A": {"at_war_with": ["B", "C"]}, "B": {}, "C": {}}
 
-        def fronts(landed, held=1, distance=1.0, sea=True, defenders=0):
+        def fronts(landed, held=1, distance=columns, sea=True, defenders=0, other_enemy=False):
             place = columns - 2 if sea else columns - 3
-            owners = {(x, y, 0): "A" if x == 0 or x == place and y < held else "B" for x, y, _zero in world.map_data}
+            owners = {(x, y, 0): "A" if x == 0 or x == place and y < held else "C" if other_enemy and x > 2 else "B"
+                      for x, y, _zero in world.map_data}
             units = {(0, 0, 0): [unit("A")] * 2, (1, 0, 0): [unit("B")], (place, 0, 0): [unit("A")] * landed,
                      (place - 1, 0, 0): [unit("B")] * defenders}
             with mock.patch.multiple(front_numbers, BEACHHEAD_LAND=2, BEACHHEAD_DISTANCE=distance, MIN_HEIGHT=1 / 1000, HEIGHT_SCALE=1 / 1000):
@@ -286,9 +287,52 @@ class FrontNumberTests(unittest.TestCase):
         self.assertEqual(fronts(1, held=0), 1)
         self.assertEqual(fronts(1, defenders=9), 1)
         for name, options in (("more soldiers", {"landed": 3}), ("more land", {"landed": 1, "held": 3}),
-                              ("far away", {"landed": 1, "distance": 0.1}), ("inland", {"landed": 1, "sea": False})):
+                              ("far away", {"landed": 1, "distance": 3}),
+                              ("another enemy", {"landed": 1, "other_enemy": True}), ("inland", {"landed": 1, "sea": False})):
             with self.subTest(name):
                 self.assertEqual(fronts(**options), 2)
+
+    def test_a_border_splits_if_only_one_side_is_close(self):
+        # B is on both sides of A, as Germany and Portugal are beside Spain.
+        columns = 3 + 2 * front_numbers.JOIN_DISTANCE
+        troops = {1: [unit("B")], 2: [unit("A")], columns - 3: [unit("A")], columns - 2: [unit("B")]}
+        around = "BB" + "A" * (columns - 4) + "BB"
+        self.assertEqual(len(self.history(columns, [(around, troops)]).tracks), 2)
+        # A short gap in one line does not split it.
+        gap = {(x, y, 0): "A" if x < 2 else "C" if y == 1 else "B" for x in range(4) for y in range(ROWS)}
+        self.assertEqual(len(self.history(4, [(gap, {1: [unit("A")], 2: [unit("B")]})]).tracks), 1)
+
+    def test_a_small_part_of_a_border_stays_with_the_larger_part(self):
+        for soldiers, fronts in ((10, 1), (40, 2)):
+            with self.subTest(soldiers=soldiers), mock.patch.object(front_numbers, "SMALL_PART", 0.2):
+                numbers = self.history(7, [("BBAAABB", {1: [unit("B")], 5: [unit("B", soldiers)]})])
+                self.assertEqual(len(numbers.tracks), fronts)
+                total = sum(front.values[front_numbers.SOLDIERS].sum() for front in self.shown(numbers, 0))
+                self.assertEqual(round(total), 1000 + 10 * soldiers)
+
+    def test_two_fronts_become_one_without_showing_soldiers_twice(self):
+        # C is between two parts of B, and then B takes its land.
+        world = self.world(4)
+        apart = {(x, y, 0): "A" if x < 2 else "C" if y in (1, 2) else "B" for x, y, _zero in world.map_data}
+        joined = {color: "B" if owner == "C" else owner for color, owner in apart.items()}
+        units = {(0, 0, 0): [unit("A")], (0, 3, 0): [unit("A", 50)]}
+        nations = {"A": {"at_war_with": ["B"]}, "B": {}, "C": {}}
+        turns = [(owners, units, nations) for owners in (apart, apart, joined, joined)]
+        with mock.patch.multiple(front_numbers, HEIGHT_SCALE=1 / 1000, MIN_HEIGHT=1 / 1000, SHARE_GAP=NEVER):
+            numbers = front_numbers.FrontNumbers(world, turns)
+        for position, count in ((0, 2), (0.9, 2), (1, 1), (1.5, 1), (2, 1), (2.5, 1)):
+            with self.subTest(position=position):
+                fronts = self.shown(numbers, position)
+                self.assertEqual(len(fronts), count)
+                self.assertEqual(round(sum(front.values[front_numbers.SOLDIERS].sum() for front in fronts)), 1500)
+        self.assertEqual(sorted(front.opacity for front in self.shown(numbers, 1.5, fade=1)), [0.5, 1])
+
+    def test_a_landing_with_much_land_shows_both_sides_when_it_joins(self):
+        troops = {0: [unit("A")] * 2, 1: [unit("B")], 5: [unit("A")], 6: [unit("B")]}
+        for most, counts in ((ROWS, {1, 2}), (ROWS - 1, {2})):
+            with self.subTest(most=most), mock.patch.multiple(front_numbers, HEIGHT_SCALE=1 / 1000, MIN_HEIGHT=1 / 1000, BEACHHEAD_LAND=most):
+                numbers = self.history(8, [("ABBBBABB", troops), ("AAAABABB", troops)])
+                self.assertEqual({sum(front.shown) for front in self.shown(numbers, 0)}, counts)
 
     def test_a_landing_that_joins_soon_shows_only_the_attacker(self):
         # A holds the first column and lands far away. Before the last turn, its border comes close to the landing.
