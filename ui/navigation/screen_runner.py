@@ -29,6 +29,7 @@ class _LoadingModal:
 
     Desktop work runs on one worker while the UI draws only a frozen background.
     Web advances one stage per frame because its runtime has no worker threads.
+    A stage that yields None waits for the browser. It continues on the next frame.
     Completion and error callbacks always run on the UI thread.
     """
 
@@ -56,7 +57,10 @@ class _LoadingModal:
 
     def _advance(self):
         try:
-            self.status = next(self.steps)
+            status = next(self.steps)
+            if status is None:
+                return
+            self.status = status
             if self.stage_started:
                 self.completed += 1
             self.stage_started = True
