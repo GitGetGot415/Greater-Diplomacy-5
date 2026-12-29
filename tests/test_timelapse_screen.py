@@ -329,6 +329,31 @@ class TimelapseMapTests(TimelapseTestCase):
         self.assertEqual(jump, 299)
         self.assertGreater(steps.pop(jump), 10 * max(steps))
 
+    def test_frontline_numbers_count_between_turns_and_fade_at_peace(self):
+        from ui.rendering import front_numbers
+
+        turn_map = two_province_map([("A", "B")] * 3)
+        soldiers = iter((1000, 3000, None))
+
+        def labels(*_args):
+            count = next(soldiers)
+            return [] if count is None else [{"owner": ("A", "B"), "cx": 16, "cy": 16, "length": 20, "thickness": 8, "angle": 0,
+                                             "spread": 20, "count": 4, "soldiers": count}]
+
+        def picture(position, **options):
+            frame = turn_map.frame(position, self.SIZE, show_names=False, **options)
+            return hash(pygame.image.tobytes(frame.subsurface((0, 0, 640, 340)), "RGB"))
+
+        with mock.patch.object(front_numbers, "front_blobs", side_effect=labels):
+            shown = {}
+            for position in (0, 0.5, 1, 1.5, 2):
+                self.assertEqual(picture(position, show_fronts=True) != picture(position), position < 2)
+                shown[position] = [(round(blob["soldiers"]), blob["opacity"]) for blob in turn_map.fronts.country_text_blobs]
+        self.assertEqual(shown, {0: [(1000, 255)], 0.5: [(2000, 255)], 1: [(3000, 255)], 1.5: [(3000, 128)], 2: []})
+        # The first and last turn are also exact with smooth borders.
+        turn_map.frame(0, self.SIZE, smooth=True, show_fronts=True)
+        self.assertEqual(round(turn_map.fronts.country_text_blobs[0]["soldiers"]), 1000)
+
     def test_a_name_near_vertical_keeps_its_reading_direction(self):
         from ui.rendering.timelapse import MAX_NAME_LEAN, readable_angle
 
@@ -544,7 +569,7 @@ class TimelapseScreenTests(TimelapseTestCase):
                 if button:
                     button_named(screen, button).callback()
                 screen.draw(self.surface)
-        self.assertEqual([call.args[-2] for call in frame.call_args_list], [False, True, False, True])
+        self.assertEqual([call.args[4] for call in frame.call_args_list], [False, True, False, True])
 
     def test_the_event_transfer_option_changes_the_picture(self):
         screen = self.viewer()
@@ -555,7 +580,30 @@ class TimelapseScreenTests(TimelapseTestCase):
             for state in ("OFF", "ON"):
                 button_named(screen, f"Instant Event Transfers: {state}").callback()
                 screen.draw(self.surface)
-        self.assertEqual([call.args[-1] for call in frame.call_args_list], [False, True, False])
+        self.assertEqual([call.args[5] for call in frame.call_args_list], [False, True, False])
+
+    def test_the_frontline_option_changes_the_picture(self):
+        screen = self.viewer()
+        before = screen.frontline_numbers
+        with mock.patch.object(screen.turn_map, "frame", wraps=screen.turn_map.frame) as frame:
+            screen.draw(self.surface)
+            next(element for element in screen.elements if getattr(element, "text", "").startswith("Frontline Numbers")).callback()
+            screen.draw(self.surface)
+        self.assertEqual([call.args[6] for call in frame.call_args_list], [before, not before])
+
+    def test_fog_of_war_in_the_running_game_disables_frontline_numbers(self):
+        from screens.game import timelapse_screen
+
+        game = mock.Mock()
+        for visible, can_show in ((None, True), ({1, 2}, False), (set(), False)):
+            with self.subTest(visible=visible), \
+                    mock.patch.object(timelapse_screen.queries, "get_map_fog_visibility", return_value=(visible, visible)), \
+                    mock.patch.object(timelapse_screen, "open_timelapse") as opened:
+                timelapse_screen.open_live_timelapse(game)
+                self.assertEqual(opened.call_args.kwargs["can_show_fronts"], can_show)
+                screen = self.viewer(can_show_fronts=can_show)
+                button = next(element for element in screen.elements if getattr(element, "text", "").startswith("Frontline Numbers"))
+                self.assertEqual(button.disabled, not can_show)
 
     def test_the_picture_is_drawn_once_for_each_shown_turn(self):
         screen = self.viewer()
@@ -573,6 +621,7 @@ class TimelapseScreenTests(TimelapseTestCase):
         screen = self.viewer()
         screen.seconds_field.set_text("0.7")
         screen.show_names, screen.smooth_border_changes, screen.instant_event_transfers = False, True, True
+        screen.frontline_numbers = True
         screen.turn_map.camera.pos.x += 3
         area = screen.turn_map.shown_area()
         with mock.patch.object(timelapse_screen.file_exchange, "export_file") as export:
@@ -588,7 +637,7 @@ class TimelapseScreenTests(TimelapseTestCase):
         rate = timelapse_screen.video_export.VIDEO_FPS
         self.assertEqual((path, count), ("chosen.mp4", round(3 * 0.7 * rate)))
         self.assertEqual(size, timelapse.VIDEO_SIZES[screen.video_size])
-        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False, True, True)})
+        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False, True, True, True)})
         # Each turn starts at its exact time, and the last turn stays for a full turn.
         positions = [call.args[0] for call in frame.call_args_list]
         self.assertAlmostEqual(positions[rate], 1 / 0.7)

@@ -31,8 +31,9 @@ DELTA_FORMAT = "gd5-history-delta-v1"
 #: each of its entries. True keeps the whole value.
 ANY_KEY = "*"
 MAP_FIELDS = {"date_str": True,
-              "provinces": {ANY_KEY: {"owner": True, "units": [{"owner": True, "_previous_province_id": True}]}},
-              "nation_data": {ANY_KEY: {"name": True, "color": True, "at_war_with": True}}}
+              "provinces": {ANY_KEY: {"owner": True, "units": [{"owner": True, "_previous_province_id": True, "type": True,
+                                                              "original_type": True, "health": True, "max_health": True}]}},
+              "nation_data": {ANY_KEY: {"name": True, "color": True, "at_war_with": True, "faction": True}}}
 
 
 def dump_text(obj, indent=None):

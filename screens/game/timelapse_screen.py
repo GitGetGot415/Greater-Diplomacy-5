@@ -9,6 +9,7 @@ import math
 import pygame
 
 import data.constants as c
+from data import queries
 from data.io import video_export
 from data.platform import LoadingSteps
 from screens.game import map_input
@@ -246,7 +247,11 @@ class HistoryScreen(TurnViewer):
 
 
 class TimelapseScreen(TurnViewer):
-    """Play recorded turns and export them as a video. export_problem says why this device cannot export one."""
+    """Play recorded turns and export them as a video.
+
+    export_problem says why this device cannot export one. can_show_fronts is
+    False if the frontline numbers would show troops that the player cannot see.
+    """
 
     menu_name = "Timelapse"
     VIEW = VIEW_RECT
@@ -257,7 +262,7 @@ class TimelapseScreen(TurnViewer):
     # The video length is between the field and this option.
     NAMES = pygame.Rect(COLUMN_X, SECONDS.bottom + CONTROL_GAP + CONTROL_HEIGHT, COLUMN_WIDTH, CONTROL_HEIGHT)
 
-    def __init__(self, turn_map, name, *, export_problem=None, controller=None):
+    def __init__(self, turn_map, name, *, export_problem=None, can_show_fronts=True, controller=None):
         super().__init__(turn_map, name, controller=controller)
         self.turn_seconds = DEFAULT_TURN_SECONDS
         self.video_size = next(iter(timelapse.VIDEO_SIZES))
@@ -265,6 +270,9 @@ class TimelapseScreen(TurnViewer):
         self.smooth_border_changes = True
         # Land from peace deals, releases, and other events changes at once instead of moving its border.
         self.instant_event_transfers = True
+        # The soldiers on each side of a frontline.
+        self.frontline_numbers = False
+        self.can_show_fronts = can_show_fronts
         self.snap_turns = False
         self.playing = False
         self.play_started = 0
@@ -295,6 +303,12 @@ class TimelapseScreen(TurnViewer):
         y += CONTROL_HEIGHT + CONTROL_GAP
         controls.append(make_toggle_button(COLUMN_X, y, wide, "Instant Event Transfers", self.instant_event_transfers,
                                            self.toggle_instant_events, font_preset="button_small"))
+        y += CONTROL_HEIGHT + CONTROL_GAP
+        fronts = make_toggle_button(COLUMN_X, y, wide, "Frontline Numbers", self.frontline_numbers,
+                                    self.toggle_fronts, font_preset="button_small")
+        if not self.can_show_fronts:
+            fronts.apply_state(enabled=False)
+        controls.append(fronts)
         export = Button(COLUMN_X, VIEW_RECT.bottom - CONTROL_HEIGHT, wide, "purple", "Export Video", self.export_video)
         export.apply_state(enabled=self.export_problem is None, color="purple")
         # Snap to Turns belongs to the slider, so it is beside the track.
@@ -349,6 +363,10 @@ class TimelapseScreen(TurnViewer):
         self.instant_event_transfers = not self.instant_event_transfers
         self.refresh_ui()
 
+    def toggle_fronts(self):
+        self.frontline_numbers = not self.frontline_numbers
+        self.refresh_ui()
+
     def toggle_snap(self):
         self.snap_turns = not self.snap_turns
         self.show_position(self.position)
@@ -396,7 +414,7 @@ class TimelapseScreen(TurnViewer):
     def picture_options(self):
         """The options of TimelapseMap.frame after the size. Snap to Turns shows the turns exactly as recorded."""
         return (*super().picture_options(), self.smooth_border_changes and not self.snap_turns,
-                self.instant_event_transfers)
+                self.instant_event_transfers, self.frontline_numbers)
 
     def export_video(self):
         self.playing = False
@@ -423,7 +441,7 @@ class TimelapseScreen(TurnViewer):
             surface.blit(text, text.get_rect(bottomright=(VIEW_RECT.right, SLIDER_Y - 8)))
 
 
-def open_timelapse(read, name="", *, on_load=None, on_empty=None, map_screen=None, controller=None):
+def open_timelapse(read, name="", *, on_load=None, on_empty=None, map_screen=None, can_show_fronts=True, controller=None):
     """Read a TimelapseMap behind the loading bar, then show it.
 
     on_empty runs instead when fewer than the needed turns are recorded.
@@ -448,7 +466,8 @@ def open_timelapse(read, name="", *, on_load=None, on_empty=None, map_screen=Non
             return
         play_ui_sound("time_select")
         if on_load is None:
-            screen = TimelapseScreen(turn_map, name, export_problem=problem, controller=controller)
+            screen = TimelapseScreen(turn_map, name, export_problem=problem, can_show_fronts=can_show_fronts,
+                                     controller=controller)
         else:
             screen = HistoryScreen(turn_map, name, on_load, controller=controller)
         screen_runner.run_screen(screen, clear_hover_for=map_screen)
@@ -458,5 +477,7 @@ def open_timelapse(read, name="", *, on_load=None, on_empty=None, map_screen=Non
 
 def open_live_timelapse(map_screen):
     """Open the timelapse of the running game over its map. A running game has no name."""
+    # Fog of war hides foreign troops, so it also hides their numbers.
+    sees_all_troops = queries.get_map_fog_visibility(map_screen)[0] is None
     open_timelapse(lambda: timelapse.live_timelapse(map_screen), map_screen=map_screen,
-                   controller=map_screen.controller)
+                   can_show_fronts=sees_all_troops, controller=map_screen.controller)

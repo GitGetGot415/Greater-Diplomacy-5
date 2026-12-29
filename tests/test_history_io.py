@@ -32,14 +32,15 @@ def map_fields(history):
     turns = {}
     for turn, snapshot in history.items():
         turns[turn] = {key: snapshot[key] for key in ("date_str",) if key in snapshot}
-        for records, kept in (("provinces", ("owner",)), ("nation_data", ("name", "color"))):
+        for records, kept in (("provinces", ("owner",)), ("nation_data", ("name", "color", "at_war_with", "faction"))):
             if records in snapshot:
                 turns[turn][records] = {name: {key: record[key] for key in kept if key in record}
                                         for name, record in snapshot[records].items()}
         for name, record in snapshot.get("provinces", {}).items():
             if "units" in record:
                 turns[turn]["provinces"][name]["units"] = [
-                    {key: unit[key] for key in ("owner", "_previous_province_id") if key in unit} for unit in record["units"]]
+                    {key: unit[key] for key in ("owner", "_previous_province_id", "type", "original_type", "health", "max_health")
+                     if key in unit} for unit in record["units"]]
     return turns
 
 

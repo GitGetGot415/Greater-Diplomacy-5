@@ -111,6 +111,15 @@ def calculate_unit_strength(unit):
     return unit.get("attack", 0) + unit.get("defense", 0) + (unit.get("health", 0) / MILITARY_STRENGTH_HEALTH_DIVISOR)
 
 
+def get_unit_soldiers(unit):
+    """The soldiers left in a land unit: its manpower cost times its share of health. Ships and aircraft have none."""
+    # Recorded units can belong to a disabled family, so this reads the complete default library.
+    stats = queries.get_unit_library().get(queries.get_base_unit_type(unit), {})
+    if stats.get("naval_unit") or stats.get("air_role"):
+        return 0
+    return stats.get("cost_manpower", 0) * queries.unit_health_fraction(unit)
+
+
 def format_health_percent(unit):
     """Current health as a rounded percent of max, e.g. '(50%)' -- shown beside
     a unit's name so its reduced damage output (see combat_rules.

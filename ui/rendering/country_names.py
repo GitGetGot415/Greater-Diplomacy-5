@@ -7,6 +7,7 @@ from ui.rendering.font_manager import fonts
 from ui.rendering import map_utils
 
 APPLY_TILT_TO_TEXT = True
+SHADOW_COLOR = (20, 20, 20)
 
 # Toggle this to False if you want to strictly hide names on areas <= 3 provinces
 SHOW_SMALL_TERRITORY_NAMES = False
@@ -108,14 +109,14 @@ def draw_country_names(map_screen, surface, *, smooth=False):
                     # Cache normal country name
                     disp = data.get("name", c_id).upper()
                     surf = name_font.render(disp, True, c.COLOR_WHITE).convert_alpha()
-                    shadow = name_font.render(disp, True, (20, 20, 20)).convert_alpha()
+                    shadow = name_font.render(disp, True, SHADOW_COLOR).convert_alpha()
                     map_screen.country_name_surfs[c_id] = (surf, shadow)
 
                     # Cache faction name
                     fac = queries.get_country_faction(c_id, map_screen.world.nation_data).upper()
                     if fac:
                         f_surf = name_font.render(fac, True, c.COLOR_WHITE).convert_alpha()
-                        f_shadow = name_font.render(fac, True, (20, 20, 20)).convert_alpha()
+                        f_shadow = name_font.render(fac, True, SHADOW_COLOR).convert_alpha()
                         map_screen.faction_name_surfs[c_id] = (f_surf, f_shadow)
 
             drawn_countries = {} # The strongest opacity of each country's names so far
@@ -194,6 +195,42 @@ def draw_country_names(map_screen, surface, *, smooth=False):
                                 fac_name = queries.get_country_faction(country, map_screen.world.nation_data).upper()
                                 drawn_factions.add(fac_name)
 
+def label_shape(centers):
+    """Return the middle, size, spread, and angle of a label that follows these map points."""
+    count = len(centers)
+
+    # 1. Average center (Mean) using unwrapped coordinates
+    avg_x = sum(cx for cx, cy in centers) / count
+    avg_y = sum(cy for cx, cy in centers) / count
+
+    # 2. Covariance Matrix calculations (for rotation and scale)
+    c_xx = sum((cx - avg_x)**2 for cx, cy in centers) / count
+    c_yy = sum((cy - avg_y)**2 for cx, cy in centers) / count
+    c_xy = sum((cx - avg_x) * (cy - avg_y) for cx, cy in centers) / count
+
+    # Calculate angle (math.atan2 handles division by zero safely)
+    # atan2 returns radians, we need degrees. Pygame rotates counter-clockwise.
+    angle_rad = 0.5 * math.atan2(2 * c_xy, c_xx - c_yy)
+
+    # 3. Calculate Principal Axes (Length and Thickness) via Eigenvalues
+    W = (c_xx + c_yy) / 2.0
+    D = math.sqrt(((c_xx - c_yy) / 2.0)**2 + c_xy**2)
+
+    major_variance = max(W + D, 1.0)
+    minor_variance = max(W - D, 1.0)
+
+    # Convert variance to spatial distance.
+    # 3.0 is a tuning constant (adjust if all text is globally too big/small)
+    return {
+        "cx": avg_x,
+        "cy": avg_y,
+        "length": math.sqrt(major_variance) * 3.0,
+        "thickness": math.sqrt(minor_variance) * 3.0,
+        "spread": math.sqrt(c_xx + c_yy),
+        "angle": -math.degrees(angle_rad),
+    }
+
+
 def landmass_blobs(map_screen, grouping_key_func):
     """Return the visual center, rotation, and spread of every connected landmass.
 
@@ -246,42 +283,11 @@ def landmass_blobs(map_screen, grouping_key_func):
             count = len(comp)
             if count == 0: continue
 
-            # 1. Average center (Mean) using unwrapped coordinates
-            avg_x = sum(cx for cx, cy in unwrapped_centers) / count
-            avg_y = sum(cy for cx, cy in unwrapped_centers) / count
-
-            # 2. Covariance Matrix calculations (for rotation and scale)
-            c_xx = sum((cx - avg_x)**2 for cx, cy in unwrapped_centers) / count
-            c_yy = sum((cy - avg_y)**2 for cx, cy in unwrapped_centers) / count
-            c_xy = sum((cx - avg_x) * (cy - avg_y) for cx, cy in unwrapped_centers) / count
-
-            # Calculate angle (math.atan2 handles division by zero safely)
-            # atan2 returns radians, we need degrees. Pygame rotates counter-clockwise.
-            angle_rad = 0.5 * math.atan2(2 * c_xy, c_xx - c_yy)
-            display_angle = -math.degrees(angle_rad) 
-
-            # 3. Calculate Principal Axes (Length and Thickness) via Eigenvalues
-            W = (c_xx + c_yy) / 2.0
-            D = math.sqrt(((c_xx - c_yy) / 2.0)**2 + c_xy**2)
-
-            major_variance = max(W + D, 1.0)
-            minor_variance = max(W - D, 1.0)
-
-            # Convert variance to spatial distance. 
-            # 3.0 is a tuning constant (adjust if all text is globally too big/small)
-            country_length = math.sqrt(major_variance) * 3.0
-            country_thickness = math.sqrt(minor_variance) * 3.0
-
-            blobs.append({
-                "owner": group_val, # Reusing "owner" key so the renderer accepts it generically
-                "cx": avg_x % map_screen.world.map_w if map_screen.world.loop_map else avg_x,
-                "cy": avg_y,
-                "length": country_length,
-                "thickness": country_thickness,
-                "spread": math.sqrt(c_xx + c_yy),
-                "count": count, 
-                "angle": display_angle
-            })
+            shape = label_shape(unwrapped_centers)
+            if map_screen.world.loop_map:
+                shape["cx"] %= map_screen.world.map_w
+            # Reusing "owner" key so the renderer accepts it generically
+            blobs.append({"owner": group_val, **shape, "count": count})
     return blobs
 
 def update_country_centers(map_screen):

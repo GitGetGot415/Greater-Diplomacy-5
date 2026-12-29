@@ -13,12 +13,13 @@ import numpy as np
 import pygame
 
 import data.constants as c
+from data import queries
 from data.io import country_io
 from data.map import history_io, load_map
 from data.platform import IS_WEB, run_background
 from map_logic.system32.time_handler import MONTH_NAMES, date_from_day_number, day_number
 from ui.camera.camera_handler import MapCamera
-from ui.rendering import capture_spread, country_names, refresh_map
+from ui.rendering import capture_spread, country_names, front_numbers, refresh_map
 from ui.rendering.font_manager import fonts
 
 #: Video sizes by name. H.264 needs an even width and height, and Android encoders need multiples of 16.
@@ -146,6 +147,9 @@ class TimelapseMap:
         self.names = _MovingNames(self.world)
         # The places of the names, without and with instant events. The second one is found when it is needed.
         self.name_places = {False: self._find_name_places(False)}
+        self.fronts = _MovingFronts(self.world)
+        # The places of the frontline numbers. They are found when they are needed.
+        self.front_places = None
 
     def __len__(self):
         return len(self.turns)
@@ -258,6 +262,16 @@ class TimelapseMap:
                     places.add_step(country_names.landmass_blobs(self, lambda province: province["owner"]))
                     shown = step_owners
             old_owners = owners
+        return places
+
+    def _find_front_places(self):
+        """Return the places of the frontline numbers on every turn. They always move and fade between turns."""
+        places = _NamePlaces(self.fronts)
+        for index in range(len(self)):
+            provinces = self.turns[index][1].get("provinces", {})
+            units = {color: provinces.get(key, {}).get("units") for color, key in self.json_keys.items()}
+            places.add_step(front_numbers.front_blobs(self.world, self._owners(index), units, self._nations(index)))
+            places.add_step()
         return places
 
     def _draw_turn(self, index):
@@ -519,7 +533,18 @@ class TimelapseMap:
         view.blit(region, (round((x0 - left) * zoom), round((y0 - top) * zoom)))
         return view
 
-    def frame(self, position, size, area=None, show_names=True, smooth=False, instant_events=False):
+    def _show_labels(self, labels, places, index, share, smooth):
+        """Move names or frontline numbers to a time between two turns."""
+        if smooth:
+            turns, weights = capture_spread.turn_weights(np.array([index + share]), self.last_index)
+            labels.show_smooth(places, index, turns.tolist(), weights[0], self._nations)
+        else:
+            following = index + 1 if share else index
+            new = places.before_events(following) if share else places.after_events(index)
+            labels.show((places, index, following), places.after_events(index), new,
+                        {**self._nations(following), **self._nations(index)}, share)
+
+    def frame(self, position, size, area=None, show_names=True, smooth=False, instant_events=False, show_fronts=False):
         """Return a new picture of the map and its date.
 
         position counts recorded turns from 0. Position 2.5 is halfway between
@@ -527,7 +552,7 @@ class TimelapseMap:
         for the full map. smooth moves the borders and names without a stop at each
         turn, so they are not always at their recorded place on a turn.
         instant_events changes land at once if no units captured it, and the
-        names with it.
+        names with it. show_fronts adds the soldiers on each side of a frontline.
         """
         index = min(int(position), self.last_index)
         share = position - index if index < self.last_index else 0
@@ -548,16 +573,13 @@ class TimelapseMap:
                 # The worker also changes the owners in world.map_data.
                 with self.turn_lock:
                     self.name_places[instant_events] = self._find_name_places(instant_events)
-            places = self.name_places[instant_events]
-            if smooth:
-                turns, weights = capture_spread.turn_weights(np.array([index + share]), self.last_index)
-                self.names.show_smooth(places, index, turns.tolist(), weights[0], self._nations)
-            else:
-                following = index + 1 if share else index
-                new = places.before_events(following) if share else places.after_events(index)
-                self.names.show((places, index, following), places.after_events(index), new,
-                                {**self._nations(following), **self._nations(index)}, share)
+            self._show_labels(self.names, self.name_places[instant_events], index, share, smooth)
             self.names.draw(picture, area)
+        if show_fronts:
+            if self.front_places is None:
+                self.front_places = self._find_front_places()
+            self._show_labels(self.fronts, self.front_places, index, share, smooth)
+            self.fronts.draw(picture, area)
         if index != self.drawn_index:
             self.direction = 1 if index > self.drawn_index else -1
             self.drawn_index = index
@@ -634,7 +656,7 @@ class _MovingBorders:
 
 
 class _NamePlaces:
-    """The place of each country name on every turn, before and after the events of the turn.
+    """The place of each country name or frontline number on every turn, before and after the events of the turn.
 
     Names move between turns. A change between the two steps of one turn shows
     at once. Without instant events, the two steps are the same.
@@ -789,7 +811,42 @@ class _MovingNames:
         left, top, width = area
         self.camera.pos.update(left, top)
         self.camera.zoom = picture.get_width() / width
+        self._draw_labels(picture)
+
+    def _draw_labels(self, picture):
         country_names.draw_country_names(self, picture, smooth=True)
+
+
+class _MovingFronts(_MovingNames):
+    """The soldiers on each side of the frontlines between two turns. A label has the fields of front_numbers.front_blobs."""
+
+    FOLLOWED = (*_MovingNames.FOLLOWED, "soldiers")
+    BLENDED = (*FOLLOWED, "count")
+
+    def _set_names(self, blobs, nations):
+        self.country_text_blobs = [dict(blob) for blob in blobs]
+
+    def _draw_labels(self, picture):
+        font = fonts.get("country_name_display")
+        offsets = (0, -self.world.map_w, self.world.map_w) if self.world.loop_map else (0,)
+        for blob in self.country_text_blobs:
+            text = front_numbers.soldiers_text(blob["soldiers"])
+            scale = blob["thickness"] * self.camera.zoom / font.get_height()
+            size = [round(length * scale) for length in font.size(text)]
+            if blob["opacity"] <= 0 or min(size) <= 0:
+                continue
+            places = [queries.world_to_screen((blob["cx"], blob["cy"]), self, offset) for offset in offsets]
+            places = [place for place in places if picture.get_rect().inflate(2 * size[0], 2 * size[0]).collidepoint(place)]
+            if not places:
+                continue
+            label = pygame.transform.smoothscale(font.render(text, True, c.COLOR_WHITE).convert_alpha(), size)
+            label = pygame.transform.rotozoom(label, blob["angle"], 1)
+            shadow = label.copy()
+            shadow.fill(country_names.SHADOW_COLOR, special_flags=pygame.BLEND_RGB_MULT)
+            for surface, shift in ((shadow, 2), (label, 0)):
+                surface.set_alpha(blob["opacity"])
+                for x, y in places:
+                    picture.blit(surface, surface.get_rect(center=(int(x) + shift, int(y) + shift)))
 
 
 def saved_timelapse(save_dir):
