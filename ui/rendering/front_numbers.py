@@ -1,13 +1,13 @@
 """Find the frontlines of the recorded turns, and draw the number of soldiers on each side at any time between them.
 
 A front is a group of nearby borders between the land of two sides at war, or a
-landing: troops in enemy land, away from the land of their own side. A side is a
-faction, or one country without a faction. The two numbers of a front share one
-angle and keep their distance, so they turn with the front together. The size of
-the larger number follows the length of the front. The side with fewer soldiers
-has a smaller one. A side between two close fronts has one number for both. The
-flags of the countries on a side can follow
-its number.
+landing: troops in enemy land, away from the land of their own side. A small
+beachhead near a larger front of its side has no numbers. A side is a faction,
+or one country without a faction. The two numbers of a front share one angle and
+keep their distance, so they turn with the front together. The size of the
+larger number follows the length of the front. The side with fewer soldiers has
+a smaller one. A side between two close fronts has one number for both. The
+flags of the countries on a side can follow its number.
 """
 
 import math
@@ -28,6 +28,10 @@ from ui.widgets import flag_icons
 FRONT_DEPTH = 2
 #: Borders and landings of the same two sides are one front if they are this many provinces apart.
 JOIN_DISTANCE = 2
+#: A beachhead holds at most this many provinces. It has no numbers if a front with more soldiers of its side is at most
+#: this share of the map width away.
+BEACHHEAD_LAND = 3
+BEACHHEAD_DISTANCE = 1 / 15
 #: A landing that joins the main front of its side within this many turns shows only the number of the attacker.
 LANDING_TURNS = 3
 #: A front with four times the length has numbers of twice the height. This is the height for a front as long as the map
@@ -249,6 +253,35 @@ def _count_soldiers(turn, fronts):
             # The flags keep their order, so they do not change places each turn.
             earlier = [country for country in front.before.countries[place] if country in present] if front.before else []
             front.countries[place] = earlier + sorted(present.difference(earlier), key=lambda country: (-soldiers.get(country, 0), country))
+
+
+def _is_beachhead(turn, front, main, place):
+    """Return whether one side of a front only has a small place at the coast, near a front with more of its soldiers."""
+    side = front.sides[place]
+    if side not in main.sides or front.soldiers[place] >= main.soldiers[main.sides.index(side)]:
+        return False
+    found = edge = {province for province in front.provinces[place] if turn.side(turn.owners[province]) == side}
+    while edge and len(found) <= BEACHHEAD_LAND:
+        edge = {near for province in edge for near in turn.neighbors(province) if turn.side(turn.owners[near]) == side} - found
+        found = found | edge
+    # Troops that hold no land yet are in the provinces of the front.
+    held = found or front.provinces[place]
+    if len(held) > BEACHHEAD_LAND or held & main.provinces[main.sides.index(side)] or not any(
+            near not in turn.land for province in held for near in turn.land[province].get("neighbors", ())):
+        return False
+    places, main_places = (np.array([turn.land[province]["center"] for province in set().union(*one.provinces)], dtype=float)
+                           for one in (front, main))
+    ways = _shortest(turn.world, places[:, None] - main_places[None])
+    return np.hypot(ways[..., 0], ways[..., 1]).min() <= BEACHHEAD_DISTANCE * turn.world.map_w
+
+
+def _without_beachheads(turn, fronts):
+    """Return the fronts without the beachheads near a front that stays."""
+    _count_soldiers(turn, fronts)
+    mains = [[number for number, main in enumerate(fronts) if main is not front
+              and any(_is_beachhead(turn, front, main, place) for place in (0, 1))] for front in fronts]
+    # A beachhead with only other beachheads near it stays.
+    return [front for front, near in zip(fronts, mains) if all(mains[number] for number in near)]
 
 
 def _is_landing(turn, front, main, place):
@@ -562,7 +595,7 @@ class FrontNumbers:
         """Return the fronts of each turn that have numbers. The numbers of two fronts do not overlap."""
         found = []
         for turn in turns:
-            fronts = _find_fronts(turn)
+            fronts = _without_beachheads(turn, _find_fronts(turn))
             _link_fronts(found[-1] if found else [], fronts)
             _count_soldiers(turn, fronts)
             fronts = [front for front in fronts if sum(front.soldiers) >= 1]

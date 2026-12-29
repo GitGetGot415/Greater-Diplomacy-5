@@ -268,6 +268,28 @@ class FrontNumberTests(unittest.TestCase):
                 visible = [sum(height > 0 for height in self.shown(numbers, position)[0].heights) for position in (0, 0.5, 1)]
                 self.assertEqual(visible, [1 if hide_empty else 2, 2, 2])
 
+    def test_a_small_beachhead_near_a_larger_front_of_its_side_has_no_numbers(self):
+        # A holds the first column. Its beachhead is beside the sea in the last column.
+        columns = 9
+        world = self.world(columns, water=(columns - 1,))
+        nations = {"A": {"at_war_with": ["B"]}, "B": {}}
+
+        def fronts(landed, held=1, distance=1.0, sea=True, defenders=0):
+            place = columns - 2 if sea else columns - 3
+            owners = {(x, y, 0): "A" if x == 0 or x == place and y < held else "B" for x, y, _zero in world.map_data}
+            units = {(0, 0, 0): [unit("A")] * 2, (1, 0, 0): [unit("B")], (place, 0, 0): [unit("A")] * landed,
+                     (place - 1, 0, 0): [unit("B")] * defenders}
+            with mock.patch.multiple(front_numbers, BEACHHEAD_LAND=2, BEACHHEAD_DISTANCE=distance, MIN_HEIGHT=1 / 1000, HEIGHT_SCALE=1 / 1000):
+                return len(front_numbers.FrontNumbers(world, [(owners, units, nations)]).tracks)
+
+        self.assertEqual(fronts(1), 1)
+        self.assertEqual(fronts(1, held=0), 1)
+        self.assertEqual(fronts(1, defenders=9), 1)
+        for name, options in (("more soldiers", {"landed": 3}), ("more land", {"landed": 1, "held": 3}),
+                              ("far away", {"landed": 1, "distance": 0.1}), ("inland", {"landed": 1, "sea": False})):
+            with self.subTest(name):
+                self.assertEqual(fronts(**options), 2)
+
     def test_a_landing_that_joins_soon_shows_only_the_attacker(self):
         # A holds the first column and lands far away. Before the last turn, its border comes close to the landing.
         soon = front_numbers.LANDING_TURNS
