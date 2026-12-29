@@ -57,7 +57,7 @@ NAMES_RECT.right = c.SCREEN_WIDTH - MARGIN - 2 * (OVERLAY_BUTTON_SIZE[0] + OVERL
 #: The time that each turn takes, in the preview and in the exported video.
 DEFAULT_TURN_SECONDS = 1.0
 MIN_TURN_SECONDS, MAX_TURN_SECONDS = 0.05, 60
-#: The longest time that frontline numbers can take to appear or disappear, and the steps of its slider, in seconds.
+#: The longest time that frontline numbers and the glow can take to appear or disappear, and the steps of its slider, in seconds.
 MAX_FRONT_FADE = 2
 FRONT_FADE_STEP = 0.05
 #: One turn is a picture, not a timelapse.
@@ -282,7 +282,7 @@ class TimelapseScreen(TurnViewer):
         # The flags of the countries beside these numbers.
         self.frontline_flags = False
         self.can_show_fronts = can_show_fronts
-        # The seconds that these numbers take to appear or disappear.
+        # The seconds that these numbers and the glow take to appear or disappear.
         self.front_fade = 0
         self.fade_slider = Slider(*self.FADE, self.fade_text(), self.front_fade, self.drag_fade,
                                   visual_max=MAX_FRONT_FADE, allowed_max=MAX_FRONT_FADE, click_track=True)
@@ -325,7 +325,7 @@ class TimelapseScreen(TurnViewer):
                 ("Frontline Flags", self.frontline_flags, self.toggle_flags, shows_fronts)):
             controls.append(self.make_option(y, label, is_on, on_click, enabled))
             y += OPTION_HEIGHT + CONTROL_GAP
-        self.fade_slider.disabled = not shows_fronts
+        self.fade_slider.disabled = not (shows_fronts or self.frontline_glow)
         export = Button(COLUMN_X, VIEW_RECT.bottom - CONTROL_HEIGHT, (COLUMN_WIDTH, CONTROL_HEIGHT), "purple", "Export Video",
                         self.export_video)
         export.apply_state(enabled=self.export_problem is None, color="purple")
@@ -448,8 +448,7 @@ class TimelapseScreen(TurnViewer):
         """The options of TimelapseMap.frame after the size. Snap to Turns shows the turns exactly as recorded."""
         front_fade = 0 if self.snap_turns else self.front_fade / self.turn_seconds
         return (*super().picture_options(), self.smooth_border_changes and not self.snap_turns,
-                self.instant_event_transfers, front_fade if self.frontline_numbers else None,
-                self.frontline_flags, self.frontline_glow)
+                self.instant_event_transfers, self.frontline_numbers, front_fade, self.frontline_flags, self.frontline_glow)
 
     def export_video(self):
         self.playing = False

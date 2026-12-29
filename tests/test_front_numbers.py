@@ -246,6 +246,21 @@ class FrontNumberTests(unittest.TestCase):
         whole = self.history(6, [war, war])
         self.assertEqual([self.shown(whole, position, 1)[0].opacity for position in (0, 0.5, 1)], [1, 1, 1])
 
+    def test_a_front_shows_while_its_border_moves_but_not_beside_the_front_that_replaces_it(self):
+        def border_time(turn, starts, _involves):
+            return turn - 1.5 if starts else turn + 1.5
+
+        def shown_at(numbers, position):
+            return len(numbers.at(position, [0], [1], 0, border_time))
+
+        troops = {2: [unit("A")], 3: [unit("B")]}
+        war, peace = ("AAABBB", troops), (PEACE, troops)
+        numbers = self.history(6, [peace] * 4 + [war] * 2 + [peace] * 4)
+        self.assertEqual([shown_at(numbers, position) for position in (2.4, 2.5, 4, 6, 7.4, 7.5)], [0, 1, 1, 1, 1, 0])
+        # Two wars at the same place are one after the other.
+        numbers = self.history(6, [peace] * 3 + [war, peace, war] + [peace] * 3)
+        self.assertEqual({shown_at(numbers, step / 10) for step in range(15, 75)}, {1})
+
     def test_close_fronts_move_apart_between_turns(self):
         numbers = self.history(6, [("AAABBB", {2: [unit("A")]})])
         (first,), (second,) = self.shown(numbers, 0), self.shown(numbers, 0)

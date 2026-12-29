@@ -7,6 +7,7 @@ so a player sees the video before it is exported.
 import math
 import os
 import threading
+from functools import partial
 from types import SimpleNamespace
 
 import numpy as np
@@ -143,6 +144,10 @@ class TimelapseMap:
         self.fronts = {}
         # The edges of the provinces, for the frontline glow. They are found when they are needed.
         self.province_edges = None
+        # Each war as (country, country, first turn, turn after the last one).
+        self.wars = self._find_wars()
+        # When the border passes each captured province, for each key of captures.
+        self.capture_times = {}
 
     def __len__(self):
         return len(self.turns)
@@ -266,19 +271,64 @@ class TimelapseMap:
             turns.append((self._owners(index), units, self._nations(index)))
         return front_numbers.FrontNumbers(self.world, turns, show_flags)
 
-    def _wars(self, index):
-        """Return a table that tells for each pair of owner numbers if they are at war on a turn."""
-        nations = self._nations(index)
-        at_war = np.zeros((len(self.owner_numbers),) * 2, dtype=bool)
-        for country in nations:
-            for enemy in queries.get_enemies(country, nations):
-                if country in self.owner_numbers and enemy in self.owner_numbers:
-                    pair = self.owner_numbers[country], self.owner_numbers[enemy]
-                    at_war[pair] = at_war[pair[::-1]] = True
-        return at_war
+    def _find_wars(self):
+        wars, going_on = [], {}
+        for index in range(len(self) + 1):
+            nations = self._nations(index) if index < len(self) else {}
+            pairs = {tuple(sorted((country, enemy))) for country in nations for enemy in queries.get_enemies(country, nations)}
+            for pair in sorted(going_on.keys() - pairs):
+                wars.append((*pair, going_on.pop(pair), index))
+            for pair in pairs - going_on.keys():
+                going_on[pair] = index
+        return wars
 
-    def _front_points(self, index, moves):
-        """Return the map points on the borders between countries at war. moves has the moving borders, or None on a recorded turn."""
+    def _border_time(self, position, smooth, instant_events, turn, starts, involves):
+        """Return when the borders of a war that starts or ends on this turn start or stop to move.
+
+        involves(province, winner, loser) selects the captures. The borders of a
+        war can move before its first turn and after its last one.
+        """
+        shift = capture_spread.MAX_SHIFT if smooth else 0
+        # A capture that cannot be visible yet does not change the picture.
+        last = min(turn + shift if starts else turn, self.last_index, math.ceil(position + shift))
+        times = [turn]
+        for index in range(max(0, turn - 1 if starts else turn - 1 - shift), last):
+            key = index, smooth, instant_events
+            if key not in self.capture_times:
+                with self.turn_lock:
+                    if key not in self.capture_times:
+                        self._find_captures(*key)
+            times += [start if starts else end for province, winner, loser, start, end in self.capture_times[key]
+                      if involves(province, winner, loser)]
+        return min(times) if starts else max(times)
+
+    def _war_opacity(self, position, fade, border_time):
+        """Return a table that tells for each pair of owner numbers how visible their war is, from 0 to 1."""
+        # More owners can get a number while this looks at other turns. They are not in the picture.
+        numbers = dict(self.owner_numbers)
+        table = np.zeros((len(numbers),) * 2, dtype=np.float32)
+        lead = front_numbers.MAX_LEAD
+        for first, second, start, end in self.wars:
+            if (first not in numbers or second not in numbers
+                    or not start - lead <= position < end + lead + fade):
+                continue
+
+            def involves(_province, winner, loser):
+                return {winner, loser} == {first, second}
+
+            # A war at the start or the end of the recording does not appear or disappear.
+            starts = border_time(start, True, involves) if start and position < start + fade else -math.inf
+            ends = border_time(end, False, involves) if end < len(self) and position >= end else math.inf
+            pair = numbers[first], numbers[second]
+            table[pair] = table[pair[::-1]] = max(table[pair], front_numbers.fade_opacity(position, starts, ends, fade))
+        return table
+
+    def _front_points(self, position, moves, fade, border_time):
+        """Return the map points on the borders between countries at war, and their opacity.
+
+        moves has the moving borders, or None on a recorded turn.
+        """
+        index = int(position)
         if self.province_edges is None or index not in self.slot_owners:
             # The worker uses the same shading caches and owner numbers.
             with self.turn_lock:
@@ -286,10 +336,11 @@ class TimelapseMap:
                     self.province_edges = frontline_glow.ProvinceEdges(
                         refresh_map.filled_province_slots(self)[1], self.world.loop_map)
                 self._slot_owners(index)
-        at_war = self._wars(index)
+        war_opacity = self._war_opacity(position, fade, border_time)
         if moves is None:
-            return self.province_edges.fronts(self.slot_owners[index], at_war)
-        return np.concatenate((self.province_edges.fronts(self.slot_owners[index], at_war, moves.moving), moves.front_points(at_war)))
+            return self.province_edges.fronts(self.slot_owners[index], war_opacity)
+        still = self.province_edges.fronts(self.slot_owners[index], war_opacity, moves.moving)
+        return [np.concatenate(parts) for parts in zip(still, moves.front_points(war_opacity))]
 
     def _draw_turn(self, index):
         """Return the full-size map of one turn."""
@@ -413,6 +464,15 @@ class TimelapseMap:
                 delays[members] = capture_spread.front_delays(
                     slots, (xs[members], ys[members]), delays[members], index, self.last_index,
                     lambda turn: self._slot_owners(turn) == owner, land, self.world.loop_map)
+        times = []
+        for color in groups:
+            slot = pixels.slot_for(color)
+            passed = delays[slots[captured] == slot] if slot is not None else ()
+            if len(passed):
+                times.append((self.world.map_data[color]["id"], new[color], old[color],
+                              index + float(passed.min()), index + float(passed.max())))
+        # The drawing thread reads this without a lock, so store only a complete list.
+        self.capture_times[index, smooth, instant_events] = times
         if transfers:
             # This land changes at once, when the next turn starts.
             event_slots = [slot for slot in map(pixels.slot_for, transfers) if slot is not None]
@@ -512,6 +572,7 @@ class TimelapseMap:
         with self.turn_lock:
             self.slot_pixels = self.province_edges = None
             self.slot_owners.clear()
+            self.capture_times.clear()
             for results in (self.turn_pictures, self.captures, self.moves, self.views):
                 results.clear()
 
@@ -550,8 +611,8 @@ class TimelapseMap:
         view.blit(region, (round((x0 - left) * zoom), round((y0 - top) * zoom)))
         return view
 
-    def frame(self, position, size, area=None, show_names=True, smooth=False, instant_events=False, front_fade=None,
-              front_flags=False, front_glow=False):
+    def frame(self, position, size, area=None, show_names=True, smooth=False, instant_events=False, show_fronts=False,
+              front_fade=0, front_flags=False, front_glow=False):
         """Return a new picture of the map and its date.
 
         position counts recorded turns from 0. Position 2.5 is halfway between
@@ -559,10 +620,10 @@ class TimelapseMap:
         for the full map. smooth moves the borders and names without a stop at each
         turn, so they are not always at their recorded place on a turn.
         instant_events changes land at once if no units captured it, and the
-        names with it. front_fade adds the soldiers on each side of a frontline.
-        It is the time that these numbers take to appear or disappear, in turns.
+        names with it. show_fronts adds the soldiers on each side of a frontline.
         front_flags adds the flags of the countries on each side. front_glow
-        highlights the borders between countries at war.
+        highlights the borders between countries at war. front_fade is the time
+        that the numbers and the glow take to appear or disappear, in turns.
         """
         index = min(int(position), self.last_index)
         share = position - index if index < self.last_index else 0
@@ -579,8 +640,11 @@ class TimelapseMap:
             full_map, version = self._turn(index), index
         frame.blit(self.views.get((version, area, view_size), lambda: self._draw_view(full_map, area, view_size)), (0, 0))
         picture = frame.subsurface((0, 0), view_size)
+        # The numbers and the glow of a war start and end with its moving borders.
+        border_time = partial(self._border_time, index + share, smooth, instant_events)
         if front_glow:
-            frontline_glow.draw(picture, area, self._front_points(index, moves), self.world.map_w if self.world.loop_map else None)
+            frontline_glow.draw(picture, area, *self._front_points(index + share, moves, front_fade, border_time),
+                                self.world.map_w if self.world.loop_map else None)
         # How much each recorded turn counts for the places of the names and numbers.
         turns, weights = [index, min(index + 1, self.last_index)], [1 - share, share]
         if smooth:
@@ -600,11 +664,11 @@ class TimelapseMap:
                 self.names.show((places, index, following), places.after_events(index), new,
                                 {**self._nations(following), **self._nations(index)}, share)
             self.names.draw(picture, area)
-        if front_fade is not None:
+        if show_fronts:
             if front_flags not in self.fronts:
                 self.fronts[front_flags] = self._find_fronts(front_flags)
             fronts = self.fronts[front_flags]
-            fronts.draw(picture, area, fronts.at(index + share, turns, weights, front_fade))
+            fronts.draw(picture, area, fronts.at(index + share, turns, weights, front_fade, border_time))
         if index != self.drawn_index:
             self.direction = 1 if index > self.drawn_index else -1
             self.drawn_index = index
@@ -649,7 +713,7 @@ class _MovingBorders:
         # With these numbers of captured pixels, the tile looks as on a recorded turn.
         recorded = {tuple(before): self.old_map, tuple(after): self.new_map}
         self.tiles.append(SimpleNamespace(rect=rect, old=old, layers=layers, is_province=is_province, fades=fades,
-                                          recorded=recorded, shown=(tuple(before), None), share=0, fronts=(None, None)))
+                                          recorded=recorded, shown=(tuple(before), None), share=0, borders=(None, None)))
         self.moving[rect.left:rect.right, rect.top:rect.bottom] = True
 
     @staticmethod
@@ -660,22 +724,27 @@ class _MovingBorders:
                 owners = np.where(layer, new, owners)
         return owners
 
-    def front_points(self, at_war):
-        """Return the points on borders between countries at war in the shown picture. The wars are those of the first turn."""
+    def front_points(self, war_opacity):
+        """Return the points on borders between countries at war in the shown picture, and their opacity."""
         width, height = self.picture.get_size()
         reach = refresh_map.EDGE_BAND_REACH
         inner = slice(reach, 1 - reach), slice(reach, 1 - reach)
+        found = [(np.empty((0, 2)), np.empty(0))]
         for tile in self.tiles:
             counts = tile.shown[0]
-            if tile.fronts[0] != counts:
+            if tile.borders[0] != counts:
                 owners = self._owners(tile, [delays <= tile.share for delays, *_rest in tile.layers], counts)[inner].copy()
                 # The map ends here, so the pixels on its other side are not neighbors.
                 if tile.rect.right == width and not self.loop_map:
                     owners[-1] = owners[-2]
                 if tile.rect.bottom == height:
                     owners[:, -1] = owners[:, -2]
-                tile.fronts = counts, frontline_glow.pixel_fronts(owners, at_war, *tile.rect.topleft)
-        return np.concatenate([np.empty((0, 2)), *(tile.fronts[1] for tile in self.tiles)])
+                tile.borders = counts, frontline_glow.pixel_borders(owners, *tile.rect.topleft)
+            points, first, second = tile.borders[1]
+            opacities = war_opacity[first, second]
+            at_war = opacities > 0
+            found.append((points[at_war], opacities[at_war]))
+        return [np.concatenate(parts) for parts in zip(*found)]
 
     def show(self, share):
         """Change the picture to this share of the turn."""

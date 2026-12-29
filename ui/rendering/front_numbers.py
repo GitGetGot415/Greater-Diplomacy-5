@@ -18,7 +18,7 @@ import pygame
 
 import data.constants as c
 from data import queries
-from ui.rendering import country_names
+from ui.rendering import capture_spread, country_names
 from ui.rendering.font_manager import fonts
 from ui.widgets import flag_icons
 
@@ -54,6 +54,25 @@ PUSH_ROUNDS = 8
 X, Y, DIRECTION, HEIGHT = range(4)
 SIDE_VALUES = ((4, 5, 6), (7, 8, 9))
 SOLDIERS = [values[2] for values in SIDE_VALUES]
+
+
+#: The borders of a war can move this many turns before its first recorded turn: a turn for a country that is attacked and
+#: loses land in one turn, and the time that smooth borders are early.
+MAX_LEAD = 1 + capture_spread.MAX_SHIFT
+
+
+def fade_opacity(position, start, end, fade):
+    """Return how visible something is, from 0 to 1. It starts to appear at its start, and to disappear at its end."""
+    if position < start or position >= end + fade:
+        return 0
+    if not fade:
+        return 1
+    return max(0, min(1, (min(position, end) - start) / fade) - max(0, position - end) / fade)
+
+
+def recorded_time(turn, _starts, _involves):
+    """The border time without moving borders. See FrontNumbers.at."""
+    return turn
 
 
 def soldiers_text(soldiers):
@@ -397,6 +416,12 @@ class FrontNumbers:
                 track.append((number, front))
                 open_tracks[id(front)] = track
         self.tracks = [self._finished(track, turns) for track in self.tracks]
+        for number, track in enumerate(self.tracks):
+            for later in self.tracks[number + 1:]:
+                if (track.first < later.first <= track.last + 1 + 2 * MAX_LEAD and track.land & later.land
+                        and any(all(mine & others for mine, others in zip(track.fighters, later.fighters[::step])) for step in (1, -1))):
+                    track.later.append(later)
+                    later.earlier.append(track)
 
     def _choose(self, turn, fronts):
         """Return the fronts of a turn that have numbers. The numbers of two fronts do not overlap."""
@@ -421,28 +446,55 @@ class FrontNumbers:
                 values[SOLDIERS] = [sum(turns[number].soldiers(front.land, fighters).values()) for fighters in front.fighters]
             rows.insert(place, values)
         return SimpleNamespace(first=first, last=last, rows=np.array(rows), angles=[front.angle for _number, front in track],
-                               countries=[front.countries for _number, front in track])
+                               countries=[front.countries for _number, front in track],
+                               land=set().union(*(front.land for _number, front in track)),
+                               fighters=[set().union(*(front.fighters[place] for _number, front in track)) for place in (0, 1)],
+                               earlier=[], later=[])
 
-    def _opacity(self, track, position, fade):
-        """Return how visible a front is, from 0 to 1. It starts to appear on its first turn, and to disappear after its last one."""
+    @staticmethod
+    def _border_time(track, turn, starts, border_time):
+        first, second = track.fighters
+        return border_time(turn, starts, lambda province, winner, loser: province in track.land and (
+            winner in first and loser in second or winner in second and loser in first))
+
+    def _end(self, track, border_time):
+        """Return when a front starts to disappear. A front that takes its place appears at that time."""
         end = track.last + 1
-        if position < track.first or position >= end + fade:
-            return 0
-        if not fade:
-            return 1
-        # A front that is there at the start of the recording does not appear, and one at its end does not disappear.
-        opacity = 1 if not track.first else min(1, (min(position, end) - track.first) / fade)
-        return opacity if track.last == self.last_turn else max(0, opacity - max(0, position - end) / fade)
+        if track.last == self.last_turn:
+            return math.inf
+        return max(end, min([self._border_time(track, end, False, border_time), *(later.first for later in track.later)]))
 
-    def at(self, position, turns, weights, fade):
+    def _start(self, track, border_time):
+        """Return when a front starts to appear."""
+        if not track.first:
+            return -math.inf
+        start = self._border_time(track, track.first, True, border_time)
+        return min(track.first, max([start, *(self._end(earlier, border_time) for earlier in track.earlier)]))
+
+    def _opacity(self, track, position, fade, border_time):
+        """Return how visible a front is, from 0 to 1.
+
+        A front that is there at the start of the recording does not appear, and one at its end does not disappear.
+        """
+        end = track.last + 1
+        if position < track.first - MAX_LEAD or position >= end + MAX_LEAD + fade:
+            return 0
+        # Look for moving borders only when they can change the result.
+        return fade_opacity(position, self._start(track, border_time) if position < track.first + fade else -math.inf,
+                            self._end(track, border_time) if position >= end else math.inf, fade)
+
+    def at(self, position, turns, weights, fade, border_time=recorded_time):
         """Return each visible front with its values, the angle of its text, its opacity, its countries, and their records.
 
         weights mix the values of these turns. fade is the time that a number
-        takes to appear or disappear, in turns.
+        takes to appear or disappear, in turns. border_time(turn, starts,
+        involves) returns when the borders of a front that starts or ends on
+        this turn start or stop to move. involves(province, winner, loser)
+        selects the captures.
         """
         fronts = []
         for track in self.tracks:
-            opacity = self._opacity(track, position, fade)
+            opacity = self._opacity(track, position, fade, border_time)
             if opacity > 0:
                 rows = track.rows[np.clip(np.array(turns) - track.first + 1, 0, len(track.rows) - 1)]
                 values = np.array(weights) @ rows
@@ -450,7 +502,7 @@ class FrontNumbers:
                 values[SOLDIERS] = np.maximum(values[SOLDIERS], 0)
                 for (_along, across, _soldiers), sign in zip(SIDE_VALUES, (1, -1)):
                     values[across] = sign * max(sign * values[across], values[HEIGHT] * SIDE_GAP / 2)
-                shown = min(int(position), track.last) - track.first
+                shown = max(track.first, min(int(position), track.last)) - track.first
                 fronts.append(SimpleNamespace(
                     values=values, angle=country_names.readable_angle(_text_angle(values[DIRECTION]), track.angles[shown]),
                     opacity=opacity, countries=track.countries[shown], nations=self.nations[track.first + shown]))
