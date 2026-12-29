@@ -33,7 +33,7 @@ JOIN_DISTANCE = 2
 SMALL_PART = 0.1
 #: A front has no numbers if it lasts at most this many turns, and its start and its end are both in the recording.
 #: The player can change this value.
-SHORT_TURNS = 2
+SHORT_TURNS = 1
 #: A beachhead holds at most this many provinces. It has no numbers if a front between the same two sides, with more
 #: soldiers of its side, is at most this many provinces away over land.
 BEACHHEAD_LAND = 3
