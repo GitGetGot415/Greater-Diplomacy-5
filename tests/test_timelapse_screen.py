@@ -346,9 +346,9 @@ class TimelapseMapTests(TimelapseTestCase):
             for smooth in (False, True):
                 for position in (0, 0.5, 0.99, 1, 1.5, 2, 2.99, 3, 3.5, 4):
                     with self.subTest(smooth=smooth, position=position):
-                        numbers = picture(position, smooth=smooth, show_fronts=True)
+                        numbers = picture(position, smooth=smooth, short_turns=0, show_fronts=True)
                         self.assertEqual(numbers != picture(position, smooth=smooth), 1 <= position < 3)
-                        flags = picture(position, smooth=smooth, show_fronts=True, front_flags=True)
+                        flags = picture(position, smooth=smooth, short_turns=0, show_fronts=True, front_flags=True)
                         self.assertEqual(flags != numbers, 1 <= position < 3)
 
     def test_the_factions_view_uses_the_colors_and_names_of_the_factions(self):
@@ -438,7 +438,7 @@ class TimelapseMapTests(TimelapseTestCase):
                         mock.patch("ui.rendering.front_numbers.FrontNumbers.draw") as draw:
                     for step in range(10 * (len(owned) - 1) + 1):
                         position = step / 10
-                        glow = bool(self.glow(turn_map, position, smooth=smooth, show_fronts=True))
+                        glow = bool(self.glow(turn_map, position, smooth=smooth, short_turns=0, show_fronts=True))
                         self.assertEqual(bool(draw.call_args.args[2]), glow, position)
                         picture = turn_map.frame(position, (192, 34), show_names=False, smooth=smooth)
                         row = [tuple(picture.get_at((x, 16)))[:3] for x in range(192)]

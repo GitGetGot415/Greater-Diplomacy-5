@@ -187,20 +187,26 @@ def faction_request_leadership_error(sender, target, action, nation_data):
     return None
 
 
+def get_integrated_overlord(nation, nation_data, keeps=lambda record: False):
+    """Return the country that an integrated puppet belongs to, or the country itself.
+
+    keeps(record) stops at an integrated puppet that acts for itself.
+    """
+    visited = set()
+    while nation in nation_data and nation not in visited:
+        visited.add(nation)
+        record = nation_data[nation]
+        master = record.get("master")
+        if record.get("puppet_type") != c.PUPPET_TYPE_INTEGRATED or keeps(record) or not master or master not in nation_data:
+            break
+        nation = master
+    return nation
+
+
 def resolve_integrated_puppet_owner(province, new_owner, nation_data):
     """Route an integrated subject's non-starting conquest to its overlord."""
-    visited = set()
-    while new_owner in nation_data and new_owner not in visited:
-        visited.add(new_owner)
-        nation = nation_data[new_owner]
-        if (nation.get("puppet_type") == c.PUPPET_TYPE_INTEGRATED
-                and province["id"] not in nation.get("spawned_territories", ())):
-            master = nation.get("master")
-            if master and master in nation_data:
-                new_owner = master
-                continue
-        break
-    return new_owner
+    return get_integrated_overlord(new_owner, nation_data,
+                                   lambda record: province["id"] in record.get("spawned_territories", ()))
 
 
 def get_faction_core_transfer_target(capturer, province, nation_data):

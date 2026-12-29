@@ -4,6 +4,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
+import data.constants as c
 from data import queries
 from data.queries import strength
 from ui.rendering import front_numbers
@@ -64,7 +65,7 @@ class FrontNumberTests(unittest.TestCase):
                 labels.setdefault(names[side], []).append({"soldiers": soldiers, "cx": place[0], "countries": countries})
         return labels
 
-    def history(self, columns, turns, wars=(("A", "B"),), short_turns=front_numbers.SHORT_TURNS, **options):
+    def history(self, columns, turns, wars=(("A", "B"),), short_turns=0, **options):
         """The numbers of several turns. Each turn has the owner of each column, or of each province color, and the units."""
         world = self.world(columns, **options)
         nations = {name: {} for turn in turns for name in "ABC"}
@@ -497,6 +498,19 @@ class FrontNumberTests(unittest.TestCase):
                          {"Pact": [["C", "A"]], "B": [["B"]]})
         hidden = self.fronts("AAB", [("A", "B")], {1: [unit("A")]})
         self.assertEqual([label["countries"] for labels in hidden.values() for label in labels], [[], []])
+
+    def test_an_integrated_puppet_has_the_flag_of_its_master(self):
+        world = self.world(4)
+        owners = {color: "PPBB"[color[0]] for color in world.map_data}
+        for kind, master, flags in ((c.PUPPET_TYPE_INTEGRATED, "A", ["A", "C"]), (c.PUPPET_TYPE_AUTONOMOUS, "A", ["C", "P", "A"]),
+                                    (c.PUPPET_TYPE_INTEGRATED, "P", ["C", "P", "A"])):
+            with self.subTest(kind=kind, master=master):
+                nations = {**{name: {"at_war_with": ["B"], "faction": "Pact"} for name in "ACP"}, "B": {}}
+                nations["P"] = {**nations["P"], "master": master, "puppet_type": kind}
+                # The soldiers of the master and the puppet count together.
+                units = {(1, 0, 0): [unit("P", 40), unit("A", 30), unit("C", 50)]}
+                front, = front_numbers.FrontNumbers(world, [(owners, units, nations)], show_flags=True).tracks
+                self.assertIn(flags, front.countries[0])
 
     def test_flags_keep_their_order_when_the_armies_change(self):
         world = self.world(4)

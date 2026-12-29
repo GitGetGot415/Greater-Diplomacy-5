@@ -345,11 +345,14 @@ def _count_soldiers(turn, fronts):
             place = front.sides.index(side)
             soldiers = turn.soldiers(area, front.fighters[place])
             front.soldiers[place] = sum(soldiers.values())
-            # A country with land at the border is also there without soldiers.
-            present = front.owners[place] | soldiers.keys()
+            # A country with land at the border is also there without soldiers. An integrated puppet has the flag of its master.
+            flags = dict.fromkeys((queries.get_integrated_overlord(country, turn.nations) for country in front.owners[place]), 0)
+            for country, number in soldiers.items():
+                master = queries.get_integrated_overlord(country, turn.nations)
+                flags[master] = flags.get(master, 0) + number
             # The flags keep their order, so they do not change places each turn.
-            earlier = [country for country in front.before.countries[place] if country in present] if front.before else []
-            front.countries[place] = earlier + sorted(present.difference(earlier), key=lambda country: (-soldiers.get(country, 0), country))
+            earlier = [country for country in front.before.countries[place] if country in flags] if front.before else []
+            front.countries[place] = earlier + sorted(flags.keys() - set(earlier), key=lambda country: (-flags[country], country))
 
 
 def _landing_land(turn, front, main, place):
