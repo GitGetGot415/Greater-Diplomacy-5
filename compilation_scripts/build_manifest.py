@@ -3,7 +3,7 @@
 This module must remain safe to import without game or packaging engines.
 """
 
-from data.io.game_files import ASSETS_ROOT_DIR, DESKTOP_SOURCE_FILES, EXPORTS_DIR, NATIVE_BINARIES, SOURCE_FILES, SOURCE_PACKAGES
+from data.io.game_files import ASSETS_ROOT_DIR, DESKTOP_SOURCE_FILES, EXPORTS_DIR, NATIVE_BINARIES, SOURCE_FILES, SOURCE_PACKAGES, VIDEO_ENCODERS
 from data.io.starting_defaults import STARTING_DEFAULTS_PATH
 
 WINDOWS_DIST_DIR = "dist/windows"
@@ -165,7 +165,7 @@ def frozen_arguments(dist_dir, binary_separator, *, native_packages=NATIVE_PACKA
 
 def windows_arguments():
     """Return the PyInstaller arguments for the Windows build, which runs on Windows."""
-    return frozen_arguments(WINDOWS_DIST_DIR, ";")
+    return frozen_arguments(WINDOWS_DIST_DIR, ";", extra_binaries=(VIDEO_ENCODERS["Windows"],))
 
 
 def windows7_arguments(extra_binaries=()):
@@ -181,4 +181,4 @@ def windows7_arguments(extra_binaries=()):
 
 def linux_arguments():
     """Return the PyInstaller arguments for the Linux build, which runs on Linux."""
-    return frozen_arguments(LINUX_DIST_DIR, ":")
+    return frozen_arguments(LINUX_DIST_DIR, ":", extra_binaries=(VIDEO_ENCODERS["Linux"],))
