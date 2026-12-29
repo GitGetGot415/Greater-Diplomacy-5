@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from data import queries
+from data.queries import strength
 from ui.rendering import front_numbers
 
 LIBRARY = {"Infantry": {"cost_manpower": 1000}, "Ship": {"cost_manpower": 1000, "naval_unit": True},
@@ -19,9 +20,11 @@ def unit(owner, health=100, **fields):
 
 class FrontNumberTests(unittest.TestCase):
     def setUp(self):
-        library = mock.patch.object(queries, "get_unit_library", return_value=LIBRARY)
-        library.start()
-        self.addCleanup(library.stop)
+        # With one soldier for each manpower, the expected numbers are easy to read.
+        for patcher in (mock.patch.object(queries, "get_unit_library", return_value=LIBRARY),
+                        mock.patch.object(strength, "SOLDIERS_PER_MANPOWER", 1)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def world(self, columns, loop_map=False, water=()):
         """A grid of provinces. The color (column, row, 0) names each one."""
@@ -60,6 +63,8 @@ class FrontNumberTests(unittest.TestCase):
     def test_soldiers_follow_manpower_and_health_and_only_land_units_have_them(self):
         self.assertEqual(queries.get_unit_soldiers(unit("A", 60)), 600)
         self.assertEqual(queries.get_unit_soldiers(unit("A", type="Truck (Infantry)", original_type="Infantry")), 1000)
+        with mock.patch.object(strength, "SOLDIERS_PER_MANPOWER", 7):
+            self.assertEqual(queries.get_unit_soldiers(unit("A", 60)), 7 * 600)
         for other in ("Ship", "Plane", "Removed Unit"):
             with self.subTest(other):
                 self.assertEqual(queries.get_unit_soldiers(unit("A", type=other)), 0)
