@@ -51953,7 +51953,7 @@
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
     "resources": {},
-    "cores": ["Mapuche"],
+    "cores": ["Chile", "Mapuche"],
     "json_key": "(49, 8, 0)",
     "map_color": [49, 8, 0]
   },
@@ -52056,7 +52056,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Mapuche"],
+    "cores": ["Argentina", "Mapuche"],
     "json_key": "(54, 8, 0)",
     "map_color": [54, 8, 0]
   },
@@ -52231,7 +52231,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["Mapuche"],
+    "cores": ["Argentina", "Mapuche"],
     "json_key": "(60, 8, 0)",
     "map_color": [60, 8, 0]
   },
@@ -52393,7 +52393,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -52674,7 +52676,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Argentina"],
     "json_key": "(82, 8, 0)",
     "map_color": [82, 8, 0]
   },
@@ -53188,7 +53190,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Chile"],
     "json_key": "(105, 8, 0)",
     "map_color": [105, 8, 0]
   },
@@ -53310,7 +53312,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Argentina"],
     "json_key": "(111, 8, 0)",
     "map_color": [111, 8, 0]
   },
@@ -53395,7 +53397,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Argentina"],
     "json_key": "(116, 8, 0)",
     "map_color": [116, 8, 0]
   },
@@ -53464,7 +53466,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Chile"],
     "json_key": "(119, 8, 0)",
     "map_color": [119, 8, 0]
   },
@@ -53532,7 +53534,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": [],
+    "cores": ["Argentina"],
     "json_key": "(123, 8, 0)",
     "map_color": [123, 8, 0]
   },
