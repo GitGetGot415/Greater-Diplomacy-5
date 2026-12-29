@@ -51,6 +51,35 @@ class CountryNameLabelTests(unittest.TestCase):
         self.draw()
         self.assertFalse(hasattr(self.game, "country_name_surfs"))
 
+    def drawn_opacities(self, *blobs):
+        """The opacity of each name that is drawn, largest landmass first."""
+        self.game.country_text_blobs = [{**_blob("PLAIN"), "spread": -number, **blob} for number, blob in enumerate(blobs)]
+        self.country_names.clear_country_name_cache(self.game)
+        opacities = []
+
+        def label(*_):
+            text, shadow = mock.MagicMock(), mock.MagicMock()
+            text.get_rect.return_value = self.pygame.Rect(0, 0, 1, 1)
+            text.set_alpha.side_effect = opacities.append
+            return text, shadow
+
+        with mock.patch.object(self.country_names.queries, "world_to_screen", return_value=(5, 5)), \
+                mock.patch.object(self.country_names, "_transformed_name_surfaces", side_effect=label):
+            self.country_names.draw_country_names(self.game, mock.MagicMock(
+                get_width=lambda: 10, get_height=lambda: 10))
+        return opacities
+
+    def test_a_small_landmass_has_no_second_name(self):
+        small = {"count": self.country_names.NAME_MIN_TILES_TO_SHOW}
+        self.assertEqual(self.drawn_opacities({}, small), [255])
+        self.assertEqual(self.drawn_opacities(small, small), [255])
+
+    def test_a_fading_name_gives_way_to_the_next_small_name(self):
+        small = {"count": self.country_names.NAME_MIN_TILES_TO_SHOW}
+        self.assertEqual(self.drawn_opacities({**small, "opacity": 55}, small), [55, 200])
+        self.assertEqual(self.drawn_opacities({**small, "opacity": 55}, {**small, "opacity": 100}), [55, 100])
+        self.assertEqual(self.drawn_opacities({**small, "opacity": 0}, small), [255])
+
 
 if __name__ == "__main__":
     unittest.main()

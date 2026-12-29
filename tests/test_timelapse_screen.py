@@ -138,6 +138,15 @@ class TimelapseMapTests(TimelapseTestCase):
                 smooth, recorded = (turn_map.frame(turn, self.SIZE, smooth=smooth) for smooth in (True, False))
                 self.assertEqual(pygame.image.tobytes(smooth, "RGB"), pygame.image.tobytes(recorded, "RGB"))
 
+    def test_the_name_of_one_province_does_not_flash_with_smooth_borders(self):
+        turn_map = strip_map((1,) * 6)
+        counts = set()
+        for step in range(101):
+            turn_map.frame(step / 20, (64, 36), smooth=True)
+            counts.update(blob["count"] for blob in turn_map.names.country_text_blobs if blob["owner"] == "A")
+        # The label code hides a name with less than one province.
+        self.assertEqual(counts, {1})
+
     def test_a_smooth_name_has_no_sudden_change_at_a_turn(self):
         def speed_changes(smooth):
             turn_map = strip_map((1, 1, 2, 2, 3, 3, 4, 4))

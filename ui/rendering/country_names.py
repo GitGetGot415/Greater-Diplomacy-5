@@ -118,7 +118,7 @@ def draw_country_names(map_screen, surface, *, smooth=False):
                         f_shadow = name_font.render(fac, True, (20, 20, 20)).convert_alpha()
                         map_screen.faction_name_surfs[c_id] = (f_surf, f_shadow)
 
-            drawn_countries = set()
+            drawn_countries = {} # The strongest opacity of each country's names so far
             drawn_factions = set() # Keep track of which factions have already been drawn!
             
             # Pick which blobs to use based on map mode
@@ -140,7 +140,17 @@ def draw_country_names(map_screen, surface, *, smooth=False):
             
             for blob in sorted_blobs:
                 country = blob["owner"]
-                
+                opacity = blob.get("opacity", 255)
+
+                # Skip small island groups based on the toggle and if the country already has a name.
+                # A name that fades out leaves the rest of its opacity to the country's next small name.
+                if blob["count"] <= NAME_MIN_TILES_TO_SHOW:
+                    opacity = min(opacity, 255 - drawn_countries.get(country, 0))
+                    if opacity <= 0:
+                        continue
+                    if blob["count"] < NAME_ABS_MIN_TILES_TO_SHOW and not SHOW_SMALL_TERRITORY_NAMES:
+                        continue
+
                 # Check which mode we are in to swap the lookup table
                 if map_screen.base_layer == "FACTIONS":
                     # If we are in Faction mode, skip countries without factions
@@ -148,25 +158,10 @@ def draw_country_names(map_screen, surface, *, smooth=False):
                     if not fac_name:
                         continue
                     
-                    # Skip small island groups based on the toggle and if the country already has a name
-                    # This allows the faction name to appear on EVERY country in the faction, 
+                    # The faction name appears on EVERY country in the faction,
                     # rather than just once for the whole faction!
-
-                    if blob["count"] <= NAME_MIN_TILES_TO_SHOW:
-                        if country in drawn_countries:
-                            continue
-                        if blob["count"] < NAME_ABS_MIN_TILES_TO_SHOW and not SHOW_SMALL_TERRITORY_NAMES:
-                            continue
-                        
                     surf, shadow = map_screen.faction_name_surfs.get(country, (None, None))
                 else:
-                    # Skip small island groups based on the toggle and if the country already has a name
-                    if blob["count"] <= NAME_MIN_TILES_TO_SHOW:
-                        if country in drawn_countries:
-                            continue
-                        if blob["count"] < NAME_ABS_MIN_TILES_TO_SHOW and not SHOW_SMALL_TERRITORY_NAMES:
-                            continue
-                    
                     surf, shadow = map_screen.country_name_surfs.get(country, (None, None))
                     
                 if not surf: continue
@@ -185,7 +180,6 @@ def draw_country_names(map_screen, surface, *, smooth=False):
                             map_screen, surf, shadow, blob, smooth)
                         if scaled_text is not None:
                             # Two landmasses of one country can share these surfaces.
-                            opacity = blob.get("opacity", 255)
                             scaled_text.set_alpha(opacity)
                             scaled_shadow.set_alpha(opacity)
                             # Center the rotated rect exactly on the calculated coordinates
@@ -195,7 +189,7 @@ def draw_country_names(map_screen, surface, *, smooth=False):
                             surface.blit(scaled_text, txt_rect)
                             
                             # Record that this text block has successfully been drawn
-                            drawn_countries.add(country)
+                            drawn_countries[country] = max(opacity, drawn_countries.get(country, 0))
                             if map_screen.base_layer == "FACTIONS":
                                 fac_name = queries.get_country_faction(country, map_screen.world.nation_data).upper()
                                 drawn_factions.add(fac_name)

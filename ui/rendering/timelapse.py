@@ -736,6 +736,8 @@ class _MovingNames:
         if self.country_text_blobs:
             for shown, (*place, opacity) in zip(self.country_text_blobs, np.einsum("nti,t->ni", self.moves, weights).tolist()):
                 shown.update(zip(self.BLENDED, place), opacity=round(255 * max(0, min(opacity, 1))))
+                # The mix gives 0.9999 for one province, and the label code hides a name with less than one.
+                shown["count"] = round(shown["count"])
 
     def _set_names(self, blobs, nations):
         self.world.nation_data = nations
