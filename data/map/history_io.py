@@ -27,9 +27,11 @@ PLAIN_NAME = "history.json"
 DELTA_FORMAT = "gd5-history-delta-v1"
 
 #: What a picture of the map needs from a snapshot. A nested dict lists the kept
-#: fields of a record. ANY_KEY stands for every key. True keeps the whole value.
+#: fields of a record. ANY_KEY stands for every key. A list holds the kept fields of
+#: each of its entries. True keeps the whole value.
 ANY_KEY = "*"
-MAP_FIELDS = {"date_str": True, "provinces": {ANY_KEY: {"owner": True}},
+MAP_FIELDS = {"date_str": True,
+              "provinces": {ANY_KEY: {"owner": True, "units": [{"owner": True, "_previous_province_id": True}]}},
               "nation_data": {ANY_KEY: {"name": True, "color": True}}}
 
 
@@ -199,7 +201,9 @@ def _restore_delta(previous, delta):
 
 def _keep_fields(value, fields):
     """Copy a snapshot value with only the listed fields."""
-    if fields is True or not isinstance(value, dict):
+    if isinstance(fields, list) and isinstance(value, (list, tuple)):
+        return [_keep_fields(item, fields[0]) for item in value]
+    if not isinstance(fields, dict) or not isinstance(value, dict):
         return value
     if ANY_KEY in fields:
         return {key: _keep_fields(item, fields[ANY_KEY]) for key, item in value.items()}
@@ -212,7 +216,10 @@ def _keep_delta_fields(delta, fields):
         return delta
     if delta[0] == "set" and len(delta) == 2:
         return ["set", _keep_fields(delta[1], fields)]
-    if delta[0] == "dict" and len(delta) == 4 and isinstance(delta[2], dict):
+    if delta[0] == "list" and len(delta) in (3, 4) and isinstance(delta[2], dict) and isinstance(fields, list):
+        changes = {key: _keep_delta_fields(change, fields[0]) for key, change in delta[2].items()}
+        return ["list", delta[1], changes, *delta[3:]]
+    if delta[0] == "dict" and len(delta) == 4 and isinstance(delta[2], dict) and isinstance(fields, dict):
         every = fields.get(ANY_KEY)
         changes = {key: _keep_delta_fields(change, every or fields[key])
                    for key, change in delta[2].items() if every or key in fields}

@@ -79,6 +79,18 @@ class TimelapseMapTests(TimelapseTestCase):
         self.assertEqual(middle.get_at(far), start.get_at(far))
         self.assertNotEqual(start.get_at(far), end.get_at(far))
 
+    def test_a_capture_from_foreign_land_spreads_from_the_side_of_the_units(self):
+        near, far = (340, 170), (600, 170)
+        # A has no land. Its units attack B from the land of C. An ally of A can also take the land for A.
+        for unit_owner, origin, from_the_side in (("A", 1, True), ("C", 1, True), ("B", 1, False), ("A", None, False)):
+            with self.subTest(unit_owner=unit_owner, origin=origin):
+                turn_map = two_province_map([("C", "B"), ("C", "A")])
+                units = [{"owner": unit_owner, "_previous_province_id": origin}]
+                turn_map.turns[1][1]["provinces"]["right"]["units"] = units
+                start, early = (turn_map.frame(position, self.SIZE, show_names=False) for position in (0, 0.3))
+                changed = [early.get_at(place) != start.get_at(place) for place in (near, far)]
+                self.assertEqual(changed, [from_the_side, False])
+
     def test_the_spread_starts_and_ends_on_the_recorded_turns(self):
         turn_map = two_province_map([("A", "B"), ("A", "A")])
         view = pygame.Rect((0, 0), (self.SIZE[0], 340))

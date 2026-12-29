@@ -9,11 +9,11 @@ from ui.rendering.capture_spread import SlotPixels, capture_delays
 A, B = 1, 2
 
 
-def delays(columns, old, new, group, loop_map=False):
+def delays(columns, old, new, group, loop_map=False, entries=()):
     """Delays along a map strip. columns gives the province slot of each column."""
     slots = np.repeat(np.array(columns)[:, None], 3, axis=1)
     captured = SlotPixels(slots, len(group)).of(np.flatnonzero(group))
-    result = capture_delays(slots, captured, np.array(old), np.array(new), np.array(group), loop_map)
+    result = capture_delays(slots, captured, np.array(old), np.array(new), np.array(group), loop_map, entries)
     return result[:, 1]
 
 
@@ -32,6 +32,18 @@ class CaptureDelayTests(unittest.TestCase):
         captured = row[4:13]
         self.assertEqual(captured.argmin(), 4)
         np.testing.assert_allclose(captured, captured[::-1])
+
+    def test_a_capture_without_a_border_starts_where_the_units_entered(self):
+        columns, owners = [0] * 4 + [1] * 9 + [2] * 4, ([B, B, B], [B, A, B], [0, 1, 0])
+        for origin, first in ((0, 0), (2, 8)):
+            with self.subTest(origin=origin):
+                captured = delays(columns, *owners, entries=[(1, origin)])[4:13]
+                self.assertEqual(captured.argmin(), first)
+                self.assertEqual(captured.argmax(), 8 - first)
+
+    def test_a_capture_with_a_border_starts_at_the_border(self):
+        columns, owners = [0] * 4 + [1] * 9 + [2] * 4, ([A, B, B], [A, A, B], [0, 1, 0])
+        np.testing.assert_array_equal(delays(columns, *owners, entries=[(1, 2)]), delays(columns, *owners))
 
     def test_only_a_looping_map_spreads_across_its_edge(self):
         columns = [1] * 6 + [2] * 6 + [0] * 4

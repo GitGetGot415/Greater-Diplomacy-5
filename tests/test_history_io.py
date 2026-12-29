@@ -36,6 +36,10 @@ def map_fields(history):
             if records in snapshot:
                 turns[turn][records] = {name: {key: record[key] for key in kept if key in record}
                                         for name, record in snapshot[records].items()}
+        for name, record in snapshot.get("provinces", {}).items():
+            if "units" in record:
+                turns[turn]["provinces"][name]["units"] = [
+                    {key: unit[key] for key in ("owner", "_previous_province_id") if key in unit} for unit in record["units"]]
     return turns
 
 
@@ -74,13 +78,18 @@ class HistoryIOTests(unittest.TestCase):
         self.assertEqual(history_io.read_map_turns(self.dir), {})
 
     def test_map_turns_support_full_and_delta_files_in_both_storage_forms(self):
+        first, second = ({"unit_id": name, "owner": "A", "health": 5} for name in ("first", "second"))
+        moved = dict(second, health=4, _previous_province_id=3)
         history = {
+            "6": {"date_str": "First date", "nation_data": {}, "provinces": {"a": {"owner": "A", "units": [second]}}},
             "7": {"date_str": "First date", "nation_data": {"A": {"materials": 10, "color": [1, 2, 3]}},
-                  "provinces": {"a": {"owner": "A", "units": [1]}, "b": {"owner": "A"}}},
+                  "provinces": {"a": {"owner": "A", "units": [first, second]}, "b": {"owner": "A"}}},
+            "8": {"date_str": "First date", "nation_data": {"A": {"materials": 10, "color": [1, 2, 3]}},
+                  "provinces": {"a": {"owner": "A", "units": [first, moved]}, "b": {"owner": "A"}}},
             "9": {"date_str": "First date", "provinces": {"b": {"owner": "B"}, "a": {"owner": "A", "units": []}},
                   "nation_data": {"B": {"materials": 20, "name": "Bruland"}, "A": {"color": [4, 5, 6]}}},
             "10": {"nation_data": {}},
-            "11": {"date_str": "Last date", "nation_data": {}, "provinces": {"a": {"units": [2]}}, "wars": {"A": ["B"]}},
+            "11": {"date_str": "Last date", "nation_data": {}, "provinces": {"a": {"units": [first]}}, "wars": {"A": ["B"]}},
         }
         expected = map_fields(history)
         for filename, opener in ((history_io.PLAIN_NAME, open), (history_io.GZ_NAME, gzip.open)):

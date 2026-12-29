@@ -281,6 +281,22 @@ class TimelapseMap:
                         waiting.append(color)
         return groups
 
+    def _capture_entries(self, index, old, new, groups):
+        """Return pairs of a captured province and the province that its units came from."""
+        colors = {province["id"]: color for color, province in self.world.map_data.items()}
+        snapshots = self.turns[index + 1][1].get("provinces", {})
+        entries = set()
+        for color, group in groups.items():
+            units = snapshots.get(self.json_keys[color], {}).get("units", ())
+            # An ally can take land for a country that has no units there.
+            units = ([unit for unit in units if unit.get("owner") == new[color]]
+                     or [unit for unit in units if unit.get("owner") != old[color]])
+            neighbors = self.world.map_data[color].get("neighbors", ())
+            for origin in {unit.get("_previous_province_id") for unit in units}.intersection(neighbors):
+                if origin in colors and groups.get(colors[origin]) != group:
+                    entries.add((color, colors[origin]))
+        return entries
+
     def _find_moves(self, index):
         """Return the moving borders between a turn and the next one."""
         old, new = self._owners(index), self._owners(index + 1)
@@ -300,7 +316,10 @@ class TimelapseMap:
                 new_owner[slot] = numbers.setdefault(water or new[color], len(numbers))
                 group[slot] = groups.get(color, 0)
         captured = self.slot_pixels.of(np.flatnonzero(group))
-        delays = capture_spread.capture_delays(slots, captured, old_owner, new_owner, group, self.world.loop_map)
+        entries = [(pixels.slot_for(color), pixels.slot_for(origin))
+                   for color, origin in self._capture_entries(index, old, new, groups)]
+        entries = [pair for pair in entries if None not in pair]
+        delays = capture_spread.capture_delays(slots, captured, old_owner, new_owner, group, self.world.loop_map, entries)
 
         old_colors, new_colors = self._owner_colors(numbers, index, index + 1), self._owner_colors(numbers, index + 1, index)
         new_color = (old_colors != new_colors).any(axis=1)

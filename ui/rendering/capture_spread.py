@@ -1,7 +1,8 @@
 """Find when a captured pixel changes its owner, so that a capture spreads over the map.
 
 History stores one map for each turn. The spread shows a likely direction from
-the border of the new owner, not the movement of real units.
+the border of the new owner. Without such a border, it starts at the side where
+the units entered.
 """
 
 import numpy as np
@@ -61,7 +62,7 @@ def _steps_from(seeds, links):
 
 
 def _group_origins(xs, ys, groups, seeds, width, loop_map):
-    """Return one start point per group: a pixel at the new owner's border, or else the middle."""
+    """Return one start point per group: a pixel where the spread starts, or else the middle."""
     count = int(groups.max()) + 1
     first_x, first_y = np.zeros(count, dtype=np.int64), np.zeros(count, dtype=np.int64)
     first_x[groups], first_y[groups] = xs, ys
@@ -79,14 +80,15 @@ def _across(distance, width, loop_map):
     return (distance + width / 2) % width - width / 2 if loop_map else distance
 
 
-def capture_delays(slots, captured, old_owner, new_owner, group, loop_map):
+def capture_delays(slots, captured, old_owner, new_owner, group, loop_map, entries=()):
     """Return the share of the turn, between 0 and 1, after which each pixel changes its owner.
 
     slots holds the province slot of each pixel. captured is (xs, ys) of the
     pixels in captured provinces. The other arrays have one value for each slot.
     The owners are numbers. group is 0 for land that stays, and one number for
-    neighboring provinces that the same country captured. Other pixels have no
-    delay (NaN).
+    neighboring provinces that the same country captured. entries has pairs of a
+    captured slot and the slot that its units came from. A group that does not
+    touch land of its new owner starts there. Other pixels have no delay (NaN).
     """
     delays = np.full(slots.shape, np.nan, dtype=np.float32)
     xs, ys = captured
@@ -98,7 +100,9 @@ def capture_delays(slots, captured, old_owner, new_owner, group, loop_map):
     numbers[xs, ys] = np.arange(len(xs), dtype=np.int32)
 
     links = []
-    seeds = np.zeros(len(xs), dtype=bool)
+    seeds, entered = np.zeros((2, len(xs)), dtype=bool)
+    # One number for each pair of slots. Two 32-bit slots need 64 bits.
+    entry_numbers = [first * len(group) + second for first, second in entries]
     for step in _STRAIGHT + _DIAGONAL:
         near_x, near_y, inside = _moved(xs, ys, step, slots.shape, loop_map)
         link = np.where(inside, numbers[near_x, near_y], -1)
@@ -107,9 +111,14 @@ def capture_delays(slots, captured, old_owner, new_owner, group, loop_map):
         if step in _STRAIGHT:
             near_slots = slots[near_x, near_y]
             seeds |= inside & (group[near_slots] == 0) & (old_owner[near_slots] == owners)
+            if entry_numbers:
+                entered |= inside & np.isin(own_slots.astype(np.int64) * len(group) + near_slots, entry_numbers)
+    has_border = np.zeros(int(groups.max()) + 1, dtype=bool)
+    has_border[groups[seeds]] = True
+    seeds |= entered & ~has_border[groups]
     distance = _steps_from(seeds, links).astype(np.float32)
 
-    # An island or a landing has no path from the border. It grows from one point.
+    # An island has no path from the border, and some land changes its owner without units. It grows from one point.
     apart = distance < 0
     if apart.any():
         origin_x, origin_y = _group_origins(xs, ys, groups, seeds, slots.shape[0], loop_map)
