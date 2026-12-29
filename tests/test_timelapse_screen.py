@@ -341,8 +341,7 @@ class TimelapseMapTests(TimelapseTestCase):
             frame = turn_map.frame(position, self.SIZE, show_names=False, **options)
             return hash(pygame.image.tobytes(frame.subsurface((0, 0, 640, 340)), "RGB"))
 
-        with mock.patch("ui.rendering.front_numbers.MIN_FRONT_PROVINCES", 2), \
-                mock.patch("data.queries.get_unit_library", return_value={"Infantry": {"cost_manpower": 1000}}):
+        with mock.patch("data.queries.get_unit_library", return_value={"Infantry": {"cost_manpower": 1000}}):
             for smooth in (False, True):
                 for position in (0, 0.5, 0.99, 1, 1.5, 2, 2.99, 3, 3.5, 4):
                     with self.subTest(smooth=smooth, position=position):

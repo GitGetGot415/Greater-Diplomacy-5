@@ -1,9 +1,11 @@
 """Find the frontlines of the recorded turns, and draw the number of soldiers on each side at any time between them.
 
-A front is a group of nearby borders between the land of two sides at war. A
-side is a faction, or one country without a faction. The two numbers of a front
-share one angle and keep their distance, so they turn with the front together.
-The flags of the countries on a side can follow its number.
+A front is a group of nearby borders between the land of two sides at war, or a
+landing: troops in enemy land, away from the land of their own side. A side is a
+faction, or one country without a faction. The two numbers of a front share one
+angle and keep their distance, so they turn with the front together. Their size
+follows the length of the front. The flags of the countries on a side can follow
+its number.
 """
 
 import math
@@ -22,14 +24,18 @@ from ui.widgets import flag_icons
 
 #: How many provinces behind the border a unit can be and still count.
 FRONT_DEPTH = 2
-#: A front with fewer provinces, counting both sides, gets no numbers. A front that already has numbers keeps them.
-MIN_FRONT_PROVINCES = 4
+#: Borders and landings of the same two sides are one front if they are this many provinces apart.
+JOIN_DISTANCE = 2
 #: Where the numbers of two fronts overlap, the front with more soldiers wins. One that already has numbers counts this many times.
 KEEP_WEIGHT = 2
-#: The height of a number, as a share of the length of its front.
-HEIGHT_SHARE = 1 / 7
-#: The smallest and largest height, as shares of the map width.
-MIN_HEIGHT, MAX_HEIGHT = 1 / 110, 1 / 45
+#: A front with four times the length has numbers of twice the height. This is the height for a front as long as the map
+#: is wide, and the smallest height, as shares of the map width.
+HEIGHT_SCALE = 0.065
+MIN_HEIGHT = 1 / 200
+#: Close to a front with more soldiers, the numbers of a front get this much smaller in each step, down to MIN_HEIGHT.
+SHRINK_STEP = 0.8
+#: Then they move to the closest free place, up to this distance in number heights.
+MAX_MOVE = 7
 #: The distance between the numbers of the two sides, in number heights.
 SIDE_GAP = 1.5
 #: The width of a character, as a share of its height.
@@ -40,7 +46,7 @@ FLAG_GAP = 0.1
 #: More flags than this use two rows of smaller flags.
 MAX_FLAGS_IN_ONE_ROW = 2
 #: How often to push the numbers of close fronts apart in one picture.
-PUSH_ROUNDS = 4
+PUSH_ROUNDS = 8
 
 # The values of a front: its middle, its direction in degrees, the height of its numbers, and for each
 # side the place of the number along and across the front, and the soldiers.
@@ -119,12 +125,23 @@ class _Turn:
 def _find_fronts(turn):
     """Return every front of a turn. Each list in a front has one entry for each side."""
     borders = defaultdict(lambda: defaultdict(set))
+    landings = defaultdict(lambda: defaultdict(set))
     for province in turn.land:
         owner = turn.owners[province]
         for neighbor in turn.neighbors(province):
             other = turn.owners[neighbor]
             if owner != other and turn.side(owner) != turn.side(other) and turn.at_war(owner, other):
                 borders[frozenset((turn.side(owner), turn.side(other)))][turn.side(owner)].add(province)
+        for unit in turn.units.get(province, ()):
+            other = unit.get("owner")
+            if (other != owner and turn.side(owner) != turn.side(other) and turn.at_war(owner, other)
+                    and queries.get_unit_soldiers(unit)):
+                landings[frozenset((turn.side(owner), turn.side(other)))][province].add(other)
+    for sides, provinces in landings.items():
+        at_border = turn.near(dict.fromkeys(set().union(*borders[sides].values())), JOIN_DISTANCE)
+        for province in provinces.keys() - at_border.keys():
+            for side in sides:
+                borders[sides][side].add(province)
     fronts = []
     for border in borders.values():
         sides = sorted(border)
@@ -133,17 +150,20 @@ def _find_fronts(turn):
             # One province between two parts of a border does not split the front.
             group = edge = {min(waiting)}
             while edge:
-                edge = turn.near(dict.fromkeys(edge), 2).keys() & waiting - group
+                edge = turn.near(dict.fromkeys(edge), JOIN_DISTANCE).keys() & waiting - group
                 group = group | edge
             waiting -= group
             provinces = [border[side] & group for side in sides]
-            owners = [{turn.owners[province] for province in own} for own in provinces]
+            # In a landing, the side without land has only units.
+            owners = [{country for province in own for country in {turn.owners[province], *landings[frozenset(sides)][province]}
+                       if turn.side(country) == side}
+                      for side, own in zip(sides, provinces)]
             # A member of a faction can be neutral in this war.
             fighters = [{country for country in turn.nations if turn.side(country) == side
                          and any(turn.at_war(country, enemy) for enemy in enemies)}
                         for side, enemies in zip(sides, reversed(owners))]
             if all(provinces):
-                fronts.append(SimpleNamespace(sides=sides, provinces=provinces, fighters=fighters, before=None,
+                fronts.append(SimpleNamespace(sides=sides, provinces=provinces, owners=owners, fighters=fighters, before=None,
                                               land=turn.near(dict.fromkeys(group), FRONT_DEPTH).keys()))
     return fronts
 
@@ -166,7 +186,7 @@ def _link_fronts(old, new):
         if front.before is None and old_index not in used:
             used.add(old_index)
             front.before = old[old_index]
-            for name in ("sides", "provinces", "fighters"):
+            for name in ("sides", "provinces", "owners", "fighters"):
                 setattr(front, name, getattr(front, name)[::step])
 
 
@@ -190,14 +210,14 @@ def _count_soldiers(turn, fronts):
             soldiers = turn.soldiers(area, front.fighters[place])
             front.soldiers[place] = sum(soldiers.values())
             # A country with land at the border is also there without soldiers.
-            present = {turn.owners[province] for province in front.provinces[place]} | soldiers.keys()
+            present = front.owners[place] | soldiers.keys()
             # The flags keep their order, so they do not change places each turn.
             earlier = [country for country in front.before.countries[place] if country in present] if front.before else []
             front.countries[place] = earlier + sorted(present.difference(earlier), key=lambda country: (-soldiers.get(country, 0), country))
 
 
 def _place_numbers(turn, front):
-    """Set the values of a front."""
+    """Find the place of a front and the full height of its numbers."""
     world = turn.world
     near_x = front.before.values[X] if front.before else turn.land[min(front.provinces[0])]["center"][0]
 
@@ -215,12 +235,12 @@ def _place_numbers(turn, front):
     middle = middle_of(np.concatenate(borders))
     # Each side forms a row along the front, so the distance between the two rows does not count.
     shape = country_names.label_shape(np.concatenate([border - middle_of(border) for border in borders]).tolist())
-    height = max(MIN_HEIGHT * world.map_w, min(shape["length"] * HEIGHT_SHARE, MAX_HEIGHT * world.map_w))
+    front.height = max(MIN_HEIGHT * world.map_w, HEIGHT_SCALE * math.sqrt(shape["length"] * world.map_w))
     places = []
     for side, provinces in zip(front.sides, front.provinces):
         # The border and the land behind it.
         own = [center(province) for province in turn.near(dict.fromkeys(provinces), 1) if turn.side(turn.owners[province]) == side]
-        places.append(middle_of(own) - middle)
+        places.append(middle_of(own or [center(province) for province in provinces]) - middle)
     direction = -shape["angle"]
     apart = np.dot(places[0] - places[1], _axes(direction)[1])
     turned = apart < 0
@@ -228,17 +248,59 @@ def _place_numbers(turn, front):
         def change(angle):
             return (angle - front.before.values[DIRECTION] + 180) % 360 - 180
 
-        if abs(apart) < height * SIDE_GAP / 2:
+        if abs(apart) < front.height * SIDE_GAP / 2:
             # The land of the sides surrounds each other, so there is no clear direction. Keep the earlier one.
             turned = abs(change(direction)) > 90
         direction = front.before.values[DIRECTION] + change(direction + 180 * turned)
     else:
         direction += 180 * turned
-    along, across = _axes(direction)
-    front.values = np.array([*middle, direction, height, *(
-        value for place, soldiers, sign in zip(places, front.soldiers, (1, -1))
-        for value in (np.dot(place, along), sign * max(sign * np.dot(place, across), height * SIDE_GAP / 2), soldiers))])
+    front.middle, front.places, front.direction = middle, places, direction
     front.angle = country_names.readable_angle(_text_angle(direction), front.before.angle if front.before else 0)
+
+
+def _set_values(front, height):
+    """Set the values of a front for numbers of this height."""
+    along, across = _axes(front.direction)
+    front.values = np.array([*front.middle, front.direction, height, *(
+        value for place, soldiers, sign in zip(front.places, front.soldiers, (1, -1))
+        for value in (np.dot(place, along), sign * max(sign * np.dot(place, across), height * SIDE_GAP / 2), soldiers))])
+    _set_shape(front)
+
+
+def _fit(world, front, chosen):
+    """Set the values of a front so that its numbers do not overlap those of the chosen fronts. Return whether they fit."""
+    height, smallest = front.height, MIN_HEIGHT * world.map_w
+    _set_values(front, height)
+    while height > smallest and any(_too_close(world, front, other) for other in chosen):
+        height = max(smallest, height * SHRINK_STEP)
+        _set_values(front, height)
+    before = front.before.move if front.before else (0, 0)
+    # Of two places that are equally close, the one near the place on the turn before is better.
+    for front.move in sorted(_moves(MAX_MOVE), key=lambda move: math.hypot(*move) + math.dist(move, before) / 2):
+        front.values[[X, Y]] = front.middle + np.multiply(front.move, height)
+        if not any(_too_close(world, front, other) for other in chosen):
+            return True
+    return False
+
+
+@lru_cache(maxsize=None)
+def _moves(longest):
+    """The ways to move the numbers of a front, in number heights: not at all, or some steps in one of 16 directions."""
+    return [(0, 0)] + [(step * math.cos(math.tau * part / 16), step * math.sin(math.tau * part / 16))
+                       for step in range(1, longest + 1) for part in range(16)]
+
+
+def _away(world, front, other):
+    """The direction from the middle of another front to the middle of this one."""
+    away = _shortest(world, front.values[[X, Y]] - other.values[[X, Y]])
+    return away / max(math.hypot(*away), 1)
+
+
+def _shortest(world, ways):
+    """Return each way between two places, or the shorter one across the edge of a looping map."""
+    if world.loop_map:
+        ways[..., 0] = (ways[..., 0] + world.map_w / 2) % world.map_w - world.map_w / 2
+    return ways
 
 
 def _axes(direction):
@@ -259,57 +321,49 @@ def _numbers(values):
             for place_along, place_across, _soldiers in SIDE_VALUES]
 
 
-def _reach(front):
-    """How far the numbers and flags of a front can be from its middle."""
-    values = front.values
-    text = max(len(soldiers_text(soldiers)) for soldiers in values[SOLDIERS])
-    flags = max(_flag_places(len(countries))[1] for countries in front.countries)
-    return max(math.hypot(values[along], values[across]) for along, across, _soldiers in SIDE_VALUES) + (text + flags) * values[HEIGHT]
+def _set_shape(front):
+    """Set the lines that the numbers of a front cover, and how far they can be from its middle.
 
-
-def _too_close(world, first_front, second_front):
-    """Return how much the numbers of two fronts overlap, or 0.
-
-    A front has values, the angle of its text, and the countries of each side
-    that show flags. Each number with its flags is a line with a round end, as
-    wide as the number is high.
+    Each number with its flags is a line with a round end, as wide as the
+    number is high. A line is (x, y, direction x, direction y, length), from the
+    middle of the front.
     """
-    most = 0
-    first, second = first_front.values, second_front.values
-    shift = world.map_w * round((first[X] - second[X]) / world.map_w) if world.loop_map else 0
-    if math.hypot(first[X] - second[X] - shift, first[Y] - second[Y]) > _reach(first_front) + _reach(second_front):
+    values = front.values
+    # The flags are at the end of the text, which can read against the direction of the front.
+    along = _axes(-front.angle)[0]
+    front.lines = []
+    for place, soldiers, countries in zip(_numbers(values), values[SOLDIERS], front.countries):
+        half = max(0, len(soldiers_text(soldiers)) * CHARACTER_WIDTH - 1) * values[HEIGHT] / 2
+        start = place - values[[X, Y]] - along * half
+        front.lines.append((*start.tolist(), *along.tolist(), float(2 * half + _flag_places(len(countries))[1] * values[HEIGHT])))
+    front.reach = max(math.hypot(x, y) + length for x, y, _along_x, _along_y, length in front.lines) + values[HEIGHT] / 2
+
+
+def _too_close(world, first, second):
+    """Return how much the numbers of two fronts overlap, or 0."""
+    x, y = _shortest(world, second.values[[X, Y]] - first.values[[X, Y]]).tolist()
+    if math.hypot(x, y) > first.reach + second.reach:
         return 0
-    lines = []
-    for front, move in ((first_front, 0), (second_front, shift)):
-        values = front.values
-        # The flags are at the end of the text, which can read against the direction of the front.
-        along = _axes(-front.angle)[0]
-        lines.append([])
-        for place, soldiers, countries in zip(_numbers(values), values[SOLDIERS], front.countries):
-            half = max(0, len(soldiers_text(soldiers)) * CHARACTER_WIDTH - 1) * values[HEIGHT] / 2
-            start = place + (move, 0) - along * half
-            lines[-1].append((start, along, 2 * half + _flag_places(len(countries))[1] * values[HEIGHT]))
-    for one in lines[0]:
-        for two in lines[1]:
-            most = max(most, (first[HEIGHT] + second[HEIGHT]) / 2 - _line_distance(one, two))
-    return most
+    distance = min(_line_distance(one, (two[0] + x, two[1] + y, *two[2:])) for one in first.lines for two in second.lines)
+    return max(0, (first.values[HEIGHT] + second.values[HEIGHT]) / 2 - distance)
 
 
 def _line_distance(one, two):
-    """Return the shortest distance between two lines. Each is (start, direction, length)."""
-    (start, along, length), (other_start, other_along, other_length) = one, two
-    between = other_start - start
-    turn = along[0] * other_along[1] - along[1] * other_along[0]
+    """Return the shortest distance between two lines."""
+    (x, y, along_x, along_y, length), (other_x, other_y, other_along_x, other_along_y, other_length) = one, two
+    between_x, between_y = other_x - x, other_y - y
+    turn = along_x * other_along_y - along_y * other_along_x
     if abs(turn) > 1e-6:
-        place = (between[0] * other_along[1] - between[1] * other_along[0]) / turn
-        other_place = (between[0] * along[1] - between[1] * along[0]) / turn
+        place = (between_x * other_along_y - between_y * other_along_x) / turn
+        other_place = (between_x * along_y - between_y * along_x) / turn
         if 0 <= place <= length and 0 <= other_place <= other_length:
             return 0
     distances = []
-    for (origin, direction, reach), (end, other, far) in ((one, two), (two, one)):
-        for point in (end, end + other * far):
-            closest = origin + direction * min(max(np.dot(point - origin, direction), 0), reach)
-            distances.append(math.hypot(*(point - closest)))
+    for (x, y, along_x, along_y, length), (end_x, end_y, end_along_x, end_along_y, end_length) in ((one, two), (two, one)):
+        for far in (0, end_length):
+            point_x, point_y = end_x + end_along_x * far - x, end_y + end_along_y * far - y
+            closest = min(max(point_x * along_x + point_y * along_y, 0), length)
+            distances.append(math.hypot(point_x - along_x * closest, point_y - along_y * closest))
     return min(distances)
 
 
@@ -346,7 +400,6 @@ class FrontNumbers:
 
     def _choose(self, turn, fronts):
         """Return the fronts of a turn that have numbers. The numbers of two fronts do not overlap."""
-        fronts = [front for front in fronts if front.before or sum(map(len, front.provinces)) >= MIN_FRONT_PROVINCES]
         _count_soldiers(turn, fronts)
         if not self.show_flags:
             for front in fronts:
@@ -355,7 +408,7 @@ class FrontNumbers:
         for front in sorted(fronts, key=lambda front: -sum(front.soldiers) * (KEEP_WEIGHT if front.before else 1)):
             if sum(front.soldiers) >= 1:
                 _place_numbers(turn, front)
-                if not any(_too_close(self.world, front, other) for other in chosen):
+                if _fit(self.world, front, chosen):
                     chosen.append(front)
         return chosen
 
@@ -406,19 +459,24 @@ class FrontNumbers:
 
     def _push_apart(self, fronts):
         """Move the numbers of fronts that come too close to each other between turns."""
+        for front in fronts:
+            _set_shape(front)
+        if len(fronts) < 2:
+            return
+        reach = np.array([front.reach for front in fronts])
         for _round in range(PUSH_ROUNDS):
+            places = np.array([front.values[[X, Y]] for front in fronts])
+            ways = _shortest(self.world, places[:, None] - places[None])
+            near = np.hypot(ways[..., 0], ways[..., 1]) <= reach[:, None] + reach[None]
             moved = False
-            for index, first in enumerate(fronts):
-                for second in fronts[:index]:
-                    overlap = _too_close(self.world, first, second)
-                    if overlap > 0:
-                        away = first.values[[X, Y]] - second.values[[X, Y]]
-                        if self.world.loop_map:
-                            away[0] = (away[0] + self.world.map_w / 2) % self.world.map_w - self.world.map_w / 2
-                        away *= overlap / 2 / max(math.hypot(*away), 1)
-                        first.values[[X, Y]] += away
-                        second.values[[X, Y]] -= away
-                        moved = True
+            for first, second in np.argwhere(np.tril(near, -1)):
+                first, second = fronts[first], fronts[second]
+                overlap = _too_close(self.world, first, second)
+                if overlap > 0:
+                    away = _away(self.world, first, second) * overlap / 2
+                    first.values[[X, Y]] += away
+                    second.values[[X, Y]] -= away
+                    moved = True
             if not moved:
                 break
 

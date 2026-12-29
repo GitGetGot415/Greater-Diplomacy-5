@@ -110,8 +110,29 @@ class FrontNumberTests(unittest.TestCase):
         self.assertFalse(self.fronts("AABB", [], troops))
         self.assertFalse(self.fronts("AABB", [("A", "B")], {}))
         self.assertFalse(self.fronts("A-B", [("A", "B")], {0: [unit("A")]}, water=(1,)))
-        with mock.patch.object(front_numbers, "MIN_FRONT_PROVINCES", 2 * ROWS + 1):
-            self.assertFalse(self.fronts("AABB", [("A", "B")], troops))
+
+    def test_a_landing_has_its_own_numbers_and_flags(self):
+        # A crosses the sea with help from C. A fleet and the troops of a country at peace are not a landing.
+        def landing(*units, **options):
+            return self.fronts("A-BBB", [("A", "B"), ("C", "B")], {2: units, 3: [unit("B", 50)]},
+                               factions={"A": "Pact", "C": "Pact", "D": None}, water=(1,), **options)
+
+        found = landing(unit("A"), unit("C", 20), show_flags=True)
+        self.assertEqual({side: [(label["soldiers"], label["countries"]) for label in labels] for side, labels in found.items()},
+                         {"Pact": [(1200, ["A", "C"])], "B": [(500, ["B"])]})
+        for other in (unit("A", type="Ship"), unit("D")):
+            self.assertFalse(landing(other))
+
+    def test_a_landing_is_part_of_the_main_front_when_it_comes_close(self):
+        # A holds the first column, and its troops in the land of B come closer to it.
+        far = 1 + front_numbers.JOIN_DISTANCE + front_numbers.FRONT_DEPTH + 1
+        land = "A" + "B" * (far + 1)
+        turns = [(land, {0: [unit("A")], place: [unit("A", 50)]}) for place in (far, far, 1)]
+        with mock.patch.object(front_numbers, "MIN_HEIGHT", 1 / 1000), mock.patch.object(front_numbers, "HEIGHT_SCALE", 1 / 1000):
+            numbers = self.history(len(land), turns)
+        self.assertEqual(sorted((track.first, track.last) for track in numbers.tracks), [(0, 1), (0, 2)])
+        front, = self.shown(numbers, 2)
+        self.assertIn(1500, front.values[front_numbers.SOLDIERS])
 
     def test_a_faction_has_one_number_without_its_neutral_members(self):
         found = self.soldiers("AABB", [("A", "B"), ("C", "B")], {1: [unit("A"), unit("C"), unit("D")], 2: [unit("B")]},
@@ -137,13 +158,37 @@ class FrontNumberTests(unittest.TestCase):
                 self.assertLess(max(map(abs, distances)), 2 * CELL)
 
     def test_only_the_front_with_more_soldiers_shows_where_two_overlap(self):
-        # The land of B is so narrow that the numbers of its two fronts meet.
+        # The land of B is so narrow that the numbers of its two fronts meet, and they cannot get smaller or move away.
         land, wars = "AABCC", [("A", "B"), ("C", "B")]
-        with mock.patch.object(front_numbers, "MIN_HEIGHT", 1 / 4), mock.patch.object(front_numbers, "MAX_HEIGHT", 1 / 4):
+        with mock.patch.object(front_numbers, "MIN_HEIGHT", 1 / 4), mock.patch.object(front_numbers, "MAX_MOVE", 0):
             for strong, weak in (("A", "C"), ("C", "A")):
                 with self.subTest(strong=strong):
                     troops = {{"A": 1, "C": 3}[owner]: [unit(owner, health)] for owner, health in ((strong, 100), (weak, 50))}
                     self.assertEqual(set(self.fronts(land, wars, troops)), {strong, "B"})
+
+    def test_the_numbers_of_a_smaller_front_make_room(self):
+        # They get smaller first. If they cannot, they move away.
+        world = self.world(6)
+        owners = {color: "AABBCC"[color[0]] for color in world.map_data}
+        nations = {"A": {"at_war_with": ["B"]}, "B": {}, "C": {"at_war_with": ["B"]}}
+        turn = front_numbers._Turn(world, owners, {(1, 0, 0): [unit("A")], (4, 0, 0): [unit("C", 50)]}, nations)
+        for smallest in (1 / 1000, 1 / 5):
+            with self.subTest(smallest=smallest), mock.patch.multiple(
+                    front_numbers, HEIGHT_SCALE=1 / 5, MIN_HEIGHT=smallest, MAX_MOVE=100):
+                strong, weak = front_numbers.FrontNumbers(world, [])._choose(turn, front_numbers._find_fronts(turn))
+                self.assertEqual(front_numbers._too_close(world, strong, weak), 0)
+                self.assertEqual(strong.values[front_numbers.HEIGHT], strong.height)
+                self.assertEqual(weak.values[front_numbers.HEIGHT] < weak.height, smallest < 1 / 5)
+
+    def test_a_longer_front_has_larger_numbers(self):
+        world = self.world(12)
+        heights = []
+        for columns in (2, 6, 12):
+            # A has the top half, and B has the first columns of the bottom half.
+            owners = {(x, y, 0): "A" if y < 2 else "B" if x < columns else "C" for x, y, _zero in world.map_data}
+            numbers = front_numbers.FrontNumbers(world, [(owners, {(0, 0, 0): [unit("A")]}, {"A": {"at_war_with": ["B"]}})])
+            heights.append(self.shown(numbers, 0)[0].values[front_numbers.HEIGHT])
+        self.assertEqual(heights, sorted(set(heights)))
 
     def test_the_two_numbers_keep_their_distance_while_the_front_turns(self):
         # The border goes from vertical to horizontal, so each number has a quarter turn between the two maps.
@@ -170,14 +215,12 @@ class FrontNumberTests(unittest.TestCase):
         self.assertEqual(shown, [[1000, 1000], [750, 1000]])
         self.assertEqual([len(self.shown(numbers, position)) for position in (0, 0.99, 2)], [0, 0, 0])
 
-    def test_a_front_keeps_its_numbers_when_it_gets_smaller(self):
+    def test_a_front_keeps_its_numbers_down_to_one_province(self):
         whole = {(x, y, 0): "A" if x < 2 else "B" for x in range(4) for y in range(ROWS)}
         # Only one province of B is left.
         small = {color: "B" if color == (3, 0, 0) else "A" for color in whole}
         troops = {1: [unit("A")], 3: [unit("B")]}
-        with mock.patch.object(front_numbers, "MIN_FRONT_PROVINCES", 2 * ROWS):
-            self.assertEqual([len(self.history(4, turns).tracks) for turns in ([(small, troops)], [(whole, troops)])], [0, 1])
-            kept, = self.history(4, [(whole, troops), (small, troops)]).tracks
+        kept, = self.history(4, [(whole, troops), (small, troops)]).tracks
         self.assertEqual((kept.first, kept.last), (0, 1))
 
     def test_a_front_goes_on_when_a_country_joins_a_faction(self):
