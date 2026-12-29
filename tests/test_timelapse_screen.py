@@ -295,6 +295,81 @@ class TimelapseScreenTests(TimelapseTestCase):
         self.assertTrue(button_named(self.viewer(export_problem="No encoder."), "Export Video").disabled)
         self.assertFalse(button_named(self.viewer(), "Export Video").disabled)
 
+    def open_viewer(self, under):
+        """Open a timelapse over a main screen, as the game does. Return the viewer."""
+        from ui.navigation import modal_stack, screen_runner
+
+        while modal_stack.active() is not None:
+            modal_stack.pop()
+        self.addCleanup(lambda: [modal_stack.pop() for _ in iter(modal_stack.active, None)])
+        active = mock.patch.object(self.controller, "active_state", under)
+        active.start()
+        self.addCleanup(active.stop)
+        screen = self.viewer(turns=4, controller=self.controller)
+        screen_runner.run_screen(screen)
+        return screen
+
+    def test_settings_and_music_return_to_the_same_turn_and_view(self):
+        from ui.navigation import modal_stack
+
+        for state in ("SETTINGS", "MUSIC_PLAYER"):
+            with self.subTest(state=state):
+                under = mock.Mock()
+                screen = self.open_viewer(under)
+                viewer = modal_stack.active()
+                screen.turn_map.camera.pos.x += 2
+                screen.toggle_play()
+                screen.show_position(1.5)
+                area = screen.turn_map.shown_area()
+
+                screen.open_overlay(state)
+                shown = self.controller.states[state]
+                self.assertIs(modal_stack.active().screen, shown)
+                self.assertIs(self.controller.active_state, under)
+                shown.exit_screen()
+                modal_stack.active().update()
+
+                self.assertIs(modal_stack.active(), viewer)
+                self.assertFalse(shown.done or screen.done)
+                self.assertEqual((screen.position, screen.playing, screen.turn_map.shown_area()), (1, False, area))
+                # Only Settings can change what the screen under the viewer shows.
+                self.assertEqual(under.on_enter.called, state == "SETTINGS")
+
+    def test_settings_sub_screens_return_to_settings_over_the_timelapse(self):
+        from ui.navigation import modal_stack
+
+        screen = self.open_viewer(mock.Mock())
+        viewer = modal_stack.active()
+        screen.open_overlay("SETTINGS")
+        overlay = modal_stack.active()
+        for state in ("KEYBINDS", "MOUSE_SETTINGS", "UNIT_ART"):
+            with self.subTest(state=state):
+                overlay.screen.go_to(state)
+                overlay.update()
+                self.assertIs(overlay.screen, self.controller.states[state])
+                overlay.screen.exit_screen()
+                overlay.update()
+                self.assertIs(overlay.screen, self.controller.states["SETTINGS"])
+                self.assertIs(modal_stack.active(), overlay)
+        overlay.screen.exit_screen()
+        overlay.update()
+        self.assertIs(modal_stack.active(), viewer)
+
+    def test_a_new_water_color_shows_after_settings(self):
+        from ui.navigation import modal_stack
+
+        screen = self.open_viewer(mock.Mock())
+        screen.draw(self.surface)
+        # The tiny map is wide, so water fills the top of the picture.
+        before = screen.preview.get_at((5, 5))[:3]
+        new_color = tuple(255 - value for value in before)
+        screen.open_overlay("SETTINGS")
+        with mock.patch("data.constants.OCEAN_DARK_BLUE", new_color):
+            modal_stack.active().screen.exit_screen()
+            modal_stack.active().update()
+            screen.draw(self.surface)
+            self.assertEqual(screen.preview.get_at((5, 5))[:3], new_color)
+
     def test_the_map_button_needs_two_recorded_turns(self):
         from screens.game import map_buttons
 

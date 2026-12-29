@@ -71,6 +71,10 @@ class _RecentResults:
             self.results[key] = result = self.results.pop(key)
             return result
 
+    def clear(self):
+        with self.results_lock:
+            self.results.clear()
+
     def get(self, key, make):
         result = self._find(key)
         if result is None:
@@ -275,6 +279,12 @@ class TimelapseMap:
         if self.prepares_ahead and not self.preparing and index < self.last_index and index not in self.delays.results:
             self.preparing = True
             run_background(self._prepare, index)
+
+    def clear_pictures(self):
+        """Draw every turn again, for example with a new water color."""
+        with self.turn_lock:
+            for results in (self.turn_pictures, self.views, self.changes):
+                results.clear()
 
     def close(self):
         """Wait for the worker. The game map uses the same shading caches."""

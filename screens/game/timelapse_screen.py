@@ -19,7 +19,7 @@ from ui.rendering import timelapse
 from ui.rendering.font_manager import fonts
 from ui.sound_effects import play_ui_sound
 from ui.widgets.text_utils import fit_text
-from ui.widgets.ui_elements import Button, Slider, TextField, draw_pixel_panel, make_back_button, make_toggle_button
+from ui.widgets.ui_elements import Button, Slider, TextField, draw_pixel_panel, make_back_button, make_overlay_buttons, make_toggle_button
 
 # ==========================================
 # LAYOUT
@@ -69,9 +69,10 @@ class TimelapseScreen(Screen):
     on_load receives a turn number and makes this the History menu.
     Without it, this is the Timelapse menu, which exports a video.
     export_problem says why this device cannot export one.
+    controller opens Settings and Music over this screen.
     """
 
-    def __init__(self, turn_map, name, *, on_load=None, export_problem=None):
+    def __init__(self, turn_map, name, *, on_load=None, export_problem=None, controller=None):
         super().__init__()
         self.bg_color = (25, 28, 35)
         self.turn_map = turn_map
@@ -90,6 +91,7 @@ class TimelapseScreen(Screen):
         self.preview = None
         self.preview_key = None
         self.export_problem = export_problem
+        self.controller = controller
         turn_map.open_camera(MAP_RECT)
         self.slider = Slider(VIEW_RECT.x, SLIDER_Y, VIEW_RECT.width, self.turn_text(), self.position,
                              self.drag_to, visual_max=max(1, self.last_index), allowed_max=max(1, self.last_index),
@@ -140,6 +142,11 @@ class TimelapseScreen(Screen):
         finish = Button(COLUMN_X, VIEW_RECT.bottom - CONTROL_HEIGHT, wide, "purple", label, callback)
         finish.apply_state(enabled=self.export_problem is None, color="purple")
         self.elements.append(finish)
+        for button in make_overlay_buttons(c.SCREEN_WIDTH - MARGIN, self.open_overlay):
+            if self.controller is None:
+                # A menu preview in an editor has no running game to change.
+                button.apply_state(enabled=False)
+            self.elements.append(button)
         self.update_controls()
 
     def update_controls(self):
@@ -246,6 +253,22 @@ class TimelapseScreen(Screen):
         self.turn_map.close()
         super().finish_exit()
 
+    def open_overlay(self, state):
+        """Open Settings or Music. Back returns to the same turn and view, and the timelapse stays paused."""
+        self.playing = False
+        self.show_position(self.index)
+        water = c.OCEAN_DARK_BLUE
+
+        def closed():
+            if c.OCEAN_DARK_BLUE != water:
+                self.turn_map.clear_pictures()
+                self.preview_key = None
+            if state == "SETTINGS":
+                # The screen under the timelapse can show a setting that changed.
+                self.controller.active_state.on_enter(self.controller, self.controller.states[state])
+
+        screen_runner.open_state_over(self.controller, state, self, closed)
+
     def load_turn(self):
         self.on_load(self.turn_map.turn_number(self.index))
         self.exit_screen()
@@ -293,12 +316,13 @@ class TimelapseScreen(Screen):
             surface.blit(text, text.get_rect(bottomright=(VIEW_RECT.right, SLIDER_Y - 8)))
 
 
-def open_timelapse(read, name="", *, on_load=None, on_empty=None, map_screen=None):
+def open_timelapse(read, name="", *, on_load=None, on_empty=None, map_screen=None, controller=None):
     """Read a TimelapseMap behind the loading bar, then show it.
 
     on_empty runs instead when fewer than the needed turns are recorded.
     History needs one turn, because a player can still return to it.
     map_screen is the running game under the viewer, if there is one.
+    controller is the app, which has the Settings and Music screens.
     """
     status = "Loading History..."
 
@@ -316,7 +340,8 @@ def open_timelapse(read, name="", *, on_load=None, on_empty=None, map_screen=Non
             on_empty(len(turn_map))
             return
         play_ui_sound("time_select")
-        screen_runner.run_screen(TimelapseScreen(turn_map, name, on_load=on_load, export_problem=problem),
+        screen_runner.run_screen(TimelapseScreen(turn_map, name, on_load=on_load, export_problem=problem,
+                                                 controller=controller),
                                  clear_hover_for=map_screen)
 
     screen_runner.run_loading(LoadingSteps(steps(), 1), status, on_done=show)
@@ -324,4 +349,5 @@ def open_timelapse(read, name="", *, on_load=None, on_empty=None, map_screen=Non
 
 def open_live_timelapse(map_screen):
     """Open the timelapse of the running game over its map. A running game has no name."""
-    open_timelapse(lambda: timelapse.live_timelapse(map_screen), map_screen=map_screen)
+    open_timelapse(lambda: timelapse.live_timelapse(map_screen), map_screen=map_screen,
+                   controller=map_screen.controller)

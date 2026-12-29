@@ -22,6 +22,8 @@ class Load_Game(ContentBrowserScreen):
     title = "Load Game"
     content_label = "saves"
     ACTION_COUNT = 6
+    # The app, which the timelapse uses to open Settings and Music. on_enter sets it.
+    controller = None
 
     def __init__(self, *, standalone=None, preview=False, standalone_settings=None):
         super().__init__()
@@ -38,6 +40,7 @@ class Load_Game(ContentBrowserScreen):
             super().draw_background(surface)
 
     def on_enter(self, app, previous):
+        self.controller = app
         # Refresh on entry. Frame updates use cached entries.
         self.selected_entry = None
         self.reload_entries()
@@ -117,7 +120,9 @@ class Load_Game(ContentBrowserScreen):
             lambda path: self.load_specific_save(path, play_sound=False))
 
     def open_history_menu(self, folder_name):
-        self.open_turn_viewer(folder_name, on_load=lambda turn: self.load_specific_save(folder_name, history_turn=turn))
+        # The player can change the saves folder in Settings while this menu is open, so keep the full path.
+        save_dir = os.path.abspath(os.path.join(self.managed_dir, folder_name))
+        self.open_turn_viewer(folder_name, on_load=lambda turn: self.load_specific_save(save_dir, history_turn=turn))
 
     def open_timelapse_menu(self, folder_name):
         self.open_turn_viewer(folder_name)
@@ -138,7 +143,7 @@ class Load_Game(ContentBrowserScreen):
                               else "No history available for this save.")
 
         timelapse_screen.open_timelapse(lambda: timelapse.saved_timelapse(save_dir), folder_name,
-                                        on_load=on_load, on_empty=show_empty)
+                                        on_load=on_load, on_empty=show_empty, controller=self.controller)
 
     def load_specific_save(self, folder_name, history_turn=None, *, play_sound=True):
         if self.preview:

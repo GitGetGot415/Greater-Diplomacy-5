@@ -145,6 +145,39 @@ class _ScreenModal:
         self.screen.draw(surface)
 
 
+class _StateModal(_ScreenModal):
+    """Show one of the app's main screens, such as Settings, over an open modal screen.
+
+    The sub-screens of that screen open in the same place. A normal state change
+    would leave the modal screen and enter the screen under it again.
+    """
+
+    def __init__(self, app, state, owner, on_done):
+        super().__init__(app.states[state], on_done, pass_screen=False)
+        self.app = app
+        self.first_screen = self.screen
+        self.screen.on_enter(app, owner)
+
+    def update(self):
+        self.screen.update()
+        if not self.screen.done:
+            return
+        previous = self.screen
+        previous.done = False
+        if previous is not self.first_screen or previous.next_state != previous.back_state:
+            self.screen = self.app.states[previous.next_state]
+            self.screen.on_enter(self.app, previous)
+            return
+        modal_stack.pop()
+        if self.on_done:
+            self.on_done()
+
+
+def open_state_over(app, state, owner, on_done=None):
+    """Open a main screen over owner, which is a modal screen. Its Back button returns to owner."""
+    modal_stack.push(_StateModal(app, state, owner, on_done))
+
+
 def _run_screen_standalone(screen, on_done, surface):
     """No main loop is pumping frames here, so resolve with our own blocking loop.
 

@@ -6,6 +6,7 @@ import os
 import pygame
 
 import data.constants as c
+from ui.widgets import ui_elements
 
 
 PANEL_X = 60
@@ -271,15 +272,6 @@ PREVIEW_RETREAT_SIZE = (160, 50)
 
 PREVIEW_RETREAT_GAP = 20  # Between Start and Retreat.
 
-# Settings and Music open over a preview or a running battle, along the top right edge.
-OVERLAY_BUTTON_SIZE = (40, 40)
-
-OVERLAY_ICON_SIZE = (28, 28)
-
-OVERLAY_BUTTON_GAP = 10
-
-OVERLAY_BUTTON_TOP = 20
-
 SCREEN_EDGE_MARGIN = 20
 
 PAUSE_BUTTON_SIZE = (130, 40)
@@ -288,7 +280,7 @@ BATTLE_STATUS_SIDE_OFFSET = 170
 
 BATTLE_STATUS_Y = 103
 
-KILL_FEED_TOP = OVERLAY_BUTTON_TOP + OVERLAY_BUTTON_SIZE[1] + 10
+KILL_FEED_TOP = ui_elements.OVERLAY_BUTTON_TOP + ui_elements.OVERLAY_BUTTON_SIZE[1] + 10
 
 KILL_FEED_VISIBLE_ROWS = 6
 

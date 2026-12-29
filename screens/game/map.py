@@ -170,7 +170,11 @@ class Map(StateAccess, Screen):
             sidebar_info.prepare_province_sidebar(self, province)
             ui_info_popup.prepare_relation_indicators(self)
 
+    # The app, which the timelapse uses to open Settings and Music. on_enter sets it.
+    controller = None
+
     def on_enter(self, app, previous):
+        self.controller = app
         queries.prepare_presentation_supply(self)
         self.refresh_ui()
         self._resource_hud_economy_key = None

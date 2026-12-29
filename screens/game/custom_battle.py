@@ -340,17 +340,10 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
             # Battle and results keep the same Pause, Settings, and Music positions.
             right = c.SCREEN_WIDTH - layout.SCREEN_EDGE_MARGIN
             if self.mode in {"battle", "result"}:
-                right -= layout.PAUSE_BUTTON_SIZE[0] + layout.OVERLAY_BUTTON_GAP
-            for symbol, state, color, sound in (("Music", "MUSIC_PLAYER", "blue", "open_music"),
-                                                ("Gear", "SETTINGS", "grey", "open_settings")):
-                right -= layout.OVERLAY_BUTTON_SIZE[0]
-                icon = symbol_loader.get_symbol(symbol, zoom=1, fit_size=layout.OVERLAY_ICON_SIZE)
-                self.elements.append(Button(right, layout.OVERLAY_BUTTON_TOP, layout.OVERLAY_BUTTON_SIZE, color, "",
-                                            lambda state=state: self.open_overlay(state),
-                                            image=icon, show_text=False, sound_kind=sound))
-                right -= layout.OVERLAY_BUTTON_GAP
+                right -= layout.PAUSE_BUTTON_SIZE[0] + ui_elements.OVERLAY_BUTTON_GAP
+            self.elements.extend(ui_elements.make_overlay_buttons(right, self.open_overlay))
         if self.mode in {"battle", "result"}:
-            self.pause_button = Button(c.SCREEN_WIDTH - layout.SCREEN_EDGE_MARGIN - layout.PAUSE_BUTTON_SIZE[0], layout.OVERLAY_BUTTON_TOP,
+            self.pause_button = Button(c.SCREEN_WIDTH - layout.SCREEN_EDGE_MARGIN - layout.PAUSE_BUTTON_SIZE[0], ui_elements.OVERLAY_BUTTON_TOP,
                                        layout.PAUSE_BUTTON_SIZE, "yellow",
                                        "Resume" if self.mode == "battle" and self.simulation.paused else "Pause",
                                        self.toggle_pause)
