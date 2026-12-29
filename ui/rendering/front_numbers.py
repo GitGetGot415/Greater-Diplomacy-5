@@ -31,8 +31,9 @@ JOIN_DISTANCE = 2
 #: Parts of a border that are this close on one side only are also one front if one has less than this share of the
 #: soldiers of the other.
 SMALL_PART = 0.1
-#: A front has no numbers if it lasts fewer turns than this. Its start and its end are both in the recording.
-SHORTEST_FRONT = 2
+#: A front has no numbers if it lasts at most this many turns, and its start and its end are both in the recording.
+#: The player can change this value.
+SHORT_TURNS = 2
 #: A beachhead holds at most this many provinces. It has no numbers if a front between the same two sides, with more
 #: soldiers of its side, is at most this many provinces away over land.
 BEACHHEAD_LAND = 3
@@ -264,8 +265,8 @@ def _link_turns(turns, fronts):
         earlier = found
 
 
-def _short_fronts(fronts):
-    """Return the id of each front that starts and ends in the recording, and lasts too few turns."""
+def _short_fronts(fronts, short_turns):
+    """Return the id of each front that starts and ends in the recording, and lasts at most this many turns."""
     short = set()
     for number, (found, after) in enumerate(zip(fronts, fronts[1:])):
         continued = {id(front.before) for front in after}
@@ -275,7 +276,7 @@ def _short_fronts(fronts):
                 while turns[-1].before:
                     turns.append(turns[-1].before)
                 # A front of the first turn can be older than the recording.
-                if len(turns) < SHORTEST_FRONT and len(turns) <= number:
+                if len(turns) <= min(short_turns, number):
                     short.update(map(id, turns))
     return short
 
@@ -647,13 +648,14 @@ class FrontNumbers:
     turns has (owners, units, nations) for each turn. owners and units have the
     owner and the units of each province color. show_flags adds the flags of the
     countries on each side. hide_empty hides the number of a side with 0
-    soldiers.
+    soldiers. A front that lasts at most short_turns has no numbers.
     """
 
-    def __init__(self, world, turns, show_flags=False, hide_empty=True):
+    def __init__(self, world, turns, show_flags=False, hide_empty=True, short_turns=SHORT_TURNS):
         self.world = world
         self.show_flags = show_flags
         self.hide_empty = hide_empty
+        self.short_turns = short_turns
         self.nations = [nations for _owners, _units, nations in turns]
         self.last_turn = len(turns) - 1
         #: Each front as its first turn, last turn, text angles, countries, and rows of values. The rows also
@@ -696,7 +698,7 @@ class FrontNumbers:
             _count_soldiers(turn, fronts)
             found.append([front for front in fronts if sum(front.soldiers) >= 1])
         _link_turns(turns, found)
-        while short := _short_fronts(found):
+        while short := _short_fronts(found, self.short_turns):
             found = [_without_short_fronts(turn, fronts, short) for turn, fronts in zip(turns, found)]
             _link_turns(turns, found)
         for front in (front for fronts in found for front in fronts):

@@ -262,14 +262,14 @@ class TimelapseMap:
             old_owners = owners
         return places
 
-    def _find_fronts(self, show_flags, hide_empty):
+    def _find_fronts(self, show_flags, hide_empty, short_turns):
         """Return the frontline numbers of every turn. Flags need more space, so they can change which fronts have numbers."""
         turns = []
         for index in range(len(self)):
             provinces = self.turns[index][1].get("provinces", {})
             units = {color: provinces.get(key, {}).get("units") for color, key in self.json_keys.items()}
             turns.append((self._owners(index), units, self._nations(index)))
-        return front_numbers.FrontNumbers(self.world, turns, show_flags, hide_empty)
+        return front_numbers.FrontNumbers(self.world, turns, show_flags, hide_empty, short_turns)
 
     def _find_wars(self):
         wars, going_on = [], {}
@@ -621,7 +621,7 @@ class TimelapseMap:
         return view
 
     def frame(self, position, size, area=None, show_names=True, factions=False, smooth=False, instant_events=False, show_fronts=False,
-              front_fade=0, front_flags=False, hide_empty=True, front_glow=False):
+              front_fade=0, front_flags=False, hide_empty=True, front_glow=False, short_turns=front_numbers.SHORT_TURNS):
         """Return a new picture of the map and its date.
 
         position counts recorded turns from 0. Position 2.5 is halfway between
@@ -632,7 +632,8 @@ class TimelapseMap:
         instant_events changes land at once if no units captured it, and the
         names with it. show_fronts adds the soldiers on each side of a frontline.
         front_flags adds the flags of the countries on each side. hide_empty
-        hides the number of a side with 0 soldiers. front_glow
+        hides the number of a side with 0 soldiers, and short_turns the numbers
+        of the fronts that last at most this many turns. front_glow
         highlights the borders between countries at war. front_fade is the time
         that the numbers and the glow take to appear or disappear, in turns.
         """
@@ -677,7 +678,7 @@ class TimelapseMap:
             self.names.base_layer = "FACTIONS" if factions else "POLITICAL"
             self.names.draw(picture, area)
         if show_fronts:
-            key = front_flags, hide_empty
+            key = front_flags, hide_empty, short_turns
             if key not in self.fronts:
                 self.fronts[key] = self._find_fronts(*key)
             fronts = self.fronts[key]

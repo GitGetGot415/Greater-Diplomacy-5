@@ -16,7 +16,7 @@ from screens.game import map_input
 from ui.dialogs import file_exchange
 from ui.navigation import screen_runner
 from ui.navigation.screen import Screen
-from ui.rendering import timelapse
+from ui.rendering import front_numbers, timelapse
 from ui.rendering.font_manager import fonts
 from ui.sound_effects import play_ui_sound
 from ui.widgets.text_utils import fit_text
@@ -40,8 +40,8 @@ COLUMN_WIDTH = c.SCREEN_WIDTH - MARGIN - COLUMN_X
 CONTROL_HEIGHT = 44
 CONTROL_GAP = 10
 #: The options of the Timelapse menu are thinner than its other buttons.
-OPTION_HEIGHT = 34
-OPTION_GAP = 6
+OPTION_HEIGHT = 30
+OPTION_GAP = 4
 STEP_WIDTH = 50
 FIELD_SIZE = (112, 34)
 # History has only one row of controls below its picture, so the picture is larger.
@@ -62,6 +62,8 @@ MIN_TURN_SECONDS, MAX_TURN_SECONDS = 0.05, 60
 #: The longest time that frontline numbers and the glow can take to appear or disappear, and the steps of its slider, in seconds.
 MAX_FRONT_FADE = 2
 FRONT_FADE_STEP = 0.05
+#: The most turns that a front can last and still have no numbers.
+MAX_SHORT_TURNS = 9
 #: One turn is a picture, not a timelapse.
 MIN_TURNS = 2
 
@@ -274,8 +276,9 @@ class TimelapseScreen(TurnViewer):
     SECONDS = pygame.Rect((COLUMN_X + COLUMN_WIDTH - FIELD_SIZE[0], BACK_STEP.bottom + CONTROL_GAP), FIELD_SIZE)
     # The video length is between the field and the options.
     OPTIONS_Y = SECONDS.bottom + CONTROL_GAP + CONTROL_HEIGHT
-    # The label of this slider is above its track, and Export Video is below it.
-    FADE = COLUMN_X + CONTROL_GAP, VIEW_RECT.bottom - CONTROL_HEIGHT - 40, COLUMN_WIDTH - 2 * CONTROL_GAP
+    # The label of each slider is above its track, and Export Video is below them.
+    FADE = COLUMN_X + CONTROL_GAP, VIEW_RECT.bottom - CONTROL_HEIGHT - 36, COLUMN_WIDTH - 2 * CONTROL_GAP
+    SHORT = FADE[0], FADE[1] - 52, FADE[2]
 
     def __init__(self, turn_map, name, *, export_problem=None, can_show_fronts=True, controller=None):
         super().__init__(turn_map, name, controller=controller)
@@ -293,6 +296,11 @@ class TimelapseScreen(TurnViewer):
         self.frontline_flags = False
         # No number for a side with 0 soldiers.
         self.hide_empty_sides = True
+        # No numbers for a front that lasts at most this many turns. The picture uses the second value.
+        self.short_turns = self.shown_short_turns = front_numbers.SHORT_TURNS
+        self.short_slider = Slider(*self.SHORT, self.short_text(), self.short_turns, self.drag_short,
+                                   visual_max=MAX_SHORT_TURNS, allowed_max=MAX_SHORT_TURNS, click_track=True)
+        self.short_slider.show_value_when_disabled = True
         self.can_show_fronts = can_show_fronts
         # The seconds that these numbers and the glow take to appear or disappear.
         self.front_fade = 0
@@ -338,13 +346,14 @@ class TimelapseScreen(TurnViewer):
                 ("Hide Empty Sides", self.hide_empty_sides, self.toggle_empty_sides, shows_fronts)):
             controls.append(self.make_option(y, label, is_on, on_click, enabled))
             y += OPTION_HEIGHT + OPTION_GAP
+        self.short_slider.disabled = not shows_fronts
         self.fade_slider.disabled = not (shows_fronts or self.frontline_glow)
         export = Button(COLUMN_X, VIEW_RECT.bottom - CONTROL_HEIGHT, (COLUMN_WIDTH, CONTROL_HEIGHT), "purple", "Export Video",
                         self.export_video)
         export.apply_state(enabled=self.export_problem is None, color="purple")
         # Snap to Turns belongs to the slider, so it is beside the track.
         snap = self.make_option(self.slider.rect.centery - OPTION_HEIGHT // 2, "Snap to Turns", self.snap_turns, self.toggle_snap)
-        return [*controls, self.fade_slider, export, snap]
+        return [*controls, self.short_slider, self.fade_slider, export, snap]
 
     def update_controls(self):
         super().update_controls()
@@ -409,6 +418,14 @@ class TimelapseScreen(TurnViewer):
         self.fade_slider.text = self.fade_text()
         self.fade_slider.set_value(self.front_fade)
 
+    def short_text(self):
+        return f"Hide Short Fronts: {self.short_turns} turn{'' if self.short_turns == 1 else 's'}"
+
+    def drag_short(self, value):
+        self.short_turns = round(value)
+        self.short_slider.text = self.short_text()
+        self.short_slider.set_value(self.short_turns)
+
     def toggle_flags(self):
         self.frontline_flags = not self.frontline_flags
         self.refresh_ui()
@@ -430,6 +447,9 @@ class TimelapseScreen(TurnViewer):
 
     def update(self):
         super().update()
+        if not self.short_slider.dragging:
+            # A new value needs all fronts again, which takes too long for each value under the pointer.
+            self.shown_short_turns = self.short_turns
         if not self.seconds_field.active and self.seconds_field.text != seconds_text(self.turn_seconds):
             # Show the speed in use after a player types something else.
             self.turn_seconds = float(seconds_text(self.turn_seconds))
@@ -466,7 +486,7 @@ class TimelapseScreen(TurnViewer):
         front_fade = 0 if self.snap_turns else self.front_fade / self.turn_seconds
         return (*super().picture_options(), self.smooth_border_changes and not self.snap_turns,
                 self.instant_event_transfers, self.frontline_numbers, front_fade, self.frontline_flags,
-                self.hide_empty_sides, self.frontline_glow)
+                self.hide_empty_sides, self.frontline_glow, self.shown_short_turns)
 
     def export_video(self):
         self.playing = False

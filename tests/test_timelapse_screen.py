@@ -783,6 +783,24 @@ class TimelapseScreenTests(TimelapseTestCase):
         button().callback()
         self.assertEqual((screen.hide_empty_sides, screen.picture_options()[8]), (not before, not before))
 
+    def test_the_short_front_slider_changes_the_picture_after_the_drag(self):
+        from screens.game import timelapse_screen
+
+        screen = self.viewer()
+        for screen.frontline_numbers in (False, True):
+            screen.refresh_ui()
+            self.assertEqual(screen.short_slider.disabled, not screen.frontline_numbers)
+        slider, before = screen.short_slider, screen.picture_options()[-1]
+        for right, turns in ((True, timelapse_screen.MAX_SHORT_TURNS), (False, 0)):
+            place = (slider.rect.right - 1 if right else slider.rect.left, slider.rect.centery)
+            slider.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=place, button=1))
+            screen.update()
+            self.assertEqual((screen.short_turns, slider.value, screen.picture_options()[-1]), (turns, turns, before))
+            slider.handle_event(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=place, button=1))
+            screen.update()
+            before = screen.picture_options()[-1]
+            self.assertEqual(before, turns)
+
     def test_fog_of_war_in_the_running_game_disables_frontline_numbers(self):
         from screens.game import timelapse_screen
 
@@ -816,6 +834,8 @@ class TimelapseScreenTests(TimelapseTestCase):
         screen.frontline_numbers, screen.front_fade, screen.frontline_flags = True, 0.35, True
         screen.frontline_glow = screen.show_factions = True
         screen.hide_empty_sides = False
+        screen.drag_short(4)
+        screen.update()
         screen.turn_map.camera.pos.x += 3
         area = screen.turn_map.shown_area()
         with mock.patch.object(timelapse_screen.file_exchange, "export_file") as export:
@@ -831,7 +851,7 @@ class TimelapseScreenTests(TimelapseTestCase):
         rate = timelapse_screen.video_export.VIDEO_FPS
         self.assertEqual((path, count), ("chosen.mp4", round(3 * 0.7 * rate)))
         self.assertEqual(size, timelapse.VIDEO_SIZES[screen.video_size])
-        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False, True, True, True, True, 0.35 / 0.7, True, False, True)})
+        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False, True, True, True, True, 0.35 / 0.7, True, False, True, 4)})
         # Each turn starts at its exact time, and the last turn stays for a full turn.
         positions = [call.args[0] for call in frame.call_args_list]
         self.assertAlmostEqual(positions[rate], 1 / 0.7)

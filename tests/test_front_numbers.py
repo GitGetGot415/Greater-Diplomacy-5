@@ -64,7 +64,7 @@ class FrontNumberTests(unittest.TestCase):
                 labels.setdefault(names[side], []).append({"soldiers": soldiers, "cx": place[0], "countries": countries})
         return labels
 
-    def history(self, columns, turns, wars=(("A", "B"),), **options):
+    def history(self, columns, turns, wars=(("A", "B"),), short_turns=front_numbers.SHORT_TURNS, **options):
         """The numbers of several turns. Each turn has the owner of each column, or of each province color, and the units."""
         world = self.world(columns, **options)
         nations = {name: {} for turn in turns for name in "ABC"}
@@ -74,7 +74,7 @@ class FrontNumberTests(unittest.TestCase):
         for land, units in turns:
             owners = land if isinstance(land, dict) else {color: land[color[0]] for color in world.map_data}
             recorded.append((owners, {(column, 0, 0): group for column, group in units.items()}, nations if land != PEACE else {}))
-        return front_numbers.FrontNumbers(world, recorded, show_flags=True)
+        return front_numbers.FrontNumbers(world, recorded, show_flags=True, short_turns=short_turns)
 
     @staticmethod
     def shown(numbers, position, fade=0):
@@ -314,19 +314,22 @@ class FrontNumberTests(unittest.TestCase):
             self.assertEqual(len(self.history(7, [(around, {2: [unit("B")], 3: [unit("A")]})]).tracks), 1)
 
     def test_a_front_of_too_few_turns_has_no_numbers(self):
-        shortest = front_numbers.SHORTEST_FRONT
         troops = {2: [unit("A")], 3: [unit("B")]}
         war, peace = ("AAABBB", troops), (PEACE, troops)
-        for before, turns, after, tracks in ((1, shortest - 1, 1, 0), (1, shortest, 1, 1), (0, shortest - 1, 1, 1), (1, shortest - 1, 0, 1)):
-            with self.subTest(before=before, turns=turns, after=after):
-                self.assertEqual(len(self.history(6, [peace] * before + [war] * turns + [peace] * after).tracks), tracks)
+        for short in (0, 1, 3):
+            # A front of the first or the last turn can be longer than the recording.
+            for before, turns, after, tracks in ((1, short, 1, 0), (1, short + 1, 1, 1), (0, short, 1, short > 0), (1, short, 0, short > 0)):
+                with self.subTest(short=short, before=before, turns=turns, after=after):
+                    recorded = [peace] * before + [war] * turns + [peace] * after
+                    self.assertEqual(len(self.history(6, recorded, short_turns=short).tracks), tracks)
 
     def test_a_front_that_splits_for_a_short_time_keeps_its_soldiers(self):
         # B is on one side of A, and for too few turns on the other side too.
         one, both = "AAAAABB", "BBAAABB"
         troops = {2: [unit("A")], 4: [unit("A")], 5: [unit("B")]}
-        turns = [(one, troops)] + [(both, {**troops, 1: [unit("B")]})] * (front_numbers.SHORTEST_FRONT - 1) + [(one, troops)]
-        numbers = self.history(7, turns)
+        turns = [(one, troops)] + [(both, {**troops, 1: [unit("B")]})] * 2 + [(one, troops)]
+        self.assertEqual(len(self.history(7, turns, short_turns=1).tracks), 2)
+        numbers = self.history(7, turns, short_turns=2)
         self.assertEqual(len(numbers.tracks), 1)
         front, = self.shown(numbers, 1)
         self.assertEqual(sorted(front.values[front_numbers.SOLDIERS].round()), [2000, 2000])
@@ -411,9 +414,8 @@ class FrontNumberTests(unittest.TestCase):
         self.assertGreater(len(directions), 10)
 
     def test_a_front_of_one_turn_counts_toward_the_soldiers_of_the_turn_after_it(self):
-        with mock.patch.object(front_numbers, "SHORTEST_FRONT", 1):
-            numbers = self.history(6, [(PEACE, {2: [unit("A")]}), ("AAABBB", {2: [unit("A")], 3: [unit("B")]}),
-                                       (PEACE, {2: [unit("A", 50)], 3: [unit("B")]})])
+        numbers = self.history(6, [(PEACE, {2: [unit("A")]}), ("AAABBB", {2: [unit("A")], 3: [unit("B")]}),
+                                   (PEACE, {2: [unit("A", 50)], 3: [unit("B")]})], short_turns=0)
         shown = [sorted(round(value) for value in self.shown(numbers, position)[0].values[front_numbers.SOLDIERS]) for position in (1, 1.5)]
         self.assertEqual(shown, [[1000, 1000], [750, 1000]])
         self.assertEqual([len(self.shown(numbers, position)) for position in (0, 0.99, 2)], [0, 0, 0])
@@ -475,8 +477,7 @@ class FrontNumberTests(unittest.TestCase):
         numbers = self.history(6, [peace] * 4 + [war] * 2 + [peace] * 4)
         self.assertEqual([shown_at(numbers, position) for position in (2.4, 2.5, 4, 6, 7.4, 7.5)], [0, 1, 1, 1, 1, 0])
         # Two wars at the same place are one after the other.
-        with mock.patch.object(front_numbers, "SHORTEST_FRONT", 1):
-            numbers = self.history(6, [peace] * 3 + [war, peace, war] + [peace] * 3)
+        numbers = self.history(6, [peace] * 3 + [war, peace, war] + [peace] * 3, short_turns=0)
         self.assertEqual({shown_at(numbers, step / 10) for step in range(15, 75)}, {1})
 
     def test_close_fronts_move_apart_between_turns(self):
