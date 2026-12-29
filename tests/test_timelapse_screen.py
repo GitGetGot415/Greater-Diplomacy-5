@@ -270,6 +270,52 @@ class TimelapseMapTests(TimelapseTestCase):
                 self.assertNotIn(picture(capture, 0.1, smooth, True), (start, end))
                 self.assertEqual(picture(capture, 0.1, smooth, True), picture(capture, 0.1, smooth, False))
 
+    def test_names_change_at_once_with_an_event_transfer(self):
+        def names(turn_map, position, smooth, instant=True):
+            turn_map.frame(position, self.SIZE, smooth=smooth, instant_events=instant)
+            return {blob["owner"]: (round(blob["cx"], 3), blob["opacity"]) for blob in turn_map.names.country_text_blobs
+                    if blob["opacity"]}
+
+        war = ("A", "B"),
+        attacker = {"owner": "A", "_previous_province_id": 1}
+        for smooth in (False, True):
+            with self.subTest(smooth=smooth):
+                # A gets the land of B, so the name of A moves and the name of B goes away.
+                trade = self.transfer_map([("A", "B"), ("A", "A")])
+                start, end = names(trade, 0, smooth), names(trade, 1, smooth)
+                self.assertEqual([set(start), set(end)], [{"A", "B"}, {"A"}])
+                self.assertNotEqual(start["A"], end["A"])
+                for position in (0.1, 0.5, 0.999):
+                    self.assertEqual(names(trade, position, smooth), start)
+                    self.assertNotEqual(names(trade, position, smooth, instant=False), start)
+                # A releases B, which has no name before.
+                release = self.transfer_map([("A", "A"), ("A", "B")])
+                self.assertEqual(set(names(release, 0.999, smooth)), {"A"})
+                self.assertEqual({opacity for _x, opacity in names(release, 1, smooth).values()}, {255})
+                # The name still moves with captured land.
+                capture = self.transfer_map([("A", "B"), ("A", "A")], (war, ()), [attacker])
+                self.assertEqual(names(capture, 0.5, smooth), names(capture, 0.5, smooth, instant=False))
+                self.assertNotEqual(names(capture, 0.5, smooth), names(capture, 0, smooth))
+
+    def test_a_name_moves_on_smoothly_around_an_event_transfer(self):
+        # A captures land on turns 1 and 5, and gets land in a trade on turn 3.
+        turn_map = strip_map((1, 2, 2, 3, 3, 4, 4))
+        for turn in (1, 5):
+            snapshot = turn_map.turns[turn][1]
+            snapshot["nation_data"] = {**snapshot["nation_data"], "A": {"color": COLORS["A"], "at_war_with": ["B"]}}
+            number = {1: 1, 5: 3}[turn]
+            snapshot["provinces"][str(number)]["units"] = [{"owner": "A", "_previous_province_id": number - 1}]
+        # B is gone on turn 5, so it must be an enemy before.
+        turn_map.turns[4][1]["nation_data"] = turn_map.turns[5][1]["nation_data"]
+        places = []
+        for step in range(601):
+            turn_map.frame(step / 100, (64, 36), smooth=True, instant_events=True)
+            places.append(next(blob["cx"] for blob in turn_map.names.country_text_blobs if blob["owner"] == "A"))
+        steps = [abs(after - before) for before, after in zip(places, places[1:])]
+        jump = steps.index(max(steps))
+        self.assertEqual(jump, 299)
+        self.assertGreater(steps.pop(jump), 10 * max(steps))
+
     def test_a_name_near_vertical_keeps_its_reading_direction(self):
         from ui.rendering.timelapse import MAX_NAME_LEAN, readable_angle
 

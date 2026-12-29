@@ -144,7 +144,8 @@ class TimelapseMap:
         self.slot_owners = {}
         self.views = _RecentResults(2, threading.Lock())
         self.names = _MovingNames(self.world)
-        self.landmasses = self._find_landmasses()
+        # The places of the names, without and with instant events. The second one is found when it is needed.
+        self.name_places = {False: self._find_name_places(False)}
 
     def __len__(self):
         return len(self.turns)
@@ -237,27 +238,27 @@ class TimelapseMap:
         for color, owner in owners.items():
             self.world.map_data[color]["owner"] = owner
 
-    def _find_landmasses(self):
-        """Return the country landmasses of each turn.
+    def _find_name_places(self, instant_events):
+        """Return the places of the country names on every turn.
 
-        The angle of each name continues from the turn before it. Finding all of
-        them first shows the same names after a jump to a turn as after playing to it.
+        Finding all of them first shows the same names after a jump to a turn as after playing to it.
         """
-        landmasses = []
-        old_owners, old = None, []
+        places = _NamePlaces(self.names)
+        old_owners = shown = None
         for index in range(len(self)):
-            owners = self._owners(index)
-            pairs = None
-            if owners != old_owners:
-                self._show_owners(owners)
-                new = country_names.landmass_blobs(self, lambda province: province["owner"])
-                pairs = self.names.pairs(old, new)
-                for new_index, (old_index, _change) in pairs.items():
-                    new[new_index]["angle"] = readable_angle(new[new_index]["angle"], old[old_index]["angle"])
-                old_owners, old = owners, new
-            self.names.add_turn(old, pairs)
-            landmasses.append(old)
-        return landmasses
+            before = owners = self._owners(index)
+            if instant_events and old_owners not in (None, owners):
+                transfers = self._event_transfers(index - 1, old_owners, owners)
+                before = {**owners, **{color: old_owners[color] for color in transfers}}
+            for step_owners in (before, owners):
+                if step_owners == shown:
+                    places.add_step()
+                else:
+                    self._show_owners(step_owners)
+                    places.add_step(country_names.landmass_blobs(self, lambda province: province["owner"]))
+                    shown = step_owners
+            old_owners = owners
+        return places
 
     def _draw_turn(self, index):
         """Return the full-size map of one turn."""
@@ -525,7 +526,8 @@ class TimelapseMap:
         the third and the fourth turn. area is a result of shown_area, or None
         for the full map. smooth moves the borders and names without a stop at each
         turn, so they are not always at their recorded place on a turn.
-        instant_events changes land at once if no units captured it.
+        instant_events changes land at once if no units captured it, and the
+        names with it.
         """
         index = min(int(position), self.last_index)
         share = position - index if index < self.last_index else 0
@@ -542,12 +544,18 @@ class TimelapseMap:
         frame.blit(self.views.get((version, area, view_size), lambda: self._draw_view(full_map, area, view_size)), (0, 0))
         picture = frame.subsurface((0, 0), view_size)
         if show_names:
+            if instant_events not in self.name_places:
+                # The worker also changes the owners in world.map_data.
+                with self.turn_lock:
+                    self.name_places[instant_events] = self._find_name_places(instant_events)
+            places = self.name_places[instant_events]
             if smooth:
                 turns, weights = capture_spread.turn_weights(np.array([index + share]), self.last_index)
-                self.names.show_smooth(index, turns.tolist(), weights[0], self._nations)
+                self.names.show_smooth(places, index, turns.tolist(), weights[0], self._nations)
             else:
                 following = index + 1 if share else index
-                self.names.show((index, following), self.landmasses[index], self.landmasses[following],
+                new = places.before_events(following) if share else places.after_events(index)
+                self.names.show((places, index, following), places.after_events(index), new,
                                 {**self._nations(following), **self._nations(index)}, share)
             self.names.draw(picture, area)
         if index != self.drawn_index:
@@ -625,6 +633,50 @@ class _MovingBorders:
             pygame.surfarray.pixels2d(self.picture)[tile.rect.left:tile.rect.right, tile.rect.top:tile.rect.bottom] = picture[inner]
 
 
+class _NamePlaces:
+    """The place of each country name on every turn, before and after the events of the turn.
+
+    Names move between turns. A change between the two steps of one turn shows
+    at once. Without instant events, the two steps are the same.
+    """
+
+    def __init__(self, names):
+        self.names = names
+        #: The landmasses of each step. Each turn has two steps.
+        self.steps = []
+        #: Each name as {step: landmass} for the steps that it is there, and the names of the last step.
+        self.tracks = []
+        self.last_tracks = []
+
+    def before_events(self, turn):
+        return self.steps[2 * turn]
+
+    def after_events(self, turn):
+        return self.steps[2 * turn + 1]
+
+    def add_step(self, landmasses=None):
+        """Continue the names on the next step. landmasses is None if no land changed."""
+        old = self.steps[-1] if self.steps else []
+        if landmasses is None:
+            landmasses = old
+        else:
+            pairs = self.names.pairs(old, landmasses)
+            old_tracks, self.last_tracks = self.last_tracks, []
+            for index, blob in enumerate(landmasses):
+                if index in pairs:
+                    old_index = pairs[index][0]
+                    # The angle of a name continues from the step before it.
+                    blob["angle"] = readable_angle(blob["angle"], old[old_index]["angle"])
+                    self.last_tracks.append(old_tracks[old_index])
+                else:
+                    self.tracks.append({})
+                    self.last_tracks.append(self.tracks[-1])
+        step = len(self.steps)
+        self.steps.append(landmasses)
+        for track, blob in zip(self.last_tracks, landmasses):
+            track[step] = self.names.continued(track[step - 1], blob) if step - 1 in track else blob
+
+
 class _MovingNames:
     """The country names between two turns. The shared label code reads this as a map screen."""
 
@@ -645,28 +697,6 @@ class _MovingNames:
         self.country_text_blobs = []
         self.moves = []
         self.shown_names = {}
-        #: Each name as {turn: landmass} for the turns that it is there, and the names of the last added turn.
-        self.tracks = []
-        self.last_tracks = []
-        self.turn_count = 0
-
-    def add_turn(self, landmasses, pairs):
-        """Continue the names on the next turn. pairs has the result of the pairs method, or None if nothing moved."""
-        if pairs is not None:
-            old, self.last_tracks = self.last_tracks, []
-            for new_index in range(len(landmasses)):
-                if new_index not in pairs:
-                    self.tracks.append({})
-                self.last_tracks.append(old[pairs[new_index][0]] if new_index in pairs else self.tracks[-1])
-        turn = self.turn_count
-        self.turn_count += 1
-        for track, blob in zip(self.last_tracks, landmasses):
-            before = track.get(turn - 1)
-            if before:
-                # On a looping map, a name continues past the map edge.
-                change = self._change(before, blob)
-                blob = {**blob, **{field: before[field] + change[field] for field in self.FOLLOWED}}
-            track[turn] = blob
 
     def show(self, key, old, new, nations, share):
         """Show the names at a share of the time between two turns. key names the turns, so one turn is matched once."""
@@ -679,30 +709,33 @@ class _MovingNames:
                 shown.update((field, blob[field] + change[field] * share) for field in self.FOLLOWED)
             shown["opacity"] = round(255 * (share if fade > 0 else 1 - share if fade else 1))
 
-    def show_smooth(self, turn, turns, weights, nations_of):
+    def show_smooth(self, name_places, turn, turns, weights, nations_of):
         """Show each name at the mix of its places on several turns. nations_of returns the countries of a turn."""
-        key = "smooth", turn, *turns
+        key = name_places, "smooth", turn, *turns
         if key != self.key:
             self.key = key
-            blobs, places, present = [], [], []
-            for track in self.tracks:
-                if any(number in track for number in turns):
+            steps = [step for number in turns for step in (2 * number, 2 * number + 1)]
+            blobs, places = [], []
+            for track in name_places.tracks:
+                if any(step in track for step in steps):
                     first, last = min(track), max(track)
                     # A name that is not there keeps its closest place while it fades.
-                    known = [track[max(first, min(number, last))] for number in turns]
-                    blobs.append(track[max(first, min(turn, last))])
-                    places.append([[blob[field] for field in self.BLENDED] for blob in known])
-                    present.append([number in track for number in turns])
-            self.moves = np.array(places, dtype=float).reshape(-1, len(turns), len(self.BLENDED)), np.array(present, dtype=float)
+                    known = [track[max(first, min(step, last))] for step in steps]
+                    blobs.append(track[max(first, min(2 * turn + 1, last))])
+                    places.append([[*(blob[field] for field in self.BLENDED), step in track] for step, blob in zip(steps, known)])
+            places = np.array(places, dtype=float).reshape(len(blobs), len(turns), 2, len(self.BLENDED) + 1)
+            before, after = places[:, :, 0], places[:, :, 1]
+            # Mix the places without the jumps at events. Then add the jumps until the shown turn, so each shows at once.
+            jumps = np.cumsum(after - before, axis=1)
+            shown = turns.index(turn)
+            self.moves = after - jumps + jumps[:, shown:shown + 1]
             nations = {}
             for number in sorted(turns, key=lambda number: -abs(number - turn)):
                 nations.update(nations_of(number))
             self._set_names(blobs, nations)
         if self.country_text_blobs:
-            places, present = self.moves
-            for shown, place, opacity in zip(self.country_text_blobs, np.einsum("nti,t->ni", places, weights).tolist(),
-                                             np.clip(present @ weights, 0, 1).tolist()):
-                shown.update(zip(self.BLENDED, place), opacity=round(255 * opacity))
+            for shown, (*place, opacity) in zip(self.country_text_blobs, np.einsum("nti,t->ni", self.moves, weights).tolist()):
+                shown.update(zip(self.BLENDED, place), opacity=round(255 * max(0, min(opacity, 1))))
 
     def _set_names(self, blobs, nations):
         self.world.nation_data = nations
@@ -718,6 +751,11 @@ class _MovingNames:
         if self.world.loop_map:
             change["cx"] = (change["cx"] + self.world.map_w / 2) % self.world.map_w - self.world.map_w / 2
         return change
+
+    def continued(self, old, new):
+        """Return the new landmass with its values counted on from the old one, past the edge of a looping map."""
+        change = self._change(old, new)
+        return {**new, **{field: old[field] + change[field] for field in self.FOLLOWED}}
 
     def pairs(self, old, new):
         """Match the closest landmasses of each country. Return {new index: (old index, change)}."""
