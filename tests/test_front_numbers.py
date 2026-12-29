@@ -54,7 +54,7 @@ class FrontNumberTests(unittest.TestCase):
         placed = {(column, 0, 0): group for column, group in units.items()}
         names = {queries.get_country_faction_id(nations, name) or name: (factions or {}).get(name, name) for name in nations}
         turn = front_numbers._Turn(world, owners, placed, nations)
-        found = front_numbers.FrontNumbers(world, [(owners, placed, nations)], show_flags)._choose(turn, front_numbers._find_fronts(turn))
+        found, = front_numbers.FrontNumbers(world, [], show_flags, hide_empty=False)._choose([turn])
         labels = {}
         for front in found:
             places = front_numbers._numbers(front.values)
@@ -166,8 +166,8 @@ class FrontNumberTests(unittest.TestCase):
                     troops = {{"A": 1, "C": 3}[owner]: [unit(owner, health)] for owner, health in ((strong, 100), (weak, 50))}
                     self.assertEqual(set(self.fronts(land, wars, troops)), {strong, "B"})
 
-    def test_the_numbers_of_a_smaller_front_make_room(self):
-        # They get smaller first. If they cannot, they move away.
+    def test_fronts_that_overlap_share_the_space(self):
+        # Both get smaller first. If they cannot, the one with fewer soldiers moves away.
         world = self.world(6)
         owners = {color: "AABBCC"[color[0]] for color in world.map_data}
         nations = {"A": {"at_war_with": ["B"]}, "B": {}, "C": {"at_war_with": ["B"]}}
@@ -175,10 +175,64 @@ class FrontNumberTests(unittest.TestCase):
         for smallest in (1 / 1000, 1 / 5):
             with self.subTest(smallest=smallest), mock.patch.multiple(
                     front_numbers, HEIGHT_SCALE=1 / 5, MIN_HEIGHT=smallest, MAX_MOVE=100):
-                strong, weak = front_numbers.FrontNumbers(world, [])._choose(turn, front_numbers._find_fronts(turn))
+                (strong, weak), = front_numbers.FrontNumbers(world, [], hide_empty=False)._choose([turn])
                 self.assertEqual(front_numbers._too_close(world, strong, weak), 0)
-                self.assertEqual(strong.values[front_numbers.HEIGHT], strong.height)
-                self.assertEqual(weak.values[front_numbers.HEIGHT] < weak.height, smallest < 1 / 5)
+                heights = [front.values[front_numbers.HEIGHT] / front.height for front in (strong, weak)]
+                self.assertAlmostEqual(*heights)
+                self.assertEqual(heights[0] < 1, smallest < 1 / 5)
+                self.assertEqual(strong.move, (0, 0))
+
+    def test_a_large_front_does_not_get_smaller_for_a_small_one(self):
+        world = self.world(6)
+        owners = {color: "AABBCC"[color[0]] for color in world.map_data}
+        turn = front_numbers._Turn(world, owners, {(1, 0, 0): [unit("A")], (4, 0, 0): [unit("C")]},
+                                   {"A": {"at_war_with": ["B"]}, "B": {}, "C": {"at_war_with": ["B"]}})
+        fronts, = front_numbers.FrontNumbers(world, [], hide_empty=False)._choose([turn])
+        large, small = fronts
+        for share, shrinks in ((0.9, True), (0.5, False)):
+            with self.subTest(share=share), mock.patch.object(front_numbers, "SMALL_FRONT", 0.7):
+                large.height, small.height = 40, 40 * share
+                front_numbers._share_space(world, fronts)
+                self.assertEqual(large.values[front_numbers.HEIGHT] < 40, shrinks)
+                self.assertLess(small.values[front_numbers.HEIGHT], 40 * share)
+
+    def test_the_side_with_fewer_soldiers_has_a_smaller_number(self):
+        def heights(health):
+            front, = self.shown(self.history(6, [("AAABBB", {2: [unit("A")], 3: [unit("B", health)]})]), 0)
+            return sorted(front.heights)
+
+        with mock.patch.object(front_numbers, "SMALLEST_SIDE", 0.5), mock.patch.object(front_numbers, "MIN_HEIGHT", 1 / 1000):
+            ratios = [small / large for small, large in map(heights, (100, 64, 1))]
+        for ratio, expected in zip(ratios, (1, 0.8, 0.5)):
+            self.assertAlmostEqual(ratio, expected)
+
+    def test_a_side_without_soldiers_can_be_hidden(self):
+        world = self.world(6)
+        owners = {color: "AAABBB"[color[0]] for color in world.map_data}
+        turns = [(owners, {(2, 0, 0): [unit("A")], (3, 0, 0): group}, {"A": {"at_war_with": ["B"]}, "B": {}}) for group in ([], [unit("B")])]
+        for hide_empty in (True, False):
+            with self.subTest(hide_empty=hide_empty):
+                numbers = front_numbers.FrontNumbers(world, turns, hide_empty=hide_empty)
+                visible = [sum(height > 0 for height in self.shown(numbers, position)[0].heights) for position in (0, 0.5, 1)]
+                self.assertEqual(visible, [1 if hide_empty else 2, 2, 2])
+
+    def test_a_landing_that_joins_soon_shows_only_the_attacker(self):
+        # A holds the first column and lands far away. Before the last turn, its border comes close to the landing.
+        soon = front_numbers.LANDING_TURNS
+        apart, joined = "ABBBBBBB", "AAAABBBB"
+        main = [unit("A"), unit("A")]
+        for landed, last, single in (([unit("A")], joined, True), ([unit("A")], apart, False), ([unit("A")] * 3, joined, False)):
+            with self.subTest(landed=len(landed), last=last), \
+                    mock.patch.multiple(front_numbers, HEIGHT_SCALE=1 / 1000, MIN_HEIGHT=1 / 1000):
+                troops = {0: main, 1: [unit("B")], 5: landed, 6: [unit("B")]}
+                numbers = self.history(8, [(apart, troops)] * (soon + 2) + [(last, troops)])
+                track = next(track for track in numbers.tracks if track.first == 0 and 7 * ROWS in track.land)
+                counts = [sum(shown) for shown in track.shown[:soon + 2]]
+                self.assertEqual(counts, [2, 2] + [1 if single else 2] * soon)
+                if single:
+                    front = next(front for front in self.shown(numbers, soon + 1) if sum(front.shown) == 1)
+                    visible = [round(soldiers) for soldiers, height in zip(front.values[front_numbers.SOLDIERS], front.heights) if height]
+                    self.assertEqual(visible, [1000])
 
     def test_a_longer_front_has_larger_numbers(self):
         world = self.world(12)
