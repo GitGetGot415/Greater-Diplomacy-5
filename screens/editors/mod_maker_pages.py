@@ -96,6 +96,9 @@ class Page:
     def problem(self):
         """The mistake in the open item, for the status bar, or None."""
 
+    def place(self):
+        """Where the player types in the open item, for the status bar, or None."""
+
     def build(self, rect):
         """Add the elements of the open item. `rect` is the area below the item's name."""
 
@@ -526,6 +529,9 @@ class CodePage(Page):
             line, message = self._problem
             return f"Line {line}: {message}"
         return None
+
+    def place(self):
+        return "Ln {}, Col {}".format(*self.field.caret_position) if self.field else None
 
     @property
     def field(self):

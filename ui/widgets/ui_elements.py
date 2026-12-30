@@ -1069,6 +1069,12 @@ class TextField:
             if self.on_change:
                 self.on_change(text)
 
+    def take_focus(self, other):
+        """Continue where the player types in another field, after a screen built its fields again."""
+        self.active = other.active
+        if self.wrap and other.wrap:
+            self._caret, self._anchor, self._text_scroll.value = other._caret, other._anchor, other._text_scroll.value
+
     def cancel_pointer_input(self):
         if self.wrap:
             self._selecting = False

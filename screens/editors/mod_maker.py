@@ -19,7 +19,7 @@ from data.io import mod_assets
 from data.platform import sync_persisted_dir
 from screens.editors import mod_maker_pages
 from screens.editors.mod_maker_list import BUTTON_COLORS, CHANGED_COLOR, ContextMenu, EditorTab, EditorTabRow, MenuRow
-from ui import dialogs
+from ui import dialogs, sound_effects
 from ui.background_styles import EDITOR_PANEL_STYLES
 from ui.dialogs import file_exchange
 from ui.dialogs.file_browser_screen import FileBrowserScreen
@@ -775,8 +775,26 @@ class ModMakerScreen(ModalScreen):
     def handle_events(self, events):
         for event in events:
             used = self.menu.handle_event(event) if self.menu else self.page is not None and self.page.handle_event(event)
-            if not used:
+            if not used and self._is_save_key(event):
+                self._press_save()
+            elif not used:
                 super().handle_events([event])
+
+    def _is_save_key(self, event):
+        # AltGr reports Ctrl and Alt, and some keyboards type a letter with it.
+        return (self.mod is not None and event.type == pygame.KEYDOWN and event.key == pygame.K_s
+                and event.mod & (pygame.KMOD_CTRL | pygame.KMOD_GUI) and not event.mod & (pygame.KMOD_ALT | pygame.KMOD_SHIFT))
+
+    def _press_save(self):
+        """Save with the keyboard. The player continues to type in the same field."""
+        if self._save_button.disabled:
+            return
+        sound_effects.play_ui_sound(self._save_button.sound_kind)
+        index = next((index for index, element in enumerate(self.elements) if isinstance(element, TextField) and element.active), None)
+        typing = None if index is None else self.elements[index]
+        self.save()
+        if typing and index < len(self.elements) and isinstance(self.elements[index], TextField):
+            self.elements[index].take_focus(typing)
 
     def cancel_pointer_input(self, *, keep_drag=False):
         super().cancel_pointer_input()
@@ -836,13 +854,18 @@ class ModMakerScreen(ModalScreen):
             draw_pixel_background(surface, rect, EDITOR_PANEL_STYLES[f"mod_maker{name}"])
 
     def _draw_status(self, surface):
-        """The mistake in the open item on the left, and what the mod waits for on the right."""
+        """The mistake in the open item on the left. The place of the caret and what the mod waits for on the right."""
         font, bar = fonts.get("small"), self.status_rect
         state = mod_state(self.info)
         right = bar.right
         if state.text:
             right -= font.size(state.text)[0] + 2 * self.PAD
             self._draw_status_part(surface, pygame.Rect(right, bar.y, bar.right - right, bar.height), state.color, state.text)
+        place = self.page.place() if self.page else None
+        if place:
+            label = font.render(place, True, c.COLOR_WHITE)
+            right -= label.get_width() + self.PAD
+            surface.blit(label, label.get_rect(midleft=(right, bar.centery)))
         problem = self.page.problem() if self.page else None
         if problem:
             text = text_utils.fit_text(problem, font, right - 3 * self.PAD)

@@ -16,6 +16,8 @@ TAB_SPACES = 4
 UNDO_LIMIT = 200
 GUTTER_GAP = 10
 NUMBER_COLOR = c.UI_TEXT_MUTED
+#: The line that has the caret.
+CURRENT_NUMBER_COLOR, CURRENT_ROW_COLOR = c.UI_TEXT_BRIGHT, (42, 42, 46)
 BORDER_COLOR = (70, 70, 74)
 ERROR_COLOR = c.UI_COLORS["red"][1]
 ERROR_ROW_COLOR = (90, 30, 30)
@@ -68,6 +70,12 @@ class CodeField(TextField):
         # Typed letters of one word are one step for undo.
         self._step = self._last_step = None
         self._place_caret(0)
+
+    @property
+    def caret_position(self):
+        """(line, column) of the caret, counted from 1. A tab counts as its spaces."""
+        before = self.text[:self._caret]
+        return before.count("\n") + 1, len(before[before.rfind("\n") + 1:].expandtabs(TAB_SPACES)) + 1
 
     # ---------------------------------------------------------------- #
     #                              EDITING                             #
@@ -259,6 +267,15 @@ class CodeField(TextField):
         scroll = self._text_scroll
         selection_start, selection_end = sorted((self._caret, self._anchor))
         caret_row = self._wrapped_row(lines)
+        # A long line has more than one row. A selection shows the place itself, as in other code editors.
+        current = range(0)
+        if not self.read_only and selection_start == selection_end:
+            top, bottom = caret_row, caret_row + 1
+            while self._numbers[top] is None:
+                top -= 1
+            while bottom < len(lines) and self._numbers[bottom] is None:
+                bottom += 1
+            current = range(top, bottom)
         gutter = view.x - GUTTER_GAP
         old_clip = surface.get_clip()
         surface.set_clip(pygame.Rect(self.rect.x + 2, view.y, view.right - self.rect.x, view.height).clip(old_clip))
@@ -268,10 +285,10 @@ class CodeField(TextField):
             y = view.y + row * line_height + round(scroll.value)
             number = self._numbers[row]
             wrong = number is not None and number == self.error_line
-            if wrong:
-                surface.fill(ERROR_ROW_COLOR, (self.rect.x + 2, y, view.right - self.rect.x, line_height))
+            if wrong or row in current:
+                surface.fill(ERROR_ROW_COLOR if wrong else CURRENT_ROW_COLOR, (self.rect.x + 2, y, view.right - self.rect.x, line_height))
             if number is not None:
-                label = font.render(str(number), True, ERROR_COLOR if wrong else NUMBER_COLOR)
+                label = font.render(str(number), True, ERROR_COLOR if wrong else CURRENT_NUMBER_COLOR if row in current else NUMBER_COLOR)
                 surface.blit(label, (gutter - label.get_width(), y))
             width_to = lambda index: font.size(self.text[start:index])[0]
             if self.active and max(start, selection_start) < min(end, selection_end):

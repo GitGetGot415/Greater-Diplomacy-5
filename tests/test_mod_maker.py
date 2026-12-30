@@ -297,6 +297,37 @@ class ModMakerTests(unittest.TestCase):
                     area = {"items": screen.list_rect, "editor_tabs": screen.editor_tabs_rect}.get(name, screen.editor_rect)
                     self.assertTrue(area.contains(pane))
 
+    def press_save_keys(self, screen, mod=pygame.KMOD_LCTRL):
+        screen.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_s, mod=mod, unicode="\x13")])
+
+    def test_the_save_keys_save_and_the_player_continues_to_type(self):
+        screen = self.open()
+        with mock.patch.object(screen, "save") as save:
+            self.press_save_keys(screen)
+            save.assert_not_called()
+        field = [el for el in screen.elements if isinstance(el, TextField)][-1]
+        field.active = True
+        for event in ({"key": pygame.K_a, "unicode": "a"}, {"key": pygame.K_b, "unicode": "b"}, {"key": pygame.K_LEFT, "unicode": ""}):
+            screen.handle_events([pygame.event.Event(pygame.KEYDOWN, mod=0, **event)])
+        # AltGr reports Ctrl and Alt.
+        self.press_save_keys(screen, pygame.KMOD_LCTRL | pygame.KMOD_RALT)
+        self.assertTrue(screen.has_unsaved_changes())
+        self.press_save_keys(screen)
+        self.assertFalse(screen.has_unsaved_changes())
+        screen.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_c, mod=0, unicode="c")])
+        self.assertEqual(screen.manifest["description"], "acb")
+
+        # A value field, and a name that also renames the folder.
+        screen.manifest["name"] = "New Name"
+        screen.select_category("units")
+        field = next(el for el in screen.elements if isinstance(el, TextField) and el is not screen.search)
+        field.active = True
+        for text in "12":
+            screen.handle_events([pygame.event.Event(pygame.KEYDOWN, key=ord(text), mod=0, unicode=text)])
+            self.press_save_keys(screen)
+        self.assertEqual(screen.change_at(screen.value_rows()[0].path), {"set": 12})
+        self.assertEqual((self.folders(), screen.has_unsaved_changes()), (["New Name"], False))
+
     def test_save_waits_for_a_change_of_the_details(self):
         screen = self.open()
         save = next(el for el in screen.elements if getattr(el, "text", None) == "Save")

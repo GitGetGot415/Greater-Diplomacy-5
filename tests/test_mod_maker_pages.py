@@ -633,6 +633,31 @@ class CodePageTests(PageCase):
         screen.page.delete_item("units/deep")
         self.assertEqual({tab.label for tab in screen.editor_tabs}, {"main.py", "units/a.py"})
 
+    def test_the_status_bar_has_the_line_and_column_of_the_caret(self):
+        write_mod_file(self.mod_id, "code/main.py", "A = 1\n\tB\n" + "long " * 200)
+        screen = self.open("code")
+        field = screen.page.field
+        self.assertEqual(field.caret_position, (1, 1))
+        for text, position in (("A =", (1, 4)), ("A = 1\n", (2, 1)), ("A = 1\n\t", (2, 5)), (field.text, (3, 1001))):
+            field._place_caret(len(text))
+            self.assertEqual(field.caret_position, position)
+            self.assertIn(str(position[1]), screen.page.place())
+            screen.draw(self.surface)
+        screen.select_category("units")
+        screen.draw(self.surface)
+        screen.select_category("text")
+        self.assertIsNone(screen.page.place())
+
+    def test_the_save_keys_keep_the_caret_and_undo_steps_of_a_file(self):
+        screen = self.make_files("main.py")
+        field = screen.page.field
+        field.active = True
+        for key, mod, unicode in ((pygame.K_a, 0, "a"), (pygame.K_s, pygame.KMOD_LCTRL, "\x13"), (pygame.K_b, 0, "b")):
+            screen.handle_events([pygame.event.Event(pygame.KEYDOWN, key=key, mod=mod, unicode=unicode)])
+        self.assertEqual((self.code_files(), self.shown(screen)), ({"main.py": "a"}, "ab"))
+        self.assertIs(screen.page.field, field)
+        self.assertTrue(field.active)
+
     def test_a_tab_keeps_the_undo_steps_and_unsaved_text_of_a_file(self):
         screen = self.make_files("main.py", "war.py")
         screen.page.field.apply_edit("A = 1\n", 0)
