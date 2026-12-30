@@ -46,7 +46,7 @@ class SelfAimedActionTests(unittest.TestCase):
         replies = ai_prompts.AI_FALLBACK_RESPONSES
         with patch.object(replies, "get", wraps=replies.get) as fallback:
             self.game.run_turn()
-        self.assertNotIn("FACTION_ABANDONED", [call.args[0] for call in fallback.call_args_list])
+        self.assertNotIn("FACTION_BETRAYED", [call.args[0] for call in fallback.call_args_list])
 
         self.assertFalse(queries.get_country_faction("TUR", self.game.world.nation_data))
         departure = diplomacy_messages.announcement_for("LEAVE_FACTION")

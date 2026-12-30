@@ -239,8 +239,8 @@ PROACTIVE_PROPOSALS = {
         None, True),
     # Self-targeted, like LEAVE_FACTION and DISBAND_FACTION -- there is no one
     # to negotiate with, so this only exists so _queue_proactive_proposal has
-    # a spec to look up. Its fallback matches the ANNOUNCEMENTS entry in
-    # diplomacy_messages.py so a claim reads the same whether the AI or the
+    # a spec to look up. Its key is also the announcement key in
+    # action_definitions.py so a claim reads the same whether the AI or the
     # player made it.
     "CLAIM_FACTION_LEADERSHIP": ProactiveProposal(
         "PROACTIVE_CLAIM_LEADERSHIP",

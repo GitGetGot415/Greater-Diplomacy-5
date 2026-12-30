@@ -845,7 +845,7 @@ def _retaliate_create_faction(move):
 
 
 def _retaliate_kick_member(move):
-    move.queue("KICK_FACTION_MEMBER", move.target, move.worded("KICKED_FROM_FACTION"))
+    move.queue("KICK_FACTION_MEMBER", move.target, move.worded("FACTION_KICK_NOTICE"))
 
 
 def _retaliate_disband_faction(move):
@@ -1590,9 +1590,7 @@ def _auto_decline(context, sender, target, action, info):
 def _resolve_unilateral_replies(context, ai_results, active_nations_list, delayed_responses, sender, target, action, info):
     session_state = session_for(context)
     if action in ("DISBAND_FACTION", "LEAVE_FACTION"):
-        fallback = (ai_prompts.AI_FALLBACK_RESPONSES["FACTION_DISBANDED"]
-                    if action == "DISBAND_FACTION"
-                    else ai_prompts.AI_FALLBACK_RESPONSES["FACTION_ABANDONED"])
+        fallback = ai_prompts.AI_FALLBACK_RESPONSES["FACTION_BETRAYED"]
         for member in info.get("cached_members", []):
             if member != sender and member not in session_state.active_players:
                 reply_dict = ai_results.get((sender, member, action), {})

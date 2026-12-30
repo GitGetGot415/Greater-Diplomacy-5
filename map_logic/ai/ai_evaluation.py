@@ -730,7 +730,7 @@ async def process_custom_message(nation_data, active_nations, ai_nation, sender_
 
     is_ai_to_ai = (ai_nation not in human_players) and (sender_nation not in human_players)
     if _use_canned_reply(mode, immersion, is_ai_to_ai):
-        return _reply(ai_prompts.AI_FALLBACK_RESPONSES["AI_OFF_MESSAGE"])
+        return _reply(ai_prompts.AI_FALLBACK_RESPONSES["GENERIC_MESSAGE"])
 
     print(f"[LLM CALL] {ai_nation} is drafting a reply to {sender_nation}... (Mode: {mode})")
 
