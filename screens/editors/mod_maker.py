@@ -94,7 +94,7 @@ class ModMakerScreen(ModalScreen):
         self.data = copy.deepcopy(self.mod.data)
         #: {name of a game asset: the file that replaces it, or an image that is not saved yet}
         self.files = dict(self.mod.assets)
-        self.code = mod_code.CodeDraft(self.mod.code_files)
+        self.code = mod_code.CodeDraft(os.path.join(self.mod.path, mod_loader.CODE_DIR), self.mod.code_files)
         self._remember_saved()
         self._pages = {}
         self._libraries = {}
@@ -461,7 +461,9 @@ class ModMakerScreen(ModalScreen):
             return
         rect = self.values_rect
         item_label = next((label for label, key in self.items() if key == self.item), "")
-        surface.blit(fonts.get("heading2").render(item_label, True, c.COLOR_GOLD_HIGHLIGHT), (rect.x, area.y + 4))
+        font = fonts.get("heading2")
+        item_label = text_utils.fit_text(item_label, font, rect.width - (self.page.HEADER_BUTTONS_W if self.page else 0))
+        surface.blit(font.render(item_label, True, c.COLOR_GOLD_HIGHLIGHT), (rect.x, area.y + 4))
         if self.page:
             self.page.draw(surface, rect)
         else:

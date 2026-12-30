@@ -282,6 +282,60 @@ class CodePageTests(PageCase):
         screen.handle_back_key()
         self.assertTrue(screen.done)
 
+    def test_a_new_file_is_imported_and_saved_with_the_mod(self):
+        screen = self.open("code")
+        screen.page.create()
+        main = screen.item
+        with mock.patch.object(dialogs, "ask_string", side_effect=lambda _title, _text, done, **_options: done("economy")):
+            next(el for el in screen.elements if getattr(el, "text", None) == "New File").callback()
+        path = screen.item
+        self.assertEqual([label for label, _path in screen.items()], ["economy.py", "main.py"])
+        self.assertFalse(os.path.exists(path))
+        self.assertTrue(screen.has_unsaved_changes())
+        self.assertTrue(screen.save())
+        self.assertIn("from . import economy\n", self.read(main))
+        self.assertEqual(self.read(path), mod_code.NEW_FILE_CODE)
+        self.assertIsNone(mod_loader.read_mod(screen.mod.path).error)
+        self.assertFalse(screen.has_unsaved_changes())
+
+    def test_names_that_cannot_work_make_no_file(self):
+        write_mod_file(self.mod_id, "code/main.py", "from modding import on\n")
+        write_mod_file(self.mod_id, "code/more/names.py", "A = 1\n")
+        screen = self.open("code")
+        for name in ("main", "MAIN", "more", "on", "1st", "class"):
+            with self.subTest(name=name), mock.patch.object(dialogs, "show_error") as show_error:
+                screen.page.new_file(name)
+                show_error.assert_called_once()
+        self.assertEqual(len(screen.items()), 2)
+        self.assertFalse(screen.has_unsaved_changes())
+
+    def test_delete_file_waits_for_save_and_removes_the_import(self):
+        write_mod_file(self.mod_id, "code/main.py", "from . import economy, war\n")
+        for name in ("economy", "war"):
+            write_mod_file(self.mod_id, f"code/{name}.py", "A = 1\n")
+        screen = self.open("code")
+        paths = {label: path for label, path in screen.items()}
+        delete = lambda: next(el for el in screen.elements if getattr(el, "text", None) == "Delete File")
+        screen.select_item(paths["main.py"])
+        self.assertTrue(delete().disabled)
+        for answer in (False, True):
+            screen.select_item(paths["economy.py"])
+            with mock.patch.object(dialogs, "ask_yes_no", side_effect=lambda _title, _text, done, **_options: done(answer)):
+                delete().callback()
+            self.assertEqual("economy.py" in [label for label, _path in screen.items()], not answer)
+            self.assertEqual(screen.has_unsaved_changes(), answer)
+        self.assertTrue(os.path.isfile(paths["economy.py"]))
+        self.assertEqual(self.shown(screen), "from . import war\n")
+        self.assertTrue(screen.save())
+        self.assertFalse(os.path.exists(paths["economy.py"]))
+        self.assertEqual(self.read(paths["main.py"]), "from . import war\n")
+        self.assertFalse(screen.has_unsaved_changes())
+
+        screen.page.delete_file(paths["war.py"])
+        screen.page.new_file("war")
+        self.assertTrue(screen.save())
+        self.assertEqual(self.read(paths["war.py"]), mod_code.NEW_FILE_CODE)
+
     def test_a_picked_function_goes_into_the_open_file_as_one_undo_step(self):
         screen = self.open("code")
         screen.page.create()

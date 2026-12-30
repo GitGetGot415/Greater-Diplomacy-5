@@ -6,6 +6,7 @@ the game use the same rules. This module never runs a mod's code.
 """
 
 import ast
+import keyword
 import os
 import re
 import symtable
@@ -14,6 +15,9 @@ from typing import NamedTuple
 import mod_loader
 import modding
 from data.platform import LoadingSteps
+
+MAIN_FILE = f"{mod_loader.CODE_START}.py"
+NEW_FILE_CODE = f'"""Code of this mod. {MAIN_FILE} imports this file."""\n'
 
 #: {target: what it does} for the functions that a mod changes most often. The search shows them first.
 USEFUL_FUNCTIONS = {
@@ -288,33 +292,68 @@ def _global_names(table):
 
 def add_snippet(source, item, kind):
     """Add the code of an event or a function change to a file. Returns the new text and the place of the new code."""
-    source = _import_from_modding(source, kind)
+    source = _add_import(source, "modding", kind)
     code = snippet(item, kind, source)
     start = source.rstrip() + "\n\n\n"
     return start + code, len(start)
 
 
-def _import_from_modding(source, name):
-    line = re.search(r"^from modding import ([\w ,]+)$", source, re.MULTILINE)
+def _add_import(source, module, name):
+    """Import a name from the modding module, or from "." for another file of the mod."""
+    line = re.search(rf"^from {re.escape(module)} import ([\w ,]+)$", source, re.MULTILINE)
     if line:
         names = [part.strip() for part in line[1].split(",")]
         if name in names:
             return source
         return f"{source[:line.end()].rstrip()}, {name}{source[line.end():]}"
-    # The import goes below the description of the file and its __future__ imports.
-    last_line = 0
+    # The import goes below the description of the file and its first imports.
+    last_line, gap = 0, []
     try:
         for index, node in enumerate(ast.parse(source).body):
             is_description = index == 0 and isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
-            if not is_description and not (isinstance(node, ast.ImportFrom) and node.module == "__future__"):
+            if not is_description and not isinstance(node, (ast.Import, ast.ImportFrom)):
                 break
-            last_line = node.end_lineno
+            last_line, gap = node.end_lineno, [""] if is_description else []
     except (SyntaxError, ValueError):
         # The player can add code while another part of the file is not complete.
         pass
     lines = source.split("\n")
-    gap = [""] if last_line else []
-    return "\n".join([*lines[:last_line], *gap, f"from modding import {name}", *lines[last_line:]])
+    return "\n".join([*lines[:last_line], *gap, f"from {module} import {name}", *lines[last_line:]])
+
+
+def _remove_file_import(source, name):
+    """Remove a file from the `from . import` lines."""
+    def without(line):
+        names = [part.strip() for part in line[1].split(",")]
+        kept = [part for part in names if part.split()[:1] != [name]]
+        return line[0] if kept == names else f"from . import {', '.join(kept)}\n" if kept else ""
+    return re.sub(r"^from \. import ([\w ,]+)(?:\n|\Z)", without, source, flags=re.MULTILINE)
+
+
+def import_problem(source, file_name, file_names):
+    """(line, message) of the first import of a mod file that does not exist, or None. The names are as in "more/names.py"."""
+    modules = {name.removesuffix(".py").removesuffix("/__init__") for name in file_names}
+    folders = {name.rpartition("/")[0] for name in file_names}
+    exists = lambda parts: "/".join(parts) in modules | folders
+    try:
+        nodes = [node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.ImportFrom) and node.level]
+    except (SyntaxError, ValueError):
+        # mod_loader.code_problem reports this.
+        return None
+    for node in sorted(nodes, key=lambda node: node.lineno):
+        folder = file_name.split("/")[:-1]
+        if node.level - 1 > len(folder):
+            continue
+        base = [*folder[:len(folder) - node.level + 1], *(node.module.split(".") if node.module else ())]
+        if not exists(base) and base:
+            return node.lineno, f"This mod has no file {'/'.join(base)}.py."
+        # Names from a folder are files, unless its __init__.py can define them. A module's own names are not checked.
+        if "/".join(base) in modules or "/".join([*base, "__init__.py"]) in file_names:
+            continue
+        for alias in node.names:
+            if alias.name != "*" and not exists([*base, alias.name]):
+                return node.lineno, f"This mod has no file {'/'.join([*base, alias.name])}.py."
+    return None
 
 
 # ============================================================================ #
@@ -322,33 +361,81 @@ def _import_from_modding(source, name):
 # ============================================================================ #
 
 class CodeDraft:
-    """A mod's code files as the player edits them. Another program can change the files at the same time."""
+    """A mod's code files as the player edits them. Another program can change the files at the same time.
 
-    def __init__(self, paths):
+    New and deleted files are also only in the draft until write().
+    """
+
+    def __init__(self, folder, paths):
+        self.folder = folder
         self.paths = list(paths)
         #: {path: text} of the files that the game can read.
         self.texts = {}
         self.errors = {}
         self._saved, self._times = {}, {}
+        #: The files on the disk that write() deletes.
+        self._deleted = set()
         self.refresh()
 
     def add(self, path):
         self.paths.append(path)
         self.refresh()
 
+    def name(self, path):
+        """The name that the player sees, such as "more/names.py"."""
+        return os.path.relpath(path, self.folder).replace(os.sep, "/")
+
+    @property
+    def main(self):
+        return os.path.join(self.folder, MAIN_FILE)
+
+    def new_file_error(self, name):
+        """Why a new file cannot have this name, without ".py", or None."""
+        if not name.isidentifier() or keyword.iskeyword(name):
+            return "Use letters, numbers, and _. The name cannot start with a number or be a word of Python."
+        if name.casefold() in {self.name(path).split("/")[0].removesuffix(".py").casefold() for path in self.paths}:
+            return "This mod already has a file or folder with that name."
+        try:
+            used = symtable.symtable(self.texts.get(self.main, ""), MAIN_FILE, "exec").get_identifiers()
+        except (SyntaxError, ValueError):
+            used = ()
+        return f"{MAIN_FILE} already uses that name." if name in used else None
+
+    def new_file(self, name):
+        """Add a file and import it in main.py, because the game starts only main.py. Returns its path."""
+        path = os.path.join(self.folder, f"{name}.py")
+        self.paths = sorted([*self.paths, path])
+        self.texts[path] = NEW_FILE_CODE
+        if self.main in self.texts:
+            self.texts[self.main] = _add_import(self.texts[self.main], ".", name)
+        return path
+
+    def delete_file(self, path):
+        """Delete one file, and its import in main.py. The mod needs main.py itself."""
+        self._forget(path)
+        if os.path.isfile(path):
+            self._deleted.add(path)
+        folder, _slash, name = self.name(path).rpartition("/")
+        if not folder and self.main in self.texts:
+            self.texts[self.main] = _remove_file_import(self.texts[self.main], name.removesuffix(".py"))
+
+    def _forget(self, path):
+        self.paths.remove(path)
+        for values in (self.texts, self.errors, self._saved, self._times):
+            values.pop(path, None)
+
     def forget_deleted(self):
         """Remove the files that are not on the disk."""
+        self._deleted = {path for path in self._deleted if os.path.isfile(path)}
         for path in [path for path in self.paths if not os.path.isfile(path)]:
-            self.paths.remove(path)
-            for values in (self.texts, self.errors, self._saved, self._times):
-                values.pop(path, None)
+            self._forget(path)
 
     def is_changed(self, path):
         return self.texts.get(path) != self._saved.get(path)
 
     @property
     def changed(self):
-        return self.texts != self._saved
+        return self.texts != self._saved or bool(self._deleted)
 
     def refresh(self):
         """Load what another program changed. A file that the player also changed keeps the player's text."""
@@ -374,7 +461,8 @@ class CodeDraft:
     def conflict(self):
         """A file that both the player and another program changed, or None."""
         for path in self.paths:
-            if self.is_changed(path) and os.path.isfile(path) and self._read(path) not in (self._saved[path], self.texts[path]):
+            if (self.is_changed(path) and path not in self._deleted and os.path.isfile(path)
+                    and self._read(path) not in (self._saved.get(path), self.texts[path])):
                 return path
         return None
 
@@ -385,6 +473,10 @@ class CodeDraft:
             self.texts[path] = self._saved[path]
 
     def write(self):
+        for path in sorted(self._deleted):
+            if os.path.isfile(path):
+                os.remove(path)
+            self._deleted.remove(path)
         for path, text in self.texts.items():
             if self.is_changed(path):
                 os.makedirs(os.path.dirname(path), exist_ok=True)

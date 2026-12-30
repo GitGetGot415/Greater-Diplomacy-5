@@ -28,6 +28,8 @@ class Page:
     LINE_H = 24
     #: Whether the page fills the "values" pane. Another page places its elements itself.
     HAS_ROWS = True
+    #: The width of the buttons on the right of the item's name.
+    HEADER_BUTTONS_W = 0
     #: Whether a field of the page uses every key, Escape included.
     is_typing = False
 
@@ -339,8 +341,10 @@ class SoundsPage(_AssetPage):
 class CodePage(Page):
     """The mod's Python files. The player can also edit them in another program."""
     HAS_ROWS = False
-    BUTTON_W = 150
-    BUTTON_GAP = 10
+    BUTTON_W = 130
+    BUTTON_GAP = 8
+    HEADER_BUTTONS_W = 4 * (BUTTON_W + BUTTON_GAP)
+    MAX_NAME_LENGTH = 40
     #: The time without a key before the page looks for a mistake, because a line is often wrong while the player types it.
     CHECK_DELAY_MS = 600
 
@@ -348,13 +352,13 @@ class CodePage(Page):
         super().__init__(maker)
         #: {path: the field that edits it}. A field keeps its caret and undo steps while another file is open.
         self._fields = {}
-        #: (line, message) of the first mistake in the open file, and the text that it belongs to.
+        #: (line, message) of the first mistake in the open file, and the (file, text) that it belongs to.
         self._problem, self._checked = None, None
         self._typed_at = 0
 
     def items(self):
-        root = os.path.join(self.maker.mod.path, mod_loader.CODE_DIR)
-        return [(os.path.relpath(path, root).replace(os.sep, "/"), path) for path in self.maker.code.paths]
+        code = self.maker.code
+        return [(code.name(path), path) for path in code.paths]
 
     def is_changed(self, key):
         return self.maker.code.is_changed(key)
@@ -372,6 +376,39 @@ class CodePage(Page):
         self.maker.code.add(mod_loader.create_code_file(self.maker.mod.id))
         sync_persisted_dir(c.MODS_DIR)
         self.maker.select_item(self.maker.code.paths[0])
+
+    def start_new_file(self):
+        """Ask for the name of a new file."""
+        dialogs.ask_string("New File", "Name:", lambda name: self.new_file(name) if name else None, allow_empty=False,
+                           is_valid_char=lambda char: char.isascii() and (char.isalnum() or char == "_"), max_length=self.MAX_NAME_LENGTH)
+
+    def new_file(self, name):
+        error = self.maker.code.new_file_error(name)
+        if error:
+            dialogs.show_error("New File", error)
+            return
+        self._files_changed(self.maker.code.new_file(name))
+        self.field.active = True
+
+    def start_delete_file(self):
+        path = self.item
+        dialogs.ask_yes_no("Delete File", f"Delete {self.maker.code.name(path)}? Save deletes it from the mod.",
+                           lambda confirmed: self.delete_file(path) if confirmed else None, destructive=True)
+
+    def delete_file(self, path):
+        self.maker.code.delete_file(path)
+        self._fields.pop(path, None)
+        self._files_changed(self.maker.code.main)
+
+    def _files_changed(self, path):
+        """Show the new imports in main.py, and open a file. The change of main.py is one step for undo."""
+        self._checked = None
+        main = self.maker.code.main
+        if main in self._fields and main in self.maker.code.texts:
+            text = self.maker.code.texts[main]
+            if self._fields[main].text != text:
+                self._fields[main].apply_edit(text, 0)
+        self.maker.select_item(path)
 
     def start_delete(self):
         """Opens the popup that asks the player to confirm the deletion."""
@@ -414,12 +451,14 @@ class CodePage(Page):
             self.maker.refresh_ui()
 
     def _check(self):
-        text = self.field.text
-        self._problem, self._checked = mod_loader.code_problem(text), text
+        code, text = self.maker.code, self.field.text
+        self._problem = (mod_loader.code_problem(text)
+                         or mod_code.import_problem(text, code.name(self.item), [code.name(path) for path in code.paths]))
+        self._checked = self.item, text
         self.field.error_line = self._problem[0] if self._problem else None
 
     def update(self):
-        if self.field and self.field.text != self._checked and pygame.time.get_ticks() - self._typed_at >= self.CHECK_DELAY_MS:
+        if self.field and self._checked != (self.item, self.field.text) and pygame.time.get_ticks() - self._typed_at >= self.CHECK_DELAY_MS:
             self._check()
 
     def build(self, rect):
@@ -428,13 +467,19 @@ class CodePage(Page):
         if self.item is None:
             maker.elements.append(maker.button(rect.x, rect.y + 34, 200, "green", "Create Code", self.create, preset="small"))
             return
-        x, y = maker.content_rect.right - self.BUTTON_W, maker.content_rect.y
-        maker.elements.append(maker.button(x, y, self.BUTTON_W, "red", "Delete Code", self.start_delete, preset="small"))
         text = maker.code.texts.get(self.item)
+        x = maker.content_rect.right - self.HEADER_BUTTONS_W + self.BUTTON_GAP
+        for label, color, callback, enabled in (
+                ("Find Function", "blue", self.find_function, text is not None),
+                ("New File", "green", self.start_new_file, True),
+                ("Delete File", "red", self.start_delete_file, self.item != maker.code.main),
+                ("Delete Code", "red", self.start_delete, True)):
+            button = maker.button(x, maker.content_rect.y, self.BUTTON_W, color, label, callback, preset="small")
+            button.disabled = not enabled
+            maker.elements.append(button)
+            x += self.BUTTON_W + self.BUTTON_GAP
         if text is None:
             return
-        maker.elements.append(maker.button(x - self.BUTTON_W - self.BUTTON_GAP, y, self.BUTTON_W, "blue", "Find Function",
-                                           self.find_function, preset="small"))
         if self.item not in self._fields:
             self._fields[self.item] = CodeField(*rect, text, on_change=lambda new, path=self.item: self._typed(path, new))
         elif self.field.text != text:
@@ -453,7 +498,7 @@ class CodePage(Page):
             maker.label(surface, f"Could not read the file: {maker.code.errors.get(self.item)}", (rect.x, rect.y), c.UI_TEXT_BRIGHT,
                         preset="normal")
         font = fonts.get("small")
-        if self.field and self._problem and self._checked == self.field.text:
+        if self.field and self._problem and self._checked == (self.item, self.field.text):
             line, message = self._problem
             text, color = text_utils.fit_text(f"Line {line}: {message}", font, rect.width), c.UI_COLORS["red"][1]
         else:

@@ -77,6 +77,17 @@ class SnippetTests(unittest.TestCase):
         self.assertEqual(code.count("from game import os"), 2)
         self.assertIn("size=None", before)
 
+    def test_an_import_of_a_missing_mod_file_is_a_mistake(self):
+        files = ["main.py", "economy.py", "more/names.py", "pack/__init__.py"]
+        for name, source, line in (
+                ("main.py", "from . import economy, more, pack\nfrom .economy import any_name\nfrom .more import names\nfrom .pack import any_name\n", None),
+                ("main.py", "A = 1\nfrom . import war\n", 2), ("main.py", "from .war import a\n", 1), ("main.py", "from .more import war\n", 1),
+                ("more/names.py", "from .. import economy\nfrom ..economy import a\nfrom . import names\n", None),
+                ("more/names.py", "from . import economy\n", 1), ("main.py", "from modding import on\nimport os\n", None)):
+            with self.subTest(name=name, source=source):
+                problem = mod_code.import_problem(source, name, files)
+                self.assertEqual(problem and problem[0], line)
+
     def test_new_code_keeps_the_names_that_the_file_has(self):
         item = mod_code.events()[0]
         source = '"""A mod."""\nfrom __future__ import annotations\nimport os\n'
