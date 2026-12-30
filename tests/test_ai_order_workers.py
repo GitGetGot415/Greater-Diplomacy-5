@@ -8,13 +8,16 @@ the earlier results that the plan asks for.
 import copy
 import pickle
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from data import queries
+import data.constants as c
+import mod_loader
+from data import mod_changes, queries
 from map_logic.ai import ai_movement, ai_order_workers, ai_tuning, ai_world
 from map_logic.system32 import combat_rules
 from tests import app_harness
 from tests.air_fixtures import TransportFixture
+from tests.temp_mods import use_temp_mods
 from tests.test_ai_orders import GridScreen, fixture_unit
 
 
@@ -161,6 +164,9 @@ class WorkerProcessTests(unittest.TestCase):
         self.enterContext(patch.object(ai_order_workers, "_worker_count", return_value=2))
         self.enterContext(patch.object(ai_order_workers.ai_tuning, "AI_ORDER_WORKER_MIN_UNITS", 0))
         self.addCleanup(ai_order_workers.stop_workers)
+        # A data mod must reach the workers. This one changes no order, so both plans still have to match.
+        changed = mod_loader.Mod("probe", "", {"name": "Probe"}, data={"text": {"TIMEOUT": "Late."}})
+        self.enterContext(patch.object(mod_loader, "active_mods", return_value=[changed]))
         with queries.diplomacy_snapshot():
             plans = ai_order_workers.plan_countries(game, countries)
             self.assertIsNotNone(plans, "the workers must plan this turn")
@@ -169,6 +175,36 @@ class WorkerProcessTests(unittest.TestCase):
             for country, plan, _released, contested in plans:
                 tiles = ai_movement.plan_country_orders(game, country, order_pass)
                 self.assertEqual((plan, contested), (index.plan(country, cargo_changed=bool(plan["rosters"])), tiles), country)
+
+
+class WorkerModTests(unittest.TestCase):
+    def test_a_worker_uses_the_mods_of_the_game(self):
+        app_harness.boot()
+        self.addCleanup(mod_changes.reload_content)
+        use_temp_mods(self)
+        family = mod_changes.content_family("unit_library", *next(iter(queries.get_unit_library().items())))
+        changed = mod_loader.Mod("probe", "", {"name": "Probe"},
+                                 data={"rules": {"TRUCK_ATK": {"add": 5}}, "units": {family: {"health": {"add": 50}}}})
+        seen = []
+
+        def values(*_args):
+            seen.append((c.TRUCK_ATK, next(iter(queries.get_unit_library().values()))["health"]))
+
+        channel = Mock()
+        channel.recv.side_effect = [("state", []), ("state", [changed]), ("state", [changed]), ("state", []), EOFError]
+        with patch.object(ai_order_workers, "_WorkerState", values), patch.object(ai_order_workers.gc, "disable"), \
+                patch.object(ai_order_workers.signal, "signal"):
+            ai_order_workers._run_worker(channel)
+        channel.send.assert_not_called()
+        (attack, health), changed_values, again, last = seen
+        self.assertEqual(changed_values, (attack + 5, health + 50))
+        self.assertEqual((again, last), (changed_values, (attack, health)))
+
+    def test_a_mod_with_code_keeps_planning_in_one_process(self):
+        code_mod = mod_loader.Mod("probe", "", {"name": "Probe"}, code_files=["main.py"])
+        with patch.object(ai_order_workers, "_enabled", True), \
+                patch.object(mod_loader, "active_mods", return_value=[code_mod]):
+            self.assertIsNone(ai_order_workers.plan_countries(None, []))
 
 
 if __name__ == "__main__":

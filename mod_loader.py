@@ -116,6 +116,8 @@ class Mod:
     manifest: dict = field(default_factory=dict)
     data: dict = field(default_factory=dict)
     code_files: list = field(default_factory=list)
+    #: Changes when the code changes. It is the code that install() loaded, also when the files change later.
+    code_hash: str = ""
     #: {name of a game asset, such as "images/Stack.png": the file that replaces it}
     assets: dict = field(default_factory=dict)
     #: {target as written: target in this version of the game}
@@ -139,6 +141,12 @@ class Mod:
         """Whether players in one multiplayer game can have different copies of this mod."""
         return set(self.data) <= COSMETIC_DATA and (not self.has_code or bool(self.manifest.get("cosmetic")))
 
+    @property
+    def gameplay_hash(self):
+        """Differs between two copies of a mod that change the rules in different ways."""
+        rules = {name: changes for name, changes in self.data.items() if name not in COSMETIC_DATA}
+        return hashlib.sha256((json.dumps(rules, sort_keys=True) + self.code_hash).encode("utf-8")).hexdigest()[:16]
+
 
 #: {mod ID: Mod} for the mods that install() loaded, in load order. Fixed until the game restarts, except that
 #: reload_data() can change the mods without code.
@@ -155,9 +163,20 @@ def active_mods():
 
 
 def gameplay_mods():
-    """[{id, name, version}] of the active mods that change the game for every player, in load order."""
-    return [{"id": mod.id, "name": mod.name, "version": mod.manifest.get("version", "")}
+    """[{id, name, version, hash}] of the active mods that change the game for every player, in load order.
+
+    Saves list them, and players in one multiplayer game need equal lists.
+    """
+    return [{"id": mod.id, "name": mod.name, "version": mod.manifest.get("version", ""), "hash": mod.gameplay_hash}
             for mod in active_mods() if not mod.cosmetic]
+
+
+def mod_names(mods):
+    """Text that names the mods of a gameplay_mods list. The list can come from another player's file or computer."""
+    if not isinstance(mods, list):
+        return "unknown mods"
+    names = [f"{mod.get('name')} {mod.get('version')}"[:60].strip() if isinstance(mod, dict) else "unknown mod" for mod in mods]
+    return ", ".join(names[:10]) + (f", and {len(names) - 10} more" if len(names) > 10 else "") if names else "no mods"
 
 
 def is_mod_active(mod_id):
@@ -258,6 +277,7 @@ def read_mod(path):
         mod.assets = _asset_files(os.path.join(path, ASSETS_DIR))
         mod.code_files = _code_files(path)
         if mod.code_files:
+            mod.code_hash = _code_hash(path, mod.code_files)
             _read_targets(mod)
     except (OSError, UnicodeDecodeError, modding.ModError) as error:
         mod.error = str(error)
@@ -353,6 +373,16 @@ def _code_files(path):
     if files and not os.path.isfile(os.path.join(root, f"{CODE_START}.py")):
         raise modding.ModError(f"{CODE_DIR}/{CODE_START}.py is missing")
     return sorted(files)
+
+
+def _code_hash(path, code_files):
+    digest = hashlib.sha256()
+    for name, file in sorted((os.path.relpath(file, path).replace(os.sep, "/"), file) for file in code_files):
+        digest.update(name.encode("utf-8"))
+        with open(file, "rb") as f:
+            # Another computer can store the same text with other line endings.
+            digest.update(f.read().replace(b"\r\n", b"\n"))
+    return digest.hexdigest()
 
 
 def _read_targets(mod):
@@ -861,7 +891,7 @@ def install():
 
 
 def activate(mod_ids):
-    """Load the named mods. install() and the AI order workers use this."""
+    """Load the named mods."""
     for mod_id in mod_ids:
         mod = read_mod(mod_path(mod_id))
         if mod.error:
@@ -885,6 +915,12 @@ def activate(mod_ids):
         _install_sandbox_audit_hook()
     if _active_sandbox and _finder not in sys.meta_path:
         sys.meta_path.insert(0, _finder)
+
+
+def use_data_mods(mods):
+    """Make exactly these mods active. An AI order worker calls this with the game's mods, which have no code."""
+    _active_mods.clear()
+    _active_mods.update((mod.id, mod) for mod in mods)
 
 
 def reload_data():

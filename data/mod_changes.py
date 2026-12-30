@@ -412,17 +412,23 @@ def reload_content(game=None):
 
     A loaded game gets the changes when it loads again, or now if it is `game`.
     """
-    import data.constants as c
     from data import runtime_rules
     from data import queries
-    _problems.clear()
     mod_loader.reload_data()
+    apply_active_mods()
+    if game is not None:
+        runtime_rules.rebuild(game)
+        queries.refresh_unit_stats(game.world.map_data, game.world.nation_data, queries.get_unit_library(game))
+
+
+def apply_active_mods():
+    """Give the constants, the events, and the content libraries the changes of the active mods."""
+    import data.constants as c
+    from data import queries
+    _problems.clear()
     apply_rules(vars(c))
     load_events()
     queries.invalidate_unit_metadata()
     for cache_key in CONTENT_FILES:
         # In place, because screens keep references to these dictionaries.
         queries._load_cached_json(cache_key, reload=True)
-    if game is not None:
-        runtime_rules.rebuild(game)
-        queries.refresh_unit_stats(game.world.map_data, game.world.nation_data, queries.get_unit_library(game))
