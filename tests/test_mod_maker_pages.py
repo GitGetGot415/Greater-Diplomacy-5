@@ -235,7 +235,7 @@ class CodePageTests(PageCase):
         screen.select_item(main)
         screen.page.field.apply_edit("A = 'é'\n", 0)
         self.assertTrue(screen.has_unsaved_changes())
-        self.assertTrue(screen.is_changed(main))
+        self.assertTrue(screen.is_unsaved(main))
         self.assertTrue(screen.save())
         self.assertFalse(screen.has_unsaved_changes())
         self.assertEqual(self.read(main), "A = 'é'\n")

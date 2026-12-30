@@ -16,6 +16,7 @@ TAB_SPACES = 4
 UNDO_LIMIT = 200
 GUTTER_GAP = 10
 NUMBER_COLOR = c.UI_TEXT_MUTED
+BORDER_COLOR = (70, 70, 74)
 ERROR_COLOR = c.UI_COLORS["red"][1]
 ERROR_ROW_COLOR = (90, 30, 30)
 SELECTION_COLOR = (45, 75, 140)
@@ -253,7 +254,7 @@ class CodeField(TextField):
 
     def _draw_wrapped_text(self, surface, text_color):
         # A read-only field must not open the phone keyboard.
-        draw_text_input_background(surface, self.rect, self.active and not self.read_only)
+        draw_text_input_background(surface, self.rect, self.active and not self.read_only, style_name="code", border_color=BORDER_COLOR)
         font, view, line_height, lines = self._wrapped_layout()
         scroll = self._text_scroll
         selection_start, selection_end = sorted((self._caret, self._anchor))

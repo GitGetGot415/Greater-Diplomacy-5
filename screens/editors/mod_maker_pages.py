@@ -41,7 +41,18 @@ class Page:
         raise NotImplementedError
 
     def is_changed(self, key):
+        """Whether the mod changes an item of the game."""
         raise NotImplementedError
+
+    def is_unsaved(self, key):
+        raise NotImplementedError
+
+    def list_buttons(self):
+        """(label, color, callback, enabled) of the buttons below the list."""
+        return ()
+
+    def problem(self):
+        """The mistake in the open item, for the status bar, or None."""
 
     def build(self, rect):
         """Add the elements of the open item. `rect` is the area below the item's name."""
@@ -82,6 +93,14 @@ class TextPage(Page):
 
     def is_changed(self, key):
         return key in self._changes()
+
+    def is_unsaved(self, key):
+        return self.maker.is_unsaved_change("text", key)
+
+    def problem(self):
+        original = self.library[self.item]
+        problem = mod_changes.text_problem(original, self._changes().get(self.item, original))
+        return problem and problem[:1].upper() + problem[1:]
 
     def groups(self):
         """The conditions and lines of the open entry, in the mod's version. A hand-made entry can have a wrong shape."""
@@ -145,12 +164,8 @@ class TextPage(Page):
                 maker.add_pane_row("values", element)
 
     def draw(self, surface, rect):
-        original = self.library[self.item]
-        problem = mod_changes.text_problem(original, self._changes().get(self.item, original))
-        placeholders = mod_changes.text_placeholders(original)
-        if problem:
-            self.maker.label(surface, problem[:1].upper() + problem[1:], (rect.x, rect.y - self.LINE_H), c.UI_COLORS["red"][1])
-        elif placeholders:
+        placeholders = mod_changes.text_placeholders(self.library[self.item])
+        if placeholders:
             names = ", ".join("{" + name + "}" for name in sorted(placeholders))
             self.maker.label(surface, f"Placeholders: {names}", (rect.x, rect.y - self.LINE_H))
 
@@ -195,14 +210,20 @@ class _AssetPage(Page):
     def items(self):
         return self._items
 
+    def _replacement_names(self, key):
+        """Every name that the mod's file for an asset can have. A sound can have another extension."""
+        stem, extension = os.path.splitext(key)
+        return [stem + other for other in dict.fromkeys((extension, *self.EXTENSIONS))]
+
     def replacement_name(self, key):
-        """The name of the mod's file for an asset, or None. A sound can have another extension."""
-        stem = os.path.splitext(key)[0]
-        return next((stem + extension for extension in (os.path.splitext(key)[1], *self.EXTENSIONS)
-                     if stem + extension in self.maker.files), None)
+        """The name of the mod's file for an asset, or None."""
+        return next((name for name in self._replacement_names(key) if name in self.maker.files), None)
 
     def is_changed(self, key):
         return self.replacement_name(key) is not None
+
+    def is_unsaved(self, key):
+        return any(self.maker.is_unsaved_file(name) for name in self._replacement_names(key))
 
     def store(self, name, source):
         self._forget()
@@ -343,7 +364,7 @@ class CodePage(Page):
     HAS_ROWS = False
     BUTTON_W = 130
     BUTTON_GAP = 8
-    HEADER_BUTTONS_W = 4 * (BUTTON_W + BUTTON_GAP)
+    HEADER_BUTTONS_W = BUTTON_W + BUTTON_GAP
     MAX_NAME_LENGTH = 40
     #: The time without a key before the page looks for a mistake, because a line is often wrong while the player types it.
     CHECK_DELAY_MS = 600
@@ -361,7 +382,24 @@ class CodePage(Page):
         return [(code.name(path), path) for path in code.paths]
 
     def is_changed(self, key):
+        # Every code file belongs to the mod, so none of them changes a file of the game.
+        return False
+
+    def is_unsaved(self, key):
         return self.maker.code.is_changed(key)
+
+    def list_buttons(self):
+        if self.item is None:
+            return ()
+        return (("New File", "green", self.start_new_file, True),
+                ("Delete File", "red", self.start_delete_file, self.item != self.maker.code.main),
+                ("Delete Code", "red", self.start_delete, True))
+
+    def problem(self):
+        if self.field and self._problem and self._checked == (self.item, self.field.text):
+            line, message = self._problem
+            return f"Line {line}: {message}"
+        return None
 
     @property
     def field(self):
@@ -446,10 +484,10 @@ class CodePage(Page):
         field.active = True
 
     def _typed(self, path, text):
-        was_changed = self.is_changed(path)
+        was_unsaved = self.is_unsaved(path)
         self.maker.code.texts[path] = text
         self._typed_at = pygame.time.get_ticks()
-        if self.is_changed(path) != was_changed:
+        if self.is_unsaved(path) != was_unsaved:
             self.maker.refresh_ui()
 
     def _check(self):
@@ -470,16 +508,10 @@ class CodePage(Page):
             maker.elements.append(maker.button(rect.x, rect.y + 34, 200, "green", "Create Code", self.create, preset="small"))
             return
         text = maker.code.texts.get(self.item)
-        x = maker.content_rect.right - self.HEADER_BUTTONS_W + self.BUTTON_GAP
-        for label, color, callback, enabled in (
-                ("Find Function", "blue", self.find_function, text is not None),
-                ("New File", "green", self.start_new_file, True),
-                ("Delete File", "red", self.start_delete_file, self.item != maker.code.main),
-                ("Delete Code", "red", self.start_delete, True)):
-            button = maker.button(x, maker.content_rect.y, self.BUTTON_W, color, label, callback, preset="small")
-            button.disabled = not enabled
-            maker.elements.append(button)
-            x += self.BUTTON_W + self.BUTTON_GAP
+        button = maker.button(maker.content_rect.right - self.BUTTON_W, maker.content_rect.y, self.BUTTON_W, "blue", "Find Function",
+                              self.find_function, preset="small")
+        button.disabled = text is None
+        maker.elements.append(button)
         if text is None:
             return
         if self.item not in self._fields:
@@ -499,10 +531,5 @@ class CodePage(Page):
         if self.field is None:
             maker.label(surface, f"Could not read the file: {maker.code.errors.get(self.item)}", (rect.x, rect.y), c.UI_TEXT_BRIGHT,
                         preset="normal")
-        font = fonts.get("small")
-        if self.field and self._problem and self._checked == (self.item, self.field.text):
-            line, message = self._problem
-            text, color = text_utils.fit_text(f"Line {line}: {message}", font, rect.width), c.UI_COLORS["red"][1]
-        else:
-            text, color = text_utils.fit_path(os.path.abspath(self.item), font, rect.width), c.UI_TEXT_DIM
-        maker.label(surface, text, (rect.x, rect.y - self.LINE_H), color)
+        path = text_utils.fit_path(os.path.abspath(self.item), fonts.get("small"), rect.width)
+        maker.label(surface, path, (rect.x, rect.y - self.LINE_H), c.UI_TEXT_MUTED)

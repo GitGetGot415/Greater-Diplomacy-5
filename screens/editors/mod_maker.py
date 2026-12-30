@@ -25,7 +25,7 @@ from ui.navigation.modal_screen import ModalScreen
 from ui.navigation.screen import Screen
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
-from ui.widgets.ui_elements import Button, TextField, draw_pixel_panel, make_back_button, make_toggle_button
+from ui.widgets.ui_elements import Button, TextField, draw_pixel_background, draw_pixel_panel, make_back_button, make_toggle_button
 
 # The mod that the player opened last in this session. Edit buttons in the game open this mod.
 _open_mod = None
@@ -91,6 +91,16 @@ def changed_categories(info):
     return [CATEGORIES[key].label for key in changed_tabs(info["data"], info["assets"], info["has_code"])]
 
 
+#: (normal, under the mouse) colors of the one accent color and of a plain button.
+ACCENT_COLORS = (0, 110, 185), (30, 145, 225)
+PLAIN_COLORS = (70, 70, 74), (100, 100, 106)
+#: The Mod Maker's own colors for the shared button colors. Red keeps its meaning.
+BUTTON_COLORS = {"green": ACCENT_COLORS, "blue": ACCENT_COLORS, "light_blue": PLAIN_COLORS}
+SELECTED_ROW_COLOR, HOVER_ROW_COLOR = (66, 66, 72), (54, 54, 58)
+#: The text of a tab or an item that the mod changes.
+CHANGED_COLOR = c.UI_COLORS["orange"][1]
+
+
 class ValueRow(NamedTuple):
     """One number that a mod can change."""
     #: The keys that lead to the change inside the mod's data.
@@ -102,22 +112,51 @@ class ValueRow(NamedTuple):
     maximum: float = None
 
 
-class ModMakerScreen(ModalScreen):
-    """A screen of its own. It uses only the widgets of ModalScreen, and not the frozen parent screen and the popup panel."""
-    PANEL_STYLE = EDITOR_PANEL_STYLES["mod_maker"]
-    ROW_HEIGHT = 40
-    bg_color = (30, 40, 30)
+class MenuRow(Button):
+    """A row of plain text. Only the open row and the row under the mouse have a background."""
+    TEXT_X = 12
+    DOT = 6
 
-    MARGIN = 24
-    HEADER_Y, HEADER_BUTTON_SIZE, HEADER_GAP = 24, (110, 40), 8
+    def __init__(self, rect, text, selected, callback, *, sound_kind):
+        super().__init__(rect.x, rect.y, rect.size, "grey", text, callback, font_preset="button_small", sound_kind=sound_kind)
+        self.is_selected = selected
+        self.text_color = c.UI_TEXT_LIGHT
+        #: Whether the row has a dot for changes that are not saved yet.
+        self.unsaved = False
+        self._label = text_utils.fit_text(text, self.font, rect.width - 2 * self.TEXT_X - self.DOT)
+
+    def draw(self, surface):
+        if not self.visible:
+            return
+        if self.is_selected or self.rect.collidepoint(pygame.mouse.get_pos()):
+            draw_pixel_panel(surface, self.rect, SELECTED_ROW_COLOR if self.is_selected else HOVER_ROW_COLOR, None,
+                             gradient_strength=0.3, border_width=0, recessed=self.is_pressed)
+        if self.is_selected:
+            surface.fill(ACCENT_COLORS[1], (self.rect.x, self.rect.y, 3, self.rect.height))
+        text = self.font.render(self._label, True, self.text_color)
+        surface.blit(text, text.get_rect(midleft=(self.rect.x + self.TEXT_X, self.rect.centery)))
+        if self.unsaved:
+            surface.fill(c.UI_TEXT_BRIGHT, (self.rect.right - self.TEXT_X, self.rect.centery - self.DOT // 2, self.DOT, self.DOT))
+
+
+class ModMakerScreen(ModalScreen):
+    """A screen with the layout of a code editor: a title bar, the tabs, the list, the open item, and a status bar.
+
+    It uses only the widgets of ModalScreen, and not the frozen parent screen and the popup panel.
+    """
+    ROW_HEIGHT = 40
+    title_preset = "heading2"
+
+    TITLE_BAR_H, STATUS_BAR_H = 56, 26
+    title_y = 14
+    HEADER_BUTTON_W, HEADER_GAP = 110, 8
     TITLE_W = 510
-    STATE_Y = 67
-    TAB_Y, TAB_H, TAB_GAP = 88, 34, 6
-    PANEL_Y = 130
-    ITEMS_W = 300
-    ITEM_ROW_H = 34
+    TABS_W, TAB_H = 116, 42
+    LIST_W, LIST_PAD = 256, 8
+    LIST_CAPTION_H = 30
+    LIST_BUTTON_STEP = 36
+    ITEM_ROW_H = 28
     SEARCH_H = 30
-    COLUMN_GAP = 24
     SCROLLBAR_W = 15
     HEADER_H = 40
     COLUMNS_H = 24
@@ -130,8 +169,6 @@ class ModMakerScreen(ModalScreen):
     def __init__(self):
         super().__init__(None, "Mod Maker")
         self.background = None
-        self.panel_rect = pygame.Rect(self.MARGIN, self.PANEL_Y, c.SCREEN_WIDTH - 2 * self.MARGIN,
-                                      c.SCREEN_HEIGHT - self.MARGIN - self.PANEL_Y)
         self.mod = None
         self._pages = {}
         self.category = "details"
@@ -160,8 +197,9 @@ class ModMakerScreen(ModalScreen):
         self._families = {}
         #: {path of a value: the operation that its button shows}, for values without a change.
         self._operations = {}
-        area = self.content_rect
-        self.search = TextField(area.x, area.y, self.ITEMS_W, self.SEARCH_H, on_change=self._search)
+        area = self.list_rect
+        self.search = TextField(area.x + self.LIST_PAD, area.y + self.LIST_CAPTION_H, area.width - 2 * self.LIST_PAD, self.SEARCH_H,
+                                on_change=self._search)
         self.category = category
         self._open_item(item)
         self.read_state()
@@ -191,6 +229,20 @@ class ModMakerScreen(ModalScreen):
 
     def has_unsaved_changes(self):
         return (self.manifest, self.data) != self._saved or self.files != self._saved_files or self.code.changed
+
+    def unsaved_tabs(self):
+        """The keys of the CATEGORIES with changes that are not saved yet."""
+        manifest, data = self._saved
+        tabs = {key for key in CATEGORIES if self.data.get(key, {}) != data.get(key, {})}
+        tabs |= {key for key, changed in (("details", self.manifest != manifest), ("code", self.code.changed)) if changed}
+        return tabs | {"sounds" if name.lower().endswith(mod_assets.SOUND_EXTENSIONS) else "art"
+                       for name in self.files.keys() | self._saved_files.keys() if self.is_unsaved_file(name)}
+
+    def is_unsaved_file(self, name):
+        return self.files.get(name) != self._saved_files.get(name)
+
+    def is_unsaved_change(self, category, name):
+        return self.data.get(category, {}).get(name) != self._saved[1].get(category, {}).get(name)
 
     def change_at(self, path):
         """The mod's change of one value, or None."""
@@ -339,13 +391,21 @@ class ModMakerScreen(ModalScreen):
             return [(queries.get_tech_display_name(name), name) for name in self._library()]
         return [(name, name) for name in self._members()]
 
+    def _change_names(self, item):
+        """The names under which the data of the open category has the changes of one item."""
+        if self.category == mod_changes.RULES_FILE:
+            return [name for name, rule in mod_changes.RULES.items() if rule.category == item]
+        return [item]
+
     def is_changed(self, item):
         if self.page:
             return self.page.is_changed(item)
-        changes = self.data.get(self.category, {})
-        if self.category == mod_changes.RULES_FILE:
-            return any(name in changes for name, rule in mod_changes.RULES.items() if rule.category == item)
-        return item in changes
+        return any(name in self.data.get(self.category, {}) for name in self._change_names(item))
+
+    def is_unsaved(self, item):
+        if self.page:
+            return self.page.is_unsaved(item)
+        return any(self.is_unsaved_change(self.category, name) for name in self._change_names(item))
 
     def value_rows(self):
         """Every number of the open item."""
@@ -419,40 +479,55 @@ class ModMakerScreen(ModalScreen):
     # ------------------------------------------------------------------ #
 
     @property
+    def tabs_rect(self):
+        return pygame.Rect(0, self.TITLE_BAR_H, self.TABS_W, c.SCREEN_HEIGHT - self.TITLE_BAR_H - self.STATUS_BAR_H)
+
+    @property
+    def list_rect(self):
+        area = self.tabs_rect
+        return pygame.Rect(area.right, area.y, self.LIST_W, area.height)
+
+    @property
+    def editor_rect(self):
+        """The area of the open item. The details have no list, so they use its area too."""
+        area = self.tabs_rect if self.category == "details" else self.list_rect
+        return pygame.Rect(area.right, area.y, c.SCREEN_WIDTH - area.right, area.height)
+
+    @property
+    def status_rect(self):
+        return pygame.Rect(0, c.SCREEN_HEIGHT - self.STATUS_BAR_H, c.SCREEN_WIDTH, self.STATUS_BAR_H)
+
+    @property
     def content_rect(self):
-        return self.panel_rect.inflate(-2 * self.PAD, -2 * self.PAD)
+        return self.editor_rect.inflate(-2 * self.PAD, -2 * self.PAD)
 
     @property
     def values_rect(self):
         area = self.content_rect
-        x = area.x + self.ITEMS_W + self.COLUMN_GAP
         y = area.y + self.HEADER_H + self.COLUMNS_H
-        return pygame.Rect(x, y, area.right - x, area.bottom - y)
+        return pygame.Rect(area.x, y, area.width, area.bottom - y)
 
     def pane_rects(self):
         if self.category == "details":
             return {}
-        area = self.content_rect
-        top = area.y + self.SEARCH_H + 8
-        rects = {"items": pygame.Rect(area.x, top, self.ITEMS_W, area.bottom - top)}
+        area = self.list_rect
+        top = self.search.rect.bottom + self.LIST_PAD
+        buttons_h = len(self.page.list_buttons()) * self.LIST_BUTTON_STEP if self.page else 0
+        rects = {"items": pygame.Rect(area.x, top, area.width, area.bottom - self.LIST_PAD - buttons_h - top)}
         if not self.page or self.page.HAS_ROWS:
             rects["values"] = self.values_rect
         return rects
 
     def refresh_ui(self):
-        p = self.panel_rect
-        self.elements = [make_back_button(self.exit_screen)]
+        self.elements = [make_back_button(self.exit_screen, pos=(self.HEADER_GAP, self.HEADER_GAP))]
         if self.mod is None:
             return
         #: The controls whose color or state follows the draft: {tab or item: button}, and (path, field, button) for each Reset.
         self._tabs, self._item_buttons, self._resets = {}, {}, []
         self._add_header()
-        tab_w = (p.width + self.TAB_GAP) // len(CATEGORIES) - self.TAB_GAP
         for index, (key, category) in enumerate(CATEGORIES.items()):
-            tab = self.button(p.x + index * (tab_w + self.TAB_GAP), self.TAB_Y, tab_w, "light_blue", category.label,
-                              lambda k=key: self.select_category(k), sound_kind="select_category")
-            tab.rect.height = self.TAB_H
-            tab.is_selected = key == self.category
+            tab = MenuRow(pygame.Rect(0, self.tabs_rect.y + index * self.TAB_H, self.TABS_W, self.TAB_H), category.label,
+                          key == self.category, lambda k=key: self.select_category(k), sound_kind="select_category")
             self.elements.append(tab)
             self._tabs[key] = tab
         for name, rect in self.pane_rects().items():
@@ -472,10 +547,13 @@ class ModMakerScreen(ModalScreen):
     def show_changes(self):
         """Update the controls that follow the draft. The fields stay, so the player can continue to type."""
         changed = changed_tabs([name for name, changes in self.data.items() if changes], self.files, bool(self.code.paths))
+        unsaved = self.unsaved_tabs()
         for key, tab in self._tabs.items():
-            tab.set_palette("orange" if key in changed else "green" if key == self.category else "light_blue")
-        for key, button in self._item_buttons.items():
-            button.set_palette("orange" if self.is_changed(key) else "blue")
+            tab.text_color = CHANGED_COLOR if key in changed else c.UI_TEXT_LIGHT
+            tab.unsaved = key in unsaved
+        for key, row in self._item_buttons.items():
+            row.text_color = CHANGED_COLOR if self.is_changed(key) else c.UI_TEXT_LIGHT
+            row.unsaved = self.is_unsaved(key)
         for path, field, button in self._resets:
             # Reset also clears a chosen operation, and text that is not a number yet.
             button.disabled = self.change_at(path) is None and not field.text and self._operation(path) == "set"
@@ -486,18 +564,15 @@ class ModMakerScreen(ModalScreen):
         self.show_changes()
 
     def _add_header(self):
-        size, step = self.HEADER_BUTTON_SIZE, self.HEADER_BUTTON_SIZE[0] + self.HEADER_GAP
-        x = self.panel_rect.right - size[0]
-        toggle = make_toggle_button(x - 2 * step, self.HEADER_Y, size, "Mod", self.info["enabled"], self.toggle_mod,
+        width, y = self.HEADER_BUTTON_W, self.HEADER_GAP
+        step = width + self.HEADER_GAP
+        x = c.SCREEN_WIDTH - step
+        toggle = make_toggle_button(x - 2 * step, y, (width, c.SIZES["small"][1]), "Mod", self.info["enabled"], self.toggle_mod,
                                     font_preset="button_small")
         # A broken mod can still be turned off.
         toggle.disabled = not self.info["valid"] and not self.info["enabled"]
-        self._save_button = Button(x - step, self.HEADER_Y, size, "green", "Save", self.save, font_preset="button_small")
-        self.elements += [
-            toggle,
-            self._save_button,
-            Button(x, self.HEADER_Y, size, "blue", "Export", self.export, font_preset="button_small"),
-        ]
+        self._save_button = self.button(x - step, y, width, "green", "Save", self.save, preset="small")
+        self.elements += [toggle, self._save_button, self.button(x, y, width, "light_blue", "Export", self.export, preset="small")]
 
     def _add_details(self):
         area = self.content_rect
@@ -514,12 +589,15 @@ class ModMakerScreen(ModalScreen):
         items = text_utils.filter_picker_items(self.items(), self.search.text)
         for index, y in self.pane_rows("items", len(items), rect.y, rect.height, self.ITEM_ROW_H):
             label, key = items[index]
-            width = self.ITEMS_W - self.SCROLLBAR_W - 6
-            button = self.button(rect.x, y, width, "blue", text_utils.truncate_chars(label, width // 9),
-                                 lambda k=key: self.select_item(k), sound_kind="select_sub_category")
-            button.is_selected = key == self.item
-            self._item_buttons[key] = button
-            self.add_pane_row("items", button)
+            row = MenuRow(pygame.Rect(rect.x, y, rect.width - self.SCROLLBAR_W, self.ITEM_ROW_H), label, key == self.item,
+                          lambda k=key: self.select_item(k), sound_kind="select_sub_category")
+            self._item_buttons[key] = row
+            self.add_pane_row("items", row)
+        for index, (label, color, callback, enabled) in enumerate(self.page.list_buttons() if self.page else ()):
+            button = self.button(self.search.rect.x, rect.bottom + self.LIST_PAD // 2 + index * self.LIST_BUTTON_STEP, self.search.rect.width,
+                                 color, label, callback)
+            button.disabled = not enabled
+            self.elements.append(button)
 
     def _search(self, _text):
         self.pane("items").value = 0
@@ -555,6 +633,12 @@ class ModMakerScreen(ModalScreen):
             element.rect.height = self.FIELD_H
             self.add_pane_row("values", element)
 
+    def button(self, x, y, width, color, *args, **options):
+        button = super().button(x, y, width, color, *args, **options)
+        if color in BUTTON_COLORS:
+            button.set_colors(*BUTTON_COLORS[color])
+        return button
+
     def additional_events(self, event):
         self.route_pane_scroll(event)
 
@@ -581,13 +665,36 @@ class ModMakerScreen(ModalScreen):
     def draw_elements(self, surface):
         self.draw_panes(surface, backdrops={"values": self._draw_values})
 
+    def draw_background(self, surface):
+        panels = [("_title", pygame.Rect(0, 0, c.SCREEN_WIDTH, self.TITLE_BAR_H)), ("_tabs", self.tabs_rect), ("", self.editor_rect),
+                  ("_status", self.status_rect)]
+        if self.category != "details":
+            panels.append(("_list", self.list_rect))
+        for name, rect in panels:
+            draw_pixel_background(surface, rect, EDITOR_PANEL_STYLES[f"mod_maker{name}"])
+
+    def _draw_status(self, surface):
+        """The mistake in the open item on the left, and what the mod waits for on the right."""
+        font, bar = fonts.get("small"), self.status_rect
+        state = mod_state(self.info)
+        right = bar.right
+        if state.text:
+            right -= font.size(state.text)[0] + 2 * self.PAD
+            self._draw_status_part(surface, pygame.Rect(right, bar.y, bar.right - right, bar.height), state.color, state.text)
+        problem = self.page.problem() if self.page else None
+        if problem:
+            text = text_utils.fit_text(problem, font, right - 3 * self.PAD)
+            self._draw_status_part(surface, pygame.Rect(0, bar.y, font.size(text)[0] + 2 * self.PAD, bar.height), "red", text)
+
+    def _draw_status_part(self, surface, rect, color, text):
+        draw_pixel_background(surface, rect, {**EDITOR_PANEL_STYLES["mod_maker_status"], "color": c.UI_COLORS[color][0]})
+        label = fonts.get("small").render(text, True, c.COLOR_WHITE)
+        surface.blit(label, label.get_rect(center=rect.center))
+
     def additional_draw(self, surface):
-        draw_pixel_panel(surface, self.panel_rect, self.PANEL_STYLE["color"], gradient_strength=self.PANEL_STYLE["gradient_strength"])
         if self.mod is None:
             return
-        state = mod_state(self.info)
-        text = fonts.get("small").render(state.text, True, c.UI_COLORS[state.color][1])
-        surface.blit(text, text.get_rect(topright=(self.panel_rect.right, self.STATE_Y)))
+        self._draw_status(surface)
         area = self.content_rect
         if self.category == "details":
             y = area.y
@@ -595,11 +702,12 @@ class ModMakerScreen(ModalScreen):
                 self.label(surface, label, (area.x, y))
                 y += height + 34
             return
+        self.label(surface, CATEGORIES[self.category].label.upper(), (self.search.rect.x, self.list_rect.y + self.LIST_PAD), c.UI_TEXT_LIGHT)
         rect = self.values_rect
         item_label = next((label for label, key in self.items() if key == self.item), "")
         font = fonts.get("heading2")
         item_label = text_utils.fit_text(item_label, font, rect.width - (self.page.HEADER_BUTTONS_W if self.page else 0))
-        surface.blit(font.render(item_label, True, c.COLOR_GOLD_HIGHLIGHT), (rect.x, area.y + 4))
+        surface.blit(font.render(item_label, True, c.UI_TEXT_BRIGHT), (rect.x, area.y + 4))
         if self.page:
             self.page.draw(surface, rect)
         else:

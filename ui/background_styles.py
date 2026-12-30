@@ -34,6 +34,7 @@ TEXT_INPUT_STYLES = {
     "active": {"color": c.COLOR_BLACK, "gradient_strength": 0.0},
     "dialog": {"color": c.COLOR_BLACK, "gradient_strength": 0.0},
     "message": {"color": c.COLOR_BLACK, "gradient_strength": 0.0},
+    "code": {"color": (22, 22, 23), "gradient_strength": 0.0},
 }
 
 # Credits, help, confirmations, and other dialogs share this background.
@@ -143,7 +144,12 @@ EDITOR_PANEL_STYLES = {
     "convoy_converter": {"color": c.PANEL_THEME_CONFIRM[0], "gradient_strength": DEFAULT_GRADIENT_EDITOR_PANELS},
     "resource_brush": {"color": c.PANEL_THEME_SPECIAL[0], "gradient_strength": DEFAULT_GRADIENT_EDITOR_PANELS},
     "clear_map": {"color": c.PANEL_THEME_DANGER[0], "gradient_strength": DEFAULT_GRADIENT_EDITOR_PANELS},
-    "mod_maker": {"color": c.MODAL_BG, "gradient_strength": DEFAULT_GRADIENT_EDITOR_PANELS},
+    # The Mod Maker has the layout and the dark greys of a code editor.
+    "mod_maker": {"color": (32, 32, 32), "gradient_strength": 0.25},
+    "mod_maker_title": {"color": (58, 58, 60), "gradient_strength": 0.5},
+    "mod_maker_tabs": {"color": (50, 50, 51), "gradient_strength": 0.25},
+    "mod_maker_list": {"color": (40, 40, 42), "gradient_strength": 0.25},
+    "mod_maker_status": {"color": (0, 110, 185), "gradient_strength": 0.5},
     "scripted_events": {"color": c.MODAL_BG, "gradient_strength": DEFAULT_GRADIENT_EDITOR_PANELS},
     "scripted_event_lists": {"color": (26, 26, 34), "gradient_strength": DEFAULT_GRADIENT_EDITOR_PANELS},
     "unit_stats": {"color": c.MODAL_BG, "gradient_strength": DEFAULT_GRADIENT_EDITOR_PANELS},

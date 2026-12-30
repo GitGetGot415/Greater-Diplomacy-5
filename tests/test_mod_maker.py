@@ -8,7 +8,6 @@ from unittest import mock
 from tests import app_harness
 from tests.temp_mods import turn_on, use_temp_mods, write_mod_file
 
-import data.constants as c
 import mod_loader
 import modding
 from data import mod_changes, queries
@@ -139,13 +138,13 @@ class ModMakerTests(unittest.TestCase):
         controls = {label: next(el for el in screen.elements if getattr(el, "text", None) == label)
                     for label in ("Save", "Reset", mod_maker.CATEGORIES[mod_changes.RULES_FILE].label, screen.item)}
         *buttons, tab, item = controls.values()
-        orange = c.UI_COLORS["orange"][0]
 
         def shown():
             self.assertIn(field, screen.elements)
-            return [button.disabled for button in buttons], tab.color == orange, item.color == orange
+            return ([button.disabled for button in buttons], *((row.text_color == mod_maker.CHANGED_COLOR, row.unsaved)
+                                                               for row in (tab, item)))
 
-        unchanged, changed = ([True, True], False, False), ([False, False], True, True)
+        unchanged, changed = ([True, True], (False, False), (False, False)), ([False, False], (True, True), (True, True))
         self.assertEqual(shown(), unchanged)
         field.set_text("0.25")
         self.assertEqual(shown(), changed)
@@ -156,6 +155,29 @@ class ModMakerTests(unittest.TestCase):
         self.assertTrue(screen.save())
         save, reset = (next(el for el in screen.elements if getattr(el, "text", None) == label) for label in ("Save", "Reset"))
         self.assertEqual((save.disabled, reset.disabled), (True, False))
+        # The mod still changes the item, but nothing waits for Save.
+        for row in (screen._tabs[mod_changes.RULES_FILE], screen._item_buttons[screen.item]):
+            self.assertEqual((row.text_color, row.unsaved), (mod_maker.CHANGED_COLOR, False))
+
+    def test_each_tab_shows_its_own_unsaved_changes(self):
+        screen = self.open()
+        screen._set_detail("author", "Someone")
+        screen.files["images/Stack.png"] = "new.png"
+        screen.files["sounds/New.wav"] = "new.wav"
+        screen.show_changes()
+        self.assertEqual({key for key, tab in screen._tabs.items() if tab.unsaved}, {"details", "art", "sounds"})
+
+    def test_the_areas_of_the_screen_do_not_overlap(self):
+        screen = self.open()
+        for category in mod_maker.CATEGORIES:
+            screen.select_category(category)
+            areas = [screen.tabs_rect, screen.editor_rect, screen.status_rect]
+            if category != "details":
+                areas.append(screen.list_rect)
+            with self.subTest(category=category):
+                self.assertEqual([area.collidelistall(areas) for area in areas], [[index] for index in range(len(areas))])
+                for name, pane in screen.pane_rects().items():
+                    self.assertTrue((screen.list_rect if name == "items" else screen.editor_rect).contains(pane))
 
     def test_save_waits_for_a_change_of_the_details(self):
         screen = self.open()
