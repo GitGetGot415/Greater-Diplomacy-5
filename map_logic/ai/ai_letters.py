@@ -20,14 +20,15 @@ A sitting that answers a player's message replaces the response phase's reply
 to it (answered_by_letter).
 """
 
+from collections import namedtuple
 from data.state_access import world_for, session_for
 import json
 import re
 
 import data.constants as c
 from data import queries
-from map_logic.ai import (ai_evaluation, ai_handler, ai_llm_runner, ai_opinion, ai_personality,
-                          ai_prompts, ai_world)
+from map_logic.ai import (ai_director, ai_evaluation, ai_handler, ai_llm_runner, ai_opinion, ai_personality,
+                          ai_prompts, ai_tuning, ai_world)
 from map_logic.diplomacy import action_definitions, deal, diplomacy_messages, peace_scope
 
 
@@ -43,6 +44,10 @@ NOTEBOOK = "ai_notebook"
 LAST_SAT = "letters_last_turn"
 
 _SENT_PREFIX = "To: "
+
+#: A letter about an agreement. option is its candidate from the menu, and words
+#: is what the model wrote, or None for a line of the formal proposal.
+AgreementLetter = namedtuple("AgreementLetter", "option words")
 
 # Plain letters can discuss existing alliances. Reserve common offer language
 # for the checked agreement options, including when a provider ignores the schema.
@@ -123,9 +128,10 @@ def send_queued_letters(context):
     delivered = set()
     for sender, receiver, body in queued:
         text = body
-        model_wrote_text = isinstance(body, str)
-        if not model_wrote_text:
-            agreement = body
+        model_wrote_text = True
+        if isinstance(body, AgreementLetter):
+            agreement = body.option
+            model_wrote_text = body.words is not None
             if not action_definitions.availability(context, sender, receiver, agreement.action, phase="send").allowed:
                 continue
             world = world or ai_world.for_screen(context)
@@ -137,7 +143,7 @@ def send_queued_letters(context):
                     continue
             elif ai_opinion.faction_alignment_refusal(world, sender, receiver):
                 continue
-            text = "\n".join(_agreement_lines(agreement, state.nation_data))
+            text = _agreement_text(body, sender, state.nation_data, world)
         diplomacy_messages.send_message(context, sender, receiver, text, "TEXT",
                                         extra={LETTER: True}, llm=model_wrote_text)
         delivered.add((receiver, sender))
@@ -145,12 +151,14 @@ def send_queued_letters(context):
     session_state.letter_answers = [pair for pair in session_state.letter_answers if tuple(pair) in delivered]
 
 
-def _agreement_lines(agreement, nation_data):
-    """Describe the checked offer from the same terms as the formal proposal."""
-    definition = action_definitions.ACTION_DEFINITIONS[agreement.action]
-    text = ai_prompts.resolve(f"LETTER_{agreement.action}", default=definition.announcement)
-    terms = deal.describe(agreement.payload.get("parameters"), nation_data=nation_data)
-    return [text, *terms]
+def _agreement_text(letter, sender, nation_data, world):
+    """The model's words, or a line of the formal proposal, above the checked terms."""
+    # ai_diplomacy imports this module.
+    from map_logic.ai import ai_diplomacy
+
+    option = letter.option
+    words = letter.words or ai_diplomacy.proposal_line(world, nation_data, sender, option.target, option.action)
+    return "\n".join([words, *deal.describe(option.payload.get("parameters"), nation_data=nation_data)])
 
 
 def _counterpart(msg):
@@ -247,11 +255,13 @@ _LETTER_VOICE = ai_prompts.VOICE_RULE
 _LETTER_REPLY = (
     ai_prompts.CONDUCT_RULE +
     "For talks about forming or joining a faction, a ceasefire, or a peace treaty, "
-    "put the ID of an option from AGREEMENTS YOU CAN DISCUSS in the agreements list. "
-    "The game writes that letter. Do not suggest those agreements in your own letter text.\n"
+    "put the ID of an option from AGREEMENTS YOU CAN DISCUSS in the agreements list, and "
+    "write that letter in messages under the same ID. It goes to the country its option names, "
+    "and is about that agreement and nothing else. The game adds the option's terms below your "
+    "words, so never promise different ones. Do not suggest those agreements in any other letter.\n"
     "Reply ONLY with a valid JSON object of this shape:\n"
     '{"letters": [{"to": "Country", "text": "the letter"}], "agreements": ["0"], '
-    '"opinions": {"Country": 0}, "notebook": "your notebook"}'
+    '"messages": {"0": "the letter about that agreement"}, "opinions": {"Country": 0}, "notebook": "your notebook"}'
 )
 SYSTEM_PROMPT = _LETTER_INTRO + _DEFAULT_LETTER_STYLE + _LETTER_TASK + _LETTER_VOICE + _LETTER_REPLY
 
@@ -295,8 +305,10 @@ def build_prompt(world_state, nation, unread, readers, alive, current_date, worl
     lines.append("\n--- WHO READS LETTERS ---")
     lines.append(", ".join(label(r) for r in readers if r != nation) or "Nobody.")
     lines.append("\n--- AGREEMENTS YOU CAN DISCUSS ---")
-    lines.extend(f"[{option.cid}] To {label(option.target)}: "
-                 f"{' '.join(_agreement_lines(option, nation_data))}" for option in agreements)
+    for option in agreements:
+        terms = " ".join(deal.describe(option.payload.get("parameters"), nation_data=nation_data))
+        lines.append(f"[{option.cid}] {ai_tuning.AI_ACTION_PHRASES[option.action]} {label(option.target)}"
+                     + (f" -- terms: {terms}" if terms else ""))
     if not agreements:
         lines.append("None. Use an empty agreements list.")
     # Not "Sit down and write.", which read as an order to write something.
@@ -322,14 +334,16 @@ def reply_schema(recipients, authors, agreements=()):
                if recipients else {"type": "array", "maxItems": 0})
     picks = ({"type": "array", "items": {"type": "string", "enum": [option.cid for option in agreements]}}
              if agreements else {"type": "array", "maxItems": 0})
+    messages = {"type": "object", "additionalProperties": False,
+                "properties": {option.cid: {"type": "string"} for option in agreements}}
     opinion = {"type": "integer", "minimum": -c.AI_OPINION_CHANGE_MAX,
                "maximum": c.AI_OPINION_CHANGE_MAX}
     opinions = {"type": "object", "additionalProperties": False, "required": list(authors),
                 "properties": {author: opinion for author in authors}}
     return {"type": "object", "additionalProperties": False,
-            "required": ["letters", "agreements", "opinions", "notebook"],
-            "properties": {"letters": letters, "agreements": picks, "opinions": opinions,
-                           "notebook": {"type": "string"}}}
+            "required": ["letters", "agreements", "messages", "opinions", "notebook"],
+            "properties": {"letters": letters, "agreements": picks, "messages": messages,
+                           "opinions": opinions, "notebook": {"type": "string"}}}
 
 
 def _resolve(name, candidates, nation_data):
@@ -354,7 +368,7 @@ def _resolve(name, candidates, nation_data):
 def parse_reply(reply, nation, readers, authors, nation_data, *, agreements=()):
     """(letters, opinions, notebook) from one sitting's reply.
 
-    letters contains (recipient, text or agreement candidate) pairs. opinions maps authors of letters this
+    letters contains (recipient, text or AgreementLetter) pairs. opinions maps authors of letters this
     country read to the model's number, unclamped (queries.add_opinion_change
     bounds it). notebook is None when the reply did not give one.
 
@@ -383,13 +397,14 @@ def parse_reply(reply, nation, readers, authors, nation_data, *, agreements=()):
         letters.append((to, text))
 
     by_id = {option.cid: option for option in agreements}
+    messages = ai_director.messages_from(reply)
     picks = reply.get("agreements")
     for pick in picks if isinstance(picks, list) else ():
         if not isinstance(pick, (str, int)):
             continue
         option = by_id.pop(str(pick).strip(), None)
         if option is not None:
-            letters.append((option.target, option))
+            letters.append((option.target, AgreementLetter(option, messages.get(option.cid))))
 
     opinions = {}
     raw_opinions = reply.get("opinions")

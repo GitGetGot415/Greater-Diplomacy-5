@@ -17,8 +17,9 @@ from map_logic.ai import ai_tuning
 from data import queries
 from map_logic.ai import (ai_candidates as ac, ai_diplomacy, ai_director, ai_handler,
                           ai_letters, ai_opinion, ai_settings, ai_world)
-from map_logic.diplomacy import peace_scope
+from map_logic.diplomacy import deal, peace_scope
 from tests.stub_map_screen import StubMapScreen
+from tests.test_ai_responses import lines_for
 
 
 class LetterTestCase(unittest.TestCase):
@@ -639,6 +640,12 @@ class AgreementLetterTests(LetterTestCase):
     def options(self, writer, reader):
         return ai_diplomacy.letter_agreements(self.game, writer, [reader], ai_world.for_screen(self.game))
 
+    def assert_agreement_letter(self, letter, option):
+        """The letter holds one line of the formal proposal, then the terms of the option."""
+        line, *terms = letter["content"].splitlines()
+        self.assertIn(line, lines_for(ai_diplomacy.PROACTIVE_PROPOSALS[option.action].fallback_key))
+        self.assertEqual(terms, list(deal.describe(option.payload.get("parameters"), nation_data=self.game.world.nation_data)))
+
     def test_a_puppet_does_not_seek_an_alliance_it_already_has(self):
         self.game.set_faction("Pact", "B", "A")
         self.game.world.nation_data["A"]["master"] = "B"
@@ -677,7 +684,7 @@ class AgreementLetterTests(LetterTestCase):
                          "letters": [{"to": "B", "text": "We would make peace if you join us."}]}})
         self.run_letters()
         letter, = self.letters_to("B")
-        self.assertEqual(letter["content"].splitlines(), ai_letters._agreement_lines(option, self.game.world.nation_data))
+        self.assert_agreement_letter(letter, option)
         self.assertTrue(queries.are_at_war("A", "B", self.game.world.nation_data))
         self.assertEqual(self.game.pending_action("A", "B"), "")
 
@@ -688,8 +695,30 @@ class AgreementLetterTests(LetterTestCase):
         self.stub({"A": {"agreements": [option.cid]}})
         self.run_letters()
         letter, = self.letters_to("B")
-        self.assertEqual(letter["content"].splitlines(), ai_letters._agreement_lines(option, self.game.world.nation_data))
+        self.assert_agreement_letter(letter, option)
         self.assertEqual(self.game.pending_action("A", "B"), "")
+
+    def test_the_model_writes_its_own_agreement_letter(self):
+        """Its words go above the checked terms, and no stock line reaches its prompt."""
+        self.patch(ai_tuning, "MIN_TURNS_FOR_CEASEFIRE", 3)
+        self.game.set_war("A", "B")
+        self.patch(ai_opinion, "peace_appetite", lambda *args, **kwargs: 1.0)
+        self.game.world.nation_data["A"]["war_durations"] = {"B": ai_tuning.MIN_TURNS_FOR_CEASEFIRE}
+        option, = self.options("A", "B")
+        words = "This war serves neither of us. Would you agree to a ceasefire?"
+        self.stub({"A": {"agreements": [option.cid], "messages": {option.cid: words, "unknown": "Ignored."}}})
+        self.run_letters()
+        letter, = self.letters_to("B")
+        terms = deal.describe(option.payload["parameters"], nation_data=self.game.world.nation_data)
+        self.assertTrue(terms)
+        self.assertEqual(letter["content"].splitlines(), [words, *terms])
+        self.assertTrue(letter["llm"])
+        prompt = next(user for writer, user in self.prompts if writer == "A")
+        self.assertIn(f"[{option.cid}] {ai_tuning.AI_ACTION_PHRASES[option.action]} B", prompt)
+        for term in terms:
+            self.assertIn(term, prompt)
+        for line in lines_for(ai_diplomacy.PROACTIVE_PROPOSALS[option.action].fallback_key):
+            self.assertNotIn(line, prompt)
 
     def test_a_faction_candidate_that_becomes_unavailable_is_dropped_before_delivery(self):
         self.set_friendly_relations("A", "B")

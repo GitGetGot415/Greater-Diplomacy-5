@@ -249,6 +249,22 @@ PROACTIVE_PROPOSALS = {
 }
 
 
+def proposal_line(world, nation_data, ai_name, target, action, enemy=None):
+    """What ai_name says to target when it raises `action` and no model wrote the words.
+
+    Formal proposals and the letters that discuss them (ai_letters) share these lines.
+    """
+    spec = PROACTIVE_PROPOSALS[action]
+    # Who it is being said to decides how it is said: a nation that knows it is
+    # outmatched declares war differently from one that knows it is not.
+    # An access request's {enemy} names the war it is for: a bare "we share an
+    # enemy" left Italy to guess, and it guessed its own war. A line that needs
+    # it and has none falls back to the spec's plain sentence.
+    line = ai_prompts.resolve(spec.fallback_key, sender=ai_name, target=target, nation_data=nation_data,
+                              world=world, default=spec.fallback, fmt={"enemy": enemy} if enemy else None)
+    return spec.fallback if "{enemy}" in line else line
+
+
 def _queue_proactive_proposal(context, pending, ai_name, target, action,
                               context_target=None, parameters=None, message=None):
     """Queues one AI-initiated proposal and books the job that writes its text.
@@ -260,19 +276,8 @@ def _queue_proactive_proposal(context, pending, ai_name, target, action,
     """
     world_state = world_for(context)
     spec = PROACTIVE_PROPOSALS[action]
-    # Who it is being said to decides how it is said: a nation that knows it is
-    # outmatched declares war differently from one that knows it is not.
-    # An access request's {enemy} names the war it is for: a bare "we share an
-    # enemy" left Italy to guess, and it guessed its own war. A line that needs
-    # it and has none falls back to the spec's plain sentence.
-    named = action == "REQ_MILITARY_ACCESS" and context_target
-    fallback = ai_prompts.resolve(spec.fallback_key, sender=ai_name, target=target,
-                                  nation_data=world_state.nation_data,
-                                  world=ai_world.for_screen(context),
-                                  default=spec.fallback,
-                                  fmt={"enemy": context_target} if named else None)
-    if "{enemy}" in fallback:
-        fallback = spec.fallback
+    fallback = proposal_line(ai_world.for_screen(context), world_state.nation_data, ai_name, target, action,
+                             enemy=context_target if action == "REQ_MILITARY_ACCESS" else None)
 
     # What the leader actually says. For every action but one this is also what
     # gets queued, so it was written straight into `message` and nowhere else.
