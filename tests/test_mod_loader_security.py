@@ -179,6 +179,20 @@ def _exec(loader):
     return not touched, out
 
 
+@case("write with a database", "sqlite3 opens its file without open(), so it has its own block")
+def _database(loader):
+    code = '''
+        import sqlite3
+        database = sqlite3.connect("TOUCHED")
+        database.execute("create table probe (value)")
+        database.close()
+    '''
+    touched, blocked_out = run_case(loader, code)
+    sandboxed_ok = not touched and "is blocked because the Restricted mod" in blocked_out
+    touched, allowed_out = run_case(loader, code, UNRESTRICTED)
+    return sandboxed_ok and touched, blocked_out + allowed_out
+
+
 @case("scheduled mod callback", "a timer callback retains its mod's sandbox setting after import")
 def _scheduled_callback(loader):
     code = '''
