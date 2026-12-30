@@ -45,6 +45,9 @@ KEYBIND_ACTION_HANDLERS = (
     ("UNIT_DISBAND", "handle_unit_disband_key"),
 )
 
+# Keys that no text field types or edits with.
+FUNCTION_KEYS = frozenset(getattr(pygame, f"K_F{number}") for number in range(1, 16))
+
 DEFAULT_BG_COLOR = c.DEFAULT_BG_COLOR
 
 
@@ -122,6 +125,17 @@ def keyboard_input_is_captured(state):
     modal-stack entries that are not Screens, such as the loading modal.
     """
     return bool(getattr(state, "text_input_active", False))
+
+
+def fullscreen_key_is_captured(state, key):
+    """Whether the active screen needs this key, so that it must not toggle fullscreen.
+
+    A text field needs the keys that type or edit, because the player can assign one of them to FULLSCREEN. The
+    getattr calls are for modal-stack entries that are not Screens, such as the loading modal.
+    """
+    if not getattr(state, "listening_for", None):
+        return False
+    return key not in FUNCTION_KEYS or getattr(state, "captures_function_keys", False)
 
 
 def dispatch_global_keys(state, event):
@@ -208,9 +222,11 @@ class Screen(ScrollPaneOwner, metaclass=_ScreenType):
     # Where exit_screen() sends the state machine. None just closes the screen.
     back_state = None
     discard_draft_message = "Discard unsaved changes?"
-    # Truthy while a field must receive every key, BACK and FULLSCREEN included.
+    # Truthy while a field must receive every key, BACK included. FULLSCREEN still works on a function key.
     # A screen sets it or overrides it with a property.
     listening_for = None
+    # Whether listening_for also keeps the function keys from FULLSCREEN.
+    captures_function_keys = False
     # A screen can lower the player's Max FPS setting with a property. None keeps the setting.
     frame_rate_limit = None
     # Pixels per wheel notch: panels layered on the map, and full-screen menu lists.

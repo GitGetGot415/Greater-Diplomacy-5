@@ -153,6 +153,8 @@ class Keybinds(Screen):
     preview = False
     back_state = "SETTINGS"
     title = "Keybinds"
+    # The player can assign a function key.
+    captures_function_keys = True
 
     def __init__(self, controller, *, preview=False):
         super().__init__()

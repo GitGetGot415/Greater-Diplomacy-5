@@ -35,6 +35,7 @@ class _LoadingModal:
 
     # Fullscreen changes must not replace the display during surface construction.
     listening_for = True
+    captures_function_keys = True
     text_input_active = True
 
     def __init__(self, steps, status, on_done, on_error):

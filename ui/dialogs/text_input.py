@@ -17,7 +17,7 @@ CLEAR_COLORS = {True: ((135, 45, 45), (180, 65, 65)), False: ((85, 85, 85), (115
 class _BaseTextInputModal(DialogScreen):
     """Shared validation, clear-button state, and error drawing for text input dialogs."""
 
-    # The entry box owns every key, including the FULLSCREEN key and keys bound to mouse clicks.
+    # The entry box owns every key that types or edits, including keys bound to FULLSCREEN and mouse clicks.
     listening_for = True
 
     def __init__(self, surface, title, message, initial_text, validate, extra_h=0):

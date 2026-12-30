@@ -94,7 +94,7 @@ def _import_project_modules():
     """
     global IS_WEB, restore_persisted_dir, platform, pygame
     global ANDROID_MIXER_BUFFER_FRAMES, is_android_browser
-    global Messages_Screen, dispatch_global_keys, synthesize_keybind_mouse_events, keyboard_input_is_captured, fonts, ui_elements, ui_bars, c, queries
+    global Messages_Screen, dispatch_global_keys, synthesize_keybind_mouse_events, keyboard_input_is_captured, fullscreen_key_is_captured, fonts, ui_elements, ui_bars, c, queries
     global music_playback, sound_effects, mobile_keyboard, dialogs, TouchInput
     global Load_Game, Map, Menu, New_Game, Settings, Credits, Music_Player, View_Assets, Mods, Unit_Art, Keybinds, Mouse_Settings, Edit_Portrait, default_keybinds
     global Translate, Translation_Menu, Greater_Diplomacy_4_Translation, Greater_Diplomacy_Hex_Translation
@@ -143,7 +143,7 @@ def _import_project_modules():
 
     from screens.game.messages import Messages_Screen
     from ui.navigation.screen import (dispatch_global_keys, synthesize_keybind_mouse_events,
-                           keyboard_input_is_captured)
+                           keyboard_input_is_captured, fullscreen_key_is_captured)
     from ui.rendering.font_manager import fonts
     from ui.widgets import ui_elements
     from ui import sound_effects
@@ -893,7 +893,7 @@ class Controller:
             # whichever screen currently owns events, so unlike
             # BACK/ORDERS/ECONOMY/CLEAR_ORDERS
             # below it has to work even while a modal (dialog, sub-screen) is on
-            # top -- gated on *that* screen's listening_for, same as modal_stack.push
+            # top -- gated on *that* screen's text entry, same as modal_stack.push
             # resolves the real screen out of a _ScreenModal wrapper.
             listening_screen = self.active_state if top_modal is None else getattr(top_modal, "screen", top_modal)
             events = self.touch_input.process_events(events, listening_screen, self.control_mode)
@@ -902,7 +902,7 @@ class Controller:
                 allow_keydown=not keyboard_input_is_captured(listening_screen),
                 reserved_keys=getattr(listening_screen, "reserved_keys", ()))
             for event in events:
-                if (event.type == pygame.KEYDOWN and not getattr(listening_screen, "listening_for", None)
+                if (event.type == pygame.KEYDOWN and not fullscreen_key_is_captured(listening_screen, event.key)
                         and event.key not in getattr(listening_screen, "reserved_keys", ())
                         and event.key == self.keybinds.get("FULLSCREEN", pygame.K_F11)):
                     sound_effects.play_ui_sound("click")

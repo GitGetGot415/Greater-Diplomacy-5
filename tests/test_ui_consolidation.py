@@ -1302,6 +1302,31 @@ class OneSoundPerClickTests(SharedUiTestCase):
             self.assertEqual(self.click_sounds(button), ["paper"])
 
 
+class FullscreenKeyTests(SharedUiTestCase):
+    def test_a_focused_field_leaves_only_function_keys_to_fullscreen(self):
+        from ui.navigation.screen import Screen, fullscreen_key_is_captured
+
+        screen = object.__new__(Screen)
+        for key in (pygame.K_F11, pygame.K_f):
+            self.assertFalse(fullscreen_key_is_captured(screen, key))
+        screen.listening_for = "field"
+        self.assertFalse(fullscreen_key_is_captured(screen, pygame.K_F11))
+        for key in (pygame.K_f, pygame.K_RETURN, pygame.K_BACKSPACE, pygame.K_LEFT):
+            self.assertTrue(fullscreen_key_is_captured(screen, key))
+
+    def test_keybind_capture_and_loading_keep_every_key(self):
+        from screens.menus.keybinds import Keybinds
+        from ui.navigation.screen import fullscreen_key_is_captured
+        from ui.navigation.screen_runner import _LoadingModal
+
+        keybinds = object.__new__(Keybinds)
+        keybinds.listening_for = None
+        self.assertFalse(fullscreen_key_is_captured(keybinds, pygame.K_F11))
+        keybinds.listening_for = "FULLSCREEN"
+        self.assertTrue(fullscreen_key_is_captured(keybinds, pygame.K_F11))
+        self.assertTrue(fullscreen_key_is_captured(object.__new__(_LoadingModal), pygame.K_F11))
+
+
 class KeybindSoundTests(SharedUiTestCase):
     def test_orders_and_production_keys_play_the_view_button_sound_once(self):
         from screens.game import map_input
