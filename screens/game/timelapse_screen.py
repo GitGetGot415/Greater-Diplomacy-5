@@ -59,8 +59,9 @@ FACTIONS_RECT = NAMES_RECT.move(-NAMES_RECT.width - OVERLAY_BUTTON_GAP, 0)
 #: The time that each turn takes, in the preview and in the exported video.
 DEFAULT_TURN_SECONDS = 1.0
 MIN_TURN_SECONDS, MAX_TURN_SECONDS = 0.05, 60
-#: The longest time that frontline numbers and the glow can take to appear or disappear, and the steps of its slider, in seconds.
+#: The longest and the default time that frontline numbers and the glow take to appear or disappear, and the steps of its slider, in seconds.
 MAX_FRONT_FADE = 2
+DEFAULT_FRONT_FADE = 0.1
 FRONT_FADE_STEP = 0.1
 #: The most turns that a front can last and still have no numbers.
 MAX_SHORT_TURNS = 9
@@ -303,7 +304,7 @@ class TimelapseScreen(TurnViewer):
         self.short_slider.show_value_when_disabled = True
         self.can_show_fronts = can_show_fronts
         # The seconds that these numbers and the glow take to appear or disappear.
-        self.front_fade = 0
+        self.front_fade = DEFAULT_FRONT_FADE
         self.fade_slider = Slider(*self.FADE, self.fade_text(), self.front_fade, self.drag_fade,
                                   visual_max=MAX_FRONT_FADE, allowed_max=MAX_FRONT_FADE, click_track=True)
         self.fade_slider.show_value_when_disabled = True
