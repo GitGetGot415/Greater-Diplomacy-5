@@ -14,7 +14,7 @@ from data.io import standalone_game
 import data.constants as c
 from data import queries
 
-from data.map.load_map import newer_version_message
+from data.map.load_map import missing_mods_message, newer_version_message
 
 
 class Load_Game(ContentBrowserScreen):
@@ -155,9 +155,18 @@ class Load_Game(ContentBrowserScreen):
         # The History screen's button already played a sound.
         if history_turn is None and play_sound:
             play_ui_sound("click")
-        self.selected_save_path = os.path.join(self.managed_dir, folder_name)
-        self.selected_history_turn = history_turn
-        self.go_to("MAP")
+
+        def load(confirmed=True):
+            if confirmed:
+                self.selected_save_path = os.path.join(self.managed_dir, folder_name)
+                self.selected_history_turn = history_turn
+                self.go_to("MAP")
+
+        message = missing_mods_message(os.path.join(self.managed_dir, folder_name))
+        if message:
+            dialogs.ask_yes_no("Missing Mods", message, load, yes_label="Load", no_label="Cancel")
+        else:
+            load()
 
     def read_directory(self, directory):
         # A fresh export has no saves. Preview never reads or creates the editor's save folder.

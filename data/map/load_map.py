@@ -5,6 +5,9 @@ import pygame
 import json
 import os
 import copy
+
+import mod_loader
+import modding
 from map_logic.system32.time_handler import TimeHandler
 from data.io import country_io, starting_defaults
 import data.constants as c
@@ -137,6 +140,22 @@ def newer_version_message(load_path):
     return None
 
 
+def missing_mods_message(load_path):
+    """Name the mods of a save that are not on now, or return None. The save can load without them."""
+    try:
+        with open(os.path.join(load_path, "meta.json"), "r") as f:
+            saved = json.load(f).get("mods", [])
+        active = {mod["id"] for mod in mod_loader.gameplay_mods()}
+        missing = [f"- {mod['name']} {mod['version']}".rstrip() for mod in saved if mod["id"] not in active]
+    except (OSError, ValueError, AttributeError, KeyError, TypeError):
+        # The full load reports unreadable files with their own errors.
+        return None
+    if not missing:
+        return None
+    return ("This game used mods that are not on now:\n" + "\n".join(missing)
+            + "\n\nThe game keeps the data of these mods. Load it without them?")
+
+
 def _saved_player_view(save_meta):
     """Return the offline viewing identity and active-player list for a save.
 
@@ -197,6 +216,9 @@ def _apply_history_snapshot(save_meta, history, history_turn):
         save_meta["provinces"] = copy.deepcopy(snap["provinces"])
     if "script_variables" in snap:
         save_meta["script_variables"] = copy.deepcopy(snap["script_variables"])
+    # A turn before the first use of these has none.
+    for field in ("mod_data", "fired_mod_events"):
+        save_meta[field] = copy.deepcopy(snap.get(field, {}))
     if "factions" in snap:
         save_meta["factions"] = copy.deepcopy(snap["factions"])
     else:
@@ -460,6 +482,9 @@ def _restore_session_properties(context, save_meta):
         world_state.ai_war_waits = {}
         world_state.time_manager = TimeHandler(start_year=c.START_YEAR)
 
+    # Games without mods, and saves written before mods could store data, have neither field.
+    world_state.mod_data = (save_meta or {}).get("mod_data", {})
+    world_state.fired_mod_events = (save_meta or {}).get("fired_mod_events", {})
     use_saved_game_state = not (session_state.selection_mode or session_state.is_editor)
     local_metadata = (save_meta or {}) if use_saved_game_state else {}
     world_state.ironman_mode = queries.saved_ironman_mode(local_metadata) if use_saved_game_state else c.DEFAULT_IRONMAN_MODE
@@ -756,6 +781,7 @@ def load_backend_state(load_path, *, is_scenario=False, scenario_settings=None, 
     context.session.selection_mode = is_scenario
     load_map_assets(context, load_path, scenario_settings, load_presentation=False)
     economy_processor.initialize_income(context, skip=skip_initial_income)
+    modding.emit("map_loaded", context)
     return context
 
 
@@ -770,6 +796,7 @@ def apply_authoritative_snapshot(context, snapshot):
         return
     if "script_variables" in snapshot:
         world_state.script_variables = copy.deepcopy(snapshot["script_variables"])
+    world_state.fired_mod_events = copy.deepcopy(snapshot.get("fired_mod_events", {}))
     context._supply_presentation = None
     context._supply_presentation_drops = None
     context._movement_speed_presentation = {}

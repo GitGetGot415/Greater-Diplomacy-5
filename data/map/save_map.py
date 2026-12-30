@@ -5,6 +5,7 @@ import shutil
 import traceback
 from datetime import datetime
 import data.constants as c
+import modding
 from data import queries
 from data.map import history_io
 from data.map.map_cache import remove_optional_layer_files
@@ -108,6 +109,7 @@ async def save_map_data(self, save_name=None, *, overwrite=False, save_path=None
         if self.session.is_editor:
             session_for(self).editor_scenario_name = os.path.basename(save_path)
 
+        modding.emit("game_saved", self, save_path)
         self.show_feedback(f"Exported: {save_name} to {save_path}" if self.session.is_editor else f"Saved: {save_name} to {save_path}")
         return save_path
     except (OSError, ValueError) as e:
@@ -156,6 +158,7 @@ async def autosave(self):
         await _write_save_files(self, new_path)
         _publish_autosave(new_path, os.path.join(work_path, "old"))
         session.last_autosave_turn = turn
+        modding.emit("game_saved", self, os.path.join(c.SAVES_DIR, c.AUTOSAVE_NAME))
     except (OSError, ValueError) as error:
         print(f"[ERROR] Autosave failed:\n{traceback.format_exc()}")
         session.autosave_error = f"Autosave failed: {error}"

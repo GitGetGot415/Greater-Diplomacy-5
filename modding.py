@@ -22,6 +22,8 @@ Keep this module free of game imports. mod_loader imports it before the game loa
 
 import functools
 import inspect
+import json
+import sys
 import types
 from typing import Callable, NamedTuple
 
@@ -33,12 +35,12 @@ MOD_PACKAGE = "gd5_mods"
 EVENTS = {
     "game_started": "controller: the main menu is ready",
     "map_loaded": "map: a scenario or save finished loading",
-    "game_saved": "map, folder: the game wrote a save",
+    "game_saved": "map, folder: the game wrote a save or a scenario",
     "turn_started": "context: the turn begins, before AI countries plan",
     "combat_started": "context: orders are final, and movement and combat are next",
     "combat_ended": "context: movement and combat are complete",
     "economy_ended": "context: income, costs, and research are complete",
-    "turn_ended": "context: every rule of the turn is complete",
+    "turn_ended": "context: every rule of the turn is complete, before the game records the turn's history",
     "screen_built": "screen: a screen made its buttons. Add your own to screen.elements",
 }
 
@@ -123,9 +125,83 @@ def _add(patches, kind, function):
     return function
 
 
+def _calling_mod():
+    """The ID of the mod whose code called a function of this module."""
+    module = sys._getframe(2).f_globals.get("__name__", "")
+    mod = mod_ids.get(".".join(module.split(".")[:2]))
+    if mod is None:
+        raise ModError("Only a mod's own code can call this function.")
+    return mod
+
+
+def saved_data(game):
+    """This mod's own dictionary in a game. The game saves it, so put only JSON values in it.
+
+    `game` is the map or context that an event or a patched function receives.
+    """
+    return game.world.mod_data.setdefault(_calling_mod(), {})
+
+
+def add_button(screen, x, y, text, callback, *, width=200, color="blue"):
+    """Add a button to a screen and return it. Use it in a "screen_built" event, because screens make their buttons again."""
+    # The game's modules load after this one.
+    import data.constants as c
+    from ui.widgets.ui_elements import Button
+    mod = _calling_mod()
+
+    def press():
+        try:
+            callback()
+        except Exception as error:
+            # Mod boundary: mod code can raise anything, and the game continues without that mod.
+            fail(mod, error)
+
+    button = Button(x, y, (width, c.SIZES["medium"][1]), color, text, press)
+    # Some screens keep a part of their elements when they refresh. Replace this mod's earlier button there.
+    screen.elements = [element for element in screen.elements
+                       if not (isinstance(element, Button) and element.text == text and element.rect == button.rect)]
+    screen.elements.append(button)
+    return button
+
+
+def show_message(title, text):
+    """Show a window with a message to the player."""
+    # The game's modules load after this one.
+    from ui import dialogs
+    dialogs.show_info(title, text)
+
+
 # ============================================================================ #
 #                                FOR THE GAME                                  #
 # ============================================================================ #
+
+def saved_copies(mod_data):
+    """The parts of {mod ID: data} that a save can hold. A mod that stored another type is turned off."""
+    result = {}
+    for mod, data in mod_data.items():
+        try:
+            result[mod] = json.loads(json.dumps(data, allow_nan=False))
+        except (TypeError, ValueError, RecursionError) as error:
+            fail(mod, ModError(f"saved_data must contain only JSON values: {error}"))
+    return result
+
+
+def announces_screen(refresh_ui):
+    """Emit "screen_built" after a screen's outermost refresh_ui. ui/navigation/screen.py uses this for every screen,
+    and also emits the event when it makes a screen."""
+    @functools.wraps(refresh_ui)
+    def build(screen, *args, **kwargs):
+        if not _listeners["screen_built"] or screen._building_for_mods:
+            return refresh_ui(screen, *args, **kwargs)
+        screen._building_for_mods = True
+        try:
+            result = refresh_ui(screen, *args, **kwargs)
+        finally:
+            screen._building_for_mods = False
+        emit("screen_built", screen)
+        return result
+    return build
+
 
 def has_listeners(event):
     return bool(_listeners[event])

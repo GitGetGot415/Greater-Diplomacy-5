@@ -2,6 +2,8 @@ from data.state_access import world_for, session_for
 import asyncio
 import gc
 from contextlib import contextmanager
+
+import modding
 from map_logic.diplomacy import diplomacy_processor, puppet_actions, treaty_effects
 from map_logic.ai import (ai_movement, ai_research, ai_construction, ai_diplomacy, ai_letters,
                           scripted_events, ai_handler, ai_llm_runner, ai_world, automation_logic)
@@ -82,6 +84,7 @@ async def _prepare_turn(context):
     world_state = world_for(context)
     session_state = session_for(context)
     session_state.releases_this_turn = {}
+    modding.emit("turn_started", context)
     print("\n" + "="*40)
     print("--- [PHASE 1] AI PREPARATION START ---")
 
@@ -255,6 +258,7 @@ async def _resolve_turn_logic(context): # Renamed from resolve_turn
         queries.refresh_unit_stats(world_state.map_data, world_state.nation_data,
                                    queries.get_unit_library(context), owners=unit_stats_changed)
     
+    modding.emit("combat_started", context)
     print("[SYSTEM] Executing Unit Orders & Combat...")
     unit_events.run_step(context, "Unit maintenance", movement_processor.process_unit_maintenance_orders)
     await turn_checkpoint(context)
@@ -320,6 +324,7 @@ async def _resolve_turn_logic(context): # Renamed from resolve_turn
     queued_target_returns = queries.queue_idle_army_defense_orders(context)
     if queued_target_returns:
         print(f"[SYSTEM] Queued {queued_target_returns} army target-area return order(s).")
+    modding.emit("combat_ended", context)
     await turn_checkpoint(context)
 
     print("[SYSTEM] Calculating Economy...")
@@ -329,9 +334,11 @@ async def _resolve_turn_logic(context): # Renamed from resolve_turn
 
     research_processor.process_national_research(context, economies=economies)
     focus_trees.tick(context)
+    modding.emit("economy_ended", context)
     await turn_checkpoint(context)
 
     diplomacy_processor.report_release_territory_losses(context)
+    modding.emit("turn_ended", context)
 
     if c.RECORD_HISTORY:
         # --- MULTI-TURN OPTIMIZATION ---

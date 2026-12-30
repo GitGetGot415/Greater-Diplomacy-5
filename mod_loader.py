@@ -15,7 +15,7 @@ mod.json keys, all optional except name:
     name, author, version, description    text for the Mods screen
     sandbox      "auto" follows the player's Restricted setting (default), "on" always restricts the mod,
                  and "off" asks the player to make it Unrestricted
-    cosmetic     true when the mod changes only what one player sees or hears
+    cosmetic     true when the mod's code changes only what one player sees or hears
     game_version and targets             written by Export, to find code that changed since then
 
 How code loads:
@@ -92,6 +92,8 @@ MOD_FILE = "mod.json"
 DATA_DIR, ASSETS_DIR, CODE_DIR = "data", "assets", "code"
 CODE_START = "main"
 SANDBOX_CHOICES = ("auto", "on", "off")
+#: Data files that change no rules, so players in one multiplayer game can have different ones.
+COSMETIC_DATA = {"text"}
 #: The packages whose functions a mod can change. main.py is separate, because it runs before the loader.
 GAME_PACKAGES = ("data", "map_logic", "screens", "ui")
 MAIN_MODULE = "main"
@@ -133,8 +135,8 @@ class Mod:
 
     @property
     def cosmetic(self):
-        """Whether the mod says that it changes nothing for other players. Data changes always do."""
-        return bool(self.manifest.get("cosmetic")) and not self.data or not (self.data or self.has_code)
+        """Whether players in one multiplayer game can have different copies of this mod."""
+        return set(self.data) <= COSMETIC_DATA and (not self.has_code or bool(self.manifest.get("cosmetic")))
 
 
 #: {mod ID: Mod} for the mods that install() loaded, in load order. Fixed until the game restarts, except that
@@ -149,6 +151,12 @@ _broken_mods = {}
 def active_mods():
     """The mods that are in effect now, in load order."""
     return list(_active_mods.values())
+
+
+def gameplay_mods():
+    """[{id, name, version}] of the active mods that change the game for every player, in load order."""
+    return [{"id": mod.id, "name": mod.name, "version": mod.manifest.get("version", "")}
+            for mod in active_mods() if not mod.cosmetic]
 
 
 def is_mod_active(mod_id):

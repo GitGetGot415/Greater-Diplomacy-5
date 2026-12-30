@@ -19,6 +19,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 # Data & Constants
 import data.constants as c
+import modding
 from data.io import settings_schema
 from data import queries
 from ui.dialogs import pickers
@@ -275,6 +276,7 @@ class Map(StateAccess, Screen):
         # Provide 1 turn of simulated income so nations don't spawn with 0 resources
         yield "Preparing Economy..."
         economy_processor.initialize_income(self, skip=skip_initial_income)
+        modding.emit("map_loaded", self)
         # Build unit membership after loading, before any planning-frame draw.
         overlay_renderer._unit_render_index(self)
 

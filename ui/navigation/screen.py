@@ -3,6 +3,7 @@ import shutil
 import math
 import pygame
 import data.constants as c
+import modding
 from data import queries
 from data.io import keybind_io
 from data.platform import sync_persisted_dir
@@ -184,7 +185,21 @@ class ScreenLayer:
     def draw(self, surface):
         getattr(self.screen, self.draw_method)(surface)
 
-class Screen(ScrollPaneOwner):
+class _ScreenType(type):
+    """Tells mods about each new screen after its whole __init__, also for a screen that has no refresh_ui."""
+
+    def __call__(cls, *args, **kwargs):
+        if not modding.has_listeners("screen_built"):
+            return super().__call__(*args, **kwargs)
+        screen = cls.__new__(cls, *args, **kwargs)
+        screen._building_for_mods = True
+        screen.__init__(*args, **kwargs)
+        screen._building_for_mods = False
+        modding.emit("screen_built", screen)
+        return screen
+
+
+class Screen(ScrollPaneOwner, metaclass=_ScreenType):
     bg_color = DEFAULT_BG_COLOR
     reserved_keys = ()
 
@@ -213,6 +228,14 @@ class Screen(ScrollPaneOwner):
     # the scroll clip, under the is_scrollable elements. A screen that defines it
     # gets the backdrop even on a frame with no scrollable elements.
     draw_scroll_backdrop = None
+
+    # True while the screen makes its buttons, so that mods hear about them once, when all of them exist.
+    _building_for_mods = False
+
+    def __init_subclass__(cls, **options):
+        super().__init_subclass__(**options)
+        if "refresh_ui" in vars(cls):
+            cls.refresh_ui = modding.announces_screen(cls.refresh_ui)
 
     def __init__(self):
         self.done = False
