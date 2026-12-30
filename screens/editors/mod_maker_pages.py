@@ -330,6 +330,7 @@ class CodePage(Page):
     """The mod's Python files, to read. The player edits them in a text editor."""
     CODE_LINE_H = 22
     TAB_SPACES = 4
+    DELETE_W = 150
 
     def __init__(self, maker):
         super().__init__(maker)
@@ -349,6 +350,22 @@ class CodePage(Page):
         self.maker.mod.code_files = [path]
         sync_persisted_dir(c.MODS_DIR)
         self.maker.select_item(path)
+
+    def start_delete(self):
+        """Opens the popup that asks the player to confirm the deletion."""
+        dialogs.ask_yes_no("Delete Code", f"Delete the code folder of '{self.maker.mod.name}' and everything in it? This cannot be undone.",
+                           lambda confirmed: self.delete() if confirmed else None, destructive=True)
+
+    def delete(self):
+        mod = self.maker.mod
+        try:
+            mod_loader.delete_code(mod.id)
+        except OSError as error:
+            dialogs.show_error("Delete Code", f"Could not delete all of the code: {error}")
+        # A failed deletion can leave some of the files.
+        mod.code_files = [path for path in mod.code_files if os.path.isfile(path)]
+        sync_persisted_dir(c.MODS_DIR)
+        self.maker.select_item(None)
 
     def lines(self, width):
         """The open file as lines that fit the width. It reads the file again after another program changes it."""
@@ -371,6 +388,8 @@ class CodePage(Page):
         if self.item is None:
             maker.elements.append(maker.button(rect.x, rect.y + 34, 200, "green", "Create Code", self.create, preset="small"))
             return
+        maker.elements.append(maker.button(maker.content_rect.right - self.DELETE_W, maker.content_rect.y, self.DELETE_W, "red",
+                                           "Delete Code", self.start_delete, preset="small"))
         lines = self.lines(rect.width - maker.SCROLLBAR_W - 10)
         self._rows = [(lines[index], y) for index, y in
                       maker.pane_rows("values", len(lines), rect.y, rect.height, self.CODE_LINE_H)]

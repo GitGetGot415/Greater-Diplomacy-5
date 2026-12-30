@@ -52,6 +52,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import sys
 import threading
 import traceback
@@ -364,6 +365,13 @@ def create_code_file(mod_id):
         with open(path, "w", encoding="utf-8") as f:
             f.write(STARTER_CODE)
     return path
+
+
+def delete_code(mod_id):
+    """Delete the mod's code folder and everything in it. Code that already runs stays until the game restarts."""
+    path = os.path.join(mod_path(mod_id), CODE_DIR)
+    if os.path.lexists(path):
+        shutil.rmtree(path)
 
 
 def _code_files(path):

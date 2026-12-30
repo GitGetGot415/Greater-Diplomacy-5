@@ -150,6 +150,46 @@ class CodePageTests(PageCase):
         self.assertIsNone(mod_loader.read_mod(screen.mod.path).error)
         self.assertNotIn("Create Code", [getattr(el, "text", None) for el in screen.elements])
 
+    def press_delete(self, screen, answer):
+        def ask_yes_no(_title, _message, on_result, **_options):
+            on_result(answer)
+
+        with mock.patch.object(dialogs, "ask_yes_no", side_effect=ask_yes_no) as ask:
+            next(el for el in screen.elements if getattr(el, "text", None) == "Delete Code").callback()
+        ask.assert_called_once()
+
+    def test_delete_code_asks_first_and_keeps_the_rest_of_the_mod(self):
+        write_mod_file(self.mod_id, "code/main.py", "MINE = 1\n")
+        write_mod_file(self.mod_id, "code/more/helpers.py", "MINE = 2\n")
+        write_mod_file(self.mod_id, "assets/images/By Hand.png", "x")
+        screen = self.open("code")
+        screen.manifest["author"] = "Not Saved"
+        code = os.path.join(screen.mod.path, mod_loader.CODE_DIR)
+
+        self.press_delete(screen, False)
+        self.assertEqual(len(screen.items()), 2)
+        self.assertTrue(os.path.isfile(os.path.join(code, "main.py")))
+
+        self.press_delete(screen, True)
+        screen.draw(self.surface)
+        self.assertFalse(os.path.exists(code))
+        self.assertEqual(screen.items(), [])
+        self.assertEqual(screen.manifest["author"], "Not Saved")
+        labels = [getattr(el, "text", None) for el in screen.elements]
+        self.assertIn("Create Code", labels)
+        self.assertNotIn("Delete Code", labels)
+        mod = mod_loader.read_mod(screen.mod.path)
+        self.assertEqual((mod.error, mod.has_code, list(mod.assets)), (None, False, ["images/By Hand.png"]))
+
+    def test_a_failed_delete_shows_an_error_and_keeps_the_files_that_remain(self):
+        write_mod_file(self.mod_id, "code/main.py", "MINE = 1\n")
+        screen = self.open("code")
+        with mock.patch.object(mod_loader.shutil, "rmtree", side_effect=PermissionError("in use")), \
+                mock.patch.object(dialogs, "show_error") as show_error:
+            self.press_delete(screen, True)
+        show_error.assert_called_once()
+        self.assertEqual([label for label, _path in screen.items()], ["main.py"])
+
     def test_the_code_keeps_its_spaces_and_follows_other_programs(self):
         long_line = "    VALUE = " + " + ".join(["1"] * 400)
         write_mod_file(self.mod_id, "code/main.py", f"if True:\n{long_line}\n")
