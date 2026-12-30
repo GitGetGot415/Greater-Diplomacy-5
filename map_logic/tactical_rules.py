@@ -430,6 +430,12 @@ def prepare_battle_unit(entry, library, terrain):
     return unit
 
 
+def original_family(name, library):
+    """The family of a unit, or the game's own family that a mod's new unit copies. Shapes and battle artwork use it."""
+    metadata = queries.get_unit_metadata(name, library)
+    return metadata.get("original_family", metadata["family"])
+
+
 def unit_shape(name, library):
     """Choose prototype geometry from existing family and capability metadata."""
     if name.startswith("Convoy (") and battle_unit_type(name, library) != name:
@@ -437,9 +443,9 @@ def unit_shape(name, library):
     if packed_ship_type(name, library):
         return "motorized"
     if library.get(name, {}).get("naval_unit"):
-        return naval.FAMILY_SHAPES.get(queries.get_unit_metadata(name, library)["family"], "destroyer")
+        return naval.FAMILY_SHAPES.get(original_family(name, library), "destroyer")
     stats = library[name]
-    family = queries.get_unit_metadata(name, library).get("family", "")
+    family = original_family(name, library)
     if family in FAMILY_SHAPES:
         return FAMILY_SHAPES[family]
     if family == "Cavalry":

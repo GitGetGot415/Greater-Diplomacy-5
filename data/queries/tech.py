@@ -53,16 +53,9 @@ def get_total_turns(time_manager):
 
 
 def get_building_required_tech(b_name):
-    """Maps building names to their respective research tree requirements."""
-    if "Basic Factory" in b_name:
-        return "basic_factory", 1
-    if "Factory Lvl" in b_name:
-        return "factory", int(b_name.split()[-1])
-    if "Basic Recruitment" in b_name:
-        return "basic_recruitment", 1
-    if "Recruitment Building Lvl" in b_name:
-        return "recruitment_buildings", int(b_name.split()[-1])
-    return None, 0
+    """The (research, level) that unlocks a building, or (None, 0). The shared library also has buildings that a world disables."""
+    research = queries.get_building_library().get(b_name, {}).get("research")
+    return (research["tech"], research["level"]) if research else (None, 0)
 
 
 def get_tech_display_name(tech_key, *, context=None):
@@ -165,7 +158,10 @@ def get_tech_unlocks(tech_key, level, *, context=None, unit_unlocks=None):
 
 
 def get_upgrade_target(unit_type, player_research, unit_library, tech_tree, *, context=None):
-    """Return the researched equipment stage or tier within the current family."""
+    """Return the researched equipment stage or tier within the current family.
+
+    A mod's new unit can have fewer levels than its research. Its last level is then the target.
+    """
     current = queries.get_unit_metadata(unit_type, unit_library, context=context)
     if current["tier_order"] <= 0:
         return None
@@ -176,6 +172,7 @@ def get_upgrade_target(unit_type, player_research, unit_library, tech_tree, *, c
               else player_research.get(track, 0))
     if target is None or target <= 0:
         return None
+    best, best_level = None, 0
     for name in unit_library:
         metadata = queries.get_unit_metadata(name, unit_library, context=context)
         if metadata["family"] != current["family"] or metadata["tier_order"] <= current["tier_order"]:
@@ -183,7 +180,9 @@ def get_upgrade_target(unit_type, player_research, unit_library, tech_tree, *, c
         level = metadata["tier_order"] if yearly else metadata["research"].get("level", 1)
         if level == target:
             return name
-    return None
+        if "based_on" in metadata and best_level < level < target:
+            best, best_level = name, level
+    return best
 
 
 def get_best_preferred_unit(player_research, unit_library, preference_list, *, context=None):

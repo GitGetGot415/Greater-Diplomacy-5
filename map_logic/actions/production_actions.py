@@ -134,9 +134,9 @@ def preview_production(context, country_id, province, queue, intent, *,
         library = queries.get_building_library(context) if building_library is None else building_library
         if not isinstance(name, str) or name not in library:
             raise ValueError("Invalid building order.")
-        group = library[name].get("group", "")
+        group = queries.building_line(name, library) or ""
         buildings = province.get("buildings", [])
-        if error := building_prerequisite_error(province, name, group, research):
+        if error := building_prerequisite_error(province, name, library[name].get("group"), research):
             blocker = ("prerequisite", error)
         elif any(item.get("group") == group for item in queued):
             blocker = ("queued", "Construction in this group is already queued.")

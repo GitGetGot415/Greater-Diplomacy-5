@@ -169,12 +169,29 @@ def _saved_player_view(save_meta):
 
 
 def _repair_province(province, building_library):
-    """Give a loaded province its queue lists. Clamp out-of-range building levels, built or queued, and drop buildings the active library lacks."""
+    """Give a loaded province its queue lists. Clamp out-of-range building levels, built or queued, and drop buildings the active library lacks.
+
+    A building that no active mod adds waits in inactive_buildings.
+    """
     province.setdefault("unit_queue", [])
     province.setdefault("building_queue", [])
     migrations.clamp_building_queue(province["building_queue"], building_library)
-    clamped = (migrations.clamp_building_level(name, building_library) for name in province.get("buildings", []))
+    saved, waiting = province.get("buildings", []), province.pop("inactive_buildings", [])
+    clamped = (migrations.clamp_building_level(name, building_library) for name in saved)
     province["buildings"] = [name for name in clamped if name is not None]
+    if not isinstance(waiting, list):
+        waiting = []
+    for name in waiting:
+        name = migrations.clamp_building_level(name, building_library)
+        lines = {queries.building_line(other, building_library) for other in province["buildings"]}
+        if name is not None and queries.building_line(name, building_library) not in lines:
+            province["buildings"].append(name)
+    # The building of a mod that is off does nothing, and it comes back with the mod.
+    known = queries.get_building_library()
+    inactive = [name for name in (*saved, *waiting) if isinstance(name, str)
+                and not any(migrations.clamp_building_level(name, library) for library in (building_library, known))]
+    if inactive:
+        province["inactive_buildings"] = inactive
     resources = province.get("resources", {})
     province["resources"] = resources if isinstance(resources, dict) else {}
 

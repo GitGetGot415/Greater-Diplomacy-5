@@ -32,7 +32,7 @@ def get_factories(nation, map_data):
     for province in map_data.values():
         if province.get("owner") != nation or not queries.has_basic_factory(province):
             continue
-        name = max((building for building in province["buildings"] if "Factory" in building),
+        name = max((building for building in province["buildings"] if queries.is_factory(building)),
                    key=lambda building: queries.get_industry({"buildings": [building]}))
         factories.append({"province": province, "name": name, "level": queries.get_industry(province)})
     return factories

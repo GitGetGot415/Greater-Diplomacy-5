@@ -1710,7 +1710,7 @@ class AirMissionSelectionTests(unittest.TestCase):
                 self.assertEqual(MapRealtimeDriver(self.game).validate_draft("A", [command])[0]["order"], order)
 
     def test_aircraft_cannot_upgrade_between_families_through_ui_networks_or_execution(self):
-        self.base["buildings"] = ["Arms Factory Lvl 1"]
+        self.base["buildings"] = ["Factory Lvl 1"]
         self.game.world.nation_data["A"]["research"] = {key: stats.get("max_lvl", 1)
                                                    for key, stats in queries.get_tech_tree().items()}
         for name, stats in queries.get_unit_library().items():
@@ -1737,7 +1737,7 @@ class AirMissionSelectionTests(unittest.TestCase):
         self.unit["type"] = "Test Plane I"
         self.screen.unit_library = library
         self.game.world.nation_data["A"]["research"] = {"test_plane": 2}
-        self.base["buildings"] = ["Arms Factory Lvl 1"]
+        self.base["buildings"] = ["Factory Lvl 1"]
         with patch.object(queries, "get_unit_library", return_value=library), \
                 patch.object(queries, "get_tech_tree", return_value=tree):
             target = queries.get_upgrade_target(self.unit["type"], {"test_plane": 2}, library, tree)
@@ -1764,7 +1764,7 @@ class AirMissionSelectionTests(unittest.TestCase):
                 self.unit["health"] *= 0.6
                 tech = queries.get_unit_research_requirement(name)[0]
                 self.game.world.nation_data["A"]["research"] = {tech: tree[tech]["max_lvl"]}
-                self.base["buildings"] = ["Arms Factory Lvl 1"]
+                self.base["buildings"] = ["Factory Lvl 1"]
                 self.screen.unit_library = library
                 target = queries.get_upgrade_target(name, self.game.world.nation_data["A"]["research"], library, tree)
                 button = self.buttons()[ACTION_COL_UPGRADE]
@@ -1802,7 +1802,7 @@ class AirMissionSelectionTests(unittest.TestCase):
             with self.subTest(condition=condition):
                 self.base["units"] = []
                 self.unit = wing(self.base, "Monoplane Fighter I")
-                self.base["buildings"] = ["Arms Factory Lvl 1"]
+                self.base["buildings"] = ["Factory Lvl 1"]
                 self.game.world.nation_data["A"]["research"] = {"piston_fighter": 2}
                 self.unit["order"] = {"type": "UPGRADE", "target_type": "Monoplane Fighter II", "turns_left": 1}
                 if condition == "research":

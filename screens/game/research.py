@@ -1,4 +1,5 @@
 import math
+from typing import NamedTuple
 
 import pygame
 from ui.navigation.screen import Screen, ScreenLayer
@@ -27,7 +28,6 @@ ICON_WARNING = "Warning"
 # LAYOUT
 # ==========================================
 
-LARGE_ICON_BUILDING_GROUPS = ["industry", "recruitment"]
 EXIT_BTN_POS = (20, 10)
 CATEGORY_BTN_START_X = 180
 CATEGORY_BTN_GAP = 5
@@ -158,6 +158,65 @@ LEVEL_SUFFIX_TECHS = {
 DEFAULT_TECH_COST = 300
 
 STATUS_COLORS = {"COMPLETED": "green", "RESEARCHING": "orange", "AVAILABLE": "blue", "LOCKED": "grey"}
+
+
+def entity_name(tech_tree, tech_key, lvl):
+    """The content identifier of a technology level or its unlocked unit.
+
+    An explicit content name takes precedence.
+    Content with several levels adds a Roman numeral to that name.
+    Tables define year labels, fixed names, and "<Name> Lvl <n>" labels.
+    Other techs use the title-cased key and a Roman numeral.
+    """
+    tech = tech_tree.get(tech_key, {})
+    level_name = tech.get("level_names", {}).get(str(lvl))
+    if level_name:
+        return level_name
+    content_name = tech.get("display_name")
+    if content_name:
+        if tech["max_lvl"] > 1:
+            return f"{content_name} {c.ROMAN_NUMERALS.get(lvl, str(lvl))}"
+        return content_name
+
+    if tech_key in YEAR_TIER_TECHS:
+        return f"{YEAR_TIER_TECHS[tech_key]} {tech_year(tech_tree, tech_key, lvl)}"
+
+    if tech_key in FIXED_TECH_NAMES:
+        return FIXED_TECH_NAMES[tech_key]
+
+    if tech_key in LEVEL_SUFFIX_TECHS:
+        return f"{LEVEL_SUFFIX_TECHS[tech_key]} Lvl {lvl}"
+
+    base_name = tech_key.replace('_', ' ').title()
+    return f"{base_name} {c.ROMAN_NUMERALS.get(lvl, str(lvl))}"
+
+
+def tech_year(tech_tree, tech_key, lvl):
+    """The year a year-tiered tech reaches this level."""
+    years = tech_tree.get(tech_key, {}).get("years", [c.START_YEAR])
+    return years[min(max(lvl, 1) - 1, len(years) - 1)]
+
+
+class NodeLook(NamedTuple):
+    """The size of a technology button and its icon. The research screen and the Mod Maker's preview use it."""
+    size: tuple
+    icon_name: str
+    icon_scale: float
+
+
+def node_look(tech_tree, building_library, tech_key, lvl, *, country=None, changes=None):
+    """The NodeLook of one technology level. `changes` replaces the appearance settings of the active mods."""
+    tech = tech_tree[tech_key]
+    presentation = research_display.node_settings(tech_key, tech["category"], lvl, changes=changes,
+                                                  large_icon=research_display.has_large_icon(tech_key, lvl, building_library))
+    width, height = research_display.button_dimensions(presentation["button_size"])
+    icon_name = tech.get("level_icons", {}).get(str(lvl), TECH_ICON_OVERRIDES.get(tech_key, entity_name(tech_tree, tech_key, lvl)))
+    # Style adjustments follow the central node settings. Icons scale independently.
+    button_scale = symbol_loader.get_research_button_scale()
+    width_scale, height_scale = symbol_loader.get_research_button_scale_overrides(icon_name, country=country)
+    size = max(1, int(width * button_scale * width_scale)), max(1, int(height * button_scale * height_scale))
+    # Use the resolved image's style, including country variants and Classic fallbacks.
+    return NodeLook(size, icon_name, presentation["icon_scale"] * symbol_loader.get_research_scale(icon_name, country=country))
 
 
 class ResearchCountrySelectScreen(ListSelectScreen):
@@ -640,42 +699,15 @@ class Research_Screen(Screen):
 
     def tech_year(self, tech_key, lvl):
         """The year a year-tiered tech reaches this level."""
-        years = self.tech_tree.get(tech_key, {}).get("years", [c.START_YEAR])
-        return years[min(max(lvl, 1) - 1, len(years) - 1)]
+        return tech_year(self.tech_tree, tech_key, lvl)
 
     def get_display_name(self, tech_key, lvl):
         """Show single-level unit labels without changing the referenced unit type."""
         return queries.get_unit_display_name(self.get_entity_name(tech_key, lvl), self.unit_library)
 
     def get_entity_name(self, tech_key, lvl):
-        """The content identifier of a technology level or its unlocked unit.
-
-        An explicit content name takes precedence.
-        Content with several levels adds a Roman numeral to that name.
-        Tables define year labels, fixed names, and "<Name> Lvl <n>" labels.
-        Other techs use the title-cased key and a Roman numeral.
-        """
-        tech = self.tech_tree.get(tech_key, {})
-        level_name = tech.get("level_names", {}).get(str(lvl))
-        if level_name:
-            return level_name
-        content_name = tech.get("display_name")
-        if content_name:
-            if self.tech_tree[tech_key]["max_lvl"] > 1:
-                return f"{content_name} {c.ROMAN_NUMERALS.get(lvl, str(lvl))}"
-            return content_name
-
-        if tech_key in YEAR_TIER_TECHS:
-            return f"{YEAR_TIER_TECHS[tech_key]} {self.tech_year(tech_key, lvl)}"
-
-        if tech_key in FIXED_TECH_NAMES:
-            return FIXED_TECH_NAMES[tech_key]
-
-        if tech_key in LEVEL_SUFFIX_TECHS:
-            return f"{LEVEL_SUFFIX_TECHS[tech_key]} Lvl {lvl}"
-
-        base_name = tech_key.replace('_', ' ').title()
-        return f"{base_name} {c.ROMAN_NUMERALS.get(lvl, str(lvl))}"
+        """The content identifier of a technology level or its unlocked unit."""
+        return entity_name(self.tech_tree, tech_key, lvl)
 
     def year_to_x(self, year, include_scroll=True):
         """Screen x of a year on the timeline. The node buttons position
@@ -833,7 +865,6 @@ class Research_Screen(Screen):
         return panel
 
     def draw_tech_nodes(self, res_levels, queue):
-        unit_unlocks = queries.get_unit_unlock_index(self.map_screen)
         map_defaults = queries.get_map_default_research(self.map_screen) if self.editing_starting_research else {}
         for node in self.nodes.get(self.current_category, []):
             tech_key = node["key"]
@@ -842,21 +873,8 @@ class Research_Screen(Screen):
             base_y = node["base_y"]
             
             display_name = self.get_display_name(tech_key, lvl)
-            entity_name = self.get_entity_name(tech_key, lvl)
-            unlocks = queries.get_tech_unlocks(tech_key, lvl, context=self.map_screen, unit_unlocks=unit_unlocks)
-            is_large = (self.building_library.get(tech_key, {}).get("group") in LARGE_ICON_BUILDING_GROUPS or
-                        any(self.building_library.get(u, {}).get("group") in LARGE_ICON_BUILDING_GROUPS for u in unlocks))
-            presentation = research_display.node_settings(
-                tech_key, self.current_category, lvl, large_icon=is_large)
-            raw_btn_w, raw_btn_h = research_display.button_dimensions(presentation["button_size"])
-            icon_name = self.tech_tree[tech_key].get("level_icons", {}).get(
-                str(lvl), TECH_ICON_OVERRIDES.get(tech_key, entity_name))
-
-            # Style adjustments follow the central node settings. Icons scale independently.
-            button_scale = symbol_loader.get_research_button_scale()
-            width_scale, height_scale = symbol_loader.get_research_button_scale_overrides(icon_name, country=self.subject)
-            btn_w = max(1, int(raw_btn_w * button_scale * width_scale))
-            btn_h = max(1, int(raw_btn_h * button_scale * height_scale))
+            look = node_look(self.tech_tree, self.building_library, tech_key, lvl, country=self.subject)
+            btn_w, btn_h = look.size
             x_offset = btn_w // 2
 
             base_x = self.year_to_x(year, include_scroll=False) - x_offset
@@ -876,11 +894,7 @@ class Research_Screen(Screen):
                     
             btn_color = self.tech_button_color(tech_key, lvl, status, map_defaults)
 
-            icon_scale = presentation["icon_scale"]
-            # Use the resolved image's style, including country variants and Classic fallbacks.
-            icon_scale *= symbol_loader.get_research_scale(icon_name, country=self.subject)
-
-            icon = symbol_loader.get_symbol(icon_name, icon_scale, country=self.subject)
+            icon = symbol_loader.get_symbol(look.icon_name, look.icon_scale, country=self.subject)
             
             node_info = {
                 "tech_key": tech_key,

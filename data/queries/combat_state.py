@@ -62,7 +62,7 @@ def is_nation_in_combat_here(nation, province, nation_data):
 
 def is_submarine_unit(unit_type):
     """Checks if a unit belongs to the Submarine family, at any research level."""
-    return unit_type.startswith("Submarine")
+    return queries.get_original_name(unit_type).startswith("Submarine")
 
 
 def is_unit_visible_to(unit, viewer_nation, province, nation_data):

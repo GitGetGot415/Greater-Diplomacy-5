@@ -1,0 +1,205 @@
+"""New units and buildings in the Mod Maker, and the content that a draft makes with them.
+
+data/mod_items.py owns the rules of a new item. This module only edits its fields.
+"""
+
+import copy
+import os
+
+import pygame
+
+import mod_loader
+from data import mod_changes, mod_items, queries, research_display
+from data.io import mod_assets
+from data.queries.unit_info import base_item_name_from_text
+from ui import dialogs
+from ui.dialogs import pickers
+from ui.rendering import symbol_loader
+
+#: {category: (the word for one item, the folder of its images)}
+KINDS = {"units": ("Unit", mod_assets.asset_name(symbol_loader.CLASSIC_UNIT_ART_DIR)),
+         "buildings": ("Building", mod_assets.asset_name(symbol_loader.BUILDINGS_DIR))}
+
+
+def image_name(category, item):
+    """The name of the file that a mod uses for the image of a new item."""
+    return f"{KINDS[category][1]}/{item}{mod_assets.IMAGE_EXTENSION}"
+
+
+def image_category(name):
+    """The category of the new item that an image belongs to, or None for an image of the game."""
+    folder, file = os.path.split(name)
+    stem = os.path.splitext(file)[0]
+    return next((category for category, (_word, own) in KINDS.items() if folder == own and mod_items.is_new_name(stem)
+                 and not mod_items.name_problem(stem)), None)
+
+
+class DraftContent:
+    """The game's content together with the new items of one draft. The other mods do not count."""
+
+    def __init__(self, maker):
+        self.maker = maker
+        self._shipped = {}
+        #: {the file or the image of a new item: the loaded image}
+        self._images = {}
+        #: The (category, name) of every new item that the draft had since it opened.
+        self.seen_items = set()
+        self.clear()
+
+    def clear(self):
+        """Forget what depends on the draft, after a change of it."""
+        self._additions = None
+        self._libraries, self._families, self._research = {}, {}, None
+
+    def _read(self, cache_key):
+        if cache_key not in self._shipped:
+            self._shipped[cache_key] = queries.read_shipped_json(cache_key)
+        return self._shipped[cache_key]
+
+    def _mod(self):
+        return mod_loader.Mod(self.maker.mod.id, "", data=self.maker.data)
+
+    @property
+    def additions(self):
+        """{(category, name): mod_items.Addition} of the new items."""
+        if self._additions is None:
+            self._additions = {(addition.file_name, addition.name): addition for addition in mod_items.additions([self._mod()])}
+            self.seen_items |= self._additions.keys()
+        return self._additions
+
+    def item(self, category, name):
+        """The NewItem with a name, or None for the game's own content and for an item with a mistake."""
+        addition = self.additions.get((category, name))
+        return addition and addition.item
+
+    def library(self, cache_key):
+        """The game's own values and the new items, without the other changes of the draft."""
+        if cache_key not in self._libraries:
+            library = dict(self._read(cache_key))
+            mod_items.add_items(cache_key, library, [addition.item for addition in self.additions.values() if addition.item])
+            self._libraries[cache_key] = library
+        return self._libraries[cache_key]
+
+    def members(self, category, cache_key):
+        """{family: names of its entries}"""
+        if category not in self._families:
+            families = {}
+            for name, entry in self.library(cache_key).items():
+                families.setdefault(mod_changes.content_family(cache_key, name, entry), []).append(name)
+            # An item with a mistake has no entries, but the player must be able to delete it.
+            families.update((name, []) for file_name, name in self.additions if file_name == category and name not in families)
+            self._families[category] = families
+        return self._families[category]
+
+    def research(self):
+        """(the tech tree with all changes of the draft, its appearance settings for each research)"""
+        if self._research is None:
+            mod, tree = self._mod(), copy.deepcopy(self._read("tech_tree"))
+            mod_changes.apply_changes("tech_tree", tree, [mod])
+            items = [addition.item for addition in self.additions.values() if addition.item]
+            self._research = tree, research_display.with_mods([mod], tree, items)
+        return self._research
+
+    def image(self, category, item):
+        """The mod's own image of a new item, or None."""
+        source = self.maker.files.get(image_name(category, item))
+        if source is not None and source not in self._images:
+            try:
+                self._images[source] = source if isinstance(source, pygame.Surface) else pygame.image.load(source).convert_alpha()
+            except (pygame.error, OSError):
+                self._images[source] = None
+        return self._images.get(source)
+
+    def symbol(self, name, zoom):
+        """The icon of a unit, building, or research. A new item shows its image from the draft, or that of its original."""
+        for (category, item), addition in self.additions.items():
+            if addition.item and name in addition.item.entries:
+                image = self.image(category, item)
+                if image:
+                    return pygame.transform.scale(image, symbol_loader.scaled_size(image, zoom))
+                name = addition.item.originals[list(addition.item.entries).index(name)]
+        return symbol_loader.get_symbol(name, zoom)
+
+    def techs(self, category, item):
+        """The research of one item in the list."""
+        if (category, item) in self.additions:
+            new = self.item(category, item)
+            return [new.tech_key] if new and new.tech else []
+        return mod_changes.research_items()[category].get(item, [])
+
+
+# ============================================================================ #
+#                              MAKE AND DELETE                                 #
+# ============================================================================ #
+
+def start_new_item(maker, name=""):
+    """Ask for a name, and then for the unit or building that the new one copies."""
+    category = maker.category
+    title = f"New {KINDS[category][0]}"
+
+    def named(name):
+        if not name or not name.strip():
+            return
+        name = name.strip()
+        problem = mod_items.name_problem(name, [other for _category, other in maker.content.additions])
+        if problem:
+            # The player returns to the typed name after the message.
+            start_new_item(maker, name)
+            dialogs.show_error(title, problem)
+            return
+        _pick_original(maker, title, lambda based_on: add_item(maker, category, name, based_on))
+
+    dialogs.ask_string(title, "Name:", named, initial=name, allow_empty=False, max_length=mod_items.NAME_LENGTH)
+
+
+def _pick_original(maker, title, on_pick):
+    """Choose a family, and then its first level if it has more than one."""
+    category = maker.category
+    families = mod_items.families(category)
+
+    def picked(family):
+        levels = families[family]
+        if len(levels) == 1:
+            on_pick(family)
+            return
+        library = maker.content.library(mod_items.LIBRARIES[category])
+        labels = [(queries.get_unit_display_name(level.name, library), level.name) for level in levels]
+        pickers.open_listbox_selector(maker, title, "First Level:", labels, lambda name: on_pick(family if name == levels[0].name else name))
+
+    pickers.open_listbox_selector(maker, title, "Based On:", [(family, family) for family in families], picked)
+
+
+def add_item(maker, category, name, based_on):
+    maker.set_change((category, name), {"based_on": based_on})
+    maker.select_item(name)
+
+
+def start_delete_item(maker, name):
+    word = KINDS[maker.category][0]
+    dialogs.ask_yes_no(f"Delete {word}", f"Delete {name}? Save deletes it from the mod.",
+                       lambda confirmed: delete_item(maker, name) if confirmed else None, destructive=True)
+
+
+def delete_item(maker, name):
+    maker.files.pop(image_name(maker.category, name), None)
+    maker.set_change((maker.category, name), None)
+    maker.select_item(None)
+
+
+def remove_lost_changes(maker):
+    """Remove the changes of levels and research that the new items of this draft do not have any more."""
+    content, data = maker.content, maker.data
+    tree = content.library("tech_tree")
+    for category, name in content.seen_items:
+        entries = getattr(content.item(category, name), "entries", {})
+        if (category, name) in content.additions and not entries:
+            # The item has a mistake. Its levels can come back when the player corrects it.
+            continue
+        for changed in list(data.get(category, {})):
+            if changed != name and base_item_name_from_text(changed) == name and changed not in entries:
+                maker.set_change((category, changed), None)
+        tech = mod_items.tech_key(name)
+        for file_name in (mod_changes.RESEARCH_FILE, mod_changes.DISPLAY_FILE):
+            for field in list(data.get(file_name, {}).get(tech, {})):
+                if tech not in tree or field.startswith("years.") and int(field.split(".")[1]) >= len(tree[tech]["years"]):
+                    maker.set_change((file_name, tech, field), None)

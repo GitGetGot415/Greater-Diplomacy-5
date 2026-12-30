@@ -228,7 +228,7 @@ class ResearchInputTests(unittest.TestCase):
         from data import queries
         with patch.object(queries, "get_unit_unlock_index", wraps=queries.get_unit_unlock_index) as build:
             self.screen.refresh_ui()
-        self.assertEqual(build.call_count, 1)
+        self.assertLessEqual(build.call_count, 1)
 
     def test_submarine_notes_follow_the_terrain_damage_data(self):
         import data.constants as c

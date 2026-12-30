@@ -528,6 +528,8 @@ UNIT_SECTIONS = [
 # Each group is one building chain. Each row owns its dates and statistics.
 # Later entries require the previous building unless the row supplies an explicit req.
 # None as the year marks a building without its own research track.
+# The research option names the track whose level N unlocks level N of the building.
+# The fort option gives level N of the building fort level N, which protects its province.
 # The literal "null" requirement remains distinct from None.
 # Basic Factory costs remain dynamic in queries.get_building_cost; its stored costs stay zero.
 BUILDING_RECIPE_COLUMNS = {
@@ -544,17 +546,17 @@ BUILDING_RECIPE_COLUMNS = {
 BUILDING_RECIPES = [
     [
         #YR    NAME             TIME GROUP       MAT    MAN   FUEL  OUTMAT OUTMAN OUTFUEL UPGRADES                                            OPTIONS
-        (1800, "Basic Factory", 20,  "industry", 0,     0,    0,    100,   0,     0,      (1, 1, {}),                                         {"numbered": False, "req": "null"}),
-        (1900, "Factory Lvl",   12,  "industry", 6000,  3000, 600,  750,   0,     30,     (25, 10, {"cost_materials": 1000, "cost_manpower": 500, "cost_fuel": 100, "prod_materials": 250, "prod_fuel": 10}), {}),
+        (1800, "Basic Factory", 20,  "industry", 0,     0,    0,    100,   0,     0,      (1, 1, {}),                                         {"numbered": False, "req": "null", "research": "basic_factory"}),
+        (1900, "Factory Lvl",   12,  "industry", 6000,  3000, 600,  750,   0,     30,     (25, 10, {"cost_materials": 1000, "cost_manpower": 500, "cost_fuel": 100, "prod_materials": 250, "prod_fuel": 10}), {"research": "factory"}),
     ],
     [
         #YR    NAME                        TIME GROUP          MAT   MAN FUEL OUTMAT OUTMAN OUTFUEL UPGRADES                         OPTIONS
-        (1800, "Basic Recruitment Center", 6,   "recruitment", 2500, 0,  0,   0,     50,    0,      (1, 1, {}),                      {"numbered": False}),
-        (1805, "Recruitment Building Lvl", 6,   "recruitment", 5000, 0,  0,   0,     100,   0,      (40, 10, {"prod_manpower": 100}), {}),
+        (1800, "Basic Recruitment Center", 6,   "recruitment", 2500, 0,  0,   0,     50,    0,      (1, 1, {}),                      {"numbered": False, "research": "basic_recruitment"}),
+        (1805, "Recruitment Building Lvl", 6,   "recruitment", 5000, 0,  0,   0,     100,   0,      (40, 10, {"prod_manpower": 100}), {"research": "recruitment_buildings"}),
     ],
     [
         #YR    NAME        TIME GROUP            MAT   MAN FUEL OUTMAT OUTMAN OUTFUEL UPGRADES                                         OPTIONS
-        (None, "Fort Lvl", 1,   "fortification", 5000, 0,  0,   0,     0,     0,      (c.FORT_MAX_LEVEL, 1, {"cost_materials": 1000}), {}),
+        (None, "Fort Lvl", 1,   "fortification", 5000, 0,  0,   0,     0,     0,      (c.FORT_MAX_LEVEL, 1, {"cost_materials": 1000}), {"fort": True}),
     ],
 ]
 
@@ -576,6 +578,10 @@ class BuildingChain:
                 ordered = {"time": entry.pop("time"), "group": entry.pop("group"),
                            "req": options.get("req", previous) if level == 0 else previous}
                 ordered.update(entry)
+                if "research" in options:
+                    ordered["research"] = {"tech": options["research"], "level": level + 1}
+                if options.get("fort"):
+                    ordered["fort_level"] = level + 1
                 out.append((name, ordered))
                 previous = name
         return out

@@ -133,6 +133,7 @@ def overlay_saved_province_data(map_data, saved_provinces):
             if "resources" in overlay and not isinstance(resources, dict):
                 malformed_resources += 1
                 del overlay["resources"]
+            _drop_replaced_inactive_buildings(province, overlay)
             province.update(overlay)
     if malformed_resources:
         print(f"[WARN] Ignored malformed saved resources in {malformed_resources} province overlay(s).")
@@ -151,18 +152,29 @@ _PROVINCE_STATE_DEFAULTS = {
 
 def build_saved_province_data(data):
     """Build province state and retain the coastal flag in the saved format."""
-    return {"owner": data["owner"], "is_coastal": data.get("is_coastal", False),
-            **{key: data.get(key, default()) for key, default in _PROVINCE_STATE_DEFAULTS.items()}}
+    state = {"owner": data["owner"], "is_coastal": data.get("is_coastal", False),
+             **{key: data.get(key, default()) for key, default in _PROVINCE_STATE_DEFAULTS.items()}}
+    # Most provinces have no building of a mod that is off, so their data does not grow.
+    if data.get("inactive_buildings"):
+        state["inactive_buildings"] = data["inactive_buildings"]
+    return state
+
+
+def _drop_replaced_inactive_buildings(province, update):
+    """An update with the buildings of another turn lists its inactive buildings only if it has some."""
+    if "buildings" in update:
+        province.pop("inactive_buildings", None)
 
 
 def apply_snapshot_province_state(map_data, saved_provinces):
     """Apply present state fields and retain the loaded map's geometry."""
     by_json_key = {province.get("json_key"): province for province in map_data.values()}
-    fields = ("owner", *_PROVINCE_STATE_DEFAULTS)
+    fields = ("owner", "inactive_buildings", *_PROVINCE_STATE_DEFAULTS)
     for json_key, update in saved_provinces.items():
         province = by_json_key.get(json_key)
         if not province or not isinstance(update, dict):
             continue
+        _drop_replaced_inactive_buildings(province, update)
         province.update({key: copy.deepcopy(update[key]) for key in fields if key in update})
         # The snapshot is between turns, so the owner it gives is not a pending capture.
         province.pop("_turn_start_owner", None)
@@ -470,6 +482,7 @@ def player_snapshot_projection(context, snapshot, country_id, *, player_supply=N
         if not can_see:
             province["resources"] = {}
             province["buildings"] = []
+            province.pop("inactive_buildings", None)
     for key, raw in result.get("_raw_map_data", {}).items():
         projected = result.get("provinces", {}).get(key)
         if projected is not None:

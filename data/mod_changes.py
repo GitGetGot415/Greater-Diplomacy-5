@@ -7,10 +7,17 @@ A mod's data folder holds up to one file per kind of content. Each file names on
     data/research.json    {"cavalry": {"cost": {"set": 900}, "unit_training.health": 120}}
     data/rules.json       {"RATIFICATION_TURNS": 2}
     data/text.json        {"TIMEOUT": ["No answer.", "Time is up."]}
+    data/research_display.json    {"cavalry": {"row": 2, "button_size": [150, 60], "icon_scale": 2.5}}
 
 In units and buildings, a name is a family or one exact entry. Exact entries apply after families.
 A dot reads a value inside another value. A plain value means "set". Multiply runs before add.
 Changes run in mod order, so several mods can change the same value.
+
+A name with a based_on field is a new unit or building. data/mod_items.py makes it. All mods add their items before the
+first change, so a mod can change the item of another mod.
+
+In research, "years": {"add": 5} moves every level, and "years.0": 1910 moves the first one. "category" is the tab.
+research_display.json changes only how the research screen looks. data/research_display.py applies it.
 
 A change that does not fit this version of the game is skipped and reported. It never stops the game.
 Keep imports of queries and constants inside functions: constants imports this module.
@@ -23,16 +30,18 @@ import json
 from typing import NamedTuple
 
 import mod_loader
+from data import mod_items
 
 #: {JSON cache key: name of the mod file that changes it}
 CONTENT_FILES = {"unit_library": "units", "building_library": "buildings", "tech_tree": "research", "ai_responses": "text"}
 RULES_FILE = "rules"
 RESEARCH_FILE = CONTENT_FILES["tech_tree"]
+DISPLAY_FILE = "research_display"
 OPERATIONS = ("set", "multiply", "add")
 
 #: Lowest values that the rules can use. Every other content number can be 0.
 MINIMUMS = {"health": 1, "speed": 1, "time": 1, "production_time": 1, "bombard_range": 1, "air_range_px": 1,
-            "unit_training.turns": 1}
+            "unit_training.turns": 1, "fort_level": 1}
 
 #: Names of content values in the Mod Maker. A value that is not here shows its own name.
 FIELD_LABELS = {
@@ -42,14 +51,50 @@ FIELD_LABELS = {
     "prod_materials": "Materials Income", "prod_manpower": "Manpower Income", "prod_fuel": "Fuel Income",
     "bombard_attack": "Bombardment ATK", "bombard_range": "Bombardment Range",
     "aircraft_capacity": "Aircraft Capacity", "air_range_px": "Air Range", "air_attack_multiplier": "Air Damage",
-    "air_transport_capacity": "Transport Capacity",
+    "air_transport_capacity": "Transport Capacity", "air_damages_forts": "Damages Forts",
+    "air_consumable": "Used Once", "air_interception_immune": "Immune to Interception", "fort_level": "Fort Level",
     "unit_training.turns": "Training Turns", "unit_training.health": "Training HP",
     "building_output_bonuses.0.flat_outputs.materials": "Materials per Building",
     "building_output_bonuses.0.outputs.materials": "Materials Bonus",
     "building_cost_modifiers.0.increase": "Building Cost Increase",
 }
 #: Values that link content together. The Mod Maker does not show them, because a changed one breaks research or units.
-HIDDEN_FIELDS = {"metadata", "order", "years", "max_lvl", "req", "level_reqs", "level_names", "level_icons"}
+HIDDEN_FIELDS = {"metadata", "order", "years", "max_lvl", "req", "level_reqs", "level_names", "level_icons",
+                 "research", "line", "based_on"}
+
+
+class Stat(NamedTuple):
+    """A stat that only some units have. A mod can add it to another unit where the game uses it."""
+    section: str
+    #: The value of a unit without the stat, or the name of the stat that the game uses in its place.
+    default: object
+    #: Whether the stat has an effect for a unit.
+    applies: object
+
+
+def _is_aircraft(stats):
+    return bool(stats.get("air_role"))
+
+
+def _is_ground_or_naval(stats):
+    return "naval_unit" in stats and not _is_aircraft(stats)
+
+
+#: {field: Stat}, in the order of the Mod Maker. Every other number of a unit is in the first section.
+SPECIAL_STATS = {
+    "bombard_attack": Stat("Bombardment", "attack", _is_ground_or_naval),
+    "bombard_range": Stat("Bombardment", 0, _is_ground_or_naval),
+    "aircraft_capacity": Stat("Carrier", 0, lambda stats: bool(stats.get("naval_unit"))),
+    "air_range_px": Stat("Aircraft", 0, _is_aircraft),
+    "air_attack_multiplier": Stat("Aircraft", 1.0, _is_aircraft),
+    "air_transport_capacity": Stat("Aircraft", 0, _is_aircraft),
+    "air_damages_forts": Stat("Aircraft", False, _is_aircraft),
+    "air_consumable": Stat("Aircraft", False, _is_aircraft),
+    "air_interception_immune": Stat("Aircraft", False, _is_aircraft),
+}
+BASIC_SECTION = "Basic"
+#: Stats that keep a fraction, although some units have a whole number.
+DECIMAL_STATS = {"air_attack_multiplier"}
 
 
 class Rule(NamedTuple):
@@ -206,8 +251,15 @@ def read_library(path, cache_key):
 
 def change_content(cache_key, library):
     """Apply every active mod's changes to one freshly read library, in place."""
+    apply_changes(cache_key, library, mod_loader.active_mods(), _report)
+
+
+def apply_changes(cache_key, library, mods, report=lambda mod_id, file_name, messages: None):
+    """Apply the changes of a list of mods to one library, in place. `report` gets the changes that do not fit."""
     file_name = CONTENT_FILES.get(cache_key)
-    mods = [mod for mod in mod_loader.active_mods() if file_name in mod.data]
+    additions = mod_items.additions(mods)
+    mods = [mod for mod in mods if file_name in mod.data]
+    mod_items.add_items(cache_key, library, [addition.item for addition in additions if addition.item])
     if not mods:
         return
     families = {}
@@ -215,8 +267,10 @@ def change_content(cache_key, library):
         for name, entry in library.items():
             families.setdefault(content_family(cache_key, name, entry), []).append(name)
     for mod in mods:
-        messages = []
-        changes = mod.data[file_name]
+        refused = {addition.name: addition.problem for addition in additions
+                   if addition.problem and (addition.mod_id, addition.file_name) == (mod.id, file_name)}
+        messages = [f"{file_name}: {name}: {problem}" for name, problem in refused.items()]
+        changes = {name: fields for name, fields in mod.data[file_name].items() if name not in refused}
         # Families first, so a mod can change a family and then one member.
         for name in sorted(changes, key=lambda name: name in library):
             fields = changes[name]
@@ -228,25 +282,124 @@ def change_content(cache_key, library):
                 messages.append(f"{file_name}: there is no {name}")
             elif not isinstance(fields, dict):
                 messages.append(f"{file_name}: {name} needs a list of fields")
+            elif cache_key == "tech_tree":
+                _change_research(library[name], name, fields, messages)
             else:
                 _change_fields(library, members, name, fields, file_name, messages)
-        _report(mod.id, file_name, messages)
+        report(mod.id, file_name, messages)
 
 
 def _change_fields(library, members, name, fields, file_name, messages):
     for field, change in fields.items():
+        if field in mod_items.ITEM_FIELDS and mod_items.is_new_item(fields):
+            continue
         error, changed = f"there is no {field}", False
         for member in members:
-            owner, key = _find_field(library[member], field)
-            if owner is None:
-                continue
             try:
-                owner[key] = changed_value(owner[key], change, minimum=MINIMUMS.get(field, 0))
-                changed = True
+                changed |= change_field(library[member], field, change)
             except ValueError as problem:
                 error = f"{field}: {problem}"
         if not changed:
             messages.append(f"{file_name}: {name}: {error}")
+
+
+def field_minimum(entry, field):
+    """The lowest value of a field. A unit can go without a stat that it does not have in the game."""
+    return MINIMUMS.get(field, 0) if _find_field(entry, field)[0] is not None else 0
+
+
+def change_field(entry, field, change):
+    """Change one value of a unit, building, or research. Returns whether the entry has it, or can have it."""
+    value, minimum = field_value(entry, field), field_minimum(entry, field)
+    if value is None:
+        return False
+    owner, key = _find_field(entry, field)
+    if owner is None:
+        owner, key = entry, field
+    owner[key] = changed_value(float(value) if field in DECIMAL_STATS else value, change, minimum=minimum)
+    if field == "bombard_range" and owner[key]:
+        # The game shows and uses both stats together.
+        owner.setdefault("bombard_attack", entry["attack"])
+    return True
+
+
+# ============================================================================ #
+#                                 RESEARCH                                     #
+# ============================================================================ #
+
+def _change_research(entry, name, fields, messages):
+    """Change one research. The years must stay in order, and the tab must exist."""
+    years = list(entry.get("years", ()))
+    # The change of every year comes before the change of one year.
+    for field in sorted(fields, key=lambda field: field.startswith("years.")):
+        change = fields[field]
+        try:
+            if field == "category":
+                changed = research_category(change)
+                entry["category"] = changed
+            elif field == "years":
+                entry["years"] = [changed_value(year, change) for year in entry["years"]]
+            elif not change_field(entry, field, change):
+                messages.append(f"{RESEARCH_FILE}: {name}: there is no {field}")
+        except (ValueError, KeyError) as problem:
+            messages.append(f"{RESEARCH_FILE}: {name}: {field}: {problem}")
+    if entry.get("years", years) != years:
+        problem = years_problem(name, entry["years"])
+        if problem:
+            entry["years"] = years
+            messages.append(f"{RESEARCH_FILE}: {name}: years: {problem}")
+
+
+@functools.cache
+def research_categories():
+    """The tabs of the research screen, without mods."""
+    from data import queries
+    return list(dict.fromkeys(entry["category"] for entry in queries.read_shipped_json("tech_tree").values()))
+
+
+def research_category(change):
+    """The tab that a change chooses. Raises ValueError for one that the game does not have."""
+    category = change.get("set") if isinstance(change, dict) and set(change) == {"set"} else change
+    if category not in research_categories():
+        raise ValueError(f"use {', '.join(research_categories())}")
+    return category
+
+
+def has_fixed_years(tech):
+    """Whether the units of a research have names and rules for its years, so that a mod cannot move them."""
+    import data.constants as c
+    return tech in c.DATED_UNIT_RESEARCH_TRACKS
+
+
+def years_problem(tech, years):
+    """Why a research cannot have these years, or None."""
+    import data.constants as c
+    if has_fixed_years(tech):
+        return "the units of this research have fixed years"
+    if any(later <= earlier for earlier, later in zip(years, years[1:])):
+        return "each level needs a later year than the level before it"
+    if years and not c.START_YEAR <= years[0] <= years[-1] <= c.END_YEAR:
+        return f"use years from {c.START_YEAR} to {c.END_YEAR}"
+    return None
+
+
+# ============================================================================ #
+#                            VALUES AND THEIR NAMES                            #
+# ============================================================================ #
+
+
+def stat_sections(cache_key, name, entry):
+    """{section: the fields of one unit or building} that the Mod Maker shows. It has only the stats that do something."""
+    from data.queries.economy import DYNAMIC_COST_BUILDINGS
+    numbers = [field for field in number_fields(entry) if field not in SPECIAL_STATS]
+    if name in DYNAMIC_COST_BUILDINGS:
+        numbers = [field for field in numbers if not field.startswith("cost_")]
+    sections = {BASIC_SECTION: numbers}
+    if cache_key == "unit_library":
+        for field, stat in SPECIAL_STATS.items():
+            if stat.applies(entry):
+                sections.setdefault(stat.section, []).append(field)
+    return sections
 
 
 def number_fields(entry):
@@ -267,9 +420,14 @@ def field_label(field):
 
 
 def field_value(entry, field):
-    """The value of a dotted field, or None when the entry does not have it."""
+    """The value of a dotted field, or None when the entry cannot have it."""
     owner, key = _find_field(entry, field)
-    return None if owner is None else owner[key]
+    if owner is not None:
+        return owner[key]
+    stat = SPECIAL_STATS.get(field)
+    if stat is None or not stat.applies(entry):
+        return None
+    return entry.get(stat.default, 0) if isinstance(stat.default, str) else stat.default
 
 
 def _find_field(entry, field):
@@ -384,10 +542,16 @@ def apply_rules(constants):
 
 
 def _report(mod_id, file_name, messages):
+    """Keep what the game skipped in one data file of a mod, and print it once."""
     if messages != _problems.get(mod_id, {}).get(file_name, []):
         for message in messages:
             print(f"[WARN] Mod '{mod_id}': {message}")
     _problems.setdefault(mod_id, {})[file_name] = messages
+
+
+def report_display(mod_id, messages):
+    """Keep what data/research_display.py skipped in a mod."""
+    _report(mod_id, DISPLAY_FILE, messages)
 
 
 def reload_content(game=None):
@@ -416,9 +580,12 @@ def apply_active_mods():
     """Give the constants and the content libraries the changes of the active mods."""
     import data.constants as c
     from data import queries
+    from data import research_display
     _problems.clear()
     apply_rules(vars(c))
-    queries.invalidate_unit_metadata()
     for cache_key in CONTENT_FILES:
         # In place, because screens keep references to these dictionaries.
         queries._load_cached_json(cache_key, reload=True)
+    queries.invalidate_unit_metadata()
+    research_display.clear_mod_settings()
+    research_display.mod_settings()

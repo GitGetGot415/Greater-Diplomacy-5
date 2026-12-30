@@ -147,9 +147,6 @@ class Production_Screen(Screen):
         self.building_library = queries.get_building_library(self.map_screen)
         self.tech_tree = queries.get_tech_tree(self.map_screen)
         
-        # Use the centralized query
-        (self.infantry_groups, self.tank_groups, self.navy_groups,
-         self.air_groups) = queries.get_ordered_unit_groups(self.unit_library, context=self.map_screen)
         self.active_bars = []
         self.air_damage_labels = {}
 
@@ -396,7 +393,7 @@ class Production_Screen(Screen):
         factory_multiplier = politics.factory_output_multiplier(self.map_screen.world.nation_data, owner)
         non_core_multiplier = politics.axis_effect(self.map_screen.world.nation_data, owner, "non_core_building_output")
 
-        for group_id in ("industry", "fortification", "recruitment"):
+        for group_id in queries.building_lines(self.building_library):
             target = queries.next_building_in_group(group_id, province.get("buildings", []), self.building_library)
             if not target:
                 continue
@@ -590,13 +587,16 @@ class Production_Screen(Screen):
                      for key, family, label in MISSILE_VARIANTS)
 
     def _add_unit_sections(self):
+        # Mods can add families after this screen exists.
+        infantry_groups, tank_groups, navy_groups, air_groups = queries.get_ordered_unit_groups(
+            self.unit_library, context=self.map_screen)
         self.infantry_start_y = self._list_y
         self._add_infantry_row(self._infantry_variants())
         self._add_artillery_row()
         # Motorized/Mechanized/IFV are folded into the combined Infantry row above,
         # and Heavy Artillery into the combined Artillery row above - none of the
         # four are listed as their own group here.
-        other_infantry_groups = [g for g in self.infantry_groups
+        other_infantry_groups = [g for g in infantry_groups
                                   if g not in ("Infantry Type", "Motorized Infantry Type",
                                                "Mechanized Infantry Type", "Infantry Fighting Vehicle Type",
                                                "Artillery", "Heavy Artillery")]
@@ -605,13 +605,13 @@ class Production_Screen(Screen):
 
         self._list_y += SECTION_SPACING
         self.tank_start_y = self._list_y
-        self._add_unit_group_rows(self.tank_groups, "green")
+        self._add_unit_group_rows(tank_groups, "green")
         self.tank_end_y = self._list_y
 
         self._list_y += SECTION_SPACING
         if self.target_province.get("is_coastal", False):
             self.navy_start_y = self._list_y
-            self._add_unit_group_rows(self.navy_groups, "blue")
+            self._add_unit_group_rows(navy_groups, "blue")
             self.navy_end_y = self._list_y
         else:
             self.navy_start_y = self.navy_end_y = self._list_y
@@ -621,7 +621,7 @@ class Production_Screen(Screen):
             self._list_y += SECTION_SPACING
         self.air_start_y = self._list_y
         # Every missile is folded into the combined missile row.
-        self._add_unit_group_rows([g for g in self.air_groups if g not in MISSILE_FAMILIES], "red")
+        self._add_unit_group_rows([g for g in air_groups if g not in MISSILE_FAMILIES], "red")
         self._add_missile_row()
         self.air_end_y = self._list_y
 

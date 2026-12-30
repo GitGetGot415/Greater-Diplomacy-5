@@ -329,22 +329,8 @@ class ArtPage(_AssetPage):
         return mod_assets.replaceable_images()
 
     def use_file(self, path):
-        try:
-            image = pygame.image.load(path).convert_alpha()
-            size = pygame.image.load(self.assets[self.item]).get_size()
-        except (pygame.error, OSError) as error:
-            dialogs.show_error("Replace Image", f"Could not load the image: {error}")
-            return
-        if image.get_size() == size:
-            self.store(self.item, image)
-            return
-
-        def answered(resize):
-            if resize is not None:
-                self.store(self.item, pygame.transform.scale(image, size) if resize else image)
-
-        dialogs.ask_yes_no("Image Size", f"The game's image is {_size_text(size)}. This image is {_size_text(image.get_size())}.",
-                           answered, yes_label="Resize", no_label="Keep Size", back_label="Cancel")
+        load_image("Replace Image", path, lambda: pygame.image.load(self.assets[self.item]).get_size(),
+                   lambda image: self.store(self.item, image))
 
     def _preview(self, source, limit):
         """(image that fits the limit, its real size) or None for a file that cannot load."""
@@ -376,6 +362,26 @@ class ArtPage(_AssetPage):
             self.maker.label(surface, f"{label}: {size}", (x, rect.y), c.UI_TEXT_BRIGHT, preset="normal")
             if preview:
                 surface.blit(preview[0], (x, rect.y + self.LINE_H + 6))
+
+
+def load_image(title, path, game_size, on_image):
+    """Load an image, and ask about its size if the game's image has another. `game_size` returns that size or None."""
+    try:
+        image = pygame.image.load(path).convert_alpha()
+        size = game_size() or image.get_size()
+    except (pygame.error, OSError) as error:
+        dialogs.show_error(title, f"Could not load the image: {error}")
+        return
+    if image.get_size() == size:
+        on_image(image)
+        return
+
+    def answered(resize):
+        if resize is not None:
+            on_image(pygame.transform.scale(image, size) if resize else image)
+
+    dialogs.ask_yes_no("Image Size", f"The game's image is {_size_text(size)}. This image is {_size_text(image.get_size())}.",
+                       answered, yes_label="Resize", no_label="Keep Size", back_label="Cancel")
 
 
 def _size_text(size):

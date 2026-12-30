@@ -1168,10 +1168,17 @@ def draw_overlay_content(map_screen, surface, draw_combat=True):
                     else:
                         building_bottom = sy
                     
-                    for i, b_name in enumerate(buildings):
+                    # The game's own buildings share one place. New buildings of mods stand beside it,
+                    # first on the right, then on the left, and then farther away.
+                    beside = [name for name in buildings if "line" in b_lib.get(name, {})]
+                    beside_step = reference_symbol.get_width() if reference_symbol else int(20 * map_screen.camera.zoom)
 
-                        # Just in case we want to offset it for some reason
+                    for b_name in buildings:
+
                         offset_x = 0
+                        if b_name in beside:
+                            place = beside.index(b_name)
+                            offset_x = (place // 2 + 1) * beside_step * (-1 if place % 2 else 1)
                         offset_y = 0
                         
                         sym_name = b_name

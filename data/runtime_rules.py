@@ -6,6 +6,7 @@
 import pickle
 from dataclasses import dataclass, field
 from functools import cache
+from data import mod_items
 from data.world_nations import WorldNations
 
 
@@ -61,7 +62,7 @@ class RuntimeRules:
                     continue
                 tech = (queries.get_unit_research_requirement(name, library)[0]
                         if library is units else queries.get_building_required_tech(name)[0])
-                if tech:
+                if tech and not mod_items.shares_research(library[name]):
                     disabled.add(tech)
                 del library[name]
         # Training for disabled families only would have no effect.

@@ -92,7 +92,7 @@ def tactical_player_unit(context):
 
 
 def _is_militia(unit_type, *, context):
-    return queries.get_base_unit_name(unit_type, context=context) == "Militia"
+    return queries.get_original_name(queries.get_base_unit_name(unit_type, context=context)) == "Militia"
 
 
 def _disband_peacetime_militia(ai_name, my_provs, at_war, protected=None, *, context):
@@ -912,18 +912,17 @@ def _apply_coring_priority(context, ai_name, data, my_provs, unit_library, state
 #: The groups the AI builds in. Fortifications are intentionally
 #: player-directed; the AI only puts up economic and recruitment buildings.
 _AI_BUILDING_GROUPS = ("industry", "recruitment")
-#: A province with any of these on order is busy: one building at a time each.
-_BUSY_BUILDING_GROUPS = ("industry", "recruitment", "fortification")
 
 
 def _building_slot_free(prov):
-    return not any(q.get("group") in _BUSY_BUILDING_GROUPS for q in prov.get("building_queue", []))
+    """A province with a building on order is busy: one building at a time each. Coring does not count."""
+    return not any(q.get("group") not in (None, "administration") for q in prov.get("building_queue", []))
 
 
 def _construction_options(context, ai_name, data, my_provs, building_library, econ, prices, *, factory_count=None):
     """Every building this nation could put up now that is worth having, best first.
 
-    One option per province and group: the next building in the group
+    One option per province and line of buildings: the next building in the line
     (queries.next_building_in_group, which the Production screen offers too),
     valued by what it adds to that province (queries.group_yields, the same
     yields the screen shows) net of its real cost, with ai_tech_eval's payback
@@ -938,10 +937,11 @@ def _construction_options(context, ai_name, data, my_provs, building_library, ec
     modifiers = None
     costs = {}
     options = []
+    lines = [line for line, group in queries.building_lines(building_library).items() if group in _AI_BUILDING_GROUPS]
     for prov in my_provs:
         if not _building_slot_free(prov) or _is_frontline(context, ai_name, prov):
             continue
-        for group_id in _AI_BUILDING_GROUPS:
+        for group_id in lines:
             target = queries.next_building_in_group(group_id, prov.get("buildings", []), building_library)
             if not target:
                 continue

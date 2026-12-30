@@ -5,6 +5,7 @@ import json
 from fnmatch import fnmatchcase
 import numpy as np
 import data.constants as c
+import mod_loader
 from data.io import mod_assets
 
 from data import queries, research_display
@@ -125,6 +126,8 @@ def load_symbols():
                 img = mod_assets.load_image(os.path.join(BUILDINGS_DIR, file)).convert_alpha()
                 SYMBOLS[name] = img
 
+    _load_added_symbols()
+
     _load_research_display("classic", CLASSIC_UNIT_ART_DIR)
     for style in c.UNIT_ART_STYLES:
         if style != "classic":
@@ -133,6 +136,20 @@ def load_symbols():
     # A mod can add or replace art, and both caches below are keyed on names
     # that were resolved against the old set.
     clear_caches()
+
+
+def _load_added_symbols():
+    """Load the images of mods for new units and buildings. A mod's image with the name of a game image replaces that one instead."""
+    for path in (CLASSIC_UNIT_ART_DIR, BUILDINGS_DIR):
+        folder = mod_assets.asset_name(path)
+        for name in dict.fromkeys(name for mod in mod_loader.active_mods() for name in mod.assets):
+            parent, file = os.path.split(name)
+            stem, extension = os.path.splitext(file)
+            if parent == folder and extension == mod_assets.IMAGE_EXTENSION and stem not in SYMBOLS:
+                try:
+                    SYMBOLS[stem] = mod_assets.load_image(os.path.join(path, file)).convert_alpha()
+                except (pygame.error, OSError) as error:
+                    print(f"[WARN] Could not load the image {name} of a mod: {error}")
 
 
 def _load_flat_symbols(path):
@@ -796,7 +813,9 @@ def _resolve_name_uncached(name, style=None, country=None):
         family = get_base_item_name(name)
         resolved = family if family in SYMBOLS else None
     if resolved is None:
-        return None
+        # A mod's new unit or building without its own image shows the image of the one that it copies.
+        original = queries.get_original_name(name)
+        return _resolve_name_uncached(original, style, country) if original != name else None
     return ("classic", resolved)
 
 
@@ -861,7 +880,7 @@ def get_symbol(name, zoom, color=None, alpha=255, style=None, country=None, *, f
 
     if fit_size is None:
         # Custom per-symbol scale overrides, on top of the global 0.5.
-        size = _scaled_size(base_img, zoom, research_display.symbol_scale(base_name))
+        size = scaled_size(base_img, zoom, research_display.symbol_scale(base_name))
     else:
         width, height = base_img.get_size()
         ratio = min(fit_size[0] / width, fit_size[1] / height)
@@ -945,7 +964,7 @@ def orient_army_symbol(emblem, rotation=0, flipped=False):
     return emblem
 
 
-def _scaled_size(img, zoom, custom_scale=1.0):
+def scaled_size(img, zoom, custom_scale=1.0):
     """The pixel size this symbol is drawn at, keeping its proportions."""
     orig_w, orig_h = img.get_size()
 

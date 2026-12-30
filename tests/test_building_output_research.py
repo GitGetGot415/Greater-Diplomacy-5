@@ -35,7 +35,7 @@ class OutputBonusTests(unittest.TestCase):
     def setUp(self):
         self.library = {
             "Basic Factory": building(31, 7, 5, "industry"),
-            "Factory Lvl 1": building(47, 11, 13, "industry"),
+            "Factory Lvl 1": dict(building(47, 11, 13, "industry"), research={"tech": "factory", "level": 1}),
             "Workshop": building(19, 3, 2, "industry"),
             "Recruitment Building Lvl 1": building(0, 29, 17, "recruitment"),
         }
@@ -553,7 +553,8 @@ class OutputBonusTests(unittest.TestCase):
     def test_ai_values_a_gate_from_the_next_reachable_upgrade_and_both_research_costs(self):
         self.tree.update(gate={"max_lvl": 1, "cost": 20}, factory={
             "max_lvl": 2, "cost": 40, "level_reqs": {"2": {"gate": 1}}})
-        self.library["Factory Lvl 2"] = dict(building(100, 11, 13, "industry"), req="Factory Lvl 1")
+        self.library["Factory Lvl 2"] = dict(building(100, 11, 13, "industry"), req="Factory Lvl 1",
+                                              research={"tech": "factory", "level": 2})
         prices = dict.fromkeys(c.ECON_RESOURCE_KEYS, 1)
         research = {"factory": 1}
         gain = (self.library["Factory Lvl 2"]["prod_materials"]

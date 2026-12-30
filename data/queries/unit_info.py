@@ -1,6 +1,7 @@
 """What a unit type is: names, groups, research requirements, tiers, and aircraft classification."""
 
 import collections
+import functools
 import data.constants as c
 import re
 import sys
@@ -105,9 +106,30 @@ def invalidate_unit_metadata():
     """Discard unit indexes and any loaded art-name resolutions after content edits."""
     global _UNIT_RESEARCH_INDEX_CACHE
     _UNIT_RESEARCH_INDEX_CACHE = None
+    _original_names.cache_clear()
     symbols = sys.modules.get("ui.rendering.symbol_loader")
     if symbols is not None:
         symbols.clear_caches()
+
+
+@functools.cache
+def _original_names():
+    """{a mod's new unit, unit family, or building: the game's own one that it copies}. It is empty without such mods."""
+    names = {}
+    for name, stats in queries.get_unit_library().items():
+        metadata = stats.get("metadata", {})
+        if "based_on" in metadata:
+            names[name], names[metadata["family"]] = metadata["based_on"], metadata["original_family"]
+    names.update((name, stats["based_on"]) for name, stats in queries.get_building_library().items() if "based_on" in stats)
+    return names
+
+
+def get_original_name(name):
+    """The game's own unit, unit family, or building that a mod's new one copies, or the same name.
+
+    Rules and images that the game keeps by name use this, so that a copy behaves and looks like the original.
+    """
+    return _original_names().get(name, name)
 
 
 def get_infantry_family_year(family_key, player_research, tech_tree):
@@ -768,7 +790,7 @@ def is_air_transport(unit, *, context=None):
 
 def is_unit_obsolete(group_name, player_research):
     """Checks if a unit group is obsolete based on researched techs."""
-    obsoleting_techs = c.OBSOLESCENCE_RULES.get(group_name, [])
+    obsoleting_techs = c.OBSOLESCENCE_RULES.get(get_original_name(group_name), [])
     return any(player_research.get(tech, 0) >= 1 for tech in obsoleting_techs)
 
 

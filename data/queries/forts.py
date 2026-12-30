@@ -1,7 +1,6 @@
 """Fort levels, fort defense bonuses, and fort damage."""
 
 import data.constants as c
-import re
 from data.queries.factions import are_in_same_faction
 from data.queries.combat_state import (
     COMBAT_LOCATION_DEFENSE,
@@ -13,14 +12,26 @@ from data import queries
 from map_logic import politics
 
 
+def fort_level_of(building):
+    """The fort level that a building gives to its province, or 0. The shared library also has buildings that a world disables."""
+    return queries.get_building_library().get(building, {}).get("fort_level", 0)
+
+
 def get_fort_level(province):
     """Returns the highest completed fort level on a province, if any."""
-    level = 0
-    for b_name in province.get("buildings", []):
-        match = re.fullmatch(r"Fort Lvl (\d+)", b_name)
-        if match:
-            level = max(level, int(match.group(1)))
-    return level
+    return max(map(fort_level_of, province.get("buildings", ())), default=0)
+
+
+def strongest_fort(province):
+    """The building that gives a province its fort level, or None."""
+    return max(filter(fort_level_of, province.get("buildings", ())), key=fort_level_of, default=None)
+
+
+def fort_after_damage(fort):
+    """The building that a fort becomes after one hit: the one before it in its line, or None."""
+    library = queries.get_building_library()
+    previous = library[fort].get("req")
+    return previous if queries.building_line(previous, library) == queries.building_line(fort, library) else None
 
 
 def is_fort_defended_territory(province, nation, nation_data):
@@ -91,20 +102,21 @@ def damage_fort(province, nation_data, map_data=None, *, context=None):
     using ``refund_queue_item`` also keeps old saves and any applicable cost
     modifiers correct.
 
+    Only the strongest fort takes the damage, because it gives the province its defense.
     Returns the new fort level, or ``None`` when the province had no fort.
     """
     if context is None:
         context = nation_data
-    current_level = get_fort_level(province)
-    if current_level <= 0:
+    fort = strongest_fort(province)
+    if fort is None:
         return None
 
-    province["buildings"] = [
-        b_name for b_name in province.get("buildings", [])
-        if not re.fullmatch(r"Fort Lvl (\d+)", b_name)
-    ]
-    if current_level > 1:
-        province["buildings"].append(f"Fort Lvl {current_level - 1}")
+    library = queries.get_building_library()
+    line = queries.building_line(fort, library)
+    weaker = fort_after_damage(fort)
+    province["buildings"] = [b_name for b_name in province["buildings"] if queries.building_line(b_name, library) != line]
+    if weaker:
+        province["buildings"].append(weaker)
 
     queue = province.get("building_queue", [])
     if queue:
@@ -114,7 +126,7 @@ def damage_fort(province, nation_data, map_data=None, *, context=None):
         cancelled = False
         for item in queue:
             if (item.get("order_type") == "BUILDING"
-                    and re.fullmatch(r"Fort Lvl (\d+)", item.get("item_name", ""))):
+                    and queries.building_line(item.get("item_name"), library) == line):
                 refund_queue_item(owner_data, item, owner, map_data, context=context)
                 cancelled = True
             else:
@@ -122,7 +134,7 @@ def damage_fort(province, nation_data, map_data=None, *, context=None):
         if cancelled:
             province["building_queue"] = kept_queue
 
-    return current_level - 1
+    return get_fort_level(province)
 
 
 def get_fort_defense_bonus(province, unit, nation_data, combat_active=None):

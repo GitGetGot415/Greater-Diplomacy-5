@@ -14,17 +14,19 @@ import pygame
 import data.constants as c
 import mod_loader
 import modding
-from data import mod_changes, mod_code, queries
+from data import mod_changes, mod_code, mod_items, queries
 from data.io import mod_assets
-from data.platform import sync_persisted_dir
-from screens.editors import mod_maker_pages
-from screens.editors.mod_maker_list import BUTTON_COLORS, CHANGED_COLOR, ContextMenu, EditorTab, EditorTabRow, MenuRow
+from data.platform import downloads_dir, sync_persisted_dir
+from screens.editors import mod_maker_items, mod_maker_pages, mod_maker_research
+from screens.editors.mod_maker_list import (ACCENT_COLORS, BUTTON_COLORS, CHANGED_COLOR, PLAIN_COLORS, ContextMenu, EditorTab, EditorTabRow,
+                                            MenuRow)
 from ui import dialogs, sound_effects
 from ui.background_styles import EDITOR_PANEL_STYLES
-from ui.dialogs import file_exchange
+from ui.dialogs import file_exchange, pickers
 from ui.dialogs.file_browser_screen import FileBrowserScreen
 from ui.navigation.modal_screen import ModalScreen
 from ui.navigation.screen import Screen
+from ui.rendering import symbol_loader
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
 from ui.widgets.ui_elements import Button, TextField, draw_pixel_background, make_back_button, make_toggle_button
@@ -79,8 +81,12 @@ def mod_state(info):
     return ModState("", "green" if info["enabled"] else "grey")
 
 
+#: The data files with changes of research. The tabs of units and buildings show them.
+RESEARCH_FILES = (mod_changes.RESEARCH_FILE, mod_changes.DISPLAY_FILE)
+
+
 def _research_tabs(names):
-    """The keys of the CATEGORIES that show some of this research."""
+    """The keys of the CATEGORIES that show some of the game's own research."""
     return {key for key, items in mod_changes.research_items().items() if any(tech in names for techs in items.values() for tech in techs)}
 
 
@@ -89,10 +95,14 @@ def changed_tabs(data, assets, has_code):
 
     `data` has {data file: the names that it changes}, and `assets` has names.
     """
-    sounds = [name for name in assets if name.lower().endswith(mod_assets.SOUND_EXTENSIONS)]
-    changed = {*data, *_research_tabs(data.get(mod_changes.RESEARCH_FILE, ())), *(("code",) if has_code else ()), *(("sounds",) if sounds else ()),
-               *(("art",) if len(assets) > len(sounds) else ())}
+    changed = {*data, *_research_tabs({name for file_name in RESEARCH_FILES for name in data.get(file_name, ())}),
+               *(("code",) if has_code else ()), *map(_asset_tab, assets)}
     return [key for key in CATEGORIES if key in changed]
+
+
+def _asset_tab(name):
+    """The key of the category that shows an image or a sound of a mod."""
+    return "sounds" if name.lower().endswith(mod_assets.SOUND_EXTENSIONS) else mod_maker_items.image_category(name) or "art"
 
 
 def changed_categories(info):
@@ -107,7 +117,7 @@ class ListFolder(NamedTuple):
 
 
 class ValueRow(NamedTuple):
-    """One number that a mod can change."""
+    """One number, or one On/Off value, that a mod can change."""
     #: The keys that lead to the change inside the mod's data.
     path: tuple
     label: str
@@ -115,6 +125,24 @@ class ValueRow(NamedTuple):
     values: list
     minimum: float
     maximum: float = None
+    section: str = None
+    #: The path of the family's change, which comes before the change of one level.
+    family_path: tuple = None
+    #: The path of the change of each level, which comes after the change of the family.
+    level_paths: tuple = ()
+
+    @property
+    def is_flag(self):
+        return isinstance(self.values[0], bool)
+
+
+class ItemRow(NamedTuple):
+    """One line about a new unit or building."""
+    label: str
+    text: str
+    #: Makes the controls of the line for its y position.
+    make: object = lambda y: ()
+    icon: object = None
 
 
 class ModMakerScreen(ModalScreen):
@@ -144,6 +172,7 @@ class ModMakerScreen(ModalScreen):
     GAME_X, OPERATION_X, FIELD_X, RESULT_X = 260, 440, 500, 620
     OPERATION_W, FIELD_W, RESET_W = 50, 110, 70
     DETAIL_W = 620
+    LEVEL_W, VIEW_W = 120, 180
 
     def __init__(self):
         super().__init__(None, "Mod Maker")
@@ -175,8 +204,14 @@ class ModMakerScreen(ModalScreen):
                                         self.mod.manifest.get("code_order", ()))
         self._remember_saved()
         self._pages = {}
-        self._libraries = {}
-        self._families = {}
+        self.content = mod_maker_items.DraftContent(self)
+        self.research_view = mod_maker_research.ResearchView(self)
+        #: Whether an item with research shows its place in the research screen, and not its numbers.
+        self._shows_research = False
+        #: The ID of the level that the player changes, or None for all levels.
+        self.level = None
+        #: The mistake in the number of levels that the player typed, or None.
+        self._levels_problem = None
         #: Each ListFolder that hides its items.
         self._closed_folders = set()
         #: {path of a value: the operation that its button shows}, for values without a change.
@@ -223,11 +258,12 @@ class ModMakerScreen(ModalScreen):
         """The keys of the CATEGORIES with changes that are not saved yet."""
         manifest, data = self._saved
         tabs = {key for key in CATEGORIES if self.data.get(key, {}) != data.get(key, {})}
-        research = {*self.data.get(mod_changes.RESEARCH_FILE, {}), *data.get(mod_changes.RESEARCH_FILE, {})}
-        tabs |= _research_tabs({name for name in research if self.is_unsaved_change(mod_changes.RESEARCH_FILE, name)})
+        research = {name for file_name in RESEARCH_FILES for name in (*self.data.get(file_name, {}), *data.get(file_name, {}))
+                    if self.is_unsaved_change(file_name, name)}
+        tabs |= _research_tabs(research)
+        tabs |= {category for category, item in self.content.additions if research.intersection(self.content.techs(category, item))}
         tabs |= {key for key, changed in (("details", self.manifest != manifest), ("code", self.code.changed)) if changed}
-        return tabs | {"sounds" if name.lower().endswith(mod_assets.SOUND_EXTENSIONS) else "art"
-                       for name in self.files.keys() | self._saved_files.keys() if self.is_unsaved_file(name)}
+        return tabs | {_asset_tab(name) for name in self.files.keys() | self._saved_files.keys() if self.is_unsaved_file(name)}
 
     def is_unsaved_file(self, name):
         return self.files.get(name) != self._saved_files.get(name)
@@ -247,6 +283,7 @@ class ModMakerScreen(ModalScreen):
     def set_change(self, path, change):
         """Store one change. None removes it, and its empty parents, from the mod."""
         self._store_change(path, change)
+        self.content.clear()
         self.show_changes()
 
     def _store_change(self, path, change):
@@ -276,6 +313,7 @@ class ModMakerScreen(ModalScreen):
         if error:
             dialogs.show_error("Mod Maker", error)
             return False
+        mod_maker_items.remove_lost_changes(self)
         try:
             conflict = self.code.conflict()
             if conflict:
@@ -365,19 +403,24 @@ class ModMakerScreen(ModalScreen):
             self._pages[category] = page_type(self)
         return self._pages.get(category)
 
-    def _library(self, cache_key):
-        if cache_key not in self._libraries:
-            self._libraries[cache_key] = queries.read_shipped_json(cache_key)
-        return self._libraries[cache_key]
-
     def _members(self):
         """{family: names of its entries} for the open category."""
-        if self.category not in self._families:
-            families, cache_key = {}, CATEGORIES[self.category].cache_key
-            for name, entry in self._library(cache_key).items():
-                families.setdefault(mod_changes.content_family(cache_key, name, entry), []).append(name)
-            self._families[self.category] = families
-        return self._families[self.category]
+        return self.content.members(self.category, CATEGORIES[self.category].cache_key)
+
+    @property
+    def addition(self):
+        """The mod_items.Addition of the open item, or None for the game's own content."""
+        return self.content.additions.get((self.category, self.item))
+
+    def level_names(self):
+        """The entries of the open unit or building, from the first level to the last one."""
+        return self._members().get(self.item, []) if CATEGORIES[self.category].cache_key else []
+
+    @property
+    def shows_research(self):
+        """Whether the preview of the research screen is open."""
+        return bool(self._shows_research and self.item is not None and CATEGORIES[self.category].cache_key
+                    and self.content.techs(self.category, self.item))
 
     def items(self):
         """(label, key) for the left list of the open category."""
@@ -390,9 +433,12 @@ class ModMakerScreen(ModalScreen):
     def _folders(self):
         """{ListFolder: (label, key) of its items} for the open category, which has a library."""
         families = self._members()
+        new = [name for name in families if (self.category, name) in self.content.additions]
         # Research that unlocks no unit or building is an item too.
         research = [name for name in mod_changes.research_items()[self.category] if name not in families]
-        return {ListFolder(self.category, CATEGORIES[self.category].label): [(name, name) for name in families],
+        label = CATEGORIES[self.category].label
+        return {**({ListFolder(self.category, f"New {label}"): [(name, name) for name in new]} if new else {}),
+                ListFolder(self.category, label): [(name, name) for name in families if name not in new],
                 ListFolder(self.category, "Research Only"): [(queries.get_tech_display_name(name), name) for name in research]}
 
     def _tree_rows(self):
@@ -412,10 +458,13 @@ class ModMakerScreen(ModalScreen):
     def _change_places(self, item, category):
         """(data file, name) of each place that can have changes of one item, or of the items in a folder of the open category."""
         if isinstance(item, ListFolder):
-            return [place for _label, key in self._folders()[item] for place in self._change_places(key, category)]
+            # The folder of the new items goes away with the last one.
+            return [place for _label, key in self._folders().get(item, ()) for place in self._change_places(key, category)]
         if category == mod_changes.RULES_FILE:
             return [(category, name) for name, rule in mod_changes.RULES.items() if rule.category == item]
-        return [(category, item), *((mod_changes.RESEARCH_FILE, tech) for tech in mod_changes.research_items()[category].get(item, ()))]
+        levels = self.content.members(category, CATEGORIES[category].cache_key).get(item, ())
+        return [(category, item), *((category, level) for level in levels if level != item),
+                *((file_name, tech) for file_name in RESEARCH_FILES for tech in self.content.techs(category, item))]
 
     def is_changed(self, item, category):
         page = self._page_of(category)
@@ -423,29 +472,66 @@ class ModMakerScreen(ModalScreen):
             return page.is_changed(item)
         return any(name in self.data.get(file_name, {}) for file_name, name in self._change_places(item, category))
 
+    def _is_unsaved_image(self, item, category):
+        if isinstance(item, ListFolder):
+            return any(self._is_unsaved_image(key, category) for _label, key in self._folders().get(item, ()))
+        return category in mod_maker_items.KINDS and self.is_unsaved_file(mod_maker_items.image_name(category, item))
+
     def is_unsaved(self, item, category):
         page = self._page_of(category)
         if page:
             return page.is_unsaved(item)
-        return any(self.is_unsaved_change(*place) for place in self._change_places(item, category))
+        return (any(self.is_unsaved_change(*place) for place in self._change_places(item, category))
+                or self._is_unsaved_image(item, category) and mod_items.is_new_name(item if isinstance(item, str) else ""))
 
     def value_rows(self):
-        """Every number of the open item."""
+        """Every number and On/Off value of the open item, or of its open level."""
         if self.category == mod_changes.RULES_FILE:
             return [ValueRow((mod_changes.RULES_FILE, name), rule.label, [mod_changes.base_rule(name)], rule.minimum, rule.maximum)
                     for name, rule in mod_changes.RULES.items() if rule.category == self.item]
-        library, tree = self._library(CATEGORIES[self.category].cache_key), self._library("tech_tree")
-        rows = []
-        for file_name, name in self._change_places(self.item, self.category):
-            if file_name == mod_changes.RESEARCH_FILE:
-                entries = [tree[name]]
-            else:
-                entries = [library[member] for member in self._members().get(name, ())]
-            for field in dict.fromkeys(field for entry in entries for field in mod_changes.number_fields(entry)):
-                minimum = mod_changes.MINIMUMS.get(field, 0)
-                values = [value for entry in entries if (value := mod_changes.field_value(entry, field)) is not None]
-                rows.append(ValueRow((file_name, name, field), mod_changes.field_label(field), values, minimum))
+        cache_key = CATEGORIES[self.category].cache_key
+        library, members, rows = self.content.library(cache_key), self.level_names(), []
+        sections = {}
+        for name in [self.level] if self.level else members:
+            for section, fields in mod_changes.stat_sections(cache_key, name, library[name]).items():
+                sections.setdefault(section, {}).update(dict.fromkeys(fields))
+        for section, fields in sections.items():
+            rows += [self._value_row(library, members, field, section) for field in fields]
+        if self.level is None:
+            tree = self.content.library("tech_tree")
+            for tech in self.content.techs(self.category, self.item):
+                rows += [ValueRow((mod_changes.RESEARCH_FILE, tech, field), mod_changes.field_label(field), [mod_changes.field_value(tree[tech], field)],
+                                  mod_changes.MINIMUMS.get(field, 0), section="Research") for field in mod_changes.number_fields(tree[tech])]
         return rows
+
+    def _value_row(self, library, members, field, section):
+        """The ValueRow of one stat, for the open level or for all levels."""
+        names = [name for name in ([self.level] if self.level else members) if mod_changes.field_value(library[name], field) is not None]
+        values = [mod_changes.field_value(library[name], field) for name in names]
+        if field in mod_changes.DECIMAL_STATS:
+            values = [float(value) for value in values]
+        minimum = min(mod_changes.field_minimum(library[name], field) for name in names)
+        family_path = self.category, self.item, field
+        level_paths = tuple((self.category, name, field) for name in names)
+        if self.level and self.level != self.item:
+            return ValueRow(level_paths[0], mod_changes.field_label(field), values, minimum, section=section, family_path=family_path)
+        # A family with the name of its only level has one change.
+        return ValueRow(family_path, mod_changes.field_label(field), values, minimum, section=section,
+                        level_paths=() if members == [self.item] else level_paths)
+
+    def new_values(self, row):
+        """The values of a row with the changes of this mod. Raises ValueError for a change that does not fit."""
+        found = []
+        for index, value in enumerate(row.values):
+            for path in (row.family_path, row.path, row.level_paths[index] if row.level_paths else None):
+                change = path and self.change_at(path)
+                if change is not None:
+                    value = mod_changes.changed_value(value, change, row.minimum, row.maximum)
+            found.append(value)
+        return found
+
+    def has_change(self, row):
+        return any(self.change_at(path) is not None for path in (row.family_path, row.path, *row.level_paths) if path)
 
     def select_category(self, category):
         """Open a category at the item that the player used last in it, if that is still open."""
@@ -535,11 +621,14 @@ class ModMakerScreen(ModalScreen):
                 other.label = labels[other.item]
         if tab is not self.active_tab:
             self._reveals = tab is not None
+            self.level = self._levels_problem = None
             if tab and self.page:
                 self.page.reveal(item)
             elif tab and CATEGORIES[self.category].cache_key:
                 self._closed_folders -= {folder for folder, items in self._folders().items() if item in (key for _label, key in items)}
         self.active_tab, self.item = tab, item
+        if self.level not in self.level_names():
+            self.level = None
         self.pane("values").value = tab.scroll if tab else 0
 
     # ------------------------------------------------------------------ #
@@ -624,7 +713,7 @@ class ModMakerScreen(ModalScreen):
         above, below = (self.LIST_BUTTON_STEP if buttons else 0 for buttons in self._list_buttons())
         top = self.search.rect.bottom + self.LIST_PAD + above
         rects["items"] = pygame.Rect(area.x, top, area.width, area.bottom - self.LIST_PAD - below - top)
-        if not self.page or self.page.HAS_ROWS:
+        if self.page.HAS_ROWS if self.page else not self.shows_research:
             rects["values"] = self.values_rect
         return rects
 
@@ -654,7 +743,11 @@ class ModMakerScreen(ModalScreen):
                 self.pane("values").limit = 0
                 self.page.build(self.values_rect)
             else:
-                self._add_values()
+                self._add_view_buttons()
+                if self.shows_research:
+                    self.research_view.build()
+                else:
+                    self._add_values()
         self._reveals = False
         self.show_changes()
 
@@ -752,19 +845,160 @@ class ModMakerScreen(ModalScreen):
 
     def _list_buttons(self):
         """The buttons above and below the list."""
+        if self.category in mod_maker_items.KINDS:
+            word = mod_maker_items.KINDS[self.category][0]
+            return ((f"New {word}", "green", lambda: mod_maker_items.start_new_item(self)),), ()
         return (self.page.top_buttons(), self.page.bottom_buttons()) if self.page else ((), ())
 
     def _search(self, _text):
         self.pane("items").value = 0
         self.refresh_ui()
 
+    # -- the views of a unit, building, or research ---------------------- #
+
+    def _view_buttons(self):
+        """(label, width, callback) of the buttons at the right of the item's name, from right to left."""
+        if self.page or not CATEGORIES[self.category].cache_key or self.item is None:
+            return []
+        buttons = []
+        if self.content.techs(self.category, self.item):
+            buttons.append(("Stats" if self.shows_research else "Research Appearance", self.VIEW_W, self.toggle_research))
+        if self.shows_research:
+            if self.research_view.level_count > 1:
+                buttons.append((f"Level {self.research_view.level}", self.LEVEL_W, self.research_view.pick_level))
+        elif len(names := self.level_names()) > 1:
+            label = f"Level {names.index(self.level) + 1}" if self.level else "All Levels"
+            buttons.append((label, self.LEVEL_W, self.pick_level))
+        return buttons
+
+    def _add_view_buttons(self):
+        x = self.content_rect.right
+        for label, width, callback in self._view_buttons():
+            x -= width
+            self.elements.append(self.button(x, self.content_rect.y, width, "light_blue", label, callback, preset="small"))
+            x -= self.HEADER_GAP
+
+    def toggle_research(self):
+        self._shows_research = not self._shows_research
+        self.refresh_ui()
+
+    def pick_level(self):
+        library = self.content.library(CATEGORIES[self.category].cache_key)
+        levels = [(f"{number}: {queries.get_unit_display_name(name, library)}" if self.category == "units" else f"{number}: {name}", name)
+                  for number, name in enumerate(self.level_names(), 1)]
+        pickers.open_listbox_selector(self, "Level", "Level:", [("All Levels", ""), *levels], self.show_level, selected_value=self.level or "")
+
+    def show_level(self, name):
+        """Show the numbers of one level. An empty name shows all levels."""
+        self.level = name or None
+        self.pane("values").value = 0
+        self.refresh_ui()
+
     def _add_values(self):
         rect = self.values_rect
-        rows = self.value_rows()
+        rows = self._page_rows()
         for index, y in self.pane_rows("values", len(rows), rect.y, rect.height):
             row = rows[index]
             self._rows.append((row, y))
-            self._add_value_row(row, rect, y)
+            if isinstance(row, ValueRow):
+                self._add_value_row(row, rect, y)
+            elif isinstance(row, ItemRow):
+                for element in row.make(y + (self.ROW_HEIGHT - self.FIELD_H) // 2):
+                    element.rect.height = self.FIELD_H
+                    self.add_pane_row("values", element)
+
+    def _page_rows(self):
+        """The lines of the open item: a ValueRow, an ItemRow, or the name of a section."""
+        rows = []
+        if self.addition and self.level is None:
+            rows += [f"New {mod_maker_items.KINDS[self.category][0]}", *self._item_rows()]
+        values = self.value_rows()
+        # One section needs no name.
+        named = bool(rows) or len({row.section for row in values}) > 1
+        for before, row in zip([None, *values], values):
+            if named and (before is None or before.section != row.section):
+                rows.append(row.section)
+            rows.append(row)
+        return rows
+
+    def _item_rows(self):
+        """What makes the open new unit or building."""
+        item, fields = self.addition.item, self.data[self.category][self.item]
+        x, right = self.values_rect.x + self.FIELD_X, self.values_rect.right - self.SCROLLBAR_W - 10
+        delete = lambda y: [self.button(right - self.RESET_W, y, self.RESET_W, "red", "Delete",
+                                        lambda: mod_maker_items.start_delete_item(self, self.item), preset="tiny_square")]
+        rows = [ItemRow("Based On", str(fields["based_on"]), delete)]
+        if item is None:
+            return rows
+        own_research = bool(item.tech)
+
+        def levels(y):
+            return [TextField(x, y, self.FIELD_W, self.FIELD_H, str(len(item.entries)), numeric=True, max_length=3, on_change=self.type_levels)]
+
+        def research(y):
+            return [self._flag_button(x, y, own_research, lambda: self.set_own_research(not own_research))]
+
+        def image(y):
+            reset = self.button(right - self.RESET_W, y, self.RESET_W, "red", "Reset", lambda: self.set_image(None), preset="tiny_square")
+            reset.disabled = mod_maker_items.image_name(self.category, self.item) not in self.files
+            return [self.button(x, y, self.FIELD_W, "light_blue", "Choose", self.choose_image, preset="tiny_square"), reset]
+
+        icon = self.content.symbol(next(iter(item.entries)), 1)
+        if icon:
+            width, height = icon.get_size()
+            scale = min(self.FIELD_W / width, self.FIELD_H / height)
+            # Pixel art keeps its shape at a whole scale.
+            scale = int(scale) if scale >= 1 else scale
+            icon = pygame.transform.scale(icon, (max(1, int(width * scale)), max(1, int(height * scale))))
+        return [*rows, ItemRow("Levels", "", levels), ItemRow("Own Research", "", research), ItemRow("Image", "", image, icon)]
+
+    def _flag_button(self, x, y, is_on, callback):
+        button = self.button(x, y, self.FIELD_W, "grey", "On" if is_on else "Off", callback, preset="tiny_square")
+        button.set_colors(*(ACCENT_COLORS if is_on else PLAIN_COLORS))
+        return button
+
+    def type_levels(self, text):
+        """Change the number of levels. A number that does not fit changes nothing, and the status bar shows why."""
+        fields = self.data[self.category][self.item]
+        limit = mod_items.max_levels(self.category, fields["based_on"], fields.get("own_research", True))
+        self._levels_problem = None if text.isdigit() and 1 <= int(text) <= limit else f"Levels: use 1 to {limit}."
+        if self._levels_problem is None:
+            self.set_change((self.category, self.item, "levels"), int(text))
+            self._keep_typing(self.refresh_ui)
+
+    def set_own_research(self, own_research):
+        """Give the open new item its own research, or unlock its levels with the research of the original."""
+        fields = self.data[self.category][self.item]
+        limit = mod_items.max_levels(self.category, fields["based_on"], own_research)
+        if fields.get("levels", 1) > limit:
+            self._store_change((self.category, self.item, "levels"), limit)
+        self.set_change((self.category, self.item, "own_research"), own_research)
+        self.refresh_ui()
+
+    def choose_image(self):
+        original = self.addition.item.originals[0]
+
+        def picked(path):
+            if path:
+                mod_maker_pages.load_image("Choose Image", path, lambda: symbol_loader.get_native_size(original, style="classic"), self.set_image)
+
+        pickers.open_file_browser(self, "Select File", downloads_dir(), extensions=list(mod_maker_pages.ArtPage.EXTENSIONS), on_result=picked)
+
+    def set_image(self, image):
+        """Give the open new item its own image, or for None the image of the original."""
+        name = mod_maker_items.image_name(self.category, self.item)
+        self.files.pop(name, None)
+        if image is not None:
+            self.files[name] = image
+        self.refresh_ui()
+
+    def toggle_flag(self, row):
+        """Turn an On/Off value to the other state. The change goes away when the game has this state."""
+        wanted = not self.new_values(row)[0]
+        self.set_change(row.path, None)
+        if any(value is not wanted for value in self.new_values(row)):
+            self.set_change(row.path, {"set": wanted})
+        self.refresh_ui()
 
     def _add_value_row(self, row, rect, y):
         change = self.change_at(row.path)
@@ -772,6 +1006,9 @@ class ModMakerScreen(ModalScreen):
         simple = change is None or not isinstance(change, dict) or len(change) == 1
         operation = self._operation(row.path)
         button_y = y + (self.ROW_HEIGHT - self.FIELD_H) // 2
+        if row.is_flag:
+            self._add_flag_row(row, rect, button_y)
+            return
         operation_button = self.button(rect.x + self.OPERATION_X, button_y, self.OPERATION_W, "light_blue",
                                        OPERATION_LABELS[operation] if simple else "...",
                                        lambda: self.next_operation(row.path), preset="tiny_square")
@@ -788,6 +1025,15 @@ class ModMakerScreen(ModalScreen):
             element.rect.height = self.FIELD_H
             self.add_pane_row("values", element)
 
+    def _add_flag_row(self, row, rect, y):
+        is_on = self.new_values(row)[0]
+        reset = self.button(rect.right - self.SCROLLBAR_W - self.RESET_W - 10, y, self.RESET_W, "red", "Reset",
+                            lambda: self.reset_value(row.path), preset="tiny_square")
+        reset.disabled = self.change_at(row.path) is None
+        for element in (self._flag_button(rect.x + self.FIELD_X, y, is_on, lambda: self.toggle_flag(row)), reset):
+            element.rect.height = self.FIELD_H
+            self.add_pane_row("values", element)
+
     def button(self, x, y, width, color, *args, **options):
         button = super().button(x, y, width, color, *args, **options)
         if color in BUTTON_COLORS:
@@ -796,16 +1042,24 @@ class ModMakerScreen(ModalScreen):
 
     def _item_with_menu_at(self, position):
         """The key of the list item at a place, if this item has a right-click menu. Otherwise None."""
-        if self.page is None or not self.pane_rects()["items"].collidepoint(position):
+        if self.category == "details" or not self.pane_rects()["items"].collidepoint(position):
             return None
-        return next((key for key, row in self.item_rows.items() if row.rect.collidepoint(position) and self.page.item_menu(key)), None)
+        return next((key for key, row in self.item_rows.items() if row.rect.collidepoint(position) and self._item_menu(key)), None)
+
+    def _item_menu(self, key):
+        """(label, callback, enabled) of the choices of a right click on an item."""
+        if self.page:
+            return self.page.item_menu(key)
+        if (self.category, key) in self.content.additions:
+            return (("Delete", lambda: mod_maker_items.start_delete_item(self, key), True),)
+        return ()
 
     def has_secondary_action_at(self, position):
         # On a phone, holding a finger on the item is the right click.
         return self._item_with_menu_at(position) is not None
 
     def _open_menu(self, item, position):
-        self.menu = ContextMenu(position, self.page.item_menu(item), self._close_menu)
+        self.menu = ContextMenu(position, self._item_menu(item), self._close_menu)
         self._menu_item = item
         self._cover_buttons()
 
@@ -822,11 +1076,13 @@ class ModMakerScreen(ModalScreen):
     @property
     def listening_for(self):
         # The menu and a drag use every key, so that Escape stops only them.
-        return self.menu is not None or self.page is not None and self.page.dragged_item is not None or super().listening_for
+        return (self.menu is not None or self.page is not None and self.page.dragged_item is not None
+                or self.shows_research and self.research_view.is_dragging or super().listening_for)
 
     def handle_events(self, events):
         for event in events:
-            used = self.menu.handle_event(event) if self.menu else self.page is not None and self.page.handle_event(event)
+            view = self.menu or self.page or self.shows_research and self.research_view
+            used = view and view.handle_event(event)
             if not used and self.mod is not None and mod_maker_pages.is_shortcut(event, pygame.K_s):
                 self._press_save()
             elif not used:
@@ -837,16 +1093,20 @@ class ModMakerScreen(ModalScreen):
         if self._save_button.disabled:
             return
         sound_effects.play_ui_sound(self._save_button.sound_kind)
+        self._keep_typing(self.save)
+
+    def _keep_typing(self, action):
+        """Do something that builds the fields again. The player continues to type in the same field."""
         index = next((index for index, element in enumerate(self.elements) if isinstance(element, TextField) and element.active), None)
         typing = None if index is None else self.elements[index]
-        self.save()
+        action()
         if typing and index < len(self.elements) and isinstance(self.elements[index], TextField):
             self.elements[index].take_focus(typing)
 
     def cancel_pointer_input(self, *, keep_drag=False):
         super().cancel_pointer_input()
-        if self.page and not keep_drag:
-            self.page.cancel_drag()
+        if not keep_drag:
+            (self.page or self.research_view).cancel_drag()
 
     def additional_events(self, event):
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
@@ -915,10 +1175,20 @@ class ModMakerScreen(ModalScreen):
             label = font.render(place, True, c.COLOR_WHITE)
             right -= label.get_width() + self.PAD
             surface.blit(label, label.get_rect(midleft=(right, bar.centery)))
-        problem = self.page.problem() if self.page else None
+        problem = self.problem()
         if problem:
             text = text_utils.fit_text(problem, font, right - 3 * self.PAD)
             self._draw_status_part(surface, pygame.Rect(0, bar.y, font.size(text)[0] + 2 * self.PAD, bar.height), "red", text)
+
+    def problem(self):
+        """The mistake in the open item, for the status bar, or None."""
+        if self.page:
+            return self.page.problem()
+        if self.item is None or not CATEGORIES[self.category].cache_key:
+            return None
+        if self.shows_research:
+            return self.research_view.problem()
+        return self._levels_problem or self.addition and self.addition.problem
 
     def _draw_status_part(self, surface, rect, color, text):
         draw_pixel_background(surface, rect, {**EDITOR_PANEL_STYLES["mod_maker_status"], "color": c.UI_COLORS[color][0]})
@@ -940,10 +1210,13 @@ class ModMakerScreen(ModalScreen):
         rect = self.values_rect
         item_label = next((label for label, key in self.items() if key == self.item), "")
         font = fonts.get("heading2")
-        item_label = text_utils.fit_text(item_label, font, rect.width - (self.page.header_buttons_w if self.page else 0))
+        buttons_w = self.page.header_buttons_w if self.page else sum(width + self.HEADER_GAP for _label, width, _on in self._view_buttons())
+        item_label = text_utils.fit_text(item_label, font, rect.width - buttons_w)
         surface.blit(font.render(item_label, True, c.UI_TEXT_BRIGHT), (rect.x, area.y + 4))
         if self.page:
             self.page.draw(surface, rect)
+        elif self.shows_research:
+            self.research_view.draw(surface)
         else:
             for x, text in ((self.GAME_X, "Game"), (self.OPERATION_X, "Change"), (self.RESULT_X, "New Value")):
                 self.label(surface, text, (rect.x + x, rect.y - self.COLUMNS_H + 4))
@@ -959,13 +1232,21 @@ class ModMakerScreen(ModalScreen):
         x = self.values_rect.x
         for row, y in self._rows:
             text_y = y + (self.ROW_HEIGHT - font.get_height()) // 2
-            change = self.change_at(row.path)
+            if isinstance(row, str):
+                self.label(surface, row.upper(), (x, y + self.ROW_HEIGHT - 20), c.UI_TEXT_LIGHT)
+                continue
+            if isinstance(row, ItemRow):
+                surface.blit(font.render(row.label, True, c.UI_TEXT_BRIGHT), (x, text_y))
+                surface.blit(font.render(row.text, True, c.UI_TEXT_LIGHT), (x + self.GAME_X, text_y))
+                if row.icon:
+                    surface.blit(row.icon, row.icon.get_rect(midleft=(x + self.GAME_X, y + self.ROW_HEIGHT // 2)))
+                continue
             surface.blit(font.render(row.label, True, c.UI_TEXT_BRIGHT), (x, text_y))
             surface.blit(font.render(_range_text(row.values), True, c.UI_TEXT_LIGHT), (x + self.GAME_X, text_y))
-            if change is None:
+            if not self.has_change(row):
                 continue
             try:
-                result = _range_text([mod_changes.changed_value(value, change, row.minimum, row.maximum) for value in row.values])
+                result = _range_text(self.new_values(row))
                 color = c.COLOR_SUCCESS_GREEN
             except ValueError as error:
                 result, color = str(error), c.UI_COLORS["red"][1]
@@ -985,6 +1266,8 @@ def _number_text(value):
 
 
 def _range_text(values):
+    if isinstance(values[0], bool):
+        return " / ".join(text for value, text in ((True, "On"), (False, "Off")) if value in values)
     low, high = min(values), max(values)
     return _number_text(low) if low == high else f"{_number_text(low)} to {_number_text(high)}"
 

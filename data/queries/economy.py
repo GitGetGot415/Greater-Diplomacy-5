@@ -156,13 +156,18 @@ def get_research_funding_awards(country, materials_spent, normal_progress, *, da
     return awards
 
 
+def is_factory(building):
+    """Whether a building is the game's own factory at any level. Units need one, and each one raises the price of the next."""
+    return building == "Basic Factory" or building.startswith("Factory Lvl ")
+
+
 def get_industry(province):
     """Returns the highest level of industry in the province."""
     level = 0
     for b in province.get("buildings", []):
         if b == "Basic Factory":
             level = max(level, 6)
-        elif "Factory Lvl" in b:
+        elif is_factory(b):
             lvl = int(b.split()[-1])
             level = max(level, 6 + lvl)
     # The construction site itself counts as Level 1 industry so Militia can be built on it!
@@ -202,7 +207,7 @@ def count_factories(provinces):
     """Count factories in provinces already grouped by owner."""
     count = 0
     for prov in provinces:
-        count += sum("Factory" in building for building in prov.get("buildings", ()))
+        count += sum(is_factory(building) for building in prov.get("buildings", ()))
         # A queued upgrade improves an existing factory. A Basic Factory adds one.
         count += sum(order.get("item_name") == "Basic Factory" for order in prov.get("building_queue", ()))
     return count
@@ -454,6 +459,12 @@ def generate_rebellion_name(cores_on_tile, nation_data):
     return rebel_id, final_name
 
 
+def basic_factory_cost(count):
+    """The price of a Basic Factory for a country that has `count` factories."""
+    x = c.BASIC_FACTORY_BASE_COST_X + (c.BASIC_FACTORY_COST_MULTIPLIER * count)
+    return {"cost_materials": x * 2, "cost_manpower": x, "cost_fuel": 0}
+
+
 def get_building_cost(b_name, nation, map_data, bldg_lib, nation_data, *, context=None, research=None, factory_count=None):
     """Dynamically scales the building cost, bypassing the JSON for Basic Factories.
 
@@ -469,10 +480,7 @@ def get_building_cost(b_name, nation, map_data, bldg_lib, nation_data, *, contex
     stats = bldg_lib.get(b_name, {}).copy()
     if b_name in DYNAMIC_COST_BUILDINGS:
         count = get_factory_count(nation, map_data) if factory_count is None else factory_count
-        x = c.BASIC_FACTORY_BASE_COST_X + (c.BASIC_FACTORY_COST_MULTIPLIER * count)
-        stats["cost_materials"] = x * 2
-        stats["cost_manpower"] = x
-        stats["cost_fuel"] = 0
+        stats.update(basic_factory_cost(count))
     if nation is None:
         multiplier = 1.0
     elif stats.get("group") == "fortification":
@@ -647,6 +655,9 @@ def get_building_output_modifiers(research, building_library=None, *, context=No
 #: Building costs and outputs that Edit Unit / Building Stats and the map editor change.
 BUILDING_STAT_FIELDS = tuple(f"{kind}_{resource}" for kind in ("cost", "prod") for resource in c.ECON_RESOURCE_KEYS)
 
+#: The groups of the game's buildings, in the order of the Production screen.
+BUILDING_GROUPS = ("industry", "fortification", "recruitment")
+
 #: Buildings whose costs get_building_cost calculates. Their stored costs are not used or edited.
 DYNAMIC_COST_BUILDINGS = frozenset({"Basic Factory"})
 
@@ -783,15 +794,32 @@ def get_province_building_output(province, research, building_library=None, *, c
     return output
 
 
-def next_building_in_group(group_id, current_buildings, building_library):
-    """The building a province can queue next in `group_id`, or None at the top.
+def building_line(name, building_library):
+    """The line of a building, or None. A province has one building of each line, and an upgrade replaces it.
 
-    The first building of the group when the province has none of it, otherwise
+    The game's buildings use their group as the line. A mod's new building has its own line, so it stands beside the
+    others, while its group still selects the rules, such as fort costs.
+    """
+    stats = building_library.get(name, {})
+    return stats.get("line") or stats.get("group")
+
+
+def building_lines(building_library):
+    """{line: its group} of every line of buildings. The game's own lines come first, in the order of the Production screen."""
+    found = {building_line(name, building_library): stats.get("group") for name, stats in building_library.items()}
+    order = [line for line in BUILDING_GROUPS if line in found]
+    return {line: found[line] for line in dict.fromkeys(order + list(found))}
+
+
+def next_building_in_group(group_id, current_buildings, building_library):
+    """The building a province can queue next in the line `group_id`, or None at the top.
+
+    The first building of the line when the province has none of it, otherwise
     the one after the highest it owns, in library order. The Production screen
     offers this and the AI builds it, so both read it here.
     """
-    b_list = [b for b, d in building_library.items() if d.get("group") == group_id]
-    owned_in_group = [b for b in current_buildings if building_library.get(b, {}).get("group") == group_id]
+    b_list = [b for b in building_library if building_line(b, building_library) == group_id]
+    owned_in_group = [b for b in current_buildings if building_line(b, building_library) == group_id]
     if not owned_in_group:
         return b_list[0] if b_list else None
     target = None
@@ -803,18 +831,18 @@ def next_building_in_group(group_id, current_buildings, building_library):
 
 
 def buildings_after_adding(current_buildings, name, building_library):
-    """A province's buildings once `name` stands there: it replaces any other building of its group."""
-    group_id = building_library.get(name, {}).get("group")
+    """A province's buildings once `name` stands there: it replaces any other building of its line."""
+    group_id = building_line(name, building_library)
     return [b for b in current_buildings
-            if b != name and (not group_id or building_library.get(b, {}).get("group") != group_id)] + [name]
+            if b != name and (not group_id or building_line(b, building_library) != group_id)] + [name]
 
 
 def group_yields(province, target, research, building_library, *, context=None, factory_multiplier=1.0,
                  non_core_multiplier=None, modifiers=None):
-    """(output with `target` built, output of the group today) for one province.
+    """(output with `target` built, output of its line today) for one province.
 
-    "Today" counts what the province already has in `target`'s group, plus any
-    of that group under construction. The Production screen shows the two side
+    "Today" counts what the province already has in `target`'s line, plus any
+    of that line under construction. The Production screen shows the two side
     by side, and the AI values a building by their difference, so a building is
     worth to the AI exactly what the screen tells a player it adds.
     A caller evaluating several candidates can pass the same prepared research
@@ -822,7 +850,7 @@ def group_yields(province, target, research, building_library, *, context=None, 
     """
     if modifiers is None:
         modifiers = get_building_output_modifiers(research, building_library, context=context)
-    group_id = building_library.get(target, {}).get("group")
+    group_id = building_line(target, building_library)
     owner, cores = province.get("owner"), province.get("cores", [])
     new = get_province_building_output(
         {"owner": owner, "cores": cores, "buildings": [target]},
@@ -831,9 +859,9 @@ def group_yields(province, target, research, building_library, *, context=None, 
     previous = get_province_building_output(
         {"owner": owner, "cores": cores,
          "buildings": [name for name in province.get("buildings", [])
-                       if building_library.get(name, {}).get("group") == group_id],
+                       if building_line(name, building_library) == group_id],
          "building_queue": [project for project in province.get("building_queue", [])
-                            if building_library.get(project.get("item_name"), {}).get("group") == group_id]},
+                            if building_line(project.get("item_name"), building_library) == group_id]},
         research, building_library, context=context, factory_multiplier=factory_multiplier,
         non_core_multiplier=non_core_multiplier, modifiers=modifiers)
     return new, previous

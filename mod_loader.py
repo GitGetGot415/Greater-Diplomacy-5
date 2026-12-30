@@ -97,7 +97,7 @@ DATA_DIR, ASSETS_DIR, CODE_DIR = "data", "assets", "code"
 CODE_START = "main"
 SANDBOX_CHOICES = ("auto", "on", "off")
 #: Data files that change no rules, so players in one multiplayer game can have different ones.
-COSMETIC_DATA = {"text"}
+COSMETIC_DATA = {"text", "research_display"}
 #: The packages whose functions a mod can change. main.py is separate, because it runs before the loader.
 GAME_PACKAGES = ("data", "map_logic", "screens", "ui")
 MAIN_MODULE = "main"

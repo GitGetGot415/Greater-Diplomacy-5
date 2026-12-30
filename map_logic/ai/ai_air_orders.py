@@ -169,11 +169,13 @@ def _air_exchange_value(context, wings, opponents, *, air_combat=False, target=N
     if target:
         hits = sum(queries.air_unit_can_damage_forts(unit, context=context) and queries.are_at_war(
             queries.get_unit_combat_owner(unit), target.get("owner"), world_state.nation_data) for unit in wings)
-        level = queries.get_fort_level(target)
+        fort = queries.strongest_fort(target)
         library = queries.get_building_library(context)
-        for lost_level in range(level, max(0, level - hits), -1):
-            stats = queries.get_building_cost(f"Fort Lvl {lost_level}", target.get("owner"),
-                                             world_state.map_data, library, world_state.nation_data)
+        for _hit in range(hits):
+            if fort is None:
+                break
+            stats = queries.get_building_cost(fort, target.get("owner"), world_state.map_data, library, world_state.nation_data)
+            fort = queries.fort_after_damage(fort)
             value += sum(stats.get(f"cost_{resource}", 0) for resource in ai_unit_eval.RESOURCES)
     return value
 

@@ -12,15 +12,17 @@ from tests.temp_mods import turn_on, use_temp_mods, write_mod_file
 
 import mod_loader
 import modding
-from data import mod_changes, queries
+from data import mod_changes, mod_items, queries, research_display
 from data.session_state import REALTIME, TOURNAMENT
-from screens.editors import mod_maker
+from screens.editors import mod_maker, mod_maker_items
 from ui import dialogs
 from ui.dialogs.file_browser_screen import FileBrowserScreen
 from ui.widgets.ui_elements import TextField
 
 
-class ModMakerTests(unittest.TestCase):
+class ModMakerScreenTestCase(unittest.TestCase):
+    """A temporary mod, and the screen that edits it."""
+
     def setUp(self):
         self.controller, self.surface = app_harness.boot()
         use_temp_mods(self)
@@ -42,6 +44,8 @@ class ModMakerTests(unittest.TestCase):
     def press(screen, label):
         next(el for el in screen.elements if getattr(el, "text", None) == label and hasattr(el, "callback")).callback()
 
+
+class ModMakerTests(ModMakerScreenTestCase):
     def test_every_tab_and_item_opens_and_draws(self):
         screen = self.open()
         for category in mod_maker.CATEGORIES:
@@ -499,6 +503,240 @@ class ModMakerTests(unittest.TestCase):
         mod_loader.create_code_file(self.mod_id)
         with open(path, encoding="utf-8") as f:
             self.assertEqual(f.read(), "MINE = 1\n")
+
+
+class NewItemEditorTests(ModMakerScreenTestCase):
+    """The player adds a unit or building, and changes its levels, research, and image."""
+
+    @staticmethod
+    def family(category, levels):
+        return next(family for family, found in mod_items.families(category).items()
+                    if len(found) >= levels and found[0].tech and not found[0].gate and not mod_changes.has_fixed_years(found[0].tech))
+
+    def test_the_button_asks_for_a_name_and_an_original(self):
+        for category in mod_maker_items.KINDS:
+            with self.subTest(category=category):
+                family = self.family(category, 3)
+                second = mod_items.families(category)[family][1].name
+                screen = self.open(category=category)
+                answers = iter([family, second])
+                with mock.patch.object(mod_maker_items.dialogs, "ask_string", lambda _title, _text, on_result, **_options: on_result(" Probe Item ")), \
+                     mock.patch.object(mod_maker_items.pickers, "open_listbox_selector",
+                                       lambda _screen, _title, _prompt, _items, on_pick, **_options: on_pick(next(answers))):
+                    self.press(screen, f"New {mod_maker_items.KINDS[category][0]}")
+                self.assertEqual(screen.item, "Probe Item")
+                self.assertEqual(screen.data[category], {"Probe Item": {"based_on": second}})
+                screen.draw(self.surface)
+
+    def test_a_used_name_shows_a_message_and_the_typed_text_returns(self):
+        screen = self.open(category="units")
+        used = next(iter(mod_items.families("units")))
+        with mock.patch.object(mod_maker_items.dialogs, "ask_string", side_effect=[None, None]) as ask, \
+             mock.patch.object(mod_maker_items.dialogs, "show_error") as error:
+            self.press(screen, "New Unit")
+            ask.call_args.args[2](used)
+        self.assertEqual(ask.call_args.kwargs["initial"], used)
+        error.assert_called_once()
+        self.assertFalse(screen.has_unsaved_changes())
+
+    def test_levels_values_and_research_of_a_new_item_reach_the_game(self):
+        turn_on(self.mod_id)
+        family = self.family("units", 2)
+        base = [queries.read_shipped_json("unit_library")[level.name]["health"] for level in mod_items.families("units")[family][:2]]
+        screen = self.open(category="units")
+        mod_maker_items.add_item(screen, "units", "Probe Tank", family)
+        screen.type_levels("2")
+        screen.type_levels("0")
+        self.assertTrue(screen.problem())
+        screen.type_levels("2")
+        self.assertFalse(screen.problem())
+        path = ("units", "Probe Tank", "health")
+        screen.type_value(path, "10")
+        screen.next_operation(path)
+        screen.next_operation(path)
+        screen.show_level("Probe Tank II")
+        screen.type_value(("units", "Probe Tank II", "health"), "4")
+        screen.draw(self.surface)
+        self.assertTrue(screen.save())
+        library = queries.get_unit_library()
+        self.assertEqual([library[f"Probe Tank {number}"]["health"] for number in ("I", "II")], [base[0] + 10, 4])
+
+        # A level that goes away takes its changes with it.
+        screen.show_level("")
+        screen.type_levels("1")
+        self.assertTrue(screen.save())
+        self.assertEqual(set(self.data_file("units")), {"Probe Tank"})
+
+        # The research goes away with the item's own research.
+        screen.type_value(("research", "probe_tank", "cost"), "5")
+        screen.set_own_research(False)
+        screen.draw(self.surface)
+        self.assertTrue(screen.save())
+        self.assertIsNone(self.data_file("research"))
+        self.assertNotIn("probe_tank", queries.get_tech_tree())
+
+        mod_maker_items.delete_item(screen, "Probe Tank")
+        screen.draw(self.surface)
+        self.assertTrue(screen.save())
+        self.assertIsNone(self.data_file("units"))
+        self.assertNotIn("Probe Tank I", queries.get_unit_library())
+
+    def test_an_item_with_a_mistake_opens_and_can_be_deleted(self):
+        write_mod_file(self.mod_id, "data/units.json", {"Probe Tank": {"based_on": "No Such Unit"}})
+        screen = self.open(category="units", item="Probe Tank")
+        screen.draw(self.surface)
+        self.assertTrue(screen.problem())
+        with mock.patch.object(mod_maker_items.dialogs, "ask_yes_no", lambda _title, _text, on_result, **_options: on_result(True)):
+            self.press(screen, "Delete")
+        self.assertNotIn("units", screen.data)
+
+    def test_the_image_of_a_new_item_is_saved_with_the_mod(self):
+        for category in mod_maker_items.KINDS:
+            with self.subTest(category=category):
+                screen = self.open(category=category)
+                mod_maker_items.add_item(screen, category, "Probe Item", self.family(category, 1))
+                screen.set_image(pygame.Surface((12, 9), pygame.SRCALPHA))
+                screen.draw(self.surface)
+                self.assertTrue(screen.save())
+                path = os.path.join(mod_loader.mod_path(self.mod_id), "assets", *mod_maker_items.image_name(category, "Probe Item").split("/"))
+                self.assertTrue(os.path.exists(path))
+                mod_maker_items.delete_item(screen, "Probe Item")
+                self.assertTrue(screen.save())
+                self.assertFalse(os.path.exists(path))
+
+    def test_one_level_of_the_games_own_unit_can_change(self):
+        family, members = next((family, names) for family, names in self.open(category="units")._members().items() if len(names) > 1)
+        screen = self.open(category="units", item=family)
+        screen.show_level(members[1])
+        screen.type_value(("units", members[1], "health"), "9")
+        screen.show_level("")
+        health = next(row for row in screen.value_rows() if row.path == ("units", family, "health"))
+        self.assertEqual(screen.new_values(health)[1], 9)
+        self.assertTrue(screen.save())
+        self.assertEqual(self.data_file("units"), {members[1]: {"health": {"set": 9}}})
+
+    def test_an_on_off_value_stores_only_a_difference(self):
+        screen = self.open(category="units")
+        library = queries.read_shipped_json("unit_library")
+        family = next(family for family, names in screen._members().items() if library[names[0]].get("air_role"))
+        screen.select_item(family)
+        row = next(row for row in screen.value_rows() if row.is_flag)
+        before = screen.new_values(row)[0]
+        screen.toggle_flag(row)
+        self.assertIs(screen.new_values(row)[0], not before)
+        self.assertTrue(screen.has_unsaved_changes())
+        screen.toggle_flag(row)
+        self.assertFalse(screen.has_unsaved_changes())
+
+
+class ResearchAppearanceTests(ModMakerScreenTestCase):
+    """The preview of the research screen."""
+
+    def setUp(self):
+        super().setUp()
+        self.screen = self.open(category="units")
+        tree = queries.read_shipped_json("tech_tree")
+        family = next(family for family, techs in mod_changes.research_items()["units"].items() if techs and family in self.screen._members()
+                      and not mod_changes.has_fixed_years(techs[0]) and research_display.technology_row(techs[0]) is not None
+                      and 2 < len(tree[techs[0]]["years"]) and tree[techs[0]]["years"][0] > queries.c.START_YEAR + 5
+                      and tree[techs[0]]["years"][-1] < queries.c.END_YEAR - 5)
+        self.screen.select_item(family)
+        self.screen.toggle_research()
+        self.view = self.screen.research_view
+        self.tech = self.view.tech
+        self.years = list(self.view.entry["years"])
+
+    def mouse(self, kind, position, buttons=(1, 0, 0)):
+        details = {"pos": position, "buttons": buttons, "rel": (0, 0)} if kind == pygame.MOUSEMOTION else {"pos": position, "button": 1}
+        self.screen.handle_events([pygame.event.Event(kind, details)])
+
+    def drag(self, start, distance, *, release=True):
+        end = start[0] + distance[0], start[1] + distance[1]
+        self.mouse(pygame.MOUSEBUTTONDOWN, start)
+        self.mouse(pygame.MOUSEMOTION, end)
+        if release:
+            self.mouse(pygame.MOUSEBUTTONUP, end)
+
+    def button(self):
+        return self.view._placed(self.view._open_node())
+
+    def test_every_research_opens_and_draws(self):
+        for category in ("units", "buildings"):
+            self.screen.select_category(category)
+            for _label, item in self.screen.items():
+                self.screen.select_item(item)
+                with self.subTest(item=item):
+                    if self.screen.shows_research:
+                        self.assertTrue(self.view.nodes)
+                        self.assertTrue(self.screen.content_rect.contains(self.view.preview_rect))
+                    self.screen.draw(self.surface)
+
+    def test_a_drag_moves_the_research_to_a_row_and_other_years(self):
+        row = self.view.values()["row"]
+        other = row + 1 if row < 6 else row - 1
+        down = round(self.view._row_center(other) - self.view._row_center(row))
+        self.drag(self.button().center, (round(self.view._year_width * 2), down))
+        self.assertEqual(self.view.values()["row"], other)
+        self.assertEqual(self.view.entry["years"], [year + 2 for year in self.years])
+        self.screen.draw(self.surface)
+        self.assertTrue(self.screen.save())
+        self.assertEqual(self.data_file("research"), {self.tech: {"years": {"add": 2}}})
+        self.assertEqual(self.data_file("research_display"), {self.tech: {"row": other}})
+
+        self.press(self.screen, "Reset")
+        self.assertTrue(self.screen.save())
+        self.assertIsNone(self.data_file("research"))
+        self.assertIsNone(self.data_file("research_display"))
+
+    def test_a_drag_of_the_corner_changes_only_the_size(self):
+        before = self.view.values()
+        corner = self.button().bottomright
+        self.drag((corner[0] - 2, corner[1] - 2), (10, 10))
+        after = self.view.values()
+        self.assertGreater(after["width"], before["width"])
+        self.assertGreater(after["height"], before["height"])
+        self.assertEqual((after["row"], self.view.entry["years"]), (before["row"], self.years))
+
+    def test_escape_cancels_a_drag_and_keeps_the_screen_open(self):
+        self.view.type_field("icon_scale", "2")
+        before = self.view.values()
+        self.drag(self.button().center, (round(self.view._year_width * 2), 0), release=False)
+        self.assertTrue(self.view.is_dragging)
+        self.assertNotEqual(self.view.entry["years"], self.years)
+        self.screen.handle_events([pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_ESCAPE, "unicode": "", "mod": 0})])
+        self.assertFalse(self.view.is_dragging)
+        self.assertEqual((self.view.values(), self.view.entry["years"]), (before, self.years))
+        self.assertTrue(self.screen.shows_research)
+
+    def test_a_click_and_a_drag_of_the_background_change_nothing(self):
+        self.drag(self.button().center, (0, 0))
+        empty = self.view.preview_rect.x + 5, self.view.preview_rect.bottom - 5
+        self.assertFalse(any(self.view._placed(node).collidepoint(empty) for node in self.view.nodes))
+        scroll = self.view.scroll_x
+        self.drag(empty, (60, 0))
+        self.assertNotEqual(self.view.scroll_x, scroll)
+        self.assertFalse(self.screen.has_unsaved_changes())
+
+    def test_typed_values_apply_and_a_value_that_does_not_fit_shows_why(self):
+        for field, value in (("row", 3), ("width", 90), ("height", 45), ("icon_scale", 1.5), ("year", self.years[0] - 1)):
+            with self.subTest(field=field):
+                self.view.type_field(field, str(value))
+                self.assertEqual(self.view.values()[field], value)
+                self.assertFalse(self.view._problem)
+        before = self.view.values()
+        for field, value in (("row", 0), ("width", 5_000), ("icon_scale", 0), ("year", self.years[1]), ("year", 1)):
+            with self.subTest(field=field, value=value):
+                self.view.type_field(field, str(value))
+                self.assertTrue(self.screen.problem())
+                self.assertEqual(self.view.values(), before)
+
+    def test_two_buttons_in_one_place_show_a_warning(self):
+        other = next(node for node in self.view.nodes if research_display.technology_row(node.tech) not in (None, self.view.values()["row"]))
+        self.view.type_field("row", str(research_display.technology_row(other.tech)))
+        self.view.type_field("width", "800")
+        self.view.type_field("height", "300")
+        self.assertTrue(self.screen.problem())
+        self.screen.draw(self.surface)
 
 
 class ModMakerInGameTests(unittest.TestCase):

@@ -180,11 +180,11 @@ EDITOR_BUILDING_GROUPS = {
 
 
 def editor_building_targets(context, group):
-    """Return one building group's active types in library order."""
+    """Return the active types of one of the game's building groups in library order. New buildings of mods have their own line."""
     if group not in EDITOR_BUILDING_GROUPS:
         raise ValueError("Select factories, recruitment centers, or forts.")
-    return [name for name, stats in queries.get_building_library(context).items()
-            if stats.get("group") == group]
+    library = queries.get_building_library(context)
+    return [name for name in library if queries.building_line(name, library) == group]
 
 
 def set_editor_buildings(context, group, target):

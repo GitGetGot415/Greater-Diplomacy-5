@@ -326,7 +326,7 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
             self.elements.append(self.help_button)
         self.battle_artwork = {}
         for name in dict.fromkeys(unit["type"] for roster in self.rosters for unit in roster):
-            family = queries.get_unit_metadata(name, self.library)["family"]
+            family = rules.original_family(name, self.library)
             shape = rules.unit_shape(name, self.library)
             artwork = (naval.ARTWORK[shape] if shape in naval.SHAPES else layout.BATTLE_ART_FAMILIES["Motorized Infantry Type"] if rules.packed_ship_type(name, self.library)
                        else layout.BATTLE_ART_FAMILIES.get(family))
