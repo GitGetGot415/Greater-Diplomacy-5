@@ -258,9 +258,9 @@
                "We cannot justify agreeing to this right now.",
                "Our answer is no, though future offers remain welcome."]}
   ],
-  "GENERIC_MESSAGE": ["Message received.",
-                      "Your message has reached us.",
-                      "Noted.",
+  "GENERIC_MESSAGE": ["Message received. We don't have to say anything back, you know.",
+                      "Your message has reached us. It's definitely a message.",
+                      "Noted!!!",
                       "Your message has been duly noted, and promptly ignored.",
                       "I'm sure what you said was very nice, but I can't read.",
                       "I ain't reading allat",
