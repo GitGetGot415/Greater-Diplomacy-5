@@ -383,7 +383,8 @@ def war_origin(nation_data, nation, enemy, current_date=None, days_per_turn=None
         window = min(window, max_age)
     earliest = today - window * (days_per_turn or c.DEFAULT_DAYS_PER_TURN)
     for msg in data.get("inbox") or []:
-        if msg.get("action") != "WAR_DECLARATION":
+        # The victim's reaction names the action it answers, but it did not begin the war.
+        if msg.get("action") != "WAR_DECLARATION" or msg.get("reaction"):
             continue
         sender = msg.get("sender", "")
         if sender == enemy:

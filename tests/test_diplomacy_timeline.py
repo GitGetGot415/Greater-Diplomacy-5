@@ -14,6 +14,7 @@ Terminal", via run_tests.py in the repo root, or with
 """
 
 import asyncio
+import json
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -21,15 +22,17 @@ from unittest.mock import patch
 # Running this file directly puts tests/ on the path rather than the repo root,
 # so put the root back before importing anything from the game.
 
-from tests.stub_map_screen import StubMapScreen, apply_drafts
+from tests.stub_map_screen import StubMapScreen, StubTimeManager, apply_drafts
+from tests.test_ai_responses import lines_for
 from data import queries
 
+from map_logic.ai import ai_evaluation
 from map_logic.actions.player_actions import PlayerActions, PlayerActionError, collect_map_commands
-from map_logic.diplomacy import deal, diplomacy_lifecycle, diplomacy_messages, diplomacy_processor, peace_scope, treaty_effects
+from map_logic.diplomacy import deal, diplomacy_lifecycle, diplomacy_messages, diplomacy_processor, peace_scope, treaty_effects, volunteers
 from map_logic.diplomacy.war_actions import finalize_neutral
 from map_logic.diplomacy import player_diplomacy_actions
 from data.session_state import REALTIME
-from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS
+from map_logic.diplomacy.action_definitions import ACTION_DEFINITIONS, BILATERAL_ACTIONS
 
 ACCEPT = diplomacy_messages.RESPONSE_ACCEPT
 REJECT = diplomacy_messages.RESPONSE_REJECT
@@ -661,6 +664,68 @@ class UnreadBadgeTests(unittest.TestCase):
         game.answer("A", "B", ACCEPT, "JOIN_FACTION_REQ")
 
         self.assertFalse(queries.has_unanswered_request("A", "B", game.world.nation_data))
+
+
+class OneSidedActionReactionTests(unittest.TestCase):
+    """An AI country reacts, one turn later, to the notices that ACTION_DEFINITIONS gives it words for."""
+
+    def declare_war(self):
+        game = StubMapScreen(["A", "B"], human_players=["A"])
+        game.propose("A", "B", "WAR_DECLARATION", message="No CB")
+        game.run_turn()
+        self.assertTrue(queries.are_at_war("A", "B", game.world.nation_data))
+        self.assertEqual(game.inbound("A", "B"), [], "the reaction arrived before the victim could read the notice")
+        self.assertEqual(game.pending_action("A", "B"), "", "a sent declaration still looks like a draft")
+        return game
+
+    def test_the_victim_of_a_declaration_reacts_once_on_the_next_turn(self):
+        game = self.declare_war()
+        game.run_turn()
+        reaction, = game.inbound("A", "B")
+        self.assertIn(reaction, lines_for("BETRAYAL"))
+        game.run_turn()
+        self.assertEqual(game.inbound("A", "B"), [reaction])
+
+    def test_a_peace_offer_does_not_erase_the_reaction(self):
+        game = self.declare_war()
+        game.propose("A", "B", "PEACE_TREATY")
+        game.run_turn()
+        self.assertTrue(set(game.inbound("A", "B")) & set(lines_for("BETRAYAL")))
+        self.assertTrue(game.pending_action("A", "B"), "the peace offer was lost")
+
+    def test_the_reaction_survives_a_save(self):
+        game = self.declare_war()
+        game.world.nation_data = json.loads(json.dumps(game.world.nation_data))
+        game.run_turn()
+        self.assertEqual(len(game.inbound("A", "B")), 1)
+
+    def test_a_human_victim_never_reacts_by_itself(self):
+        game = StubMapScreen(["A", "B"], human_players=["A", "B"])
+        game.propose("A", "B", "WAR_DECLARATION", message="No CB")
+        game.run_turn()
+        game.run_turn()
+        self.assertEqual(game.inbound("A", "B"), [])
+
+    def test_the_reaction_does_not_make_the_victim_the_attacker(self):
+        date = "15 October, 1939 AD"
+        with patch.object(StubTimeManager, "get_date_string", return_value=date):
+            game = self.declare_war()
+            game.run_turn()
+        nations = game.world.nation_data
+        self.assertEqual(ai_evaluation.war_origin(nations, "A", "B", date)[0], "you")
+        self.assertEqual(ai_evaluation.war_origin(nations, "B", "A", date)[0], "they")
+
+    def test_other_notices_get_their_own_lines(self):
+        for action in ("GUARANTEE", "RECALL_VOLUNTEERS", "REVOKE_MILITARY_ACCESS"):
+            with self.subTest(action=action):
+                game = StubMapScreen(["A", "B"], human_players=["A"])
+                game.propose("A", "B", action)
+                with patch.object(volunteers, "recall", return_value=True):
+                    game.run_turn()
+                self.assertEqual(game.inbound("A", "B"), [])
+                game.run_turn()
+                reaction, = game.inbound("A", "B")
+                self.assertIn(reaction, lines_for(ACTION_DEFINITIONS[action].lite_response))
 
 
 if __name__ == "__main__":

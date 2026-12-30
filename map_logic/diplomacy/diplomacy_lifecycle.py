@@ -88,6 +88,24 @@ def remove_response(responses, sender):
     return True
 
 
+#: Notices that a country received and will react to on the next turn. They stay
+#: out of the sender's pending_diplomacy, so its next offer cannot erase them.
+PENDING_REACTIONS_KEY = "pending_reactions"
+
+
+def await_reaction(nation_data, sender, target, action, content=""):
+    """Record that target reacts next turn to a one-sided action that sender has finished."""
+    nation_data[target].setdefault(PENDING_REACTIONS_KEY, []).append(
+        {"sender": sender, "action": action, "content": content})
+
+
+def take_reactions(nation_data):
+    """Remove and return every reaction owed from the previous turn, as AI reply tasks."""
+    return [{"sender": entry["sender"], "target": country, "action": entry["action"], "content": entry["content"]}
+            for country, data in nation_data.items() if isinstance(data, dict)
+            for entry in data.pop(PENDING_REACTIONS_KEY, [])]
+
+
 def response_matches_request(response, request):
     """A cancelled request's response cannot resolve its replacement."""
     reference = response.get("request_id")
@@ -255,7 +273,7 @@ def reset_editor_setup(context):
     volunteers.end_all_missions(context)
     faction_records.restore(context, {})
     list_fields = ("at_war_with", "puppets", "guarantees", "military_attaches", "military_access",
-                   "pending_military_attache_revocations", "pending_volunteer_send_homes",
+                   "pending_military_attache_revocations", "pending_volunteer_send_homes", PENDING_REACTIONS_KEY,
                    "return_queue", "release_puppet_queue")
     table_fields = ("relations", "wargoals", "temp_modifiers", "pending_diplomacy", "diplo_responses",
                     "diplo_cooldowns", "truces", "draft_lists", "war_durations",

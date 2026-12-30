@@ -335,7 +335,8 @@ def _references_country(value, country):
 def _clear_country_relationships(nation_data, country):
     """Remove live relations and pending actions. Preserve historical world events."""
     list_fields = ("at_war_with", "puppets", "guarantees", "military_attaches",
-                   "military_access", "pending_military_attache_revocations", "pending_volunteer_send_homes")
+                   "military_access", "pending_military_attache_revocations", "pending_volunteer_send_homes",
+                   "pending_reactions")
     table_fields = ("relations", "wargoals", "temp_modifiers", "pending_diplomacy", "diplo_responses",
                     "diplo_cooldowns", "truces", "draft_lists", "war_durations", "volunteer_missions")
     queue_fields = ("return_queue", "release_puppet_queue", "inbox", "outbox")

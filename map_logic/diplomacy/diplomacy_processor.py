@@ -502,6 +502,13 @@ def _gather_ai_tasks(context):
     return ai_tasks
 
 
+def _take_due_reactions(context, active_nations):
+    """Reactions owed from the previous turn, without fallen countries or human recipients."""
+    players = session_for(context).active_players
+    return [task for task in lifecycle.take_reactions(world_for(context).nation_data)
+            if task["sender"] in active_nations and task["target"] in active_nations and task["target"] not in players]
+
+
 def _get_fallback_ai_result(task, nation_data=None, world=None, map_data=None,
                             scenario_settings=None):
     """The answer for a job the model never got to -- skipped, timed out, or offline.
@@ -1089,6 +1096,12 @@ def _announce(send, recipient=None, **details):
                         send.custom_msg, llm=send.wrote_it, **details)
 
 
+def _await_reaction(send):
+    """Let an AI recipient react next turn, although the action itself is finished."""
+    if send.target not in send.session.active_players:
+        lifecycle.await_reaction(send.world.nation_data, send.country, send.target, send.action, send.custom_msg)
+
+
 def _announced_change(send, changed, event, message, failure):
     """Report a one-sided change that the action's owner has already tried to apply."""
     if changed:
@@ -1146,6 +1159,7 @@ def _send_war_declaration(send):
     _forward_war_declaration_to_masters(
         send.context, send.target, send.country, declaration_message)
     finalize_war(world.map_data, world.nation_data, send.country, send.target)
+    _await_reaction(send)
     return True
 
 
@@ -1180,6 +1194,7 @@ def _send_volunteer_recall(send):
     # player can undo it while it remains a same-turn draft.
     if volunteers.recall(send.context, send.country, send.target):
         _announce(send)
+        _await_reaction(send)
     return True
 
 
@@ -1195,6 +1210,8 @@ def _send_volunteers_home(send):
 
 def _send_guarantee(send):
     changed, reason = guarantees.grant(send.country, send.target, send.world.nation_data)
+    if changed:
+        _await_reaction(send)
     return _announced_change(send, changed,
                              f"{send.country} now guarantees the independence of {send.target}.",
                              "We guarantee your independence.", reason)
@@ -1294,6 +1311,7 @@ def _send_revoke_military_access(send):
     war_actions.revoke_military_access(send.world.nation_data, send.country, send.target)
     log_global_event(send.world.nation_data, f"{send.country} revoked {send.target}'s military access.")
     _announce(send)
+    _await_reaction(send)
     return True
 
 
@@ -1597,7 +1615,7 @@ def _resolve_unilateral_replies(context, ai_results, active_nations_list, delaye
                 msg_text = reply_dict.get("message", fallback)
                 _react_to_reply(context, active_nations_list, delayed_responses, member, sender, reply_dict)
                 send_message(context, member, sender, msg_text, "DIPLOMACY",
-                             extra={"action": action},
+                             extra={"action": action, "reaction": True},
                              llm=bool(reply_dict.get("llm")), llm_diagnostic=reply_dict.get("llm_diagnostic", ""))
 
     elif target != sender and target not in session_state.active_players:
@@ -1605,7 +1623,7 @@ def _resolve_unilateral_replies(context, ai_results, active_nations_list, delaye
         message = reply_dict.get("message", ai_prompts.AI_FALLBACK_RESPONSES["GENERIC_MESSAGE"])
         _react_to_reply(context, active_nations_list, delayed_responses, target, sender, reply_dict)
         send_message(context, target, sender, message, "DIPLOMACY",
-                     extra={"action": action},
+                     extra={"action": action, "reaction": True},
                      llm=bool(reply_dict.get("llm")), llm_diagnostic=reply_dict.get("llm_diagnostic", ""))
 
 
@@ -2055,7 +2073,8 @@ async def _process_diplomacy_turn(context):
     _close_obsolete_requests(context)
 
     # --- 2. GATHER AI TASKS ---
-    ai_tasks = _gather_ai_tasks(context)
+    reactions = _take_due_reactions(context, active_nations)
+    ai_tasks = _gather_ai_tasks(context) + reactions
 
     # --- 3. EXECUTE AI THREADS ---
     ai_results = await _execute_ai_tasks(context, ai_tasks, active_nations_list)
@@ -2074,6 +2093,9 @@ async def _process_diplomacy_turn(context):
     _process_queued_responses(context)
     treaty_effects.expire_obsolete_peace(world_state.nation_data)
     sent_followups = _process_pass1_immediate_actions(context)
+    for task in reactions:
+        _resolve_unilateral_replies(context, ai_results, active_nations_list, delayed_responses,
+                                    task["sender"], task["target"], task["action"], {})
     _process_pass2_delayed_actions(context, ai_results, active_nations_list, delayed_responses, sent_followups)
     # Pass 2 has settled the messages the letter sitting answered.
     session_for(context).letter_answers = []
