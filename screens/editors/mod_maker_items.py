@@ -127,6 +127,12 @@ class DraftContent:
             return [new.tech_key] if new and new.tech else []
         return mod_changes.research_items()[category].get(item, [])
 
+    def item_with(self, tech):
+        """The (category, name) of the first item that shows a research."""
+        new = [(key, [addition.item.tech_key]) for key, addition in self.additions.items() if addition.item]
+        own = [((category, name), techs) for category, items in mod_changes.research_items().items() for name, techs in items.items()]
+        return next(key for key, techs in new + own if techs[:1] == [tech])
+
 
 # ============================================================================ #
 #                              MAKE AND DELETE                                 #

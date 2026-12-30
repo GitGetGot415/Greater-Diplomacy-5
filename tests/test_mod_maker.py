@@ -744,6 +744,50 @@ class ResearchAppearanceTests(ModMakerScreenTestCase):
         self.assertNotEqual(self.view.scroll.value, scroll)
         self.assertFalse(self.screen.has_unsaved_changes())
 
+    def other_button(self):
+        """A button of another research that is on the screen, and is not under a button of the open one."""
+        return next(node for node in self.view.nodes if node.tech != self.view.tech and node.level > 1
+                    and self.view.preview_rect.contains(self.view._placed(node)) and node[:2] not in self.view._overlaps)
+
+    def test_a_click_on_another_research_opens_it_at_that_level(self):
+        self.view.type_field("width", "5000")
+        node, scroll = self.other_button(), self.view.scroll.value
+        self.drag(self.view._placed(node).center, (0, 0))
+        self.assertEqual((self.view.tech, self.view.level, self.view.scroll.value), (node.tech, node.level, scroll))
+        self.assertIn(node.tech, self.screen.content.techs(self.screen.category, self.screen.item))
+        self.assertTrue(self.screen.shows_research)
+        self.assertFalse(self.screen.problem())
+        self.assertFalse(self.screen.has_unsaved_changes())
+        self.screen.draw(self.surface)
+
+    def test_a_drag_that_starts_on_another_research_only_scrolls(self):
+        node, scroll = self.other_button(), self.view.scroll.value
+        self.drag(self.view._placed(node).center, (-40, 0))
+        self.assertEqual((self.view.tech, self.view.scroll.value), (self.tech, scroll - 40))
+
+    def test_a_click_opens_new_research_and_research_of_the_other_category(self):
+        category = self.view.entry["category"]
+        mod_maker_items.add_item(self.screen, "units", "Probe Tank", self.screen.item)
+        building = next(item for item, techs in mod_changes.research_items()["buildings"].items()
+                        if techs and item in mod_items.families("buildings"))
+        tech = mod_changes.research_items()["buildings"][building][0]
+        self.screen.set_change(("research", tech, "category"), {"set": category})
+        for wanted, place in (("probe_tank", ("units", "Probe Tank")), (tech, ("buildings", building))):
+            with self.subTest(tech=wanted):
+                self.screen.show("units", next(item for item, techs in mod_changes.research_items()["units"].items() if self.tech in techs))
+                node = next(node for node in self.view.nodes if node.tech == wanted)
+                self.view.scroll.value = self.view.preview_rect.width // 2 - node.rect.centerx
+                # The wanted button is above the others.
+                with mock.patch.object(self.view, "nodes", [*self.view.nodes, node]):
+                    self.mouse(pygame.MOUSEBUTTONDOWN, self.view._placed(node).center)
+                self.mouse(pygame.MOUSEBUTTONUP, self.view._placed(node).center)
+                self.assertEqual((self.screen.category, self.screen.item, self.view.tech), (*place, wanted))
+
+    def test_every_research_belongs_to_an_item_that_shows_it(self):
+        for tech in queries.read_shipped_json("tech_tree"):
+            category, item = self.screen.content.item_with(tech)
+            self.assertEqual(self.screen.content.techs(category, item)[0], tech)
+
     def test_the_scrollbar_goes_from_the_first_year_to_the_last(self):
         self.screen.draw(self.surface)
         track, center = self.view.scroll.track, self.view.preview_rect.width / 2

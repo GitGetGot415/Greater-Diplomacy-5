@@ -535,15 +535,17 @@ class ModMakerScreen(ModalScreen):
 
     def select_category(self, category):
         """Open a category at the item that the player used last in it, if that is still open."""
-        self._show(category, max((tab for tab in self.editor_tabs if tab.category == category), key=lambda tab: tab.used, default=None))
+        last = max((tab for tab in self.editor_tabs if tab.category == category), key=lambda tab: tab.used, default=None)
+        self.show(category, last and last.item)
 
-    def _show(self, category, tab=None):
+    def show(self, category, item=None):
+        """Open an item of any category, or for None the first one."""
         if category != self.category:
             self.category = category
             self.search.text = ""
             self.search.active = False
             self.pane("items").value = 0
-        self._open_item(tab and tab.item)
+        self._open_item(item)
         self.refresh_ui()
 
     def select_item(self, item):
@@ -571,7 +573,7 @@ class ModMakerScreen(ModalScreen):
         self._last_click = tab, now
 
     def click_tab(self, tab):
-        self._show(tab.category, tab)
+        self.show(tab.category, tab.item)
         self._keep_after_double_click()
 
     def close_tab(self, tab):
@@ -581,7 +583,7 @@ class ModMakerScreen(ModalScreen):
             self.refresh_ui()
             return
         last = max(self.editor_tabs, key=lambda other: other.used, default=None)
-        self._show(last.category if last else "details", last)
+        self.show(last.category if last else "details", last and last.item)
 
     def move_tabs(self, category, items):
         """Follow items that have a new key. `items` has {old key: new key}."""

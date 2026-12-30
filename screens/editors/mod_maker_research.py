@@ -1,7 +1,7 @@
 """The Mod Maker's view of one research: its place, year, and size, with a preview of the whole tab.
 
 The preview uses the same button sizes as the research screen. The player drags a button to another row or year, and
-drags its corner to change its size.
+drags its corner to change its size. A click on the button of another research opens that one.
 """
 
 import copy
@@ -13,6 +13,7 @@ import data.constants as c
 from data import mod_changes, queries, research_display
 from screens.editors.mod_maker_list import ACCENT_COLORS, PLAIN_COLORS
 from screens.game.research import NodeLook, entity_name, node_look
+from ui import sound_effects
 from ui.background_styles import EDITOR_PANEL_STYLES
 from ui.dialogs import pickers
 from ui.rendering.font_manager import fonts
@@ -165,7 +166,7 @@ class ResearchView:
         for field in list(self._changes(mod_changes.RESEARCH_FILE)):
             if field == "category" or field.split(".")[0] == "years":
                 self.maker.set_change((mod_changes.RESEARCH_FILE, tech, field), None)
-        self._problem = self._centered = None
+        self._centered = None
         self.maker.refresh_ui()
 
     def problem(self):
@@ -201,6 +202,8 @@ class ResearchView:
     def build(self):
         """Add the fields, and prepare the buttons of the preview."""
         maker = self.maker
+        # The new fields show the values of the draft.
+        self._problem = None
         x, y = maker.content_rect.x, maker.content_rect.y + maker.HEADER_H + 20
         tab = maker.button(x, y, self.TAB_W, "light_blue", self.entry["category"].title(), self.pick_tab, preset="tiny_square")
         reset = maker.button(maker.content_rect.right - maker.RESET_W, y, maker.RESET_W, "red", "Reset", self.reset, preset="tiny_square")
@@ -291,8 +294,7 @@ class ResearchView:
             self._move(event.pos)
             return True
         if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
-            self._drag = None
-            self.maker.refresh_ui()
+            self._release()
             return True
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             self.cancel_drag()
@@ -323,8 +325,20 @@ class ResearchView:
                 self.show_level(node.level)
         self._drag = {"kind": kind, "start": position, "scroll": self.scroll.value, "values": self.values(), "is_active": False,
                       "years": list(self.entry["years"]),
-                      "node": self._open_node(), "saved": {name: copy.deepcopy(self._changes(name))
+                      "node": self._open_node(), "pressed": node, "saved": {name: copy.deepcopy(self._changes(name))
                                                           for name in (mod_changes.RESEARCH_FILE, mod_changes.DISPLAY_FILE)}}
+
+    def _release(self):
+        """End a drag. A press on the button of another research without a drag opens it."""
+        node, is_click = self._drag["pressed"], not self._drag["is_active"]
+        self._drag = None
+        if not is_click or node is None or node.tech == self.tech:
+            self.maker.refresh_ui()
+            return
+        sound_effects.play_ui_sound("select_sub_category")
+        # The preview stays where it is.
+        self._levels[node.tech], self._centered = node.level, (node.tech, node.level)
+        self.maker.show(*self.maker.content.item_with(node.tech))
 
     def _move(self, position):
         drag = self._drag
