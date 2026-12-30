@@ -127,7 +127,7 @@ class GDHEXTranslationTests(unittest.TestCase):
         import main
 
         with tempfile.TemporaryDirectory() as temporary:
-            source = Path(temporary) / "small.gdhex"
+            source = Path(temporary) / "small.txt"
             source.write_text(self.source, encoding="utf-8")
             destination, _notes = gdhex.translate_file(str(source), saves_dir=temporary)
             destination = Path(destination)

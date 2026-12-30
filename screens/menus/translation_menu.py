@@ -117,7 +117,7 @@ class Greater_Diplomacy_4_Translation(SaveTranslationScreen):
     background_color = (35, 35, 55)
     initial_status = "Choose a GD4 save file to create a new GD5 save."
     browser_title = "Select Greater Diplomacy 4 Save"
-    extensions = (".txt", ".gd4", ".save")
+    extensions = (".txt",)
     button_color = "light_blue"
     button_text = "Select GD4 Save..."
     detail_text = "Supports TurboWarp Base64/LZ-String saves and decompressed GD4 text saves."
@@ -134,7 +134,7 @@ class Greater_Diplomacy_Hex_Translation(SaveTranslationScreen):
     background_color = (45, 35, 45)
     initial_status = "Choose a Hex Edition save to create a new GD5 save."
     browser_title = "Select Greater Diplomacy Hex Edition Save"
-    extensions = (".txt", ".gdhex", ".save")
+    extensions = (".txt",)
     button_color = "orange"
     button_text = "Select Hex Save..."
     detail_text = "Builds a GD5 map from any saved Hex Edition grid dimensions."
