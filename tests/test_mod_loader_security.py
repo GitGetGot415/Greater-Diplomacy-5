@@ -193,6 +193,31 @@ def _database(loader):
     return sandboxed_ok and touched, blocked_out + allowed_out
 
 
+@case("Windows functions", "_winapi writes files and starts programs without open() or subprocess")
+def _windows_functions(loader):
+    if sys.platform != "win32":
+        return True, "Only Windows has these functions."
+    output = ""
+    for code in (
+        '''
+        import _winapi
+        _winapi.CloseHandle(_winapi.CreateFile("TOUCHED", _winapi.GENERIC_WRITE, 0, 0, 2, 0, 0))
+        ''',
+        '''
+        import _winapi
+        process = _winapi.CreateProcess(None, "cmd /c echo x>TOUCHED", None, None, False, 0, None, None, None)[0]
+        _winapi.WaitForSingleObject(process, 10000)
+        ''',
+    ):
+        touched, blocked_out = run_case(loader, code)
+        sandboxed_ok = not touched and "is blocked because the Restricted mod" in blocked_out
+        touched, allowed_out = run_case(loader, code, UNRESTRICTED)
+        output += blocked_out + allowed_out
+        if not (sandboxed_ok and touched):
+            return False, output
+    return True, output
+
+
 @case("scheduled mod callback", "a timer callback retains its mod's sandbox setting after import")
 def _scheduled_callback(loader):
     code = '''

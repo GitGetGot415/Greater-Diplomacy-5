@@ -735,8 +735,9 @@ _SANDBOX_BLOCKED_EVENTS = frozenset({
     "subprocess.Popen", "shutil.rmtree", "shutil.copyfile", "shutil.copytree",
     "shutil.move",
 })
-# SQLite opens its database file itself, so Python reports no "open" event for it.
-_SANDBOX_BLOCKED_PREFIXES = ("socket.", "ctypes.", "sqlite3.")
+# SQLite and the Windows functions in _winapi open files and start programs themselves, so Python reports
+# no "open" or "subprocess.Popen" event for them.
+_SANDBOX_BLOCKED_PREFIXES = ("socket.", "ctypes.", "sqlite3.", "_winapi.")
 
 # Module-name prefixes for CPython's own import machinery. When the *direct*
 # caller of a blocked event is one of these, the hook skips the stack walk
