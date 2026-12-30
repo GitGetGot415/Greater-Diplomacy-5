@@ -24,8 +24,12 @@ MODS_HELP = (
     "A mod changes the game. Some mods change only data, such as unit stats, and contain no code. "
     "They cannot harm your computer, and they take effect at once. A game in progress gets the changes when you load it again. "
     "Changed images and sounds need a restart.\n\n"
-    "A mod with code can change any part of the game. It is Restricted or Unrestricted, and a new mod is Restricted. "
-    "Restart the game after you change one of these mods.\n\n"
+    "A mod with code can change any part of the game. "
+    "Restart the game after you change one of these mods."
+)
+
+ACCESS_HELP = (
+    "A mod with code is Restricted or Unrestricted, and a new mod is Restricted.\n\n"
     "Restricted: the game blocks the mod when it tries to read, write, or delete files, list folders, "
     "start programs, or open network connections. This includes game code that the mod runs. "
     "If a Restricted mod tries one of these, the game turns the mod off.\n\n"
@@ -146,7 +150,10 @@ class Mods(ContentBrowserScreen):
             self.toggle_mod(self.selected_entry.name)
 
     def show_help(self):
-        dialogs.show_info("Restricted and Unrestricted Mods", MODS_HELP, align="left")
+        dialogs.show_info("Mods", MODS_HELP, align="left")
+
+    def show_access_help(self):
+        dialogs.show_info("Restricted and Unrestricted Mods", ACCESS_HELP, align="left")
 
     # ------------------------------------------------------------------ #
     #                               LAYOUT                                #
@@ -229,7 +236,11 @@ class Mods(ContentBrowserScreen):
                         lambda: self.call_selected(self.toggle_sandbox), font_preset="button_small")
         # A sandbox=on mod is always Restricted, so its toggle could change nothing.
         button.disabled = not info["valid"] or IS_WEB or info["sandbox_request"] == "on"
-        self.elements.append(button)
+        info_height = c.SIZES["scenario_setting_info"][1]
+        help_button = make_info_button(button.rect.right + self.ACCESS_GAP, self.access_y, self.show_access_help,
+                                       (self.ACCESS_HEIGHT - info_height) // 2)
+        self.access_note_x = help_button.rect.right + self.ACCESS_GAP
+        self.elements += [button, help_button]
 
     def access_note(self, info):
         """(text, color) of the mod's own request, which the button alone does not show. Web has no sandbox."""
@@ -273,8 +284,7 @@ class Mods(ContentBrowserScreen):
         if info and info["has_code"]:
             font, center_y = fonts.get("normal"), self.access_y + self.ACCESS_HEIGHT // 2
             note, color = self.access_note(info)
-            for text, text_color, text_x in (("Access:", c.UI_TEXT_LIGHT, x),
-                                             (note, color, x + self.ACCESS_BUTTON_X + self.ACCESS_BUTTON_WIDTH + self.ACCESS_GAP)):
+            for text, text_color, text_x in (("Access:", c.UI_TEXT_LIGHT, x), (note, color, self.access_note_x)):
                 image = font.render(text, True, text_color)
                 surface.blit(image, image.get_rect(midleft=(text_x, center_y)))
         if self.restart_text:

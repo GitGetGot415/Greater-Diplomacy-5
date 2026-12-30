@@ -186,15 +186,17 @@ class ModsScreenStateTests(unittest.TestCase):
         self.assertFalse(mod_loader.is_mod_enabled("old"))
         self.assertEqual((screen.entries, screen.selected_entry), ([], None))
 
-    def test_the_help_button_explains_restricted_and_unrestricted_mods(self):
-        screen = Mods()
-        help_button = next(el for el in screen.elements if getattr(el, "text", "") == "?")
-        with mock.patch("screens.menus.mods.dialogs.show_info") as show_info:
-            help_button.callback()
-        show_info.assert_called_once()
-        title = show_info.call_args.args[0]
-        self.assertIn("Restricted", title)
-        self.assertIn("Unrestricted", title)
+    def test_the_help_beside_the_restricted_button_explains_it(self):
+        self.add_mod("code")
+        self.add_mod("data_only", code=None)
+        screen = self.open_screen()
+        for mod_id, explained in (("code", [False, True]), ("data_only", [False])):
+            with self.subTest(mod=mod_id), mock.patch("screens.menus.mods.dialogs.show_info") as show_info:
+                screen.select_entry(next(entry for entry in screen.entries if entry.name == mod_id))
+                for element in screen.elements:
+                    if getattr(element, "text", "") == "?":
+                        element.callback()
+                self.assertEqual(["Unrestricted" in call.args[0] + call.args[1] for call in show_info.call_args_list], explained)
 
 
 class MenuModsButtonTests(unittest.TestCase):
