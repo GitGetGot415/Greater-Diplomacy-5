@@ -314,8 +314,21 @@ class ResearchView:
             self.scroll.cancel()
         return event.type == pygame.MOUSEBUTTONUP
 
+    def _node_at(self, position):
+        """The top button at a position in the preview, or None."""
+        return next((node for node in reversed(self.nodes) if self._placed(node).collidepoint(position)), None)
+
+    def hovered_node(self):
+        """The button under the mouse that a click opens, or None."""
+        position, menu = pygame.mouse.get_pos(), self.maker.menu
+        if (not self.preview_rect.collidepoint(position) or menu and menu.rect.collidepoint(position)
+                or self.scroll.bar_drag or self._drag and self._drag["is_active"]):
+            return None
+        node = self._node_at(position)
+        return node if node and node[:2] != (self.tech, self.level) else None
+
     def _press(self, position):
-        node = next((node for node in reversed(self.nodes) if self._placed(node).collidepoint(position)), None)
+        node = self._node_at(position)
         kind = "scroll"
         if node and node.tech == self.tech:
             kind = "resize" if self._corner(node).collidepoint(position) else "move"
@@ -401,13 +414,15 @@ class ResearchView:
         clip = surface.get_clip()
         surface.set_clip(area)
         self._draw_years(surface, area)
+        hovered = self.hovered_node()
         for node in self.nodes:
             rect = self._placed(node)
             if not rect.colliderect(area):
                 continue
             is_own, is_open = node.tech == self.tech, (node.tech, node.level) == (self.tech, self.level)
             border = self.OVERLAP_COLOR if node[:2] in self._overlaps else c.UI_TEXT_BRIGHT if is_open else None
-            draw_pixel_panel(surface, rect, ACCENT_COLORS[0] if is_own else PLAIN_COLORS[0], border, gradient_strength=0.5,
+            color = (ACCENT_COLORS if is_own else PLAIN_COLORS)[node is hovered]
+            draw_pixel_panel(surface, rect, color, border, gradient_strength=0.5,
                              border_width=2 if border else 0)
             icon = maker.content.symbol(node.look.icon_name, node.look.icon_scale * self._scale)
             if icon:

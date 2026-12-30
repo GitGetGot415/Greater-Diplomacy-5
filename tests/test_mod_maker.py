@@ -760,6 +760,22 @@ class ResearchAppearanceTests(ModMakerScreenTestCase):
         self.assertFalse(self.screen.has_unsaved_changes())
         self.screen.draw(self.surface)
 
+    def test_a_button_that_a_click_opens_has_a_highlight_under_the_mouse(self):
+        def look(node, position):
+            with mock.patch.object(pygame.mouse, "get_pos", return_value=position):
+                self.screen.draw(self.surface)
+            return pygame.image.tobytes(self.surface.subsurface(self.view._placed(node)), "RGB")
+
+        away = self.view.preview_rect.x + 5, self.view.preview_rect.bottom - 5
+        other, own = self.other_button(), self.view._open_node()
+        self.assertNotEqual(look(other, away), look(other, self.view._placed(other).center))
+        self.assertEqual(look(own, away), look(own, self.view._placed(own).center))
+        # A drag moves the preview, and opens nothing.
+        start = self.view._placed(other).center
+        self.drag(start, (-40, 0), release=False)
+        with mock.patch.object(pygame.mouse, "get_pos", return_value=(start[0] - 40, start[1])):
+            self.assertIsNone(self.view.hovered_node())
+
     def test_a_drag_that_starts_on_another_research_only_scrolls(self):
         node, scroll = self.other_button(), self.view.scroll.value
         self.drag(self.view._placed(node).center, (-40, 0))
