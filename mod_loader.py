@@ -104,10 +104,6 @@ MAIN_MODULE = "main"
 #: These run the mods, so no mod can change them.
 RESERVED_MODULES = ("mod_loader", "modding")
 
-#: {old target: new target} for game functions that were renamed, so older mods keep working.
-#: Add an entry when a function that mods can use gets a new name. A function that only moved needs no entry.
-RENAMED_TARGETS = {}
-
 #: No file or folder can have these characters or names on every system. data/queries/files.py uses them too. They are
 #: here because this module runs before the game's own modules.
 ILLEGAL_FILE_NAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
@@ -129,8 +125,8 @@ class Mod:
     code_hash: str = ""
     #: {name of a game asset, such as "images/Stack.png": the file that replaces it}
     assets: dict = field(default_factory=dict)
-    #: {target as written: target in this version of the game}
-    targets: dict = field(default_factory=dict)
+    #: The game functions that the code changes
+    targets: list = field(default_factory=list)
     error: str = None
 
     @property
@@ -325,8 +321,6 @@ def _read_json(path, label):
 
 def read_manifest(path):
     manifest = _read_json(os.path.join(path, MOD_FILE), MOD_FILE)
-    # Mods from older versions of the game have a name here. The folder name is the only name.
-    manifest.pop("name", None)
     for key in ("author", "description"):
         if not isinstance(manifest.get(key, ""), str):
             raise modding.ModError(f"{MOD_FILE}: {key} must be text")
@@ -491,9 +485,10 @@ def _read_targets(mod):
             tree = ast.parse(source)
         except (SyntaxError, ValueError) as error:
             raise modding.ModError(f"{label}: {error}") from error
-        for written in _written_targets(tree):
-            if written not in mod.targets:
-                mod.targets[written] = find_target(written)
+        for target in _written_targets(tree):
+            if target not in mod.targets:
+                check_target(target)
+                mod.targets.append(target)
 
 
 def _written_decorators(tree):
@@ -531,7 +526,7 @@ def code_problem(source):
         return 1, str(error)
     for name, written, line in _written_decorators(tree):
         try:
-            modding.check_event(written) if name == "on" else find_target(written)
+            modding.check_event(written) if name == "on" else check_target(written)
         except modding.ModError as error:
             return line, str(error)
     return None
@@ -578,25 +573,13 @@ def split_target(target):
     return None, None
 
 
-def find_target(written):
-    """The target in this version of the game for the target that a mod's author wrote.
-
-    A function that moved to another module keeps working if only one function has its name.
-    """
-    target = RENAMED_TARGETS.get(written, written)
+def check_target(target):
+    """Raise ModError if mods cannot change this target."""
     if target.split(".")[0] in RESERVED_MODULES:
-        raise modding.ModError(f"mods cannot change {written}")
+        raise modding.ModError(f"mods cannot change {target}")
     module, name = split_target(target)
-    if module and any(name == found for found, _node in functions(ast.parse(read_source(module_file(module))).body)):
-        return target
-    parts = target.split(".")
-    # A class name starts with a capital letter, so its method keeps both parts.
-    name = ".".join(parts[-2:] if len(parts) > 1 and parts[-2].lstrip("_")[:1].isupper() else parts[-1:])
-    found = _find_by_name(name)
-    if len(found) == 1:
-        return found[0]
-    reason = "several functions have that name" if found else "this version of the game does not have it"
-    raise modding.ModError(f"cannot find {written}: {reason}")
+    if not module or all(name != found for found, _node in functions(ast.parse(read_source(module_file(module))).body)):
+        raise modding.ModError(f"cannot find {target}: this version of the game does not have it")
 
 
 def game_files():
@@ -609,16 +592,6 @@ def game_files():
                     path = os.path.join(folder, file_name)
                     module = os.path.relpath(path, BASE_DIR)[:-len(".py")].replace(os.sep, ".")
                     yield module.removesuffix(".__init__"), path
-
-
-def _find_by_name(name):
-    defines = re.compile(rf"\bdef\s+{re.escape(name.rpartition('.')[2])}\b")
-    found = []
-    for module, path in game_files():
-        source = read_source(path)
-        if defines.search(source) and any(name == other for other, _node in functions(ast.parse(source).body)):
-            found.append(f"{module}.{name}")
-    return found
 
 
 def target_fingerprints(targets):
@@ -638,9 +611,8 @@ def target_fingerprints(targets):
 def changed_targets(mod):
     """The functions that this mod changes and that the game changed after the mod's export."""
     recorded = mod.manifest.get("targets", {})
-    current = target_fingerprints({target for written, target in mod.targets.items() if written in recorded})
-    return [written for written, target in mod.targets.items()
-            if written in recorded and recorded[written] != current[target]]
+    current = target_fingerprints([target for target in mod.targets if target in recorded])
+    return [target for target, fingerprint in current.items() if fingerprint != recorded[target]]
 
 
 def record_targets(mod_id, game_version):
@@ -651,8 +623,7 @@ def record_targets(mod_id, game_version):
     manifest = {**mod.manifest, "game_version": game_version}
     manifest.pop("targets", None)
     if mod.targets:
-        current = target_fingerprints(set(mod.targets.values()))
-        manifest["targets"] = {written: current[target] for written, target in mod.targets.items()}
+        manifest["targets"] = target_fingerprints(mod.targets)
     write_manifest(mod.path, manifest)
 
 
@@ -1070,8 +1041,7 @@ def activate(mod_ids):
             continue
         _active_sandbox[mod_id] = _effective_sandbox_setting(mod_id, mod.sandbox_request)
         modding.mod_ids[_package_name(mod_id)] = mod_id
-        modding.target_names.update(mod.targets)
-        for target in mod.targets.values():
+        for target in mod.targets:
             modding.prepare(target)
             module, name = split_target(target)
             _finder.prepared.setdefault(module, set()).add(name)

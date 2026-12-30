@@ -62,7 +62,7 @@ Implementing a Conversion
    remove support.
 2. Every format-conversion rule runs on every load, regardless of the saved
    version. Keep dependency order, but never add per-version files, a chain
-   of release steps, or another format version. The version stamp refuses
+   of release steps, or another format version. The version stamp warns about
    newer files, matches real-time players, and requests tournament host review;
    the stamp never selects conversion rules.
 3. Apply the rule through convert_save, convert_history_turn, and convert_move

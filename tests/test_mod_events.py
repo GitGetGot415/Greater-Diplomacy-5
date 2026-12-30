@@ -12,7 +12,7 @@ from tests import app_harness
 
 import mod_loader
 import modding
-from data import mod_changes, queries
+from data import migrations, mod_changes, queries
 from data.map import load_map, save_map
 from map_logic.system32 import turn_processor
 from screens.menus.credits import Credits
@@ -146,13 +146,21 @@ class MissingModTests(ModEventCase):
         saved = [*mod_loader.gameplay_mods(), {"id": "Gone Mod"}]
         with tempfile.TemporaryDirectory() as folder:
             self.save(folder, saved)
-            message = load_map.missing_mods(folder)
+            _newer_version, message = load_map.load_warnings(folder)
             self.assertIn("Gone Mod", message)
             self.assertNotIn(MOD, message)
             for damaged in ([], "text", [5], [{}]):
                 self.save(folder, damaged)
-                self.assertIsNone(load_map.missing_mods(folder))
-        self.assertIsNone(load_map.missing_mods("missing folder"))
+                self.assertEqual(load_map.load_warnings(folder), (None, None))
+        self.assertEqual(load_map.load_warnings("missing folder"), (None, None))
+
+    def test_only_a_save_from_a_newer_game_names_its_version(self):
+        newer = f"v{migrations.CURRENT_VERSION + 1}"
+        with tempfile.TemporaryDirectory() as folder:
+            for version, wanted in ((newer, newer), (f"v{migrations.CURRENT_VERSION}", None), ("v1", None), (None, None), ([], None)):
+                with self.subTest(version=version), open(os.path.join(folder, "meta.json"), "w", encoding="utf-8") as f:
+                    json.dump({"version": version, "mods": "damaged"}, f)
+                self.assertEqual(load_map.load_warnings(folder), (wanted, None))
 
     def test_a_save_finds_a_mod_that_has_a_new_name(self):
         self.use(units={"Infantry": {"attack": 1}})
@@ -160,19 +168,33 @@ class MissingModTests(ModEventCase):
         mod.manifest["old_names"] = ["old_folder"]
         with tempfile.TemporaryDirectory() as folder:
             self.save(folder, [{"id": "old_folder"}])
-            self.assertIsNone(load_map.missing_mods(folder))
+            self.assertEqual(load_map.load_warnings(folder), (None, None))
         data, other = {"count": 1}, {"count": 2}
         self.assertEqual(mod_loader.with_current_ids({"old_folder": data, "other": other}), {mod.id: data, "other": other})
         self.assertEqual(mod_loader.with_current_ids({"old_folder": data, mod.id: other}), {"old_folder": data, mod.id: other})
 
     def test_the_player_can_load_the_save_or_stop(self):
         screen = Load_Game()
-        with mock.patch("screens.menus.load_game.missing_mods", return_value="Gone Mod"), \
-                mock.patch.object(screen, "go_to") as go_to:
-            for answer in (False, True):
-                with mock.patch.object(dialogs, "ask_yes_no", lambda *args, **options: args[2](answer)):
-                    screen.load_specific_save("save")
-                self.assertEqual(go_to.called, answer)
+        mods, newer = "Missing Mods", "Newer Save"
+        for warnings, answers in (((None, None), []), ((None, "Gone Mod"), [(mods, True)]), ((None, "Gone Mod"), [(mods, False)]),
+                                  (("v999", None), [(newer, True)]), (("v999", None), [(newer, False)]),
+                                  (("v999", "Gone Mod"), [(newer, True), (mods, True)]),
+                                  (("v999", "Gone Mod"), [(newer, True), (mods, False)]),
+                                  (("v999", "Gone Mod"), [(newer, False)])):
+            asked, replies = [], iter(answers)
+
+            def ask(title, text, on_result, **_options):
+                asked.append((title, text))
+                on_result(next(replies)[1])
+
+            with self.subTest(warnings=warnings, answers=answers), mock.patch.object(screen, "go_to") as go_to, \
+                    mock.patch("screens.menus.load_game.load_warnings", return_value=warnings), \
+                    mock.patch.object(dialogs, "ask_yes_no", ask):
+                screen.load_specific_save("save")
+                self.assertEqual([title for title, _text in asked], [title for title, _answer in answers])
+                self.assertEqual(go_to.called, all(answer for _title, answer in answers))
+                for title, text in asked:
+                    self.assertIn("v999" if title == newer else "Gone Mod", text)
 
     def test_cosmetic_mods_are_not_listed(self):
         self.use(text={"TIMEOUT": "No answer."})

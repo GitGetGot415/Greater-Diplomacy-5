@@ -122,15 +122,28 @@ def restore_scenario_metadata(context, save_meta, scenario_path=None):
         os.path.basename(os.path.normpath(scenario_path)) if session.is_editor and scenario_path else "")
 
 
-def missing_mods(load_path):
-    """The text that names the mods of a save that are not on now, or None. The save can load without them."""
+def load_warnings(load_path):
+    """(newer game version, missing mods) of a save, as text for the player. Each is None when there is nothing to tell.
+
+    A save from a newer game, or with mods that are not on now, can still load.
+    """
     try:
-        with open(os.path.join(load_path, "meta.json"), "r") as f:
-            saved = json.load(f).get("mods", [])
-        active = {mod["id"] for mod in mod_loader.gameplay_mods()} | mod_loader.renamed_mods().keys()
-        missing = [mod for mod in saved if mod["id"] not in active]
-    except (OSError, ValueError, AttributeError, KeyError, TypeError):
+        save_meta = _read_save_metadata(load_path)
+    except (OSError, ValueError):
         # The full load reports unreadable files with their own errors.
+        return None, None
+    if not isinstance(save_meta, dict):
+        return None, None
+    version = migrations.version_number(save_meta.get("version"))
+    return f"v{version}" if version > migrations.CURRENT_VERSION else None, _missing_mods(save_meta)
+
+
+def _missing_mods(save_meta):
+    active = {mod["id"] for mod in mod_loader.gameplay_mods()} | mod_loader.renamed_mods().keys()
+    try:
+        missing = [mod for mod in save_meta.get("mods", []) if mod["id"] not in active]
+    except (KeyError, TypeError):
+        # A damaged list names no mods.
         return None
     return mod_loader.mod_names(missing) if missing else None
 

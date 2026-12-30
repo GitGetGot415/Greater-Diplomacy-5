@@ -747,7 +747,7 @@ class ContentBrowserTests(unittest.TestCase):
                 self.assertEqual(screen.selected_save_path, str(outside))
                 go.assert_called_once_with("MAP")
 
-    def test_browse_rejects_incomplete_saves_opens_newer_ones_and_can_be_canceled(self):
+    def test_browse_rejects_incomplete_saves_asks_about_newer_ones_and_can_be_canceled(self):
         from ui import dialogs
         from ui.dialogs import pickers
 
@@ -761,6 +761,7 @@ class ContentBrowserTests(unittest.TestCase):
             with self.subTest(screen=type(screen).__name__), \
                     mock.patch.object(pickers, "open_file_browser") as browser, \
                     mock.patch.object(dialogs, "show_error") as error, \
+                    mock.patch.object(dialogs, "ask_yes_no", side_effect=lambda *args, **options: args[2](True)) as ask, \
                     mock.patch.object(screen, "go_to") as go:
                 self.click(screen, button_named(screen, "Browse..."))
                 picked = browser.call_args.kwargs["on_result"]
@@ -771,6 +772,7 @@ class ContentBrowserTests(unittest.TestCase):
                 go.assert_not_called()
                 picked(str(newer))
                 error.assert_called_once()
+                self.assertEqual(ask.called, screen.title == "Load Game")
                 go.assert_called_once()
 
     def test_background_refresh_reloads_only_when_work_finishes(self):

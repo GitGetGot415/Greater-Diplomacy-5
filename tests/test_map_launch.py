@@ -64,6 +64,28 @@ class PrepareMapTests(unittest.TestCase):
         self.assertEqual(game_map.multiplayer_player_key, "key")
         self.assertEqual(game_map.session.multiplayer_player_enc_cache, {"A": ("player-key", "h1", "e1")})
 
+    def test_a_tournament_tells_what_can_go_wrong(self):
+        app_harness.boot()
+        screen = SimpleNamespace(selected_tournament_path="dir/game.gd5tour", selected_tournament_key="key",
+                                 selected_tournament_allow_large=False)
+        for warnings, wanted in (((None, None), []), (("v999", None), ["v999"]), ((None, "Gone Mod"), ["Gone Mod"]),
+                                 (("v999", "Gone Mod"), ["v999", "Gone Mod"])):
+            for role in ("HOST", "PLAYER"):
+                result = (True, role, "A", "temp", {}, "ok", "session", {})
+                game_map = self.new_map.return_value = mock.Mock()
+                with self.subTest(warnings=warnings, role=role), \
+                        mock.patch("data.multiplayer.tournament.files.load_tournament", return_value=result), \
+                        mock.patch("data.multiplayer.tournament.files.strip_sensitive_data_for_viewer"), \
+                        mock.patch.object(map_launch.load_map, "load_warnings", return_value=warnings), \
+                        mock.patch("screens.game.map_buttons.render_buttons"), mock.patch("shutil.rmtree"):
+                    self.assertTrue(map_launch.open_tournament_map(self.app, screen))
+                    self.assertEqual(game_map.show_feedback.called, bool(wanted))
+                    if wanted:
+                        message = game_map.show_feedback.call_args.args[0]
+                        for text in wanted:
+                            self.assertIn(text, message)
+                        self.assertEqual("approve your moves" in message, role == "PLAYER")
+
     def test_the_host_keeps_a_separate_board_from_the_server_map(self):
         player = SimpleNamespace(player_id="host", country_id="A")
         session = SimpleNamespace(players={"host": player}, host_id="host",

@@ -81,7 +81,7 @@ A rule must do nothing to current data.
 Then it is safe to run on every load, on a save from any version.
 The rules run in one fixed order. A rule that uses the result of another rule comes after it.
 
-`migrations.upgrade_save` refuses a newer save, runs `convert_save`, and stamps `GAME_VERSION`.
+`migrations.upgrade_save` runs `convert_save` and stamps `GAME_VERSION`.
 `convert_save` converts `meta.json` and `map_data.json`.
 
 ### One Rule Replaces Version Numbers
@@ -157,8 +157,9 @@ Saves, tournament files, and move files record the version that wrote them:
 
 The stamp has three uses:
 
-1. The game refuses a file from a newer version. The error tells the player to update the game.
-   The load screen and the tournament loader show this error. The map loader also refuses the file.
+1. The game warns the player about a save or a tournament from a newer version, and still loads it.
+   The load screen asks before it loads the save. The tournament view shows a message after it opens.
+   `load_warnings` in `data/map/load_map.py` compares the versions.
 2. Real-time messages carry `game_version`. Every player must have the host's version.
    The host tells a guest with a different version why the connection closed.
 3. A tournament host approves a move whose stamp differs from the host's version, or has no stamp.
@@ -188,7 +189,7 @@ For example, `research_progress: null` becomes an empty mapping instead of preve
 `current_research: null` and `default_research: null` remain valid empty states.
 Local unit identity repair still replaces malformed or duplicate IDs.
 Equipment levels and year lists retain the specific recovery rules below.
-Unreadable world-file roots and files from newer game versions retain their existing errors.
+Unreadable world-file roots retain their existing errors.
 
 Tournament commands are input from another player. Structural readers reject malformed submitted choices
 before the host changes state; normal authentication, ownership, legality, session, turn, and duplicate checks remain mandatory.
@@ -328,7 +329,7 @@ Also keep each older family in `equipment_stage_aliases`.
 `load_map_assets` in `data/map/load_map.py` does these steps:
 
 1. `read_save_files` reads `meta.json`, `map_data.json`, and the turn history.
-2. `upgrade_save` refuses a newer save. It then runs every conversion rule on `meta.json` and `map_data.json`, and stamps the current version.
+2. `upgrade_save` runs every conversion rule on `meta.json` and `map_data.json`, and stamps the current version.
    `upgrade_history_turn` converts the selected history turn, if there is one.
 3. Scenario settings select the active libraries.
 4. `migrate_infantry_research` converts research levels to the active research tree, in all history too.
@@ -530,8 +531,8 @@ Tournament files, move files, and decrypted records have size limits. The limits
 
 After authentication, `load_move_files` in `data/multiplayer/tournament/files.py` processes each move in this order.
 
-1. Reads the stamp with `move_version` and rejects newer versions and snapshot-format moves.
-2. Requires host approval for a different or missing stamp.
+1. Reads the stamp with `move_version` and rejects snapshot-format moves.
+2. Requires host approval for a different or missing stamp, also from a newer version.
 3. Runs `upgrade_move` on all intent moves, including moves with the host's stamp.
 4. Checks the country, session, turn, and duplicate submissions. The encrypted `country_id` must agree with the file header.
    Older intent moves may omit the country, session, or turn fields.

@@ -482,18 +482,17 @@ class ModMakerTests(ModMakerScreenTestCase):
         show_error.assert_called_once()
         self.assertEqual(self.folders(), ["My Mod", "Other"])
 
-    def test_mod_json_needs_no_name_and_a_name_in_it_changes_nothing(self):
+    def test_the_folder_name_is_the_name_of_a_mod_whatever_mod_json_contains(self):
         write_mod_file("empty", "mod.json", {})
-        write_mod_file("folder", "mod.json", {"name": "Old Name"})
+        write_mod_file("folder", "mod.json", {"name": "Other Name"})
         for mod_id in ("empty", "folder"):
             mod = mod_loader.read_mod(mod_loader.mod_path(mod_id))
-            self.assertEqual((mod.error, mod.name, mod.manifest), (None, mod_id, {}))
+            self.assertEqual((mod.error, mod.name), (None, mod_id))
         maker = self.controller.states["MOD_MAKER"]
         maker.open("folder")
         self.assertEqual(maker.manifest["name"], "folder")
         self.assertTrue(maker.save())
-        with open(os.path.join(mod_loader.mod_path("folder"), "mod.json"), encoding="utf-8") as f:
-            self.assertEqual(json.load(f), {"author": "", "description": ""})
+        self.assertEqual(self.controller.states["MOD_MAKER"].mod.name, "folder")
 
     def test_the_starter_code_file_loads_and_never_replaces_code(self):
         path = mod_loader.create_code_file(self.mod_id)

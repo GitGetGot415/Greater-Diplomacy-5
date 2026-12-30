@@ -539,8 +539,8 @@ def _broken(loader):
     return "failed to load: ZeroDivisionError" in out and "\nreal\n" in out, out
 
 
-@case("functions that moved", "a unique name is found in its new module, and a missing one is reported")
-def _moved(loader):
+@case("functions that are not there", "a function in another module and a missing one are both reported")
+def _not_there(loader):
     code = """
         from modding import after
         @after("{}")
@@ -548,11 +548,10 @@ def _moved(loader):
             return "changed"
     """
     _touched, moved = run_case(loader, code.format("data.old_rules.value"), then="print(rules.value())")
-    _touched, method = run_case(loader, code.format("data.old_rules.Screen.name"), then="print(rules.Screen().name())")
     _touched, missing = run_case(loader, code.format("data.rules.gone"), then="print(rules.value())")
-    ok = (moved.rstrip().endswith("changed") and method.rstrip().endswith("changed")
+    ok = ("cannot find data.old_rules.value" in moved and moved.rstrip().endswith("real")
           and "cannot find data.rules.gone" in missing and missing.rstrip().endswith("real"))
-    return ok, moved + method + missing
+    return ok, moved + missing
 
 
 @case("code changed after export", "the mod still runs, and the Mods screen names the changed function")

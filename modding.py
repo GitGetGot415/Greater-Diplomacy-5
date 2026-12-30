@@ -63,8 +63,6 @@ class Patch(NamedTuple):
 _patches = {}
 #: {event: [Patch]}
 _listeners = {name: [] for name in EVENTS}
-#: {written target: the target in this version of the game}, for functions that moved. mod_loader fills it.
-target_names = {}
 #: {module name of a mod's code folder: mod ID}. mod_loader fills it.
 mod_ids = {}
 #: Messages for the player. The main loop shows them.
@@ -107,7 +105,7 @@ def replace(target):
 
 
 def _change(target, kind):
-    patches = _patches.get(target_names.get(target, target))
+    patches = _patches.get(target)
     if patches is None:
         raise ModError(f"The game did not prepare {target!r}. Write the target as text directly in the decorator, "
                        "as in @after(\"data.queries.economy.calculate_all_economies\").")

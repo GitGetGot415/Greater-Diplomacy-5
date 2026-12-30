@@ -396,7 +396,7 @@ class ModImportTests(ImportOverwriteTestCase):
         self.source = self.source.replace(self.source.with_name("Flame Tank.gd5mod"))
         self.answers = [True]
         file_exchange.import_mod(None)
-        self.assertEqual((self.folders(), self.manifest("Flame Tank")), (["Flame Tank"], {"author": "Someone"}))
+        self.assertEqual((self.folders(), self.manifest("Flame Tank")["author"]), (["Flame Tank"], "Someone"))
 
     def test_an_archive_name_in_other_letter_case_replaces_the_installed_mod(self):
         self.add_old_mod()

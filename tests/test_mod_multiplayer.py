@@ -147,7 +147,7 @@ class TournamentModTests(unittest.TestCase):
                     with open(os.path.join(loaded[3], "meta.json"), encoding="utf-8") as f:
                         self.assertEqual(json.load(f).get("mod_data"), wanted)
                     with play_with():
-                        self.assertEqual(load_map.missing_mods(loaded[3]), "rules_mod")
+                        self.assertEqual(load_map.load_warnings(loaded[3]), (None, "rules_mod"))
 
     def test_the_host_panel_asks_before_it_loads_the_move(self):
         for choice in (False, True):
