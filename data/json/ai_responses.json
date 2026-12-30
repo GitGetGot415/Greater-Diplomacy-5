@@ -511,7 +511,8 @@
                "would you be so kind as to not kill us and agree to this deal please thank you"]},
     {"lines": ["This war has cost us both too much. We propose terms.",
                "Let us write an ending before one is written for us.",
-               "We are ready to talk, if you are ready to listen."]}
+               "We are ready to talk, if you are ready to listen.",
+               "I'd say this has gone on long enough, wouldn't you agree?"]}
   ],
 
   "PROACTIVE_TRADE": [
@@ -528,8 +529,10 @@
                "Hello fellow country, would you be interested in my wares?"]}
   ],
 
-  "ACCEPT_TRADE": ["We gladly accept your trade offer.", "The terms suit us. Done.",
-                   "Agreed. The goods will move at once."],
+  "ACCEPT_TRADE": ["We gladly accept your trade offer.",
+                  "The terms suit us. Done.",
+                  "Agreed. The goods will move at once.",
+                  "Oh hell yeah"],
   "REJECT_TRADE": ["This trade is unacceptable to us.", "You ask too much for too little.",
                    "We decline. Bring us something nearer to fair."],
 
