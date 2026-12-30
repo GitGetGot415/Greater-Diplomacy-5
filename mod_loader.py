@@ -181,19 +181,18 @@ def active_mods():
 
 
 def gameplay_mods():
-    """[{id, name, hash}] of the active mods that change the game for every player, in load order.
+    """[{id, hash}] of the active mods that change the game for every player, in load order.
 
     Saves list them, and players in one multiplayer game need equal lists.
     """
-    return [{"id": mod.id, "name": mod.name, "hash": mod.gameplay_hash}
-            for mod in active_mods() if not mod.cosmetic]
+    return [{"id": mod.id, "hash": mod.gameplay_hash} for mod in active_mods() if not mod.cosmetic]
 
 
 def mod_names(mods):
     """Text that names the mods of a gameplay_mods list. The list can come from another player's file or computer."""
     if not isinstance(mods, list):
         return "unknown mods"
-    names = [str(mod.get('name'))[:60] if isinstance(mod, dict) else "unknown mod" for mod in mods]
+    names = [str(mod.get('id'))[:60] if isinstance(mod, dict) else "unknown mod" for mod in mods]
     return ", ".join(names[:10]) + (f", and {len(names) - 10} more" if len(names) > 10 else "") if names else "no mods"
 
 

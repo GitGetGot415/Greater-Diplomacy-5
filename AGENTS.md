@@ -103,6 +103,7 @@ The server owns state. Clients propose commands and may keep local display draft
 - `data/json/starting_defaults.json` owns preference and setup defaults. Startup, missing-setting fallbacks, resets, and builds read through `data/io/starting_defaults.py`. Constants may expose these defaults. Saved choices take precedence. Keep tuning and content with their owners.
 - Use canonical unit types in generation, gameplay, UI, AI, editors, multiplayer, saves, and callbacks. Canonical IDs keep level suffixes even for single-level families. Use the shared display helper to omit those families' suffixes from player-facing labels. Convert old IDs at input.
 - Match IDs, keys, and constants to player-facing names, allowing formatting differences. Keep older unit metadata names in `family` and `settings_family` for saves and scenarios.
+- **Never store a name for something that is its own folder or file**, such as a mod, save, scenario, base map, music album, or song. The folder or file name is its only name: use it as the ID and as the name that the player sees. Do not write a `name` or `title` field into a file inside the folder, and do not put a name next to the ID in lists that refer to it. To rename the item, rename its folder or file. Two exceptions store a name because the folder cannot supply it: `title` in a standalone game's `game.json`, because the player can rename the exported folder, and `album_name` in the standalone export settings, because the album has no folder before the export. Ask before adding another exception.
 
 ### Tuning Data
 

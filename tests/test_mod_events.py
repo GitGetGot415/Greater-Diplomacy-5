@@ -143,7 +143,7 @@ class MissingModTests(ModEventCase):
 
     def test_a_save_names_the_mods_that_are_not_on(self):
         self.use(units={"Infantry": {"attack": 1}})
-        saved = [*mod_loader.gameplay_mods(), {"id": "gone", "name": "Gone Mod"}]
+        saved = [*mod_loader.gameplay_mods(), {"id": "Gone Mod"}]
         with tempfile.TemporaryDirectory() as folder:
             self.save(folder, saved)
             message = load_map.missing_mods(folder)
@@ -159,7 +159,7 @@ class MissingModTests(ModEventCase):
         mod = mod_loader.active_mods()[0]
         mod.manifest["old_names"] = ["old_folder"]
         with tempfile.TemporaryDirectory() as folder:
-            self.save(folder, [{"id": "old_folder", "name": "Old Folder"}])
+            self.save(folder, [{"id": "old_folder"}])
             self.assertIsNone(load_map.missing_mods(folder))
         data, other = {"count": 1}, {"count": 2}
         self.assertEqual(mod_loader.with_current_ids({"old_folder": data, "other": other}), {mod.id: data, "other": other})

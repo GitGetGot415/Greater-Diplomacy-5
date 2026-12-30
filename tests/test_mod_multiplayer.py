@@ -56,8 +56,8 @@ class GameplayModTests(unittest.TestCase):
         for mods in (None, "text", {}, 5):
             self.assertEqual(mod_loader.mod_names(mods), "unknown mods")
         self.assertEqual(mod_loader.mod_names([]), "no mods")
-        self.assertEqual(mod_loader.mod_names([{"name": "Tanks"}, 5]), "Tanks, unknown mod")
-        self.assertLess(len(mod_loader.mod_names([{"name": "x" * 10000}] * 1000)), 1000)
+        self.assertEqual(mod_loader.mod_names([{"id": "Tanks"}, 5]), "Tanks, unknown mod")
+        self.assertLess(len(mod_loader.mod_names([{"id": "x" * 10000}] * 1000)), 1000)
 
 
 class RealtimeModTests(unittest.TestCase):
