@@ -618,12 +618,7 @@ class Research_Screen(Screen):
 
     def setup_nodes(self):
         """Dynamically positions nodes based on their associated year."""
-        # Keep JSON category order for mod and scenario content.
-        # Place Air before Industry when both categories are present.
-        self.categories = list(dict.fromkeys(data["category"] for data in self.tech_tree.values()))
-        if "AIR" in self.categories and "INDUSTRY" in self.categories:
-            self.categories.remove("AIR")
-            self.categories.insert(self.categories.index("INDUSTRY"), "AIR")
+        self.categories = queries.get_research_categories(self.tech_tree)
         if not self.picking_node:
             self.categories.append("COMPLETED")
         self.tech_years = {}

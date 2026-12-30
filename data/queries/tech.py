@@ -157,6 +157,17 @@ def get_tech_unlocks(tech_key, level, *, context=None, unit_unlocks=None):
     return unlocks
 
 
+def get_research_categories(tech_tree):
+    """The tabs of the research screen, from left to right."""
+    # Keep JSON category order for mod and scenario content.
+    # Place Air before Industry when both categories are present.
+    categories = list(dict.fromkeys(data["category"] for data in tech_tree.values()))
+    if "AIR" in categories and "INDUSTRY" in categories:
+        categories.remove("AIR")
+        categories.insert(categories.index("INDUSTRY"), "AIR")
+    return categories
+
+
 def get_upgrade_target(unit_type, player_research, unit_library, tech_tree, *, context=None):
     """Return the researched equipment stage or tier within the current family.
 

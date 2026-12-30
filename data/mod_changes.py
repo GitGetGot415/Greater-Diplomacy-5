@@ -354,7 +354,7 @@ def _change_research(entry, name, fields, messages):
 def research_categories():
     """The tabs of the research screen, without mods."""
     from data import queries
-    return list(dict.fromkeys(entry["category"] for entry in queries.read_shipped_json("tech_tree").values()))
+    return queries.get_research_categories(queries.read_shipped_json("tech_tree"))
 
 
 def research_category(change):

@@ -799,6 +799,13 @@ class ResearchAppearanceTests(ModMakerScreenTestCase):
                 self.mouse(pygame.MOUSEBUTTONUP, self.view._placed(node).center)
                 self.assertEqual((self.screen.category, self.screen.item, self.view.tech), (*place, wanted))
 
+    def test_the_list_of_tabs_has_the_order_of_the_research_screen(self):
+        with mock.patch.object(mod_maker.pickers, "_run_pygame_sub_screen") as run:
+            self.view.pick_tab()
+        research = self.controller.states["RESEARCH"]
+        research.setup_nodes()
+        self.assertEqual([value for _label, value in run.call_args.args[1].items], [name for name in research.categories if name != "COMPLETED"])
+
     def test_every_research_belongs_to_an_item_that_shows_it(self):
         for tech in queries.read_shipped_json("tech_tree"):
             category, item = self.screen.content.item_with(tech)
