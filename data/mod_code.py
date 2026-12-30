@@ -330,6 +330,46 @@ def _remove_file_import(source, name):
     return re.sub(r"^from \. import ([\w ,]+)(?:\n|\Z)", without, source, flags=re.MULTILINE)
 
 
+def _import_base(node, file_name):
+    """The folders and the file, as a list, that a relative import names, or None above the code folder."""
+    folder = file_name.split("/")[:-1]
+    if node.level - 1 > len(folder):
+        return None
+    return [*folder[:len(folder) - node.level + 1], *(node.module.split(".") if node.module else ())]
+
+
+def _rename_file_imports(source, file_name, old, name):
+    """Change the imports of the file `old`, such as "more/names.py", to its new name, without ".py"."""
+    *folder, stem = old.removesuffix(".py").split("/")
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return source
+    imports = [node for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.level]
+    used = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+    taken = used | {node.asname or node.name if isinstance(node, ast.alias) else node.name for node in ast.walk(tree)
+                    if isinstance(node, (ast.alias, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+    lines = source.split("\n")
+
+    def replace(line, column, pattern, new):
+        # Python counts the columns of a line in bytes.
+        start = len(lines[line - 1].encode("utf-8")[:column].decode("utf-8"))
+        lines[line - 1] = lines[line - 1][:start] + re.sub(pattern, lambda match: match[1] + new, lines[line - 1][start:], count=1)
+
+    # From the end, so that the places of the other names stay correct.
+    for node in sorted(imports, key=lambda node: (node.lineno, node.col_offset), reverse=True):
+        base = _import_base(node, file_name)
+        if base == folder:
+            for alias in reversed(node.names):
+                if alias.name == stem:
+                    # The code can use the old name, or have something else with the new name.
+                    keep = alias.asname is None and (stem in used or name in taken)
+                    replace(alias.lineno, alias.col_offset, rf"^(){stem}\b", f"{name} as {stem}" if keep else name)
+        elif base == [*folder, stem]:
+            replace(node.lineno, node.col_offset, rf"^(from\s*[.\s]+(?:\w+\s*\.\s*)*){stem}\b", name)
+    return "\n".join(lines)
+
+
 def import_problem(source, file_name, file_names):
     """(line, message) of the first import of a mod file that does not exist, or None. The names are as in "more/names.py"."""
     modules = {name.removesuffix(".py").removesuffix("/__init__") for name in file_names}
@@ -341,10 +381,9 @@ def import_problem(source, file_name, file_names):
         # mod_loader.code_problem reports this.
         return None
     for node in sorted(nodes, key=lambda node: node.lineno):
-        folder = file_name.split("/")[:-1]
-        if node.level - 1 > len(folder):
+        base = _import_base(node, file_name)
+        if base is None:
             continue
-        base = [*folder[:len(folder) - node.level + 1], *(node.module.split(".") if node.module else ())]
         if not exists(base) and base:
             return node.lineno, f"This mod has no file {'/'.join(base)}.py."
         # Names from a folder are files, unless its __init__.py can define them. A module's own names are not checked.
@@ -389,12 +428,19 @@ class CodeDraft:
     def main(self):
         return os.path.join(self.folder, MAIN_FILE)
 
-    def new_file_error(self, name):
-        """Why a new file cannot have this name, without ".py", or None."""
+    def _name_error(self, name, folder="", renamed=None):
+        """Why a file in a folder of the code, such as "more/", cannot have this name, without ".py", or None."""
         if not name.isidentifier() or keyword.iskeyword(name):
             return "Use letters, numbers, and _. The name cannot start with a number or be a word of Python."
-        if name.casefold() in {self.name(path).split("/")[0].removesuffix(".py").casefold() for path in self.paths}:
-            return "This mod already has a file or folder with that name."
+        used = {self.name(path).removeprefix(folder).split("/")[0].removesuffix(".py").casefold()
+                for path in self.paths if path != renamed and self.name(path).startswith(folder)}
+        return "This mod already has a file or folder with that name." if name.casefold() in used else None
+
+    def new_file_error(self, name):
+        """Why a new file cannot have this name, without ".py", or None."""
+        error = self._name_error(name)
+        if error:
+            return error
         try:
             used = symtable.symtable(self.texts.get(self.main, ""), MAIN_FILE, "exec").get_identifiers()
         except (SyntaxError, ValueError):
@@ -418,6 +464,25 @@ class CodeDraft:
         folder, _slash, name = self.name(path).rpartition("/")
         if not folder and self.main in self.texts:
             self.texts[self.main] = _remove_file_import(self.texts[self.main], name.removesuffix(".py"))
+
+    def rename_error(self, path, name):
+        """Why a file cannot get this name, without ".py", or None."""
+        folder, slash, _name = self.name(path).rpartition("/")
+        return self._name_error(name, folder + slash, renamed=path)
+
+    def rename_file(self, path, name):
+        """Rename one file, and the imports of it in every file. The mod needs main.py itself. Returns the new path."""
+        old, text = self.name(path), self.texts[path]
+        new_path = os.path.join(os.path.dirname(path), f"{name}.py")
+        if new_path == path:
+            return path
+        self._forget(path)
+        if os.path.isfile(path):
+            self._deleted.add(path)
+        self.paths = sorted([*self.paths, new_path])
+        self.texts[new_path] = text
+        self.texts = {file: _rename_file_imports(source, self.name(file), old, name) for file, source in self.texts.items()}
+        return new_path
 
     def _forget(self, path):
         self.paths.remove(path)
@@ -460,8 +525,10 @@ class CodeDraft:
 
     def conflict(self):
         """A file that both the player and another program changed, or None."""
+        # Windows ignores case in file names, so a file that only got other capital letters is also in the way of itself.
+        deleted = {os.path.normcase(path) for path in self._deleted}
         for path in self.paths:
-            if (self.is_changed(path) and path not in self._deleted and os.path.isfile(path)
+            if (self.is_changed(path) and os.path.normcase(path) not in deleted and os.path.isfile(path)
                     and self._read(path) not in (self._saved.get(path), self.texts[path])):
                 return path
         return None

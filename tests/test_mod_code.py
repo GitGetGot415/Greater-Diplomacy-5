@@ -88,6 +88,24 @@ class SnippetTests(unittest.TestCase):
                 problem = mod_code.import_problem(source, name, files)
                 self.assertEqual(problem and problem[0], line)
 
+    def test_a_renamed_file_keeps_every_import_working(self):
+        for name, source, expected in (
+                ("main.py", "from . import war, economy  # note\n", "from . import war, trade  # note\n"),
+                ("main.py", "from . import (\n    economy,\n    war)\n", "from . import (\n    trade,\n    war)\n"),
+                # Code that uses the old name, or has the new name for something else, continues to work.
+                ("main.py", "from . import economy\neconomy.tax()\n", "from . import trade as economy\neconomy.tax()\n"),
+                ("main.py", "from . import economy\ndef trade(): pass\n", "from . import trade as economy\ndef trade(): pass\n"),
+                ("main.py", "from . import economy as e\n", "from . import trade as e\n"),
+                ("main.py", "x = 'é'; from .economy import economy\n", "x = 'é'; from .trade import economy\n"),
+                ("more/names.py", "from .. import economy\nfrom ..economy import a\n", "from .. import trade\nfrom ..trade import a\n"),
+                # These are other files.
+                ("more/names.py", "from . import economy\n", None), ("main.py", "from .more import economy\nimport economy\n", None),
+                ("main.py", "from . import economy\ndef (\n", None)):
+            with self.subTest(source=source):
+                self.assertEqual(mod_code._rename_file_imports(source, name, "economy.py", "trade"), expected or source)
+        self.assertEqual(mod_code._rename_file_imports("from .more.names import a\n", "main.py", "more/names.py", "new"),
+                         "from .more.new import a\n")
+
     def test_new_code_keeps_the_names_that_the_file_has(self):
         item = mod_code.events()[0]
         source = '"""A mod."""\nfrom __future__ import annotations\nimport os\n'

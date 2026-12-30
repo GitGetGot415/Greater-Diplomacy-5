@@ -511,9 +511,9 @@ class ModMakerScreen(ModalScreen):
         if self.category == "details":
             return {}
         area = self.list_rect
-        top = self.search.rect.bottom + self.LIST_PAD
-        buttons_h = len(self.page.list_buttons()) * self.LIST_BUTTON_STEP if self.page else 0
-        rects = {"items": pygame.Rect(area.x, top, area.width, area.bottom - self.LIST_PAD - buttons_h - top)}
+        above, below = (len(buttons) * self.LIST_BUTTON_STEP for buttons in self._list_buttons())
+        top = self.search.rect.bottom + self.LIST_PAD + above
+        rects = {"items": pygame.Rect(area.x, top, area.width, area.bottom - self.LIST_PAD - below - top)}
         if not self.page or self.page.HAS_ROWS:
             rects["values"] = self.values_rect
         return rects
@@ -593,11 +593,14 @@ class ModMakerScreen(ModalScreen):
                           lambda k=key: self.select_item(k), sound_kind="select_sub_category")
             self._item_buttons[key] = row
             self.add_pane_row("items", row)
-        for index, (label, color, callback, enabled) in enumerate(self.page.list_buttons() if self.page else ()):
-            button = self.button(self.search.rect.x, rect.bottom + self.LIST_PAD // 2 + index * self.LIST_BUTTON_STEP, self.search.rect.width,
-                                 color, label, callback)
-            button.disabled = not enabled
-            self.elements.append(button)
+        search = self.search.rect
+        for buttons, y in zip(self._list_buttons(), (search.bottom + self.LIST_PAD, rect.bottom + self.LIST_PAD // 2)):
+            for index, (label, color, callback) in enumerate(buttons):
+                self.elements.append(self.button(search.x, y + index * self.LIST_BUTTON_STEP, search.width, color, label, callback))
+
+    def _list_buttons(self):
+        """The buttons above and below the list."""
+        return (self.page.top_buttons(), self.page.bottom_buttons()) if self.page else ((), ())
 
     def _search(self, _text):
         self.pane("items").value = 0
@@ -639,7 +642,22 @@ class ModMakerScreen(ModalScreen):
             button.set_colors(*BUTTON_COLORS[color])
         return button
 
+    def _item_with_menu_at(self, position):
+        """The key of the list item at a place, if the items of the open page have a menu. Otherwise None."""
+        if self.page is None or self.page.open_item_menu is None or not self.pane_rects()["items"].collidepoint(position):
+            return None
+        return next((key for key, row in self._item_buttons.items() if row.rect.collidepoint(position)), None)
+
+    def has_secondary_action_at(self, position):
+        # On a phone, holding a finger on the item is the right click.
+        return self._item_with_menu_at(position) is not None
+
     def additional_events(self, event):
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
+            item = self._item_with_menu_at(event.pos)
+            if item is not None:
+                self.page.open_item_menu(item)
+                return
         self.route_pane_scroll(event)
 
     def handle_back_key(self):

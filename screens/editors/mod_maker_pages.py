@@ -16,6 +16,7 @@ from data.platform import downloads_dir, sync_persisted_dir
 from screens.editors.function_browser import FunctionBrowser
 from ui import dialogs, sound_effects
 from ui.dialogs import pickers
+from ui.dialogs.base import DialogScreen, open_dialog
 from ui.navigation import screen_runner
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
@@ -47,9 +48,16 @@ class Page:
     def is_unsaved(self, key):
         raise NotImplementedError
 
-    def list_buttons(self):
-        """(label, color, callback, enabled) of the buttons below the list."""
+    def top_buttons(self):
+        """(label, color, callback) of the buttons between the search and the list."""
         return ()
+
+    def bottom_buttons(self):
+        """(label, color, callback) of the buttons below the list."""
+        return ()
+
+    #: A page whose items have a menu makes this a method. It gets the key of the item that the player right-clicked.
+    open_item_menu = None
 
     def problem(self):
         """The mistake in the open item, for the status bar, or None."""
@@ -359,6 +367,23 @@ class SoundsPage(_AssetPage):
 #                                   CODE                                       #
 # ============================================================================ #
 
+class FileMenu(DialogScreen):
+    """What the player can do with one code file. It answers "rename", "delete", or None."""
+    BUTTON_SIZE = (130, 40)
+    BUTTON_GAP = 20
+
+    def __init__(self, surface, name, *, is_main, can_rename):
+        super().__init__(surface, name, "The mod starts with this file, so you cannot rename or delete it." if is_main else "")
+        width, height = self.BUTTON_SIZE
+        x = self.panel_rect.centerx - (3 * width + 2 * self.BUTTON_GAP) // 2
+        for label, color, action, enabled in (("Rename", "blue", "rename", can_rename and not is_main), ("Delete", "red", "delete", not is_main),
+                                              ("Cancel", "light_blue", None, True)):
+            rect = pygame.Rect(x, self.panel_rect.bottom - 55, width, height)
+            button = self.add_button(rect, label, *c.UI_COLORS[color], lambda action=action: self.answer(action))
+            button.disabled = not enabled
+            x += width + self.BUTTON_GAP
+
+
 class CodePage(Page):
     """The mod's Python files. The player can also edit them in another program."""
     HAS_ROWS = False
@@ -388,12 +413,17 @@ class CodePage(Page):
     def is_unsaved(self, key):
         return self.maker.code.is_changed(key)
 
-    def list_buttons(self):
-        if self.item is None:
-            return ()
-        return (("New File", "green", self.start_new_file, True),
-                ("Delete File", "red", self.start_delete_file, self.item != self.maker.code.main),
-                ("Delete Code", "red", self.start_delete, True))
+    def top_buttons(self):
+        return () if self.item is None else (("New File", "green", self.start_new_file),)
+
+    def bottom_buttons(self):
+        return () if self.item is None else (("Delete Code", "red", self.start_delete),)
+
+    def open_item_menu(self, path):
+        code = self.maker.code
+        actions = {"rename": self.start_rename_file, "delete": self.start_delete_file}
+        open_dialog(lambda surface: FileMenu(surface, code.name(path), is_main=path == code.main, can_rename=path in code.texts),
+                    lambda action: actions[action](path) if action else None)
 
     def problem(self):
         if self.field and self._problem and self._checked == (self.item, self.field.text):
@@ -416,10 +446,13 @@ class CodePage(Page):
         self.maker.read_state()
         self.maker.select_item(self.maker.code.paths[0])
 
+    def _ask_name(self, title, on_name, initial=""):
+        dialogs.ask_string(title, "Name:", lambda name: on_name(name) if name else None, initial=initial, allow_empty=False,
+                           is_valid_char=lambda char: char.isascii() and (char.isalnum() or char == "_"), max_length=self.MAX_NAME_LENGTH)
+
     def start_new_file(self):
         """Ask for the name of a new file."""
-        dialogs.ask_string("New File", "Name:", lambda name: self.new_file(name) if name else None, allow_empty=False,
-                           is_valid_char=lambda char: char.isascii() and (char.isalnum() or char == "_"), max_length=self.MAX_NAME_LENGTH)
+        self._ask_name("New File", self.new_file)
 
     def new_file(self, name):
         error = self.maker.code.new_file_error(name)
@@ -429,24 +462,40 @@ class CodePage(Page):
         self._files_changed(self.maker.code.new_file(name))
         self.field.active = True
 
-    def start_delete_file(self):
-        path = self.item
+    def start_rename_file(self, path):
+        """Ask for the new name of a file."""
+        name = os.path.splitext(os.path.basename(path))[0]
+        self._ask_name("Rename File", lambda new_name: self.rename_file(path, new_name), initial=name)
+
+    def rename_file(self, path, name):
+        code = self.maker.code
+        error = code.rename_error(path, name)
+        if error:
+            dialogs.show_error("Rename File", error)
+            return
+        new_path = code.rename_file(path, name)
+        if path in self._fields:
+            # The field keeps its caret and undo steps.
+            self._fields[new_path] = self._fields.pop(path)
+            self._fields[new_path].on_change = lambda text: self._typed(new_path, text)
+        self._files_changed(new_path if self.item == path else self.item)
+
+    def start_delete_file(self, path):
         dialogs.ask_yes_no("Delete File", f"Delete {self.maker.code.name(path)}? Save deletes it from the mod.",
                            lambda confirmed: self.delete_file(path) if confirmed else None, destructive=True)
 
     def delete_file(self, path):
         self.maker.code.delete_file(path)
         self._fields.pop(path, None)
-        self._files_changed(self.maker.code.main)
+        self._files_changed(self.maker.code.main if self.item == path else self.item)
 
     def _files_changed(self, path):
-        """Show the new imports in main.py, and open a file. The change of main.py is one step for undo."""
+        """Show the new imports in the files, and open a file. The change of each file is one step for undo."""
         self._checked = None
-        main = self.maker.code.main
-        if main in self._fields and main in self.maker.code.texts:
-            text = self.maker.code.texts[main]
-            if self._fields[main].text != text:
-                self._fields[main].apply_edit(text, 0)
+        for changed, field in list(self._fields.items()):
+            text = self.maker.code.texts.get(changed)
+            if text is not None and field.text != text:
+                field.apply_edit(text, 0)
         self.maker.select_item(path)
 
     def start_delete(self):

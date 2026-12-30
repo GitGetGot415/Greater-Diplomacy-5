@@ -13,7 +13,7 @@ from tests.temp_mods import turn_on, use_temp_mods, write_mod_file
 import mod_loader
 from data import mod_changes, mod_code, queries
 from data.io import mod_assets
-from screens.editors import mod_maker
+from screens.editors import mod_maker, mod_maker_pages
 from ui import dialogs, sound_effects
 from ui.dialogs import pickers
 
@@ -311,19 +311,97 @@ class CodePageTests(PageCase):
         self.assertEqual(len(screen.items()), 2)
         self.assertFalse(screen.has_unsaved_changes())
 
+    def file_menu(self, screen, path):
+        """Right-click a file in the list. Returns the menu, and the function that gets its answer."""
+        event = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=3, pos=screen._item_buttons[path].rect.center)
+        self.assertTrue(screen.has_secondary_action_at(event.pos))
+        with mock.patch.object(mod_maker_pages, "open_dialog") as open_dialog:
+            screen.handle_events([event])
+        make_dialog, on_result = open_dialog.call_args.args
+        return make_dialog(self.surface), on_result
+
+    def choose(self, screen, path, label):
+        menu, on_result = self.file_menu(screen, path)
+        button = next(el for el in menu.elements if el.text == label)
+        self.assertFalse(button.disabled)
+        button.callback()
+        on_result(menu.result)
+
+    def rename(self, screen, path, name):
+        with mock.patch.object(dialogs, "ask_string", side_effect=lambda _title, _text, done, **_options: done(name)):
+            self.choose(screen, path, "Rename")
+
+    def test_only_a_right_click_on_a_file_opens_its_menu_and_main_must_stay(self):
+        write_mod_file(self.mod_id, "code/main.py", "")
+        screen = self.open("code")
+        menu, on_result = self.file_menu(screen, screen.item)
+        menu.draw(self.surface)
+        self.assertEqual({el.text: el.disabled for el in menu.elements}, {"Rename": True, "Delete": True, "Cancel": False})
+        menu.cancel()
+        on_result(menu.result)
+        self.assertFalse(screen.has_unsaved_changes())
+        self.assertFalse(screen.has_secondary_action_at((screen.list_rect.centerx, screen.list_rect.bottom - 100)))
+        screen.select_category("units")
+        self.assertFalse(screen.has_secondary_action_at(screen._item_buttons[screen.item].rect.center))
+
+    def test_new_file_is_between_the_search_and_the_list(self):
+        write_mod_file(self.mod_id, "code/main.py", "")
+        screen = self.open("code")
+        button = next(el for el in screen.elements if getattr(el, "text", None) == "New File")
+        self.assertLess(screen.search.rect.bottom, button.rect.top)
+        self.assertLessEqual(button.rect.bottom, screen.pane_rects()["items"].top)
+
+    def test_rename_file_waits_for_save_and_changes_the_imports(self):
+        write_mod_file(self.mod_id, "code/main.py", "from . import economy, war\n")
+        write_mod_file(self.mod_id, "code/economy.py", "A = 1\n")
+        write_mod_file(self.mod_id, "code/war.py", "from .economy import A\n")
+        screen = self.open("code")
+        paths = {label: path for label, path in screen.items()}
+        screen.select_item(paths["economy.py"])
+        screen.page.field.apply_edit("A = 2\n", 0)
+        field = screen.page.field
+        self.rename(screen, paths["economy.py"], "trade")
+        self.assertEqual(([label for label, _path in screen.items()], screen.page.field), (["main.py", "trade.py", "war.py"], field))
+        self.assertTrue(os.path.isfile(paths["economy.py"]))
+
+        # Typing goes to the new file, and another open file stays open.
+        field.apply_edit("A = 3\n", 0)
+        trade = screen.item
+        screen.select_item(paths["main.py"])
+        self.rename(screen, paths["war.py"], "WAR")
+        self.assertEqual((screen.item, self.shown(screen)), (paths["main.py"], "from . import trade, WAR\n"))
+        self.assertTrue(screen.save())
+        self.assertFalse(screen.has_unsaved_changes())
+        folder = os.path.dirname(trade)
+        self.assertEqual(sorted(os.listdir(folder)), ["WAR.py", "main.py", "trade.py"])
+        self.assertEqual((self.read(trade), self.read(os.path.join(folder, "WAR.py"))), ("A = 3\n", "from .trade import A\n"))
+        self.assertIsNone(mod_loader.read_mod(screen.mod.path).error)
+
+    def test_a_file_cannot_get_the_name_of_another_file(self):
+        write_mod_file(self.mod_id, "code/main.py", "from . import war\n")
+        write_mod_file(self.mod_id, "code/war.py", "")
+        write_mod_file(self.mod_id, "code/more/names.py", "")
+        screen = self.open("code")
+        path = next(path for label, path in screen.items() if label == "war.py")
+        for name in ("main", "MORE", "1st", "class"):
+            with self.subTest(name=name), mock.patch.object(dialogs, "show_error") as show_error:
+                self.rename(screen, path, name)
+                show_error.assert_called_once()
+        self.rename(screen, path, "war")
+        self.rename(screen, next(path for label, path in screen.items() if label == "more/names.py"), "war")
+        self.assertEqual([label for label, _path in screen.items()], ["main.py", "more/war.py", "war.py"])
+
     def test_delete_file_waits_for_save_and_removes_the_import(self):
         write_mod_file(self.mod_id, "code/main.py", "from . import economy, war\n")
         for name in ("economy", "war"):
             write_mod_file(self.mod_id, f"code/{name}.py", "A = 1\n")
         screen = self.open("code")
         paths = {label: path for label, path in screen.items()}
-        delete = lambda: next(el for el in screen.elements if getattr(el, "text", None) == "Delete File")
-        screen.select_item(paths["main.py"])
-        self.assertTrue(delete().disabled)
+        self.assertNotIn("Delete File", [getattr(el, "text", None) for el in screen.elements])
         for answer in (False, True):
             screen.select_item(paths["economy.py"])
             with mock.patch.object(dialogs, "ask_yes_no", side_effect=lambda _title, _text, done, **_options: done(answer)):
-                delete().callback()
+                self.choose(screen, paths["economy.py"], "Delete")
             self.assertEqual("economy.py" in [label for label, _path in screen.items()], not answer)
             self.assertEqual(screen.has_unsaved_changes(), answer)
         self.assertTrue(os.path.isfile(paths["economy.py"]))
