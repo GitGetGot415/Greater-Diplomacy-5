@@ -813,7 +813,7 @@ def _retaliate_ceasefire(move):
     elif not peace_scope.negotiation_role(move.country, move.target, nation_data):
         print(f"[AI GUARDRAIL] Aborting CEASEFIRE: {move.country} may not settle with {move.target}.")
     else:
-        move.queue("CEASEFIRE", move.target, move.worded("PROACTIVE_CEASEFIRE"))
+        move.queue("CEASEFIRE", move.target, move.worded("PROACTIVE_PEACE_TREATY"))
 
 
 def _retaliate_call_to_arms(move):

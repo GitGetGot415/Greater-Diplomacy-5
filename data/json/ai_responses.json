@@ -489,30 +489,33 @@
                "Your presence is an unacceptable obstacle."]}
   ],
 
-  "PROACTIVE_CEASEFIRE": [
+  "PROACTIVE_PEACE_TREATY": [
     {"when": {"strength": "weaker"},
      "lines": ["We have lost enough. We ask you to stop.",
                "Name terms we can live with and this ends today.",
-               "PLEASE PLEASE PLEASE PLEASE PLEASE"]},
+               "PLEASE PLEASE PLEASE PLEASE PLEASE",
+               "We propose terms while we still have terms to propose.",
+               "This war has cost us more than it can ever return. We sue for peace.",
+               "would you be so kind as to not kill us and agree to this deal please thank you",
+               "we would appreciate it if you agreed to stop fighting us..."]},
     {"when": {"strength": "stronger"},
      "lines": ["We could continue. We would rather not. Stand down and so will we.",
                "There is nothing further we need from this war. Let it end.",
-               "we're here to offer ya'll the opportunity to not be killed by us, just sign here"]},
-    {"lines": ["We offer terms for a ceasefire.",
+               "we're here to offer ya'll the opportunity to not be killed by us, just sign here",
+               "You are losing this war. Sign while we are still asking nicely.",
+               "These are our terms. The next ones will be worse.",
+               "We both know how this ends. Sign, and it ends sooner.",
+               "Agree to our terms or we're going to make you regret it.",
+               "You are weak. You are not winning this. But there is a way out of this war..."]},
+    {"lines": ["We offer terms. To end the war. Please.",
                "Neither of us is winning this. Let us stop pretending otherwise.",
-               "Enough. We propose the guns fall silent.",
-               "Had enough yet?"]}
-  ],
-
-  "PROACTIVE_PEACE_TREATY": [
-    {"when": {"strength": "weaker"},
-     "lines": ["We propose terms while we still have terms to propose.",
-               "This war has cost us more than it can ever return. We sue for peace.",
-               "would you be so kind as to not kill us and agree to this deal please thank you"]},
-    {"lines": ["This war has cost us both too much. We propose terms.",
+               "Enough!!! We propose the guns fall silent.",
+               "Had enough yet? Because we have.",
+               "This war has cost us both too much. We propose terms.",
                "Let us write an ending before one is written for us.",
                "We are ready to talk, if you are ready to listen.",
-               "I'd say this has gone on long enough, wouldn't you agree?"]}
+               "I'd say this has gone on long enough, wouldn't you agree?",
+               "We can end this now if you'd like."]}
   ],
 
   "PROACTIVE_TRADE": [
