@@ -10,6 +10,7 @@ from map_logic.ai import ai_tuning
 from data import queries
 from map_logic.ai import ai_evaluation, ai_prompts
 from map_logic.diplomacy import deal, war_score
+from tests.test_ai_responses import lines_for
 
 
 def nation(**over):
@@ -137,7 +138,7 @@ class FactionTests(VerdictTestCase):
         self.nation_data["Avaria"].update(at_war_with=["Carrow"], faction="Entente")
         verdict = self.verdict("FACTION_INVITE")
         self.assertFalse(verdict.accepted)
-        self.assertEqual(verdict.reason, ai_prompts.AI_FALLBACK_RESPONSES["CANT_JOIN_FACTION"])
+        self.assertIn(verdict.reason, lines_for("CANT_JOIN_FACTION"))
 
     def test_faction_mates_get_help(self):
         self.nation_data["Avaria"]["faction"] = "Entente"

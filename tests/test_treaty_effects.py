@@ -132,7 +132,7 @@ class TreatyEffectTests(unittest.TestCase):
         outcome = treaty_effects.apply_treaty_effect(
             host, "TRADE", "A", "B", {"give_materials": 500, "take_fuel": 100},
             escrow={"materials": 500})
-        self.assertEqual(outcome.blocked, ai_prompts.AI_FALLBACK_RESPONSES["TRADE_AT_WAR"])
+        self.assertIn(outcome.blocked, lines_for("TRADE_AT_WAR"))
         self.assertEqual(int(host.world.nation_data["A"].get("materials", 0)), before[0] + 500)
         self.assertEqual(int(host.world.nation_data["B"].get("fuel", 0) or 0), before[1])
 
