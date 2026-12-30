@@ -5,6 +5,8 @@ import os
 import unittest
 from unittest import mock
 
+import pygame
+
 from tests import app_harness
 from tests.temp_mods import turn_on, use_temp_mods, write_mod_file
 
@@ -14,6 +16,7 @@ from data import mod_changes, queries
 from data.session_state import REALTIME, TOURNAMENT
 from screens.editors import mod_maker
 from ui import dialogs
+from ui.dialogs.file_browser_screen import FileBrowserScreen
 from ui.widgets.ui_elements import TextField
 
 
@@ -167,17 +170,132 @@ class ModMakerTests(unittest.TestCase):
         screen.show_changes()
         self.assertEqual({key for key, tab in screen._tabs.items() if tab.unsaved}, {"details", "art", "sounds"})
 
+    def names(self, screen):
+        return [tab.item for tab in screen.editor_tabs]
+
+    def click(self, screen, position, button=1, up=None):
+        for kind, pos in ((pygame.MOUSEBUTTONDOWN, position), (pygame.MOUSEBUTTONUP, up or position)):
+            with mock.patch.object(pygame.mouse, "get_pos", return_value=pos):
+                screen.handle_events([pygame.event.Event(kind, button=button, pos=pos)])
+
+    def keep_items(self, screen, category, count):
+        """Open some items of a category so that each one keeps its tab. Returns the items."""
+        screen.select_category(category)
+        items = [item for _label, item in screen.items()][:count]
+        for item in items:
+            screen.select_item(item)
+            screen.active_tab.is_preview = False
+        return items
+
+    def test_the_next_item_replaces_a_tab_until_a_double_click_or_a_change_keeps_it(self):
+        screen = self.open()
+        self.assertEqual(self.names(screen), [])
+        screen.select_category("units")
+        first, second, third, fourth = [item for _label, item in screen.items()][:4]
+        self.assertEqual(self.names(screen), [first])
+        time = FileBrowserScreen.DOUBLE_CLICK_MS * 10
+        with mock.patch.object(pygame.time, "get_ticks", side_effect=lambda: time):
+            screen.select_row(second)
+            self.assertEqual(self.names(screen), [second])
+            # Two slow clicks are not a double click.
+            time += FileBrowserScreen.DOUBLE_CLICK_MS + 1
+            screen.select_row(second)
+            time += FileBrowserScreen.DOUBLE_CLICK_MS + 1
+            screen.select_row(third)
+            screen.select_row(third)
+            screen.select_row(fourth)
+        self.assertEqual(self.names(screen), [third, fourth])
+
+        row = screen.value_rows()[0]
+        screen.type_value(row.path, "5")
+        self.assertFalse(screen.active_tab.is_preview)
+        self.assertEqual([row.unsaved for row in screen.editor_tab_rows], [False, True])
+        screen.select_category("buildings")
+        self.assertEqual(self.names(screen)[:2], [third, fourth])
+        self.assertEqual(len(screen.editor_tabs), 3)
+
+    def test_the_tabs_go_between_categories_and_keep_the_place(self):
+        screen = self.open()
+        units = self.keep_items(screen, "units", 2)
+        screen.pane("values").value = -50
+        buildings = self.keep_items(screen, "buildings", 2)
+        self.assertEqual(self.names(screen), units + buildings)
+        self.assertEqual(screen.pane("values").value, 0)
+        screen.draw(self.surface)
+
+        self.click(screen, (screen.editor_tab_rows[1].rect.x + 5, screen.editor_tab_rows[1].rect.centery))
+        self.assertEqual((screen.category, screen.item, screen.pane("values").value), ("units", units[1], -50))
+        self.assertIn(screen.item, screen.item_rows)
+        # The left tabs return to the item that the player used last there.
+        screen.click_tab(screen.editor_tabs[2])
+        screen.select_category("units")
+        self.assertEqual(screen.item, units[1])
+        screen.select_category("buildings")
+        self.assertEqual(screen.item, buildings[0])
+        screen.select_category("details")
+        self.assertIsNone(screen.active_tab)
+        self.assertEqual(len(screen.editor_tab_rows), 4)
+        screen.draw(self.surface)
+
+    def test_a_closed_tab_keeps_its_changes_and_the_last_used_tab_opens(self):
+        screen = self.open()
+        units = self.keep_items(screen, "units", 3)
+        screen.type_value(screen.value_rows()[0].path, "5")
+        rows = screen.editor_tab_rows
+        # Only a press and a release on the cross close the tab.
+        self.click(screen, rows[2].close_rect.center, up=(rows[2].rect.x + 5, rows[2].rect.centery))
+        self.assertEqual(self.names(screen), units)
+        self.click(screen, rows[2].close_rect.center)
+        self.assertEqual((self.names(screen), screen.item), (units[:2], units[1]))
+        self.assertTrue(screen.has_unsaved_changes())
+        # The middle button closes a tab that is not open, and the open one stays.
+        self.click(screen, (screen.editor_tab_rows[0].rect.x + 5, screen.editor_tab_rows[0].rect.centery), button=2)
+        self.assertEqual((self.names(screen), screen.item), (units[1:2], units[1]))
+        self.click(screen, screen.editor_tab_rows[0].close_rect.center)
+        self.assertEqual((self.names(screen), screen.category, screen.item), ([], "details", None))
+        screen.draw(self.surface)
+        self.assertTrue(screen.save())
+        self.assertIn(units[2], self.data_file("units"))
+
+    def test_a_long_row_of_tabs_scrolls_to_the_open_one(self):
+        screen = self.open()
+        items = self.keep_items(screen, "units", 20)
+        area = screen.editor_tabs_rect
+        last = screen.editor_tab_rows[-1]
+        self.assertTrue(area.contains(last.rect))
+        self.assertFalse(area.colliderect(screen.editor_tab_rows[0].rect))
+        with mock.patch.object(pygame.mouse, "get_pos", return_value=area.center):
+            for _step in range(100):
+                screen.handle_events([pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=1)])
+        self.assertTrue(area.contains(screen.editor_tab_rows[0].rect))
+        self.assertEqual(screen.item, items[-1])
+        # A drag moves the row and is not a click.
+        value, start = screen.pane("editor_tabs").value, area.center
+        with mock.patch.object(pygame.mouse, "get_pos", return_value=start):
+            screen.handle_events([pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=start),
+                                  pygame.event.Event(pygame.MOUSEMOTION, pos=(start[0] - 60, start[1]), rel=(-60, 0), buttons=(1, 0, 0)),
+                                  pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=(start[0] - 60, start[1]))])
+        self.assertLess(screen.pane("editor_tabs").value, value)
+        self.assertEqual((screen.item, self.names(screen)), (items[-1], items))
+        # Closed tabs leave no empty space at the right.
+        for tab in screen.editor_tabs[1:]:
+            screen.close_tab(tab)
+        self.assertEqual(screen.pane("editor_tabs").value, 0)
+
     def test_the_areas_of_the_screen_do_not_overlap(self):
         screen = self.open()
         for category in mod_maker.CATEGORIES:
             screen.select_category(category)
             areas = [screen.tabs_rect, screen.editor_rect, screen.status_rect]
+            if screen.editor_tabs:
+                areas.append(screen.editor_tabs_rect)
             if category != "details":
                 areas.append(screen.list_rect)
             with self.subTest(category=category):
                 self.assertEqual([area.collidelistall(areas) for area in areas], [[index] for index in range(len(areas))])
                 for name, pane in screen.pane_rects().items():
-                    self.assertTrue((screen.list_rect if name == "items" else screen.editor_rect).contains(pane))
+                    area = {"items": screen.list_rect, "editor_tabs": screen.editor_tabs_rect}.get(name, screen.editor_rect)
+                    self.assertTrue(area.contains(pane))
 
     def test_save_waits_for_a_change_of_the_details(self):
         screen = self.open()

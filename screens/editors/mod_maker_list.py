@@ -1,5 +1,6 @@
 """The rows of the Mod Maker's list and tabs, their right-click menu, and dragging files between folders."""
 
+from dataclasses import dataclass
 from typing import NamedTuple
 
 import pygame
@@ -16,6 +17,8 @@ PLAIN_COLORS = (70, 70, 74), (100, 100, 106)
 #: The Mod Maker's own colors for the shared button colors. Red keeps its meaning.
 BUTTON_COLORS = {"green": ACCENT_COLORS, "blue": ACCENT_COLORS, "light_blue": PLAIN_COLORS}
 SELECTED_ROW_COLOR, HOVER_ROW_COLOR = (66, 66, 72), (54, 54, 58)
+#: An open item that the player does not see, and the line between two open items.
+TAB_COLOR, TAB_EDGE_COLOR = (46, 46, 48), (24, 24, 25)
 #: The text of a tab or an item that the mod changes.
 CHANGED_COLOR = c.UI_COLORS["orange"][1]
 
@@ -25,6 +28,8 @@ class MenuRow(Button):
     TEXT_X = 12
     DOT = 6
     INDENT, ARROW_W = 14, 14
+    #: The space at the right of the text, and the place of the dot in it.
+    RIGHT_W, DOT_X = 18, 12
 
     def __init__(self, rect, text, selected, callback, *, sound_kind, depth=0, is_open=None):
         """`depth` counts the folders around the row. `is_open` is None for a row that is not a folder."""
@@ -38,24 +43,33 @@ class MenuRow(Button):
         self.is_open = is_open
         self.indent = depth * self.INDENT
         self._text_x = self.TEXT_X + self.indent + (0 if is_open is None else self.ARROW_W)
-        self._label = text_utils.fit_text(text, self.font, rect.width - self._text_x - self.TEXT_X - self.DOT)
+        self._label = text_utils.fit_text(text, self.font, rect.width - self._text_x - self.RIGHT_W)
+
+    def _is_hovered(self, rect):
+        mouse = pygame.mouse.get_pos()
+        covered = self.hover_blocker is not None and self.hover_blocker.rect.collidepoint(mouse)
+        return rect.collidepoint(mouse) and not covered and not self.disabled
 
     def draw(self, surface):
         if not self.visible:
             return
-        mouse = pygame.mouse.get_pos()
-        covered = self.hover_blocker is not None and self.hover_blocker.rect.collidepoint(mouse)
-        if self.is_selected or self.is_marked or self.rect.collidepoint(mouse) and not covered and not self.disabled:
-            draw_pixel_panel(surface, self.rect, SELECTED_ROW_COLOR if self.is_selected else HOVER_ROW_COLOR, None,
-                             gradient_strength=0.3, border_width=0, recessed=self.is_pressed)
-        if self.is_selected:
-            surface.fill(ACCENT_COLORS[1], (self.rect.x, self.rect.y, 3, self.rect.height))
-        text = self.font.render(self._label, True, c.COLOR_DIM_BORDER if self.disabled else self.text_color)
+        self._draw_back(surface)
+        text = self._render_label()
         surface.blit(text, text.get_rect(midleft=(self.rect.x + self._text_x, self.rect.centery)))
         if self.is_open is not None:
             self._draw_arrow(surface)
         if self.unsaved:
-            surface.fill(c.UI_TEXT_BRIGHT, (self.rect.right - self.TEXT_X, self.rect.centery - self.DOT // 2, self.DOT, self.DOT))
+            surface.fill(c.UI_TEXT_BRIGHT, (self.rect.right - self.DOT_X, self.rect.centery - self.DOT // 2, self.DOT, self.DOT))
+
+    def _render_label(self):
+        return self.font.render(self._label, True, c.COLOR_DIM_BORDER if self.disabled else self.text_color)
+
+    def _draw_back(self, surface):
+        if self.is_selected or self.is_marked or self._is_hovered(self.rect):
+            draw_pixel_panel(surface, self.rect, SELECTED_ROW_COLOR if self.is_selected else HOVER_ROW_COLOR, None,
+                             gradient_strength=0.3, border_width=0, recessed=self.is_pressed)
+        if self.is_selected:
+            surface.fill(ACCENT_COLORS[1], (self.rect.x, self.rect.y, 3, self.rect.height))
 
     def _draw_arrow(self, surface):
         """An arrow of square steps that points down for an open folder, and right for a closed one."""
@@ -64,6 +78,84 @@ class MenuRow(Button):
             length = 8 - 2 * step
             part = (x + step, y - 2 + step, length, 1) if self.is_open else (x + 2 + step, y - 4 + step, 1, length)
             surface.fill(self.text_color, part)
+
+
+@dataclass(eq=False)
+class EditorTab:
+    """One open item of the Mod Maker."""
+    category: str
+    item: str
+    label: str = ""
+    #: Whether the next item that opens replaces this one. A change or a double click keeps the tab.
+    is_preview: bool = True
+    #: Where the player scrolled the values of the item.
+    scroll: int = 0
+    #: A higher number means that the player used the tab later.
+    used: int = 0
+
+
+class EditorTabRow(MenuRow):
+    """The button of an EditorTab, with a cross that closes it. The middle mouse button closes it too."""
+    CLOSE_W, CROSS = 20, 8
+    RIGHT_W, DOT_X = 48, 38
+    MAX_W = 240
+    #: The rows of pixels in one step of a slanted name.
+    SLANT = 4
+
+    def __init__(self, x, y, height, tab, label, selected, on_open, on_close):
+        width = min(self.MAX_W, fonts.get("button_small").size(label)[0] + self.TEXT_X + self.RIGHT_W)
+        super().__init__(pygame.Rect(x, y, width, height), label, selected, self._activate, sound_kind="select_sub_category")
+        self.tab = tab
+        self._on_open, self._on_close = on_open, on_close
+        self._closes = False
+
+    @property
+    def close_rect(self):
+        rect = pygame.Rect(0, 0, self.CLOSE_W, self.CLOSE_W)
+        rect.midright = self.rect.right - 5, self.rect.centery
+        return rect
+
+    def _activate(self):
+        (self._on_close if self._closes else self._on_open)()
+
+    def handle_event(self, event):
+        if event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+            if event.button == 2 and self.rect.collidepoint(event.pos):
+                event = pygame.event.Event(event.type, button=1, pos=self.close_rect.center)
+            at_cross = self.close_rect.collidepoint(event.pos)
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                self._closes = at_cross
+            elif self._closes != at_cross:
+                self.is_pressed = False
+        super().handle_event(event)
+
+    def _render_label(self):
+        text = super()._render_label()
+        if not self.tab.is_preview:
+            return text
+        # The next item replaces a tab with slanted text. Each step moves some rows of pixels to the right.
+        width, height = text.get_size()
+        slanted = pygame.Surface((width + height // self.SLANT, height), pygame.SRCALPHA)
+        for y in range(height):
+            slanted.blit(text, ((height - 1 - y) // self.SLANT, y), (0, y, width, 1))
+        return slanted
+
+    def _draw_back(self, surface):
+        color = EDITOR_PANEL_STYLES["mod_maker"]["color"] if self.is_selected else HOVER_ROW_COLOR if self._is_hovered(self.rect) else TAB_COLOR
+        draw_pixel_panel(surface, self.rect, color, None, gradient_strength=0.3, border_width=0)
+        surface.fill(TAB_EDGE_COLOR, (self.rect.right - 1, self.rect.y, 1, self.rect.height))
+        if self.is_selected:
+            surface.fill(ACCENT_COLORS[1], (self.rect.x, self.rect.y, self.rect.width - 1, 2))
+
+    def draw(self, surface):
+        super().draw(surface)
+        rect = self.close_rect
+        if self._is_hovered(rect):
+            draw_pixel_panel(surface, rect, PLAIN_COLORS[0], None, gradient_strength=0.3, border_width=0)
+        x, y = rect.centerx - self.CROSS // 2, rect.centery - self.CROSS // 2
+        for step in range(self.CROSS):
+            for left in (step, self.CROSS - 1 - step):
+                surface.fill(self.text_color, (x + left, y + step, 2, 1))
 
 
 class ContextMenu:

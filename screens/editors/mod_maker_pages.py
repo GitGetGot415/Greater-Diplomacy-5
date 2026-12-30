@@ -77,8 +77,11 @@ class Page:
         """Click a row that is not an item. Returns whether the page used the click."""
         return False
 
-    #: Whether the player drags a row of the list.
-    is_dragging = False
+    #: The key of the row that the player drags, or None.
+    dragged_item = None
+
+    def reveal(self, key):
+        """Make sure that the list has a row for an item that opens."""
 
     def handle_event(self, event):
         """Use an event before the elements of the screen get it. Returns whether they must not get it."""
@@ -431,7 +434,7 @@ class CodePage(Page):
 
     def marked_rows(self):
         code = self.maker.code
-        return [*([code.path(self._folder)] if self._folder in code.folders else ()), *([self._drag.key] if self._drag.is_active else ())]
+        return [code.path(self._folder)] if self._folder in code.folders else []
 
     def default_item(self):
         code = self.maker.code
@@ -456,8 +459,12 @@ class CodePage(Page):
         return self.maker.code.name(self.item).rpartition("/")[0] if self.item else ""
 
     @property
-    def is_dragging(self):
-        return self._drag.is_active
+    def dragged_item(self):
+        return self._drag.key if self._drag.is_active else None
+
+    def reveal(self, path):
+        name = self.maker.code.name(path)
+        self._closed = {folder for folder in self._closed if not name.startswith(f"{folder}/")}
 
     def handle_event(self, event):
         return self._drag.handle_event(event)
@@ -488,6 +495,7 @@ class CodePage(Page):
                 field = self._fields.pop(old)
                 field.on_change = lambda text, path=new: self._typed(path, text)
                 self._fields[new] = field
+        self.maker.move_tabs("code", paths)
         self._closed &= self.maker.code.folders
         self._closed.discard(folder)
         self._files_changed(paths.get(self.item, self.item))

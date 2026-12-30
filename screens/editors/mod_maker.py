@@ -18,10 +18,11 @@ from data import mod_changes, mod_code, queries
 from data.io import mod_assets
 from data.platform import sync_persisted_dir
 from screens.editors import mod_maker_pages
-from screens.editors.mod_maker_list import BUTTON_COLORS, CHANGED_COLOR, ContextMenu, MenuRow
+from screens.editors.mod_maker_list import BUTTON_COLORS, CHANGED_COLOR, ContextMenu, EditorTab, EditorTabRow, MenuRow
 from ui import dialogs
 from ui.background_styles import EDITOR_PANEL_STYLES
 from ui.dialogs import file_exchange
+from ui.dialogs.file_browser_screen import FileBrowserScreen
 from ui.navigation.modal_screen import ModalScreen
 from ui.navigation.screen import Screen
 from ui.rendering.font_manager import fonts
@@ -104,7 +105,7 @@ class ValueRow(NamedTuple):
 
 
 class ModMakerScreen(ModalScreen):
-    """A screen with the layout of a code editor: a title bar, the tabs, the list, the open item, and a status bar.
+    """A screen with the layout of a code editor: a title bar, the tabs, the list, the open items, and a status bar.
 
     It uses only the widgets of ModalScreen, and not the frozen parent screen and the popup panel.
     """
@@ -118,6 +119,7 @@ class ModMakerScreen(ModalScreen):
     TABS_W, TAB_H = 116, 42
     LIST_W, LIST_PAD = 256, 8
     LIST_CAPTION_H = 30
+    EDITOR_TAB_H = 34
     LIST_BUTTON_STEP = 36
     ITEM_ROW_H = 28
     SEARCH_H = 30
@@ -135,6 +137,8 @@ class ModMakerScreen(ModalScreen):
         self.background = None
         self.mod = None
         self._pages = {}
+        #: The open items, from left to right, and the one that the player sees. The details are not one of them.
+        self.editor_tabs, self.active_tab = [], None
         self.category = "details"
         self.manifest = dict.fromkeys((key for key, _label, _height in DETAILS), "")
         self.refresh_ui()
@@ -144,8 +148,8 @@ class ModMakerScreen(ModalScreen):
         self.back_state = "PRODUCTION" if in_game else "MODS"
         self.open(_open_mod, app.states["MAP"] if in_game else None, *_open_at)
 
-    def open(self, mod_id, game=None, category="details", item=None):
-        """Start a new draft of one mod. `game` is the game that a save changes at once, or None."""
+    def open(self, mod_id, game=None, category="details", item=None, tabs=()):
+        """Start a new draft of one mod. `game` is the game that a save changes at once, or None. `tabs` are open items."""
         self.mod = mod_loader.read_mod(mod_loader.mod_path(mod_id))
         self.title = f"Mod Maker: {self.mod.name}"
         self.map_screen = game
@@ -162,6 +166,11 @@ class ModMakerScreen(ModalScreen):
         self._families = {}
         #: {path of a value: the operation that its button shows}, for values without a change.
         self._operations = {}
+        self.editor_tabs, self.active_tab = list(tabs), None
+        #: Whether the next layout scrolls the list and the tabs to the open item.
+        self._reveals = False
+        #: (tab, time) of the last click on an item, to find a double click.
+        self._last_click = None, 0
         area = self.list_rect
         self.search = TextField(area.x + self.LIST_PAD, area.y + self.LIST_CAPTION_H, area.width - 2 * self.LIST_PAD, self.SEARCH_H,
                                 on_change=self._search)
@@ -289,9 +298,9 @@ class ModMakerScreen(ModalScreen):
         game, item = self.map_screen, self.item
         if game is not None:
             game.world.mod_data = mod_loader.with_current_ids(game.world.mod_data)
-        if self.category == "code" and item:
-            item = os.path.join(mod_loader.mod_path(name), os.path.relpath(item, old_path))
-        self.open(name, game, self.category, item)
+        paths = {path: os.path.join(mod_loader.mod_path(name), os.path.relpath(path, old_path)) for path in self.code.paths}
+        self.move_tabs("code", paths)
+        self.open(name, game, self.category, paths.get(item, item), self.editor_tabs)
 
     def _ask_about_conflict(self, path, retry):
         def answered(keep_mine):
@@ -329,11 +338,15 @@ class ModMakerScreen(ModalScreen):
 
     @property
     def page(self):
-        """The page of the open category, or None. It opens once, because some pages read many files."""
-        page_type = CATEGORIES[self.category].page
-        if page_type is not None and self.category not in self._pages:
-            self._pages[self.category] = page_type(self)
-        return self._pages.get(self.category)
+        """The page of the open category, or None."""
+        return self._page_of(self.category)
+
+    def _page_of(self, category):
+        """The page of a category, or None. It opens once, because some pages read many files."""
+        page_type = CATEGORIES[category].page
+        if page_type is not None and category not in self._pages:
+            self._pages[category] = page_type(self)
+        return self._pages.get(category)
 
     def _library(self):
         cache_key = CATEGORIES[self.category].cache_key
@@ -360,21 +373,23 @@ class ModMakerScreen(ModalScreen):
             return [(queries.get_tech_display_name(name), name) for name in self._library()]
         return [(name, name) for name in self._members()]
 
-    def _change_names(self, item):
-        """The names under which the data of the open category has the changes of one item."""
-        if self.category == mod_changes.RULES_FILE:
+    def _change_names(self, item, category):
+        """The names under which the data of a category has the changes of one item."""
+        if category == mod_changes.RULES_FILE:
             return [name for name, rule in mod_changes.RULES.items() if rule.category == item]
         return [item]
 
-    def is_changed(self, item):
-        if self.page:
-            return self.page.is_changed(item)
-        return any(name in self.data.get(self.category, {}) for name in self._change_names(item))
+    def is_changed(self, item, category):
+        page = self._page_of(category)
+        if page:
+            return page.is_changed(item)
+        return any(name in self.data.get(category, {}) for name in self._change_names(item, category))
 
-    def is_unsaved(self, item):
-        if self.page:
-            return self.page.is_unsaved(item)
-        return any(self.is_unsaved_change(self.category, name) for name in self._change_names(item))
+    def is_unsaved(self, item, category):
+        page = self._page_of(category)
+        if page:
+            return page.is_unsaved(item)
+        return any(self.is_unsaved_change(category, name) for name in self._change_names(item, category))
 
     def value_rows(self):
         """Every number of the open item."""
@@ -391,11 +406,16 @@ class ModMakerScreen(ModalScreen):
         return rows
 
     def select_category(self, category):
-        self.category = category
-        self.search.text = ""
-        self.search.active = False
-        self.pane("items").value = 0
-        self._open_item(None)
+        """Open a category at the item that the player used last in it, if that is still open."""
+        self._show(category, max((tab for tab in self.editor_tabs if tab.category == category), key=lambda tab: tab.used, default=None))
+
+    def _show(self, category, tab=None):
+        if category != self.category:
+            self.category = category
+            self.search.text = ""
+            self.search.active = False
+            self.pane("items").value = 0
+        self._open_item(tab and tab.item)
         self.refresh_ui()
 
     def select_item(self, item):
@@ -406,15 +426,74 @@ class ModMakerScreen(ModalScreen):
         """Click a row of the list. A page can have rows that are not items, such as folders."""
         if not (self.page and self.page.click_row(key)):
             self.select_item(key)
+            self._keep_after_double_click()
+
+    # ------------------------------------------------------------------ #
+    #                             OPEN ITEMS                              #
+    # ------------------------------------------------------------------ #
+
+    def _keep_after_double_click(self):
+        """The second quick click on an item keeps its tab."""
+        tab, now = self.active_tab, pygame.time.get_ticks()
+        if self._last_click[0] is tab and now - self._last_click[1] <= FileBrowserScreen.DOUBLE_CLICK_MS:
+            tab.is_preview = False
+        self._last_click = tab, now
+
+    def click_tab(self, tab):
+        self._show(tab.category, tab)
+        self._keep_after_double_click()
+
+    def close_tab(self, tab):
+        """Close an open item. Its changes stay in the draft. The details show when no item is open."""
+        self.editor_tabs.remove(tab)
+        if tab is not self.active_tab:
+            self.refresh_ui()
+            return
+        last = max(self.editor_tabs, key=lambda other: other.used, default=None)
+        self._show(last.category if last else "details", last)
+
+    def move_tabs(self, category, items):
+        """Follow items that have a new key. `items` has {old key: new key}."""
+        for tab in self.editor_tabs:
+            if tab.category == category:
+                tab.item = items.get(tab.item, tab.item)
+
+    def _new_tab(self, item):
+        """Add a tab in the place of the preview, or behind the open tab."""
+        tab = EditorTab(self.category, item)
+        preview = next((index for index, other in enumerate(self.editor_tabs) if other.is_preview), None)
+        if preview is not None:
+            self.editor_tabs[preview] = tab
+        elif self.active_tab in self.editor_tabs:
+            self.editor_tabs.insert(self.editor_tabs.index(self.active_tab) + 1, tab)
+        else:
+            self.editor_tabs.append(tab)
+        return tab
 
     def _open_item(self, item):
         """Open one entry of the left list. The name of a single level opens its family."""
-        keys = [key for _label, key in self.items()] if self.category != "details" else []
+        if self.active_tab:
+            self.active_tab.scroll = self.pane("values").value
+        labels = {key: label for label, key in self.items()} if self.category != "details" else {}
+        keys = list(labels)
         if item not in keys:
             families = self._members() if CATEGORIES[self.category].cache_key else {}
             item = next((family for family, names in families.items() if item in names), None) or (self.page and self.page.default_item()) or (keys[0] if keys else None)
-        self.item = item
-        self.pane("values").value = 0
+        # A deleted file is not open any more.
+        self.editor_tabs = [tab for tab in self.editor_tabs if tab.category != self.category or tab.item in labels]
+        tab = None
+        if item is not None:
+            tab = next((tab for tab in self.editor_tabs if (tab.category, tab.item) == (self.category, item)), None) or self._new_tab(item)
+            tab.used = max(other.used for other in self.editor_tabs) + 1
+        for other in self.editor_tabs:
+            if other.category == self.category:
+                other.label = labels[other.item]
+        if tab is not self.active_tab:
+            self._reveals = tab is not None
+            if tab and self.page:
+                self.page.reveal(item)
+        self.active_tab, self.item = tab, item
+        self.pane("values").value = tab.scroll if tab else 0
 
     # ------------------------------------------------------------------ #
     #                            ONE VALUE ROW                            #
@@ -462,10 +541,16 @@ class ModMakerScreen(ModalScreen):
         return pygame.Rect(area.right, area.y, self.LIST_W, area.height)
 
     @property
+    def editor_tabs_rect(self):
+        """The row of open items above the open one. It stays in place for the details, so that no tab moves under the mouse."""
+        area = self.list_rect
+        return pygame.Rect(area.right, area.y, c.SCREEN_WIDTH - area.right, self.EDITOR_TAB_H if self.editor_tabs else 0)
+
+    @property
     def editor_rect(self):
         """The area of the open item. The details have no list, so they use its area too."""
-        area = self.tabs_rect if self.category == "details" else self.list_rect
-        return pygame.Rect(area.right, area.y, c.SCREEN_WIDTH - area.right, area.height)
+        area, top = self.tabs_rect if self.category == "details" else self.list_rect, self.editor_tabs_rect.bottom
+        return pygame.Rect(area.right, top, c.SCREEN_WIDTH - area.right, area.bottom - top)
 
     @property
     def status_rect(self):
@@ -481,13 +566,17 @@ class ModMakerScreen(ModalScreen):
         y = area.y + self.HEADER_H + self.COLUMNS_H
         return pygame.Rect(area.x, y, area.width, area.bottom - y)
 
+    def pane_scroll_axis(self, name):
+        return "x" if name == "editor_tabs" else "y"
+
     def pane_rects(self):
+        rects = {"editor_tabs": self.editor_tabs_rect} if self.editor_tabs else {}
         if self.category == "details":
-            return {}
+            return rects
         area = self.list_rect
         above, below = (self.LIST_BUTTON_STEP if buttons else 0 for buttons in self._list_buttons())
         top = self.search.rect.bottom + self.LIST_PAD + above
-        rects = {"items": pygame.Rect(area.x, top, area.width, area.bottom - self.LIST_PAD - below - top)}
+        rects["items"] = pygame.Rect(area.x, top, area.width, area.bottom - self.LIST_PAD - below - top)
         if not self.page or self.page.HAS_ROWS:
             rects["values"] = self.values_rect
         return rects
@@ -508,6 +597,7 @@ class ModMakerScreen(ModalScreen):
             self._tabs[key] = tab
         for name, rect in self.pane_rects().items():
             self.pane(name).content_rect = rect
+        self._add_editor_tabs()
         self._rows = []
         if self.category == "details":
             self._add_details()
@@ -518,6 +608,7 @@ class ModMakerScreen(ModalScreen):
                 self.page.build(self.values_rect)
             else:
                 self._add_values()
+        self._reveals = False
         self.show_changes()
 
     def show_changes(self):
@@ -528,8 +619,13 @@ class ModMakerScreen(ModalScreen):
             tab.text_color = CHANGED_COLOR if key in changed else c.UI_TEXT_LIGHT
             tab.unsaved = key in unsaved
         for key, row in self.item_rows.items():
-            row.text_color = CHANGED_COLOR if self.is_changed(key) else c.UI_TEXT_LIGHT
-            row.unsaved = self.is_unsaved(key)
+            row.text_color = CHANGED_COLOR if self.is_changed(key, self.category) else c.UI_TEXT_LIGHT
+            row.unsaved = self.is_unsaved(key, self.category)
+        for row in self.editor_tab_rows:
+            tab = row.tab
+            row.text_color = CHANGED_COLOR if self.is_changed(tab.item, tab.category) else c.UI_TEXT_LIGHT
+            row.unsaved = self.is_unsaved(tab.item, tab.category)
+            tab.is_preview = tab.is_preview and not row.unsaved
         for path, field, button in self._resets:
             # Reset also clears a chosen operation, and text that is not a number yet.
             button.disabled = self.change_at(path) is None and not field.text and self._operation(path) == "set"
@@ -559,12 +655,36 @@ class ModMakerScreen(ModalScreen):
             self.elements.append(field)
             y += height + 34
 
+    def _add_editor_tabs(self):
+        """Add the open items. The mouse wheel and a drag move them sideways when the row is too short."""
+        area, pane = self.editor_tabs_rect, self.pane("editor_tabs")
+        # Two files can have one name in different folders. Then their tabs show the folders.
+        names = [tab.label.rsplit("/", 1)[-1] for tab in self.editor_tabs]
+        self.editor_tab_rows, x = [], 0
+        for tab, name in zip(self.editor_tabs, names):
+            row = EditorTabRow(x, area.y, area.height, tab, name if names.count(name) == 1 else tab.label, tab is self.active_tab,
+                               lambda t=tab: self.click_tab(t), lambda t=tab: self.close_tab(t))
+            self.editor_tab_rows.append(row)
+            x = row.rect.right
+        pane.limit = min(0, area.width - x)
+        shown = next((row.rect for row in self.editor_tab_rows if self._reveals and row.is_selected), None)
+        if shown:
+            pane.value = max(min(pane.value, area.width - shown.right), -shown.x)
+        pane.scroll_by(0)
+        pane.guard = self.content_hover_guard(pane)
+        for row in self.editor_tab_rows:
+            row.rect.x += area.x + pane.value
+            self.add_pane_row("editor_tabs", row)
+
     def _add_items(self):
         rect = self.pane_rects()["items"]
         self.elements.append(self.search)
         tree = self.page.tree_rows() if self.page and not self.search.text else None
         # (label, key, the folders around it, whether a folder is open)
         items = tree or [(label, key, 0, None) for label, key in text_utils.filter_picker_items(self.items(), self.search.text)]
+        if self._reveals:
+            keys = [key for _label, key, _depth, _is_open in items]
+            self.pane("items").ensure_row_visible(keys.index(self.item) if self.item in keys else None, self.ITEM_ROW_H, rect.height)
         for index, y in self.pane_rows("items", len(items), rect.y, rect.height, self.ITEM_ROW_H):
             label, key, depth, is_open = items[index]
             row = MenuRow(pygame.Rect(rect.x, y, rect.width - self.SCROLLBAR_W, self.ITEM_ROW_H), label, key == self.item,
@@ -650,7 +770,7 @@ class ModMakerScreen(ModalScreen):
     @property
     def listening_for(self):
         # The menu and a drag use every key, so that Escape stops only them.
-        return self.menu is not None or self.page is not None and self.page.is_dragging or super().listening_for
+        return self.menu is not None or self.page is not None and self.page.dragged_item is not None or super().listening_for
 
     def handle_events(self, events):
         for event in events:
@@ -692,6 +812,8 @@ class ModMakerScreen(ModalScreen):
             marked = {self._menu_item, *(self.page.marked_rows() if self.page else ())}
             for key, row in self.item_rows.items():
                 row.is_marked = key in marked
+                # A dragged row shows only at the mouse, and its place stays free.
+                row.visible = not self.page or key != self.page.dragged_item
         # ModalScreen draws the parent screen and a popup panel.
         Screen.draw(self, surface)
         if self.page:
@@ -707,6 +829,9 @@ class ModMakerScreen(ModalScreen):
                   ("_status", self.status_rect)]
         if self.category != "details":
             panels.append(("_list", self.list_rect))
+        if self.editor_tabs:
+            area = self.editor_tabs_rect
+            panels.append(("_list", pygame.Rect(self.editor_rect.x, area.y, area.right - self.editor_rect.x, area.height)))
         for name, rect in panels:
             draw_pixel_background(surface, rect, EDITOR_PANEL_STYLES[f"mod_maker{name}"])
 
@@ -751,7 +876,8 @@ class ModMakerScreen(ModalScreen):
             for x, text in ((self.GAME_X, "Game"), (self.OPERATION_X, "Change"), (self.RESULT_X, "New Value")):
                 self.label(surface, text, (rect.x + x, rect.y - self.COLUMNS_H + 4))
         for name, pane in self.pane_rects().items():
-            self.draw_pane_scrollbar(surface, name, pane.right - self.SCROLLBAR_W, pane.y, pane.height)
+            if name != "editor_tabs":
+                self.draw_pane_scrollbar(surface, name, pane.right - self.SCROLLBAR_W, pane.y, pane.height)
 
     def _draw_values(self, surface):
         if self.page:

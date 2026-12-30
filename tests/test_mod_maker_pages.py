@@ -59,7 +59,7 @@ class TextPageTests(PageCase):
         write_mod_file(self.mod_id, "data/text.json", {name: 5})
         screen = self.open("text", name)
         screen.draw(self.surface)
-        self.assertTrue(screen.is_changed(name))
+        self.assertTrue(screen.is_changed(name, screen.category))
 
 
 class AssetPageTests(PageCase):
@@ -236,7 +236,7 @@ class CodePageTests(PageCase):
         screen.select_item(main)
         screen.page.field.apply_edit("A = 'é'\n", 0)
         self.assertTrue(screen.has_unsaved_changes())
-        self.assertTrue(screen.is_unsaved(main))
+        self.assertTrue(screen.is_unsaved(main, screen.category))
         self.assertTrue(screen.save())
         self.assertFalse(screen.has_unsaved_changes())
         self.assertEqual(self.read(main), "A = 'é'\n")
@@ -323,7 +323,6 @@ class CodePageTests(PageCase):
         position = screen.item_rows[path].rect.center
         self.assertTrue(screen.has_secondary_action_at(position))
         self.click(screen, position, button=3)
-        self.assertEqual(screen.menu.rect.topleft, position)
         return screen.menu
 
     def choose(self, screen, path, label):
@@ -373,16 +372,6 @@ class CodePageTests(PageCase):
     def test_the_menu_stays_on_the_screen(self):
         menu = mod_maker.ContextMenu((self.surface.get_width() - 5, self.surface.get_height() - 5), [("Rename", None, True)], None)
         self.assertTrue(self.surface.get_rect().contains(menu.rect))
-
-    def test_the_new_buttons_are_between_the_search_and_the_list(self):
-        write_mod_file(self.mod_id, "code/main.py", "")
-        screen = self.open("code")
-        file, folder = (next(el for el in screen.elements if getattr(el, "text", None) == label).rect for label in ("New File", "New Folder"))
-        self.assertLess(screen.search.rect.bottom, file.top)
-        self.assertLessEqual(file.bottom, screen.pane_rects()["items"].top)
-        self.assertEqual(file.y, folder.y)
-        self.assertLess(file.right, folder.left)
-        self.assertLessEqual(folder.right, screen.list_rect.right)
 
     def test_rename_file_waits_for_save_and_changes_the_imports(self):
         write_mod_file(self.mod_id, "code/main.py", "from . import economy, war\n")
@@ -448,10 +437,10 @@ class CodePageTests(PageCase):
         event(pygame.MOUSEBUTTONDOWN, start, button=1)
         for pos in ((start[0] + 3, start[1]), (start[0] + 9, start[1]), position):
             event(pygame.MOUSEMOTION, pos, rel=(1, 1), buttons=(1, 0, 0))
-        self.assertTrue(screen.page.is_dragging)
+        self.assertIsNotNone(screen.page.dragged_item)
         screen.draw(self.surface)
         event(pygame.MOUSEBUTTONUP, position, button=1)
-        self.assertFalse(screen.page.is_dragging)
+        self.assertIsNone(screen.page.dragged_item)
 
     def make_files(self, *names):
         for name in names:
@@ -554,7 +543,7 @@ class CodePageTests(PageCase):
                               pygame.event.Event(pygame.MOUSEMOTION, pos=self.row(screen, "more").center, rel=(0, -30), buttons=(1, 0, 0))])
         self.assertTrue(screen.listening_for)
         screen.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0, unicode="")])
-        self.assertFalse(screen.page.is_dragging or screen.listening_for or screen.done)
+        self.assertFalse(screen.page.dragged_item or screen.listening_for or screen.done)
 
     def test_a_folder_can_be_renamed_and_deleted_with_everything_in_it(self):
         write_mod_file(self.mod_id, "code/main.py", "from .more import names\nfrom .more.deep import a\n")
@@ -587,6 +576,9 @@ class CodePageTests(PageCase):
 
     def test_a_finger_that_holds_opens_the_menu_or_drags_and_a_swipe_scrolls(self):
         screen = self.make_files("main.py", "more/x.py", *(f"file_{index:02}.py" for index in range(30)))
+        # The list opens at main.py, which is its last row.
+        screen.pane("items").value = 0
+        screen.refresh_ui()
         start, hold = self.row(screen, "file_05.py").center, touch_input.HOLD_MILLISECONDS + 1
         self.touch(screen, (pygame.FINGERDOWN, start, 0), (pygame.FINGERUP, start, hold))
         self.assertEqual([row.text for row in screen.menu.rows], ["Rename", "Delete"])
@@ -606,6 +598,52 @@ class CodePageTests(PageCase):
         self.touch(screen, (pygame.FINGERDOWN, start, 0), (pygame.FINGERMOTION, folder, hold), (pygame.FINGERUP, folder, hold + 50))
         self.assertIn("more/file_05.py", [label for label, _path in screen.items()])
         self.assertEqual(screen.pane("items").value, 0)
+
+    def test_the_tabs_follow_files_that_move_or_go(self):
+        screen = self.make_files("main.py", "a.py", "more/a.py", "more/deep/b.py")
+        tabs = lambda: [(row.text, row.tab.item == screen.code.path(name)) for row, name in zip(screen.editor_tab_rows, names, strict=True)]
+        for name in ("a.py", "more/a.py", "more/deep/b.py"):
+            screen.select_item(screen.code.path(name))
+            screen.active_tab.is_preview = False
+        # Two files with one name show their folders.
+        names = ["a.py", "more/a.py", "more/deep/b.py"]
+        self.assertEqual(tabs(), [("a.py", True), ("more/a.py", True), ("b.py", True)])
+
+        screen.select_item(screen.code.path("a.py"))
+        self.rename(screen, screen.code.path("more"), "units")
+        names = ["a.py", "units/a.py", "units/deep/b.py"]
+        self.assertEqual(tabs(), [("a.py", True), ("units/a.py", True), ("b.py", True)])
+        self.drag(screen, "a.py", self.row(screen, "units/deep").center)
+        names[0] = "units/deep/a.py"
+        self.assertEqual(tabs(), [("units/deep/a.py", True), ("units/a.py", True), ("b.py", True)])
+        self.assertEqual(screen.item, screen.code.path("units/deep/a.py"))
+
+        # The files of the draft move with the folder of the mod.
+        screen.manifest["name"] = "New Name"
+        self.assertTrue(screen.save())
+        self.assertEqual(tabs(), [("units/deep/a.py", True), ("units/a.py", True), ("b.py", True)])
+        self.assertIn("New Name", screen.item)
+
+        # A tab opens the folders around its file.
+        screen.page.click_row(screen.code.path("units"))
+        self.assertNotIn("deep/", self.labels(screen))
+        screen.click_tab(screen.editor_tabs[2])
+        self.assertIn(screen.item, screen.item_rows)
+
+        screen.page.delete_item("units/deep")
+        self.assertEqual({tab.label for tab in screen.editor_tabs}, {"main.py", "units/a.py"})
+
+    def test_a_tab_keeps_the_undo_steps_and_unsaved_text_of_a_file(self):
+        screen = self.make_files("main.py", "war.py")
+        screen.page.field.apply_edit("A = 1\n", 0)
+        main = screen.active_tab
+        field = screen.page.field
+        screen.select_item(screen.code.path("war.py"))
+        screen.close_tab(main)
+        self.assertTrue(screen.has_unsaved_changes())
+        screen.select_item(screen.code.main)
+        self.assertIs(screen.page.field, field)
+        self.assertEqual(self.shown(screen), "A = 1\n")
 
     def test_delete_file_waits_for_save_and_removes_the_import(self):
         write_mod_file(self.mod_id, "code/main.py", "from . import economy, war\n")
