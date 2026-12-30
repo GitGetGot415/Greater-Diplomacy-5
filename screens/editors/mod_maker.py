@@ -77,12 +77,17 @@ def mod_state(info):
     return ModState("", "green" if info["enabled"] else "grey")
 
 
+def changed_tabs(data, assets, has_code):
+    """The keys of the CATEGORIES that have content in a mod, in tab order. `data` and `assets` are names."""
+    sounds = [name for name in assets if name.lower().endswith(mod_assets.SOUND_EXTENSIONS)]
+    changed = {*data, *(("code",) if has_code else ()), *(("sounds",) if sounds else ()),
+               *(("art",) if len(assets) > len(sounds) else ())}
+    return [key for key in CATEGORIES if key in changed]
+
+
 def changed_categories(info):
     """The labels of the tabs that have content in a mod, from a result of mod_loader.describe_mod."""
-    sounds = [name for name in info["assets"] if name.lower().endswith(mod_assets.SOUND_EXTENSIONS)]
-    changed = {*info["data"], *(("code",) if info["has_code"] else ()), *(("sounds",) if sounds else ()),
-               *(("art",) if len(info["assets"]) > len(sounds) else ())}
-    return [category.label for key, category in CATEGORIES.items() if key in changed]
+    return [CATEGORIES[key].label for key in changed_tabs(info["data"], info["assets"], info["has_code"])]
 
 
 class ValueRow(NamedTuple):
@@ -127,6 +132,7 @@ class ModMakerScreen(ModalScreen):
         self.panel_rect = pygame.Rect(self.MARGIN, self.PANEL_Y, c.SCREEN_WIDTH - 2 * self.MARGIN,
                                       c.SCREEN_HEIGHT - self.MARGIN - self.PANEL_Y)
         self.mod = None
+        self._pages = {}
         self.category = "details"
         self.manifest = dict.fromkeys((key for key, _label, _height in DETAILS), "")
         self.refresh_ui()
@@ -196,6 +202,10 @@ class ModMakerScreen(ModalScreen):
 
     def set_change(self, path, change):
         """Store one change. None removes it, and its empty parents, from the mod."""
+        self._store_change(path, change)
+        self.show_changes()
+
+    def _store_change(self, path, change):
         if change is not None:
             node = self.data
             for key in path[:-1]:
@@ -414,15 +424,17 @@ class ModMakerScreen(ModalScreen):
         self.elements = [make_back_button(self.exit_screen)]
         if self.mod is None:
             return
+        #: The controls whose color or state follows the draft: {tab or item: button}, and (path, field, button) for each Reset.
+        self._tabs, self._item_buttons, self._resets = {}, {}, []
         self._add_header()
         tab_w = (p.width + self.TAB_GAP) // len(CATEGORIES) - self.TAB_GAP
         for index, (key, category) in enumerate(CATEGORIES.items()):
-            tab = self.button(p.x + index * (tab_w + self.TAB_GAP), self.TAB_Y, tab_w,
-                              "green" if key == self.category else "light_blue", category.label,
+            tab = self.button(p.x + index * (tab_w + self.TAB_GAP), self.TAB_Y, tab_w, "light_blue", category.label,
                               lambda k=key: self.select_category(k), sound_kind="select_category")
             tab.rect.height = self.TAB_H
             tab.is_selected = key == self.category
             self.elements.append(tab)
+            self._tabs[key] = tab
         for name, rect in self.pane_rects().items():
             self.pane(name).content_rect = rect
         self._rows = []
@@ -435,6 +447,23 @@ class ModMakerScreen(ModalScreen):
                 self.page.build(self.values_rect)
             else:
                 self._add_values()
+        self.show_changes()
+
+    def show_changes(self):
+        """Update the controls that follow the draft. The fields stay, so the player can continue to type."""
+        changed = changed_tabs([name for name, changes in self.data.items() if changes], self.files, bool(self.code.paths))
+        for key, tab in self._tabs.items():
+            tab.set_palette("orange" if key in changed else "green" if key == self.category else "light_blue")
+        for key, button in self._item_buttons.items():
+            button.set_palette("orange" if self.is_changed(key) else "blue")
+        for path, field, button in self._resets:
+            # Reset also clears a chosen operation, and text that is not a number yet.
+            button.disabled = self.change_at(path) is None and not field.text and self._operation(path) == "set"
+        self._save_button.disabled = not self.has_unsaved_changes()
+
+    def _set_detail(self, key, text):
+        self.manifest[key] = text
+        self.show_changes()
 
     def _add_header(self):
         size, step = self.HEADER_BUTTON_SIZE, self.HEADER_BUTTON_SIZE[0] + self.HEADER_GAP
@@ -443,9 +472,10 @@ class ModMakerScreen(ModalScreen):
                                     font_preset="button_small")
         # A broken mod can still be turned off.
         toggle.disabled = not self.info["valid"] and not self.info["enabled"]
+        self._save_button = Button(x - step, self.HEADER_Y, size, "green", "Save", self.save, font_preset="button_small")
         self.elements += [
             toggle,
-            Button(x - step, self.HEADER_Y, size, "green", "Save", self.save, font_preset="button_small"),
+            self._save_button,
             Button(x, self.HEADER_Y, size, "blue", "Export", self.export, font_preset="button_small"),
         ]
 
@@ -454,7 +484,7 @@ class ModMakerScreen(ModalScreen):
         y = area.y
         for key, _label, height in DETAILS:
             field = TextField(area.x, y + 22, self.DETAIL_W, height, self.manifest[key], wrap=height > 40,
-                              on_change=lambda text, k=key: self.manifest.__setitem__(k, text))
+                              on_change=lambda text, k=key: self._set_detail(k, text))
             self.elements.append(field)
             y += height + 34
 
@@ -465,10 +495,10 @@ class ModMakerScreen(ModalScreen):
         for index, y in self.pane_rows("items", len(items), rect.y, rect.height, self.ITEM_ROW_H):
             label, key = items[index]
             width = self.ITEMS_W - self.SCROLLBAR_W - 6
-            button = self.button(rect.x, y, width, "orange" if self.is_changed(key) else "blue",
-                                 text_utils.truncate_chars(label, width // 9), lambda k=key: self.select_item(k),
-                                 sound_kind="select_sub_category")
+            button = self.button(rect.x, y, width, "blue", text_utils.truncate_chars(label, width // 9),
+                                 lambda k=key: self.select_item(k), sound_kind="select_sub_category")
             button.is_selected = key == self.item
+            self._item_buttons[key] = button
             self.add_pane_row("items", button)
 
     def _search(self, _text):
@@ -500,6 +530,7 @@ class ModMakerScreen(ModalScreen):
         field.disabled = not simple
         reset = self.button(rect.right - self.SCROLLBAR_W - self.RESET_W - 10, button_y, self.RESET_W, "red", "Reset",
                             lambda: self.reset_value(row.path), preset="tiny_square")
+        self._resets.append((row.path, field, reset))
         for element in (operation_button, field, reset):
             element.rect.height = self.FIELD_H
             self.add_pane_row("values", element)

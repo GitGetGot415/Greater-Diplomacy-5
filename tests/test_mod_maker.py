@@ -8,6 +8,7 @@ from unittest import mock
 from tests import app_harness
 from tests.temp_mods import turn_on, use_temp_mods, write_mod_file
 
+import data.constants as c
 import mod_loader
 from data import mod_changes, queries
 from data.session_state import REALTIME, TOURNAMENT
@@ -130,6 +131,39 @@ class ModMakerTests(unittest.TestCase):
         self.press(screen, "Mod: ON")
         self.assertFalse(mod_loader.is_mod_active(self.mod_id))
         self.assertEqual(queries.get_unit_library()[name]["health"], before)
+
+    def test_tabs_items_and_buttons_follow_the_draft_while_the_player_types(self):
+        screen = self.open(category=mod_changes.RULES_FILE)
+        field = next(el for el in screen.elements if isinstance(el, TextField) and el is not screen.search)
+        controls = {label: next(el for el in screen.elements if getattr(el, "text", None) == label)
+                    for label in ("Save", "Reset", mod_maker.CATEGORIES[mod_changes.RULES_FILE].label, screen.item)}
+        *buttons, tab, item = controls.values()
+        orange = c.UI_COLORS["orange"][0]
+
+        def shown():
+            self.assertIn(field, screen.elements)
+            return [button.disabled for button in buttons], tab.color == orange, item.color == orange
+
+        unchanged, changed = ([True, True], False, False), ([False, False], True, True)
+        self.assertEqual(shown(), unchanged)
+        field.set_text("0.25")
+        self.assertEqual(shown(), changed)
+        field.set_text("")
+        self.assertEqual(shown(), unchanged)
+
+        field.set_text("0.25")
+        self.assertTrue(screen.save())
+        save, reset = (next(el for el in screen.elements if getattr(el, "text", None) == label) for label in ("Save", "Reset"))
+        self.assertEqual((save.disabled, reset.disabled), (True, False))
+
+    def test_save_waits_for_a_change_of_the_details(self):
+        screen = self.open()
+        save = next(el for el in screen.elements if getattr(el, "text", None) == "Save")
+        field = next(el for el in screen.elements if isinstance(el, TextField))
+        name = field.text
+        for text, disabled in (("Another Name", False), (name, True)):
+            field.set_text(text)
+            self.assertEqual(save.disabled, disabled)
 
     def test_edit_and_back_go_between_the_mods_screen_and_the_mod_maker(self):
         mods, maker = self.controller.states["MODS"], self.controller.states["MOD_MAKER"]
