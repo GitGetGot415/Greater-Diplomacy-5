@@ -35,7 +35,7 @@ class ModEventCase(unittest.TestCase):
         self.addCleanup(mod_changes.reload_content)
 
     def use(self, **data):
-        mod = mod_loader.Mod(MOD, "", {"name": "Event Mod"}, data=data)
+        mod = mod_loader.Mod(MOD, "", data=data)
         patcher = mock.patch.object(mod_loader, "active_mods", return_value=[mod])
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -148,7 +148,7 @@ class MissingModTests(ModEventCase):
             self.save(folder, saved)
             message = load_map.missing_mods(folder)
             self.assertIn("Gone Mod", message)
-            self.assertNotIn("Event Mod", message)
+            self.assertNotIn(MOD, message)
             for damaged in ([], "text", [5], [{}]):
                 self.save(folder, damaged)
                 self.assertIsNone(load_map.missing_mods(folder))

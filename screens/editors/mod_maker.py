@@ -149,7 +149,7 @@ class ModMakerScreen(ModalScreen):
         self.title = f"Mod Maker: {self.mod.name}"
         self.map_screen = game
         self.scrolls.clear()
-        self.manifest = {key: self.mod.manifest.get(key, "") for key, _label, _height in DETAILS}
+        self.manifest = {key: self.mod.manifest.get(key, "") for key, _label, _height in DETAILS} | {"name": self.mod.name}
         self.data = copy.deepcopy(self.mod.data)
         #: {name of a game asset: the file that replaces it, or an image that is not saved yet}
         self.files = dict(self.mod.assets)
@@ -229,7 +229,7 @@ class ModMakerScreen(ModalScreen):
         If another program changed the same code file, the player chooses a version first, and then `retry` runs.
         """
         name = self.manifest["name"].strip()
-        error = mod_loader.name_error(name, self.mod.id)
+        error = mod_loader.name_error(name, self.mod.id) if name != self.mod.id else None
         if error:
             dialogs.show_error("Mod Maker", error)
             return False
@@ -239,8 +239,8 @@ class ModMakerScreen(ModalScreen):
                 self._ask_about_conflict(conflict, retry or self.save)
                 return False
             # Another program can change mod.json, so keep the keys that this screen does not show.
-            mod_loader.write_manifest(self.mod.path, {**mod_loader.read_mod(self.mod.path).manifest, **self.manifest,
-                                                         "name": self.mod.id})
+            details = {key: text for key, text in self.manifest.items() if key != "name"}
+            mod_loader.write_manifest(self.mod.path, {**mod_loader.read_mod(self.mod.path).manifest, **details})
             mod_loader.write_mod_data(self.mod.id, self.data)
             self._write_files()
             self.code.write()

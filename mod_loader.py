@@ -3,16 +3,15 @@
 A mod is a folder in mods/. The folder name is the mod's ID and the name that the player sees.
 
     mods/better_infantry/
-        mod.json        name, author, description, and other details
+        mod.json        author, description, and other details
         data/           optional JSON changes to the game's content (data/mod_changes.py applies them)
         assets/         optional art and sounds that replace the game's files with the same path
         code/main.py    optional Python that uses the modding module
 
 A mod without code can run nothing on the player's computer.
 
-mod.json keys, all optional except name:
+mod.json keys, all optional:
 
-    name         the same as the folder name. match_folder_names() corrects a difference
     old_names    earlier folder names, which older saves can contain. rename_mod() writes them
     author, description          text for the Mods screen
     sandbox      "auto" follows the player's Restricted setting (default), "on" always restricts the mod,
@@ -286,7 +285,7 @@ def read_mod(path):
     """Read and check a mod folder without running its code. Mod.error says what is wrong with it."""
     mod = Mod(os.path.basename(path), path)
     try:
-        mod.manifest = _read_manifest(path)
+        mod.manifest = read_manifest(path)
         data_dir = os.path.join(path, DATA_DIR)
         if os.path.isdir(data_dir):
             for name in sorted(os.listdir(data_dir)):
@@ -324,10 +323,10 @@ def _read_json(path, label):
     return data
 
 
-def _read_manifest(path):
+def read_manifest(path):
     manifest = _read_json(os.path.join(path, MOD_FILE), MOD_FILE)
-    if not isinstance(manifest.get("name"), str) or not manifest["name"].strip():
-        raise modding.ModError(f"{MOD_FILE} needs a name")
+    # Mods from older versions of the game have a name here. The folder name is the only name.
+    manifest.pop("name", None)
     for key in ("author", "description"):
         if not isinstance(manifest.get(key, ""), str):
             raise modding.ModError(f"{MOD_FILE}: {key} must be text")
@@ -370,22 +369,19 @@ def create_mod(name, author=""):
     if error:
         raise modding.ModError(error)
     os.makedirs(mod_path(name))
-    write_manifest(mod_path(name), {"name": name, "author": author, "description": ""})
+    write_manifest(mod_path(name), {"author": author, "description": ""})
     return name
 
 
 def rename_mod(mod_id, name):
-    """Give a mod's folder and mod.json one name. Check it with name_error first.
+    """Give a mod's folder a new name. Check it with name_error first.
 
     The mod keeps its settings, its code continues to run, and older saves still find it through old_names.
     """
-    manifest = {**_read_manifest(mod_path(mod_id)), "name": name}
-    if name != mod_id:
-        os.rename(mod_path(mod_id), mod_path(name))
-        manifest["old_names"] = list(dict.fromkeys([*(old for old in _old_names(manifest) if old != name), mod_id]))
+    manifest = read_manifest(mod_path(mod_id))
+    os.rename(mod_path(mod_id), mod_path(name))
+    manifest["old_names"] = list(dict.fromkeys([*(old for old in _old_names(manifest) if old != name), mod_id]))
     write_manifest(mod_path(name), manifest)
-    if name == mod_id:
-        return
     state = _load_state()
     entry = state.pop(mod_id, None)
     # A deleted mod with this name can have left its settings.
@@ -406,25 +402,6 @@ def rename_mod(mod_id, name):
     if not started_as and mod_id not in _renamed:
         started_as = [mod_id]
     _renamed.update(dict.fromkeys(started_as, name))
-
-
-def match_folder_names():
-    """Make the folder of each mod match the name in its mod.json. Returns whether something changed.
-
-    Older versions of the game, and players who copy folders, can make a difference. If the folder cannot have the
-    name, the mod gets the name of its folder.
-    """
-    changed = False
-    for mod_id in mod_folders():
-        try:
-            written = _read_manifest(mod_path(mod_id))["name"]
-            if written != mod_id:
-                name = written.strip()
-                rename_mod(mod_id, mod_id if name_error(name, mod_id) else name)
-                changed = True
-        except (OSError, modding.ModError) as error:
-            print(f"[WARN] The folder of mod '{mod_id}' keeps its name: {error}")
-    return changed
 
 
 def _old_names(manifest):
@@ -1048,7 +1025,6 @@ def install():
     """
     try:
         _recover_from_failed_start()
-        match_folder_names()
         activate([mod_id for mod_id in mod_folders() if is_mod_enabled(mod_id)])
         _start_assets.update((mod.id, _asset_stamps(mod.assets)) for mod in active_mods() if mod.assets)
         if _active_mods:

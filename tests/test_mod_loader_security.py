@@ -84,7 +84,7 @@ def build(workdir, loader, code, state, manifest, extra):
         "data/user.py": "from data.rules import value\n",
         "data/platform.py": "WINDOW = None\n",
         "data/io_helpers.py": IO_HELPER,
-        "mods/probe/mod.json": json.dumps({"name": "probe", **manifest}),
+        "mods/probe/mod.json": json.dumps(manifest),
         "mods/probe/code/main.py": textwrap.dedent(code).lstrip("\n"),
         "mods/enabled_mods.json": json.dumps(state),
         **{path: textwrap.dedent(text).lstrip("\n") for path, text in extra.items()},
@@ -251,7 +251,7 @@ def _name_taken_over(loader):
         except Exception:
             pass
         print("ENABLED", mod_loader.is_mod_enabled("New Name"), mod_loader.is_mod_enabled("Third"))
-    """, state={**ON, "second": {"enabled": True, "sandboxed": True}}, extra={"mods/second/mod.json": '{"name": "second"}'})
+    """, state={**ON, "second": {"enabled": True, "sandboxed": True}}, extra={"mods/second/mod.json": "{}"})
     return not touched and "ENABLED False True" in out, out
 
 
@@ -400,7 +400,7 @@ def _two_mods(loader):
             return result + "{}"
     '''
     _touched, out = run_case(loader, code.format("1"), {**ON, "second": {"enabled": True}}, then="print(rules.value())",
-                             extra={"mods/second/mod.json": '{"name": "second"}',
+                             extra={"mods/second/mod.json": "{}",
                                     "mods/second/code/main.py": code.format("2")})
     return "real12" in out, out
 

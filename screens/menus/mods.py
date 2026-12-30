@@ -90,9 +90,6 @@ class Mods(ContentBrowserScreen):
         self.refresh_ui()
 
     def on_enter(self, app, previous):
-        # The player can add or copy mod folders while the game runs.
-        if mod_loader.match_folder_names():
-            mod_changes.apply_settings()
         if isinstance(previous, mod_maker.ModMakerScreen):
             mod_changes.reload_content()
             # Stay at the mod that the player edited or made.

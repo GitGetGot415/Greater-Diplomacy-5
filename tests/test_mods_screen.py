@@ -23,7 +23,7 @@ class ModsScreenStateTests(unittest.TestCase):
         self.mods_dir = use_temp_mods(self)
 
     def add_mod(self, mod_id, sandbox="auto", *, running=False, code="VALUE = 1\n", data=None):
-        write_mod_file(mod_id, "mod.json", {"name": mod_id, "sandbox": sandbox})
+        write_mod_file(mod_id, "mod.json", {"sandbox": sandbox})
         if code is not None:
             write_mod_file(mod_id, "code/main.py", code)
         for name, changes in (data or {}).items():
@@ -135,7 +135,7 @@ class ModsScreenStateTests(unittest.TestCase):
     def test_the_details_show_the_author_the_description_and_the_content(self):
         rule = next(iter(mod_changes.RULES))
         self.add_mod("full", data={mod_changes.RULES_FILE: {rule: 1}})
-        write_mod_file("full", "mod.json", {"name": "full", "author": "Someone", "description": "What it does."})
+        write_mod_file("full", "mod.json", {"author": "Someone", "description": "What it does."})
         write_mod_file("full", "assets/sounds/click.wav", "")
         screen = self.open_screen()
         self.assertEqual(screen.selected_info["author"], "Someone")

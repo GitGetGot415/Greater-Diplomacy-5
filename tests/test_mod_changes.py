@@ -14,7 +14,7 @@ from data.runtime_rules import RuntimeRules
 
 
 def mod(mod_id="probe", **data):
-    return mod_loader.Mod(mod_id, "", {"name": mod_id}, data=data)
+    return mod_loader.Mod(mod_id, "", data=data)
 
 
 class ChangedValueTests(unittest.TestCase):

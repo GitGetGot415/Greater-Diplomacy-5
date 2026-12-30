@@ -22,7 +22,7 @@ from ui.panels import multiplayer_host_panel
 
 
 def mod(mod_id="rules_mod", **data):
-    return mod_loader.Mod(mod_id, "", {"name": mod_id}, data=data or {"rules": {"TRUCK_ATK": 9}})
+    return mod_loader.Mod(mod_id, "", data=data or {"rules": {"TRUCK_ATK": 9}})
 
 
 def play_with(*mods):
