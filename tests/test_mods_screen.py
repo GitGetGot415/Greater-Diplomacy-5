@@ -12,8 +12,9 @@ import mod_loader
 import data.constants as c
 from data import mod_changes, queries
 from screens.menus.mods import Mods
+from ui.widgets.content_browser import ContentRow
 
-SANDBOX_LABELS = {"Restricted", "Unrestricted", "Restricting...", "Unrestricting...", "No Code"}
+SANDBOX_LABELS = {"Restricted", "Unrestricted", "Restricting...", "Unrestricting..."}
 
 
 class ModsScreenStateTests(unittest.TestCase):
@@ -40,37 +41,49 @@ class ModsScreenStateTests(unittest.TestCase):
 
     @staticmethod
     def row(screen, mod_id):
-        return next(el for el in screen.elements if getattr(el, "text", "").endswith(f" {mod_id}"))
+        return next(el for el in screen.elements if isinstance(el, ContentRow) and el.text == mod_id)
+
+    def switch(self, screen, mod_id):
+        """The ON/OFF button beside a mod's row."""
+        row = self.row(screen, mod_id)
+        return next(el for el in screen.elements if getattr(el, "text", "") in ("ON", "OFF") and el.rect.y == row.rect.y)
 
     @staticmethod
-    def notes(screen):
-        return " ".join(text for parts, _x, _y in screen._row_subtext for text, _color in parts)
+    def restart(mod_id):
+        return mod_loader.describe_mod(mod_id)["restart"]
+
+    @staticmethod
+    def details(screen):
+        """The text of the selected mod, with the note beside its Restricted button."""
+        parts = [part[0] if isinstance(part, tuple) else part for part in screen.selected_detail_texts()]
+        return " ".join([*parts, screen.access_note(screen.selected_info)[0]])
 
     @staticmethod
     def sandbox_button(screen):
-        return next(el for el in screen.elements if getattr(el, "text", "") in SANDBOX_LABELS)
+        return next((el for el in screen.elements if getattr(el, "text", "") in SANDBOX_LABELS), None)
 
     def test_opening_the_screen_shows_a_mod_the_game_turned_off_elsewhere(self):
         self.add_mod("blocked", running=True)
         screen = self.open_screen()
-        self.assertTrue(self.row(screen, "blocked").text.startswith("[TRUE]"))
+        self.assertEqual((self.switch(screen, "blocked").text, screen.restart_text), ("ON", ""))
 
         # The audit hook turns a blocked Restricted mod off from whatever screen it runs on.
         mod_loader.set_mod_enabled("blocked", False)
         screen.on_enter(None, None)
 
-        self.assertTrue(self.row(screen, "blocked").text.startswith("[FALSE ON RESTART]"))
+        self.assertEqual((self.switch(screen, "blocked").text, self.restart("blocked")), ("OFF", "off"))
+        self.assertIn("blocked", screen.restart_text)
 
     def test_a_mod_that_asks_to_be_unrestricted_says_so_while_it_is_restricted(self):
         self.add_mod("needs_files", "off")
         info = mod_loader.describe_mod("needs_files")
         self.assertTrue(info["sandboxed"])
         self.assertTrue(info["requests_unrestricted"])
-        self.assertIn("this mod asks to be Unrestricted", self.notes(self.open_screen()))
+        self.assertIn("This mod asks to be Unrestricted", self.details(self.open_screen()))
 
         mod_loader.set_mod_sandboxed("needs_files", False)
         self.assertFalse(mod_loader.describe_mod("needs_files")["requests_unrestricted"])
-        self.assertNotIn("this mod asks to be Unrestricted", self.notes(self.open_screen()))
+        self.assertNotIn("This mod asks to be Unrestricted", self.details(self.open_screen()))
 
     def test_a_sandbox_on_mod_shows_the_restriction_it_runs_with_and_cannot_be_toggled(self):
         self.add_mod("always_restricted", "on", running=True)
@@ -88,9 +101,48 @@ class ModsScreenStateTests(unittest.TestCase):
         self.add_mod("code")
         mod_loader.set_mod_enabled("code", False)
         screen = self.open_screen()
-        self.row(screen, "code").callback()
-        self.assertTrue(self.row(screen, "code").text.startswith("[TRUE ON RESTART]"))
+        self.switch(screen, "code").callback()
+        self.assertEqual((self.switch(screen, "code").text, self.restart("code")), ("ON", "on"))
+        self.assertIn("code", screen.restart_text)
         self.assertFalse(mod_loader.is_mod_active("code"))
+
+    def test_changed_code_and_access_of_a_running_mod_wait_for_a_restart(self):
+        self.add_mod("code", running=True)
+        self.assertIsNone(self.restart("code"))
+        mod_loader.set_mod_sandboxed("code", False)
+        self.assertEqual(self.restart("code"), "changes")
+        mod_loader.set_mod_sandboxed("code", True)
+        self.assertIsNone(self.restart("code"))
+        write_mod_file("code", "code/main.py", "VALUE = 2\n")
+        self.assertEqual(self.restart("code"), "changes")
+
+    def test_images_wait_for_a_restart_until_they_match_the_start_of_the_game(self):
+        self.add_mod("art", code=None)
+        write_mod_file("art", "assets/images/Stack.png", "")
+        mod_changes.reload_content()
+        self.assertEqual(self.restart("art"), "changes")
+        mod_loader.set_mod_enabled("art", False)
+        mod_changes.reload_content()
+        self.assertIsNone(self.restart("art"))
+
+        # The game started with these images, so they stay until a restart.
+        mod_loader._start_assets["art"] = mod_loader._asset_stamps(mod_loader.read_mod(mod_loader.mod_path("art")).assets)
+        self.assertEqual(self.restart("art"), "changes")
+        mod_loader.set_mod_enabled("art", True)
+        mod_changes.reload_content()
+        self.assertIsNone(self.restart("art"))
+
+    def test_the_details_show_the_author_the_description_and_the_content(self):
+        rule = next(iter(mod_changes.RULES))
+        self.add_mod("full", data={mod_changes.RULES_FILE: {rule: 1}})
+        write_mod_file("full", "mod.json", {"name": "full", "author": "Someone", "description": "What it does."})
+        write_mod_file("full", "assets/sounds/click.wav", "")
+        screen = self.open_screen()
+        self.assertEqual(screen.selected_info["author"], "Someone")
+        text = self.details(screen)
+        self.assertIn("What it does.", text)
+        self.assertIn("Changes: Code, Rules, Sounds", text)
+        screen.draw(app_harness.boot()[1])
 
     def test_a_data_mod_applies_when_the_player_turns_it_on_and_off(self):
         name, stats = next(iter(queries.get_unit_library().items()))
@@ -98,13 +150,13 @@ class ModsScreenStateTests(unittest.TestCase):
         self.add_mod("data_only", code=None, data={"units": {name: {"health": {"add": 7}}}})
         mod_loader.set_mod_enabled("data_only", False)
         screen = self.open_screen()
-        self.assertTrue(self.sandbox_button(screen).disabled)
+        self.assertIsNone(self.sandbox_button(screen))
 
-        self.row(screen, "data_only").callback()
+        self.switch(screen, "data_only").callback()
         self.assertEqual(queries.get_unit_library()[name]["health"], before + 7)
-        self.assertTrue(self.row(screen, "data_only").text.startswith("[TRUE]"))
+        self.assertEqual((self.switch(screen, "data_only").text, screen.restart_text), ("ON", ""))
 
-        self.row(screen, "data_only").callback()
+        self.switch(screen, "data_only").callback()
         self.assertEqual(queries.get_unit_library()[name]["health"], before)
 
     def test_a_broken_mod_shows_its_error_and_can_only_be_turned_off(self):
@@ -117,11 +169,14 @@ class ModsScreenStateTests(unittest.TestCase):
                 self.add_mod(mod_id)
                 write_mod_file(mod_id, path, text)
                 screen = self.open_screen()
-                self.assertIn(error, self.notes(screen))
-                self.assertFalse(self.row(screen, mod_id).disabled)
-                self.row(screen, mod_id).callback()
+                screen.select_entry(next(entry for entry in screen.entries if entry.name == mod_id))
+                self.assertIn(error, self.details(screen))
+                self.assertFalse(self.switch(screen, mod_id).disabled)
+                screen.activate_selected()
                 self.assertFalse(mod_loader.is_mod_enabled(mod_id))
-                self.assertTrue(self.row(screen, mod_id).disabled)
+                self.assertTrue(self.switch(screen, mod_id).disabled)
+                screen.activate_selected()
+                self.assertFalse(mod_loader.is_mod_enabled(mod_id))
 
     def test_deleting_a_mod_removes_its_folder_and_settings(self):
         self.add_mod("old", code=None)
@@ -129,7 +184,7 @@ class ModsScreenStateTests(unittest.TestCase):
         screen.delete_item("old")
         self.assertFalse(os.path.exists(mod_loader.mod_path("old")))
         self.assertFalse(mod_loader.is_mod_enabled("old"))
-        self.assertEqual(screen.mods, {})
+        self.assertEqual((screen.entries, screen.selected_entry), ([], None))
 
     def test_the_help_button_explains_restricted_and_unrestricted_mods(self):
         screen = Mods()

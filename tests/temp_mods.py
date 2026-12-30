@@ -28,6 +28,7 @@ def use_temp_mods(test):
             name for name in os.listdir(folder) if os.path.isdir(os.path.join(folder, name)))),
         mock.patch.object(mod_loader, "_active_mods", {}),
         mock.patch.object(mod_loader, "_active_sandbox", {}),
+        mock.patch.object(mod_loader, "_start_assets", {}),
     ):
         patcher.start()
         test.addCleanup(patcher.stop)

@@ -178,7 +178,10 @@ class Production_Screen(Screen):
 
     def on_enter(self, app, previous):
         game_map = app.states["MAP"]
-        if game_map.selected_province:
+        if previous is app.states["MOD_MAKER"]:
+            # The player continues at the same row, with the same unit choices.
+            self.refresh_ui()
+        elif game_map.selected_province:
             self.start_with_province(game_map.selected_province, game_map)
 
     def can_edit_realtime(self):
@@ -311,8 +314,7 @@ class Production_Screen(Screen):
         width, _height = MOD_EDIT_SIZE
         bar_rect.width -= width + MOD_EDIT_GAP
         self._add_scroll_button(bar_rect.right + MOD_EDIT_GAP, self._list_y, "purple", "Edit",
-                                lambda: mod_maker.open_mod_maker(self, self.editable_mod, self.refresh_ui, game=self.map_screen,
-                                                                 category=category, item=item),
+                                lambda: mod_maker.open_mod_maker(self, self.editable_mod, category, item),
                                 size=MOD_EDIT_SIZE, font_preset="tiny")
 
     def refresh_ui(self):

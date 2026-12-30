@@ -13,7 +13,6 @@ from data import mod_changes, queries
 from data.session_state import REALTIME, TOURNAMENT
 from screens.editors import mod_maker
 from ui import dialogs
-from ui.navigation import screen_runner
 from ui.widgets.ui_elements import TextField
 
 
@@ -24,7 +23,9 @@ class ModMakerTests(unittest.TestCase):
         self.mod_id = mod_loader.create_mod("My Mod")
 
     def open(self, **options):
-        return mod_maker.ModMakerScreen(self.controller.states["MODS"], self.mod_id, **options)
+        screen = mod_maker.ModMakerScreen()
+        screen.open(self.mod_id, **options)
+        return screen
 
     def data_file(self, name):
         path = os.path.join(mod_loader.mod_path(self.mod_id), "data", f"{name}.json")
@@ -118,6 +119,37 @@ class ModMakerTests(unittest.TestCase):
                 self.assertEqual(screen.done, answer)
         self.assertIsNone(self.data_file("rules"))
 
+    def test_the_header_button_turns_the_mod_on_and_off(self):
+        name, stats = next(iter(queries.get_unit_library().items()))
+        before = stats["health"]
+        write_mod_file(self.mod_id, "data/units.json", {name: {"health": {"add": 7}}})
+        screen = self.open()
+        self.press(screen, "Mod: OFF")
+        self.assertTrue(mod_loader.is_mod_active(self.mod_id))
+        self.assertEqual(queries.get_unit_library()[name]["health"], before + 7)
+        self.press(screen, "Mod: ON")
+        self.assertFalse(mod_loader.is_mod_active(self.mod_id))
+        self.assertEqual(queries.get_unit_library()[name]["health"], before)
+
+    def test_edit_and_back_go_between_the_mods_screen_and_the_mod_maker(self):
+        mods, maker = self.controller.states["MODS"], self.controller.states["MOD_MAKER"]
+        for screen in (mods, maker):
+            self.addCleanup(setattr, screen, "done", False)
+        other = mod_loader.create_mod("Another Mod")
+        mods.on_enter(self.controller, None)
+        self.assertNotEqual(mods.selected_entry.name, self.mod_id)
+        mods.select_entry(next(entry for entry in mods.entries if entry.name == self.mod_id))
+        with mock.patch.object(mod_maker, "_open_mod", None):
+            self.press(mods, "Edit")
+            self.assertEqual((mods.done, mods.next_state), (True, "MOD_MAKER"))
+            maker.on_enter(self.controller, mods)
+        self.assertEqual((maker.mod.id, maker.map_screen), (self.mod_id, None))
+        maker.exit_screen()
+        self.assertEqual((maker.done, maker.next_state), (True, "MODS"))
+        mods.select_entry(next(entry for entry in mods.entries if entry.name == other))
+        mods.on_enter(self.controller, maker)
+        self.assertEqual(mods.selected_entry.name, self.mod_id)
+
     def test_a_mod_needs_a_name(self):
         screen = self.open()
         screen.manifest["name"] = "  "
@@ -155,6 +187,9 @@ class ModMakerInGameTests(unittest.TestCase):
         patcher = mock.patch.object(mod_maker, "_open_mod", self.mod_id)
         patcher.start()
         self.addCleanup(patcher.stop)
+        self.maker = self.controller.states["MOD_MAKER"]
+        for screen in (self.production, self.maker):
+            self.addCleanup(setattr, screen, "done", False)
 
     def edit_buttons(self):
         self.production.refresh_ui()
@@ -163,11 +198,25 @@ class ModMakerInGameTests(unittest.TestCase):
     def test_edit_opens_the_open_mod_at_the_unit(self):
         buttons = self.edit_buttons()
         self.assertTrue(buttons)
-        with mock.patch.object(screen_runner, "run_screen") as run_screen:
-            buttons[-1].callback()
-        screen = run_screen.call_args.args[0]()
-        self.assertEqual((screen.mod.id, screen.game), (self.mod_id, self.map))
-        self.assertIn(screen.item, screen._members())
+        buttons[-1].callback()
+        self.assertEqual((self.production.done, self.production.next_state), (True, "MOD_MAKER"))
+        self.maker.on_enter(self.controller, self.production)
+        self.assertEqual((self.maker.mod.id, self.maker.map_screen), (self.mod_id, self.map))
+        self.assertIn(self.maker.item, self.maker._members())
+
+    def test_back_returns_to_the_same_place_in_production(self):
+        self.production.infantry_mode = "kept"
+        self.addCleanup(setattr, self.production, "infantry_mode", "normal")
+        with mock.patch.object(self.production, "refresh_ui") as refresh:
+            mod_maker.open_mod_maker(self.production, self.mod_id)
+            self.maker.on_enter(self.controller, self.production)
+            self.maker.exit_screen()
+            self.assertEqual(self.maker.next_state, "PRODUCTION")
+            self.production.on_enter(self.controller, self.maker)
+            refresh.assert_called_once()
+            self.assertEqual(self.production.infantry_mode, "kept")
+            self.production.on_enter(self.controller, self.map)
+            self.assertEqual(self.production.infantry_mode, "normal")
 
     def test_no_edit_button_without_an_active_mod_or_in_multiplayer(self):
         for mode in (TOURNAMENT, REALTIME):
@@ -185,7 +234,8 @@ class ModMakerInGameTests(unittest.TestCase):
         unit = next(unit for province in self.map.world.map_data.values() for unit in province.get("units", []))
         family = queries.get_base_item_name(unit["type"], context=self.map)
         before = unit["attack"]
-        screen = mod_maker.ModMakerScreen(self.map, self.mod_id, game=self.map, category="units", item=family)
+        screen = self.maker
+        screen.open(self.mod_id, self.map, "units", family)
         screen._operations["units", family, "attack"] = "add"
         screen.type_value(("units", family, "attack"), "1000")
         self.assertTrue(screen.save())

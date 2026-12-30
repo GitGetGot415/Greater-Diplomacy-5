@@ -375,6 +375,7 @@ class CodePage(Page):
     def create(self):
         self.maker.code.add(mod_loader.create_code_file(self.maker.mod.id))
         sync_persisted_dir(c.MODS_DIR)
+        self.maker.read_state()
         self.maker.select_item(self.maker.code.paths[0])
 
     def start_new_file(self):
@@ -424,6 +425,7 @@ class CodePage(Page):
         self.maker.code.forget_deleted()
         self._fields = {path: field for path, field in self._fields.items() if path in self.maker.code.paths}
         sync_persisted_dir(c.MODS_DIR)
+        self.maker.read_state()
         self.maker.select_item(None)
 
     def find_function(self):

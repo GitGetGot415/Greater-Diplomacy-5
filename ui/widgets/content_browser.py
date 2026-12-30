@@ -27,13 +27,12 @@ class ContentEntry:
 class ContentRow(Button):
     """Use standard button input and shading with two cached text lines."""
 
-    def __init__(self, rect, entry, selected, callback):
-        super().__init__(rect.x, rect.y, rect.size, "grey", entry.name, callback, sound_kind="select_sub_category")
+    def __init__(self, rect, label, note, selected, callback, *, color="grey", note_color=c.UI_TEXT_DIM):
+        super().__init__(rect.x, rect.y, rect.size, color, label, callback, sound_kind="select_sub_category")
         self.is_selected = selected
         self.lines = [
-            fonts.get(preset).render(fit_text(text, fonts.get(preset), rect.width - 28), True, color)
-            for text, preset, color in ((entry.name, "normal", c.UI_TEXT_BRIGHT),
-                                        (entry.modified_label, "small", c.UI_TEXT_DIM))
+            fonts.get(preset).render(fit_text(text, fonts.get(preset), rect.width - 28), True, text_color)
+            for text, preset, text_color in ((label, "normal", c.UI_TEXT_BRIGHT), (note, "small", note_color))
         ]
 
     def draw(self, surface):
@@ -70,6 +69,7 @@ class ContentBrowserScreen(ScrollPanes, RefreshingMenuListScreen, FolderListStat
     PREVIEW_HEIGHT = 180
     show_map_preview = True
     content_label = "items"
+    list_caption = "Name / Last modified"
     category_caption = ""
     SORTS = (("recent", "Modified"), ("name", "A-Z"), ("reverse_name", "Z-A"))
     # A screen sets this to (label, callback) to start its list with an action row.
@@ -221,7 +221,12 @@ class ContentBrowserScreen(ScrollPanes, RefreshingMenuListScreen, FolderListStat
         ])
 
     def make_content_row(self, rect, entry):
-        return ContentRow(rect, entry, self.selected_entry == entry, lambda: self.toggle_entry(entry))
+        return ContentRow(rect, self.entry_label(entry), entry.modified_label, self.selected_entry == entry,
+                          lambda: self.toggle_entry(entry))
+
+    def entry_label(self, entry):
+        """The name that the player sees, searches, and sorts."""
+        return entry.name
 
     def summary_for(self, entry):
         if entry.path not in self.summary_cache:
@@ -237,12 +242,12 @@ class ContentBrowserScreen(ScrollPanes, RefreshingMenuListScreen, FolderListStat
 
     def _apply_filter(self):
         search = self.search_field.text.strip().casefold()
-        entries = [entry for entry in self.entries if search in entry.name.casefold()]
+        entries = [entry for entry in self.entries if search in self.entry_label(entry).casefold()]
         sort = self.SORTS[self.sort_index][0]
         if sort == "recent":
-            entries.sort(key=lambda entry: (-entry.modified, entry.name.casefold(), entry.name))
+            entries.sort(key=lambda entry: (-entry.modified, self.entry_label(entry).casefold(), entry.name))
         else:
-            entries.sort(key=lambda entry: (entry.name.casefold(), entry.name), reverse=sort == "reverse_name")
+            entries.sort(key=lambda entry: (self.entry_label(entry).casefold(), entry.name), reverse=sort == "reverse_name")
         entries.sort(key=lambda entry: not self.is_pinned(entry))
         selected_path = self.selected_entry.path if self.selected_entry else None
         self.filtered_entries = entries
@@ -273,7 +278,7 @@ class ContentBrowserScreen(ScrollPanes, RefreshingMenuListScreen, FolderListStat
         self.select_entry(None if self.selected_entry == entry else entry)
 
     def selected_detail_texts(self):
-        """Use the same selected details for layout and rendering."""
+        """Use the same selected details for layout and rendering. A text can be a (text, color) pair."""
         self.selection_error = ""
         texts = []
         if self.selected_entry:
@@ -293,13 +298,14 @@ class ContentBrowserScreen(ScrollPanes, RefreshingMenuListScreen, FolderListStat
         self.detail_preview = self.selected_map_preview(rect)
         self.detail_text_offset = self.detail_preview.get_height() + self.GAP if self.detail_preview is not None else 0
         font = fonts.get("normal")
-        self.detail_lines = [font.render(line, True, c.UI_TEXT_LIGHT)
-                             for text in texts for line in wrap_text(text, font, rect.width)]
+        self.detail_lines = [font.render(line, True, color)
+                             for text, color in (part if isinstance(part, tuple) else (part, c.UI_TEXT_LIGHT) for part in texts)
+                             for line in wrap_text(text, font, rect.width)]
         self.detail_line_height = font.get_linesize() + 5
         content_height = self.detail_text_offset + len(self.detail_lines) * self.detail_line_height
         self.pane("details").limit = min(0, rect.height - content_height)
         self.pane("details").value = max(self.pane("details").limit, min(0, self.pane_scroll("details")))
-        heading = self.selected_entry.name if self.selected_entry else ""
+        heading = self.entry_label(self.selected_entry) if self.selected_entry else ""
         self.detail_heading = fonts.get("heading2").render(
             fit_text(heading, fonts.get("heading2"), self.detail_panel.width - self.MARGIN * 2), True, c.UI_TEXT_BRIGHT)
 
@@ -422,7 +428,7 @@ class ContentBrowserScreen(ScrollPanes, RefreshingMenuListScreen, FolderListStat
             surface.blit(font.render(self.category_caption, True, c.UI_TEXT_LIGHT), (self.MARGIN, self.CATEGORY_Y))
         surface.blit(fonts.get(self.SEARCH_FONT).render("Search by name", True, c.UI_TEXT_DIM),
                      (self.MARGIN, self.CONTROL_Y - 23))
-        surface.blit(font.render("Name / Last modified", True, c.UI_TEXT_DIM),
+        surface.blit(font.render(self.list_caption, True, c.UI_TEXT_DIM),
                      (self.list_panel.x + 14, self.list_panel.y + 12))
         surface.blit(self.detail_heading, (self.detail_panel.x + self.MARGIN, self.detail_panel.y + 20))
         count = f"{len(self.filtered_entries)} of {len(self.entries)} {self.content_label}"

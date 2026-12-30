@@ -28,7 +28,9 @@ class PageCase(unittest.TestCase):
         self.folder = folder.name
 
     def open(self, category, item=None):
-        return mod_maker.ModMakerScreen(self.controller.states["MODS"], self.mod_id, category=category, item=item)
+        screen = mod_maker.ModMakerScreen()
+        screen.open(self.mod_id, category=category, item=item)
+        return screen
 
 
 class TextPageTests(PageCase):

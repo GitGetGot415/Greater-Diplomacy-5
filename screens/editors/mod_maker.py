@@ -14,19 +14,22 @@ import pygame
 import data.constants as c
 import mod_loader
 from data import mod_changes, mod_code, queries
+from data.io import mod_assets
 from data.platform import sync_persisted_dir
 from screens.editors import mod_maker_pages
 from ui import dialogs
 from ui.background_styles import EDITOR_PANEL_STYLES
 from ui.dialogs import file_exchange
-from ui.navigation import screen_runner
 from ui.navigation.modal_screen import ModalScreen
+from ui.navigation.screen import Screen
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
-from ui.widgets.ui_elements import TextField, make_back_button
+from ui.widgets.ui_elements import Button, TextField, draw_pixel_panel, make_back_button, make_toggle_button
 
 # The mod that the player opened last in this session. Edit buttons in the game open this mod.
 _open_mod = None
+# The (category, item) that the Mod Maker shows first when it opens.
+_open_at = ("details", None)
 
 OPERATION_LABELS = {"set": "Set", "multiply": "x", "add": "+"}
 
@@ -55,6 +58,33 @@ CATEGORIES = {
 DETAILS = (("name", "Name", 34), ("author", "Author", 34), ("description", "Description", 120))
 
 
+#: {result of mod_loader.waits_for_restart: label}
+RESTART_LABELS = {"on": "On after restart", "off": "Off after restart", "changes": "Changes after restart"}
+
+
+class ModState(NamedTuple):
+    """How the Mods screen and the Mod Maker show whether a mod is on."""
+    text: str
+    color: str
+
+
+def mod_state(info):
+    """The ModState for a result of mod_loader.describe_mod. A mod that is simply on or off needs no text."""
+    if info["error"]:
+        return ModState("Error", "red")
+    if info["restart"]:
+        return ModState(RESTART_LABELS[info["restart"]], "orange")
+    return ModState("", "green" if info["enabled"] else "grey")
+
+
+def changed_categories(info):
+    """The labels of the tabs that have content in a mod, from a result of mod_loader.describe_mod."""
+    sounds = [name for name in info["assets"] if name.lower().endswith(mod_assets.SOUND_EXTENSIONS)]
+    changed = {*info["data"], *(("code",) if info["has_code"] else ()), *(("sounds",) if sounds else ()),
+               *(("art",) if len(info["assets"]) > len(sounds) else ())}
+    return [category.label for key, category in CATEGORIES.items() if key in changed]
+
+
 class ValueRow(NamedTuple):
     """One number that a mod can change."""
     #: The keys that lead to the change inside the mod's data.
@@ -67,12 +97,17 @@ class ValueRow(NamedTuple):
 
 
 class ModMakerScreen(ModalScreen):
+    """A screen of its own. It uses only the widgets of ModalScreen, and not the frozen parent screen and the popup panel."""
     PANEL_STYLE = EDITOR_PANEL_STYLES["mod_maker"]
     ROW_HEIGHT = 40
+    bg_color = (30, 40, 30)
 
-    TAB_Y, TAB_H, TAB_GAP = 50, 34, 6
-    CONTENT_Y = 98
-    FOOTER_Y = 56
+    MARGIN = 24
+    HEADER_Y, HEADER_BUTTON_SIZE, HEADER_GAP = 24, (110, 40), 8
+    TITLE_W = 510
+    STATE_Y = 67
+    TAB_Y, TAB_H, TAB_GAP = 88, 34, 6
+    PANEL_Y = 130
     ITEMS_W = 300
     ITEM_ROW_H = 34
     SEARCH_H = 30
@@ -86,10 +121,27 @@ class ModMakerScreen(ModalScreen):
     OPERATION_W, FIELD_W, RESET_W = 50, 110, 70
     DETAIL_W = 620
 
-    def __init__(self, game_state, mod_id, *, game=None, category="details", item=None):
+    def __init__(self):
+        super().__init__(None, "Mod Maker")
+        self.background = None
+        self.panel_rect = pygame.Rect(self.MARGIN, self.PANEL_Y, c.SCREEN_WIDTH - 2 * self.MARGIN,
+                                      c.SCREEN_HEIGHT - self.MARGIN - self.PANEL_Y)
+        self.mod = None
+        self.category = "details"
+        self.manifest = dict.fromkeys((key for key, _label, _height in DETAILS), "")
+        self.refresh_ui()
+
+    def on_enter(self, app, previous):
+        in_game = previous is app.states["PRODUCTION"]
+        self.back_state = "PRODUCTION" if in_game else "MODS"
+        self.open(_open_mod, app.states["MAP"] if in_game else None, *_open_at)
+
+    def open(self, mod_id, game=None, category="details", item=None):
+        """Start a new draft of one mod. `game` is the game that a save changes at once, or None."""
         self.mod = mod_loader.read_mod(mod_loader.mod_path(mod_id))
-        super().__init__(game_state, f"Mod Maker: {self.mod.name}")
-        self.game = game
+        self.title = f"Mod Maker: {self.mod.name}"
+        self.map_screen = game
+        self.scrolls.clear()
         self.manifest = {key: self.mod.manifest.get(key, "") for key, _label, _height in DETAILS}
         self.data = copy.deepcopy(self.mod.data)
         #: {name of a game asset: the file that replaces it, or an image that is not saved yet}
@@ -105,6 +157,21 @@ class ModMakerScreen(ModalScreen):
         self.search = TextField(area.x, area.y, self.ITEMS_W, self.SEARCH_H, on_change=self._search)
         self.category = category
         self._open_item(item)
+        self.read_state()
+        self.refresh_ui()
+
+    # ------------------------------------------------------------------ #
+    #                              ON AND OFF                             #
+    # ------------------------------------------------------------------ #
+
+    def read_state(self):
+        """Read again whether the saved mod is on and what waits for a restart."""
+        self.info = mod_loader.describe_mod(self.mod.id)
+
+    def toggle_mod(self):
+        mod_loader.set_mod_enabled(self.mod.id, not self.info["enabled"])
+        mod_changes.apply_settings(self.map_screen)
+        self.read_state()
         self.refresh_ui()
 
     # ------------------------------------------------------------------ #
@@ -169,8 +236,9 @@ class ModMakerScreen(ModalScreen):
         sync_persisted_dir(c.MODS_DIR)
         self.title = f"Mod Maker: {self.manifest['name']}"
         self._remember_saved()
-        if mod_loader.is_mod_active(self.mod.id):
-            mod_changes.reload_content(self.game)
+        if mod_loader.is_mod_active(self.mod.id) or mod_loader.is_mod_enabled(self.mod.id):
+            mod_changes.reload_content(self.map_screen)
+        self.read_state()
         self.refresh_ui()
         return True
 
@@ -322,9 +390,7 @@ class ModMakerScreen(ModalScreen):
 
     @property
     def content_rect(self):
-        p = self.panel_rect
-        top = p.y + self.CONTENT_Y
-        return pygame.Rect(p.x + self.PAD, top, p.width - 2 * self.PAD, p.bottom - self.FOOTER_Y - 14 - top)
+        return self.panel_rect.inflate(-2 * self.PAD, -2 * self.PAD)
 
     @property
     def values_rect(self):
@@ -345,10 +411,13 @@ class ModMakerScreen(ModalScreen):
 
     def refresh_ui(self):
         p = self.panel_rect
-        self.elements = []
-        tab_w = (p.width - 2 * self.PAD + self.TAB_GAP) // len(CATEGORIES) - self.TAB_GAP
+        self.elements = [make_back_button(self.exit_screen)]
+        if self.mod is None:
+            return
+        self._add_header()
+        tab_w = (p.width + self.TAB_GAP) // len(CATEGORIES) - self.TAB_GAP
         for index, (key, category) in enumerate(CATEGORIES.items()):
-            tab = self.button(p.x + self.PAD + index * (tab_w + self.TAB_GAP), p.y + self.TAB_Y, tab_w,
+            tab = self.button(p.x + index * (tab_w + self.TAB_GAP), self.TAB_Y, tab_w,
                               "green" if key == self.category else "light_blue", category.label,
                               lambda k=key: self.select_category(k), sound_kind="select_category")
             tab.rect.height = self.TAB_H
@@ -366,15 +435,18 @@ class ModMakerScreen(ModalScreen):
                 self.page.build(self.values_rect)
             else:
                 self._add_values()
-        self._add_footer()
 
-    def _add_footer(self):
-        p = self.panel_rect
-        y = p.bottom - self.FOOTER_Y
+    def _add_header(self):
+        size, step = self.HEADER_BUTTON_SIZE, self.HEADER_BUTTON_SIZE[0] + self.HEADER_GAP
+        x = self.panel_rect.right - size[0]
+        toggle = make_toggle_button(x - 2 * step, self.HEADER_Y, size, "Mod", self.info["enabled"], self.toggle_mod,
+                                    font_preset="button_small")
+        # A broken mod can still be turned off.
+        toggle.disabled = not self.info["valid"] and not self.info["enabled"]
         self.elements += [
-            make_back_button(self.exit_screen, pos=(p.x + self.PAD, y)),
-            self.button(p.centerx - 155, y, 150, "green", "Save", self.save, preset="small"),
-            self.button(p.centerx + 5, y, 150, "blue", "Export", self.export, preset="small"),
+            toggle,
+            Button(x - step, self.HEADER_Y, size, "green", "Save", self.save, font_preset="button_small"),
+            Button(x, self.HEADER_Y, size, "blue", "Export", self.export, font_preset="button_small"),
         ]
 
     def _add_details(self):
@@ -448,10 +520,23 @@ class ModMakerScreen(ModalScreen):
     #                              RENDERING                              #
     # ------------------------------------------------------------------ #
 
+    def get_title(self):
+        return text_utils.fit_text(self.title, fonts.get(self.title_preset), self.TITLE_W)
+
+    def draw(self, surface):
+        # ModalScreen draws the parent screen and a popup panel.
+        Screen.draw(self, surface)
+
     def draw_elements(self, surface):
         self.draw_panes(surface, backdrops={"values": self._draw_values})
 
-    def draw_body(self, surface):
+    def additional_draw(self, surface):
+        draw_pixel_panel(surface, self.panel_rect, self.PANEL_STYLE["color"], gradient_strength=self.PANEL_STYLE["gradient_strength"])
+        if self.mod is None:
+            return
+        state = mod_state(self.info)
+        text = fonts.get("small").render(state.text, True, c.UI_COLORS[state.color][1])
+        surface.blit(text, text.get_rect(topright=(self.panel_rect.right, self.STATE_Y)))
         area = self.content_rect
         if self.category == "details":
             y = area.y
@@ -514,15 +599,14 @@ def _range_text(values):
 #                                  OPENING                                     #
 # ============================================================================ #
 
-def open_mod_maker(game_state, mod_id, on_done=None, **options):
-    """Open one mod. Edit buttons in the game then change this mod until the player opens another."""
-    global _open_mod
-    _open_mod = mod_id
-    screen_runner.run_screen(lambda: ModMakerScreen(game_state, mod_id, **options),
-                             on_done=lambda _screen: on_done() if on_done else None)
+def open_mod_maker(screen, mod_id, category="details", item=None):
+    """Go from a screen to one mod. Edit buttons in the game then change this mod until the player opens another."""
+    global _open_mod, _open_at
+    _open_mod, _open_at = mod_id, (category, item)
+    screen.go_to("MOD_MAKER")
 
 
-def create_mod(game_state, on_done=None):
+def create_mod(screen):
     """Ask for a name, make an empty mod, and open it."""
     def named(name):
         if not name or not name.strip():
@@ -533,7 +617,7 @@ def create_mod(game_state, on_done=None):
             dialogs.show_error("Create Mod", f"Could not make the mod: {error}")
             return
         sync_persisted_dir(c.MODS_DIR)
-        open_mod_maker(game_state, mod_id, on_done)
+        open_mod_maker(screen, mod_id)
 
     dialogs.ask_string("Create Mod", "Name:", named, allow_empty=False, max_length=40)
 

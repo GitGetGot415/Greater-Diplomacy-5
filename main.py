@@ -96,7 +96,7 @@ def _import_project_modules():
     global ANDROID_MIXER_BUFFER_FRAMES, is_android_browser
     global Messages_Screen, dispatch_global_keys, synthesize_keybind_mouse_events, keyboard_input_is_captured, fullscreen_key_is_captured, fonts, ui_elements, ui_bars, c, queries
     global music_playback, sound_effects, mobile_keyboard, dialogs, TouchInput
-    global Load_Game, Map, Menu, New_Game, Settings, Credits, Music_Player, View_Assets, Mods, Unit_Art, Keybinds, Mouse_Settings, Edit_Portrait, default_keybinds
+    global Load_Game, Map, Menu, New_Game, Settings, Credits, Music_Player, View_Assets, Mods, ModMakerScreen, Unit_Art, Keybinds, Mouse_Settings, Edit_Portrait, default_keybinds
     global Translate, Translation_Menu, Greater_Diplomacy_4_Translation, Greater_Diplomacy_Hex_Translation
     global Orders_Screen, Tactical_Orders_Screen, game_files, keybind_io, mod_assets, settings_schema, symbol_loader, modal_stack, screen_runner
     global BattleEditorScreen
@@ -168,6 +168,7 @@ def _import_project_modules():
     from screens.menus.music_player import Music_Player
     from screens.menus.view_assets import View_Assets
     from screens.menus.mods import Mods
+    from screens.editors.mod_maker import ModMakerScreen
     from screens.menus.unit_art import Unit_Art
     from screens.menus.keybinds import Keybinds, default_keybinds
     from screens.menus.mouse_settings import Mouse_Settings
@@ -417,6 +418,7 @@ class Controller:
             "MUSIC_PLAYER": Music_Player(self),
             "VIEW_ASSETS": View_Assets(),
             "MODS": Mods(),
+            "MOD_MAKER": ModMakerScreen(),
             "TRANSLATE": Translate(),
             "TRANSLATION_MENU": Translation_Menu(),
             "TRANSLATE_GD4": Greater_Diplomacy_4_Translation(),

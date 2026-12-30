@@ -162,6 +162,8 @@ _active_mods = {}
 _active_sandbox = {}
 #: {mod ID: message} for mods whose code failed while it loaded.
 _broken_mods = {}
+#: {mod ID: asset stamps} of the mods that install() loaded. The game keeps the images and sounds that it started with.
+_start_assets = {}
 
 
 def active_mods():
@@ -294,6 +296,11 @@ def read_mod(path):
 def _asset_files(directory):
     return {os.path.relpath(file, directory).replace(os.sep, "/"): file
             for folder, _folders, names in os.walk(directory) for file in (os.path.join(folder, name) for name in names)}
+
+
+def _asset_stamps(assets):
+    """{name: time of the last change} for a mod's assets."""
+    return {name: os.path.getmtime(file) for name, file in assets.items()}
 
 
 def _read_json(path, label):
@@ -573,8 +580,22 @@ def record_targets(mod_id, game_version):
     write_manifest(mod.path, manifest)
 
 
+def waits_for_restart(mod):
+    """What a restart changes for a mod that was just read: "on", "off", "changes", or None."""
+    enabled, running = is_mod_enabled(mod.id), _active_mods.get(mod.id)
+    if enabled != (running is not None):
+        return "on" if enabled else "off"
+    if running is not None:
+        sandboxed = _effective_sandbox_setting(mod.id, mod.sandbox_request)
+        if running.code_hash != mod.code_hash or mod.has_code and sandboxed != is_mod_sandbox_active(mod.id):
+            return "changes"
+    if _asset_stamps(mod.assets if enabled else {}) != _start_assets.get(mod.id, {}):
+        return "changes"
+    return None
+
+
 def describe_mod(mod_id):
-    """Everything that the Mods screen shows about one mod."""
+    """Everything that the Mods screen and the Mod Maker show about the state of one mod."""
     mod = read_mod(mod_path(mod_id))
     sandboxed = _effective_sandbox_setting(mod_id, mod.sandbox_request)
     error = mod.error or _broken_mods.get(mod_id)
@@ -587,6 +608,9 @@ def describe_mod(mod_id):
         "valid": error is None,
         "editable": mod.editable,
         "error": error,
+        "restart": None if error else waits_for_restart(mod),
+        "data": [name for name, changes in mod.data.items() if changes],
+        "assets": list(mod.assets),
         "has_code": mod.has_code,
         "sandboxed": sandboxed,
         "sandbox_active": is_mod_sandbox_active(mod_id),
@@ -925,6 +949,7 @@ def install():
     try:
         _recover_from_failed_start()
         activate([mod_id for mod_id in mod_folders() if is_mod_enabled(mod_id)])
+        _start_assets.update((mod.id, _asset_stamps(mod.assets)) for mod in active_mods() if mod.assets)
         if _active_mods:
             _write_start_marker(list(_active_mods))
     except Exception as e:
