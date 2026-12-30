@@ -76,6 +76,10 @@ GAME_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__
 # .gd5move	    # gd5move.png
 # .svg	        # SVG.png
 # .txt	        # Text.png
+# .md	        # Markdown.png
+# .pdf	        # PDF.png
+# .js	        # JavaScript.png
+# .java	        # Java.png
 
 # The width and height of the square around each icon.
 ICON_SIZE = 20
@@ -98,6 +102,10 @@ EXTENSION_ICONS = {
     ".gd5move": "gd5move.png",
     ".svg": "SVG.png",
     ".txt": "Text.png",
+    ".md": "Markdown.png",
+    ".pdf": "PDF.png",
+    ".js": "JavaScript.png",
+    ".java": "Java.png",
 }
 
 ROW_SELECTED_STYLE = {"color": c.UI_COLORS["blue"][0], "gradient_strength": 1.0}

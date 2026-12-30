@@ -504,6 +504,11 @@ class FileBrowserTests(unittest.TestCase):
         self.assertEqual(fb.EXTENSION_ICONS[".svg"], "SVG.png")
         self.assertEqual(fb.EXTENSION_ICONS[".txt"], "Text.png")
 
+    def test_document_and_code_files_have_their_own_icons(self):
+        for name, icon in (("README.md", "Markdown.png"), ("a.PDF", "PDF.png"), ("a.js", "JavaScript.png"), ("a.java", "Java.png")):
+            with self.subTest(name=name):
+                self.assertEqual(fb.file_icon_name(name), icon)
+
     def test_home_and_downloads_folders_get_their_icons_in_the_list_and_sidebar(self):
         home, downloads = self.path("alpha"), self.path("beta")
         screen = self.browser()
