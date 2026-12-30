@@ -123,20 +123,64 @@ class MenuRow(Button):
         self.text_color = c.UI_TEXT_LIGHT
         #: Whether the row has a dot for changes that are not saved yet.
         self.unsaved = False
+        #: Whether the right-click menu of this row is open.
+        self.has_menu = False
         self._label = text_utils.fit_text(text, self.font, rect.width - 2 * self.TEXT_X - self.DOT)
 
     def draw(self, surface):
         if not self.visible:
             return
-        if self.is_selected or self.rect.collidepoint(pygame.mouse.get_pos()):
+        mouse = pygame.mouse.get_pos()
+        covered = self.hover_blocker is not None and self.hover_blocker.rect.collidepoint(mouse)
+        if self.is_selected or self.has_menu or self.rect.collidepoint(mouse) and not covered and not self.disabled:
             draw_pixel_panel(surface, self.rect, SELECTED_ROW_COLOR if self.is_selected else HOVER_ROW_COLOR, None,
                              gradient_strength=0.3, border_width=0, recessed=self.is_pressed)
         if self.is_selected:
             surface.fill(ACCENT_COLORS[1], (self.rect.x, self.rect.y, 3, self.rect.height))
-        text = self.font.render(self._label, True, self.text_color)
+        text = self.font.render(self._label, True, c.COLOR_DIM_BORDER if self.disabled else self.text_color)
         surface.blit(text, text.get_rect(midleft=(self.rect.x + self.TEXT_X, self.rect.centery)))
         if self.unsaved:
             surface.fill(c.UI_TEXT_BRIGHT, (self.rect.right - self.TEXT_X, self.rect.centery - self.DOT // 2, self.DOT, self.DOT))
+
+
+class ContextMenu:
+    """The choices of a right click. The menu stays where it opened until the player picks one or clicks somewhere else."""
+    WIDTH, ROW_H, PAD = 150, 28, 4
+
+    def __init__(self, position, choices, on_close):
+        """`choices` has (label, callback, enabled) of each row."""
+        self.rect = pygame.Rect(position, (self.WIDTH, len(choices) * self.ROW_H + 2 * self.PAD))
+        self.rect.clamp_ip(pygame.Rect(0, 0, c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
+        self.on_close = on_close
+        self.rows = []
+        for index, (label, callback, enabled) in enumerate(choices):
+            rect = pygame.Rect(self.rect.x + self.PAD, self.rect.y + self.PAD + index * self.ROW_H, self.WIDTH - 2 * self.PAD, self.ROW_H)
+            row = MenuRow(rect, label, False, lambda pick=callback: self._pick(pick), sound_kind="click")
+            row.disabled = not enabled
+            self.rows.append(row)
+
+    def _pick(self, callback):
+        self.on_close()
+        callback()
+
+    def handle_event(self, event):
+        """Use an event. Returns whether the screen below must not get it."""
+        if event.type in (pygame.KEYDOWN, pygame.MOUSEWHEEL):
+            self.on_close()
+        elif event.type == pygame.MOUSEBUTTONDOWN and not self.rect.collidepoint(event.pos):
+            self.on_close()
+            # A right click on another item opens the menu of that item.
+            return event.button != 3
+        else:
+            for row in self.rows:
+                row.handle_event(event)
+        return True
+
+    def draw(self, surface):
+        style = EDITOR_PANEL_STYLES["mod_maker_list"]
+        draw_pixel_panel(surface, self.rect, style["color"], PLAIN_COLORS[1], gradient_strength=style["gradient_strength"], border_width=1)
+        for row in self.rows:
+            row.draw(surface)
 
 
 class ModMakerScreen(ModalScreen):
@@ -519,6 +563,7 @@ class ModMakerScreen(ModalScreen):
         return rects
 
     def refresh_ui(self):
+        self.menu = None
         self.elements = [make_back_button(self.exit_screen, pos=(self.HEADER_GAP, self.HEADER_GAP))]
         if self.mod is None:
             return
@@ -643,20 +688,47 @@ class ModMakerScreen(ModalScreen):
         return button
 
     def _item_with_menu_at(self, position):
-        """The key of the list item at a place, if the items of the open page have a menu. Otherwise None."""
-        if self.page is None or self.page.open_item_menu is None or not self.pane_rects()["items"].collidepoint(position):
+        """The key of the list item at a place, if this item has a right-click menu. Otherwise None."""
+        if self.page is None or not self.pane_rects()["items"].collidepoint(position):
             return None
-        return next((key for key, row in self._item_buttons.items() if row.rect.collidepoint(position)), None)
+        return next((key for key, row in self._item_buttons.items() if row.rect.collidepoint(position) and self.page.item_menu(key)), None)
 
     def has_secondary_action_at(self, position):
         # On a phone, holding a finger on the item is the right click.
         return self._item_with_menu_at(position) is not None
 
+    def _open_menu(self, item, position):
+        self.menu = ContextMenu(position, self.page.item_menu(item), self._close_menu)
+        self._item_buttons[item].has_menu = True
+        self._cover_buttons()
+
+    def _close_menu(self):
+        self.menu = None
+        for row in self._item_buttons.values():
+            row.has_menu = False
+        self._cover_buttons()
+
+    def _cover_buttons(self):
+        """Show no hover color on the buttons under the menu."""
+        for element in self.elements:
+            if isinstance(element, Button):
+                element.hover_blocker = self.menu
+
+    @property
+    def listening_for(self):
+        # The menu uses every key, so that Escape closes only the menu.
+        return self.menu is not None or super().listening_for
+
+    def handle_events(self, events):
+        for event in events:
+            if self.menu is None or not self.menu.handle_event(event):
+                super().handle_events([event])
+
     def additional_events(self, event):
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
             item = self._item_with_menu_at(event.pos)
             if item is not None:
-                self.page.open_item_menu(item)
+                self._open_menu(item, event.pos)
                 return
         self.route_pane_scroll(event)
 
@@ -679,6 +751,8 @@ class ModMakerScreen(ModalScreen):
     def draw(self, surface):
         # ModalScreen draws the parent screen and a popup panel.
         Screen.draw(self, surface)
+        if self.menu:
+            self.menu.draw(surface)
 
     def draw_elements(self, surface):
         self.draw_panes(surface, backdrops={"values": self._draw_values})

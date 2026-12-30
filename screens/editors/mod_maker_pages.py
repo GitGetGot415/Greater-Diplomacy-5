@@ -16,7 +16,6 @@ from data.platform import downloads_dir, sync_persisted_dir
 from screens.editors.function_browser import FunctionBrowser
 from ui import dialogs, sound_effects
 from ui.dialogs import pickers
-from ui.dialogs.base import DialogScreen, open_dialog
 from ui.navigation import screen_runner
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
@@ -56,8 +55,9 @@ class Page:
         """(label, color, callback) of the buttons below the list."""
         return ()
 
-    #: A page whose items have a menu makes this a method. It gets the key of the item that the player right-clicked.
-    open_item_menu = None
+    def item_menu(self, key):
+        """(label, callback, enabled) of the choices when the player right-clicks an item of the list."""
+        return ()
 
     def problem(self):
         """The mistake in the open item, for the status bar, or None."""
@@ -367,23 +367,6 @@ class SoundsPage(_AssetPage):
 #                                   CODE                                       #
 # ============================================================================ #
 
-class FileMenu(DialogScreen):
-    """What the player can do with one code file. It answers "rename", "delete", or None."""
-    BUTTON_SIZE = (130, 40)
-    BUTTON_GAP = 20
-
-    def __init__(self, surface, name, *, is_main, can_rename):
-        super().__init__(surface, name, "The mod starts with this file, so you cannot rename or delete it." if is_main else "")
-        width, height = self.BUTTON_SIZE
-        x = self.panel_rect.centerx - (3 * width + 2 * self.BUTTON_GAP) // 2
-        for label, color, action, enabled in (("Rename", "blue", "rename", can_rename and not is_main), ("Delete", "red", "delete", not is_main),
-                                              ("Cancel", "light_blue", None, True)):
-            rect = pygame.Rect(x, self.panel_rect.bottom - 55, width, height)
-            button = self.add_button(rect, label, *c.UI_COLORS[color], lambda action=action: self.answer(action))
-            button.disabled = not enabled
-            x += width + self.BUTTON_GAP
-
-
 class CodePage(Page):
     """The mod's Python files. The player can also edit them in another program."""
     HAS_ROWS = False
@@ -419,11 +402,11 @@ class CodePage(Page):
     def bottom_buttons(self):
         return () if self.item is None else (("Delete Code", "red", self.start_delete),)
 
-    def open_item_menu(self, path):
-        code = self.maker.code
-        actions = {"rename": self.start_rename_file, "delete": self.start_delete_file}
-        open_dialog(lambda surface: FileMenu(surface, code.name(path), is_main=path == code.main, can_rename=path in code.texts),
-                    lambda action: actions[action](path) if action else None)
+    def item_menu(self, path):
+        # The mod starts with main.py, so that file must keep its name.
+        code, is_main = self.maker.code, path == self.maker.code.main
+        return (("Rename", lambda: self.start_rename_file(path), not is_main and path in code.texts),
+                ("Delete", lambda: self.start_delete_file(path), not is_main))
 
     def problem(self):
         if self.field and self._problem and self._checked == (self.item, self.field.text):

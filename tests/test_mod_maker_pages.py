@@ -13,7 +13,7 @@ from tests.temp_mods import turn_on, use_temp_mods, write_mod_file
 import mod_loader
 from data import mod_changes, mod_code, queries
 from data.io import mod_assets
-from screens.editors import mod_maker, mod_maker_pages
+from screens.editors import mod_maker
 from ui import dialogs, sound_effects
 from ui.dialogs import pickers
 
@@ -311,21 +311,22 @@ class CodePageTests(PageCase):
         self.assertEqual(len(screen.items()), 2)
         self.assertFalse(screen.has_unsaved_changes())
 
+    def click(self, screen, position, button=1):
+        for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+            screen.handle_events([pygame.event.Event(kind, button=button, pos=position)])
+
     def file_menu(self, screen, path):
-        """Right-click a file in the list. Returns the menu, and the function that gets its answer."""
-        event = pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=3, pos=screen._item_buttons[path].rect.center)
-        self.assertTrue(screen.has_secondary_action_at(event.pos))
-        with mock.patch.object(mod_maker_pages, "open_dialog") as open_dialog:
-            screen.handle_events([event])
-        make_dialog, on_result = open_dialog.call_args.args
-        return make_dialog(self.surface), on_result
+        """Right-click a file in the list. Returns the menu."""
+        position = screen._item_buttons[path].rect.center
+        self.assertTrue(screen.has_secondary_action_at(position))
+        self.click(screen, position, button=3)
+        self.assertEqual(screen.menu.rect.topleft, position)
+        return screen.menu
 
     def choose(self, screen, path, label):
-        menu, on_result = self.file_menu(screen, path)
-        button = next(el for el in menu.elements if el.text == label)
-        self.assertFalse(button.disabled)
-        button.callback()
-        on_result(menu.result)
+        row = next(row for row in self.file_menu(screen, path).rows if row.text == label)
+        self.click(screen, row.rect.center)
+        self.assertIsNone(screen.menu)
 
     def rename(self, screen, path, name):
         with mock.patch.object(dialogs, "ask_string", side_effect=lambda _title, _text, done, **_options: done(name)):
@@ -334,15 +335,41 @@ class CodePageTests(PageCase):
     def test_only_a_right_click_on_a_file_opens_its_menu_and_main_must_stay(self):
         write_mod_file(self.mod_id, "code/main.py", "")
         screen = self.open("code")
-        menu, on_result = self.file_menu(screen, screen.item)
-        menu.draw(self.surface)
-        self.assertEqual({el.text: el.disabled for el in menu.elements}, {"Rename": True, "Delete": True, "Cancel": False})
-        menu.cancel()
-        on_result(menu.result)
+        menu = self.file_menu(screen, screen.item)
+        screen.draw(self.surface)
+        self.assertEqual({row.text: row.disabled for row in menu.rows}, {"Rename": True, "Delete": True})
+        self.click(screen, menu.rows[0].rect.center)
+        self.assertIs(screen.menu, menu)
         self.assertFalse(screen.has_unsaved_changes())
         self.assertFalse(screen.has_secondary_action_at((screen.list_rect.centerx, screen.list_rect.bottom - 100)))
         screen.select_category("units")
         self.assertFalse(screen.has_secondary_action_at(screen._item_buttons[screen.item].rect.center))
+
+    def test_the_menu_stays_until_the_player_uses_or_leaves_it(self):
+        write_mod_file(self.mod_id, "code/main.py", "")
+        write_mod_file(self.mod_id, "code/war.py", "")
+        screen = self.open("code")
+        main, war = (path for _label, path in screen.items())
+        menu = self.file_menu(screen, war)
+        screen.handle_events([pygame.event.Event(pygame.MOUSEMOTION, pos=(900, 500), rel=(1, 1), buttons=(0, 0, 0))])
+        self.assertIs(screen.menu, menu)
+
+        # A right click on another file moves the menu there. Another click closes it and does nothing else.
+        self.assertIsNot(self.file_menu(screen, main), menu)
+        with mock.patch.object(dialogs, "ask_string") as ask_string:
+            self.click(screen, next(el for el in screen.elements if getattr(el, "text", None) == "New File").rect.center)
+            ask_string.assert_not_called()
+        self.assertIsNone(screen.menu)
+        self.assertFalse(screen.listening_for)
+
+        self.file_menu(screen, war)
+        self.assertTrue(screen.listening_for)
+        screen.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0, unicode="")])
+        self.assertEqual((screen.menu, screen.done), (None, False))
+
+    def test_the_menu_stays_on_the_screen(self):
+        menu = mod_maker.ContextMenu((self.surface.get_width() - 5, self.surface.get_height() - 5), [("Rename", None, True)], None)
+        self.assertTrue(self.surface.get_rect().contains(menu.rect))
 
     def test_new_file_is_between_the_search_and_the_list(self):
         write_mod_file(self.mod_id, "code/main.py", "")
