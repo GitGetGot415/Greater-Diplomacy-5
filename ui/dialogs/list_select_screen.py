@@ -29,12 +29,14 @@ class ListSelectScreen(ModalScreen):
     SEARCH_MAX_CHARS = 40
 
     def __init__(self, game_state, title, prompt, items, on_confirm, *, is_enabled=None,
-                 close_on_select=True, background_draw=None, selected_value=None):
+                 close_on_select=True, background_draw=None, selected_value=None, row_color=None):
         super().__init__(game_state, title)
         self.prompt = prompt
         self.items = list(items)
         self.on_confirm = on_confirm
         self.is_enabled = is_enabled
+        #: Gives the button color for an item's value. Every row is blue without it.
+        self.row_color = row_color or (lambda _value: "blue")
         self.close_on_select = close_on_select
         self.background_draw = background_draw
         self.selected_value = selected_value
@@ -112,10 +114,11 @@ class ListSelectScreen(ModalScreen):
             item = self.visible_items[i]
             item_label = text_utils.picker_item_label(item)
             label = text_utils.truncate_chars(item_label, self.ROW_LABEL_MAX_CHARS)
-            btn = Button(row_x, y, "list_row", "blue", label, lambda it=item: self.select(it),
+            color = self.row_color(self._item_value(item))
+            btn = Button(row_x, y, "list_row", color, label, lambda it=item: self.select(it),
                          sound_kind=None)
             btn.is_selected = self.selected_value is not None and self.selected_value == self._item_value(item)
-            btn.apply_state(enabled=self._item_enabled(item), color="blue")
+            btn.apply_state(enabled=self._item_enabled(item), color=color)
             self.add_list_row(btn)
 
     def handle_back_key(self):

@@ -615,6 +615,33 @@ class NewItemEditorTests(ModMakerScreenTestCase):
         self.assertTrue(screen.save())
         self.assertEqual(self.data_file("units"), {members[1]: {"health": {"set": 9}}})
 
+    def test_the_list_of_levels_marks_each_one_with_its_own_change(self):
+        screen = self.open(category="units")
+        family = next(family for family in screen._members() if len(screen._members()[family]) > 2 and screen.content.techs("units", family))
+        screen.select_item(family)
+        tech, second = screen.content.techs("units", family)[0], screen.level_names()[1]
+
+        def marked():
+            with mock.patch.object(mod_maker.pickers, "_run_pygame_sub_screen") as run:
+                screen.pick_level()
+            picker = run.call_args.args[1]
+            picker.draw(self.surface)
+            normal = picker.row_color(screen.level_names()[2])
+            return [value for _label, value in picker.items if picker.row_color(value) != normal]
+
+        self.assertEqual(marked(), [])
+        for path, expected in ((("units", second, "health"), [second]), (("units", family, "health"), [""]), (("research", tech, "cost"), [""])):
+            with self.subTest(path=path):
+                screen.set_change(path, {"set": 9})
+                self.assertEqual(marked(), expected)
+                screen.set_change(path, None)
+                self.assertEqual(marked(), [])
+
+        # The fields that make a new unit are not changed values.
+        mod_maker_items.add_item(screen, "units", "Probe Tank", self.family("units", 3))
+        screen.type_levels("3")
+        self.assertEqual(marked(), [])
+
     def test_an_on_off_value_stores_only_a_difference(self):
         screen = self.open(category="units")
         library = queries.read_shipped_json("unit_library")

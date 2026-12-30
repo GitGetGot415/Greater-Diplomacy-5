@@ -19,11 +19,11 @@ from ui.dialogs.list_select_screen import ListSelectScreen
 
 
 def open_listbox_selector(game_state, title, prompt, items, on_confirm_callback, *, is_enabled=None,
-                          close_on_select=True, background_draw=None, selected_value=None):
+                          close_on_select=True, background_draw=None, selected_value=None, row_color=None):
     """Show a modal list, optionally redrawing its cached background after selections."""
     screen = ListSelectScreen(game_state, title, prompt, items, on_confirm_callback,
                               is_enabled=is_enabled, close_on_select=close_on_select,
-                              background_draw=background_draw, selected_value=selected_value)
+                              background_draw=background_draw, selected_value=selected_value, row_color=row_color)
     _run_pygame_sub_screen(game_state, screen)
 
 

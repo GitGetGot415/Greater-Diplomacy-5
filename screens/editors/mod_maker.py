@@ -886,7 +886,16 @@ class ModMakerScreen(ModalScreen):
         library = self.content.library(CATEGORIES[self.category].cache_key)
         levels = [(f"{number}: {queries.get_unit_display_name(name, library)}" if self.category == "units" else f"{number}: {name}", name)
                   for number, name in enumerate(self.level_names(), 1)]
-        pickers.open_listbox_selector(self, "Level", "Level:", [("All Levels", ""), *levels], self.show_level, selected_value=self.level or "")
+        pickers.open_listbox_selector(self, "Level", "Level:", [("All Levels", ""), *levels], self.show_level, selected_value=self.level or "",
+                                      row_color=lambda name: "orange" if self.has_level_change(name) else "blue")
+
+    def has_level_change(self, name):
+        """Whether the mod changes a value of one level itself. An empty name is the page of all levels."""
+        if self.data.get(self.category, {}).get(name or self.item, {}).keys() - set(mod_items.ITEM_FIELDS):
+            return True
+        tree, changes = self.content.library("tech_tree"), self.data.get(mod_changes.RESEARCH_FILE, {})
+        return not name and any(field in changes.get(tech, {}) for tech in self.content.techs(self.category, self.item)
+                                for field in mod_changes.number_fields(tree[tech]))
 
     def show_level(self, name):
         """Show the numbers of one level. An empty name shows all levels."""
