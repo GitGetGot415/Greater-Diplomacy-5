@@ -7,7 +7,7 @@ from unittest import mock
 import data.constants as c
 from data import queries
 from data.queries import strength
-from ui.rendering import front_numbers
+from ui.rendering import capture_spread, front_numbers
 
 LIBRARY = {"Infantry": {"cost_manpower": 1000}, "Ship": {"cost_manpower": 1000, "naval_unit": True},
            "Plane": {"cost_manpower": 1000, "air_role": "fighter"}}
@@ -210,7 +210,7 @@ class FrontNumberTests(unittest.TestCase):
         for soldiers, angle in ((1000, 10), (1, 70)):
             front = front_numbers.SimpleNamespace(
                 values=front_numbers.np.array([50, 50, -angle, 10, 0, 8, soldiers, 0, -8, 500], dtype=float), angle=angle, opacity=1,
-                shown=[True, True], hide_empty=True, countries=[{}, {}], countries_after=[{}, {}], turn_share=0)
+                shown=[True, True], hide_empty=True, countries=[{}, {}], countries_after=[{}, {}], turn_share=0, totals=None)
             front.groups = front_numbers._own_groups(front)
             fronts.append(front)
         shared = [(front, 0) for front in fronts]
@@ -359,6 +359,37 @@ class FrontNumberTests(unittest.TestCase):
                 self.assertEqual(len(fronts), count)
                 self.assertEqual(round(sum(front.values[front_numbers.SOLDIERS].sum() for front in fronts)), 1500)
         self.assertEqual(sorted(front.opacity for front in self.shown(numbers, 1.5, fade=1)), [0.5, 1])
+
+    def test_a_shared_number_goes_from_one_recorded_total_to_the_next(self):
+        # C can be between two parts of B. The two fronts of A share its number.
+        parts = {(x, y, 0): "A" if x < 2 else "C" if y in (1, 2) else "B" for x in range(4) for y in range(ROWS)}
+        whole = {color: "B" if owner == "C" else owner for color, owner in parts.items()}
+        near = {(0, 0, 0): [unit("A")], (0, 3, 0): [unit("A", 50)]}
+        # A is between B and C, and then C has no land.
+        between, alone = ({(x, y, 0): land[x] for x in range(9) for y in range(ROWS)} for land in ("BBAAAAACC", "BBAAAAAAA"))
+        far = {(2, 0, 0): [unit("A")], (6, 0, 0): [unit("A", 50)]}
+        for name, (before, after), units, enemies, expected in (
+                ("split", (whole, parts), near, "B", (1500, 1500)), ("merge", (parts, whole), near, "B", (1500, 1500)),
+                ("end", (between, alone), far, "BC", (1500, 1000)), ("start", (alone, between), far, "BC", (1000, 1500))):
+            nations = {"A": {"at_war_with": list(enemies)}, "B": {}, "C": {}}
+            turns = [(owners, units, nations) for owners in (before, before, before, after, after, after)]
+            with mock.patch.multiple(front_numbers, HEIGHT_SCALE=1 / 1000, MIN_HEIGHT=1 / 1000, SHARE_GAP=1000, SPLIT_GAP=1000):
+                numbers = front_numbers.FrontNumbers(self.world(max(x for x, _y, _zero in before) + 1), turns, show_flags=True, short_turns=0)
+            self.assertTrue(any(len(group) > 1 for track in numbers.tracks for groups in track.groups for group in groups), name)
+            totals = [expected[0]] * 3 + [expected[1]] * 3
+            for smooth in (False, True):
+                for step in range(51):
+                    position = step / 10
+                    index = min(int(position), 4)
+                    recorded, weights = [index, index + 1], [1 - position + index, position - index]
+                    if smooth:
+                        recorded, weights = capture_spread.turn_weights(front_numbers.np.array([position]), 5)
+                        recorded, weights = recorded.tolist(), weights[0]
+                    with self.subTest(name, smooth=smooth, position=position):
+                        shown = [label.soldiers for front in numbers.at(position, recorded, weights, 0.2)
+                                 for label in front.labels if label.countries == ["A"]]
+                        self.assertEqual(len(shown), 1)
+                        self.assertAlmostEqual(shown[0], sum(weight * totals[turn] for turn, weight in zip(recorded, weights)), delta=1)
 
     def test_a_landing_with_much_land_shows_both_sides_when_it_joins(self):
         troops = {0: [unit("A")] * 2, 1: [unit("B")], 5: [unit("A")], 6: [unit("B")]}
