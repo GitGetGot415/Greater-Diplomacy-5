@@ -590,7 +590,7 @@
                              "In our hour of need, we call you to help us. Will you answer?"],
   "PROACTIVE_REQ_MILITARY_ACCESS": ["As we both fight {enemy}, we request military access through your territory.",
                                     "We share an enemy in {enemy}. Let us share a road to reach them.",
-                                    "We're fighting the same enemy. Can we use your territory to get to them?"],
+                                    "We're fighting {enemy} too. Can we use your territory to get to them?"],
   "PROACTIVE_FACTION_INVITE": ["Our cause would be stronger with you in it. Join us.",
                                "There is a seat at our table, if you want it.",
                                "You look like you could use some friends.",
