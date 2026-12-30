@@ -79,6 +79,25 @@ class ContentChangeTests(unittest.TestCase):
         self.assertEqual(text, {"_README": ["notes"], "TIMEOUT": ["Late.", "Too late."], "GREETING": "Hi."})
         self.assertEqual(len(mod_changes.problems("probe")), 2)
 
+    def test_text_that_would_stop_the_game_is_refused(self):
+        group = {"when": {"at_war": True}, "lines": ["War with {enemy}."]}
+        original = [group, {"lines": ["Hello {enemy}."]}]
+        for entry in ("Hi {enemy}.", "Hi.", ["A", "B {enemy}"], [group, "Hi."]):
+            with self.subTest(entry=entry):
+                self.assertIsNone(mod_changes.text_problem(original, entry))
+        for entry in ("Hi {friend}.", "Hi {", "Hi {}.", "Hi {enemy!z}.", "Hi {enemy:d}.", [], [group], 5, [5],
+                      [{"lines": []}], [{"when": "always", "lines": "Hi."}], ["Hi.", None]):
+            with self.subTest(entry=entry):
+                self.assertTrue(mod_changes.text_problem(original, entry))
+
+    def test_every_real_text_entry_keeps_its_meaning_in_groups(self):
+        for name, entry in queries.read_shipped_json("ai_responses").items():
+            if not name.startswith("_"):
+                with self.subTest(name=name):
+                    groups = mod_changes.text_groups(entry)
+                    self.assertEqual(mod_changes.text_groups(mod_changes.text_entry(groups)), groups)
+                    self.assertIsNone(mod_changes.text_problem(entry, entry))
+
     def test_every_real_family_and_number_field_accepts_a_change(self):
         for cache_key, path in (("unit_library", c.UNIT_DATA_PATH), ("building_library", c.BUILDING_DATA_PATH),
                                 ("tech_tree", c.RESEARCH_TEMPLATE_PATH)):

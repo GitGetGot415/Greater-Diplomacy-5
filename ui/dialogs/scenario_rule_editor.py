@@ -24,7 +24,15 @@ def choose_option(parent, title, prompt, items, select, back, *, redraw, is_enab
     screen_runner._run_pygame_sub_screen(parent, screen, on_done=closed)
 
 
-def edit_fields(map_screen, country_id, rule, entry, save, back, *, choose, redraw):
+def edit_fields(map_screen, country_id, rule, entry, save, back, *, choose, redraw, pick_technology=None):
+    """Ask for each field of a rule, then give them to save.
+
+    pick_technology(select, initial) replaces the Research screen where there is no loaded map to show.
+    """
+    if pick_technology is None:
+        def pick_technology(select, initial):
+            research.pick_research_node(map_screen, select, country_id=country_id, initial=initial)
+
     revised = {}
     # Research nodes already identify both the technology and the level.
     fields = tuple(field for field in rule.fields if field != "level" or "technology" not in rule.fields)
@@ -60,8 +68,7 @@ def edit_fields(map_screen, country_id, rule, entry, save, back, *, choose, redr
                     edit(index + 1)
 
             level = revised.get("level", entry.get("level"))
-            research.pick_research_node(map_screen, select_node, country_id=country_id,
-                                        initial=(initial, level) if initial is not None else None)
+            pick_technology(select_node, (initial, level) if initial is not None else None)
         elif field == "provinces":
             def select_provinces(ids):
                 if not ids:

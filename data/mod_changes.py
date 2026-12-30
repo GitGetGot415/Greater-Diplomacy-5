@@ -21,6 +21,7 @@ Keep imports of queries and constants inside functions: constants imports this m
 """
 
 import math
+import string
 import json
 from typing import NamedTuple
 
@@ -269,14 +270,67 @@ def _find_field(entry, field):
     return (owner, last) if last in owner else (None, None)
 
 
-def _change_text(library, name, lines, messages):
+def _change_text(library, name, entry, messages):
     if name not in library or name.startswith("_"):
         messages.append(f"text: there is no {name}")
         return
-    try:
-        library[name] = changed_value(library[name], {"set": lines})
-    except ValueError as problem:
+    problem = text_problem(library[name], entry)
+    if problem:
         messages.append(f"text: {name}: {problem}")
+    else:
+        library[name] = entry
+
+
+def text_groups(entry):
+    """[(conditions, lines)] for one entry of data/json/ai_responses.json. Its notes describe the shapes of an entry."""
+    if isinstance(entry, str):
+        return [({}, [entry])]
+    if not isinstance(entry, list):
+        raise ValueError("text or a list is necessary")
+    plain = [line for line in entry if not isinstance(line, dict)]
+    groups = [(group.get("when") or {}, group.get("lines", [])) for group in entry if isinstance(group, dict)]
+    groups = [(when, [lines] if isinstance(lines, str) else lines) for when, lines in groups]
+    if plain:
+        groups.append(({}, plain))
+    if not groups or not all(isinstance(when, dict) and isinstance(lines, list) and lines
+                             and all(isinstance(line, str) for line in lines) for when, lines in groups):
+        raise ValueError("each group needs at least one line of text")
+    return groups
+
+
+def text_entry(groups):
+    """The entry for [(conditions, lines)]. It is the opposite of text_groups."""
+    if len(groups) == 1 and not groups[0][0]:
+        lines = groups[0][1]
+        return lines[0] if len(lines) == 1 else list(lines)
+    return [{**({"when": when} if when else {}), "lines": list(lines)} for when, lines in groups]
+
+
+def text_placeholders(entry):
+    """The names that the lines of an entry write in braces, such as {"target"}. Raises ValueError for a wrong brace."""
+    fields = [field for _when, lines in text_groups(entry) for line in lines
+              for field in string.Formatter().parse(line) if field[1] is not None]
+    if any(format_spec or conversion for _text, _name, format_spec, conversion in fields):
+        raise ValueError("write only a name between braces")
+    return {name for _text, name, _format_spec, _conversion in fields}
+
+
+def text_problem(original, entry):
+    """Why an entry cannot replace the game's own entry, or None. The game fills in only the original's placeholders."""
+    allowed = text_placeholders(original)
+    try:
+        unknown = text_placeholders(entry) - allowed
+    except ValueError as problem:
+        return str(problem)
+    if all(when for when, _lines in text_groups(entry)) and not all(when for when, _lines in text_groups(original)):
+        return "one group must have no conditions"
+    if unknown:
+        return f"the game does not know {_braced(unknown)}" + (f". Use {_braced(allowed)}" if allowed else "")
+    return None
+
+
+def _braced(names):
+    return ", ".join("{" + name + "}" for name in sorted(names))
 
 
 # ============================================================================ #

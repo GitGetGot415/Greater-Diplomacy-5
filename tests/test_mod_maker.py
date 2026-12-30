@@ -49,7 +49,7 @@ class ModMakerTests(unittest.TestCase):
             for _label, item in screen.items() if category != "details" else ():
                 with self.subTest(category=category, item=item):
                     screen.select_item(item)
-                    self.assertTrue(screen.value_rows())
+                    self.assertTrue(screen.page or screen.value_rows())
             screen.draw(self.surface)
 
     def test_a_typed_change_of_a_family_reaches_every_member_after_test(self):

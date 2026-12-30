@@ -793,19 +793,20 @@ class _ActRow:
 
 class _EventEditScreen(_ModalScreen):
     LIST_VIEW_H = 204
+    #: The condition and action types that a new row can use.
+    CONDITION_TYPES = CONDITIONS
+    ACTION_TYPES = ACTIONS
+    #: Set it to a pick_technology function of scenario_rule_editor.edit_fields to replace the Research screen.
+    pick_technology = None
 
     def __init__(self, game_state, map_ref, target, event_idx=None):
-        verb = "Edit" if event_idx is not None else "Add"
-        target_name = queries.get_country_display_name(target, map_ref.world.nation_data)
-        super().__init__(game_state, f"{verb} Event: {target_name}")
+        super().__init__(game_state, "")
         self.map_ref = map_ref
         self.target = target
         self.event_idx = event_idx
         self.saved = False
-
-        event_data = {}
-        if event_idx is not None:
-            event_data = map_ref.world.nation_data[target]["scripted_events"][event_idx]
+        self.title = self.event_title()
+        event_data = self.stored_event()
 
         conds_data = event_data.get("conditions") or [{"chain": "AND", "type": "Turn Number",
                                                        "operator": "==", "value": ""}]
@@ -838,6 +839,25 @@ class _EventEditScreen(_ModalScreen):
     @property
     def listening_for(self):
         return any(r.field.active for r in self.conds) or any(r.field.active for r in self.acts)
+
+    # -- the event's place in the map ------------------------------------ #
+
+    def event_title(self):
+        verb = "Edit" if self.event_idx is not None else "Add"
+        return f"{verb} Event: {queries.get_country_display_name(self.target, self.map_ref.world.nation_data)}"
+
+    def stored_event(self):
+        """The event to edit, or an empty one."""
+        if self.event_idx is None:
+            return {}
+        return self.map_ref.world.nation_data[self.target]["scripted_events"][self.event_idx]
+
+    def store_event(self, event):
+        events = self.map_ref.world.nation_data.setdefault(self.target, {}).setdefault("scripted_events", [])
+        if self.event_idx is not None:
+            events[self.event_idx] = event
+        else:
+            events.append(event)
 
     # -- condition semantics -------------------------------------------- #
 
@@ -899,7 +919,8 @@ class _EventEditScreen(_ModalScreen):
 
         scenario_rule_editor.edit_fields(
             self.map_ref, self.target, rule, row.parameters if isinstance(row.parameters, dict) else {},
-            lambda parameters: self._set(row, "parameters", parameters), redraw, choose=choose, redraw=redraw)
+            lambda parameters: self._set(row, "parameters", parameters), redraw, choose=choose, redraw=redraw,
+            pick_technology=self.pick_technology)
 
     def _province_button(self, row, x, y, width, *, include_water=False, condition=False):
         initial = queries.parse_province_ids(row.field.text, digits_only=not condition)
@@ -980,19 +1001,12 @@ class _EventEditScreen(_ModalScreen):
                     except ValueError as error:
                         dialogs.show_error("Event Options", str(error))
                         return
-        new_event = {
+        self.store_event({
             "conditions": [r.to_dict() for r in self.conds],
             "actions": [r.to_dict() for r in self.acts],
             "fire_once": self.fire_once,
             "trigger_type": self.trigger_type,
-        }
-        target_data = self.map_ref.world.nation_data.setdefault(self.target, {})
-        events_list = target_data.setdefault("scripted_events", [])
-        if self.event_idx is not None:
-            events_list[self.event_idx] = new_event
-        else:
-            events_list.append(new_event)
-
+        })
         self.saved = True
         self.exit_screen()
 
@@ -1023,7 +1037,7 @@ class _EventEditScreen(_ModalScreen):
         x += 82
 
         definition = CONDITIONS.get(row.type)
-        els.append(self.combo(x, y + 2, 200, row.type, _rule_items(CONDITIONS), "Condition Type",
+        els.append(self.combo(x, y + 2, 200, row.type, _rule_items(self.CONDITION_TYPES), "Condition Type",
                               lambda v: self._set(row, "type", v),
                               display_value=definition.label if isinstance(definition, scenario_options.Rule) else None))
         x += 206
@@ -1058,7 +1072,7 @@ class _EventEditScreen(_ModalScreen):
 
     def _build_act_row(self, row, index, y):
         definition = ACTIONS.get(row.type)
-        els = [self.combo(self.list_x, y + 2, 200, row.type, _rule_items(ACTIONS), "Action Type",
+        els = [self.combo(self.list_x, y + 2, 200, row.type, _rule_items(self.ACTION_TYPES), "Action Type",
                           lambda v: self._set(row, "type", v),
                           display_value=definition.label if isinstance(definition, scenario_options.Rule) else None)]
         x = self.list_x + 206
@@ -1273,6 +1287,53 @@ class _EventEditScreen(_ModalScreen):
 # MAIN EDITOR
 # ==========================================
 
+def condition_summaries(context, event):
+    """One short text for each condition of an event. Each one after the first starts with its chain word."""
+    summaries = []
+    for index, condition in enumerate(event.get("conditions", [])):
+        prefix = "" if index == 0 else f" {condition.get('chain', 'AND')} "
+        definition = CONDITIONS.get(condition.get("type"))
+        negation = "!= " if condition.get("operator") == "!=" else ""
+        if isinstance(definition, scenario_options.Rule):
+            text = _option_text(context.world, definition, condition.get("rule_parameters"))
+        elif condition.get("type") == "Turn Number":
+            text = f"Turn {condition.get('operator', '==')} {condition.get('value')}"
+        elif condition.get("type") == "Variable":
+            text = f"Var {condition.get('variable', '')} {condition.get('operator', '==')} {condition.get('value')}"
+        elif definition and definition.field == "compare_tiles":
+            text = f"{condition['type']} {negation}({_province_count(queries.parse_province_ids(condition.get('value', '')))})"
+        else:
+            text = f"{condition.get('type')} {negation}{condition.get('value')}"
+        summaries.append(prefix + text)
+    return summaries
+
+
+def action_summaries(context, event):
+    """One short text for each action of an event."""
+    summaries = []
+    for action in event.get("actions", []):
+        kind, target = action.get("type"), action.get("target")
+        definition = ACTIONS.get(kind)
+        if isinstance(definition, scenario_options.Rule):
+            text = _option_text(context.world, definition, action.get("rule_parameters"))
+        elif kind == "Send Custom Message":
+            text = f"MSG to '{target}'"
+        elif definition and definition.edits_identity:
+            text = f"{kind}: '{action.get('message')}'"
+        elif definition and definition.field == "provinces":
+            text = f"{kind} ({_province_count(queries.parse_province_ids(action.get('message', ''), digits_only=True))})"
+        elif kind in ("Revoke All Claims", "Give Territory"):
+            text = f"{kind} {'for' if kind == 'Revoke All Claims' else 'to'} '{target}'"
+        elif kind == "Spawn Unit":
+            text = f"Spawn {queries.get_unit_display_name(action.get('unit_type', 'Unit'), context=context)} for '{target}'"
+        elif kind == "Set Variable":
+            text = f"Set Var '{target}' {action.get('unit_type', '')} {action.get('message')}"
+        else:
+            text = f"{kind} '{target}'"
+        summaries.append(text)
+    return summaries
+
+
 class Scripted_Events_Editor_Screen(_ModalScreen):
     NAT_W = 260
     # Left column, top to bottom, as offsets from the panel top: Back, Global Rules, AI War Wait,
@@ -1311,52 +1372,9 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
 
     def _event_summary(self, evt, index):
         """The one-line description the original listbox showed, verbatim."""
-        cond_strs = []
-        for idx, c_dict in enumerate(evt.get("conditions", [])):
-            prefix = "" if idx == 0 else f" {c_dict.get('chain', 'AND')} "
-            definition = CONDITIONS.get(c_dict.get("type"))
-            negation = "!= " if c_dict.get("operator") == "!=" else ""
-            if isinstance(definition, scenario_options.Rule):
-                cond_strs.append(prefix + _option_text(self.map_ref.world, definition, c_dict.get("rule_parameters")))
-            elif c_dict.get("type") == "Turn Number":
-                cond_strs.append(f"{prefix}Turn {c_dict.get('operator', '==')} {c_dict.get('value')}")
-            elif c_dict.get("type") == "Variable":
-                cond_strs.append(f"{prefix}Var {c_dict.get('variable', '')} "
-                                 f"{c_dict.get('operator', '==')} {c_dict.get('value')}")
-            elif definition and definition.field == "compare_tiles":
-                cond_strs.append(f"{prefix}{c_dict['type']} {negation}({_province_count(queries.parse_province_ids(c_dict.get('value', '')))})")
-            else:
-                cond_strs.append(f"{prefix}{c_dict.get('type')} {negation}{c_dict.get('value')}")
+        full_cond_str = text_utils.truncate_chars("".join(condition_summaries(self.map_ref, evt)), SUMMARY_MAX_CHARS)
 
-        full_cond_str = text_utils.truncate_chars("".join(cond_strs), SUMMARY_MAX_CHARS)
-
-        actions = evt.get("actions", [])
-
-        act_strs = []
-        for a in actions:
-            a_type = a.get("type")
-            definition = ACTIONS.get(a_type)
-            if isinstance(definition, scenario_options.Rule):
-                act_strs.append(_option_text(self.map_ref.world, definition, a.get("rule_parameters")))
-            elif a_type == "Send Custom Message":
-                act_strs.append(f"MSG to '{a.get('target')}'")
-            elif a_type in ACTIONS and ACTIONS[a_type].edits_identity:
-                act_strs.append(f"{a_type}: '{a.get('message')}'")
-            elif definition and definition.field == "provinces":
-                act_strs.append(f"{a_type} ({_province_count(queries.parse_province_ids(a.get('message', ''), digits_only=True))})")
-            elif a_type == "Revoke All Claims":
-                act_strs.append(f"Revoke All Claims for '{a.get('target')}'")
-            elif a_type == "Give Territory":
-                act_strs.append(f"Give Territory to '{a.get('target')}'")
-            elif a_type == "Spawn Unit":
-                label = queries.get_unit_display_name(a.get('unit_type', 'Unit'), context=self.map_ref)
-                act_strs.append(f"Spawn {label} for '{a.get('target')}'")
-            elif a_type == "Set Variable":
-                act_strs.append(f"Set Var '{a.get('target')}' {a.get('unit_type', '')} {a.get('message')}")
-            else:
-                act_strs.append(f"{a_type} '{a.get('target')}'")
-
-        act_str = text_utils.truncate_chars(f"Then {', '.join(act_strs)}", SUMMARY_MAX_CHARS)
+        act_str = text_utils.truncate_chars(f"Then {', '.join(action_summaries(self.map_ref, evt))}", SUMMARY_MAX_CHARS)
 
         once_str = " [Once]" if evt.get("fire_once", True) else " [Repeat]"
         return f"{index + 1}. If {full_cond_str} -> {act_str}{once_str}"

@@ -6,6 +6,7 @@ value current. data/mod_changes.py owns the format of the changes and their effe
 
 import copy
 import os
+import shutil
 from typing import NamedTuple
 
 import pygame
@@ -14,6 +15,7 @@ import data.constants as c
 import mod_loader
 from data import mod_changes, queries
 from data.platform import sync_persisted_dir
+from screens.editors import mod_maker_pages
 from ui import dialogs
 from ui.background_styles import EDITOR_PANEL_STYLES
 from ui.dialogs import file_exchange
@@ -33,6 +35,8 @@ class Category(NamedTuple):
     label: str
     #: The library that this category changes, or None.
     cache_key: str = None
+    #: The class of the page that shows this category, or None for the Mod Maker's own details and number rows.
+    page: type = None
 
 
 #: {tab: Category}, in tab order. A tab with a library has the name of its data file.
@@ -42,6 +46,10 @@ CATEGORIES = {
     "buildings": Category("Buildings", "building_library"),
     "research": Category("Research", "tech_tree"),
     mod_changes.RULES_FILE: Category("Rules"),
+    mod_changes.EVENTS_FILE: Category("Events", page=mod_maker_pages.EventsPage),
+    "text": Category("Text", page=mod_maker_pages.TextPage),
+    "art": Category("Art", page=mod_maker_pages.ArtPage),
+    "sounds": Category("Sounds", page=mod_maker_pages.SoundsPage),
 }
 #: (mod.json key, label, field height)
 DETAILS = (("name", "Name", 34), ("author", "Author", 34), ("version", "Version", 34), ("description", "Description", 120))
@@ -84,7 +92,10 @@ class ModMakerScreen(ModalScreen):
         self.game = game
         self.manifest = {key: self.mod.manifest.get(key, "") for key, _label, _height in DETAILS}
         self.data = copy.deepcopy(self.mod.data)
+        #: {name of a game asset: the file that replaces it, or an image that is not saved yet}
+        self.files = dict(self.mod.assets)
         self._remember_saved()
+        self._pages = {}
         self._libraries = {}
         self._families = {}
         #: {path of a value: the operation that its button shows}, for values without a change.
@@ -102,9 +113,10 @@ class ModMakerScreen(ModalScreen):
 
     def _remember_saved(self):
         self._saved = copy.deepcopy((self.manifest, self.data))
+        self._saved_files = dict(self.files)
 
     def has_unsaved_changes(self):
-        return (self.manifest, self.data) != self._saved
+        return (self.manifest, self.data) != self._saved or self.files != self._saved_files
 
     def change_at(self, path):
         """The mod's change of one value, or None."""
@@ -142,7 +154,8 @@ class ModMakerScreen(ModalScreen):
             # Another program can change mod.json, so keep the keys that this screen does not show.
             mod_loader.write_manifest(self.mod.path, {**mod_loader.read_mod(self.mod.path).manifest, **self.manifest})
             mod_loader.write_mod_data(self.mod.id, self.data)
-        except OSError as error:
+            self._write_files()
+        except (OSError, pygame.error) as error:
             dialogs.show_error("Mod Maker", f"Could not save the mod: {error}")
             return False
         sync_persisted_dir(c.MODS_DIR)
@@ -152,6 +165,22 @@ class ModMakerScreen(ModalScreen):
             self._apply()
         self.refresh_ui()
         return True
+
+    def _write_files(self):
+        """Write the images and sounds that changed. Files that the mod got from outside the Mod Maker stay."""
+        for name in self._saved_files.keys() - self.files.keys():
+            if os.path.isfile(self._saved_files[name]):
+                os.remove(self._saved_files[name])
+        for name, source in self.files.items():
+            target = mod_loader.asset_path(self.mod.id, name)
+            if source == target:
+                continue
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            if isinstance(source, pygame.Surface):
+                pygame.image.save(source, target)
+            else:
+                shutil.copyfile(source, target)
+            self.files[name] = target
 
     def _apply(self):
         mod_changes.reload_content(self.game)
@@ -170,6 +199,8 @@ class ModMakerScreen(ModalScreen):
             message += " This game uses its changes now."
         else:
             message += " Start or load a game to see its changes."
+        if self.files:
+            message += "\n\nRestart the game to use its art and sounds."
         problems = mod_changes.problems(self.mod.id)
         if problems:
             message += "\n\nThe game skipped these changes:\n" + "\n".join(problems)
@@ -191,6 +222,14 @@ class ModMakerScreen(ModalScreen):
     #                               CONTENT                               #
     # ------------------------------------------------------------------ #
 
+    @property
+    def page(self):
+        """The page of the open category, or None. It opens once, because some pages read many files."""
+        page_type = CATEGORIES[self.category].page
+        if page_type is not None and self.category not in self._pages:
+            self._pages[self.category] = page_type(self)
+        return self._pages.get(self.category)
+
     def _library(self):
         cache_key = CATEGORIES[self.category].cache_key
         if cache_key not in self._libraries:
@@ -208,6 +247,8 @@ class ModMakerScreen(ModalScreen):
 
     def items(self):
         """(label, key) for the left list of the open category."""
+        if self.page:
+            return self.page.items()
         if self.category == mod_changes.RULES_FILE:
             return [(name, name) for name in dict.fromkeys(rule.category for rule in mod_changes.RULES.values())]
         if self.category == "research":
@@ -215,6 +256,8 @@ class ModMakerScreen(ModalScreen):
         return [(name, name) for name in self._members()]
 
     def is_changed(self, item):
+        if self.page:
+            return self.page.is_changed(item)
         changes = self.data.get(self.category, {})
         if self.category == mod_changes.RULES_FILE:
             return any(name in changes for name, rule in mod_changes.RULES.items() if rule.category == item)
@@ -255,7 +298,8 @@ class ModMakerScreen(ModalScreen):
         keys = [key for _label, key in self.items()] if self.category != "details" else []
         scope = item
         if item not in keys:
-            item = next((family for family, names in self._members().items() if item in names), None) if item else None
+            families = self._members() if CATEGORIES[self.category].cache_key else {}
+            item = next((family for family, names in families.items() if item in names), None)
             if item is None:
                 item = scope = keys[0] if keys else None
         self.item, self.scope = item, scope
@@ -315,7 +359,9 @@ class ModMakerScreen(ModalScreen):
             return {}
         area = self.content_rect
         top = area.y + self.SEARCH_H + 8
-        return {"items": pygame.Rect(area.x, top, self.ITEMS_W, area.bottom - top), "values": self.values_rect}
+        # The Events page has its Add Event button below the list.
+        bottom = area.bottom - (44 if self.category == mod_changes.EVENTS_FILE else 0)
+        return {"items": pygame.Rect(area.x, top, self.ITEMS_W, bottom - top), "values": self.values_rect}
 
     def refresh_ui(self):
         p = self.panel_rect
@@ -335,7 +381,11 @@ class ModMakerScreen(ModalScreen):
             self._add_details()
         else:
             self._add_items()
-            self._add_values()
+            if self.page:
+                self.pane("values").limit = 0
+                self.page.build(self.values_rect)
+            else:
+                self._add_values()
         self._add_footer()
 
     def _add_footer(self):
@@ -431,14 +481,20 @@ class ModMakerScreen(ModalScreen):
                 y += height + 34
             return
         rect = self.values_rect
-        item_label = next(label for label, key in self.items() if key == self.item)
+        item_label = next((label for label, key in self.items() if key == self.item), "")
         surface.blit(fonts.get("heading2").render(item_label, True, c.COLOR_GOLD_HIGHLIGHT), (rect.x, area.y + 4))
-        for x, text in ((self.GAME_X, "Game"), (self.OPERATION_X, "Change"), (self.RESULT_X, "New Value")):
-            self.label(surface, text, (rect.x + x, rect.y - self.COLUMNS_H + 4))
+        if self.page:
+            self.page.draw(surface, rect)
+        else:
+            for x, text in ((self.GAME_X, "Game"), (self.OPERATION_X, "Change"), (self.RESULT_X, "New Value")):
+                self.label(surface, text, (rect.x + x, rect.y - self.COLUMNS_H + 4))
         for name, pane in self.pane_rects().items():
             self.draw_pane_scrollbar(surface, name, pane.right - self.SCROLLBAR_W, pane.y, pane.height)
 
     def _draw_values(self, surface):
+        if self.page:
+            self.page.draw_rows(surface)
+            return
         font = fonts.get("normal")
         x = self.values_rect.x
         for row, y in self._rows:
