@@ -26,7 +26,6 @@ SKIP_DIRS = {
     "exports",              # standalone game exports hold copies of the game source
     "temp",                 # private scratch files that Git ignores
     "mods",                 # mod sources are loaded by mod_loader, not imported
-    "documentation/modding/examples",  # example mods, covered by test_mod_examples
     "tests",
     "scripts",              # offline editors, map tools, maintenance, previews, and benchmarks
     # The source export tool writes its output when imported.
