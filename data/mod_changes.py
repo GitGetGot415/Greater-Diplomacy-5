@@ -17,8 +17,9 @@ A name with a based_on field is a new unit or building. data/mod_items.py makes 
 first change, so a mod can change the item of another mod.
 
 In research, "years": {"first": 1920, "gap": 4} gives every level its year. "years": {"add": 5} moves every level, and
-"years.0": 1910 moves the first one. They run in this order. Levels after the last year of the timeline are left out.
-Units that need a year of a research, such as infantry, move with it. "category" is the tab.
+"years.0": 1910 moves the first one. They run in this order. Levels after the last year of the timeline stay
+locked, and the research screen shows them from late_years. Units that need a year of a research, such as infantry, move
+with it. "category" is the tab.
 research_display.json changes only how the research screen looks. data/research_display.py applies it.
 
 A change that does not fit this version of the game is skipped and reported. It never stops the game.
@@ -40,6 +41,8 @@ RULES_FILE = "rules"
 RESEARCH_FILE = CONTENT_FILES["tech_tree"]
 DISPLAY_FILE = "research_display"
 OPERATIONS = ("set", "multiply", "add")
+#: The years that a mod can type for a level. Every year has four digits.
+YEAR_LIMITS = (1000, 9999)
 
 #: Lowest values that the rules can use. Every other content number can be 0.
 MINIMUMS = {"health": 1, "speed": 1, "time": 1, "production_time": 1, "bombard_range": 1, "air_range_px": 1,
@@ -61,7 +64,7 @@ FIELD_LABELS = {
     "building_cost_modifiers.0.increase": "Building Cost Increase",
 }
 #: Values that link content together. The Mod Maker does not show them, because a changed one breaks research or units.
-HIDDEN_FIELDS = {"metadata", "order", "years", "own_years", "max_lvl", "req", "level_reqs", "level_names", "level_icons",
+HIDDEN_FIELDS = {"metadata", "order", "years", "own_years", "late_years", "max_lvl", "req", "level_reqs", "level_names", "level_icons",
                  "research", "line", "based_on"}
 
 
@@ -442,8 +445,13 @@ def all_years(years, change):
     return [changed_value(year, rest) for year in years] if rest else years
 
 
+def shown_years(entry):
+    """The year of every level of a research, with the locked levels after the last year of the timeline."""
+    return [*entry.get("years", ()), *entry.get("late_years", ())]
+
+
 def _leave_out_late_levels(tree):
-    """Remove the levels after the last year of the timeline. Research that needs one of them needs the last level that is left."""
+    """Lock the levels after the last year of the timeline. Research that needs one of them needs the last level that is left."""
     import data.constants as c
     from data import queries
     limits = {}
@@ -452,7 +460,7 @@ def _leave_out_late_levels(tree):
         count = sum(year <= c.END_YEAR for year in years)
         if count < len(years):
             limits[tech] = count
-            entry.update(years=years[:count], max_lvl=count)
+            entry.update(years=years[:count], late_years=years[count:], max_lvl=count)
             if "level_reqs" in entry:
                 entry["level_reqs"] = {level: reqs for level, reqs in entry["level_reqs"].items() if int(level) <= count}
     if not limits:
@@ -484,8 +492,8 @@ def years_problem(years):
     late = next((level for level, (earlier, later) in enumerate(zip(years, years[1:]), 2) if later <= earlier), None)
     if late:
         return f"level {late} needs a later year than level {late - 1}"
-    if years and not c.START_YEAR <= years[0] <= c.END_YEAR:
-        return f"level 1 needs a year from {c.START_YEAR} to {c.END_YEAR}"
+    if years and not YEAR_LIMITS[0] <= years[0] <= c.END_YEAR:
+        return f"level 1 needs a year from {YEAR_LIMITS[0]} to {c.END_YEAR}"
     return None
 
 

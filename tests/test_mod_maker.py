@@ -761,11 +761,35 @@ class ResearchAppearanceTests(ModMakerScreenTestCase):
         self.assertEqual(len(self.view.entry["years"]), 2)
         self.assertIn(str(len(self.years) - 2), self.screen.problem())
         self.screen.draw(self.surface)
-        # The list still opens with one level, and the levels come back.
+        # The preview and the list keep every level.
         self.view.type_field("first", str(self.years[0] + 1))
-        self.assertEqual(list(self.level_rows()), [0, 1])
+        self.assertEqual(list(self.level_rows()), list(range(len(self.years) + 1)))
+        self.assertEqual({node.level for node in self.view.nodes if node.tech == self.tech}, set(range(1, len(self.years) + 1)))
         self.screen.draw(self.surface)
         self.press(self.screen, "Reset")
+        self.assertEqual((self.view.entry["years"], self.screen.problem()), (self.years, None))
+
+    def test_levels_near_the_timeline_are_visible_and_far_ones_are_not(self):
+        start, end, count = queries.c.START_YEAR, queries.c.END_YEAR, len(self.years)
+        for year, scroll, near, far in ((end + 2 - count, -10 ** 9, count, None), (start - 1, 10 ** 9, 1, None), (start - 500, 10 ** 9, None, 1)):
+            with self.subTest(year=year):
+                self.open_all_levels()
+                self.view.type_field("gap", "1")
+                self.view.type_field("first", str(year))
+                self.assertFalse(self.view._problem)
+                self.view.scroll.value = scroll
+                self.view._limit_scroll()
+                self.screen.draw(self.surface)
+                for level, is_visible in ((near, True), (far, False)):
+                    if level:
+                        self.assertEqual(self.view.preview_rect.colliderect(self.view._placed(self.own_node(level))), is_visible)
+
+    def test_one_level_can_have_a_year_after_the_timeline(self):
+        last = len(self.years)
+        self.view.show_level(last)
+        self.view.type_field("year", str(queries.c.END_YEAR + 1))
+        self.assertEqual((self.view.level, self.view.values()["year"], self.view.entry["max_lvl"]), (last, queries.c.END_YEAR + 1, last - 1))
+        self.view.type_field("year", str(self.years[-1]))
         self.assertEqual((self.view.entry["years"], self.screen.problem()), (self.years, None))
 
     def test_a_drag_moves_levels_out_of_the_timeline_and_back(self):
@@ -776,7 +800,7 @@ class ResearchAppearanceTests(ModMakerScreenTestCase):
         far = start[0] + round(self.view._year_width * to_the_end), start[1]
         self.mouse(pygame.MOUSEBUTTONDOWN, start)
         self.mouse(pygame.MOUSEMOTION, far)
-        self.assertEqual(self.view.entry["years"], years[:-1])
+        self.assertEqual((self.view.entry["years"], self.view.years), (years[:-1], years))
         self.assertTrue(self.view.shows_all_levels)
         self.mouse(pygame.MOUSEMOTION, start)
         self.assertEqual((self.view.entry["years"], self.own_node().rect), (self.years, node.rect))

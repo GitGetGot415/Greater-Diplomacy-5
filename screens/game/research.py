@@ -9,7 +9,7 @@ from ui.widgets.ui_elements import (Button, draw_resource_string, draw_combat_st
                                     make_choice_button)
 from ui.rendering.font_manager import fonts
 from ui.rendering import symbol_loader
-from data import queries, research_display
+from data import mod_changes, queries, research_display
 from ui.bars import ui_bars
 from ui.background_styles import RESEARCH_PANEL_STYLES
 from map_logic import politics
@@ -174,7 +174,7 @@ def entity_name(tech_tree, tech_key, lvl):
         return level_name
     content_name = tech.get("display_name")
     if content_name:
-        if tech["max_lvl"] > 1:
+        if tech["max_lvl"] > 1 or tech.get("late_years"):
             return f"{content_name} {c.ROMAN_NUMERALS.get(lvl, str(lvl))}"
         return content_name
 
@@ -193,7 +193,7 @@ def entity_name(tech_tree, tech_key, lvl):
 
 def tech_year(tech_tree, tech_key, lvl):
     """The year a year-tiered tech reaches this level."""
-    years = tech_tree.get(tech_key, {}).get("years", [c.START_YEAR])
+    years = mod_changes.shown_years(tech_tree.get(tech_key, {})) or [c.START_YEAR]
     return years[min(max(lvl, 1) - 1, len(years) - 1)]
 
 
@@ -624,7 +624,7 @@ class Research_Screen(Screen):
         self.tech_years = {}
         for tech_key, data in self.tech_tree.items():
             years = data.get("years", [1900] * data["max_lvl"])
-            for i, y in enumerate(years):
+            for i, y in enumerate([*years, *data.get("late_years", ())]):
                 self.tech_years[(tech_key, i + 1)] = y
 
         self.nodes = {cat: [] for cat in self.categories if cat != "COMPLETED"}
@@ -632,8 +632,7 @@ class Research_Screen(Screen):
         for tech_key, data in self.tech_tree.items():
             cat = data["category"]
             if cat in self.nodes:
-                max_lvl = data["max_lvl"]
-                for lvl in range(1, max_lvl + 1):
+                for lvl in range(1, data["max_lvl"] + len(data.get("late_years", ())) + 1):
                     year = self.tech_years.get((tech_key, lvl), 1900)
                     row_y = research_display.technology_row_y(tech_key)
                     self.nodes[cat].append({
@@ -919,6 +918,9 @@ class Research_Screen(Screen):
             btn.is_tech_node = True
             if self.picking_node:
                 btn.is_selected = self.initial_node == (tech_key, lvl)
+            if self.picking_node or self.editing_research_levels:
+                # No country can have a level after the end of the timeline.
+                btn.disabled = lvl > self.tech_tree[tech_key]["max_lvl"]
             
             self.elements.append(btn)
 

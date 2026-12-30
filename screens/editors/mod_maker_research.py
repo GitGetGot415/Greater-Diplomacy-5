@@ -63,12 +63,16 @@ class ResearchView:
     @property
     def level(self):
         """The number of the level that the fields show, or 1 for all levels. A research can have other levels than its unit."""
-        return max(1, min(self._levels.get(self.tech, 0), len(self.entry["years"])))
+        return max(1, min(self._levels.get(self.tech, 0), self.level_count))
 
     @property
     def level_count(self):
-        """The number of levels, with those after the last year of the timeline."""
-        return len(self._own_years)
+        return len(self.years)
+
+    @property
+    def years(self):
+        """The year of every level, with those after the last year of the timeline."""
+        return mod_changes.shown_years(self.entry)
 
     @property
     def shows_all_levels(self):
@@ -91,7 +95,7 @@ class ResearchView:
         def color(level):
             return "orange" if (f"years.{level - 1}" if level else "years") in self._changes(mod_changes.RESEARCH_FILE) else "blue"
 
-        levels = [("All Levels", 0), *((f"{level}: {year}", level) for level, year in enumerate(self.entry["years"], 1))]
+        levels = [("All Levels", 0), *((f"{level}: {year}", level) for level, year in enumerate(self.years, 1))]
         pickers.open_listbox_selector(self.maker, "Level", "Level:", levels, self.show_level,
                                       selected_value=0 if self.shows_all_levels else self.level, row_color=color)
 
@@ -113,7 +117,7 @@ class ResearchView:
         width, height = research_display.button_dimensions(settings["button_size"])
         years = self._all_years(self._changes(mod_changes.RESEARCH_FILE).get("years"))
         gaps = {later - earlier for earlier, later in zip(years, years[1:])}
-        return {"row": research_display.technology_row(self.tech, display), "year": self.entry["years"][level - 1],
+        return {"row": research_display.technology_row(self.tech, display), "year": self.years[level - 1],
                 "first": years[0], "gap": gaps.pop() if len(gaps) == 1 else None,
                 "width": width, "height": height, "icon_scale": settings["icon_scale"]}
 
@@ -135,7 +139,7 @@ class ResearchView:
             self._problem = None
             return
         rows = len(research_display.get_config()["layout"]["row_y"])
-        low, high = {"row": (1, rows), "year": (c.START_YEAR, c.END_YEAR), "first": (c.START_YEAR, c.END_YEAR),
+        low, high = {"row": (1, rows), "year": mod_changes.YEAR_LIMITS, "first": (mod_changes.YEAR_LIMITS[0], c.END_YEAR),
                      "gap": (1, c.END_YEAR - c.START_YEAR), "width": research_display.WIDTH_LIMITS,
                      "height": research_display.HEIGHT_LIMITS, "icon_scale": research_display.ICON_SCALE_LIMITS}[key]
         label = next(label for field, label, _width in self.fields if field == key)
@@ -172,7 +176,7 @@ class ResearchView:
         return others if self._all_years(others) == self._all_years(change) else change
 
     def move_years(self, distance, years, start):
-        """Give every level its year in `years` and a distance, if the first level stays in the timeline. `start` has the changes for `years`."""
+        """Give every level its year in `years` and a distance, if the years still fit. `start` has the changes for `years`."""
         changes = copy.deepcopy(start)
         for field, change in start.items():
             if field.startswith("years.") and isinstance(change, dict) and "set" in change:
@@ -189,8 +193,8 @@ class ResearchView:
             changes["years"] = moved
         before = self._changes(mod_changes.RESEARCH_FILE)
         self._replace_research(changes)
-        # The game refuses years that do not fit, and then uses its own. Levels can go behind the end of the timeline, and come back.
-        if any(new != year + distance for new, year in zip(self.entry["years"], years)):
+        # The game refuses years that do not fit, and then uses its own.
+        if self.years != [year + distance for year in years]:
             self._replace_research(before)
 
     def _replace_research(self, changes):
@@ -220,8 +224,8 @@ class ResearchView:
     def problem(self):
         if self._problem:
             return self._problem
-        missing = self.level_count - len(self.entry["years"])
-        messages = [f"{count_label(missing, 'level')} {'is' if missing == 1 else 'are'} after {c.END_YEAR}."] if missing else []
+        late = len(self.entry.get("late_years", ()))
+        messages = [f"{count_label(late, 'level')} {'is' if late == 1 else 'are'} after {c.END_YEAR}."] if late else []
         tree, units = self.maker.content.research()[0], self.maker.content.library("unit_library")
         names = [queries.get_unit_display_name(entity_name(tree, node.tech, node.level), units)
                  for node in self.nodes if node[:2] in self._overlaps and node.tech != self.tech]
@@ -284,7 +288,7 @@ class ResearchView:
             if entry["category"] != category:
                 continue
             center_y = self._row_center(research_display.technology_row(tech, display))
-            for level, year in enumerate(entry.get("years", ()), 1):
+            for level, year in enumerate(mod_changes.shown_years(entry), 1):
                 look = node_look(tree, buildings, tech, level, changes=display)
                 rect = pygame.Rect(0, 0, max(1, round(look.size[0] * scale)), max(1, round(look.size[1] * scale)))
                 rect.center = round((year - c.START_YEAR) * self._year_width), round(center_y)
@@ -396,7 +400,7 @@ class ResearchView:
                 self.show_level(node.level)
         values = self.values(node.level if kind == "resize" else None)
         self._drag = {"kind": kind, "start": position, "scroll": self.scroll.value, "values": values, "is_active": False,
-                      "years": list(self.entry["years"]), "pressed": node,
+                      "years": self.years, "pressed": node,
                       "saved": {name: copy.deepcopy(self._changes(name)) for name in (mod_changes.RESEARCH_FILE, mod_changes.DISPLAY_FILE)}}
 
     def _release(self):

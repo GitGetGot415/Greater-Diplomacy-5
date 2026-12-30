@@ -257,6 +257,7 @@ class ResearchChangeTests(unittest.TestCase):
         untouched = copy.deepcopy(tree["other"])
         mod_changes.apply_changes("tech_tree", tree, [mod(research={"long": {"years": {"first": c.START_YEAR, "gap": gap}}})])
         self.assertEqual((len(tree["long"]["years"]), tree["long"]["max_lvl"], list(tree["long"]["level_reqs"])), (count, count, ["2"]))
+        self.assertEqual(mod_changes.shown_years(tree["long"]), [c.START_YEAR + gap * level for level in range(6)])
         self.assertEqual(tree["other"], untouched)
         self.assertEqual(tree["fixed"]["req"], {"long": count, "other": 5})
         has_last = {"long": count, "other": 0}
@@ -426,6 +427,72 @@ class EquipmentYearTests(unittest.TestCase):
             for research in (self.research(original.tech, number - 1), self.research(original.tech, number)):
                 self.assertEqual(queries.is_unit_unlocked(f"Probe Guard {c.ROMAN_NUMERALS[number]}", research, library),
                                  queries.is_unit_unlocked(original.name, research, library))
+
+
+class YearsOutsideTheTimelineTests(unittest.TestCase):
+    """The research screen shows levels near the timeline at their place. They do not move its ends."""
+
+    def setUp(self):
+        controller, self.surface = app_harness.boot()
+        self.game = app_harness.boot_map()
+        use_temp_mods(self)
+        self.addCleanup(mod_changes.reload_content, self.game)
+        self.screen = controller.states["RESEARCH"]
+        shipped = queries.read_shipped_json("tech_tree")
+        self.tech = next(tech for tech, entry in shipped.items() if len(entry["years"]) > 2)
+        self.count = len(shipped[self.tech]["years"])
+
+    def open(self, **years):
+        """Open the research screen of a country without research, with the changed years."""
+        write_mod_file(mod_loader.create_mod("My Mod"), "data/research.json", {self.tech: years})
+        turn_on("My Mod")
+        mod_changes.reload_content(self.game)
+        self.assertFalse(mod_changes.problems("My Mod"))
+        self.screen.start_research(self.game)
+        self.enterContext(mock.patch.dict(self.screen.subject_data, research={}, research_queue=[]))
+        self.screen.set_category(self.screen.tech_tree[self.tech]["category"])
+
+    def buttons(self, scroll):
+        """{level: its button} with the timeline at a scroll position"""
+        self.screen.timeline_scroll.value = self.screen.scroll_x = scroll
+        self.screen.enforce_scroll_bounds()
+        self.screen.refresh_ui()
+        self.screen.draw(self.surface)
+        shown = self.screen.nodes[self.screen.current_category]
+        found = [element for element in self.screen.elements if getattr(element, "is_tech_node", False)]
+        return {node["lvl"]: button for node, button in zip(shown, found, strict=True) if node["key"] == self.tech}
+
+    def test_a_level_just_after_the_end_is_visible_and_locked(self):
+        # The second last level is one year after the end, and the last one is far away.
+        years = {f"years.{level}": c.END_YEAR + 3 - self.count + level for level in range(self.count - 1)}
+        self.open(**years, **{f"years.{self.count - 1}": c.END_YEAR + 500})
+        self.assertEqual(self.screen.tech_tree[self.tech]["max_lvl"], self.count - 2)
+        buttons = self.buttons(-10 ** 9)
+        near, far, last = (buttons[level] for level in (self.count - 1, self.count, self.count - 2))
+        screen = self.surface.get_rect()
+        self.assertEqual(last.rect.centerx, screen.centerx)
+        self.assertAlmostEqual(near.rect.centerx - last.rect.centerx, self.screen.pixels_per_year, delta=1)
+        self.assertTrue(screen.colliderect(near.rect))
+        self.assertFalse(screen.colliderect(far.rect))
+        near.callback()
+        self.assertEqual(self.screen.details_screen.node["status"], "LOCKED")
+        self.screen.details_screen.draw(self.surface)
+        self.screen.details_screen.exit_screen()
+
+    def test_a_picker_shows_a_late_level_and_does_not_choose_it(self):
+        self.open(years={"first": c.END_YEAR, "gap": 1})
+        self.screen.picking_node = True
+        self.addCleanup(delattr, self.screen, "picking_node")
+        buttons = self.buttons(-10 ** 9)
+        self.assertEqual([level for level, button in buttons.items() if button.disabled], list(range(2, self.count + 1)))
+
+    def test_a_level_before_the_start_is_visible_and_works(self):
+        self.open(years={"first": c.START_YEAR - 1, "gap": 1})
+        self.assertEqual(self.screen.tech_tree[self.tech]["max_lvl"], self.count)
+        buttons = self.buttons(10 ** 9)
+        self.assertEqual(buttons[2].rect.centerx, self.surface.get_rect().centerx)
+        self.assertLess(buttons[1].rect.centerx, buttons[2].rect.centerx)
+        self.assertTrue(self.surface.get_rect().colliderect(buttons[1].rect))
 
 
 class SpecialStatTests(unittest.TestCase):

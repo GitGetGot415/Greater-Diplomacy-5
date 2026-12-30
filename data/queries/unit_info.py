@@ -8,7 +8,7 @@ import sys
 from data.state_access import world_for
 from data import migrations
 from data.migrations import normalize_air_category
-from data.mod_changes import read_library
+from data.mod_changes import read_library, shown_years
 from data.runtime_rules import ActiveLibrary, for_world
 from data.queries.content import uses_map_defaults
 from data import queries
@@ -530,12 +530,10 @@ def roman_to_int(s):
 def _unit_research_pair(requirement, *, context=None):
     tech = requirement["tech"]
     if "year" in requirement:
-        years = queries.get_tech_tree(context).get(tech, {}).get("years", [])
+        # No country reaches the levels after the end of the timeline.
+        years = shown_years(queries.get_tech_tree(context).get(tech, {}))
         year = requirement["year"]
-        if year in years:
-            return tech, years.index(year) + 1
-        # A mod can move a level behind the end of the timeline. No country reaches the level after the last one.
-        return tech, len(years) + 1 if year > c.END_YEAR else 1
+        return tech, years.index(year) + 1 if year in years else 1
     return tech, requirement.get("level", 1)
 
 

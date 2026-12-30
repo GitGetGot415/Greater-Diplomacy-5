@@ -230,7 +230,7 @@ def _boxes(tech_key, tree, changes):
     entry, layout = tree[tech_key], get_config()["layout"]
     center_y = row_y(technology_row(tech_key, changes)) + layout["row_center_offset"]
     boxes = []
-    for level, year in enumerate(entry.get("years", ()), 1):
+    for level, year in enumerate(mod_changes.shown_years(entry), 1):
         box = pygame.Rect((0, 0), button_dimensions(node_settings(tech_key, entry["category"], level, changes=changes)["button_size"]))
         box.center = year * layout["pixels_per_year"], center_y
         boxes.append(box)
