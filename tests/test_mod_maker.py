@@ -69,6 +69,30 @@ class ModMakerTests(unittest.TestCase):
         self.assertEqual({name: queries.get_unit_library()[name]["health"] for name in members},
                          {name: value + 10 for name, value in base.items()})
 
+    def test_the_research_of_a_unit_is_with_the_unit_and_keeps_its_data_file(self):
+        found = mod_changes.research_items()
+        for category in ("units", "buildings"):
+            family, tech = next((name, techs[0]) for name, techs in found[category].items() if techs and name not in techs)
+            own = next(name for name, techs in found[category].items() if name in techs)
+            with self.subTest(category=category):
+                write_mod_file(self.mod_id, "data/research.json", {tech: {"cost": {"add": 1}}})
+                screen = self.open(category=category, item=family)
+                self.assertTrue(screen.is_changed(family, category))
+                self.assertFalse(screen.has_unsaved_changes())
+                self.assertEqual(mod_maker.changed_categories(mod_loader.describe_mod(self.mod_id)), [mod_maker.CATEGORIES[category].label])
+                self.assertIn(("research", tech, "cost"), [row.path for row in screen.value_rows()])
+                screen.type_value(("research", tech, "cost"), "5")
+                self.assertTrue(screen.is_unsaved(family, category))
+                self.assertEqual(screen.unsaved_tabs(), {category})
+                # Research without a unit or building is an item of the list.
+                screen.select_item(own)
+                self.assertEqual({row.path[:2] for row in screen.value_rows()}, {("research", own)})
+                screen.type_value(("research", own, "cost"), "7")
+                screen.draw(self.surface)
+                self.assertTrue(screen.save())
+                self.assertEqual(self.data_file("research"), {tech: {"cost": {"add": 5}}, own: {"cost": {"set": 7}}})
+                self.assertIsNone(self.data_file(category))
+
     def test_the_name_of_one_level_opens_its_family(self):
         family, members = next((family, names) for family, names in self.open(category="units")._members().items() if len(names) > 1)
         self.assertEqual(self.open(category="units", item=members[1]).item, family)

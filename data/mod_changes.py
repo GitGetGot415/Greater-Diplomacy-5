@@ -16,6 +16,7 @@ A change that does not fit this version of the game is skipped and reported. It 
 Keep imports of queries and constants inside functions: constants imports this module.
 """
 
+import functools
 import math
 import string
 import json
@@ -26,6 +27,7 @@ import mod_loader
 #: {JSON cache key: name of the mod file that changes it}
 CONTENT_FILES = {"unit_library": "units", "building_library": "buildings", "tech_tree": "research", "ai_responses": "text"}
 RULES_FILE = "rules"
+RESEARCH_FILE = CONTENT_FILES["tech_tree"]
 OPERATIONS = ("set", "multiply", "add")
 
 #: Lowest values that the rules can use. Every other content number can be 0.
@@ -161,6 +163,34 @@ def content_family(cache_key, name, entry):
         metadata = entry.get("metadata", {})
         return metadata.get("settings_family") or metadata.get("family") or base_item_name_from_text(name)
     return base_item_name_from_text(name) if cache_key == "building_library" else name
+
+
+@functools.cache
+def research_items():
+    """{"units" or "buildings": {item: its research}}: where the Mod Maker shows each entry of the research file.
+
+    An item is the family that the research unlocks. Other research, such as an output bonus, is an item with its own name.
+    Families with one shared research both have it. The result has only the game's own content, so it never changes.
+    """
+    import data.constants as c
+    from data import queries
+    tree, found = queries.read_shipped_json("tech_tree"), {}
+    for cache_key in ("unit_library", "building_library"):
+        items = found[CONTENT_FILES[cache_key]] = {}
+        for name, entry in queries.read_shipped_json(cache_key).items():
+            if cache_key == "unit_library":
+                tech = entry["metadata"]["research"]["tech"]
+                tech = c.VEHICLE_INFANTRY_GATES.get(tech, tech)
+            else:
+                tech, _level = queries.get_building_required_tech(name)
+            techs = items.setdefault(content_family(cache_key, name, entry), [])
+            if tech in tree and tech not in techs:
+                techs.append(tech)
+    linked = {tech for items in found.values() for techs in items.values() for tech in techs}
+    for tech, entry in tree.items():
+        if tech not in linked:
+            found["buildings" if entry["category"] == "INDUSTRY" else "units"][tech] = [tech]
+    return found
 
 
 def read_library(path, cache_key):

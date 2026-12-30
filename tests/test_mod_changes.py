@@ -129,6 +129,29 @@ class ContentChangeTests(unittest.TestCase):
         self.assertEqual(runtime.libraries["building_library"][name]["time"], 3)
 
 
+class ResearchItemTests(unittest.TestCase):
+    def test_every_research_has_a_place_in_the_mod_maker(self):
+        app_harness.boot()
+        found = mod_changes.research_items()
+        placed = {tech for items in found.values() for techs in items.values() for tech in techs}
+        self.assertEqual(placed, set(queries.read_shipped_json("tech_tree")))
+        # Research with its own item is not also a part of a unit or building.
+        own = {name for items in found.values() for name, techs in items.items() if name in techs}
+        shared = {tech for items in found.values() for name, techs in items.items() if name not in techs for tech in techs}
+        self.assertFalse(own & shared)
+
+    def test_a_unit_and_a_building_have_the_research_that_unlocks_them(self):
+        app_harness.boot()
+        found = mod_changes.research_items()
+        for name, entry in queries.read_shipped_json("unit_library").items():
+            techs = found["units"][mod_changes.content_family("unit_library", name, entry)]
+            self.assertTrue(set(techs) & {part["tech"] for part in entry["metadata"]["requirements"]}, name)
+        for name, entry in queries.read_shipped_json("building_library").items():
+            tech, _level = queries.get_building_required_tech(name)
+            techs = found["buildings"][mod_changes.content_family("building_library", name, entry)]
+            self.assertEqual(techs, [tech] if tech else [], name)
+
+
 class RuleTests(unittest.TestCase):
     def setUp(self):
         app_harness.boot()

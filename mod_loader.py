@@ -685,7 +685,7 @@ def describe_mod(mod_id):
         "editable": mod.editable,
         "error": error,
         "restart": None if error else waits_for_restart(mod),
-        "data": [name for name, changes in mod.data.items() if changes],
+        "data": {name: list(changes) for name, changes in mod.data.items() if changes},
         "assets": list(mod.assets),
         "has_code": mod.has_code,
         "sandboxed": sandboxed,

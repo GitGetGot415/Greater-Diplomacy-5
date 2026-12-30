@@ -45,13 +45,12 @@ class Category(NamedTuple):
     page: type = None
 
 
-#: {tab: Category}, in tab order. A tab with a library has the name of its data file.
+#: {tab: Category}, in tab order. A tab with a library has the name of its data file, and also shows the research of its items.
 CATEGORIES = {
     "details": Category("Details"),
     "code": Category("Code", page=mod_maker_pages.CodePage),
     "units": Category("Units", "unit_library"),
     "buildings": Category("Buildings", "building_library"),
-    "research": Category("Research", "tech_tree"),
     mod_changes.RULES_FILE: Category("Rules"),
     "text": Category("Text", page=mod_maker_pages.TextPage),
     "art": Category("Art", page=mod_maker_pages.ArtPage),
@@ -80,10 +79,18 @@ def mod_state(info):
     return ModState("", "green" if info["enabled"] else "grey")
 
 
+def _research_tabs(names):
+    """The keys of the CATEGORIES that show some of this research."""
+    return {key for key, items in mod_changes.research_items().items() if any(tech in names for techs in items.values() for tech in techs)}
+
+
 def changed_tabs(data, assets, has_code):
-    """The keys of the CATEGORIES that have content in a mod, in tab order. `data` and `assets` are names."""
+    """The keys of the CATEGORIES that have content in a mod, in tab order.
+
+    `data` has {data file: the names that it changes}, and `assets` has names.
+    """
     sounds = [name for name in assets if name.lower().endswith(mod_assets.SOUND_EXTENSIONS)]
-    changed = {*data, *(("code",) if has_code else ()), *(("sounds",) if sounds else ()),
+    changed = {*data, *_research_tabs(data.get(mod_changes.RESEARCH_FILE, ())), *(("code",) if has_code else ()), *(("sounds",) if sounds else ()),
                *(("art",) if len(assets) > len(sounds) else ())}
     return [key for key in CATEGORIES if key in changed]
 
@@ -208,6 +215,8 @@ class ModMakerScreen(ModalScreen):
         """The keys of the CATEGORIES with changes that are not saved yet."""
         manifest, data = self._saved
         tabs = {key for key in CATEGORIES if self.data.get(key, {}) != data.get(key, {})}
+        research = {*self.data.get(mod_changes.RESEARCH_FILE, {}), *data.get(mod_changes.RESEARCH_FILE, {})}
+        tabs |= _research_tabs({name for name in research if self.is_unsaved_change(mod_changes.RESEARCH_FILE, name)})
         tabs |= {key for key, changed in (("details", self.manifest != manifest), ("code", self.code.changed)) if changed}
         return tabs | {"sounds" if name.lower().endswith(mod_assets.SOUND_EXTENSIONS) else "art"
                        for name in self.files.keys() | self._saved_files.keys() if self.is_unsaved_file(name)}
@@ -215,8 +224,8 @@ class ModMakerScreen(ModalScreen):
     def is_unsaved_file(self, name):
         return self.files.get(name) != self._saved_files.get(name)
 
-    def is_unsaved_change(self, category, name):
-        return self.data.get(category, {}).get(name) != self._saved[1].get(category, {}).get(name)
+    def is_unsaved_change(self, file_name, name):
+        return self.data.get(file_name, {}).get(name) != self._saved[1].get(file_name, {}).get(name)
 
     def change_at(self, path):
         """The mod's change of one value, or None."""
@@ -348,8 +357,7 @@ class ModMakerScreen(ModalScreen):
             self._pages[category] = page_type(self)
         return self._pages.get(category)
 
-    def _library(self):
-        cache_key = CATEGORIES[self.category].cache_key
+    def _library(self, cache_key):
         if cache_key not in self._libraries:
             self._libraries[cache_key] = queries.read_shipped_json(cache_key)
         return self._libraries[cache_key]
@@ -357,9 +365,9 @@ class ModMakerScreen(ModalScreen):
     def _members(self):
         """{family: names of its entries} for the open category."""
         if self.category not in self._families:
-            families = {}
-            for name, entry in self._library().items():
-                families.setdefault(mod_changes.content_family(CATEGORIES[self.category].cache_key, name, entry), []).append(name)
+            families, cache_key = {}, CATEGORIES[self.category].cache_key
+            for name, entry in self._library(cache_key).items():
+                families.setdefault(mod_changes.content_family(cache_key, name, entry), []).append(name)
             self._families[self.category] = families
         return self._families[self.category]
 
@@ -369,40 +377,45 @@ class ModMakerScreen(ModalScreen):
             return self.page.items()
         if self.category == mod_changes.RULES_FILE:
             return [(name, name) for name in dict.fromkeys(rule.category for rule in mod_changes.RULES.values())]
-        if self.category == "research":
-            return [(queries.get_tech_display_name(name), name) for name in self._library()]
-        return [(name, name) for name in self._members()]
+        families = self._members()
+        # Research that unlocks no unit or building is an item too.
+        research = [name for name in mod_changes.research_items()[self.category] if name not in families]
+        return [(name, name) for name in families] + [(queries.get_tech_display_name(name), name) for name in research]
 
-    def _change_names(self, item, category):
-        """The names under which the data of a category has the changes of one item."""
+    def _change_places(self, item, category):
+        """(data file, name) of each place that can have changes of one item."""
         if category == mod_changes.RULES_FILE:
-            return [name for name, rule in mod_changes.RULES.items() if rule.category == item]
-        return [item]
+            return [(category, name) for name, rule in mod_changes.RULES.items() if rule.category == item]
+        return [(category, item), *((mod_changes.RESEARCH_FILE, tech) for tech in mod_changes.research_items()[category].get(item, ()))]
 
     def is_changed(self, item, category):
         page = self._page_of(category)
         if page:
             return page.is_changed(item)
-        return any(name in self.data.get(category, {}) for name in self._change_names(item, category))
+        return any(name in self.data.get(file_name, {}) for file_name, name in self._change_places(item, category))
 
     def is_unsaved(self, item, category):
         page = self._page_of(category)
         if page:
             return page.is_unsaved(item)
-        return any(self.is_unsaved_change(category, name) for name in self._change_names(item, category))
+        return any(self.is_unsaved_change(*place) for place in self._change_places(item, category))
 
     def value_rows(self):
         """Every number of the open item."""
         if self.category == mod_changes.RULES_FILE:
             return [ValueRow((mod_changes.RULES_FILE, name), rule.label, [mod_changes.base_rule(name)], rule.minimum, rule.maximum)
                     for name, rule in mod_changes.RULES.items() if rule.category == self.item]
-        library = self._library()
-        entries = [library[name] for name in self._members()[self.item]]
+        library, tree = self._library(CATEGORIES[self.category].cache_key), self._library("tech_tree")
         rows = []
-        for field in dict.fromkeys(field for entry in entries for field in mod_changes.number_fields(entry)):
-            minimum = mod_changes.MINIMUMS.get(field, 0)
-            values = [value for entry in entries if (value := mod_changes.field_value(entry, field)) is not None]
-            rows.append(ValueRow((self.category, self.item, field), mod_changes.field_label(field), values, minimum))
+        for file_name, name in self._change_places(self.item, self.category):
+            if file_name == mod_changes.RESEARCH_FILE:
+                entries = [tree[name]]
+            else:
+                entries = [library[member] for member in self._members().get(name, ())]
+            for field in dict.fromkeys(field for entry in entries for field in mod_changes.number_fields(entry)):
+                minimum = mod_changes.MINIMUMS.get(field, 0)
+                values = [value for entry in entries if (value := mod_changes.field_value(entry, field)) is not None]
+                rows.append(ValueRow((file_name, name, field), mod_changes.field_label(field), values, minimum))
         return rows
 
     def select_category(self, category):
@@ -613,7 +626,7 @@ class ModMakerScreen(ModalScreen):
 
     def show_changes(self):
         """Update the controls that follow the draft. The fields stay, so the player can continue to type."""
-        changed = changed_tabs([name for name, changes in self.data.items() if changes], self.files, bool(self.code.paths))
+        changed = changed_tabs({name: changes for name, changes in self.data.items() if changes}, self.files, bool(self.code.paths))
         unsaved = self.unsaved_tabs()
         for key, tab in self._tabs.items():
             tab.text_color = CHANGED_COLOR if key in changed else c.UI_TEXT_LIGHT
