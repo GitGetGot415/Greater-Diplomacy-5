@@ -658,6 +658,51 @@ class CodePageTests(PageCase):
         self.assertIs(screen.page.field, field)
         self.assertTrue(field.active)
 
+    def test_find_searches_the_open_file(self):
+        write_mod_file(self.mod_id, "code/main.py", "tax = 1\nTAX = 2\n")
+        write_mod_file(self.mod_id, "code/war.py", "tax = 3\n")
+        screen = self.open("code")
+        page = screen.page
+        def press(key, unicode="", mod=0):
+            screen.handle_events([pygame.event.Event(pygame.KEYDOWN, key=key, mod=mod, unicode=unicode)])
+        page.field.active = True
+        press(pygame.K_f, "\x06", pygame.KMOD_LCTRL)
+        self.assertEqual((page._find.active, page.field.active, page.find_count()), (True, False, ""))
+        for letter in "tax":
+            press(ord(letter), letter)
+        self.assertEqual(page.find_count(), "1 of 2")
+        press(pygame.K_RETURN)
+        self.assertEqual((page.find_count(), page.field.selected_text), ("2 of 2", "TAX"))
+        press(pygame.K_RETURN, mod=pygame.KMOD_LSHIFT)
+        next(el for el in screen.elements if getattr(el, "text", None) == ">").callback()
+        self.assertEqual((page.find_count(), page._find.active), ("2 of 2", True))
+        self.assertFalse(screen.has_unsaved_changes())
+        screen.update()
+        screen.draw(self.surface)
+
+        # The search stays open for the next file.
+        screen.select_item(screen.code.path("war.py"))
+        self.assertEqual(page.find_count(), "? of 1")
+        press(ord("x"), "x")
+        screen.update()
+        screen.draw(self.surface)
+        self.assertEqual(page.find_count(), "No results")
+        self.assertTrue(next(el for el in screen.elements if getattr(el, "text", None) == ">").disabled)
+
+        # Escape closes only the search, and the player types in the code again.
+        press(pygame.K_ESCAPE)
+        self.assertEqual((page._find, page.field.active, page.field.matches), (None, True, []))
+        # The search starts with the selected text. The Back key also closes it first.
+        page.field._place_caret(0)
+        page.field._place_caret(3, extend=True)
+        press(pygame.K_f, "\x06", pygame.KMOD_LCTRL)
+        self.assertEqual((page._find.text, page.find_count()), ("tax", "1 of 1"))
+        page._find.active = False
+        screen.handle_back_key()
+        self.assertEqual((page._find, screen.done), (None, False))
+        screen.handle_back_key()
+        self.assertTrue(screen.done)
+
     def test_a_tab_keeps_the_undo_steps_and_unsaved_text_of_a_file(self):
         screen = self.make_files("main.py", "war.py")
         screen.page.field.apply_edit("A = 1\n", 0)

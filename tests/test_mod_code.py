@@ -250,7 +250,69 @@ class CodeFieldTests(unittest.TestCase):
         for start, end in lines:
             parts = list(field._color_runs(start, end, "plain"))
             self.assertEqual("".join(text[first:last] for first, last, _color in parts), text[start:end])
-        self.assertEqual([number for number in field._numbers if number], list(range(1, text.count("\n") + 2)))
+        # Each line is one row, so that the row has the number of the line.
+        self.assertEqual([text[start:end] for start, end in lines], text.split("\n"))
+
+    def test_long_lines_scroll_sideways_to_the_caret(self):
+        text = "short\n" + "\tlong word " * 40 + "\nend"
+        field, side = self.field(text, 0), lambda: field._side_scroll.value
+        field.draw(self.surface)
+        self.assertLess(field._side_scroll.limit, 0)
+        self.assertEqual(side(), 0)
+        self.type(field, "down", "end")
+        field.draw(self.surface)
+        self.assertEqual(side(), field._side_scroll.limit)
+
+        # A click finds the letter under the mouse although the text moved.
+        _font, view, line_height, lines = field._wrapped_layout()
+        point = view.right - 60, view.y + line_height * 3 // 2
+        field.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=point))
+        field.handle_event(pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=point))
+        x = field._text_left(view) + field._text_font().size(text[lines[1][0]:field._caret])[0]
+        self.assertLess(abs(x - point[0]), 40)
+        self.type(field, "home")
+        field.draw(self.surface)
+        self.assertEqual(side(), 0)
+
+        # The scrollbar and the wheel move the text, and the caret stays.
+        track, caret = field._side_scroll.track, field._caret
+        for kind, pos in ((pygame.MOUSEBUTTONDOWN, track.midleft), (pygame.MOUSEMOTION, track.midright), (pygame.MOUSEBUTTONUP, track.midright)):
+            field.handle_event(pygame.event.Event(kind, button=1, pos=pos, rel=(1, 0), buttons=(1, 0, 0)))
+        field.draw(self.surface)
+        self.assertEqual((side(), field._caret), (field._side_scroll.limit, caret))
+        with mock.patch.object(pygame.key, "get_mods", return_value=pygame.KMOD_SHIFT):
+            field.handle_event(pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=1, pos=view.center))
+        self.assertGreater(side(), field._side_scroll.limit)
+        field.set_text("short")
+        field.draw(self.surface)
+        self.assertEqual((side(), field._side_scroll.track), (0, None))
+
+    def test_the_search_goes_through_every_match(self):
+        text = "Tax = 1\n" + "\n" * 60 + "x" * 200 + "tax.tax(TAX)"
+        field = self.field(text, 0)
+        self.assertEqual((field.matches, field.match_number), ([], None))
+        field.set_query("tax")
+        self.assertEqual([text[start:end] for start, end in field.matches], ["Tax", "tax", "tax", "TAX"])
+        self.assertIsNone(field.match_number)
+        numbers = []
+        for step in (0, 0, 1, 1, 1, 1, -1, -1):
+            field.go_to_match(step)
+            field.draw(self.surface)
+            numbers.append(field.match_number)
+            # The whole match shows.
+            _font, view, line_height, lines = field._wrapped_layout()
+            start, end = field.matches[field.match_number - 1]
+            row = field._wrapped_row(lines)
+            x = [field._text_left(view) + field._text_font().size(text[lines[row][0]:index])[0] for index in (start, end)]
+            self.assertTrue(view.x <= x[0] < x[1] <= view.right)
+            self.assertTrue(view.y <= view.y + row * line_height + field._text_scroll.value <= view.bottom - line_height)
+        self.assertEqual(numbers, [1, 1, 2, 3, 4, 1, 4, 3])
+        # Special letters of patterns are only text.
+        field.set_query("tax.tax(")
+        self.assertEqual(len(field.matches), 1)
+        field.set_query("none")
+        field.go_to_match(1)
+        self.assertEqual(field.selected_text, "tax")
 
 
 if __name__ == "__main__":

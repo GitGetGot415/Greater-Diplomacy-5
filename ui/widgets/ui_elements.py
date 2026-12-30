@@ -1087,6 +1087,10 @@ class TextField:
         """The area of the wrapped text and its scrollbar."""
         return self.rect.inflate(-2 * self.pad_x, -2 * self.WRAP_INSET_Y)
 
+    def _text_left(self, view):
+        """The x position of the start of each row."""
+        return view.x
+
     def _line_spans(self, font, width):
         return wrap_paragraph_spans(self.text, font, width)
 
@@ -1165,7 +1169,7 @@ class TextField:
             y = max(view.top, min(view.bottom - 1, y))
         row = (y - view.y - round(scroll.value)) // line_height
         row = min(len(lines) - 1, max(0, row))
-        self._place_caret(self._wrapped_index(font, lines[row], x - view.x), row, extend=extend)
+        self._place_caret(self._wrapped_index(font, lines[row], x - self._text_left(view)), row, extend=extend)
 
     def _edit_wrapped_text(self, event):
         font, view, line_height, lines = self._wrapped_layout()

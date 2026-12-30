@@ -775,15 +775,10 @@ class ModMakerScreen(ModalScreen):
     def handle_events(self, events):
         for event in events:
             used = self.menu.handle_event(event) if self.menu else self.page is not None and self.page.handle_event(event)
-            if not used and self._is_save_key(event):
+            if not used and self.mod is not None and mod_maker_pages.is_shortcut(event, pygame.K_s):
                 self._press_save()
             elif not used:
                 super().handle_events([event])
-
-    def _is_save_key(self, event):
-        # AltGr reports Ctrl and Alt, and some keyboards type a letter with it.
-        return (self.mod is not None and event.type == pygame.KEYDOWN and event.key == pygame.K_s
-                and event.mod & (pygame.KMOD_CTRL | pygame.KMOD_GUI) and not event.mod & (pygame.KMOD_ALT | pygame.KMOD_SHIFT))
 
     def _press_save(self):
         """Save with the keyboard. The player continues to type in the same field."""
@@ -810,6 +805,8 @@ class ModMakerScreen(ModalScreen):
         self.route_pane_scroll(event)
 
     def handle_back_key(self):
+        if self.page and self.page.stop_finding():
+            return
         # A code field uses Escape and every other key while the player types in it.
         if not (self.page and self.page.is_typing):
             super().handle_back_key()
@@ -891,7 +888,7 @@ class ModMakerScreen(ModalScreen):
         rect = self.values_rect
         item_label = next((label for label, key in self.items() if key == self.item), "")
         font = fonts.get("heading2")
-        item_label = text_utils.fit_text(item_label, font, rect.width - (self.page.HEADER_BUTTONS_W if self.page else 0))
+        item_label = text_utils.fit_text(item_label, font, rect.width - (self.page.header_buttons_w if self.page else 0))
         surface.blit(font.render(item_label, True, c.UI_TEXT_BRIGHT), (rect.x, area.y + 4))
         if self.page:
             self.page.draw(surface, rect)

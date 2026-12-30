@@ -24,13 +24,20 @@ from ui.widgets.code_field import CodeField
 from ui.widgets.ui_elements import TextField
 
 
+def is_shortcut(event, key):
+    """Whether an event is Ctrl, or Cmd on a Mac, with a key."""
+    # AltGr reports Ctrl and Alt, and some keyboards type a letter with it.
+    return (event.type == pygame.KEYDOWN and event.key == key and bool(event.mod & (pygame.KMOD_CTRL | pygame.KMOD_GUI))
+            and not event.mod & (pygame.KMOD_ALT | pygame.KMOD_SHIFT))
+
+
 class Page:
     """One tab of the Mod Maker."""
     LINE_H = 24
     #: Whether the page fills the "values" pane. Another page places its elements itself.
     HAS_ROWS = True
     #: The width of the buttons on the right of the item's name.
-    HEADER_BUTTONS_W = 0
+    header_buttons_w = 0
     #: Whether a field of the page uses every key, Escape included.
     is_typing = False
 
@@ -92,6 +99,10 @@ class Page:
 
     def draw_over(self, surface):
         """Draw above every element of the screen."""
+
+    def stop_finding(self):
+        """Close the search in the open item. Returns whether it was open."""
+        return False
 
     def problem(self):
         """The mistake in the open item, for the status bar, or None."""
@@ -409,7 +420,9 @@ class CodePage(Page):
     HAS_ROWS = False
     BUTTON_W = 130
     BUTTON_GAP = 8
-    HEADER_BUTTONS_W = BUTTON_W + BUTTON_GAP
+    #: The search in the open file: its field, the number of matches, and three square buttons.
+    FIND_W, FIND_COUNT_W, FIND_BUTTON_W, FIND_GAP = 170, 84, 30, 4
+    FIND_ROW_W = FIND_W + FIND_COUNT_W + 3 * (FIND_BUTTON_W + FIND_GAP)
     MAX_NAME_LENGTH = 40
     #: The time without a key before the page looks for a mistake, because a line is often wrong while the player types it.
     CHECK_DELAY_MS = 600
@@ -424,6 +437,9 @@ class CodePage(Page):
         #: The folders that hide their content, and the folder that the player clicked last.
         self._closed, self._folder = set(), None
         self._drag = ListDrag(self)
+        #: The field with the text that the player searches for, or None while the search is closed.
+        self._find = None
+        self._find_buttons = []
 
     def items(self):
         code = self.maker.code
@@ -470,7 +486,7 @@ class CodePage(Page):
         self._closed = {folder for folder in self._closed if not name.startswith(f"{folder}/")}
 
     def handle_event(self, event):
-        return self._drag.handle_event(event)
+        return self._drag.handle_event(event) or event.type == pygame.KEYDOWN and self.field is not None and self._use_find_key(event)
 
     def cancel_drag(self):
         self._drag.cancel()
@@ -529,6 +545,72 @@ class CodePage(Page):
             line, message = self._problem
             return f"Line {line}: {message}"
         return None
+
+    # -- the search in the open file ------------------------------------ #
+
+    @property
+    def header_buttons_w(self):
+        return self.BUTTON_W + self.BUTTON_GAP + (self.FIND_ROW_W + self.BUTTON_GAP if self._find else 0)
+
+    def _use_find_key(self, event):
+        """Use a key for the search. Returns whether the elements of the screen must not get it."""
+        if is_shortcut(event, pygame.K_f):
+            self.start_finding()
+        elif self._find and event.key == pygame.K_ESCAPE:
+            self.stop_finding()
+            self.field.active = True
+        elif self._find and self._find.active and event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+            self.field.go_to_match(-1 if event.mod & pygame.KMOD_SHIFT else 1)
+        else:
+            return False
+        return True
+
+    def start_finding(self):
+        """Open the search, or go back to it. It starts with the text that the player selected in one line."""
+        selected = self.field.selected_text
+        if self._find is None:
+            self._find = TextField(0, 0, self.FIND_W, self.FIND_BUTTON_W, on_change=self._find_text)
+        if selected and "\n" not in selected:
+            self._find.set_text(selected)
+        self.field.active = self.maker.search.active = False
+        self._find.active = True
+        self.maker.refresh_ui()
+
+    def stop_finding(self):
+        if self._find is None or self.field is None:
+            return False
+        self._find = None
+        self.maker.refresh_ui()
+        return True
+
+    def _find_text(self, text):
+        self.field.set_query(text)
+        self.field.go_to_match(0)
+
+    def _build_find(self):
+        """Add the search to the left of Find Function, so that it hides no code."""
+        maker, find = self.maker, self._find
+        self.field.set_query(find.text if find else "")
+        self._find_buttons = []
+        if not find:
+            return
+        area = maker.content_rect
+        x, y = area.right - self.header_buttons_w + self.BUTTON_GAP, area.y + (c.SIZES["small"][1] - self.FIND_BUTTON_W) // 2
+        find.rect.topleft = x, y
+        maker.elements.append(find)
+        x += self.FIND_W + self.FIND_COUNT_W
+        for label, callback in (("<", lambda: self.field.go_to_match(-1)), (">", lambda: self.field.go_to_match(1)), ("X", self.stop_finding)):
+            button = maker.button(x + self.FIND_GAP, y, self.FIND_BUTTON_W, "light_blue", label, callback, preset="tiny_square")
+            maker.elements.append(button)
+            self._find_buttons.append(button)
+            x += self.FIND_BUTTON_W + self.FIND_GAP
+
+    def find_count(self):
+        """How many matches the file has, and which one is selected."""
+        count = len(self.field.matches)
+        if not self._find.text or not count:
+            return "No results" if self._find.text else ""
+        return f"{self.field.match_number or '?'} of {count}"
 
     def place(self):
         return "Ln {}, Col {}".format(*self.field.caret_position) if self.field else None
@@ -668,6 +750,8 @@ class CodePage(Page):
 
     def update(self):
         self._drag.update()
+        for button in self._find_buttons[:2]:
+            button.disabled = not (self.field and self.field.matches)
         if self.field and self._checked != (self.item, self.field.text) and pygame.time.get_ticks() - self._typed_at >= self.CHECK_DELAY_MS:
             self._check()
 
@@ -683,6 +767,7 @@ class CodePage(Page):
         button.disabled = text is None
         maker.elements.append(button)
         if text is None:
+            self._find_buttons = []
             return
         if self.item not in self._fields:
             self._fields[self.item] = CodeField(*rect, text, on_change=lambda new, path=self.item: self._typed(path, new))
@@ -692,6 +777,7 @@ class CodePage(Page):
         for path, field in self._fields.items():
             field.active = field.active and path == self.item
         maker.elements.append(self.field)
+        self._build_find()
 
     def draw(self, surface, rect):
         maker = self.maker
@@ -701,5 +787,9 @@ class CodePage(Page):
         if self.field is None:
             maker.label(surface, f"Could not read the file: {maker.code.errors.get(self.item)}", (rect.x, rect.y), c.UI_TEXT_BRIGHT,
                         preset="normal")
+        elif self._find:
+            box = self._find.rect
+            text = fonts.get("small").render(self.find_count(), True, c.UI_TEXT_LIGHT)
+            surface.blit(text, text.get_rect(center=(box.right + self.FIND_COUNT_W // 2, box.centery)))
         path = text_utils.fit_path(os.path.abspath(self.item), fonts.get("small"), rect.width)
         maker.label(surface, path, (rect.x, rect.y - self.LINE_H), c.UI_TEXT_MUTED)
