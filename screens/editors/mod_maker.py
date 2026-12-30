@@ -100,6 +100,12 @@ def changed_categories(info):
     return [CATEGORIES[key].label for key in changed_tabs(info["data"], info["assets"], info["has_code"])]
 
 
+class ListFolder(NamedTuple):
+    """The key of a folder in the list of units or buildings."""
+    category: str
+    label: str
+
+
 class ValueRow(NamedTuple):
     """One number that a mod can change."""
     #: The keys that lead to the change inside the mod's data.
@@ -171,6 +177,8 @@ class ModMakerScreen(ModalScreen):
         self._pages = {}
         self._libraries = {}
         self._families = {}
+        #: Each ListFolder that hides its items.
+        self._closed_folders = set()
         #: {path of a value: the operation that its button shows}, for values without a change.
         self._operations = {}
         self.editor_tabs, self.active_tab = list(tabs), None
@@ -377,13 +385,34 @@ class ModMakerScreen(ModalScreen):
             return self.page.items()
         if self.category == mod_changes.RULES_FILE:
             return [(name, name) for name in dict.fromkeys(rule.category for rule in mod_changes.RULES.values())]
+        return [item for items in self._folders().values() for item in items]
+
+    def _folders(self):
+        """{ListFolder: (label, key) of its items} for the open category, which has a library."""
         families = self._members()
         # Research that unlocks no unit or building is an item too.
         research = [name for name in mod_changes.research_items()[self.category] if name not in families]
-        return [(name, name) for name in families] + [(queries.get_tech_display_name(name), name) for name in research]
+        return {ListFolder(self.category, CATEGORIES[self.category].label): [(name, name) for name in families],
+                ListFolder(self.category, "Research Only"): [(queries.get_tech_display_name(name), name) for name in research]}
+
+    def _tree_rows(self):
+        """The rows of a list with folders, as in Page.tree_rows, or None for a plain list."""
+        if self.page:
+            return self.page.tree_rows()
+        if not CATEGORIES[self.category].cache_key:
+            return None
+        rows = []
+        for folder, items in self._folders().items():
+            is_open = folder not in self._closed_folders
+            rows.append((folder.label, folder, 0, is_open))
+            if is_open:
+                rows += [(label, key, 1, None) for label, key in items]
+        return rows
 
     def _change_places(self, item, category):
-        """(data file, name) of each place that can have changes of one item."""
+        """(data file, name) of each place that can have changes of one item, or of the items in a folder of the open category."""
+        if isinstance(item, ListFolder):
+            return [place for _label, key in self._folders()[item] for place in self._change_places(key, category)]
         if category == mod_changes.RULES_FILE:
             return [(category, name) for name, rule in mod_changes.RULES.items() if rule.category == item]
         return [(category, item), *((mod_changes.RESEARCH_FILE, tech) for tech in mod_changes.research_items()[category].get(item, ()))]
@@ -436,8 +465,11 @@ class ModMakerScreen(ModalScreen):
         self.refresh_ui()
 
     def select_row(self, key):
-        """Click a row of the list. A page can have rows that are not items, such as folders."""
-        if not (self.page and self.page.click_row(key)):
+        """Click a row of the list. A click on a folder opens or closes it. A page can also have rows that are not items."""
+        if isinstance(key, ListFolder):
+            self._closed_folders ^= {key}
+            self.refresh_ui()
+        elif not (self.page and self.page.click_row(key)):
             self.select_item(key)
             self._keep_after_double_click()
 
@@ -505,6 +537,8 @@ class ModMakerScreen(ModalScreen):
             self._reveals = tab is not None
             if tab and self.page:
                 self.page.reveal(item)
+            elif tab and CATEGORIES[self.category].cache_key:
+                self._closed_folders -= {folder for folder, items in self._folders().items() if item in (key for _label, key in items)}
         self.active_tab, self.item = tab, item
         self.pane("values").value = tab.scroll if tab else 0
 
@@ -696,7 +730,7 @@ class ModMakerScreen(ModalScreen):
     def _add_items(self):
         rect = self.pane_rects()["items"]
         self.elements.append(self.search)
-        tree = self.page.tree_rows() if self.page and not self.search.text else None
+        tree = None if self.search.text else self._tree_rows()
         # (label, key, the folders around it, whether a folder is open)
         items = tree or [(label, key, 0, None) for label, key in text_utils.filter_picker_items(self.items(), self.search.text)]
         if self._reveals:

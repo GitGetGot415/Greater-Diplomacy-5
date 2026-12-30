@@ -93,6 +93,36 @@ class ModMakerTests(unittest.TestCase):
                 self.assertEqual(self.data_file("research"), {tech: {"cost": {"add": 5}}, own: {"cost": {"set": 7}}})
                 self.assertIsNone(self.data_file(category))
 
+    def test_units_and_buildings_have_a_folder_for_research_without_content(self):
+        for category in ("units", "buildings"):
+            with self.subTest(category=category):
+                screen = self.open(category=category)
+                (content, families), (research, techs) = [(folder, [key for _label, key in items]) for folder, items in screen._folders().items()]
+                self.assertEqual(families, list(screen._members()))
+                self.assertTrue(techs)
+                self.assertFalse(set(techs) & set(families))
+                self.assertEqual([row[1] for row in screen._tree_rows()], [content, *families, research, *techs])
+
+                # A closed folder hides only its own items, and still shows that one of them has a change.
+                screen.select_row(content)
+                self.assertEqual([row[1] for row in screen._tree_rows()], [content, research, *techs])
+                self.assertEqual(screen.item, families[0])
+                self.assertFalse(screen.item_rows[content].unsaved)
+                screen.type_value(screen.value_rows()[0].path, "5")
+                self.assertTrue(screen.item_rows[content].unsaved)
+                self.assertEqual(screen.item_rows[content].text_color, mod_maker.CHANGED_COLOR)
+                self.assertFalse(screen.is_unsaved(research, category))
+                screen.draw(self.surface)
+
+                # The search shows matches in closed folders, and an item that opens also opens its folder.
+                screen.search.set_text(families[0])
+                self.assertIn(families[0], screen.item_rows)
+                screen.search.set_text("")
+                screen.select_item(techs[0])
+                self.assertNotIn(families[0], screen.item_rows)
+                screen.select_item(families[0])
+                self.assertIn(families[0], screen.item_rows)
+
     def test_the_name_of_one_level_opens_its_family(self):
         family, members = next((family, names) for family, names in self.open(category="units")._members().items() if len(names) > 1)
         self.assertEqual(self.open(category="units", item=members[1]).item, family)
