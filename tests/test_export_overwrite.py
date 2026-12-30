@@ -323,36 +323,49 @@ class ModImportTests(ImportOverwriteTestCase):
     def name(self):
         return file_exchange.mod_loader.read_mod(str(self.dest)).name
 
-    def test_a_mod_with_code_asks_first_and_starts_off(self):
-        self.answers = [True]
+    def test_every_import_warns_before_the_player_picks_a_file(self):
+        for installed in (False, True):
+            with self.subTest(installed=installed):
+                if installed:
+                    self.add_old_mod()
+                self.ask.reset_mock()
+                self.answers = [False]
+                file_exchange.import_mod(None)
+                self.ask.assert_called_once()
+                self.picker.assert_not_called()
+
+    def test_a_mod_with_code_asks_again_and_starts_off(self):
+        self.answers = [True, True]
         file_exchange.import_mod(None)
-        self.assertEqual(self.ask.call_count, 1)
+        self.assertEqual(self.ask.call_count, 2)
         self.assertEqual(self.name(), "New")
         self.assertFalse(file_exchange.mod_loader.is_mod_enabled("tweak"))
         self.success.assert_called_once()
 
     def test_refusing_code_imports_nothing(self):
-        self.answers = [False]
+        self.answers = [True, False]
         file_exchange.import_mod(None)
         self.assertFalse(self.dest.exists())
 
-    def test_a_mod_without_code_imports_without_a_warning(self):
+    def test_a_mod_without_code_imports_without_the_code_warning(self):
         self.write_archive({"tweak/mod.json": '{"name": "New"}', "tweak/data/rules.json": "{}"})
+        self.answers = [True]
         file_exchange.import_mod(None)
-        self.ask.assert_not_called()
+        self.ask.assert_called_once()
         self.assertEqual(self.name(), "New")
 
     def test_an_archive_that_is_not_a_mod_is_refused(self):
         self.write_archive({"map_data.json": "{}"})
+        self.answers = [True]
         file_exchange.import_mod(None)
         self.error.assert_called_once()
         self.assertFalse(self.dest.exists())
 
     def test_canceling_overwrite_keeps_the_old_mod_and_its_settings(self):
         self.add_old_mod()
-        self.answers = [True, None]
+        self.answers = [True, True, None]
         file_exchange.import_mod(None)
-        self.assertEqual(self.ask.call_count, 2)
+        self.assertEqual(self.ask.call_count, 3)
         self.assertEqual(self.name(), "Old")
         self.assertTrue(file_exchange.mod_loader.is_mod_enabled("tweak"))
         self.assertFalse(file_exchange.mod_loader.is_mod_sandboxed("tweak"))
@@ -360,7 +373,7 @@ class ModImportTests(ImportOverwriteTestCase):
 
     def test_confirmed_overwrite_replaces_the_mod_off_and_sandboxed(self):
         self.add_old_mod()
-        self.answers = [True, True]
+        self.answers = [True, True, True]
         file_exchange.import_mod(None)
         self.assertEqual(self.name(), "New")
         self.assertFalse(file_exchange.mod_loader.is_mod_enabled("tweak"))
@@ -369,10 +382,11 @@ class ModImportTests(ImportOverwriteTestCase):
 
     def test_an_exported_mod_imports_again(self):
         self.write_archive({"mod.json": '{"name": "New"}', "data/rules.json": '{"RATIFICATION_TURNS": 3}'})
+        self.answers = [True]
         file_exchange.import_mod(None)
         self.source.unlink()
         file_exchange.export_mod("tweak")
-        self.answers = [True]
+        self.answers = [True, True]
         file_exchange.import_mod(None)
         mod = file_exchange.mod_loader.read_mod(str(self.dest))
         self.assertEqual(mod.data, {"rules": {"RATIFICATION_TURNS": 3}})

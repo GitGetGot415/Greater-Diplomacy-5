@@ -308,7 +308,7 @@ def import_zip_to_dir(game_state, target_parent_dir, extensions, on_success=None
 
 
 def import_mod(game_state, on_success=None):
-    """Import a mod archive into mods/. A mod that contains Python asks the player first.
+    """Import a mod archive into mods/. Every import warns the player first, and a mod that contains Python asks again.
 
     An imported mod is off and Restricted, also when it replaces a mod with the same name, because it is new code.
     The Restricted setting is a best-effort guard, not a security boundary -- see mod_loader.py.
@@ -341,7 +341,19 @@ def import_mod(game_state, on_success=None):
         # Clear the settings of a replaced mod first: the import starts off and Restricted even if the last step fails.
         mod_loader.set_mod_enabled(os.path.basename(target_dir), None)
 
-    import_zip_to_dir(game_state, c.MODS_DIR, c.MOD_ARCHIVE_EXTENSIONS, on_success, confirm=confirm, check=check)
+    def warned(confirmed):
+        if confirmed:
+            import_zip_to_dir(game_state, c.MODS_DIR, c.MOD_ARCHIVE_EXTENSIONS, on_success, confirm=confirm, check=check)
+
+    dialogs.ask_yes_no(
+        "READ ME!!! PLEASE!!!",
+        "Mods can do literally anything. This includes things like stealing your passwords or obtaining other information they really shouldn't get. RESTRICTING / SANDBOXING THE MOD IS NOT PERFECT AND CAN BE BYPASSED. "
+        "Before importing a mod, ask yourself where did this mod come from, and if you know the person who gave it to you or if you just met them like 5 minutes ago. If anything seems suspicious, DON'T IMPORT THE MOD. "
+        "Also consider briefly looking at the code of the mod to ensure that it seems legit and doesn't do anything nefarious. ",
+        warned,
+        yes_label="Ok I get it",
+        no_label="Cancel",
+    )
 
 
 def export_mod(mod_id, *, game_state=None):
