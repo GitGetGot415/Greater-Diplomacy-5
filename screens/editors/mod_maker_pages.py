@@ -420,7 +420,9 @@ class CodePage(Page):
     HAS_ROWS = False
     BUTTON_W = 130
     BUTTON_GAP = 8
-    #: The search in the open file: its field, the number of matches, and three square buttons.
+    #: The button that opens the search in the open file. The search takes its place.
+    FIND_OPEN_W = 70
+    #: The search: its field, the number of matches, and three square buttons.
     FIND_W, FIND_COUNT_W, FIND_BUTTON_W, FIND_GAP = 170, 84, 30, 4
     FIND_ROW_W = FIND_W + FIND_COUNT_W + 3 * (FIND_BUTTON_W + FIND_GAP)
     MAX_NAME_LENGTH = 40
@@ -550,7 +552,7 @@ class CodePage(Page):
 
     @property
     def header_buttons_w(self):
-        return self.BUTTON_W + self.BUTTON_GAP + (self.FIND_ROW_W + self.BUTTON_GAP if self._find else 0)
+        return self.BUTTON_W + 2 * self.BUTTON_GAP + (self.FIND_ROW_W if self._find else self.FIND_OPEN_W)
 
     def _use_find_key(self, event):
         """Use a key for the search. Returns whether the elements of the screen must not get it."""
@@ -588,14 +590,16 @@ class CodePage(Page):
         self.field.go_to_match(0)
 
     def _build_find(self):
-        """Add the search to the left of Find Function, so that it hides no code."""
+        """Add the search, or the button that opens it, to the left of Find Function, so that it hides no code."""
         maker, find = self.maker, self._find
         self.field.set_query(find.text if find else "")
         self._find_buttons = []
-        if not find:
-            return
         area = maker.content_rect
-        x, y = area.right - self.header_buttons_w + self.BUTTON_GAP, area.y + (c.SIZES["small"][1] - self.FIND_BUTTON_W) // 2
+        x = area.right - self.header_buttons_w + self.BUTTON_GAP
+        if not find:
+            maker.elements.append(maker.button(x, area.y, self.FIND_OPEN_W, "blue", "Find", self.start_finding, preset="small"))
+            return
+        y = area.y + (c.SIZES["small"][1] - self.FIND_BUTTON_W) // 2
         find.rect.topleft = x, y
         maker.elements.append(find)
         x += self.FIND_W + self.FIND_COUNT_W

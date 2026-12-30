@@ -703,6 +703,27 @@ class CodePageTests(PageCase):
         screen.handle_back_key()
         self.assertTrue(screen.done)
 
+    def test_a_finger_can_use_the_search(self):
+        write_mod_file(self.mod_id, "code/main.py", "tax = 1\nTAX = 2\n")
+        screen = self.open("code")
+        page = screen.page
+        page.field._place_caret(3)
+        page.field._place_caret(0, extend=True)
+
+        def tap(label):
+            place = next(el for el in screen.elements if getattr(el, "text", None) == label).rect.center
+            self.touch(screen, (pygame.FINGERDOWN, place, 0), (pygame.FINGERUP, place, 50))
+
+        tap("Find")
+        self.assertEqual((page._find.active, page.field.active, page.find_count()), (True, False, "1 of 2"))
+        self.assertFalse(any(getattr(el, "text", None) == "Find" for el in screen.elements))
+        tap(">")
+        self.assertEqual(page.find_count(), "2 of 2")
+        tap("X")
+        self.assertIsNone(page._find)
+        tap("Find")
+        self.assertIsNotNone(page._find)
+
     def test_a_tab_keeps_the_undo_steps_and_unsaved_text_of_a_file(self):
         screen = self.make_files("main.py", "war.py")
         screen.page.field.apply_edit("A = 1\n", 0)
