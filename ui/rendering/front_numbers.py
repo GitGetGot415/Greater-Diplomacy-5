@@ -29,6 +29,8 @@ from ui.widgets import flag_icons
 FRONT_DEPTH = 2
 #: Borders and landings of the same two sides are one front if they are this many provinces apart, on both sides.
 JOIN_DISTANCE = 2
+#: If a front breaks into parts, they stay one front while they are at most this many provinces apart, on both sides.
+KEEP_DISTANCE = 4
 #: Parts of a border that are this close on one side only are also one front if one has less than this share of the
 #: soldiers of the other.
 SMALL_PART = 0.1
@@ -285,6 +287,37 @@ def _join_small_parts(turn, fronts):
     return [front for front in fronts if id(front) not in joined]
 
 
+def _origin(front, before, earlier):
+    """Return the front of the turn before that this front was a part of, or None. earlier has the fronts of that turn.
+
+    Its border was close to the border of that front then, in the same land of its two sides.
+    """
+    origins = [old for old in earlier if set(old.sides) == set(front.sides) and all(
+        own & old.land & set().union(*(before.own_land(province) for province in set().union(*old.provinces))) for own in front.provinces)]
+    return max(origins, key=lambda old: len(old.land & front.land), default=None)
+
+
+def _keep_parts_together(turn, fronts, before, earlier):
+    """Return the fronts, with the parts of one front of the turn before as one front while they are close.
+
+    A pocket that is cut off stays a part of its front. Fronts that started
+    separately stay separate, also if they are as close as these parts.
+    """
+    kept = []
+    for front in fronts:
+        front.origin = _origin(front, before, earlier)
+        close = {side: turn.near(dict.fromkeys(provinces), KEEP_DISTANCE).keys() for side, provinces in zip(front.sides, front.provinces)}
+        separate = []
+        for other in kept:
+            if front.origin and other.origin is front.origin and all(close[side] & provinces for side, provinces in zip(other.sides, other.provinces)):
+                _take_in(front, other)
+                front.beachhead = False
+            else:
+                separate.append(other)
+        kept = [*separate, front]
+    return kept
+
+
 def _link_turns(turns, fronts):
     """Link the fronts of all turns, and count their soldiers."""
     earlier = []
@@ -414,12 +447,13 @@ def _is_beachhead(turn, front, main, place):
                 turn.near(dict.fromkeys(set().union(*front.provinces)), BEACHHEAD_DISTANCE)))
 
 
-def _without_beachheads(turn, fronts):
-    """Return the fronts without the beachheads near a front that stays. The soldiers are counted before."""
+def _mark_beachheads(turn, fronts):
+    """Set which fronts are beachheads near a front that stays. The soldiers are counted before."""
     mains = [[number for number, main in enumerate(fronts) if main is not front
               and any(_is_beachhead(turn, front, main, place) for place in (0, 1))] for front in fronts]
-    # A beachhead with only other beachheads near it stays.
-    return [front for front, near in zip(fronts, mains) if all(mains[number] for number in near)]
+    for front, near in zip(fronts, mains):
+        # A beachhead with only other beachheads near it stays.
+        front.beachhead = not all(mains[number] for number in near)
 
 
 def _place_numbers(turn, front):
@@ -711,12 +745,15 @@ class FrontNumbers:
     def _choose(self, turns):
         """Return the fronts of each turn that have numbers. The numbers of two fronts do not overlap."""
         found = []
-        for turn in turns:
+        for before, turn in zip([None, *turns], turns):
             fronts = _find_fronts(turn)
             _count_soldiers(turn, fronts)
             fronts = _join_small_parts(turn, fronts)
             _count_soldiers(turn, fronts)
-            fronts = _without_beachheads(turn, fronts)
+            _mark_beachheads(turn, fronts)
+            if found:
+                fronts = _keep_parts_together(turn, fronts, before, found[-1])
+            fronts = [front for front in fronts if not front.beachhead]
             _count_soldiers(turn, fronts)
             found.append([front for front in fronts if sum(front.soldiers) >= 1])
         _link_turns(turns, found)

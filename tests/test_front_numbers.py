@@ -314,6 +314,51 @@ class FrontNumberTests(unittest.TestCase):
         with mock.patch.object(front_numbers, "BEACHHEAD_LAND", 1):
             self.assertEqual(len(self.history(7, [(around, {2: [unit("B")], 3: [unit("A")]})]).tracks), 1)
 
+    def test_the_parts_of_a_front_stay_one_front_while_they_are_close(self):
+        most = front_numbers.JOIN_DISTANCE + 2
+        columns = most + 7
+
+        def land(gap, right=2):
+            """A has the top rows. It also has all rows between two parts of B that are this many columns apart."""
+            return {(x, y, 0): "A" if y < (2 if x < 3 else right) or 3 <= x < 2 + gap else "B" for x in range(columns) for y in range(ROWS)}
+
+        troops = {0: [unit("A")], columns - 1: [unit("A", 50)]}
+        # The border of a part can also move while the part is cut off.
+        whole, close, far, moved = land(1), land(most), land(most + 1), land(most - 1, right=3)
+        for name, turns, expected in (("cut off", (whole, close, close), [1, 1, 1]), ("cut off and moved", (whole, moved), [1, 1]),
+                                      ("too far apart", (whole, close, far), [1, 1, 2]),
+                                      ("started separately", (close, close), [2, 2]), ("close again", (whole, far, close), [1, 2, 2])):
+            with self.subTest(name), mock.patch.multiple(front_numbers, HEIGHT_SCALE=1 / 1000, MIN_HEIGHT=1 / 1000, SHARE_GAP=NEVER, KEEP_DISTANCE=most):
+                numbers = self.history(columns, [(owners, troops) for owners in turns])
+                shown = [self.shown(numbers, turn) for turn in range(len(turns))]
+                self.assertEqual([len(fronts) for fronts in shown], expected)
+                for fronts in shown:
+                    self.assertEqual(round(sum(front.values[front_numbers.SOLDIERS].sum() for front in fronts)), 1500)
+
+    def test_a_beachhead_does_not_lose_its_number_when_the_parts_of_a_front_near_it_stay_together(self):
+        # A has a landing in the first land column. It has more soldiers than the closest part of the main front, but not than both parts.
+        most = front_numbers.JOIN_DISTANCE + 2
+        near = 1 + front_numbers.BEACHHEAD_DISTANCE
+        columns = near + most + 6
+
+        def land(gap):
+            cut = range(near + 3, near + 2 + gap)
+            return {(x, y, 0): "A" if (x, y) == (1, 0) or x >= near and (y < 2 or x in cut) else "B" for x in range(columns) for y in range(ROWS)}
+
+        troops = {1: [unit("A"), unit("A", 50)], near: [unit("A")], columns - 1: [unit("A")]}
+        with mock.patch.multiple(front_numbers, HEIGHT_SCALE=1 / 1000, MIN_HEIGHT=1 / 1000, SHARE_GAP=NEVER, KEEP_DISTANCE=most):
+            for turns, expected in (([land(most)], [1000, 1000, 1500]), ([land(1), land(most)], [1500, 2000])):
+                numbers = self.history(columns, [(owners, troops) for owners in turns], water=(0,))
+                shown = [label.soldiers for front in self.shown(numbers, len(turns) - 1) for label in front.labels]
+                self.assertEqual(sorted(map(round, shown)), expected)
+
+    def test_a_new_enemy_behind_a_narrow_country_has_its_own_front(self):
+        troops = {2: [unit("B")], 3: [unit("A")], 4: [unit("B")]}
+        for before in ("BBBABBB", "BBBACCC"):
+            with self.subTest(before=before), mock.patch.object(front_numbers, "BEACHHEAD_LAND", 1):
+                numbers = self.history(7, [(before, troops)] + [("BBBABBB", troops)] * 2)
+                self.assertEqual([len(numbers.tracks), len(self.shown(numbers, 2))], [2, 2])
+
     def test_a_front_of_too_few_turns_has_no_numbers(self):
         troops = {2: [unit("A")], 3: [unit("B")]}
         war, peace = ("AAABBB", troops), (PEACE, troops)
@@ -373,7 +418,7 @@ class FrontNumberTests(unittest.TestCase):
                 ("end", (between, alone), far, "BC", (1500, 1000)), ("start", (alone, between), far, "BC", (1000, 1500))):
             nations = {"A": {"at_war_with": list(enemies)}, "B": {}, "C": {}}
             turns = [(owners, units, nations) for owners in (before, before, before, after, after, after)]
-            with mock.patch.multiple(front_numbers, HEIGHT_SCALE=1 / 1000, MIN_HEIGHT=1 / 1000, SHARE_GAP=1000, SPLIT_GAP=1000):
+            with mock.patch.multiple(front_numbers, HEIGHT_SCALE=1 / 1000, MIN_HEIGHT=1 / 1000, SHARE_GAP=1000, SPLIT_GAP=1000, KEEP_DISTANCE=0):
                 numbers = front_numbers.FrontNumbers(self.world(max(x for x, _y, _zero in before) + 1), turns, show_flags=True, short_turns=0)
             self.assertTrue(any(len(group) > 1 for track in numbers.tracks for groups in track.groups for group in groups), name)
             totals = [expected[0]] * 3 + [expected[1]] * 3
