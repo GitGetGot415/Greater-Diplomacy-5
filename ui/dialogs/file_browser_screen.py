@@ -766,8 +766,11 @@ class FileBrowserScreen(ModalScreen):
         self.refresh_ui()
 
     def _type_options(self):
-        """The file type menu, as (label, type_filter) pairs. A save has one line for each type it can write."""
-        groups = [(e,) for e in self.extensions] if self.mode == "save_file" else [self.extensions]
+        """The file type menu, as (label, type_filter) pairs. Each type has its own line.
+        An open window with several types starts with a line that shows them all together."""
+        groups = [(e,) for e in self.extensions]
+        if self.mode != "save_file" and len(groups) > 1:
+            groups.insert(0, self.extensions)
         options = []
         for group in groups:
             name = f"{group[0]} files" if len(group) == 1 else "Supported files"

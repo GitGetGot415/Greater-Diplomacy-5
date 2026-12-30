@@ -352,9 +352,20 @@ class FileBrowserTests(unittest.TestCase):
         screen._open_action()
         self.assertEqual(self.picked, [self.path("My Save.zip")])
 
-    def test_open_mode_shows_every_supported_type_together(self):
+    def test_open_type_menu_shows_supported_types_together_or_one_at_a_time(self):
         self.write("d.gd5save", 1)
-        self.assertLessEqual({"a.zip", "d.gd5save"}, set(self.names(self.browser(extensions=(".gd5save", ".zip")))))
+        extensions = (".gd5save", ".zip")
+        for mode in ("open_file", "open_files"):
+            with self.subTest(mode=mode):
+                screen = self.browser(mode, extensions)
+                zips = {"a.zip", "b.zip", "c.zip"}
+                self.assertEqual(set(self.names(screen)), {"alpha", "beta", "d.gd5save"} | zips)
+                self.choose_type(screen, (".gd5save",))
+                self.assertEqual(set(self.names(screen)), {"alpha", "beta", "d.gd5save"})
+                self.choose_type(screen, (".zip",))
+                self.assertEqual(set(self.names(screen)), {"alpha", "beta"} | zips)
+                self.choose_type(screen, extensions)
+                self.assertEqual(set(self.names(screen)), {"alpha", "beta", "d.gd5save"} | zips)
 
     def test_file_type_menu_changes_the_filter_and_blocks_controls_under_it(self):
         screen = self.browser()
