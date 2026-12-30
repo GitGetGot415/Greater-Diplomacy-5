@@ -33,6 +33,8 @@ The bypasses below all worked against the post-#22 sandbox design and no longer 
 3. **`exec()` fresh code with a fresh globals dict.** The exec'd code's frame has `f_globals` pointing at the new dict (not in our set), but `f_back` is the mod's frame, which is in our set. Block fires.
 4. **Defang the hook's config table.** `mod_loader._SANDBOX_BLOCKED_EVENTS = set()` from a sandboxed mod reassigns the module attribute, but the hook reads a `frozenset` captured at install time. Reassignment has no effect.
 5. **Replace the loader itself.** `mod_loader`, `main`, and `data.platform` are on the reserved-targets blacklist (`_RESERVED_TARGETS`); mods targeting them are rejected by `install()` and reported invalid in `describe_mod()`.
+6. **Write a file with `sqlite3`.** SQLite opens its database file itself, so CPython fires `sqlite3.connect` and not `open`. The blocked prefixes now include `sqlite3.`. The `write with a database` case in `tests/test_mod_loader_security.py` checks this.
+7. **Call the Windows functions in `_winapi`.** `_winapi.CreateProcess`, `_winapi.CreateFile`, and `_winapi.CopyFile2` start programs and write files, but they fire their own events and not `subprocess.Popen` or `open`. The blocked prefixes now include `_winapi.`. The AI's worker processes use these functions too, but the game does not start them while a mod with code is active. The `Windows functions` case checks this.
 
 ### Where the marker lives (and why a mod can't delete it)
 
@@ -158,6 +160,28 @@ This is honest labelling, not a fix. A WebAssembly runtime is proposed in issue 
 `os.listdir` is on the blocked list (it's used by `PathFinder` and by various game modules). The import-machinery carve-out lets `PathFinder`'s own `os.listdir` calls through, but a sandboxed mod calling `os.listdir("/home/user")` directly is blocked — which is what we want. However, the mod can still get a directory listing indirectly through any game function that returns file lists; the hop-through-game-function bypass is closed, but if the game itself exposes "list saves in the saves dir", the mod can call that and read the result.
 
 This is by design: the sandbox blocks direct file/process/network access, not indirect information flow through the game's own API.
+
+### Residual hole 5: files that pygame opens
+
+pygame opens image, sound, and font files in C. It fires no audit event, so the hook cannot see it. A sandboxed mod can use this in two ways:
+
+- **Read**: it can load images, sounds, and fonts from any folder. Mods use this to load their own files.
+- **Write**: it can save an image to any path. This replaces a file that is already there, and the name does not need an image extension.
+
+Example that still works against the current sandbox (checked against the current `mod_loader.py`):
+
+```python
+import pygame
+
+# Replaces the file with image data. The old content is lost.
+pygame.image.save(pygame.Surface((2, 2)), "victim.json")
+```
+
+The mod can write only image data in this way, but it can destroy any file that the player can change.
+
+**Why we don't close this**: no audit event exists to block. The game could replace `pygame.image.save` with a function that checks for a mod, but a mod could find the original function again.
+
+**What to do**: don't run mods you don't trust.
 
 ---
 

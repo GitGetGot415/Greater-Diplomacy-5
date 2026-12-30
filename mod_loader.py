@@ -733,7 +733,7 @@ _SANDBOX_BLOCKED_EVENTS = frozenset({
     "os.popen", "os.spawn", "os.exec", "os.fork", "os.forkpty", "os.posix_spawn",
     "os.kill", "os.killpg", "os.putenv", "os.unsetenv", "os.startfile",
     "subprocess.Popen", "shutil.rmtree", "shutil.copyfile", "shutil.copytree",
-    "shutil.move",
+    "shutil.move", "pygame.image.save",
 })
 # SQLite and the Windows functions in _winapi open files and start programs themselves, so Python reports
 # no "open" or "subprocess.Popen" event for them.
@@ -928,6 +928,27 @@ def _install_sandbox_audit_hook():
 
 # --- Loading ----------------------------------------------------------
 
+def _report_image_saves():
+    """Make pygame report an event when it saves an image to a path, so that the sandbox can block it.
+
+    pygame opens the file in C, so Python reports nothing. A mod that finds the original function can still use it.
+    """
+    audit = sys.audit
+
+    def reporting(original):
+        def save(surface, file, *args, **kwargs):
+            # A file object needs no event, because opening it reported one.
+            if isinstance(file, (str, bytes, os.PathLike)):
+                audit("pygame.image.save", file)
+            return original(surface, file, *args, **kwargs)
+        return save
+
+    for module in (sys.modules.get("pygame.image"), sys.modules.get("pygame.imageext")):
+        for name in ("save", "save_extended"):
+            if hasattr(module, name):
+                setattr(module, name, reporting(getattr(module, name)))
+
+
 class _PreparedSourceLoader(importlib.machinery.SourceFileLoader):
     """Load a game module from its own source, with modding.shim on the functions that mods change."""
 
@@ -1095,6 +1116,8 @@ def run_code(main_module):
     main_module is main.py itself. The import system cannot prepare its functions, because it is already running.
     """
     _prepare_main(main_module)
+    if _audit_hook_installed:
+        _report_image_saves()
     for mod_id in [mod_id for mod_id in _active_mods if mod_id in _active_sandbox]:
         try:
             importlib.import_module(f"{_package_name(mod_id)}.{CODE_START}")

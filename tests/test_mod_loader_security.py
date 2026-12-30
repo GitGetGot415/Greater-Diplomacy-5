@@ -218,6 +218,30 @@ def _windows_functions(loader):
     return True, output
 
 
+@case("save an image", "pygame opens files in C, so the loader makes its save functions report an event")
+def _image_save(loader):
+    code = '''
+        import io
+        import pygame
+        from pygame.imageext import save_extended
+
+        picture = pygame.Surface((2, 2))
+        pygame.image.save(picture, io.BytesIO(), "memory.png")
+        print("MEMORY_SAVED")
+        for save in (pygame.image.save, pygame.image.save_extended, save_extended):
+            try:
+                save(picture, "TOUCHED", "picture.png")
+            except PermissionError:
+                print("SAVE_BLOCKED")
+    '''
+    # The game loads pygame before it runs a mod's code.
+    game = {"data/user.py": "import pygame\nfrom data.rules import value\n"}
+    touched, blocked_out = run_case(loader, code, extra=game)
+    sandboxed_ok = not touched and "MEMORY_SAVED" in blocked_out and blocked_out.count("SAVE_BLOCKED") == 3
+    touched, allowed_out = run_case(loader, code, UNRESTRICTED, extra=game)
+    return sandboxed_ok and touched and "SAVE_BLOCKED" not in allowed_out, blocked_out + allowed_out
+
+
 @case("scheduled mod callback", "a timer callback retains its mod's sandbox setting after import")
 def _scheduled_callback(loader):
     code = '''
