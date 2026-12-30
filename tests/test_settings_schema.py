@@ -563,7 +563,7 @@ class SettingsCategoryTests(unittest.TestCase):
 
     def test_category_clicks_replace_controls_and_clear_text_focus(self):
         self.controller.ai_mode = self.screen.ai_mode = "GEMINI"
-        self.click("LLM AI")
+        self.click("AI Responses")
         field = self.screen.ai_fields["MOD"]
         field.active = True
         field.on_change("player-model")
@@ -573,7 +573,7 @@ class SettingsCategoryTests(unittest.TestCase):
         self.assertEqual(self.screen.ai_fields, {})
         self.assertFalse(any(item.text.startswith("LLM AI:") for item in self.screen.elements))
         self.assertIsNotNone(self.screen.fps_slider)
-        self.click("LLM AI")
+        self.click("AI Responses")
         self.assertEqual(self.screen.ai_fields["MOD"].text, "player-model")
         self.screen.save_and_go_back(execute_exit=False)
         self.assertEqual(self.save.call_args.args[1]["gemini_model"], "player-model")
@@ -583,7 +583,7 @@ class SettingsCategoryTests(unittest.TestCase):
             with self.subTest(exported_game=exported_game), mock.patch.object(self.settings.standalone_game, "IS_STANDALONE", exported_game), mock.patch.object(self.settings.standalone_game, "export_settings", return_value={}):
                 screen = self.settings.Settings(self.controller, standalone=None if exported_game else True, preview=not exported_game)
                 self.assertEqual(tuple(dict(screen.categories())), ("GENERAL",))
-                for label in ("LLM AI", "Default Paths"):
+                for label in ("AI Responses", "Default Paths"):
                     self.assertFalse(any(element.text == label for element in screen.elements))
                 category_labels = set(dict(screen.categories()).values())
                 self.assertFalse(any(element.text in category_labels for element in screen.elements))
@@ -614,7 +614,7 @@ class SettingsCategoryTests(unittest.TestCase):
     def test_regular_settings_keep_ai_and_paths_available(self):
         with mock.patch.object(self.settings.standalone_game, "IS_STANDALONE", False):
             screen = self.settings.Settings(self.controller)
-        for category, label in (("AI", "LLM AI"), ("FILES", "Default Paths")):
+        for category, label in (("AI", "AI Responses"), ("FILES", "Default Paths")):
             next(element for element in screen.elements if element.text == label).callback()
             self.assertEqual(screen.sub_state, category)
 
@@ -737,12 +737,12 @@ class SettingsScreenTests(unittest.TestCase):
         self.assertEqual(restored["openrouter_model"], c.DEFAULT_OPENROUTER_MODEL)
         self.assertEqual(restored["kimi_model"], old_values["kimi_model"])
 
-    def test_llm_ai_info_button_explains_every_level(self):
+    def test_ai_help_buttons_explain_the_llm_and_every_immersion_level(self):
         from types import SimpleNamespace
         from screens.menus.settings import Settings
         from tests import app_harness
         app_harness.boot()          # a display, which the screen's images need
-        for mode in ("OFF", "GEMINI"):
+        for mode, titles in (("OFF", ["LLM AI"]), ("GEMINI", ["LLM AI", "Immersion"])):
             with self.subTest(mode=mode):
                 controller = SimpleNamespace(**settings_schema.defaults(), keybinds={})
                 controller.ai_mode = mode
@@ -750,12 +750,15 @@ class SettingsScreenTests(unittest.TestCase):
                         mock.patch("screens.menus.settings.dialogs.show_info") as show_info:
                     screen = Settings(controller)
                     screen.set_sub_state("AI")
-                    info = next(item for item in screen.elements if item.text == "?")
-                    info.callback()
-                title, text = show_info.call_args.args
-                self.assertEqual(title, "LLM AI")
+                    for item in screen.elements:
+                        if item.text == "?":
+                            item.callback()
+                shown = dict(call.args for call in show_info.call_args_list)
+                self.assertEqual([title for title in shown if title in ("LLM AI", "Immersion")], titles)
                 for level in c.AI_IMMERSION_LEVELS:
-                    self.assertIn(f"{level} AI", text)
+                    self.assertNotIn(f"{level} AI:", shown["LLM AI"])
+                    if "Immersion" in shown:
+                        self.assertIn(f"{level} AI:", shown["Immersion"])
 
     def test_openrouter_button_editing_switching_and_save(self):
         import pygame

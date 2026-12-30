@@ -20,7 +20,7 @@ MAX_MODEL_NAME_LENGTH = 150
 
 
 # All categories share one fixed frame; changing a category only rebuilds its controls.
-SETTINGS_CATEGORIES = (("GENERAL", "General"), ("AI", "LLM AI"), ("FILES", "Default Paths"))
+SETTINGS_CATEGORIES = (("GENERAL", "General"), ("AI", "AI Responses"), ("FILES", "Default Paths"))
 SETTINGS_MARGIN = 32
 SETTINGS_PANEL_TOP = 100
 SETTINGS_PANEL_HEIGHT = 604
@@ -45,7 +45,6 @@ SETTINGS_RESET_Y = SETTINGS_PANEL_TOP + SETTINGS_PANEL_HEIGHT - 56
 SETTINGS_RESET_SIZE = (320, 36)
 SETTINGS_INFO_GAP_X = 10
 SETTINGS_INFO_X = SETTINGS_X + SETTINGS_OPTION_SIZE[0] + SETTINGS_INFO_GAP_X
-SETTINGS_INFO_Y_NUDGE = (SETTINGS_OPTION_SIZE[1] - c.SIZES["scenario_setting_info"][1]) // 2
 SETTINGS_AI_TOGGLE_Y = SETTINGS_PANEL_TOP + 66
 SETTINGS_AI_PROVIDER_Y = SETTINGS_AI_TOGGLE_Y + 82
 SETTINGS_AI_PROVIDER_STEP_X = 116
@@ -55,6 +54,7 @@ SETTINGS_BOX_H = 35
 SETTINGS_KEY_BOX_Y = SETTINGS_AI_PROVIDER_Y + 74
 SETTINGS_MOD_BOX_Y = SETTINGS_KEY_BOX_Y + 75
 SETTINGS_AI_IMMERSION_Y = SETTINGS_MOD_BOX_Y + 112
+SETTINGS_AI_LABEL_OFFSET_Y = 30
 SETTINGS_AI_THREAD_Y = SETTINGS_AI_IMMERSION_Y + 8
 SETTINGS_AI_INJECTION_Y = SETTINGS_AI_IMMERSION_Y + 48
 SETTINGS_CLEAR_BTN_GAP_X = 10
@@ -94,6 +94,15 @@ SETTINGS_AI_INFO_TEXT = (
     "With LLM AI off, the rule-based AI makes every choice, and AI countries answer with "
     "prewritten lines.\n"
     "\n"
+    "When the LLM reads a letter for a country, the letter can change that country's "
+    "opinion of the letter's writer. The writer can be a player or another AI country.\n"
+    "\n"
+    "Maximum AI Threads sets how many LLM requests run at once. More threads speed up "
+    "hosted providers, but more threads can slow a local Ollama model."
+)
+
+SETTINGS_AI_IMMERSION_LABEL = "Immersion"
+SETTINGS_AI_IMMERSION_INFO_TEXT = (
     "LITE AI: The LLM only answers messages and notes that you write yourself.\n"
     "\n"
     "FULL AI: The LLM answers all of your proposals and messages. The rule-based AI still "
@@ -107,13 +116,7 @@ SETTINGS_AI_INFO_TEXT = (
     "\n"
     "ABSOLUTE AI: The LLM handles the diplomacy of every AI country. This is the most "
     "lifelike level and the slowest, because the LLM receives the most requests each "
-    "turn.\n"
-    "\n"
-    "When the LLM reads a letter for a country, the letter can change that country's "
-    "opinion of the letter's writer. The writer can be a player or another AI country.\n"
-    "\n"
-    "Maximum AI Threads sets how many LLM requests run at once. More threads speed up "
-    "hosted providers, but more threads can slow a local Ollama model."
+    "turn."
 )
 
 # Help follows each setting when its category is rebuilt. setting_info fills {default} from the setting's current default.
@@ -195,6 +198,13 @@ def setting_info(key):
 def make_option_buttons(options, on_select, current, size="ai_opinion", color="blue", font_preset="small"):
     """Share selection styling and callback binding for provider and immersion choices."""
     return [ui_elements.make_choice_button(x, y, size, label, value == current, lambda v=value: on_select(v), idle_color=color, font_preset=font_preset) for x, y, value, label in options]
+
+
+def ai_info_button(title, text, x, y, height):
+    """The [?] button beside an AI control or label of the given height."""
+    # Inline parts keep a long explanation left-aligned and scrollable.
+    return make_info_button(x, y, lambda: dialogs.show_info(title, text, inline_parts=[(text, None)]),
+                            y_offset=(height - c.SIZES["scenario_setting_info"][1]) // 2)
 
 
 def autosave_interval_text(interval):
@@ -299,8 +309,7 @@ def render_settings_buttons(settings_screen):
         ai_is_on = screen.ai_mode != "OFF"
         screen.elements.extend([
             make_toggle_button(SETTINGS_X, SETTINGS_AI_TOGGLE_Y, SETTINGS_OPTION_SIZE, "LLM AI", ai_is_on, screen.toggle_ai_enabled),
-            # Inline parts keep the existing long explanation left-aligned and scrollable.
-            make_info_button(SETTINGS_INFO_X, SETTINGS_AI_TOGGLE_Y, lambda: dialogs.show_info(SETTINGS_AI_INFO_TITLE, SETTINGS_AI_INFO_TEXT, inline_parts=[(SETTINGS_AI_INFO_TEXT, None)]), y_offset=SETTINGS_INFO_Y_NUDGE),
+            ai_info_button(SETTINGS_AI_INFO_TITLE, SETTINGS_AI_INFO_TEXT, SETTINGS_INFO_X, SETTINGS_AI_TOGGLE_Y, SETTINGS_OPTION_SIZE[1]),
         ])
         if ai_is_on:
             screen.elements.extend(make_option_buttons([(SETTINGS_X + index * SETTINGS_AI_PROVIDER_STEP_X, SETTINGS_AI_PROVIDER_Y, mode, screen.AI_PROVIDER_LABELS.get(mode, mode)) for index, mode in enumerate(screen.ai_modes[1:])], screen.set_ai_mode, screen.ai_mode))
@@ -315,6 +324,11 @@ def render_settings_buttons(settings_screen):
             # MAJOR lets the LLM drive diplomacy for the countries a player notices,
             # between FULL's human-facing diplomacy and ABSOLUTE's every country.
             screen.elements.extend(make_option_buttons([(SETTINGS_X + index * SETTINGS_AI_PROVIDER_STEP_X, SETTINGS_AI_IMMERSION_Y, level, f"{level} AI") for index, level in enumerate(c.AI_IMMERSION_LEVELS)], screen.set_ai_immersion_level, screen.ai_immersion_level, size=(108, 32), color="red"))
+            label_font = fonts.get("normal")
+            screen.elements.append(ai_info_button(
+                SETTINGS_AI_IMMERSION_LABEL, SETTINGS_AI_IMMERSION_INFO_TEXT,
+                SETTINGS_X + label_font.size(SETTINGS_AI_IMMERSION_LABEL)[0] + SETTINGS_INFO_GAP_X,
+                SETTINGS_AI_IMMERSION_Y - SETTINGS_AI_LABEL_OFFSET_Y, label_font.get_height()))
             screen.ai_thread_slider = Slider(SETTINGS_SECOND_X + 38, SETTINGS_AI_THREAD_Y, SETTINGS_SLIDER_WIDTH, f"Maximum AI Threads: {screen.ai_threads}", (screen.ai_threads - c.MIN_AI_THREADS) / (c.MAX_AI_THREADS - c.MIN_AI_THREADS), screen.set_ai_threads)
             screen.elements.append(screen.ai_thread_slider)
             screen.elements.append(make_toggle_button(SETTINGS_X, SETTINGS_AI_INJECTION_Y, SETTINGS_OPTION_SIZE, SETTINGS_INFO["prompt_injection_protection"][0], screen.prompt_injection_protection, screen.toggle_prompt_injection_protection))
@@ -882,8 +896,8 @@ class Settings(Screen):
         if self.sub_state == "AI" and self.ai_mode != "OFF":
             for _box_type, box_x, box_y, label in self.ai_field_rows():
                 surface.blit(font.render(label, True, c.UI_TEXT_LIGHT), (box_x, box_y - 30))
-            for label, y in (("Provider", SETTINGS_AI_PROVIDER_Y), ("Immersion", SETTINGS_AI_IMMERSION_Y)):
-                surface.blit(font.render(label, True, c.UI_TEXT_LIGHT), (self.content_x, y - 30))
+            for label, y in (("Provider", SETTINGS_AI_PROVIDER_Y), (SETTINGS_AI_IMMERSION_LABEL, SETTINGS_AI_IMMERSION_Y)):
+                surface.blit(font.render(label, True, c.UI_TEXT_LIGHT), (self.content_x, y - SETTINGS_AI_LABEL_OFFSET_Y))
 
     def save_and_go_back(self, execute_exit=True):
         self.save_settings()
