@@ -699,7 +699,8 @@ def _unit_art_request(name):
         family = metadata.get("settings_family", metadata["family"])
         if metadata.get("tier_kind") == "roman":
             return _normalize_family(family), ROMAN_TO_INT[metadata["tier_label"].casefold()]
-        return _normalize_family(family), metadata["tier_order"] or None
+        # A mod can move the year of a unit. The unit keeps its image.
+        return _normalize_family(family), metadata.get("own_year", metadata["tier_order"]) or None
     # Synthetic art keys and metadata-free assets retain the filename adapter.
     year_match = re.fullmatch(r"(.+?) Type (\d{4})", name, re.IGNORECASE)
     if year_match:

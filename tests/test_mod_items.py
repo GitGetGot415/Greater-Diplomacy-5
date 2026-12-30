@@ -13,7 +13,7 @@ from tests.temp_mods import turn_on, use_temp_mods, write_mod_file
 
 import data.constants as c
 import mod_loader
-from data import mod_changes, mod_items, queries, research_display
+from data import migrations, mod_changes, mod_items, queries, research_display
 from data.map import load_map
 from data.runtime_rules import RuntimeRules
 from screens.editors import mod_maker_items
@@ -30,7 +30,7 @@ def family_with(test, levels=1, file_name="units"):
 
 
 def has_plain_research(level):
-    return level.tech is not None and level.gate is None and not mod_changes.has_fixed_years(level.tech)
+    return level.tech is not None and level.gate is None and level.tech not in c.DATED_UNIT_RESEARCH_TRACKS
 
 
 class NewItemTests(unittest.TestCase):
@@ -210,7 +210,7 @@ class ResearchChangeTests(unittest.TestCase):
     def setUp(self):
         app_harness.boot()
         self.tree = queries.read_shipped_json("tech_tree")
-        self.tech = next(tech for tech, entry in self.tree.items() if len(entry.get("years", ())) > 2 and not mod_changes.has_fixed_years(tech)
+        self.tech = next(tech for tech, entry in self.tree.items() if len(entry.get("years", ())) > 2 and tech not in c.DATED_UNIT_RESEARCH_TRACKS
                          and entry["years"][-1] < c.END_YEAR)
 
     def change(self, tech, **fields):
@@ -267,7 +267,7 @@ class ResearchChangeTests(unittest.TestCase):
 
     def test_no_level_can_need_a_level_that_a_gap_leaves_out(self):
         for tech, entry in self.tree.items():
-            if len(entry.get("years", ())) < 2 or mod_changes.has_fixed_years(tech):
+            if len(entry.get("years", ())) < 2:
                 continue
             tree = copy.deepcopy(self.tree)
             mod_changes.apply_changes("tech_tree", tree, [mod(research={tech: {"years": {"gap": c.END_YEAR - c.START_YEAR}}})])
@@ -278,12 +278,26 @@ class ResearchChangeTests(unittest.TestCase):
                         if key == tech:
                             self.assertLessEqual(queries.tech_requirement_level(required, level), tree[tech]["max_lvl"], (tech, name, level))
 
+    def test_a_country_never_starts_with_research_that_needs_a_moved_level(self):
+        needed = {key for entry in self.tree.values() for key, _level in queries.walk_tech_requirements(
+            queries.get_tech_requirements(entry, entry["max_lvl"])) if len(self.tree[key]["years"]) > 1}
+        for key in {*needed, self.tech}:
+            tree = copy.deepcopy(self.tree)
+            tree["probe"] = {"category": "INDUSTRY", "cost": 1, "max_lvl": 1, "years": [self.tree[self.tech]["years"][2]], "req": {self.tech: 3}}
+            mod_changes.apply_changes("tech_tree", tree, [mod(research={key: {"years": {"gap": 30}}})])
+            with mock.patch.object(queries, "get_tech_tree", return_value=tree):
+                for year in range(c.START_YEAR, c.END_YEAR + 1, 25):
+                    levels = queries.get_time_appropriate_research(year)
+                    saved = {"nation_data": {"A": {"research": dict(levels)}}}
+                    # Loading a save grants missing requirements.
+                    migrations.grant_research_prerequisites(saved, tree)
+                    self.assertEqual(saved["nation_data"]["A"]["research"], levels, (key, year))
+
     def test_years_that_do_not_fit_change_nothing(self):
-        fixed = next(tech for tech in self.tree if mod_changes.has_fixed_years(tech))
         for tech, fields in ((self.tech, {"years.0": self.tree[self.tech]["years"][1]}), (self.tech, {"years": {"add": 10_000}}),
                              (self.tech, {"years": {"gap": 0}}), (self.tech, {"years": {"gap": 1.5}}), (self.tech, {"years": {"first": "1900"}}),
                              (self.tech, {"years": {}}), (self.tech, {"years.999": 1900}),
-                             (self.tech, {"category": "NO TAB"}), (fixed, {"years": {"add": 1}})):
+                             (self.tech, {"category": "NO TAB"})):
             with self.subTest(tech=tech, fields=fields):
                 entry, messages = self.change(tech, **fields)
                 self.assertEqual((entry["years"], entry["category"]), (self.tree[tech]["years"], self.tree[tech]["category"]))
@@ -324,6 +338,94 @@ class ResearchChangeTests(unittest.TestCase):
         plain = mod(units={"Probe Tank": {"health": 1}})
         with_look = mod(units={"Probe Tank": {"health": 1}}, research_display={self.tech: {"row": 2}})
         self.assertEqual(plain.gameplay_hash, with_look.gameplay_hash)
+
+
+class EquipmentYearTests(unittest.TestCase):
+    """Infantry, cavalry, militia, and artillery units need a year. The unit and its research must move together."""
+
+    def setUp(self):
+        app_harness.boot()
+        use_temp_mods(self)
+        self.own = self.levels()
+        self.aliases = migrations.equipment_stage_aliases()
+        self.own_years = queries.get_research_years()
+
+    @staticmethod
+    def levels():
+        """{unit: (research, level) that it needs last}, for each unit that needs a year"""
+        tree, found = queries.get_tech_tree(), {}
+        for name, stats in queries.get_unit_library().items():
+            for requirement in stats["metadata"]["requirements"]:
+                year = requirement.get("year", requirement.get("minimum_year"))
+                if year in tree[requirement["tech"]]["years"] and year is not None:
+                    found[name] = requirement["tech"], tree[requirement["tech"]]["years"].index(year) + 1
+        return found
+
+    def move(self, years, **files):
+        write_mod_file(mod_loader.create_mod("My Mod"), "data/research.json", {tech: {"years": years} for tech in c.DATED_UNIT_RESEARCH_TRACKS})
+        for name, content in files.items():
+            write_mod_file("My Mod", f"data/{name}.json", content)
+        turn_on("My Mod")
+        self.assertFalse(mod_changes.problems("My Mod"))
+
+    @staticmethod
+    def research(tech, level):
+        return {**dict.fromkeys(c.VEHICLE_INFANTRY_GATES.values(), 1), tech: level}
+
+    def test_every_unit_keeps_its_level(self):
+        art = {(style, name): symbol_loader._resolve_name_uncached(name, style) for style in c.UNIT_ART_STYLES for name in self.own}
+        self.move({"first": c.START_YEAR + 3, "gap": 2})
+        library, tree = queries.get_unit_library(), queries.get_tech_tree()
+        self.assertTrue(self.own)
+        self.assertEqual(self.levels(), self.own)
+        for name, (tech, level) in self.own.items():
+            with self.subTest(unit=name):
+                family, year = library[name]["metadata"]["family"], tree[tech]["years"][level - 1]
+                self.assertTrue(queries.is_unit_unlocked(name, self.research(tech, level), library))
+                self.assertFalse(queries.is_unit_unlocked(name, self.research(tech, level - 1), library))
+                self.assertEqual(queries.get_unit_for_family_tier(library, family, year), name)
+        self.assertEqual({key: symbol_loader._resolve_name_uncached(key[1], key[0]) for key in art}, art)
+
+    def test_units_after_the_timeline_stay_locked_and_the_others_still_upgrade(self):
+        self.move({"gap": 20})
+        library, tree = queries.get_unit_library(), queries.get_tech_tree()
+        complete = {tech: entry["max_lvl"] for tech, entry in tree.items()}
+        lost = {name for name, (tech, level) in self.own.items() if level > complete[tech]}
+        self.assertTrue(lost)
+        for name, (tech, level) in self.own.items():
+            with self.subTest(unit=name):
+                self.assertEqual(queries.is_unit_unlocked(name, complete, library), name not in lost)
+                if name not in lost and level < complete[tech]:
+                    self.assertNotIn(queries.get_upgrade_target(name, complete, library, tree), {None, *lost})
+
+    def test_saves_keep_the_level_of_each_country(self):
+        country = {"infantry_type": 9, "militia": 5, "artillery": 7}
+        saved = {"research_years": self.own_years, "nation_data": {"A": {"research": dict(country)}}}
+        # A save of an older version has no years. Its levels change to the new stages, with and without the mod.
+        old = {"nation_data": {"A": {"research": dict(country)}}}
+        wanted = migrations.migrate_infantry_research(copy.deepcopy(old), queries.get_tech_tree())
+        self.move({"first": c.START_YEAR + 3, "gap": 2})
+        tree = queries.get_tech_tree()
+        self.assertEqual(queries.get_research_years(), self.own_years)
+        self.assertEqual(migrations.migrate_infantry_research(copy.deepcopy(saved), tree), saved)
+        self.assertEqual(migrations.migrate_infantry_research(old, tree), wanted)
+        self.assertEqual(migrations.equipment_stage_aliases(), self.aliases)
+
+    def test_a_country_goes_down_to_the_last_level_that_is_left(self):
+        self.move({"gap": 20})
+        tree = queries.get_tech_tree()
+        saved = {"nation_data": {"A": {"research": {tech: len(years) for tech, years in self.own_years.items()}}}}
+        migrations.clamp_research_levels(saved, tree)
+        self.assertEqual(saved["nation_data"]["A"]["research"], {tech: tree[tech]["max_lvl"] for tech in self.own_years})
+
+    def test_a_copy_that_shares_the_research_moves_with_it(self):
+        family = next(family for family, levels in mod_items.families("units").items() if levels[0].tech in c.DATED_UNIT_RESEARCH_TRACKS)
+        self.move({"first": c.START_YEAR + 3, "gap": 2}, units={"Probe Guard": {"based_on": family, "levels": 3, "own_research": False}})
+        library = queries.get_unit_library()
+        for number, original in enumerate(mod_items.families("units")[family][:3], 1):
+            for research in (self.research(original.tech, number - 1), self.research(original.tech, number)):
+                self.assertEqual(queries.is_unit_unlocked(f"Probe Guard {c.ROMAN_NUMERALS[number]}", research, library),
+                                 queries.is_unit_unlocked(original.name, research, library))
 
 
 class SpecialStatTests(unittest.TestCase):

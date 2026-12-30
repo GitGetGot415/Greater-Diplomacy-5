@@ -18,7 +18,7 @@ first change, so a mod can change the item of another mod.
 
 In research, "years": {"first": 1920, "gap": 4} gives every level its year. "years": {"add": 5} moves every level, and
 "years.0": 1910 moves the first one. They run in this order. Levels after the last year of the timeline are left out.
-"category" is the tab.
+Units that need a year of a research, such as infantry, move with it. "category" is the tab.
 research_display.json changes only how the research screen looks. data/research_display.py applies it.
 
 A change that does not fit this version of the game is skipped and reported. It never stops the game.
@@ -61,7 +61,7 @@ FIELD_LABELS = {
     "building_cost_modifiers.0.increase": "Building Cost Increase",
 }
 #: Values that link content together. The Mod Maker does not show them, because a changed one breaks research or units.
-HIDDEN_FIELDS = {"metadata", "order", "years", "max_lvl", "req", "level_reqs", "level_names", "level_icons",
+HIDDEN_FIELDS = {"metadata", "order", "years", "own_years", "max_lvl", "req", "level_reqs", "level_names", "level_icons",
                  "research", "line", "based_on"}
 
 
@@ -260,8 +260,10 @@ def apply_changes(cache_key, library, mods, report=lambda mod_id, file_name, mes
     """Apply the changes of a list of mods to one library, in place. `report` gets the changes that do not fit."""
     file_name = CONTENT_FILES.get(cache_key)
     additions = mod_items.additions(mods)
-    mods = [mod for mod in mods if file_name in mod.data]
     mod_items.add_items(cache_key, library, [addition.item for addition in additions if addition.item])
+    if cache_key == "unit_library":
+        _move_unit_years(library, mods)
+    mods = [mod for mod in mods if file_name in mod.data]
     if not mods:
         return
     families = {}
@@ -333,6 +335,8 @@ def change_field(entry, field, change):
 
 def _change_research(entry, name, fields, messages):
     """Change one research. The years must stay in order, and the tab must exist."""
+    import data.constants as c
+
     def refuse(field, problem):
         messages.append(f"{RESEARCH_FILE}: {name}: {field}: {problem}")
 
@@ -346,16 +350,63 @@ def _change_research(entry, name, fields, messages):
                 messages.append(f"{RESEARCH_FILE}: {name}: there is no {field}")
         except (ValueError, KeyError) as problem:
             refuse(field, problem)
-    years = changed_years(entry.get("years", ()), fields, refuse)
-    if years != list(entry.get("years", ())):
-        problem = years_problem(name, years)
-        if problem:
-            refuse("years", problem)
-        else:
-            entry["years"] = years
+    before = list(entry.get("years", ()))
+    years = _fitting_years(before, fields, refuse)
+    if years != before:
+        entry["years"] = years
+        if name in c.DATED_UNIT_RESEARCH_TRACKS:
+            # Saves compare the game's own years, so a mod does not change the level of a country.
+            entry.setdefault("own_years", before)
 
 
-def changed_years(years, fields, refuse=lambda field, problem: None):
+def _ignore(_field, _problem):
+    """Do nothing with a change that does not fit."""
+
+
+def _fitting_years(years, fields, refuse=_ignore):
+    """The years of a research after the changes, or the same years if the result has a problem."""
+    changed = changed_years(years, fields, refuse)
+    problem = years_problem(changed) if changed != years else None
+    if problem:
+        refuse("years", problem)
+    return years if problem else changed
+
+
+def _move_unit_years(library, mods):
+    """Give each unit that needs a year of a research the new year of its level.
+
+    The unit keeps its year in the game as own_year. Its image and the unit names in old saves depend on that year.
+    """
+    import data.constants as c
+    from data import queries
+    changes = [mod.data[RESEARCH_FILE] for mod in mods if RESEARCH_FILE in mod.data]
+    if not any(tech in data for tech in c.DATED_UNIT_RESEARCH_TRACKS for data in changes):
+        return
+    tree, moved = queries.read_shipped_json("tech_tree"), {}
+    for tech in c.DATED_UNIT_RESEARCH_TRACKS:
+        years = own = tree[tech]["years"]
+        for data in changes:
+            if isinstance(data.get(tech), dict):
+                years = _fitting_years(years, data[tech])
+        moved[tech] = dict(zip(own, years))
+    for entry in library.values():
+        metadata = entry.get("metadata", {})
+        for requirement in metadata.get("requirements", ()):
+            key = "minimum_year" if "minimum_year" in requirement else "year"
+            own = requirement.get(key)
+            year = moved.get(requirement["tech"], {}).get(own, own)
+            if year == own:
+                continue
+            requirement[key] = year
+            if metadata["research"].get("year") == own:
+                metadata["research"]["year"] = year
+            if metadata["tier_order"] == own:
+                metadata.update(tier_order=year, own_year=own)
+            if metadata.get("division_suffix") == str(own):
+                metadata["division_suffix"] = str(year)
+
+
+def changed_years(years, fields, refuse=_ignore):
     """The years of a research after the changes of all levels, and then of single levels.
 
     `refuse` gets each field that does not fit, and the reason. years_problem checks the result.
@@ -427,17 +478,9 @@ def research_category(change):
     return category
 
 
-def has_fixed_years(tech):
-    """Whether the units of a research have names and rules for its years, so that a mod cannot move them."""
-    import data.constants as c
-    return tech in c.DATED_UNIT_RESEARCH_TRACKS
-
-
-def years_problem(tech, years):
+def years_problem(years):
     """Why a research cannot have these years, or None. Levels after the last year of the timeline are allowed."""
     import data.constants as c
-    if has_fixed_years(tech):
-        return "the units of this research have fixed years"
     late = next((level for level, (earlier, later) in enumerate(zip(years, years[1:]), 2) if later <= earlier), None)
     if late:
         return f"level {late} needs a later year than level {late - 1}"

@@ -565,9 +565,9 @@ def save_hildehrand_portrait(variant, gradient, gradient_strength, gradient_step
 
 
 def get_research_years(*, context=None):
-    """Copy equipment research dates for saves and snapshots."""
+    """Copy the game's own equipment research dates for saves and snapshots."""
     tree = queries.get_tech_tree(context)
-    return {key: list(tree[key]["years"]) for key in c.DATED_UNIT_RESEARCH_TRACKS if key in tree}
+    return {key: list(tree[key].get("own_years", tree[key]["years"])) for key in c.DATED_UNIT_RESEARCH_TRACKS if key in tree}
 
 
 def get_time_appropriate_research(start_year, *, context=None):
@@ -608,4 +608,19 @@ def get_time_appropriate_research(start_year, *, context=None):
     # disables -- drop anything that isn't actually in the (possibly pruned)
     # tech tree so a disabled tech's default level doesn't get handed back out
     # to every randomly generated nation.
-    return {tech: lvl for tech, lvl in res.items() if tech in struct}
+    res = {tech: lvl for tech, lvl in res.items() if tech in struct}
+    if start_year != c.DEFAULT_EQUIPMENT_YEAR:
+        _lower_levels_without_requirements(res, struct)
+    return res
+
+
+def _lower_levels_without_requirements(levels, tree):
+    """Lower each research to a level that its requirements allow. A mod can move a research behind one that needs it."""
+    is_changed = True
+    while is_changed:
+        is_changed = False
+        for tech, level in levels.items():
+            while level and not queries.check_tech_requirements(levels, queries.get_tech_requirements(tree[tech], level), level):
+                level -= 1
+            if level != levels[tech]:
+                levels[tech], is_changed = level, True

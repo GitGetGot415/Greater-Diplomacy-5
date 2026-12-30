@@ -532,7 +532,10 @@ def _unit_research_pair(requirement, *, context=None):
     if "year" in requirement:
         years = queries.get_tech_tree(context).get(tech, {}).get("years", [])
         year = requirement["year"]
-        return tech, years.index(year) + 1 if year in years else 1
+        if year in years:
+            return tech, years.index(year) + 1
+        # A mod can move a level behind the end of the timeline. No country reaches the level after the last one.
+        return tech, len(years) + 1 if year > c.END_YEAR else 1
     return tech, requirement.get("level", 1)
 
 

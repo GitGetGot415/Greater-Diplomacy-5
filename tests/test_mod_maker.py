@@ -511,7 +511,7 @@ class NewItemEditorTests(ModMakerScreenTestCase):
     @staticmethod
     def family(category, levels):
         return next(family for family, found in mod_items.families(category).items()
-                    if len(found) >= levels and found[0].tech and not found[0].gate and not mod_changes.has_fixed_years(found[0].tech))
+                    if len(found) >= levels and found[0].tech and not found[0].gate and found[0].tech not in queries.c.DATED_UNIT_RESEARCH_TRACKS)
 
     def test_the_button_asks_for_a_name_and_an_original(self):
         for category in mod_maker_items.KINDS:
@@ -664,7 +664,7 @@ class ResearchAppearanceTests(ModMakerScreenTestCase):
         self.screen = self.open(category="units")
         tree = queries.read_shipped_json("tech_tree")
         family = next(family for family, techs in mod_changes.research_items()["units"].items() if techs and family in self.screen._members()
-                      and not mod_changes.has_fixed_years(techs[0]) and research_display.technology_row(techs[0]) is not None
+                      and techs[0] not in queries.c.DATED_UNIT_RESEARCH_TRACKS and research_display.technology_row(techs[0]) is not None
                       and 2 < len(tree[techs[0]]["years"]) and tree[techs[0]]["years"][0] > queries.c.START_YEAR + 5
                       and tree[techs[0]]["years"][-1] < queries.c.END_YEAR - 5)
         self.screen.select_item(family)
@@ -797,15 +797,22 @@ class ResearchAppearanceTests(ModMakerScreenTestCase):
         self.assertEqual((self.view.shows_all_levels, self.view.level, self.view.scroll.value), (False, node.level, scroll))
         self.assertEqual(self.view.values()["year"], self.years[node.level - 1])
 
-    def test_fixed_years_have_no_year_that_the_player_can_type(self):
+    def test_uneven_years_start_without_a_gap_and_a_typed_gap_makes_them_even(self):
         tree = queries.read_shipped_json("tech_tree")
         for tech in queries.c.DATED_UNIT_RESEARCH_TRACKS:
             with self.subTest(tech=tech):
                 self.open_all_levels(tech)
-                keys = [key for key, _label, _width in self.view.fields]
-                fields = [element for element in self.screen.elements if isinstance(element, TextField)][-len(keys):]
-                self.assertEqual({key for key, field in zip(keys, fields) if field.disabled}, set(keys) & {"year", "first", "gap"})
-                self.assertEqual("gap" in keys, len(tree[tech]["years"]) > 1)
+                years = tree[tech]["years"]
+                is_even = len({later - earlier for earlier, later in zip(years, years[1:])}) == 1
+                self.assertEqual(self.view.values()["gap"] is not None, is_even)
+                self.screen.draw(self.surface)
+                self.view.type_field("gap", "1")
+                self.assertEqual(self.view.entry["years"], [years[0] + level for level in range(len(years))])
+                self.view.show_level(2)
+                self.view.type_field("year", str(years[0] + 1))
+                self.assertFalse(self.view._problem)
+                self.press(self.screen, "Reset")
+                self.assertEqual(self.view.entry["years"], years)
 
     def test_every_research_opens_and_draws(self):
         for category in ("units", "buildings"):

@@ -195,7 +195,9 @@ def equipment_stage_aliases():
     for name, (family, tech, year) in historical.items():
         if name in library:
             continue
-        target = next((unit for unit, tier, _ in families.get(family, ()) if tier <= year), None)
+        # A mod can move the years of the units.
+        target = next((unit for unit, tier, _ in families.get(family, ())
+                       if library[unit].get("metadata", {}).get("own_year", tier) <= year), None)
         if target:
             aliases[name] = target
     return aliases

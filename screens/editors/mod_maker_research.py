@@ -151,7 +151,7 @@ class ResearchView:
                 changes["years"] = self._change_of_all_years(key, number, changes.get("years"))
                 if not changes["years"]:
                     del changes["years"]
-            problem = mod_changes.years_problem(self.tech, mod_changes.changed_years(self._own_years, changes))
+            problem = mod_changes.years_problem(mod_changes.changed_years(self._own_years, changes))
             if problem:
                 self._problem = f"{label}: {problem}."
                 return
@@ -268,7 +268,6 @@ class ResearchView:
             value = values[key]
             field = TextField(x, y, width, maker.FIELD_H, "" if value is None else f"{value:.6g}", numeric=True, decimal=key == "icon_scale",
                               max_length=6, on_change=lambda text, k=key: self.type_field(k, text))
-            field.disabled = key in ("year", "first", "gap") and mod_changes.has_fixed_years(self.tech)
             elements.append(field)
             self._labels.append((label, x))
             x += width + self.GAP
@@ -446,8 +445,7 @@ class ResearchView:
         # A small move of a button without a row of its own must not give it one.
         is_new_row = row != start and (start is not None or abs(y) > abs(self._row_center(row) - center))
         self._set_display("row", row if is_new_row else self._drag["saved"][mod_changes.DISPLAY_FILE].get("row"))
-        if not mod_changes.has_fixed_years(self.tech):
-            self.move_years(round(x / self._year_width), self._drag["years"], self._drag["saved"][mod_changes.RESEARCH_FILE])
+        self.move_years(round(x / self._year_width), self._drag["years"], self._drag["saved"][mod_changes.RESEARCH_FILE])
 
     def cancel_drag(self):
         """Stop a drag and go back to the place and size before it."""

@@ -60,7 +60,8 @@ def migrate_infantry_research(saved, tech_tree, history=None):
     """
     expect(saved, dict, "meta")
     saved_years = saved.get("research_years", LEGACY_INFANTRY_RESEARCH_YEARS)
-    targets = {key: list(tech_tree[key]["years"])
+    # A mod can move the years. A country then keeps its level.
+    targets = {key: list(tech_tree[key].get("own_years", tech_tree[key]["years"]))
                for key in c.DATED_UNIT_RESEARCH_TRACKS if key in tech_tree}
     sources = {}
     if isinstance(saved_years, dict):
@@ -119,7 +120,7 @@ def clamp_research_levels(saved, tech_tree):
 
     It changes only the live state. A selected history turn becomes live state first.
     The equipment tracks keep their levels. migrate_infantry_research retains levels
-    beyond a content cap on purpose.
+    beyond a content cap on purpose. A cap from a mod that moved the years applies.
     """
     def clamp(country):
         research = country.get("research")
@@ -127,7 +128,7 @@ def clamp_research_levels(saved, tech_tree):
             return
         done = set()
         for key, level in research.items():
-            if (key in tech_tree and key not in c.DATED_UNIT_RESEARCH_TRACKS
+            if (key in tech_tree and (key not in c.DATED_UNIT_RESEARCH_TRACKS or "own_years" in tech_tree[key])
                     and type(level) is int and level >= tech_tree[key]["max_lvl"]):
                 research[key] = tech_tree[key]["max_lvl"]
                 done.add(key)
