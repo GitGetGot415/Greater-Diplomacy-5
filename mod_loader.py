@@ -116,7 +116,8 @@ class Mod:
     manifest: dict = field(default_factory=dict)
     data: dict = field(default_factory=dict)
     code_files: list = field(default_factory=list)
-    has_assets: bool = False
+    #: {name of a game asset, such as "images/Stack.png": the file that replaces it}
+    assets: dict = field(default_factory=dict)
     #: {target as written: target in this version of the game}
     targets: dict = field(default_factory=dict)
     error: str = None
@@ -173,6 +174,11 @@ def is_mod_sandbox_active(mod_id):
 
 def mod_path(mod_id):
     return os.path.join(MODS_DIR, mod_id)
+
+
+def asset_path(mod_id, name):
+    """Where a mod keeps its replacement of a game asset such as "images/Stack.png"."""
+    return os.path.join(mod_path(mod_id), ASSETS_DIR, *name.split("/"))
 
 
 def mod_folders():
@@ -249,13 +255,18 @@ def read_mod(path):
                 stem, extension = os.path.splitext(name)
                 if extension.lower() == ".json":
                     mod.data[stem] = _read_json(os.path.join(data_dir, name), f"{DATA_DIR}/{name}")
-        mod.has_assets = any(files for _dir, _folders, files in os.walk(os.path.join(path, ASSETS_DIR)))
+        mod.assets = _asset_files(os.path.join(path, ASSETS_DIR))
         mod.code_files = _code_files(path)
         if mod.code_files:
             _read_targets(mod)
     except (OSError, UnicodeDecodeError, modding.ModError) as error:
         mod.error = str(error)
     return mod
+
+
+def _asset_files(directory):
+    return {os.path.relpath(file, directory).replace(os.sep, "/"): file
+            for folder, _folders, names in os.walk(directory) for file in (os.path.join(folder, name) for name in names)}
 
 
 def _read_json(path, label):
@@ -888,7 +899,7 @@ def reload_data():
         if mod_id in _active_sandbox:
             _active_mods[mod_id] = running[mod_id]
             if not mod.error:
-                running[mod_id].data = mod.data
+                running[mod_id].data, running[mod_id].assets = mod.data, mod.assets
             continue
         if is_mod_enabled(mod_id) and not mod.error and not mod.has_code:
             _active_mods[mod_id] = mod

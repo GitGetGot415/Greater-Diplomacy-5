@@ -5,6 +5,7 @@ import math
 from contextlib import contextmanager
 from functools import lru_cache
 import data.constants as c
+from data.io import mod_assets
 from ui.background_styles import MAP_BAR_STYLES, MAP_CONFIRM_STYLES
 
 from ui.rendering.font_manager import fonts
@@ -392,7 +393,7 @@ def get_ui_image(filename, scale=1.0, directory=c.ASSETS_DIR):
     if cache_key not in _ui_images_cache:
         try:
             # Load the original image (Change .convert() to .convert_alpha())
-            img = pygame.image.load(os.path.join(directory, filename)).convert_alpha()
+            img = mod_assets.load_image(os.path.join(directory, filename)).convert_alpha()
             
             # Apply scaling if the scale multiplier is not exactly 1.0
             if scale != 1.0:

@@ -98,7 +98,7 @@ def _import_project_modules():
     global music_playback, sound_effects, mobile_keyboard, dialogs, TouchInput
     global Load_Game, Map, Menu, New_Game, Settings, Credits, Music_Player, View_Assets, Mods, Unit_Art, Keybinds, Mouse_Settings, Edit_Portrait, default_keybinds
     global Translate, Translation_Menu, Greater_Diplomacy_4_Translation, Greater_Diplomacy_Hex_Translation
-    global Orders_Screen, Tactical_Orders_Screen, game_files, keybind_io, settings_schema, symbol_loader, modal_stack, screen_runner
+    global Orders_Screen, Tactical_Orders_Screen, game_files, keybind_io, mod_assets, settings_schema, symbol_loader, modal_stack, screen_runner
     global BattleEditorScreen
     global CustomBattleScreen, Tactical_Retreat_Screen, standalone_game
     global Research_Screen, FocusTreeScreen, FocusTreeEditorScreen, Economy_Screen, Edit_Country_Screen, Production_Screen, Standalone_Export_Screen
@@ -180,7 +180,7 @@ def _import_project_modules():
         from screens.game.tactical_orders import Tactical_Orders_Screen
         from screens.game.custom_battle import CustomBattleScreen
         from screens.game.tactical_retreat import Tactical_Retreat_Screen
-    from data.io import game_files, keybind_io, settings_schema
+    from data.io import game_files, keybind_io, mod_assets, settings_schema
     from ui.rendering import symbol_loader
     from ui.navigation import modal_stack, screen_runner
     from ui.navigation.touch_input import TouchInput
@@ -269,9 +269,9 @@ class Controller:
 
                 try:
                     sound_effects.click_sound = Wav()
-                    sound_effects.click_sound.load(c.SOUND_CLICK_PATH)
+                    sound_effects.load_soloud_sound(sound_effects.click_sound, c.SOUND_CLICK_PATH)
                     sound_effects.slider_sound = Wav()
-                    sound_effects.slider_sound.load(c.SOUND_SLIDER_PATH)
+                    sound_effects.load_soloud_sound(sound_effects.slider_sound, c.SOUND_SLIDER_PATH)
                     sound_effects.load_music_ui_sounds(Wav, soloud=True)
                 except Exception:
                     # SoLoud reports a missing or unreadable file with its own error types.
@@ -298,7 +298,7 @@ class Controller:
 
         # 0. Load symbols
         try:
-            icon = pygame.image.load(f"{c.ASSETS_ROOT_DIR}/icon/icon.png")
+            icon = mod_assets.load_image(f"{c.ASSETS_ROOT_DIR}/icon/icon.png")
             pygame.display.set_icon(icon)
         except FileNotFoundError:
             print("[WARN] Icon not found")
@@ -335,7 +335,7 @@ class Controller:
             "names": symbol_loader.get_symbol("Text", 0.5),
             "paint": symbol_loader.get_symbol("Paint", 1.5),
             "brush": symbol_loader.get_symbol("Brush", 1.5),
-            "stack": pygame.image.load(f"{c.ASSETS_DIR}/Stack.png").convert_alpha(),
+            "stack": mod_assets.load_image(f"{c.ASSETS_DIR}/Stack.png").convert_alpha(),
             "eraser": symbol_loader.get_symbol("Eraser", 1.5),
             "colors": symbol_loader.get_symbol("Colors", 2),
             "red_line": symbol_loader.get_symbol("Red Line", 1.5),

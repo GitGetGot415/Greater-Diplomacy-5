@@ -10,6 +10,7 @@ from map_logic import naval_battle as naval
 from screens.game import custom_battle_layout as layout
 from ui.rendering import symbol_loader
 import data.constants as c
+from data.io import mod_assets
 
 
 BODY_SPRITES = {}
@@ -57,17 +58,17 @@ def draw_health_fill(surface, fill, ratio):
 def trunk_art(size):
     """The unscaled "Trunk" image of one size, loaded once."""
     if size not in TRUNK_ART:
-        TRUNK_ART[size] = pygame.image.load(os.path.join(layout.TERRAIN_ART_DIR, f"Trunk {size}.png")).convert_alpha()
+        TRUNK_ART[size] = mod_assets.load_image(os.path.join(layout.TERRAIN_ART_DIR, f"Trunk {size}.png")).convert_alpha()
     return TRUNK_ART[size]
 
 
 def load_battle_art(artwork):
     """Load the chassis and optional weapon once, before the battlefield starts drawing."""
     if artwork not in BATTLE_ART:
-        chassis = pygame.image.load(os.path.join(layout.BATTLE_ART_DIR, "chassis", artwork[0] + ".png")).convert_alpha()
+        chassis = mod_assets.load_image(os.path.join(layout.BATTLE_ART_DIR, "chassis", artwork[0] + ".png")).convert_alpha()
         centered = None
         if artwork[1] is not None:
-            turret = pygame.image.load(os.path.join(layout.BATTLE_ART_DIR, "turret", artwork[1] + ".png")).convert_alpha()
+            turret = mod_assets.load_image(os.path.join(layout.BATTLE_ART_DIR, "turret", artwork[1] + ".png")).convert_alpha()
             # Weapons point right, with their base in the leftmost square of the image.
             # Pad the barrel side symmetrically so rotation keeps the base on the body center.
             pivot = turret.get_height() // 2
