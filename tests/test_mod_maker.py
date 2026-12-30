@@ -672,6 +672,7 @@ class ResearchAppearanceTests(ModMakerScreenTestCase):
         self.view = self.screen.research_view
         self.tech = self.view.tech
         self.years = list(self.view.entry["years"])
+        self.view.show_level(1)
 
     def mouse(self, kind, position, buttons=(1, 0, 0)):
         details = {"pos": position, "buttons": buttons, "rel": (0, 0)} if kind == pygame.MOUSEMOTION else {"pos": position, "button": 1}
@@ -684,8 +685,127 @@ class ResearchAppearanceTests(ModMakerScreenTestCase):
         if release:
             self.mouse(pygame.MOUSEBUTTONUP, end)
 
+    def own_node(self, level=1):
+        return next(node for node in self.view.nodes if node[:2] == (self.view.tech, level))
+
     def button(self):
-        return self.view._placed(self.view._open_node())
+        return self.view._placed(self.own_node())
+
+    def open_all_levels(self, tech=None):
+        """Open a research as the player does. It starts with all levels."""
+        if tech:
+            self.screen.show(*self.screen.content.item_with(tech))
+        self.view.show_level(0)
+
+    def level_rows(self):
+        """{level: (label, color)} of the Level list. Level 0 is All Levels."""
+        with mock.patch.object(mod_maker.pickers, "_run_pygame_sub_screen") as run:
+            self.view.pick_level()
+        shown = run.call_args.args[1]
+        return {value: (label, shown.row_color(value)) for label, value in shown.items}
+
+    def test_research_opens_with_all_levels(self):
+        other = next(tech for tech, entry in queries.read_shipped_json("tech_tree").items() if tech != self.tech and len(entry["years"]) > 1)
+        self.screen.show(*self.screen.content.item_with(other))
+        self.assertTrue(self.view.shows_all_levels)
+        self.assertEqual(next(iter(self.level_rows().values()))[0], "All Levels")
+        self.assertIn("All Levels", [label for label, *_rest in self.screen._view_buttons()])
+        self.assertFalse(self.screen.has_unsaved_changes())
+        self.screen.draw(self.surface)
+
+    def test_the_first_year_and_the_gap_move_every_level(self):
+        self.open_all_levels()
+        self.assertEqual(self.view.values()["first"], self.years[0])
+        self.view.type_field("first", str(self.years[0] + 1))
+        self.assertEqual(self.view.entry["years"], [year + 1 for year in self.years])
+        self.view.type_field("gap", "1")
+        wanted = [self.years[0] + 1 + level for level in range(len(self.years))]
+        self.assertEqual((self.view.entry["years"], self.view.values()["gap"]), (wanted, 1))
+        self.assertEqual({node.level for node in self.view.nodes if node.tech == self.tech}, set(range(1, len(self.years) + 1)))
+        self.assertEqual([level for level, (_label, color) in self.level_rows().items() if color == "orange"], [0])
+        self.screen.draw(self.surface)
+        self.assertTrue(self.screen.save())
+        self.assertEqual(self.data_file("research"), {self.tech: {"years": {"first": self.years[0] + 1, "gap": 1}}})
+        # The saved mod gives the same years to the game and to a new Mod Maker.
+        tree = queries.read_shipped_json("tech_tree")
+        mod_changes.apply_changes("tech_tree", tree, [mod_loader.Mod("probe", "", data={"research": self.data_file("research")})])
+        self.assertEqual(tree[self.tech]["years"], wanted)
+
+    def test_the_games_own_values_leave_no_change(self):
+        self.open_all_levels()
+        own = self.view.values()
+        # Research with uneven gaps shows none.
+        for field in ("first", "gap") if own["gap"] else ("first",):
+            self.view.type_field(field, str(own[field] + 1))
+            self.assertTrue(self.view.is_changed())
+            self.view.type_field(field, str(own[field]))
+            self.assertFalse(self.view.is_changed(), field)
+
+    def test_an_edited_level_keeps_its_year_and_is_named_when_it_does_not_fit(self):
+        self.view.show_level(2)
+        self.view.type_field("year", str(self.years[1] + 1))
+        self.assertEqual([level for level, (_label, color) in self.level_rows().items() if color == "orange"], [2])
+        self.open_all_levels()
+        self.view.type_field("first", str(self.years[0] - 1))
+        years = [self.years[0] - 1, self.years[1] + 1, *(year - 1 for year in self.years[2:])]
+        self.assertEqual(self.view.entry["years"], years)
+        for field, value in (("first", self.years[1] + 2), ("gap", 1)):
+            with self.subTest(field=field):
+                self.view.type_field(field, str(value))
+                self.assertIn("level 2", self.screen.problem())
+                self.assertEqual(self.view.entry["years"], years)
+
+    def test_the_status_bar_counts_the_levels_after_the_timeline(self):
+        self.open_all_levels()
+        self.view.type_field("gap", str(queries.c.END_YEAR - self.years[0]))
+        self.assertEqual(len(self.view.entry["years"]), 2)
+        self.assertIn(str(len(self.years) - 2), self.screen.problem())
+        self.screen.draw(self.surface)
+        # The list still opens with one level, and the levels come back.
+        self.view.type_field("first", str(self.years[0] + 1))
+        self.assertEqual(list(self.level_rows()), [0, 1])
+        self.screen.draw(self.surface)
+        self.press(self.screen, "Reset")
+        self.assertEqual((self.view.entry["years"], self.screen.problem()), (self.years, None))
+
+    def test_a_drag_moves_levels_out_of_the_timeline_and_back(self):
+        self.open_all_levels()
+        to_the_end = queries.c.END_YEAR - self.years[-1] + 1
+        years = [year + to_the_end for year in self.years]
+        node, start = self.own_node(), self.view._placed(self.own_node()).center
+        far = start[0] + round(self.view._year_width * to_the_end), start[1]
+        self.mouse(pygame.MOUSEBUTTONDOWN, start)
+        self.mouse(pygame.MOUSEMOTION, far)
+        self.assertEqual(self.view.entry["years"], years[:-1])
+        self.assertTrue(self.view.shows_all_levels)
+        self.mouse(pygame.MOUSEMOTION, start)
+        self.assertEqual((self.view.entry["years"], self.own_node().rect), (self.years, node.rect))
+        self.mouse(pygame.MOUSEBUTTONUP, start)
+        # A move after a typed first year changes that year.
+        self.open_all_levels()
+        self.view.type_field("first", str(self.years[0] + 2))
+        self.drag(self.button().center, (round(-self.view._year_width * 2), 0))
+        self.assertEqual(self.view.entry["years"], self.years)
+        self.assertFalse(self.view.is_changed())
+
+    def test_a_click_on_a_level_shows_only_that_level(self):
+        self.open_all_levels()
+        scroll = self.view.scroll.value
+        node = next(node for node in self.view.nodes if node.tech == self.tech and node.level > 1
+                    and self.view._node_at(self.view._placed(node).center) is node)
+        self.drag(self.view._placed(node).center, (0, 0))
+        self.assertEqual((self.view.shows_all_levels, self.view.level, self.view.scroll.value), (False, node.level, scroll))
+        self.assertEqual(self.view.values()["year"], self.years[node.level - 1])
+
+    def test_fixed_years_have_no_year_that_the_player_can_type(self):
+        tree = queries.read_shipped_json("tech_tree")
+        for tech in queries.c.DATED_UNIT_RESEARCH_TRACKS:
+            with self.subTest(tech=tech):
+                self.open_all_levels(tech)
+                keys = [key for key, _label, _width in self.view.fields]
+                fields = [element for element in self.screen.elements if isinstance(element, TextField)][-len(keys):]
+                self.assertEqual({key for key, field in zip(keys, fields) if field.disabled}, set(keys) & {"year", "first", "gap"})
+                self.assertEqual("gap" in keys, len(tree[tech]["years"]) > 1)
 
     def test_every_research_opens_and_draws(self):
         for category in ("units", "buildings"):
@@ -767,7 +887,7 @@ class ResearchAppearanceTests(ModMakerScreenTestCase):
             return pygame.image.tobytes(self.surface.subsurface(self.view._placed(node)), "RGB")
 
         away = self.view.preview_rect.x + 5, self.view.preview_rect.bottom - 5
-        other, own = self.other_button(), self.view._open_node()
+        other, own = self.other_button(), self.own_node()
         self.assertNotEqual(look(other, away), look(other, self.view._placed(other).center))
         self.assertEqual(look(own, away), look(own, self.view._placed(own).center))
         # A drag moves the preview, and opens nothing.

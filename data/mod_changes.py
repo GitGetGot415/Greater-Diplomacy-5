@@ -16,7 +16,9 @@ Changes run in mod order, so several mods can change the same value.
 A name with a based_on field is a new unit or building. data/mod_items.py makes it. All mods add their items before the
 first change, so a mod can change the item of another mod.
 
-In research, "years": {"add": 5} moves every level, and "years.0": 1910 moves the first one. "category" is the tab.
+In research, "years": {"first": 1920, "gap": 4} gives every level its year. "years": {"add": 5} moves every level, and
+"years.0": 1910 moves the first one. They run in this order. Levels after the last year of the timeline are left out.
+"category" is the tab.
 research_display.json changes only how the research screen looks. data/research_display.py applies it.
 
 A change that does not fit this version of the game is skipped and reported. It never stops the game.
@@ -287,6 +289,8 @@ def apply_changes(cache_key, library, mods, report=lambda mod_id, file_name, mes
             else:
                 _change_fields(library, members, name, fields, file_name, messages)
         report(mod.id, file_name, messages)
+    if cache_key == "tech_tree":
+        _leave_out_late_levels(library)
 
 
 def _change_fields(library, members, name, fields, file_name, messages):
@@ -329,25 +333,83 @@ def change_field(entry, field, change):
 
 def _change_research(entry, name, fields, messages):
     """Change one research. The years must stay in order, and the tab must exist."""
-    years = list(entry.get("years", ()))
-    # The change of every year comes before the change of one year.
-    for field in sorted(fields, key=lambda field: field.startswith("years.")):
-        change = fields[field]
+    def refuse(field, problem):
+        messages.append(f"{RESEARCH_FILE}: {name}: {field}: {problem}")
+
+    for field, change in fields.items():
+        if field.split(".")[0] == "years":
+            continue
         try:
             if field == "category":
-                changed = research_category(change)
-                entry["category"] = changed
-            elif field == "years":
-                entry["years"] = [changed_value(year, change) for year in entry["years"]]
+                entry["category"] = research_category(change)
             elif not change_field(entry, field, change):
                 messages.append(f"{RESEARCH_FILE}: {name}: there is no {field}")
         except (ValueError, KeyError) as problem:
-            messages.append(f"{RESEARCH_FILE}: {name}: {field}: {problem}")
-    if entry.get("years", years) != years:
-        problem = years_problem(name, entry["years"])
+            refuse(field, problem)
+    years = changed_years(entry.get("years", ()), fields, refuse)
+    if years != list(entry.get("years", ())):
+        problem = years_problem(name, years)
         if problem:
+            refuse("years", problem)
+        else:
             entry["years"] = years
-            messages.append(f"{RESEARCH_FILE}: {name}: years: {problem}")
+
+
+def changed_years(years, fields, refuse=lambda field, problem: None):
+    """The years of a research after the changes of all levels, and then of single levels.
+
+    `refuse` gets each field that does not fit, and the reason. years_problem checks the result.
+    """
+    years = list(years)
+    if "years" in fields:
+        try:
+            years = all_years(years, fields["years"])
+        except ValueError as problem:
+            refuse("years", problem)
+    for field, change in fields.items():
+        if not field.startswith("years."):
+            continue
+        index = field.partition(".")[2]
+        try:
+            if not index.isdecimal() or int(index) >= len(years):
+                raise ValueError("there is no such level")
+            years[int(index)] = changed_value(years[int(index)], change)
+        except ValueError as problem:
+            refuse(field, problem)
+    return years
+
+
+def all_years(years, change):
+    """The years after a change of every level: the first year, the years between two levels, and then the usual operations."""
+    if not isinstance(change, dict) or not {"first", "gap"} & change.keys():
+        return [changed_value(year, change) for year in years]
+    first, gap = change.get("first", years[0]), change.get("gap", 1)
+    if type(first) is not int or type(gap) is not int or gap < 1:
+        raise ValueError("use whole numbers for first and gap, and at least 1 for gap")
+    years = [first + (index * gap if "gap" in change else year - years[0]) for index, year in enumerate(years)]
+    rest = {key: value for key, value in change.items() if key not in ("first", "gap")}
+    return [changed_value(year, rest) for year in years] if rest else years
+
+
+def _leave_out_late_levels(tree):
+    """Remove the levels after the last year of the timeline. Research that needs one of them needs the last level that is left."""
+    import data.constants as c
+    from data import queries
+    limits = {}
+    for tech, entry in tree.items():
+        years = entry.get("years", ())
+        count = sum(year <= c.END_YEAR for year in years)
+        if count < len(years):
+            limits[tech] = count
+            entry.update(years=years[:count], max_lvl=count)
+            if "level_reqs" in entry:
+                entry["level_reqs"] = {level: reqs for level, reqs in entry["level_reqs"].items() if int(level) <= count}
+    if not limits:
+        return
+    for entry in tree.values():
+        entry["req"] = queries.limit_tech_requirements(entry.get("req"), limits)
+        if "level_reqs" in entry:
+            entry["level_reqs"] = {level: queries.limit_tech_requirements(reqs, limits) for level, reqs in entry["level_reqs"].items()}
 
 
 @functools.cache
@@ -372,14 +434,15 @@ def has_fixed_years(tech):
 
 
 def years_problem(tech, years):
-    """Why a research cannot have these years, or None."""
+    """Why a research cannot have these years, or None. Levels after the last year of the timeline are allowed."""
     import data.constants as c
     if has_fixed_years(tech):
         return "the units of this research have fixed years"
-    if any(later <= earlier for earlier, later in zip(years, years[1:])):
-        return "each level needs a later year than the level before it"
-    if years and not c.START_YEAR <= years[0] <= years[-1] <= c.END_YEAR:
-        return f"use years from {c.START_YEAR} to {c.END_YEAR}"
+    late = next((level for level, (earlier, later) in enumerate(zip(years, years[1:]), 2) if later <= earlier), None)
+    if late:
+        return f"level {late} needs a later year than level {late - 1}"
+    if years and not c.START_YEAR <= years[0] <= c.END_YEAR:
+        return f"level 1 needs a year from {c.START_YEAR} to {c.END_YEAR}"
     return None
 
 

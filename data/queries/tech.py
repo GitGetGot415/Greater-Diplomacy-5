@@ -279,10 +279,11 @@ def get_tech_requirements(tech_data, target_level=1):
 
 
 def tech_requirement_level(value, target_level):
-    """Resolve a fixed prerequisite level or a MATCH_LEVEL expression."""
+    """Resolve a fixed prerequisite level or a MATCH_LEVEL expression, such as MATCH_LEVEL-1 or MATCH_LEVEL<=20."""
     if isinstance(value, str) and value.startswith("MATCH_LEVEL"):
-        offset = value[len("MATCH_LEVEL"):]
-        return target_level + (int(offset) if offset else 0)
+        offset, _, limit = value[len("MATCH_LEVEL"):].partition("<=")
+        level = target_level + (int(offset) if offset else 0)
+        return min(level, int(limit)) if limit else level
     return value
 
 
@@ -565,6 +566,18 @@ def walk_tech_requirements(reqs):
                 yield from walk_tech_requirements(sub)
         else:
             yield key, val
+
+
+def limit_tech_requirements(reqs, limits):
+    """Rebuilds a req block for technologies that lost their last levels. `limits` has {tech: its last level}."""
+    def limited(key, value):
+        if key in REQ_GROUP_KEYS:
+            return [limit_tech_requirements(sub, limits) for sub in value]
+        if key not in limits:
+            return value
+        return f"{value}<={limits[key]}" if isinstance(value, str) else min(value, limits[key])
+
+    return {key: limited(key, value) for key, value in (reqs or {}).items()}
 
 
 def strip_disabled_tech_requirements(reqs, disabled_techs):

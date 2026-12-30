@@ -11,6 +11,7 @@ import pygame
 
 import data.constants as c
 from data import mod_changes, queries, research_display
+from data.number_utils import count_label
 from screens.editors.mod_maker_list import ACCENT_COLORS, PLAIN_COLORS
 from screens.game.research import NodeLook, entity_name, node_look
 from ui import sound_effects
@@ -31,8 +32,9 @@ class Node(NamedTuple):
 
 class ResearchView:
     """The place and size of the open item's research."""
-    #: (key, label, width) of the fields, from left to right.
-    FIELDS = (("row", "Row", 60), ("year", "Year", 80), ("width", "Width", 80), ("height", "Height", 80), ("icon_scale", "Icon Size", 80))
+    #: (key, label, width) of the fields, from left to right. The years are different for all levels and for one level.
+    ALL_YEARS_FIELDS, ONE_YEAR_FIELDS = (("first", "First Year", 80), ("gap", "Years Between", 100)), (("year", "Year", 80),)
+    ROW_FIELD, SIZE_FIELDS = ("row", "Row", 60), (("width", "Width", 80), ("height", "Height", 80), ("icon_scale", "Icon Size", 80))
     TAB_W, GAP, FIELDS_H, AXIS_H = 130, 14, 62, 26
     #: The part of the research screen that the preview shows, from the first row to below the last one.
     TOP, HEIGHT = 160, 480
@@ -42,9 +44,9 @@ class ResearchView:
     def __init__(self, maker):
         self.maker = maker
         self.nodes = []
-        #: {research: the number of the level that the player changes}
+        #: {research: the number of the level that the player changes, or 0 for all levels}
         self._levels = {}
-        #: The (item, level) that the preview shows in its center.
+        #: The (research, level) that the preview showed last in its center. The level is 0 for all levels.
         self._centered = None
         self.scroll = ScrollState("x")
         self._drag = None
@@ -60,20 +62,38 @@ class ResearchView:
 
     @property
     def level(self):
-        """The number of the level that the fields show. A research can have other levels than its unit."""
-        return min(self._levels.get(self.tech, 1), self.level_count)
+        """The number of the level that the fields show, or 1 for all levels. A research can have other levels than its unit."""
+        return max(1, min(self._levels.get(self.tech, 0), len(self.entry["years"])))
 
     @property
     def level_count(self):
-        return len(self.entry["years"])
+        """The number of levels, with those after the last year of the timeline."""
+        return len(self._own_years)
+
+    @property
+    def shows_all_levels(self):
+        return self.level_count > 1 and not self._levels.get(self.tech)
+
+    @property
+    def _own_years(self):
+        """The years without the changes of the draft."""
+        return self.maker.content.library("tech_tree")[self.tech]["years"]
+
+    @property
+    def fields(self):
+        return self.ROW_FIELD, *(self.ALL_YEARS_FIELDS if self.shows_all_levels else self.ONE_YEAR_FIELDS), *self.SIZE_FIELDS
 
     def show_level(self, level):
         self._levels[self.tech] = level
         self.maker.refresh_ui()
 
     def pick_level(self):
-        pickers.open_listbox_selector(self.maker, "Level", "Level:", [(f"{level}: {year}", level) for level, year in enumerate(self.entry["years"], 1)],
-                                      self.show_level, selected_value=self.level)
+        def color(level):
+            return "orange" if (f"years.{level - 1}" if level else "years") in self._changes(mod_changes.RESEARCH_FILE) else "blue"
+
+        levels = [("All Levels", 0), *((f"{level}: {year}", level) for level, year in enumerate(self.entry["years"], 1))]
+        pickers.open_listbox_selector(self.maker, "Level", "Level:", levels, self.show_level,
+                                      selected_value=0 if self.shows_all_levels else self.level, row_color=color)
 
     @property
     def entry(self):
@@ -85,14 +105,24 @@ class ResearchView:
     def _set_display(self, field, value):
         self.maker.set_change((mod_changes.DISPLAY_FILE, self.tech, field), value)
 
-    def values(self):
-        """{field: the value that the game uses with this draft}"""
-        display = self.maker.content.research()[1]
-        settings = research_display.node_settings(self.tech, self.entry["category"], self.level, changes=display,
-                                                  large_icon=self._has_large_icon(self.level))
+    def values(self, level=None):
+        """{field: the value that the game uses with this draft} for one level, or for the open one"""
+        display, level = self.maker.content.research()[1], level or self.level
+        settings = research_display.node_settings(self.tech, self.entry["category"], level, changes=display,
+                                                  large_icon=self._has_large_icon(level))
         width, height = research_display.button_dimensions(settings["button_size"])
-        return {"row": research_display.technology_row(self.tech, display), "year": self.entry["years"][self.level - 1],
+        years = self._all_years(self._changes(mod_changes.RESEARCH_FILE).get("years"))
+        gaps = {later - earlier for earlier, later in zip(years, years[1:])}
+        return {"row": research_display.technology_row(self.tech, display), "year": self.entry["years"][level - 1],
+                "first": years[0], "gap": gaps.pop() if len(gaps) == 1 else None,
                 "width": width, "height": height, "icon_scale": settings["icon_scale"]}
+
+    def _all_years(self, change):
+        """The years after a change of all levels, or the own years without a change that fits."""
+        try:
+            return mod_changes.all_years(self._own_years, change) if change else self._own_years
+        except ValueError:
+            return self._own_years
 
     def _has_large_icon(self, level):
         return research_display.has_large_icon(self.tech, level, self.maker.content.library("building_library"))
@@ -105,21 +135,27 @@ class ResearchView:
             self._problem = None
             return
         rows = len(research_display.get_config()["layout"]["row_y"])
-        low, high = {"row": (1, rows), "year": (c.START_YEAR, c.END_YEAR), "width": research_display.WIDTH_LIMITS,
+        low, high = {"row": (1, rows), "year": (c.START_YEAR, c.END_YEAR), "first": (c.START_YEAR, c.END_YEAR),
+                     "gap": (1, c.END_YEAR - c.START_YEAR), "width": research_display.WIDTH_LIMITS,
                      "height": research_display.HEIGHT_LIMITS, "icon_scale": research_display.ICON_SCALE_LIMITS}[key]
-        label = next(label for field, label, _width in self.FIELDS if field == key)
+        label = next(label for field, label, _width in self.fields if field == key)
         self._problem = None if low <= number <= high else f"{label}: use {low} to {high}."
         if self._problem:
             return
         number = number if key == "icon_scale" else int(number)
-        if key == "year":
-            years = list(self.entry["years"])
-            years[self.level - 1] = number
-            problem = mod_changes.years_problem(self.tech, years)
+        if key in ("year", "first", "gap"):
+            changes = dict(self._changes(mod_changes.RESEARCH_FILE))
+            if key == "year":
+                changes[f"years.{self.level - 1}"] = {"set": number}
+            else:
+                changes["years"] = self._change_of_all_years(key, number, changes.get("years"))
+                if not changes["years"]:
+                    del changes["years"]
+            problem = mod_changes.years_problem(self.tech, mod_changes.changed_years(self._own_years, changes))
             if problem:
-                self._problem = f"Year: {problem}."
+                self._problem = f"{label}: {problem}."
                 return
-            self.maker.set_change((mod_changes.RESEARCH_FILE, self.tech, f"years.{self.level - 1}"), {"set": number})
+            self._replace_research(changes)
         elif key in ("width", "height"):
             size = self.values()
             size[key] = number
@@ -128,21 +164,33 @@ class ResearchView:
             self._set_display(key, number)
         self._build_nodes()
 
+    def _change_of_all_years(self, key, number, before):
+        """The change of all levels with a new first year or gap. It has only what is different in the game."""
+        # A new first year replaces every earlier move, but it keeps the gap.
+        others = {name: value for name, value in before.items() if (name == "gap") == (key == "first")} if isinstance(before, dict) else {}
+        change = {**others, key: number}
+        return others if self._all_years(others) == self._all_years(change) else change
+
     def move_years(self, distance, years, start):
-        """Give every level its year in `years` and a distance, if the result stays in the timeline. `start` has the changes for `years`."""
+        """Give every level its year in `years` and a distance, if the first level stays in the timeline. `start` has the changes for `years`."""
         changes = copy.deepcopy(start)
         for field, change in start.items():
             if field.startswith("years.") and isinstance(change, dict) and "set" in change:
                 changes[field]["set"] += distance
-        earlier = start.get("years", {})
-        total = distance + (earlier.get("add", 0) if isinstance(earlier, dict) else 0)
-        changes["years"] = {"add": total}
-        if not total:
-            del changes["years"]
+        moved = changes.pop("years", None)
+        if isinstance(moved, dict) and "first" in moved:
+            moved = self._change_of_all_years("first", self._all_years(moved)[0] + distance, moved)
+        else:
+            moved = {**(moved if isinstance(moved, dict) else {})}
+            moved["add"] = moved.get("add", 0) + distance
+            if not moved["add"]:
+                del moved["add"]
+        if moved:
+            changes["years"] = moved
         before = self._changes(mod_changes.RESEARCH_FILE)
         self._replace_research(changes)
-        # The game refuses years that do not fit, and then uses its own.
-        if self.entry["years"] != [year + distance for year in years]:
+        # The game refuses years that do not fit, and then uses its own. Levels can go behind the end of the timeline, and come back.
+        if any(new != year + distance for new, year in zip(self.entry["years"], years)):
             self._replace_research(before)
 
     def _replace_research(self, changes):
@@ -172,10 +220,14 @@ class ResearchView:
     def problem(self):
         if self._problem:
             return self._problem
+        missing = self.level_count - len(self.entry["years"])
+        messages = [f"{count_label(missing, 'level')} {'is' if missing == 1 else 'are'} after {c.END_YEAR}."] if missing else []
         tree, units = self.maker.content.research()[0], self.maker.content.library("unit_library")
         names = [queries.get_unit_display_name(entity_name(tree, node.tech, node.level), units)
                  for node in self.nodes if node[:2] in self._overlaps and node.tech != self.tech]
-        return f"This button covers {', '.join(names)}." if names else None
+        if names:
+            messages.append(f"This button covers {', '.join(names)}.")
+        return " ".join(messages) or None
 
     # ------------------------------------------------------------------ #
     #                               LAYOUT                                #
@@ -212,11 +264,11 @@ class ResearchView:
         elements = [tab, reset]
         x += self.TAB_W + self.GAP
         values = self.values()
-        for key, label, width in self.FIELDS:
+        for key, label, width in self.fields:
             value = values[key]
             field = TextField(x, y, width, maker.FIELD_H, "" if value is None else f"{value:.6g}", numeric=True, decimal=key == "icon_scale",
                               max_length=6, on_change=lambda text, k=key: self.type_field(k, text))
-            field.disabled = key == "year" and mod_changes.has_fixed_years(self.tech)
+            field.disabled = key in ("year", "first", "gap") and mod_changes.has_fixed_years(self.tech)
             elements.append(field)
             self._labels.append((label, x))
             x += width + self.GAP
@@ -242,13 +294,20 @@ class ResearchView:
         self.nodes.sort(key=lambda node: node.tech == self.tech)
         own, others = ([node for node in self.nodes if (node.tech == self.tech) == is_own] for is_own in (True, False))
         self._overlaps = {part[:2] for node in own for other in others if node.rect.colliderect(other.rect) for part in (node, other)}
-        if self._centered != (self.tech, self.level):
-            self._centered = self.tech, self.level
-            self.scroll.value = self.preview_rect.width // 2 - self._open_node().rect.centerx
+        self._center()
         self._limit_scroll()
 
-    def _open_node(self):
-        return next(node for node in self.nodes if (node.tech, node.level) == (self.tech, self.level))
+    def _center(self):
+        """Move to another research or level when it opens. The preview stays in place for all levels of the same research."""
+        before, self._centered = self._centered, (self.tech, 0 if self.shows_all_levels else self.level)
+        if self._centered == before or self.is_dragging or before and self.shows_all_levels and before[0] == self.tech:
+            return
+        node = next(node for node in self.nodes if node[:2] == (self.tech, self.level))
+        self.scroll.value = self.preview_rect.width // 2 - node.rect.centerx
+
+    def _is_open(self, node):
+        """Whether the fields change this button."""
+        return node.tech == self.tech and (self.shows_all_levels or node.level == self.level)
 
     def _limit_scroll(self):
         # The first and the last year can go to the center.
@@ -325,27 +384,27 @@ class ResearchView:
                 or self.scroll.bar_drag or self._drag and self._drag["is_active"]):
             return None
         node = self._node_at(position)
-        return node if node and node[:2] != (self.tech, self.level) else None
+        return node if node and (self.shows_all_levels or not self._is_open(node)) else None
 
     def _press(self, position):
         node = self._node_at(position)
         kind = "scroll"
         if node and node.tech == self.tech:
             kind = "resize" if self._corner(node).collidepoint(position) else "move"
-            if node.level != self.level:
+            if not self._is_open(node):
                 # The preview stays where it is.
                 self._centered = self.tech, node.level
                 self.show_level(node.level)
-        self._drag = {"kind": kind, "start": position, "scroll": self.scroll.value, "values": self.values(), "is_active": False,
-                      "years": list(self.entry["years"]),
-                      "node": self._open_node(), "pressed": node, "saved": {name: copy.deepcopy(self._changes(name))
-                                                          for name in (mod_changes.RESEARCH_FILE, mod_changes.DISPLAY_FILE)}}
+        values = self.values(node.level if kind == "resize" else None)
+        self._drag = {"kind": kind, "start": position, "scroll": self.scroll.value, "values": values, "is_active": False,
+                      "years": list(self.entry["years"]), "pressed": node,
+                      "saved": {name: copy.deepcopy(self._changes(name)) for name in (mod_changes.RESEARCH_FILE, mod_changes.DISPLAY_FILE)}}
 
     def _release(self):
-        """End a drag. A press on the button of another research without a drag opens it."""
+        """End a drag. A press without a drag opens the button's research and level."""
         node, is_click = self._drag["pressed"], not self._drag["is_active"]
         self._drag = None
-        if not is_click or node is None or node.tech == self.tech:
+        if not is_click or node is None or self._is_open(node) and not self.shows_all_levels:
             self.maker.refresh_ui()
             return
         sound_effects.play_ui_sound("select_sub_category")
@@ -371,7 +430,7 @@ class ResearchView:
 
     def _resize(self, x, y):
         # The center stays in place, so the button grows on both sides. An art style can draw a button at another scale.
-        size, node = [], self._drag["node"]
+        size, node = [], self._drag["pressed"]
         for distance, key, shown, limits in ((x, "width", node.rect.width, research_display.WIDTH_LIMITS),
                                              (y, "height", node.rect.height, research_display.HEIGHT_LIMITS)):
             before = self._drag["values"][key]
@@ -380,7 +439,7 @@ class ResearchView:
             self._set_display("button_size", size)
 
     def _move_button(self, x, y):
-        center = self._drag["node"].rect.centery + y
+        center = self._drag["pressed"].rect.centery + y
         rows = range(1, len(research_display.get_config()["layout"]["row_y"]) + 1)
         row = min(rows, key=lambda row: abs(self._row_center(row) - center))
         start = self._drag["values"]["row"]
@@ -419,7 +478,7 @@ class ResearchView:
             rect = self._placed(node)
             if not rect.colliderect(area):
                 continue
-            is_own, is_open = node.tech == self.tech, (node.tech, node.level) == (self.tech, self.level)
+            is_own, is_open = node.tech == self.tech, self._is_open(node)
             border = self.OVERLAP_COLOR if node[:2] in self._overlaps else c.UI_TEXT_BRIGHT if is_open else None
             color = (ACCENT_COLORS if is_own else PLAIN_COLORS)[node is hovered]
             draw_pixel_panel(surface, rect, color, border, gradient_strength=0.5,

@@ -224,9 +224,65 @@ class ResearchChangeTests(unittest.TestCase):
         entry, messages = self.change(self.tech, **{"years": {"add": 1}, "years.0": {"add": -1}, "category": other})
         self.assertEqual((entry["years"], entry["category"], messages), ([years[0], *(year + 1 for year in years[1:])], other, []))
 
+    def test_a_first_year_and_a_gap_give_every_level_its_year(self):
+        years = self.tree[self.tech]["years"]
+        first, levels = years[0] + 1, range(len(years))
+        for change, wanted in (({"first": first}, [year + 1 for year in years]), ({"gap": 1}, [years[0] + level for level in levels]),
+                               ({"first": first, "gap": 2}, [first + 2 * level for level in levels]),
+                               ({"first": first, "gap": 2, "add": 3}, [first + 3 + 2 * level for level in levels])):
+            with self.subTest(change=change):
+                entry, messages = self.change(self.tech, years=change)
+                self.assertEqual((entry["years"], messages), (wanted, []))
+        # The change of one level comes last.
+        entry, messages = self.change(self.tech, **{"years.1": {"add": 1}, "years": {"first": first, "gap": 2}})
+        self.assertEqual((entry["years"][:3], messages), ([first, first + 3, first + 4], []))
+
+    def test_an_edited_level_that_does_not_fit_the_gap_is_named(self):
+        years = self.tree[self.tech]["years"]
+        entry, messages = self.change(self.tech, **{"years.1": years[1], "years": {"gap": 2 * (years[1] - years[0]) + 1}, "years.2": years[1]})
+        self.assertEqual(entry["years"], years)
+        self.assertEqual(len(messages), 1)
+        self.assertIn("level 3", messages[0])
+
+    def test_levels_after_the_timeline_are_left_out_and_stop_no_other_research(self):
+        count = 3
+        base = {"category": self.tree[self.tech]["category"], "cost": 1, "req": {}}
+        years = [c.START_YEAR + 10 * level for level in range(6)]
+        tree = {"long": {**base, "years": years, "max_lvl": 6, "level_reqs": {"2": {"other": 1}, "5": {"other": 2}}},
+                "other": {**base, "years": years, "max_lvl": 6},
+                "fixed": {**base, "years": years, "max_lvl": 6, "req": {"long": 5, "other": 5}},
+                "matching": {**base, "years": years, "max_lvl": 6, "req": {"OR": [{"long": "MATCH_LEVEL"}, {"other": "MATCH_LEVEL"}]},
+                             "level_reqs": {"4": {"long": "MATCH_LEVEL-1"}}}}
+        gap = (c.END_YEAR - c.START_YEAR) // (count - 1)
+        untouched = copy.deepcopy(tree["other"])
+        mod_changes.apply_changes("tech_tree", tree, [mod(research={"long": {"years": {"first": c.START_YEAR, "gap": gap}}})])
+        self.assertEqual((len(tree["long"]["years"]), tree["long"]["max_lvl"], list(tree["long"]["level_reqs"])), (count, count, ["2"]))
+        self.assertEqual(tree["other"], untouched)
+        self.assertEqual(tree["fixed"]["req"], {"long": count, "other": 5})
+        has_last = {"long": count, "other": 0}
+        for level in range(1, 7):
+            with self.subTest(level=level):
+                self.assertTrue(queries.check_tech_requirements(has_last, queries.get_tech_requirements(tree["matching"], level), level))
+        self.assertFalse(queries.check_tech_requirements({"long": 1}, queries.get_tech_requirements(tree["matching"], 2), 2))
+
+    def test_no_level_can_need_a_level_that_a_gap_leaves_out(self):
+        for tech, entry in self.tree.items():
+            if len(entry.get("years", ())) < 2 or mod_changes.has_fixed_years(tech):
+                continue
+            tree = copy.deepcopy(self.tree)
+            mod_changes.apply_changes("tech_tree", tree, [mod(research={tech: {"years": {"gap": c.END_YEAR - c.START_YEAR}}})])
+            self.assertLess(tree[tech]["max_lvl"], self.tree[tech]["max_lvl"])
+            for name, other in tree.items():
+                for level in range(1, other["max_lvl"] + 1):
+                    for key, required in queries.walk_tech_requirements(queries.get_tech_requirements(other, level)):
+                        if key == tech:
+                            self.assertLessEqual(queries.tech_requirement_level(required, level), tree[tech]["max_lvl"], (tech, name, level))
+
     def test_years_that_do_not_fit_change_nothing(self):
         fixed = next(tech for tech in self.tree if mod_changes.has_fixed_years(tech))
         for tech, fields in ((self.tech, {"years.0": self.tree[self.tech]["years"][1]}), (self.tech, {"years": {"add": 10_000}}),
+                             (self.tech, {"years": {"gap": 0}}), (self.tech, {"years": {"gap": 1.5}}), (self.tech, {"years": {"first": "1900"}}),
+                             (self.tech, {"years": {}}), (self.tech, {"years.999": 1900}),
                              (self.tech, {"category": "NO TAB"}), (fixed, {"years": {"add": 1}})):
             with self.subTest(tech=tech, fields=fields):
                 entry, messages = self.change(tech, **fields)

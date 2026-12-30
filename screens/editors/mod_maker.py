@@ -867,7 +867,8 @@ class ModMakerScreen(ModalScreen):
             buttons.append(("Stats" if self.shows_research else "Research Appearance", self.VIEW_W, self.toggle_research))
         if self.shows_research:
             if self.research_view.level_count > 1:
-                buttons.append((f"Level {self.research_view.level}", self.LEVEL_W, self.research_view.pick_level))
+                label = "All Levels" if self.research_view.shows_all_levels else f"Level {self.research_view.level}"
+                buttons.append((label, self.LEVEL_W, self.research_view.pick_level))
         elif len(names := self.level_names()) > 1:
             label = f"Level {names.index(self.level) + 1}" if self.level else "All Levels"
             buttons.append((label, self.LEVEL_W, self.pick_level))
