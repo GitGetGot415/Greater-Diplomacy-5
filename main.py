@@ -62,6 +62,7 @@ if __name__ == "__main__":
 # Only the module object, not install() -- see _import_project_modules()
 # below for why that call had to move.
 import mod_loader
+import modding
 
 
 def _import_project_modules():
@@ -94,7 +95,7 @@ def _import_project_modules():
     global IS_WEB, restore_persisted_dir, platform, pygame
     global ANDROID_MIXER_BUFFER_FRAMES, is_android_browser
     global Messages_Screen, dispatch_global_keys, synthesize_keybind_mouse_events, keyboard_input_is_captured, fonts, ui_elements, ui_bars, c, queries
-    global music_playback, sound_effects, mobile_keyboard, TouchInput
+    global music_playback, sound_effects, mobile_keyboard, dialogs, TouchInput
     global Load_Game, Map, Menu, New_Game, Settings, Credits, Music_Player, View_Assets, Mods, Unit_Art, Keybinds, Mouse_Settings, Edit_Portrait, default_keybinds
     global Translate, Translation_Menu, Greater_Diplomacy_4_Translation, Greater_Diplomacy_Hex_Translation
     global Orders_Screen, Tactical_Orders_Screen, game_files, keybind_io, settings_schema, symbol_loader, modal_stack, screen_runner
@@ -111,8 +112,8 @@ def _import_project_modules():
     global ai_handler
 
     # Must run before any other project module is imported below -- see
-    # mod_loader's own docstring for why. Applies enabled .py mods in memory
-    # only; nothing on disk is touched.
+    # mod_loader's own docstring for why. Loads the mods that are on and
+    # prepares the functions they change; no game file is touched.
     mod_loader.install()
 
     from data.platform import ANDROID_MIXER_BUFFER_FRAMES, IS_WEB, is_android_browser, restore_persisted_dir
@@ -148,6 +149,7 @@ def _import_project_modules():
     from ui import sound_effects
     from ui import music_playback
     from ui import mobile_keyboard
+    from ui import dialogs
     from ui.bars import ui_bars
     import data.constants as c
     from data import queries
@@ -829,6 +831,7 @@ class Controller:
 
     async def run(self):
         startup_music_pending = not IS_WEB
+        mods_starting = True
         while True:
             # --- THE MAGIC CPU FIX ---
             self.clock.tick(min(self.target_fps, self.active_state.frame_rate_limit or self.target_fps))
@@ -951,6 +954,11 @@ class Controller:
             self.touch_input.draw(self.screen, overlay_owner, self.control_mode)
             mobile_keyboard.sync(self.touch_input.is_mobile(self.control_mode))
             pygame.display.flip()
+            if mods_starting:
+                mods_starting = False
+                mod_loader.start_finished()
+            if modding.notices:
+                dialogs.show_error("Mods", modding.notices.pop(0))
             if startup_music_pending:
                 startup_music_pending = False
                 if self.now_playing == "None":
@@ -981,7 +989,9 @@ async def _run_game():
         await restore_persisted_dir(os.path.join(CHARACTERS_DIR, CUSTOM_SUBDIR))
     from map_logic.ai import ai_order_workers
     ai_order_workers.enable()
+    mod_loader.run_code(sys.modules[__name__])
     game = Controller()
+    modding.emit("game_started", game)
     await game.run()
 
 

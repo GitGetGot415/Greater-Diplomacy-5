@@ -1,4 +1,5 @@
 from data.platform import IS_WEB
+from data import mod_changes
 from data import research_display
 from data.io import game_files
 from data.io.starting_defaults import get_starting_value
@@ -1349,9 +1350,10 @@ FILE_SYSTEM_ICONS_DIR = f"{_SHARED_ASSETS_ROOT}/file_system"
 MUSIC_DIR = f"{ASSETS_ROOT_DIR}/music"
 # Audio files the game plays from an album folder. BeepBox and UltraBox .json songs are also played.
 MUSIC_AUDIO_EXTENSIONS = (".mp3", ".wav", ".ogg")
-# File types for exported saves and maps. Each one is a zip archive. Exports use the first by default.
+# File types for exported saves, maps, and mods. Each one is a zip archive. Exports use the first by default.
 SAVE_ARCHIVE_EXTENSIONS = (".gd5save", ".zip")
 MAP_ARCHIVE_EXTENSIONS = (".gd5map", ".zip")
+MOD_ARCHIVE_EXTENSIONS = (".gd5mod", ".zip")
 # Album folder names the music screen never deletes. Every other album folder
 # gets a delete button. Add the name of each album that ships with the game.
 UNDELETABLE_ALBUMS = (
@@ -1545,3 +1547,7 @@ def apply_runtime_settings(values):
 # Country identity fields shared by local editors and multiplayer projections.
 COUNTRY_APPEARANCE_FIELDS = ("name", "adjective", "leader_name", "leader_title",
                              "flag_data", "portrait_data", "color")
+
+
+# Keep this last. The game's own values must exist before mods change them.
+mod_changes.apply_rules(globals())

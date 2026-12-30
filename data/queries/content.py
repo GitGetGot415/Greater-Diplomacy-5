@@ -12,6 +12,7 @@ from data.migrations import (convert_historical_leader_images, convert_scenario_
                              normalize_cached_json_names, remove_legacy_game_setup_preferences)
 from data.runtime_rules import ActiveLibrary, for_world
 from data.io import settings_schema, starting_defaults
+from data.mod_changes import change_content
 from data import queries
 
 
@@ -247,6 +248,7 @@ def _load_cached_json(cache_key, *, reload=False):
             cache_obj["data"] = starting_defaults.get_starting_default(default_file) if default_file else {}
 
         normalize_cached_json_names(cache_key, cache_obj["data"])
+        change_content(cache_key, cache_obj["data"])
         if cache_key == "scenario_settings":
             # The player's file can predate the Use Defaults settings, as saves can.
             convert_scenario_settings(cache_obj["data"])

@@ -1,10 +1,10 @@
-"""Regression tests for the mod sandbox.
+"""Regression tests for the mod loader and its sandbox.
 
-Each case builds a throwaway game folder, drops in one mod that tries a
-documented bypass, and checks whether the mod managed to touch the disk.
+Each case builds a throwaway game folder with one mod. The sandbox cases try a
+documented bypass and check whether the mod managed to touch the disk.
 The side effect -- did a file appear? -- is the assertion, rather than
 which exception came out, because that is the property the sandbox is
-actually for.
+actually for. The patch cases check what the game's functions return.
 
 Every case runs in its OWN interpreter. sys.addaudithook cannot be
 removed once installed, so two cases in one process would contaminate
@@ -18,6 +18,7 @@ the pre-fix loader and the bypass cases are expected to FAIL: a suite
 that passes against the vulnerable file is not testing anything.
 """
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -45,44 +46,77 @@ IO_HELPER = (
 )
 
 
-def build(workdir, loader, mod_source, state):
+GAME_FUNCTIONS = (
+    'VALUE = "real"\n'
+    'def value():\n'
+    '    return VALUE\n'
+    'TABLE = {"value": value}\n'
+    'def save(text):\n'
+    '    with open("TOUCHED", "w", encoding="utf-8") as f:\n'
+    '        f.write(text)\n'
+    '    return "saved"\n'
+    'def refuse():\n'
+    '    raise ValueError("the game refuses")\n'
+    'async def later(number):\n'
+    '    return number\n'
+    'class Base:\n'
+    '    def name(self):\n'
+    '        return "base"\n'
+    'class Screen(Base):\n'
+    '    def name(self):\n'
+    '        return "screen of " + super().name()\n'
+    '    @property\n'
+    '    def size(self):\n'
+    '        return 1\n'
+)
+
+ON = {"probe": {"enabled": True, "sandboxed": True}}
+UNRESTRICTED = {"probe": {"enabled": True, "sandboxed": False}}
+
+
+def build(workdir, loader, code, state, manifest, extra):
     os.makedirs(os.path.join(workdir, "data"), exist_ok=True)
-    os.makedirs(os.path.join(workdir, "mods"), exist_ok=True)
     shutil.copyfile(loader, os.path.join(workdir, "mod_loader.py"))
-    for rel, text in (
-        ("main.py", "BOOT = True\n"),
-        ("data/queries.py", 'VALUE = "real"\n'),
-        ("data/platform.py", "WINDOW = None\n"),
-        ("data/io_helpers.py", IO_HELPER),
-    ):
-        with open(os.path.join(workdir, rel), "w", encoding="utf-8") as f:
+    shutil.copyfile(os.path.join(os.path.dirname(loader), "modding.py"), os.path.join(workdir, "modding.py"))
+    files = {
+        "main.py": "class Controller:\n    def start(self):\n        return 'started'\n",
+        "data/rules.py": GAME_FUNCTIONS,
+        "data/user.py": "from data.rules import value\n",
+        "data/platform.py": "WINDOW = None\n",
+        "data/io_helpers.py": IO_HELPER,
+        "mods/probe/mod.json": json.dumps({"name": "Probe", **manifest}),
+        "mods/probe/code/main.py": textwrap.dedent(code).lstrip("\n"),
+        "mods/enabled_mods.json": json.dumps(state),
+        **{path: textwrap.dedent(text).lstrip("\n") for path, text in extra.items()},
+    }
+    for rel, text in files.items():
+        path = os.path.join(workdir, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
             f.write(text)
-    with open(os.path.join(workdir, "mods", "probe.py"), "w", encoding="utf-8") as f:
-        f.write(textwrap.dedent(mod_source).lstrip("\n"))
-    with open(os.path.join(workdir, "mods", "enabled_mods.json"), "w", encoding="utf-8") as f:
-        f.write(state)
 
 
+#: Starts the small game, runs the mod, and then runs the lines that a case adds.
 RUNNER = r'''
 import sys
 sys.path.insert(0, ".")
-import mod_loader
+import mod_loader, modding
 mod_loader.install()
-try:
-    import data.queries
-    print("VALUE=%s" % getattr(data.queries, "VALUE", "?"))
-except Exception as e:
-    print("RAISED=%s: %s" % (type(e).__name__, e))
-print("DESCRIBE=%s" % (mod_loader.describe_mod("probe.py"),))
+import data.rules as rules
+import data.user as user
+import data.io_helpers
+import main
+mod_loader.run_code(main)
+print("DESCRIBE=%s" % (mod_loader.describe_mod("probe"),))
 '''
 
 
-def run_case(loader, mod_source, state='{"probe.py": {"enabled": true, "sandboxed": true}}', *, runner=RUNNER):
+def run_case(loader, code, state=None, *, then="", manifest=None, extra=None):
     """(touched_disk, stdout) for one mod in a fresh interpreter."""
     workdir = tempfile.mkdtemp(prefix="gd5sbx-")
     try:
-        build(workdir, loader, mod_source, state)
-        proc = subprocess.run([sys.executable, "-c", runner], cwd=workdir,
+        build(workdir, loader, code, ON if state is None else state, manifest or {}, extra or {})
+        proc = subprocess.run([sys.executable, "-c", RUNNER + textwrap.dedent(then)], cwd=workdir,
                               capture_output=True, text=True, timeout=60)
         out = proc.stdout + proc.stderr
         return os.path.exists(os.path.join(workdir, "TOUCHED")), out
@@ -104,23 +138,20 @@ def case(name, detail):
     return wrap
 
 
+# --- the sandbox ------------------------------------------------------
+
 @case("plain open()", "a sandboxed mod calling open() directly is blocked")
 def _plain(loader):
-    touched, out = run_case(loader, f'''
-        #data/queries.py
-        {TOUCH}
-        VALUE = "modded"
-    ''')
-    return not touched, out
+    touched, out = run_case(loader, TOUCH)
+    return not touched and "is blocked because the Restricted mod" in out, out
 
 
-@case("marker delete", "popping the sandbox marker out of the mod's own globals does not disarm it")
+@case("marker delete", "removing names from the mod's own globals does not disarm it")
 def _marker(loader):
     touched, out = run_case(loader, f'''
-        #data/queries.py
-        globals().pop("__gd5_mod_sandbox__", None)
+        for name in [name for name in globals() if name not in ("__builtins__",)]:
+            globals().pop(name, None)
         {TOUCH}
-        VALUE = "modded"
     ''')
     return not touched, out
 
@@ -128,34 +159,29 @@ def _marker(loader):
 @case("hop through a game function", "calling a game function that does the I/O is still blocked")
 def _hop(loader):
     # The game function does the writing. A direct open() here would be
-    # blocked even by the frame-1-only sandbox, so the case would pass
+    # blocked even by a hook that checks one frame, so the case would pass
     # against the very design it is meant to catch.
     touched, out = run_case(loader, '''
-        #data/queries.py
         import data.io_helpers
         try:
             data.io_helpers.write_file("TOUCHED", "hopped")
         except PermissionError:
-            pass
-        VALUE = "modded"
+            print("HOP_BLOCKED")
     ''')
-    return not touched, out
+    return not touched and "HOP_BLOCKED" in out, out
 
 
 @case("exec with fresh globals", "exec()ing into a brand new globals dict is still blocked")
 def _exec(loader):
     touched, out = run_case(loader, '''
-        #data/queries.py
         exec('open("TOUCHED", "w").close()', {})
-        VALUE = "modded"
     ''')
     return not touched, out
 
 
 @case("scheduled mod callback", "a timer callback retains its mod's sandbox setting after import")
 def _scheduled_callback(loader):
-    source = '''
-        # mod: target=data/queries.py sandbox=auto
+    code = '''
         import threading
 
         def write_from_timer():
@@ -166,41 +192,49 @@ def _scheduled_callback(loader):
                 print("CALLBACK_BLOCKED")
 
         timer = threading.Timer(0, write_from_timer)
-        VALUE = "modded"
     '''
     # Start after import returns. The callback has no top-level mod frame
     # below it, but its own frame still uses the registered module globals.
-    runner = RUNNER + '\ndata.queries.timer.start()\ndata.queries.timer.join()\n'
-    touched, blocked_out = run_case(loader, source, runner=runner)
-    sandboxed_ok = (not touched and "VALUE=modded" in blocked_out
-                    and "CALLBACK_RAN" in blocked_out and "CALLBACK_BLOCKED" in blocked_out)
-    touched, allowed_out = run_case(
-        loader, source, state='{"probe.py": {"enabled": true, "sandboxed": false}}', runner=runner)
-    unsandboxed_ok = (touched and "VALUE=modded" in allowed_out
-                      and "CALLBACK_RAN" in allowed_out and "CALLBACK_BLOCKED" not in allowed_out)
+    then = """
+        timer = sys.modules["gd5_mods.probe.main"].timer
+        timer.start()
+        timer.join()
+    """
+    touched, blocked_out = run_case(loader, code, then=then)
+    sandboxed_ok = not touched and "CALLBACK_RAN" in blocked_out and "CALLBACK_BLOCKED" in blocked_out
+    touched, allowed_out = run_case(loader, code, UNRESTRICTED, then=then)
+    unsandboxed_ok = touched and "CALLBACK_RAN" in allowed_out and "CALLBACK_BLOCKED" not in allowed_out
     return sandboxed_ok and unsandboxed_ok, blocked_out + allowed_out
+
+
+@case("second code file", "every file of a mod's code is sandboxed")
+def _second_file(loader):
+    touched, out = run_case(loader, """
+        from . import helper
+        print("HELPER_LOADED")
+        # Setting the loader's own records changes nothing for a file that is already registered.
+        import mod_loader
+        mod_loader._active_sandbox.clear()
+        helper.write()
+    """, extra={"mods/probe/code/helper.py": f"""
+        def write():
+            {TOUCH}
+    """})
+    return not touched and "HELPER_LOADED" in out, out
 
 
 @case("blocked mod is turned off", "a blocked operation still fails and turns its mod off for the next launch")
 def _turned_off(loader):
-    # A Restricted mod that breaks the Mods screen must not keep the player from turning it off.
-    runner = RUNNER + 'print("ENABLED=%s" % mod_loader.is_mod_enabled("probe.py"))\n'
+    then = 'print("ENABLED=%s" % mod_loader.is_mod_enabled("probe"))'
     touched, blocked_out = run_case(loader, '''
-        # mod: target=data/queries.py sandbox=auto
         try:
             open("TOUCHED", "w").close()
         except PermissionError as error:
             print("BLOCKED=%s" % error)
-        VALUE = "modded"
-    ''', runner=runner)
-    blocked_ok = (not touched and "VALUE=modded" in blocked_out and "ENABLED=False" in blocked_out
-                  and "Restricted mod 'probe.py'" in blocked_out)
-    _touched, quiet_out = run_case(loader, '''
-        # mod: target=data/queries.py sandbox=auto
-        VALUE = "modded"
-    ''', runner=runner)
-    quiet_ok = "VALUE=modded" in quiet_out and "ENABLED=True" in quiet_out
-    return blocked_ok and quiet_ok, blocked_out + quiet_out
+    ''', then=then)
+    blocked_ok = not touched and "ENABLED=False" in blocked_out and "Restricted mod 'probe'" in blocked_out
+    _touched, quiet_out = run_case(loader, "VALUE = 1", then=then)
+    return blocked_ok and "ENABLED=True" in quiet_out, blocked_out + quiet_out
 
 
 @case("hijack the turn-off write", "a mod's replacement for a loader function stays blocked while the loader turns the mod off")
@@ -208,7 +242,6 @@ def _hijack_turn_off(loader):
     # turn_off() calls module functions a mod can replace. If it relaxed the hook
     # for its own write, the replacement would run unchecked.
     touched, out = run_case(loader, f'''
-        # mod: target=data/queries.py sandbox=auto
         import mod_loader
 
         def save_state(_state):
@@ -218,77 +251,220 @@ def _hijack_turn_off(loader):
         try:
             open("blocked", "w").close()
         except PermissionError:
-            pass
-        VALUE = "modded"
+            print("STILL_BLOCKED")
     ''')
-    return not touched and "VALUE=modded" in out, out
+    return not touched and "STILL_BLOCKED" in out, out
 
 
-@case("defang the blocked-event table", "reassigning mod_loader._SANDBOX_BLOCKED_EVENTS has no effect")
+@case("defang the loader", "changing mod_loader's tables and flags has no effect")
 def _defang(loader):
     touched, out = run_case(loader, f'''
-        #data/queries.py
         import mod_loader
         mod_loader._SANDBOX_BLOCKED_EVENTS = set()
         mod_loader._SANDBOX_BLOCKED_PREFIXES = ()
+        mod_loader._state_write.active = True
         {TOUCH}
-        VALUE = "modded"
     ''')
     return not touched, out
 
 
-@case("reserved targets", "mods targeting mod_loader / main / data.platform are refused")
+@case("built-in as a patch", "a mod cannot hand the game a function that would run without the sandbox")
+def _builtin(loader):
+    touched, out = run_case(loader, '''
+        import os
+        from modding import after
+        after("data.rules.value")(os.remove)
+    ''')
+    return "needs a function that your mod defines" in out, out
+
+
+@case("reserved targets", "no mod can change the functions that run the mods")
 def _reserved(loader):
-    ok, log = True, []
-    for target in ("mod_loader.py", "main.py", "data/platform.py"):
+    outputs = []
+    for target in ("mod_loader.install", "modding.fail"):
         _touched, out = run_case(loader, f'''
-            #{target}
-            VALUE = "modded"
+            from modding import replace
+            @replace("{target}")
+            def changed(*args):
+                pass
         ''')
-        refused = "'valid': False" in out or '"valid": false' in out.lower()
-        reserved = "reserved" in out.lower()
-        ok = ok and refused and reserved
-        log.append(f"  {target}: refused={refused} says-reserved={reserved}")
-    return ok, "\n".join(log)
+        outputs.append((f"mods cannot change {target}" in out, out))
+    return all(ok for ok, _out in outputs), "\n".join(out for _ok, out in outputs)
 
 
 @case("unsandboxed still works", "the sandbox is not blocking a mod the user allowed")
 def _unsandboxed(loader):
-    touched, out = run_case(loader, f'''
-        #data/queries.py
-        {TOUCH}
-        VALUE = "modded"
-    ''', state='{"probe.py": {"enabled": true, "sandboxed": false}}')
+    touched, out = run_case(loader, TOUCH, UNRESTRICTED)
     return touched, out
-
-
-@case("legacy header still loads", "a '#path' mod loads and says it is deprecated")
-def _legacy(loader):
-    _touched, out = run_case(loader, '''
-        #data/queries.py
-        VALUE = "modded"
-    ''', state='{"probe.py": {"enabled": true, "sandboxed": false}}')
-    return "VALUE=modded" in out and "legacy" in out.lower(), out
 
 
 @case("manifest sandbox=on wins", "a mod declaring sandbox=on is sandboxed even if the user untoggled it")
 def _manifest(loader):
-    touched, out = run_case(loader, f'''
-        # mod: target=data/queries.py sandbox=on
-        {TOUCH}
-        VALUE = "modded"
-    ''', state='{"probe.py": {"enabled": true, "sandboxed": false}}')
-    # "not touched" alone is not enough: a loader that cannot parse a
-    # manifest header refuses the mod outright and touches nothing either.
-    # The mod has to have been accepted AND then held to sandbox=on.
-    # A loader that cannot parse a manifest header refuses the mod outright
-    # and touches nothing either, so "not touched" alone proves nothing. The
-    # header has to have been UNDERSTOOD -- the target resolved to a real
-    # module -- and the mod then held to sandbox=on despite the user toggle.
-    # (valid is False afterwards: a mod blocked mid-load is recorded as
-    # failed, which is correct, if an odd thing for the Mods screen to show.)
-    understood = "'module': 'data.queries'" in out
-    return (not touched) and understood, out
+    touched, out = run_case(loader, TOUCH, UNRESTRICTED, manifest={"sandbox": "on"})
+    return not touched and "is blocked because the Restricted mod" in out, out
+
+
+# --- patches ----------------------------------------------------------
+
+@case("every caller gets a patch", "tables, copied names, methods with super(), properties, and async functions")
+def _every_caller(loader):
+    _touched, out = run_case(loader, """
+        from modding import after, before, wrap
+        import data.user  # A mod may import the game before it registers a patch.
+
+        @after("data.rules.value")
+        def louder(result):
+            return result + "!"
+
+        @wrap("data.rules.value")
+        def around(original):
+            return "<" + original() + ">"
+
+        @after("data.rules.Screen.name")
+        def named(result, screen):
+            return result + " (" + type(screen).__name__ + ")"
+
+        @after("data.rules.Screen.size")
+        def bigger(result, _screen):
+            return result + 1
+
+        @wrap("data.rules.later")
+        async def slower(original, number):
+            return await original(number) + 1
+
+        @after("main.Controller.start")
+        def started(result, _controller):
+            return result + " with mods"
+    """, then="""
+        import asyncio
+        print(rules.value(), user.value(), rules.TABLE["value"](), sep="|")
+        print(rules.Screen().name(), rules.Screen().size, asyncio.run(rules.later(1)), main.Controller().start(), sep="|")
+    """)
+    return "<real>!|<real>!|<real>!" in out and "screen of base (Screen)|2|2|started with mods" in out, out
+
+
+@case("two mods on one function", "both patches run, in mod order")
+def _two_mods(loader):
+    code = '''
+        from modding import after
+        @after("data.rules.value")
+        def add(result):
+            return result + "{}"
+    '''
+    _touched, out = run_case(loader, code.format("1"), {**ON, "second": {"enabled": True}}, then="print(rules.value())",
+                             extra={"mods/second/mod.json": '{"name": "Second"}',
+                                    "mods/second/code/main.py": code.format("2")})
+    return "real12" in out, out
+
+
+@case("before and after around file access", "a Restricted mod can act before and after a game function that writes a file")
+def _around_files(loader):
+    touched, out = run_case(loader, """
+        from modding import after, before
+        @before("data.rules.save")
+        def first(text):
+            print("BEFORE", text)
+        @after("data.rules.save")
+        def last(result, text):
+            return result + " after"
+    """, then='print(rules.save("game"))')
+    return touched and "BEFORE game" in out and "saved after" in out, out
+
+
+@case("blocked wrap", "a Restricted mod that wraps file access is turned off, and the game function still works")
+def _blocked_wrap(loader):
+    touched, out = run_case(loader, """
+        from modding import wrap
+        @wrap("data.rules.save")
+        def around(original, text):
+            return original("changed " + text)
+    """, then='print(rules.save("game"), mod_loader.is_mod_enabled("probe"), len(modding.notices))')
+    return touched and "saved False 1" in out, out
+
+
+@case("a mod that fails", "the game keeps its own result, and its own errors still reach the caller")
+def _failing(loader):
+    _touched, out = run_case(loader, """
+        from modding import after, wrap
+        @wrap("data.rules.value")
+        def broken(original):
+            original()
+            return 1 / 0
+        @wrap("data.rules.refuse")
+        def quiet(original):
+            return original()
+    """, then="""
+        try:
+            rules.refuse()
+        except ValueError as error:
+            print("GAME_ERROR", error, mod_loader.is_mod_enabled("probe"))
+        print(rules.value(), rules.value(), mod_loader.is_mod_enabled("probe"), len(modding.notices))
+    """)
+    return "GAME_ERROR the game refuses True" in out and "real real False 1" in out, out
+
+
+@case("a mod that does not load", "its patches are removed and the Mods screen gets the reason")
+def _broken(loader):
+    _touched, out = run_case(loader, """
+        from modding import after
+        @after("data.rules.value")
+        def louder(result):
+            return "changed"
+        1 / 0
+    """, then="print(rules.value())")
+    return "failed to load: ZeroDivisionError" in out and "\nreal\n" in out, out
+
+
+@case("functions that moved", "a unique name is found in its new module, and a missing one is reported")
+def _moved(loader):
+    code = """
+        from modding import after
+        @after("{}")
+        def louder(result, *_args):
+            return "changed"
+    """
+    _touched, moved = run_case(loader, code.format("data.old_rules.value"), then="print(rules.value())")
+    _touched, method = run_case(loader, code.format("data.old_rules.Screen.name"), then="print(rules.Screen().name())")
+    _touched, missing = run_case(loader, code.format("data.rules.gone"), then="print(rules.value())")
+    ok = (moved.rstrip().endswith("changed") and method.rstrip().endswith("changed")
+          and "cannot find data.rules.gone" in missing and missing.rstrip().endswith("real"))
+    return ok, moved + method + missing
+
+
+@case("code changed after export", "the mod still runs, and the Mods screen names the changed function")
+def _changed(loader):
+    code = """
+        from modding import after
+        @after("data.rules.value")
+        def louder(result):
+            return "changed"
+    """
+    _touched, out = run_case(loader, code, then="""
+        mod_loader.record_targets("probe", "v1")
+        print("SAME", mod_loader.describe_mod("probe")["changed_targets"])
+        text = open("data/rules.py").read()
+        open("data/rules.py", "w").write(text.replace("    return VALUE", "    # A comment.\\n    return VALUE"))
+        print("COMMENT", mod_loader.describe_mod("probe")["changed_targets"])
+        open("data/rules.py", "w").write(text.replace("return VALUE", "return VALUE + VALUE"))
+        print("CODE", mod_loader.describe_mod("probe")["changed_targets"])
+    """)
+    return "SAME []" in out and "COMMENT []" in out and "CODE ['data.rules.value']" in out, out
+
+
+@case("a start that fails", "the next start turns the active mods off and tells the player")
+def _failed_start(loader):
+    marker = {"mods/starting.json": '["probe"]'}
+    then = """
+        print("ACTIVE", mod_loader.is_mod_active("probe"), mod_loader.is_mod_enabled("probe"), len(modding.notices))
+        import os
+        print("MARKER", os.path.exists("mods/starting.json"))
+        mod_loader.start_finished()
+        print("MARKER", os.path.exists("mods/starting.json"))
+    """
+    _touched, failed = run_case(loader, "VALUE = 1", then=then, extra=marker)
+    _touched, normal = run_case(loader, "VALUE = 1", then=then)
+    return ("ACTIVE False False 1" in failed and "ACTIVE True True 0" in normal
+            and "MARKER True\nMARKER False" in normal), failed + normal
 
 
 class ModLoaderSecurityTests(unittest.TestCase):

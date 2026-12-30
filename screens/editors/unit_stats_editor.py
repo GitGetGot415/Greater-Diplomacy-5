@@ -7,11 +7,11 @@ In Scenario Settings, each category has a Use Defaults row. While it is on, the 
 The map editor uses the same categories to edit the map's defaults.
 """
 import copy
-import json
 
 import pygame
 
 from data import queries
+from data.mod_changes import read_library
 from data.runtime_rules import rebuild
 import data.constants as c
 from ui.background_styles import EDITOR_PANEL_STYLES
@@ -60,16 +60,6 @@ RANGE_GROUPS = (("bombard_range", "Bombardment"), ("air_range_start", "Aircraft"
 def _number_text(value):
     """Show whole numbers without a decimal point or exponent."""
     return str(int(value)) if float(value).is_integer() else f"{value:.2f}".rstrip("0")
-
-
-def _read_library(path):
-    """Read the complete library file.
-
-    The cached library is the same dict that load_map.py prunes for a loaded game's disabled families.
-    Rows read from it would vanish, and a disabled family could not be enabled again.
-    """
-    with open(path, encoding="utf-8") as handle:
-        return json.load(handle)
 
 
 def _turn_limits(group, name):
@@ -153,8 +143,8 @@ class UnitStatsEditorScreen(ModalScreen):
         self.use_defaults = {key: self.HAS_USE_DEFAULTS and queries.uses_map_defaults(self.target_settings, key)
                              for key, _label in self.CATEGORIES}
         self.rows = {}
-        building_library = _read_library(c.BUILDING_DATA_PATH)
-        unit_library = _read_library(c.UNIT_DATA_PATH)
+        building_library = read_library(c.BUILDING_DATA_PATH, "building_library")
+        unit_library = read_library(c.UNIT_DATA_PATH, "unit_library")
         self.icons = symbol_loader.get_family_symbols(unit_library, self.ROW_ICON_SIZE)
         self._load_ranges(unit_library)
         self._load_turns(unit_library, building_library)

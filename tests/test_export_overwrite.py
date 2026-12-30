@@ -298,49 +298,85 @@ class ImportOverwriteTestCase(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
 
-class ModImportOverwriteTests(ImportOverwriteTestCase):
+class ModImportTests(ImportOverwriteTestCase):
     def setUp(self):
         super().setUp()
         self.mods = self.root / "mods"
-        self.source = self.root / "Downloads" / "tweak.py"
-        self.source.write_text("# new mod\n")
-        self.dest = self.mods / "tweak.py"
+        self.source = self.root / "Downloads" / "tweak.gd5mod"
+        self.write_archive({"mod.json": '{"name": "New"}', "code/main.py": "VALUE = 1"})
+        self.dest = self.mods / "tweak"
         self.patch(c, "MODS_DIR", str(self.mods))
         self.patch(file_exchange.mod_loader, "MODS_DIR", str(self.mods))
         self.patch(file_exchange.mod_loader, "STATE_PATH", str(self.mods / "enabled_mods.json"))
 
-    def add_old_mod(self):
-        self.mods.mkdir()
-        self.dest.write_text("# old mod\n")
-        file_exchange.mod_loader.set_mod_enabled("tweak.py", True)
-        file_exchange.mod_loader.set_mod_sandboxed("tweak.py", False)
+    def write_archive(self, files):
+        with zipfile.ZipFile(self.source, "w") as archive:
+            for name, text in files.items():
+                archive.writestr(name, text)
 
-    def test_new_mod_name_installs_without_an_overwrite_prompt(self):
+    def add_old_mod(self):
+        self.dest.mkdir(parents=True)
+        (self.dest / "mod.json").write_text('{"name": "Old"}')
+        file_exchange.mod_loader.set_mod_enabled("tweak", True)
+        file_exchange.mod_loader.set_mod_sandboxed("tweak", False)
+
+    def name(self):
+        return file_exchange.mod_loader.read_mod(str(self.dest)).name
+
+    def test_a_mod_with_code_asks_first_and_starts_off(self):
         self.answers = [True]
-        file_exchange.import_mod_file(None)
+        file_exchange.import_mod(None)
         self.assertEqual(self.ask.call_count, 1)
-        self.assertEqual(self.dest.read_text(), "# new mod\n")
+        self.assertEqual(self.name(), "New")
+        self.assertFalse(file_exchange.mod_loader.is_mod_enabled("tweak"))
         self.success.assert_called_once()
+
+    def test_refusing_code_imports_nothing(self):
+        self.answers = [False]
+        file_exchange.import_mod(None)
+        self.assertFalse(self.dest.exists())
+
+    def test_a_mod_without_code_imports_without_a_warning(self):
+        self.write_archive({"tweak/mod.json": '{"name": "New"}', "tweak/data/rules.json": "{}"})
+        file_exchange.import_mod(None)
+        self.ask.assert_not_called()
+        self.assertEqual(self.name(), "New")
+
+    def test_an_archive_that_is_not_a_mod_is_refused(self):
+        self.write_archive({"map_data.json": "{}"})
+        file_exchange.import_mod(None)
+        self.error.assert_called_once()
+        self.assertFalse(self.dest.exists())
 
     def test_canceling_overwrite_keeps_the_old_mod_and_its_settings(self):
         self.add_old_mod()
-        self.answers = [True, False]
-        file_exchange.import_mod_file(None)
+        self.answers = [True, None]
+        file_exchange.import_mod(None)
         self.assertEqual(self.ask.call_count, 2)
-        self.assertEqual(self.dest.read_text(), "# old mod\n")
-        self.assertEqual(sorted(path.name for path in self.mods.iterdir()), ["enabled_mods.json", "tweak.py"])
-        self.assertTrue(file_exchange.mod_loader.is_mod_enabled("tweak.py"))
-        self.assertFalse(file_exchange.mod_loader.is_mod_sandboxed("tweak.py"))
+        self.assertEqual(self.name(), "Old")
+        self.assertTrue(file_exchange.mod_loader.is_mod_enabled("tweak"))
+        self.assertFalse(file_exchange.mod_loader.is_mod_sandboxed("tweak"))
         self.success.assert_not_called()
 
     def test_confirmed_overwrite_replaces_the_mod_off_and_sandboxed(self):
         self.add_old_mod()
         self.answers = [True, True]
-        file_exchange.import_mod_file(None)
-        self.assertEqual(self.dest.read_text(), "# new mod\n")
-        self.assertFalse(file_exchange.mod_loader.is_mod_enabled("tweak.py"))
-        self.assertTrue(file_exchange.mod_loader.is_mod_sandboxed("tweak.py"))
+        file_exchange.import_mod(None)
+        self.assertEqual(self.name(), "New")
+        self.assertFalse(file_exchange.mod_loader.is_mod_enabled("tweak"))
+        self.assertTrue(file_exchange.mod_loader.is_mod_sandboxed("tweak"))
         self.success.assert_called_once()
+
+    def test_an_exported_mod_imports_again(self):
+        self.write_archive({"mod.json": '{"name": "New"}', "data/rules.json": '{"RATIFICATION_TURNS": 3}'})
+        file_exchange.import_mod(None)
+        self.source.unlink()
+        file_exchange.export_mod("tweak")
+        self.answers = [True]
+        file_exchange.import_mod(None)
+        mod = file_exchange.mod_loader.read_mod(str(self.dest))
+        self.assertEqual(mod.data, {"rules": {"RATIFICATION_TURNS": 3}})
+        self.assertEqual(mod.manifest["game_version"], c.GAME_VERSION)
 
 
 class ZipImportOverwriteTests(ImportOverwriteTestCase):

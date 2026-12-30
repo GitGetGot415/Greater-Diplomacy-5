@@ -38,7 +38,7 @@ from data.session_state import SessionState
 from map_logic.ai import ai_tuning, ai_world
 from map_logic.ai.ai_world import AIWorld
 from map_logic.system32 import combat_rules
-from mod_loader import BASE_DIR, is_mod_active, mod_files
+from mod_loader import BASE_DIR, active_mods
 
 #: The session fields that order planning reads. The others can hold keys, tasks, and drafts.
 _SESSION_FIELDS = ("player_country", "active_players", "viewing_country", "tactical_mode", "player_unit",
@@ -351,7 +351,7 @@ def enable():
     """
     global _enabled
     frozen_macos = sys.platform == "darwin" and getattr(sys, "frozen", False)
-    _enabled = not IS_WEB and not frozen_macos and not any(map(is_mod_active, mod_files()))
+    _enabled = not IS_WEB and not frozen_macos and not active_mods()
 
 
 def _process_tools():

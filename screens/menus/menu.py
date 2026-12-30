@@ -709,7 +709,7 @@ class Menu(Screen):
 
     def open_mods(self):
         """Warn before the Mods screen opens, until the player has a mod installed."""
-        if mod_loader.mod_files():
+        if mod_loader.mod_folders():
             self.go_to("MODS")
             return
         dialogs.ask_yes_no(
