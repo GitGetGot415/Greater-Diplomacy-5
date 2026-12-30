@@ -530,9 +530,9 @@ def _get_fallback_ai_result(task, nation_data=None, world=None, map_data=None,
             action, task.get("content", ""), world=world,
             scenario_settings=scenario_settings)
 
-    # The task names both parties, so a declaration of war can read as the
-    # weaker or the stronger side declaring it rather than one flat sentence.
-    msg = ai_prompts.resolve(key, sender=task.get("sender"), target=task.get("target"),
+    # The task's target answers its sender, so the target is the one who speaks.
+    # The line can then suit the weaker or the stronger side.
+    msg = ai_prompts.resolve(key, sender=task.get("target"), target=task.get("sender"),
                              nation_data=nation_data, world=world, map_data=map_data,
                              default=default)
 

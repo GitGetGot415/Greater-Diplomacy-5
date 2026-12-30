@@ -609,6 +609,17 @@ class GivingUpOnTheModelTests(PeaceTestCase):
         self.demand([1])
         self.assertFalse(self.abandoned_reply()["accepted"])
 
+    def test_an_abandoned_reaction_speaks_for_the_country_that_answers(self):
+        table = {"BETRAYAL": [{"when": {"strength": "weaker"}, "lines": ["weak"]},
+                              {"when": {"strength": "stronger"}, "lines": ["strong"]}, {"lines": ["even"]}]}
+        for holder, line in (("Avaria", "strong"), ("Borland", "weak")):
+            with self.subTest(army=holder), patch.object(ai_prompts, "all_responses", lambda: table):
+                for province in self.map_data.values():
+                    province["units"] = []
+                self.garrison("1", holder)
+                # Borland declares war, and Avaria answers.
+                self.assertEqual(self.abandoned_reply("WAR_DECLARATION")["message"], line)
+
     def test_neither_of_them_refuses_what_the_rules_accept(self):
         """The fix is "answer by the rules", not "say no to everything"."""
         self.overrun("1")
