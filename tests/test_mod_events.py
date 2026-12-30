@@ -214,17 +214,17 @@ class MissingModTests(ModEventCase):
         saved = [*mod_loader.gameplay_mods(), {"id": "gone", "name": "Gone Mod", "version": "3"}]
         with tempfile.TemporaryDirectory() as folder:
             self.save(folder, saved)
-            message = load_map.missing_mods_message(folder)
+            message = load_map.missing_mods(folder)
             self.assertIn("Gone Mod 3", message)
             self.assertNotIn("Event Mod", message)
             for damaged in ([], "text", [5], [{}]):
                 self.save(folder, damaged)
-                self.assertIsNone(load_map.missing_mods_message(folder))
-        self.assertIsNone(load_map.missing_mods_message("missing folder"))
+                self.assertIsNone(load_map.missing_mods(folder))
+        self.assertIsNone(load_map.missing_mods("missing folder"))
 
     def test_the_player_can_load_the_save_or_stop(self):
         screen = Load_Game()
-        with mock.patch("screens.menus.load_game.missing_mods_message", return_value="Missing"), \
+        with mock.patch("screens.menus.load_game.missing_mods", return_value="Gone Mod"), \
                 mock.patch("screens.menus.load_game.newer_version_message", return_value=None), \
                 mock.patch.object(screen, "go_to") as go_to:
             for answer in (False, True):

@@ -385,7 +385,8 @@ def _import_tournament_move(map_screen):
             player_key = map_screen.multiplayer_player_key
             keys_dict = {cid: player_key}
 
-            summary = tournament_files.load_move_files(map_screen, [file_path], keys_dict, accept_large=accept_large)
+            summary = tournament_files.load_move_files(map_screen, [file_path], keys_dict, accept_large=accept_large,
+                                                        accept_other_mods=True)
             if not summary["loaded"]:
                 large = next((item for item in summary["rejections"] if item["override"] == "size"), None)
                 if large:

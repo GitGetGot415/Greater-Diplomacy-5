@@ -140,20 +140,17 @@ def newer_version_message(load_path):
     return None
 
 
-def missing_mods_message(load_path):
-    """Name the mods of a save that are not on now, or return None. The save can load without them."""
+def missing_mods(load_path):
+    """The text that names the mods of a save that are not on now, or None. The save can load without them."""
     try:
         with open(os.path.join(load_path, "meta.json"), "r") as f:
             saved = json.load(f).get("mods", [])
         active = {mod["id"] for mod in mod_loader.gameplay_mods()}
-        missing = [f"- {mod['name']} {mod['version']}".rstrip() for mod in saved if mod["id"] not in active]
+        missing = [mod for mod in saved if mod["id"] not in active]
     except (OSError, ValueError, AttributeError, KeyError, TypeError):
         # The full load reports unreadable files with their own errors.
         return None
-    if not missing:
-        return None
-    return ("This game used mods that are not on now:\n" + "\n".join(missing)
-            + "\n\nThe game keeps the data of these mods. Load it without them?")
+    return mod_loader.mod_names(missing) if missing else None
 
 
 def _saved_player_view(save_meta):

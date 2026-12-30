@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 import data.constants as c
+import mod_loader
 from data.map import history_io
 from data.platform import IS_WEB
 from map_logic.actions.player_actions import PlayerActions, PlayerActionError, collect_map_commands
@@ -49,6 +50,8 @@ from map_logic.ai import automation_logic
 
 
 PROTOCOL_VERSION = 1
+#: The messages that a guest sends first. They list the guest's gameplay mods.
+JOIN_MESSAGES = ("join", "reconnect")
 DEFAULT_PORT = 38475
 DEFAULT_MAX_TURNS = 20
 DEFAULT_TURN_MINUTES = 10
@@ -253,6 +256,14 @@ def encode_message(message_type: str, session_id: str, payload: dict[str, Any] |
     if len(raw) > MAX_FRAME_BYTES:
         raise RealtimeError("Network message is too large.")
     return struct.pack("!I", len(raw)) + raw
+
+
+def _check_mods(guest_mods):
+    """Refuse a guest whose gameplay mods differ, because each player's game shows and drafts orders with its own rules."""
+    host_mods = mod_loader.gameplay_mods()
+    if guest_mods != host_mods:
+        raise RealtimeError(f"The host plays with {mod_loader.mod_names(host_mods)}. You play with "
+                            f"{mod_loader.mod_names(guest_mods)}. Use the same copies of the host's mods to join.")
 
 
 def read_message(sock: socket.socket, max_bytes: int = MAX_FRAME_BYTES) -> dict[str, Any]:
@@ -1320,6 +1331,8 @@ class RealtimeServer:
 
     def _handle_message(self, player_id: str | None, message: dict[str, Any]) -> tuple[dict[str, Any], str | None]:
         action, payload = message["type"], message["payload"]
+        if action in JOIN_MESSAGES:
+            _check_mods(payload.get("mods", []))
         if action == "join":
             player = self.session.join(payload.get("name", ""), payload.get("password", ""))
             result = {"player_id": player.player_id, "reconnect_token": player.reconnect_token,
@@ -1476,6 +1489,8 @@ class RealtimeClient:
         if not self.socket:
             self._mark_disconnected("The connection to the real-time host has closed.")
             return False
+        if message_type in JOIN_MESSAGES:
+            payload = {**payload, "mods": mod_loader.gameplay_mods()}
         self._outbound.put((message_type, payload))
         self._start_sender()
         return True

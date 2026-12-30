@@ -14,7 +14,7 @@ from data.io import standalone_game
 import data.constants as c
 from data import queries
 
-from data.map.load_map import missing_mods_message, newer_version_message
+from data.map.load_map import missing_mods, newer_version_message
 
 
 class Load_Game(ContentBrowserScreen):
@@ -162,9 +162,11 @@ class Load_Game(ContentBrowserScreen):
                 self.selected_history_turn = history_turn
                 self.go_to("MAP")
 
-        message = missing_mods_message(os.path.join(self.managed_dir, folder_name))
-        if message:
-            dialogs.ask_yes_no("Missing Mods", message, load, yes_label="Load", no_label="Cancel")
+        missing = missing_mods(os.path.join(self.managed_dir, folder_name))
+        if missing:
+            dialogs.ask_yes_no("Missing Mods", f"This game used mods that are not on now: {missing}.\n\n"
+                               "The game keeps the data of these mods. Load it without them?",
+                               load, yes_label="Load", no_label="Cancel")
         else:
             load()
 

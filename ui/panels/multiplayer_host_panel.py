@@ -64,7 +64,7 @@ def load_multiplayer_moves(map_ref, on_result):
             review(rejection)
 
         def review(rejection, approved=frozenset()):
-            """Show one rejection and offer to load a large move or convert a supported older move.
+            """Show one rejection and offer to load a large move, a move with other mods, or a supported older move.
 
             approved holds the overrides the host already accepted for this file.
             """
@@ -87,6 +87,7 @@ def load_multiplayer_moves(map_ref, on_result):
                             map_ref.session.multiplayer_keys_dict,
                             accept_older_versions="version" in now_approved,
                             accept_large="size" in now_approved,
+                            accept_other_mods="mods" in now_approved,
                             loaded_countries=summary["loaded_countries"])
                         if retry["loaded"]:
                             summary["rejected"] -= 1
@@ -96,7 +97,7 @@ def load_multiplayer_moves(map_ref, on_result):
                         elif retry["rejections"]:
                             again = retry["rejections"][0]
                             if again["overridable"] and again["override"] not in now_approved:
-                                # A large move can also be from an older version.
+                                # One move can need several approvals, such as a large move from an older version.
                                 review(again, now_approved)
                                 return
                             retry_message = f"{file_name}\n\n{again['reason']}"
@@ -111,6 +112,10 @@ def load_multiplayer_moves(map_ref, on_result):
                 if override == "size":
                     file_exchange.ask_load_large_file("Large Move File", f"{header}\n\n{rejection['reason']}",
                                                       after_choice, no_label="Reject")
+                    return
+                if override == "mods":
+                    dialogs.ask_yes_no("Different Mods", f"{header}\n\n{rejection['reason']}",
+                                       on_result=after_choice, yes_label="Load", no_label="Reject")
                     return
                 question = ("This move was made with an older game version. Converting it can lose "
                             "choices the current version reads differently. Convert and validate it?")
