@@ -525,7 +525,8 @@
                "You belong to us.",
                "Resistance is futile.",
                "Our interests leave no room for compromise, so we're going to declare war now.",
-               "The balance favors us! The time to settle this has come!"]},
+               "The balance favors us! The time to settle this has come!",
+               "We formally declare war on your nation. Be glad we're giving you a warning."]},
     {"lines": ["Your occupation of our rightful territory ends now!",
                "We have exhausted every other means. The army marches.",
                "This has been coming for some time. Now it has come.",
@@ -549,8 +550,7 @@
                "We have watched you grow, and we will watch you fall.",
                "A new age dawns, and we will be its masters.",
                "Your presence is an unacceptable obstacle.",
-               "Diplomacy has failed to resolve our differences, so we're bringing out the stick.",
-               "We formally declare war on your nation. Be glad we're giving you a warning."]}
+               "Diplomacy has failed to resolve our differences, so we're bringing out the stick."]}
   ],
 
   "PROACTIVE_PEACE_TREATY": [
