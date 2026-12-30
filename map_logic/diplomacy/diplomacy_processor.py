@@ -1163,18 +1163,8 @@ def _send_war_declaration(send):
     return True
 
 
-def _send_join_wars(send):
-    if queries.are_in_same_faction(send.country, send.target, send.world.nation_data):
-        # DO NOT execute the war join here! Just send the proposal message.
-        _announce(send)
-        return False
-    send_message(send.context, send.country, send.target,
-                 ai_prompts.AI_FALLBACK_RESPONSES["REJECT_JOIN_WAR_NO_ALLIANCE"],
-                 "DIPLOMACY", extra={"action": send.action})
-    return True
-
-
 def _send_announcement(send):
+    # A war request only travels here. The other side's answer decides whether the war join happens.
     _announce(send)
     return False
 

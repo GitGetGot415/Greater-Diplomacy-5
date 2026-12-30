@@ -201,7 +201,7 @@ ProactiveProposal = namedtuple("ProactiveProposal",
 
 PROACTIVE_PROPOSALS = {
     "CEASEFIRE": ProactiveProposal(
-        "PROACTIVE_PEACE_TREATY", "We offer terms for a ceasefire.", None, False),
+        "PROACTIVE_PEACE_TREATY", "We offer terms. To end the war. Please.", None, False),
     "JOIN_FACTION_REQ": ProactiveProposal(
         "PROACTIVE_JOIN_FACTION",
         "Our enemies are aligned, let us join your faction to stand against them.",

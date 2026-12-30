@@ -270,7 +270,7 @@ ACTION_DEFINITIONS = {
     "DISBAND_FACTION": ActionDefinition(
         "unilateral", "send", _check_faction_control, message_category="FACTION",
         send_handler="_send_disband_faction", retaliation_handler="_retaliate_disband_faction",
-        announcement=("FACTION_DISBANDED", "It is a shame to see our alliance broken."),
+        announcement=("FACTION_DISBANDED", "It is a shame to see our faction broken."),
         lite_response="FACTION_BETRAYED",
         unilateral_notice="{sender} has disbanded our faction!",
     ),
@@ -330,7 +330,7 @@ ACTION_DEFINITIONS = {
     ),
     "JOIN_WARS": ActionDefinition(
         "bilateral", "reply", _check_join_wars, message_category="JOIN WAR",
-        send_handler="_send_join_wars", acceptance_effect="_accept_war_request", retaliation_handler="_retaliate_join_wars",
+        send_handler="_send_announcement", acceptance_effect="_accept_war_request", retaliation_handler="_retaliate_join_wars",
         announcement=("REQUEST_JOIN_WARS", "We request permission to join your ongoing wars."),
         lite_response="ACCEPTED_HELP",
         offer_name="offer to join our wars",

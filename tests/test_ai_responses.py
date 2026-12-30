@@ -285,7 +285,7 @@ class CompatibilityShimTests(unittest.TestCase):
         self.assertNotIn("NOPE", ai_prompts.AI_FALLBACK_RESPONSES)
 
     def test_format_still_works_on_the_keys_that_take_placeholders(self):
-        line = ai_prompts.AI_FALLBACK_RESPONSES["NOT_AT_WAR"].format(target="Poland")
+        line = ai_prompts.AI_FALLBACK_RESPONSES["RELEASE_LOST_TERRITORY"].format(country="Poland")
         self.assertIn("Poland", line)
 
     def test_iteration_yields_keys(self):

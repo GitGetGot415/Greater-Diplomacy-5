@@ -718,7 +718,8 @@ def faction_alignment(world, nation, other):
         return False, responses["AI_FACTION_TRUCE"]
     shared_enemy = set(queries.get_enemies(nation, nation_data)).intersection(queries.get_enemies(other, nation_data))
     if not shared_enemy and world.relation(nation, other) < ai_tuning.AI_RELATION_FACTION_THRESHOLD:
-        return False, responses["AI_FACTION_NO_COMMON_INTEREST"]
+        return False, responses["AI_FACTION_NO_COMMON_INTEREST"].format(
+            relations=ai_tuning.AI_RELATION_FACTION_THRESHOLD)
     costly = _costly_new_wars(world, nation, other)
     if costly:
         return False, responses["AI_FACTION_COSTLY_WARS"].format(enemies=_name_list(costly, nation_data))
