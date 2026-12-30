@@ -35,6 +35,7 @@ The bypasses below all worked against the post-#22 sandbox design and no longer 
 5. **Replace the loader itself.** `mod_loader`, `main`, and `data.platform` are on the reserved-targets blacklist (`_RESERVED_TARGETS`); mods targeting them are rejected by `install()` and reported invalid in `describe_mod()`.
 6. **Write a file with `sqlite3`.** SQLite opens its database file itself, so CPython fires `sqlite3.connect` and not `open`. The blocked prefixes now include `sqlite3.`. The `write with a database` case in `tests/test_mod_loader_security.py` checks this.
 7. **Call the Windows functions in `_winapi`.** `_winapi.CreateProcess`, `_winapi.CreateFile`, and `_winapi.CopyFile2` start programs and write files, but they fire their own events and not `subprocess.Popen` or `open`. The blocked prefixes now include `_winapi.`. The AI's worker processes use these functions too, but the game does not start them while a mod with code is active. The `Windows functions` case checks this.
+8. **Save an image with pygame.** pygame opens files in C and fires no audit event, so a mod could replace any file with image data. Before `run_code()` runs a mod, `_report_image_saves()` now puts a function around each of pygame's save functions. It fires `pygame.image.save`, which is a blocked event, when the target is a path. Saving to a file object in memory is still allowed. The `save an image` case checks this. A mod can still reach the original functions: see [Residual hole 5](#residual-hole-5-files-that-pygame-opens).
 
 ### Where the marker lives (and why a mod can't delete it)
 
@@ -163,23 +164,23 @@ This is by design: the sandbox blocks direct file/process/network access, not in
 
 ### Residual hole 5: files that pygame opens
 
-pygame opens image, sound, and font files in C. It fires no audit event, so the hook cannot see it. A sandboxed mod can use this in two ways:
+pygame opens image, sound, and font files in C. It fires no audit event of its own. Two gaps remain:
 
-- **Read**: it can load images, sounds, and fonts from any folder. Mods use this to load their own files.
-- **Write**: it can save an image to any path. This replaces a file that is already there, and the name does not need an image extension.
+- **Read**: a sandboxed mod can load images, sounds, and fonts from any folder. Mods use this to load their own files.
+- **Write**: the loader makes pygame's save functions fire a blocked event, but the original functions still exist in the process. A mod that finds one can replace any file that the player can change with image data.
 
 Example that still works against the current sandbox (checked against the current `mod_loader.py`):
 
 ```python
 import pygame
 
-# Replaces the file with image data. The old content is lost.
-pygame.image.save(pygame.Surface((2, 2)), "victim.json")
+# The loader's function keeps the original one in its closure.
+save = next(cell.cell_contents for cell in pygame.image.save.__closure__
+            if getattr(cell.cell_contents, "__name__", "") == "save")
+save(pygame.Surface((2, 2)), "victim.json")
 ```
 
-The mod can write only image data in this way, but it can destroy any file that the player can change.
-
-**Why we don't close this**: no audit event exists to block. The game could replace `pygame.image.save` with a function that checks for a mod, but a mod could find the original function again.
+**Why we don't close this**: blocking the load functions would also stop mods from using their own art and sounds. The write check is Python code in the same process as the mod, so it cannot hide the original function from a mod that looks for it. It stops careless mods and simple attacks.
 
 **What to do**: don't run mods you don't trust.
 
