@@ -39,8 +39,6 @@ SHORT_TURNS = 1
 #: soldiers of its side, is at most this many provinces away over land.
 BEACHHEAD_LAND = 3
 BEACHHEAD_DISTANCE = 4
-#: A landing that joins the main front of its side within this many turns shows only the number of the attacker.
-LANDING_TURNS = 3
 #: A front with four times the length has numbers of twice the height. This is the height for a front as long as the map
 #: is wide, and the smallest height, as shares of the map width.
 HEIGHT_SCALE = 0.065
@@ -424,27 +422,6 @@ def _without_beachheads(turn, fronts):
     return [front for front, near in zip(fronts, mains) if all(mains[number] for number in near)]
 
 
-def _hide_defenders(turns, fronts):
-    """Hide the defender of each landing that joins its main front soon. fronts has the fronts of each turn."""
-    for number in range(len(turns) - 1):
-        continued = {id(front.before) for front in fronts[number + 1]}
-        for ended in fronts[number]:
-            if id(ended) in continued:
-                continue
-            front = ended
-            other = next((after.before for after in fronts[number + 1] if after.before and after.land & ended.land
-                          and set(after.before.sides) == set(ended.sides)), None)
-            for turn in reversed(turns[max(0, number + 1 - LANDING_TURNS):number + 1]):
-                if not front or not other:
-                    break
-                # The landing can also be the one that continues, if the joined front is closer to it.
-                for landing, main in ((front, other), (other, front)):
-                    for place in (0, 1):
-                        if landing.soldiers[place] >= 1 and _landing_land(turn, landing, main, place):
-                            landing.shown = [place == 0, place == 1]
-                front, other = front.before, other.before
-
-
 def _place_numbers(turn, front):
     """Find the place of a front and the full height of its numbers."""
     world = turn.world
@@ -716,15 +693,12 @@ class FrontNumbers:
         tracks_of = {id(front): number for number, track in enumerate(self.tracks) for _turn, front in track}
         joins = [track[-1][1].joins for track in self.tracks]
         self.tracks = [self._finished(track, turns, tracks_of) for track in self.tracks]
-        for number, track in enumerate(self.tracks):
-            track.totals = self._totals(track)
-            # Of the fronts that share a number, the number follows the one that lasts longest.
-            track.rank = track.last - track.first, -number
+        self._follow_numbers()
         for number, (track, joined) in enumerate(zip(self.tracks, joins)):
             main = self.tracks[tracks_of[id(joined[0])]] if joined and id(joined[0]) in tracks_of else None
             if main and main.first <= track.last:
                 track.joins = main
-                # A side that shared its number with the main front on the last turn is already in its total.
+                # A side that shared its number with the main front on the last turn is already in that number.
                 shared = [any(other == number for other, _side in group) for group in main.groups[track.last - main.first]]
                 main.joined.append((track, joined[1], shared))
         for number, track in enumerate(self.tracks):
@@ -754,7 +728,6 @@ class FrontNumbers:
             if not self.show_flags:
                 front.countries = [{}, {}]
             front.countries_after, front.turn_share, front.totals = front.countries, 0, None
-        _hide_defenders(turns, found)
         result = []
         for turn, fronts in zip(turns, found):
             for front in fronts:
@@ -779,28 +752,49 @@ class FrontNumbers:
                 values[SOLDIERS] = [sum(turns[number].soldiers(front.land, fighters).values()) for fighters in front.fighters]
             rows.insert(place, values)
         return SimpleNamespace(first=first, last=last, rows=np.array(rows), angles=[front.angle for _number, front in track],
-                               countries=[front.countries for _number, front in track], shown=[front.shown for _number, front in track],
+                               countries=[front.countries for _number, front in track],
                                # For each turn and side, the numbers of the tracks that share its number, with the place of the side.
                                groups=[[[(tracks_of[id(member)], side) for member, side in group if id(member) in tracks_of]
                                         for group in front.groups] for _number, front in track],
+                               # For each turn, the number of each side. See _follow_numbers.
+                               numbers=[[None, None] for _turn in track],
                                land=set().union(*(front.land for _number, front in track)),
                                fighters=[set().union(*(front.fighters[place] for _number, front in track)) for place in (0, 1)],
                                earlier=[], later=[],
                                # The track that takes this one in, and those that this one takes in, with the order of their sides.
                                joins=None, joined=[])
 
-    def _totals(self, track):
-        """Return the soldiers of both sides for each row of a track, together with those of the tracks that share their number.
+    def _follow_numbers(self):
+        """Follow each number from turn to turn, and find its soldiers on each of these turns.
 
-        A number between two turns goes from one total to the next. So it does not
-        jump when a front that shares it starts or ends.
+        A number goes from one recorded value to the next. So it does not jump
+        when fronts start or stop to share it. It stays with the fronts that have
+        the most soldiers, and the others get a new number. Like the rows of a
+        track, a number also has the turn before it and the turn after it.
         """
-        totals = track.rows[:, SOLDIERS].copy()
-        for turn, groups in enumerate(track.groups, track.first):
-            for place, group in enumerate(groups):
-                members = [(self.tracks[number], side) for number, side in group]
-                totals[turn - track.first + 1, place] = sum(member.rows[turn - member.first + 1, SOLDIERS[side]] for member, side in members)
-        return totals
+        def soldiers(group, turn):
+            return sum(self.tracks[track].rows[turn - self.tracks[track].first + 1, SOLDIERS[side]] for track, side in group)
+
+        earlier = []
+        for turn in range(self.last_turn + 2):
+            groups = list(dict.fromkeys(frozenset(group) for track in self.tracks if track.first <= turn <= track.last
+                                        for group in track.groups[turn - track.first]))
+            shared = sorted((-soldiers(group & before, turn - 1) - soldiers(group & before, turn), place, other)
+                            for place, group in enumerate(groups) for other, (before, _number) in enumerate(earlier) if group & before)
+            continued = {}
+            for _soldiers, place, other in shared:
+                if place not in continued and other not in continued.values():
+                    continued[place] = other
+            for other, (group, number) in enumerate(earlier):
+                if other not in continued.values():
+                    number.soldiers.append(soldiers(group, turn))
+            numbers = [earlier[continued[place]][1] if place in continued else SimpleNamespace(first=turn, soldiers=[soldiers(group, turn - 1)])
+                       for place, group in enumerate(groups)]
+            for group, number in zip(groups, numbers):
+                number.soldiers.append(soldiers(group, turn))
+                for track, side in group:
+                    self.tracks[track].numbers[turn - self.tracks[track].first][side] = number
+            earlier = list(zip(groups, numbers))
 
     @staticmethod
     def _border_time(track, turn, starts, border_time):
@@ -828,9 +822,9 @@ class FrontNumbers:
         return min(track.first, max([start, *(self._end(earlier, border_time) for earlier in track.earlier)]))
 
     @staticmethod
-    def _row_numbers(track, turns):
-        """Return the number of the row of a track for each of these turns."""
-        return np.clip(np.array(turns) - track.first + 1, 0, len(track.rows) - 1)
+    def _mixed(first, rows, turns, weights):
+        """Mix the rows of these turns. The first row is for the turn before the first one."""
+        return np.array(weights) @ np.array(rows)[np.clip(np.array(turns) - first + 1, 0, len(rows) - 1)]
 
     def _opacity(self, track, position, fade, border_time):
         """Return how visible a front is, from 0 to 1.
@@ -857,22 +851,21 @@ class FrontNumbers:
         for number, track in enumerate(self.tracks):
             opacity = self._opacity(track, position, fade, border_time)
             if opacity > 0:
-                rows = self._row_numbers(track, turns)
-                values, totals = np.array(weights) @ track.rows[rows], np.array(weights) @ track.totals[rows]
+                values = self._mixed(track.first, track.rows, turns, weights)
                 shown = max(track.first, min(int(position), track.last)) - track.first
-                countries, visible = track.countries[shown], track.shown[shown]
+                countries = track.countries[shown]
+                totals = np.array([self._mixed(followed.first, followed.soldiers, turns, weights) for followed in track.numbers[shown]])
                 # The flags change their size between two turns of the front.
                 between = track.first <= position < track.last
                 countries_after = track.countries[shown + 1] if between else countries
                 for joined, order, shared in track.joined:
                     if position >= joined.last:
                         before = [weight * (turn <= joined.last) for turn, weight in zip(turns, weights)]
-                        soldiers = (np.array(before) @ joined.rows[self._row_numbers(joined, turns)])[SOLDIERS][::order]
+                        soldiers = self._mixed(joined.first, joined.rows, turns, before)[SOLDIERS][::order]
                         values[SOLDIERS] += soldiers
                         totals += np.where(shared, 0, soldiers)
                         if position < joined.last + 1:
                             countries = [_add_soldiers(both) for both in zip(countries, joined.countries[-1][::order])]
-                            visible = [own or other for own, other in zip(visible, joined.shown[-1][::order])]
                 # Smooth weights can be negative close to the first and the last turn.
                 values[SOLDIERS], totals = np.maximum(values[SOLDIERS], 0), np.maximum(totals, 0)
                 for (_along, across, _soldiers), sign in zip(SIDE_VALUES, (1, -1)):
@@ -881,18 +874,18 @@ class FrontNumbers:
                     values=values, angle=country_names.readable_angle(_text_angle(values[DIRECTION]), track.angles[shown]),
                     opacity=opacity, countries=countries, countries_after=countries_after,
                     turn_share=position % 1, nations=self.nations[track.first + shown],
-                    shown=visible, hide_empty=self.hide_empty, totals=totals, rank=track.rank)
+                    shown=[True, True], hide_empty=self.hide_empty, totals=totals, now=track.first <= position < track.last + 1)
                 front.groups = _own_groups(front)
                 if track.joins and position >= track.last:
                     # The other front already has these soldiers. A number that both shared does not fade beside it.
-                    front.shown = [own and len(group) == 1 for own, group in zip(visible, track.groups[shown])]
+                    front.shown = [len(group) == 1 for group in track.groups[shown]]
                     left.add(number)
                 groups += [group for group in track.groups[shown] if len(group) > 1]
         for group in groups:
             # A front can stay longer than the others, so the groups of two turns can be mixed here.
             members = [member for number, side in group if number in fronts and number not in left for member in fronts[number].groups[side]]
             members = list({(id(member), side): (member, side) for member, side in members}.values())
-            total = max(((member.rank, member.totals[side]) for member, side in members), default=(None, 0))[1]
+            total = next((member.totals[side] for member, side in sorted(members, key=lambda pair: not pair[0].now)), 0)
             for member, side in members:
                 member.groups[side], member.totals[side] = members, total
         fronts = list(fronts.values())

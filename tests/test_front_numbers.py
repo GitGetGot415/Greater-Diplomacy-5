@@ -391,31 +391,41 @@ class FrontNumberTests(unittest.TestCase):
                         self.assertEqual(len(shown), 1)
                         self.assertAlmostEqual(shown[0], sum(weight * totals[turn] for turn, weight in zip(recorded, weights)), delta=1)
 
-    def test_a_landing_with_much_land_shows_both_sides_when_it_joins(self):
-        troops = {0: [unit("A")] * 2, 1: [unit("B")], 5: [unit("A")], 6: [unit("B")]}
-        apart, joined = ({(x, y, 0): "A" if x < own or x == 5 and y else "B" for x in range(8) for y in range(ROWS)} for own in (1, 4))
-        for most, counts in ((ROWS - 1, {1, 2}), (ROWS - 2, {2})):
-            with self.subTest(most=most), mock.patch.multiple(front_numbers, HEIGHT_SCALE=1 / 1000, MIN_HEIGHT=1 / 1000, BEACHHEAD_LAND=most):
-                numbers = self.history(8, [(apart, troops), (joined, troops)])
-                self.assertEqual({sum(front.shown) for front in self.shown(numbers, 0)}, counts)
+    def test_fronts_that_start_or_stop_to_share_a_number_keep_their_soldiers(self):
+        # B is between A and C. When it has less land, one number is for both of its fronts.
+        wide = ("AABBBBBBCC", {1: [unit("A")], 2: [unit("B")], 7: [unit("B", 50)], 8: [unit("C")]})
+        narrow = ("AAAABBCCCC", {3: [unit("A")], 4: [unit("B")], 5: [unit("B", 50)], 6: [unit("C")]})
+        for turns, large in (([wide] * 3 + [narrow] * 3, [1000] * 3 + [1500] * 3), ([narrow] * 3 + [wide] * 3, [1500] * 3 + [1000] * 3)):
+            with mock.patch.multiple(front_numbers, HEIGHT_SCALE=1 / 12, SHARE_GAP=0.5, SPLIT_GAP=0.5):
+                numbers = self.history(10, turns, [("A", "B"), ("C", "B")])
+            for step in range(51):
+                position = step / 10
+                recorded, weights = capture_spread.turn_weights(front_numbers.np.array([position]), 5)
+                with self.subTest(large=large, position=position):
+                    shown = sorted(label.soldiers for front in numbers.at(position, recorded.tolist(), weights[0], 0)
+                                   for label in front.labels if label.countries == ["B"])
+                    expected = [sum(weights[0] * [large[turn] for turn in recorded])]
+                    # The smaller front has its own number on the turns without a shared one.
+                    expected[:0] = [500] * (large[int(position)] == 1000)
+                    self.assertEqual(len(shown), len(expected))
+                    for soldiers, right in zip(shown, expected):
+                        self.assertAlmostEqual(soldiers, right, delta=1)
 
-    def test_a_landing_that_joins_soon_shows_only_the_attacker(self):
-        # A holds the first column and lands far away. Before the last turn, its border comes close to the landing.
-        soon = front_numbers.LANDING_TURNS
-        apart, joined = "ABBBBBBB", "AAAABBBB"
-        main = [unit("A"), unit("A")]
-        for landed, last, single in (([unit("A")], joined, True), ([unit("A")], apart, False), ([unit("A")] * 3, joined, False)):
-            with self.subTest(landed=len(landed), last=last), \
-                    mock.patch.multiple(front_numbers, HEIGHT_SCALE=1 / 1000, MIN_HEIGHT=1 / 1000):
-                troops = {0: main, 1: [unit("B")], 5: landed, 6: [unit("B")]}
-                numbers = self.history(8, [(apart, troops)] * (soon + 2) + [(last, troops)])
-                track = next(track for track in numbers.tracks if track.first == 0 and 7 * ROWS in track.land)
-                counts = [sum(shown) for shown in track.shown[:soon + 2]]
-                self.assertEqual(counts, [2, 2] + [1 if single else 2] * soon)
-                if single:
-                    front = next(front for front in self.shown(numbers, soon + 1) if sum(front.shown) == 1)
-                    visible = [round(soldiers) for soldiers, height in zip(front.values[front_numbers.SOLDIERS], front.heights) if height]
-                    self.assertEqual(visible, [1000])
+    def test_a_landing_or_pocket_shows_both_sides_until_it_ends(self):
+        def land(own, *others):
+            return {(x, y, 0): "A" if (x < own) != ((x, y) in others) else "B" for x in range(8) for y in range(ROWS)}
+
+        landing = {0: [unit("A")] * 2, 1: [unit("B")], 5: [unit("A")], 6: [unit("B", 50)]}
+        pocket = {1: [unit("B")], 2: [unit("A", 50)], 4: [unit("A")], 5: [unit("B")] * 2}
+        for name, apart, ended, troops, expected in (
+                ("landing that joins", land(1), land(4), landing, {"A": [1000, 2000], "B": [500, 1000]}),
+                ("pocket that is destroyed", land(5, (1, 0), (1, 1)), land(5), pocket, {"A": [500, 1000], "B": [1000, 2000]})):
+            with mock.patch.multiple(front_numbers, HEIGHT_SCALE=1 / 1000, MIN_HEIGHT=1 / 1000, SHARE_GAP=NEVER):
+                numbers = self.history(8, [(apart, troops)] * 3 + [(ended, {**troops, 1: []})])
+            for turn in range(3):
+                with self.subTest(name, turn=turn):
+                    labels = [label for front in self.shown(numbers, turn) for label in front.labels]
+                    self.assertEqual({side: sorted(round(label.soldiers) for label in labels if side in label.countries) for side in "AB"}, expected)
 
     def test_a_longer_front_has_larger_numbers(self):
         world = self.world(12)

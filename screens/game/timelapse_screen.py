@@ -61,7 +61,7 @@ DEFAULT_TURN_SECONDS = 1.0
 MIN_TURN_SECONDS, MAX_TURN_SECONDS = 0.05, 60
 #: The longest time that frontline numbers and the glow can take to appear or disappear, and the steps of its slider, in seconds.
 MAX_FRONT_FADE = 2
-FRONT_FADE_STEP = 0.05
+FRONT_FADE_STEP = 0.1
 #: The most turns that a front can last and still have no numbers.
 MAX_SHORT_TURNS = 9
 #: One turn is a picture, not a timelapse.
