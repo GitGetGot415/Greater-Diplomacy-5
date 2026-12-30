@@ -197,7 +197,11 @@ def canned_verdict_reply(nation_data, map_data, ai_nation, sender_nation, action
         default = "TRADE_AT_WAR"
     else:
         default = REFUSAL_RESPONSE_KEYS.get(action_type, "AI_OFF_REJECT")
-    key = LITE_RESPONSE_KEYS.get(action_type, default)
+    # A lite response accepts a proposal or reacts to a one-sided action. It never refuses.
+    if verdict.accepted or action_type in UNILATERAL_ACTIONS:
+        key = LITE_RESPONSE_KEYS.get(action_type, default)
+    else:
+        key = default
     if action_type in ai_opinion.FACTION_PROPOSALS and not verdict.accepted and verdict.reason:
         return _reply(verdict.reason, accepted=False)
     # Both parties are in hand here, so the line can suit the two of them --

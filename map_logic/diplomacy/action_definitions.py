@@ -21,14 +21,17 @@ class ActionDefinition:
     announcement: what the action says when its sender wrote nothing of their own.
         A tuple means "look this key up in ai_prompts.AI_FALLBACK_RESPONSES, and use
         the second element only if it isn't there".
-    lite_response: the AI_FALLBACK_RESPONSES key the AI answers with when the LLM is
-        not consulted. Other actions use a plain accept or reject line.
+    lite_response: the AI_FALLBACK_RESPONSES key the AI uses to accept this proposal, or
+        to react to this one-sided action, when the LLM is not consulted. Other
+        actions use a plain accept line.
     refusal_response: the AI_FALLBACK_RESPONSES key that replaces the plain reject line.
     cancelled_by_war: a simultaneous declaration of war makes this proposal moot.
     proactive_context: how an AI describes this move when it starts it ({target}).
     unilateral_notice: how an AI learns of this move when it cannot refuse ({sender}).
     proposal_notice: how an AI learns of this proposal ({sender}, {terms}).
         A notice that includes {terms} replaces the "official message" line.
+    offer_name: the noun for this proposal inside a sentence, as in "We accepted your
+        volunteer offer." Without one, the display name is used.
     """
     category: str
     phase: str
@@ -46,6 +49,7 @@ class ActionDefinition:
     message_category: str = "DIPLOMACY"
     display_name: str | None = None
     short_name: str | None = None
+    offer_name: str | None = None
 
 
 def _check_existing(context, sender, target, action_type, nation_data, sender_data, target_data):
@@ -327,6 +331,7 @@ ACTION_DEFINITIONS = {
         send_handler="_send_join_wars", acceptance_effect="_accept_war_request", retaliation_handler="_retaliate_join_wars",
         announcement=("REQUEST_JOIN_WARS", "We request permission to join your ongoing wars."),
         lite_response="ACCEPTED_HELP",
+        offer_name="offer to join our wars",
         proactive_context="mobilizing our forces to join your war against {target}",
         unilateral_notice="{sender} has mobilized their forces to join our ongoing wars!",
         proposal_notice="{sender} is offering to join YOUR ongoing wars.",
@@ -341,6 +346,7 @@ ACTION_DEFINITIONS = {
     ),
     "JOIN_FACTION_REQ": ActionDefinition(
         "bilateral", "reply", _check_join_faction_req, message_category="FACTION", display_name="Request to Join Faction", short_name="Req. to Join Faction",
+        offer_name="faction membership request",
         send_handler="_send_offer", acceptance_effect="_accept_join_request", retaliation_handler="_retaliate_join_faction_request",
         announcement="We formally request to join your faction.",
         cancelled_by_war=True,
@@ -367,6 +373,7 @@ ACTION_DEFINITIONS = {
         "bilateral", "reply", _check_create_faction, message_category="FACTION",
         send_handler="_send_offer", acceptance_effect="_accept_create_faction", retaliation_handler="_retaliate_create_faction",
         announcement="We propose establishing a new faction together.",
+        offer_name="plan for a new faction",
         cancelled_by_war=True,
         proactive_context="proposing to create a new faction together to combat mutual threats",
     ),
@@ -390,6 +397,7 @@ ACTION_DEFINITIONS = {
         "bilateral", "reply", _check_req_military_access, message_category="ACCESS", display_name="Request Military Access", short_name="Request Mil. Access",
         send_handler="_send_offer", acceptance_effect="_accept_military_access",
         announcement="We formally request military access to move our troops through your territory.",
+        offer_name="military access request",
         proactive_context="requesting military access through your territory since we are both fighting a common enemy",
         proposal_notice="{sender} is requesting military access to move their troops through your territory.",
     ),
@@ -397,6 +405,7 @@ ACTION_DEFINITIONS = {
         "bilateral", "reply", _check_send_military_attache, message_category="ATTACHÉ", display_name="Send Military Attaché",
         acceptance_effect="_accept_military_attache",
         announcement="We request to send a military attaché to observe your war.",
+        offer_name="military attaché request",
         proactive_context="requesting to send a military attaché to observe your war",
         proposal_notice="{sender} is requesting to send a military attaché to observe your war.",
     ),
@@ -404,6 +413,7 @@ ACTION_DEFINITIONS = {
         "bilateral", "reply", _check_existing, message_category="VOLUNTEERS",
         send_handler="_send_volunteer_offer", acceptance_effect="_accept_volunteers",
         announcement="We offer volunteer divisions for your war.",
+        offer_name="volunteer offer",
     ),
 }
 
@@ -425,6 +435,14 @@ def action_display_name(action, *, short=False):
         if definition.display_name:
             return definition.display_name
     return action.replace("_", " ").title()
+
+
+def action_offer_name(action):
+    """Return the noun for a proposal inside a sentence, such as "peace treaty"."""
+    definition = ACTION_DEFINITIONS.get(action)
+    if definition and definition.offer_name:
+        return definition.offer_name
+    return action_display_name(action).lower()
 
 
 def handlers_for(field, namespace):

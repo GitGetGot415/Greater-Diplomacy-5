@@ -299,7 +299,7 @@ def _accept_volunteers(host, action, proposer, accepter, params, escrow):
     accepted, reason = volunteers.accept_offer(host, proposer, accepter)
     if not accepted:
         return TreatyOutcome("blocked", blocked=reason)
-    return _canned("ACCEPT_GENERIC")
+    return _APPLIED
 
 
 _ACCEPTANCE_EFFECTS = handlers_for("acceptance_effect", globals())

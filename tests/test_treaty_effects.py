@@ -10,12 +10,13 @@ preserved.
 import data.constants as c
 from data import queries
 import unittest
+from unittest.mock import patch
 
 from tests.stub_map_screen import StubMapScreen
 from tests.test_ai_responses import lines_for
 
 from map_logic.ai import ai_evaluation, ai_opinion, ai_prompts
-from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, treaty_effects
+from map_logic.diplomacy import action_definitions, diplomacy_messages, diplomacy_processor, treaty_effects, volunteers
 
 
 class TreatyEffectTests(unittest.TestCase):
@@ -189,6 +190,31 @@ class TreatyEffectTests(unittest.TestCase):
         reply = ai_evaluation.canned_verdict_reply(
             human.world.nation_data, human.world.map_data, "B", "A", "TRADE", verdict=refused)
         self.assertIn(reply["message"], lines_for("TRADE_AT_WAR"))
+
+    def test_a_refused_war_request_never_uses_the_acceptance_lines(self):
+        host = self.world()
+        for action, accepted_key in (("CALL_TO_ARMS", "ANSWERED_CALL"), ("JOIN_WARS", "ACCEPTED_HELP")):
+            for accepted, key in ((True, accepted_key), (False, "AI_OFF_REJECT")):
+                with self.subTest(action=action, accepted=accepted):
+                    verdict = ai_evaluation.Verdict(accepted, 1.0, "")
+                    reply = ai_evaluation.canned_verdict_reply(
+                        host.world.nation_data, host.world.map_data, "B", "A", action, verdict=verdict)
+                    self.assertEqual(reply["accepted"], accepted)
+                    self.assertIn(reply["message"], lines_for(key))
+
+    def test_a_plain_answer_names_the_proposal(self):
+        cases = ((diplomacy_messages.RESPONSE_ACCEPT, "SEND_VOLUNTEERS", "ACCEPT_GENERIC"),
+                 (diplomacy_messages.RESPONSE_REJECT, "REQ_MILITARY_ACCESS", "REJECT_GENERIC"))
+        for verdict, action, key in cases:
+            with self.subTest(action=action):
+                human = StubMapScreen(("A", "B"), human_players=("B",))
+                human.propose("A", "B", action)
+                human.answer("B", "A", verdict, action, "")
+                with patch.object(volunteers, "accept_offer", return_value=(True, "")):
+                    diplomacy_processor._process_queued_responses(human)
+                answer, = human.inbound("A", "B")
+                name = action_definitions.action_offer_name(action)
+                self.assertIn(answer, [line.format(action=name) for line in lines_for(key)])
 
     def test_peace_blocked_at_resolution_does_not_announce_an_agreement(self):
         host = self.world()

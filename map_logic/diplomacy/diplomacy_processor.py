@@ -26,7 +26,7 @@ from map_logic.diplomacy.faction_actions import (
     why_an_ai_may_not_leave,
 )
 
-from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, LITE_RESPONSE_KEYS, REFUSAL_RESPONSE_KEYS, UNILATERAL_ACTIONS, WAR_CANCELLED_ACTIONS, action_display_name, availability, handlers_for
+from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, LITE_RESPONSE_KEYS, REFUSAL_RESPONSE_KEYS, UNILATERAL_ACTIONS, WAR_CANCELLED_ACTIONS, action_display_name, action_offer_name, availability, handlers_for
 from map_logic.ai import ai_handler, ai_opinion, ai_world
 from map_logic.diplomacy import deal as deal_mod, deal_effects
 from map_logic.territory import ownership
@@ -320,7 +320,7 @@ def _war_cancels_response(context, declarer, victim):
     resp = get_response(world_state.nation_data, victim, declarer)
     if not resp or resp.get("action") not in WAR_CANCELLED_ACTIONS:
         return
-    action_name = resp.get("action", "").split('_')[0].lower()
+    action_name = action_offer_name(resp["action"])
     msg = ai_prompts.AI_FALLBACK_RESPONSES["CROSS_WAR_DECLARATION"].format(action=action_name)
     send_message(context, declarer, victim, msg, "DIPLOMACY")
     clear_response(world_state.nation_data, victim, declarer)
@@ -391,13 +391,13 @@ def _resolve_simultaneous_clashes(context):
                     _resolve_cross_action(context, nation_a, nation_b, a_data, b_data, "CROSS_FACTION_JOIN")
 
             elif a_action == "WAR_DECLARATION" and b_action in WAR_CANCELLED_ACTIONS:
-                action_name = b_action.split('_')[0].lower()
+                action_name = action_offer_name(b_action)
                 msg = ai_prompts.AI_FALLBACK_RESPONSES["CROSS_WAR_DECLARATION"].format(action=action_name)
                 send_message(context, nation_a, nation_b, msg, "DIPLOMACY")
                 lifecycle.remove_request(b_data, nation_a)
 
             elif b_action == "WAR_DECLARATION" and a_action in WAR_CANCELLED_ACTIONS:
-                action_name = a_action.split('_')[0].lower()
+                action_name = action_offer_name(a_action)
                 msg = ai_prompts.AI_FALLBACK_RESPONSES["CROSS_WAR_DECLARATION"].format(action=action_name)
                 send_message(context, nation_b, nation_a, msg, "DIPLOMACY")
                 lifecycle.remove_request(a_data, nation_b)
@@ -1024,7 +1024,7 @@ def _resolve_queued_response(context, country_name, sender, resp):
 
     outcome = None
     if verdict == RESPONSE_ACCEPT:
-        fallback_msg = ai_prompts.AI_FALLBACK_RESPONSES.get("ACCEPT_GENERIC").format(action=orig_action.replace('_', ' ').lower())
+        fallback_msg = ai_prompts.AI_FALLBACK_RESPONSES.get("ACCEPT_GENERIC").format(action=action_offer_name(orig_action))
         msg_text = custom_msg if custom_msg else fallback_msg
 
         # `sender` proposed and `country_name` accepted. The AI-accepted
@@ -1043,7 +1043,7 @@ def _resolve_queued_response(context, country_name, sender, resp):
                      extra=answered, llm=wrote_it)
     else:
         refusal_key = REFUSAL_RESPONSE_KEYS.get(orig_action, "REJECT_GENERIC")
-        fallback_msg = ai_prompts.AI_FALLBACK_RESPONSES.get(refusal_key).format(action=orig_action.replace('_', ' ').lower())
+        fallback_msg = ai_prompts.AI_FALLBACK_RESPONSES.get(refusal_key).format(action=action_offer_name(orig_action))
         msg_text = custom_msg if custom_msg else fallback_msg
 
         # Whatever the proposer put up for this offer goes home.
