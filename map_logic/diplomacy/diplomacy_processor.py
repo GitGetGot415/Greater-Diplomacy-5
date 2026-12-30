@@ -1592,7 +1592,7 @@ def _auto_decline(context, sender, target, action, info):
 def _resolve_unilateral_replies(context, ai_results, active_nations_list, delayed_responses, sender, target, action, info):
     session_state = session_for(context)
     if action in ("DISBAND_FACTION", "LEAVE_FACTION"):
-        fallback = ai_prompts.AI_FALLBACK_RESPONSES["FACTION_BETRAYED"]
+        fallback = ai_prompts.AI_FALLBACK_RESPONSES[LITE_RESPONSE_KEYS[action]]
         for member in info.get("cached_members", []):
             if member != sender and member not in session_state.active_players:
                 reply_dict = ai_results.get((sender, member, action), {})

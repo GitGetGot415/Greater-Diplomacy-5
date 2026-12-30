@@ -733,6 +733,19 @@ class OneSidedActionReactionTests(unittest.TestCase):
         self.assertTrue(set(game.inbound("A", "B")) & set(lines_for("FACTION_BETRAYED")))
         self.assertEqual(game.pending_action("A", "B"), "TRADE")
 
+    def test_members_react_to_a_disbanded_faction_with_its_own_lines(self):
+        game = StubMapScreen(["A", "B", "C"], human_players=["A"])
+        game.set_faction("Pact", "A", "B", "C")
+        game.propose("A", "A", "DISBAND_FACTION")
+        game.run_turn()
+        for member in ("B", "C"):
+            notice, = game.inbound(member, "A")
+            self.assertIn(notice, lines_for("FACTION_DISBANDED"))
+        game.run_turn()
+        for member in ("B", "C"):
+            reaction, = game.inbound("A", member)
+            self.assertIn(reaction, lines_for("FACTION_DISBANDED_REACTION"))
+
     def test_other_notices_get_their_own_lines(self):
         for action in ("GUARANTEE", "RECALL_VOLUNTEERS", "REVOKE_MILITARY_ACCESS"):
             with self.subTest(action=action):

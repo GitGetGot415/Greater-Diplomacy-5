@@ -270,8 +270,8 @@ ACTION_DEFINITIONS = {
     "DISBAND_FACTION": ActionDefinition(
         "unilateral", "send", _check_faction_control, message_category="FACTION",
         send_handler="_send_disband_faction", retaliation_handler="_retaliate_disband_faction",
-        announcement=("FACTION_DISBANDED", "It is a shame to see our faction broken."),
-        lite_response="FACTION_BETRAYED",
+        announcement=("FACTION_DISBANDED", "We have broken our faction."),
+        lite_response="FACTION_DISBANDED_REACTION",
         unilateral_notice="{sender} has disbanded our faction!",
     ),
     "CLAIM_FACTION_LEADERSHIP": ActionDefinition(
