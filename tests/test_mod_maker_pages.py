@@ -1,4 +1,4 @@
-"""The Mod Maker's text, image, and sound pages must store changes that the game can use."""
+"""The Mod Maker's text, image, sound, and code pages must match the files of the mod."""
 
 import os
 import tempfile
@@ -132,6 +132,42 @@ class AssetPageTests(PageCase):
         write_mod_file(self.mod_id, "assets/images/Later.png", "x")
         self.assertTrue(screen.save())
         self.assertEqual(set(mod_loader.read_mod(screen.mod.path).assets), {"images/By Hand.png", "images/Later.png"})
+
+
+class CodePageTests(PageCase):
+    def shown(self, screen):
+        return "".join(screen.page.lines(screen.values_rect.width))
+
+    def test_create_code_adds_a_file_that_the_tab_shows(self):
+        screen = self.open("code")
+        screen.draw(self.surface)
+        self.assertEqual(screen.items(), [])
+        next(el for el in screen.elements if getattr(el, "text", None) == "Create Code").callback()
+        screen.draw(self.surface)
+        self.assertEqual([label for label, _path in screen.items()], ["main.py"])
+        self.assertEqual(self.shown(screen), mod_loader.STARTER_CODE.replace("\n", ""))
+        self.assertFalse(screen.has_unsaved_changes())
+        self.assertIsNone(mod_loader.read_mod(screen.mod.path).error)
+        self.assertNotIn("Create Code", [getattr(el, "text", None) for el in screen.elements])
+
+    def test_the_code_keeps_its_spaces_and_follows_other_programs(self):
+        long_line = "    VALUE = " + " + ".join(["1"] * 400)
+        write_mod_file(self.mod_id, "code/main.py", f"if True:\n{long_line}\n")
+        write_mod_file(self.mod_id, "code/more/helpers.py", "\tDEEP = 1\n" * 500)
+        screen = self.open("code")
+        self.assertEqual([label for label, _path in screen.items()], ["main.py", "more/helpers.py"])
+        self.assertEqual(self.shown(screen), f"if True:{long_line}")
+        write_mod_file(self.mod_id, "code/main.py", "NEW = 1\n")
+        os.utime(screen.item, (1, 1))
+        screen.refresh_ui()
+        self.assertEqual(self.shown(screen), "NEW = 1")
+
+        screen.select_item(screen.items()[1][1])
+        self.assertNotEqual(screen.pane_scroll_limit("values"), 0)
+        os.remove(screen.item)
+        screen.refresh_ui()
+        screen.draw(self.surface)
+        self.assertIn("Could not read the file", self.shown(screen))
 
 
 if __name__ == "__main__":

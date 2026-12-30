@@ -22,6 +22,7 @@ Both ways make the same folder, so you can start in the Mod Maker and add code l
 | Tab | What it changes |
 | --- | --- |
 | Details | The name, author, and description |
+| Code | Shows the mod's Python files. Select **Create Code** to add the first one |
 | Units, Buildings, Research | Numbers such as ATK, HP, cost, and construction time |
 | Rules | General numbers such as the turns to ratify peace |
 | Text | What AI countries say when no language model writes the message |
@@ -104,6 +105,8 @@ When several mods replace one file, the last mod wins.
 
 The game runs `code/main.py` once at the start. The code can import any part of the game, and the `modding` module.
 Other files in `code/` are available with relative imports, such as `from .helpers import total`.
+
+The Code tab of the Mod Maker makes this file and shows where it is. Edit it in any text editor.
 
 Code changes need a restart.
 

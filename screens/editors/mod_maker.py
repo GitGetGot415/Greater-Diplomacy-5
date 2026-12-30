@@ -42,6 +42,7 @@ class Category(NamedTuple):
 #: {tab: Category}, in tab order. A tab with a library has the name of its data file.
 CATEGORIES = {
     "details": Category("Details"),
+    "code": Category("Code", page=mod_maker_pages.CodePage),
     "units": Category("Units", "unit_library"),
     "buildings": Category("Buildings", "building_library"),
     "research": Category("Research", "tech_tree"),
@@ -183,14 +184,6 @@ class ModMakerScreen(ModalScreen):
     def export(self):
         if self.save():
             file_exchange.export_mod(self.mod.id, game_state=self)
-
-    def create_code_file(self):
-        path = mod_loader.create_code_file(self.mod.id)
-        self.mod.code_files = self.mod.code_files or [path]
-        sync_persisted_dir(c.MODS_DIR)
-        self.refresh_ui()
-        dialogs.show_info("Code File", f"Edit this file in any text editor:\n{os.path.abspath(path)}\n\n"
-                                       "Turn the mod on, then restart the game to run it.")
 
     # ------------------------------------------------------------------ #
     #                               CONTENT                               #
@@ -370,9 +363,6 @@ class ModMakerScreen(ModalScreen):
                               on_change=lambda text, k=key: self.manifest.__setitem__(k, text))
             self.elements.append(field)
             y += height + 34
-        if not self.mod.has_code:
-            self.elements.append(self.button(area.x, y + 10, 200, "purple", "Create Code File", self.create_code_file,
-                                             preset="small"))
 
     def _add_items(self):
         rect = self.pane_rects()["items"]

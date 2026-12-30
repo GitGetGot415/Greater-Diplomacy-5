@@ -1,4 +1,4 @@
-"""The Mod Maker's pages for text, images, and sounds. screens/editors/mod_maker.py shows them.
+"""The Mod Maker's pages for text, images, sounds, and code. screens/editors/mod_maker.py shows them.
 
 A page lists its items on the left and shows the open item on the right. It changes only the draft of the Mod Maker,
 which saves the mod.
@@ -9,11 +9,14 @@ import os
 import pygame
 
 import data.constants as c
+import mod_loader
 from data import mod_changes, queries
 from data.io import mod_assets
-from data.platform import downloads_dir
+from data.platform import downloads_dir, sync_persisted_dir
 from ui import dialogs, sound_effects
 from ui.dialogs import pickers
+from ui.rendering.font_manager import fonts
+from ui.widgets import text_utils
 from ui.widgets.ui_elements import TextField
 
 
@@ -317,3 +320,68 @@ class SoundsPage(_AssetPage):
         for index, (label, path) in enumerate(sources):
             maker.elements.append(maker.button(rect.x + index * (self.BUTTON_W + 20), rect.y, self.BUTTON_W, "green", label,
                                                lambda path=path: self.play(path), preset="small", sound_kind=None))
+
+
+# ============================================================================ #
+#                                   CODE                                       #
+# ============================================================================ #
+
+class CodePage(Page):
+    """The mod's Python files, to read. The player edits them in a text editor."""
+    CODE_LINE_H = 22
+    TAB_SPACES = 4
+
+    def __init__(self, maker):
+        super().__init__(maker)
+        #: The open file's wrapped lines, and the file and time that they belong to.
+        self._lines, self._read = [], None
+        self._rows = []
+
+    def items(self):
+        root = os.path.join(self.maker.mod.path, mod_loader.CODE_DIR)
+        return [(os.path.relpath(path, root).replace(os.sep, "/"), path) for path in self.maker.mod.code_files]
+
+    def is_changed(self, key):
+        return False
+
+    def create(self):
+        path = mod_loader.create_code_file(self.maker.mod.id)
+        self.maker.mod.code_files = [path]
+        sync_persisted_dir(c.MODS_DIR)
+        self.maker.select_item(path)
+
+    def lines(self, width):
+        """The open file as lines that fit the width. It reads the file again after another program changes it."""
+        try:
+            read = self.item, os.path.getmtime(self.item)
+            if read != self._read:
+                with open(self.item, encoding="utf-8-sig", errors="replace") as f:
+                    text = f.read().expandtabs(self.TAB_SPACES)
+                font = fonts.get("normal")
+                self._lines = [line[start:end] for line in text.splitlines()
+                               for start, end in text_utils.wrap_paragraph_spans(line, font, width)]
+                self._read = read
+        except OSError as error:
+            self._lines, self._read = [f"Could not read the file: {error}"], None
+        return self._lines
+
+    def build(self, rect):
+        maker = self.maker
+        self._rows = []
+        if self.item is None:
+            maker.elements.append(maker.button(rect.x, rect.y + 34, 200, "green", "Create Code", self.create, preset="small"))
+            return
+        lines = self.lines(rect.width - maker.SCROLLBAR_W - 10)
+        self._rows = [(lines[index], y) for index, y in
+                      maker.pane_rows("values", len(lines), rect.y, rect.height, self.CODE_LINE_H)]
+
+    def draw(self, surface, rect):
+        if self.item is None:
+            self.maker.label(surface, "This mod has no code.", (rect.x, rect.y), c.UI_TEXT_MUTED, preset="normal")
+            return
+        path = text_utils.fit_path(os.path.abspath(self.item), fonts.get("small"), rect.width)
+        self.maker.label(surface, path, (rect.x, rect.y - self.LINE_H))
+
+    def draw_rows(self, surface):
+        for text, y in self._rows:
+            self.maker.label(surface, text, (self.maker.values_rect.x, y), c.UI_TEXT_BRIGHT, preset="normal")
