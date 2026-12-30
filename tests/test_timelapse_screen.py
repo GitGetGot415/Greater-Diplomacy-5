@@ -743,16 +743,21 @@ class TimelapseScreenTests(TimelapseTestCase):
                 self.assertEqual(screen.fade_slider.disabled, not (screen.frontline_glow or screen.frontline_numbers))
 
     def test_the_fade_slider_uses_seconds_at_any_speed_and_snap_shows_exact_turns(self):
+        from screens.game import timelapse_screen
+
         screen = self.viewer()
         screen.frontline_numbers = True
         screen.refresh_ui()
-        for value, seconds in ((0.76, 0.75), (0.04, 0.05), (0, 0)):
+        # The slider goes to the closest step.
+        step = timelapse_screen.FRONT_FADE_STEP
+        for value, seconds in ((3.2 * step, 3 * step), (0.8 * step, step), (0, 0)):
             screen.fade_slider.callback(value)
-            self.assertEqual((screen.front_fade, screen.fade_slider.value), (seconds, seconds))
-        screen.fade_slider.callback(0.5)
+            self.assertAlmostEqual(screen.front_fade, seconds)
+            self.assertEqual(screen.fade_slider.value, screen.front_fade)
+        screen.fade_slider.callback(5 * step)
         for turn_seconds in (0.25, 1, 2):
             screen.turn_seconds = turn_seconds
-            self.assertEqual(screen.picture_options()[6] * turn_seconds, 0.5)
+            self.assertAlmostEqual(screen.picture_options()[6] * turn_seconds, 5 * step)
         screen.toggle_snap()
         self.assertEqual(screen.picture_options()[6], 0)
 
