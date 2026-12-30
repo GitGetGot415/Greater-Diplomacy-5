@@ -10,6 +10,7 @@ import os
 import pygame
 
 import data.constants as c
+from data.io import mod_assets
 from data import queries
 from data.io import standalone_game
 from data.multiplayer.tournament import files as tournament_files
@@ -384,7 +385,8 @@ def _import_tournament_move(map_screen):
             player_key = map_screen.multiplayer_player_key
             keys_dict = {cid: player_key}
 
-            summary = tournament_files.load_move_files(map_screen, [file_path], keys_dict, accept_large=accept_large)
+            summary = tournament_files.load_move_files(map_screen, [file_path], keys_dict, accept_large=accept_large,
+                                                        accept_other_mods=True)
             if not summary["loaded"]:
                 large = next((item for item in summary["rejections"] if item["override"] == "size"), None)
                 if large:
@@ -552,7 +554,7 @@ def _load_ai_response_images():
     response_images = {}
     for response in ("YES", "NO", "MAYBE"):
         image_path = os.path.join(c.ASSETS_DIR, f"{response}.png")
-        image = pygame.image.load(image_path).convert_alpha()
+        image = mod_assets.load_image(image_path).convert_alpha()
         scale = min(AI_RESPONSE_INDICATOR_SIZE / image.get_width(),
                     AI_RESPONSE_INDICATOR_SIZE / image.get_height())
         response_images[response] = pygame.transform.smoothscale(

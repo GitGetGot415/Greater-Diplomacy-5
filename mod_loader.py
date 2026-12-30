@@ -1,61 +1,63 @@
-"""Applies .py source-patch mods before the rest of the game imports.
+"""Finds, checks, and loads mods.
 
-A mod is a plain, syntactically valid .py file living in mods/. Its first line
-declares which project-relative file it replaces. Two header formats are
-accepted:
+A mod is a folder in mods/. The folder name is the mod's ID.
 
-  * Legacy (deprecated, still works, logs a one-line warning at install):
-        #data/queries/economy.py
-        ...replacement source...
+    mods/better_infantry/
+        mod.json        name, author, version, description, and other details
+        data/           optional JSON changes to the game's content (data/mod_changes.py applies them)
+        assets/         optional art and sounds that replace the game's files with the same path
+        code/main.py    optional Python that uses the modding module
 
-  * Current manifest format (preferred):
-        # mod: target=data/queries/economy.py sandbox=auto
-        ...replacement source...
+A mod without code can run nothing on the player's computer.
 
-  In the manifest format, `sandbox` may be:
-    auto -- follow the user's per-mod toggle in enabled_mods.json (default)
-    on   -- force sandboxed, regardless of the user's toggle
-    off  -- request unsandboxed; the user's sandbox toggle still takes priority
+mod.json keys, all optional except name:
 
-The rest of the file is the replacement module's source -- normally started
-as a copy of the real file, so IDE syntax highlighting, linting and accurate
-line numbers in tracebacks all work exactly like editing the game itself.
-The target file on disk is never written to: an enabled mod's source is
-substituted in at import time via a sys.meta_path finder, so disabling or
-deleting a mod just reverts to the real file on the next launch.
+    name, author, version, description    text for the Mods screen
+    sandbox      "auto" follows the player's Restricted setting (default), "on" always restricts the mod,
+                 and "off" asks the player to make it Unrestricted
+    cosmetic     true when the mod's code changes only what one player sees or hears
+    game_version and targets             written by Export, to find code that changed since then
 
-install() must run before any project module is imported (see the top of
-main.py): Python only executes a module's top-level code once per process
-and caches the result in sys.modules, so installing the finder any later
-would miss every module already imported by that point.
+How code loads:
 
-Every mod is either sandboxed or unsandboxed.
+1. install() runs before the game imports its own modules. It reads each mod's decorators, without running
+   the mod, and finds the functions that they change.
+2. When the game imports a module with such a function, _PreparedSourceLoader adds modding.shim to that function.
+   Every caller then gets the changed function, including tables and `from x import y`.
+3. run_code() runs each mod's code/main.py after the game's modules load.
+
+The game's own files are never changed, so turning off or deleting a mod restores the game at the next start.
+
+Every mod with code is either sandboxed or unsandboxed.
 The audit hook checks selected operations against registered module globals on the active Python call stack.
 It also checks functions defined in a sandboxed mod when timers or threads call them.
 A sandboxed mod that tries a blocked operation is turned off from the next launch on.
 See documentation/other/SANDBOX_SECURITY.md for settings, import exceptions, and limitations.
 The sandbox does not make untrusted code safe.
 
-A short list of project files are reserved and cannot be mod targets:
-mod_loader itself (would let a mod rewrite the sandbox rules), main (boot),
-and data.platform (the IndexedDB / FS sync layer on web). A mod file whose
-target is one of these is reported invalid in describe_mod() and skipped
-in install().
+If the game does not reach the main menu with mods on, the next start turns those mods off.
 
-Deliberately dependency-free (stdlib only) so it can run as the very first
+Deliberately dependency-free (stdlib only, plus modding) so it can run as the very first
 thing main.py does, before anything else -- including data.constants -- has
 loaded.
 """
 
+import ast
 import asyncio
-import traceback
-
+import hashlib
+import importlib
 import importlib.abc
+import importlib.machinery
 import importlib.util
 import json
 import os
+import re
 import sys
 import threading
+import traceback
+from dataclasses import dataclass, field
+
+import modding
 
 
 def _base_dir():
@@ -86,77 +88,137 @@ BASE_DIR = _base_dir()
 MODS_DIR = os.path.join(BASE_DIR, "mods")
 STATE_PATH = os.path.join(MODS_DIR, "enabled_mods.json")
 
-# Filenames actually patched in by install() at process start, and whether
-# each was loaded sandboxed. Fixed for the life of the process -- toggling a
-# mod (or its sandbox setting) afterwards changes enabled_mods.json but can't
-# retroactively patch an already-imported module, so this is what the Mods
-# screen compares against to tell "on"/"sandboxed" from "on, pending restart".
-_active_mods = set()
-_active_sandbox = {}
+MOD_FILE = "mod.json"
+DATA_DIR, ASSETS_DIR, CODE_DIR = "data", "assets", "code"
+CODE_START = "main"
+SANDBOX_CHOICES = ("auto", "on", "off")
+#: Data files that change no rules, so players in one multiplayer game can have different ones.
+COSMETIC_DATA = {"text"}
+#: The packages whose functions a mod can change. main.py is separate, because it runs before the loader.
+GAME_PACKAGES = ("data", "map_logic", "screens", "ui")
+MAIN_MODULE = "main"
+#: These run the mods, so no mod can change them.
+RESERVED_MODULES = ("mod_loader", "modding")
 
-# Mods that got past the compile check but blew up when their top-level code
-# actually ran, keyed by filename -> "ExceptionType: message". Populated by
-# _ModSourceLoader.exec_module the moment (if ever) something actually
-# imports that mod's target module -- a mod targeting something never
-# imported this session just never gets an entry, since there's no way to
-# know it's broken without running it.
+#: {old target: new target} for game functions that were renamed, so older mods keep working.
+#: Add an entry when a function that mods can use gets a new name. A function that only moved needs no entry.
+RENAMED_TARGETS = {}
+
+#: Exists while the game starts with mods on. Finding it at startup means that the last start failed.
+START_MARKER = "starting.json"
+
+
+@dataclass
+class Mod:
+    """One mod folder, as read from disk."""
+    id: str
+    path: str
+    manifest: dict = field(default_factory=dict)
+    data: dict = field(default_factory=dict)
+    code_files: list = field(default_factory=list)
+    #: Changes when the code changes. It is the code that install() loaded, also when the files change later.
+    code_hash: str = ""
+    #: {name of a game asset, such as "images/Stack.png": the file that replaces it}
+    assets: dict = field(default_factory=dict)
+    #: {target as written: target in this version of the game}
+    targets: dict = field(default_factory=dict)
+    error: str = None
+
+    @property
+    def name(self):
+        return self.manifest.get("name") or self.id
+
+    @property
+    def has_code(self):
+        return bool(self.code_files)
+
+    @property
+    def sandbox_request(self):
+        return self.manifest.get("sandbox", "auto")
+
+    @property
+    def cosmetic(self):
+        """Whether players in one multiplayer game can have different copies of this mod."""
+        return set(self.data) <= COSMETIC_DATA and (not self.has_code or bool(self.manifest.get("cosmetic")))
+
+    @property
+    def gameplay_hash(self):
+        """Differs between two copies of a mod that change the rules in different ways."""
+        rules = {name: changes for name, changes in self.data.items() if name not in COSMETIC_DATA}
+        return hashlib.sha256((json.dumps(rules, sort_keys=True) + self.code_hash).encode("utf-8")).hexdigest()[:16]
+
+
+#: {mod ID: Mod} for the mods that install() loaded, in load order. Fixed until the game restarts, except that
+#: reload_data() can change the mods without code.
+_active_mods = {}
+#: {mod ID: whether it runs sandboxed} for the active mods with code.
+_active_sandbox = {}
+#: {mod ID: message} for mods whose code failed while it loaded.
 _broken_mods = {}
 
-# --- Reserved mod targets ---------------------------------------------
-#
-# Modules whose replacement at import time would compromise the sandbox or
-# the boot chain itself. A mod targeting any of these is refused at
-# install() time and reported invalid in describe_mod(). Frozen so a mod
-# that somehow reaches mod_loader._RESERVED_TARGETS can't add an entry that
-# silently un-reserves itself (it would have to reassign the name on the
-# module, but module-level lookups in the audit hook use closure-captured
-# copies, not this name -- see _install_sandbox_audit_hook).
-#
-#   - mod_loader  : the loader itself; a mod here could rewrite the sandbox
-#                  rules at runtime, or just uninstall the audit hook's
-#                  effective config by mutating our globals.
-#   - main        : bootstraps everything, including install(). A mod here
-#                  could skip install() entirely.
-#   - data.platform: the IndexedDB / FS sync layer on web; a mod here gets
-#                  direct, unsandboxed browser storage access on the web
-#                  build, where the Python-level sandbox doesn't apply
-#                  anyway.
-_RESERVED_TARGETS = frozenset({
-    "mod_loader",
-    "main",
-    "data.platform",
-})
+
+def active_mods():
+    """The mods that are in effect now, in load order."""
+    return list(_active_mods.values())
 
 
-def is_mod_active(filename):
-    return filename in _active_mods
+def gameplay_mods():
+    """[{id, name, version, hash}] of the active mods that change the game for every player, in load order.
+
+    Saves list them, and players in one multiplayer game need equal lists.
+    """
+    return [{"id": mod.id, "name": mod.name, "version": mod.manifest.get("version", ""), "hash": mod.gameplay_hash}
+            for mod in active_mods() if not mod.cosmetic]
 
 
-def is_mod_sandbox_active(filename):
-    """Whether filename's currently-running instance (if any) was loaded
-    sandboxed. A mod that isn't active this process (disabled, invalid, or
-    never installed) has nothing running to diverge from, so this just
-    mirrors its current sandboxed setting -- no "pending restart" color for
-    a mod that isn't running at all."""
-    return _active_sandbox.get(filename, is_mod_sandboxed(filename))
+def mod_names(mods):
+    """Text that names the mods of a gameplay_mods list. The list can come from another player's file or computer."""
+    if not isinstance(mods, list):
+        return "unknown mods"
+    names = [f"{mod.get('name')} {mod.get('version')}"[:60].strip() if isinstance(mod, dict) else "unknown mod" for mod in mods]
+    return ", ".join(names[:10]) + (f", and {len(names) - 10} more" if len(names) > 10 else "") if names else "no mods"
 
 
-def mod_files():
-    """Every .py mod file in mods/, sorted for a deterministic scan order."""
+def is_mod_active(mod_id):
+    return mod_id in _active_mods
+
+
+def is_mod_sandbox_active(mod_id):
+    """Whether the running copy of a mod is sandboxed.
+
+    A mod that is not running has nothing to differ from its setting, so this returns the setting.
+    """
+    return _active_sandbox.get(mod_id, is_mod_sandboxed(mod_id))
+
+
+def mod_path(mod_id):
+    return os.path.join(MODS_DIR, mod_id)
+
+
+def asset_path(mod_id, name):
+    """Where a mod keeps its replacement of a game asset such as "images/Stack.png"."""
+    return os.path.join(mod_path(mod_id), ASSETS_DIR, *name.split("/"))
+
+
+def mod_folders():
+    """The ID of every mod in mods/, sorted for a predictable load order."""
     if not os.path.isdir(MODS_DIR):
         return []
-    return sorted(f for f in os.listdir(MODS_DIR)
-                 if f.lower().endswith(".py") and os.path.isfile(os.path.join(MODS_DIR, f)))
+    return sorted(name for name in os.listdir(MODS_DIR)
+                  if not name.startswith(".") and os.path.isfile(os.path.join(MODS_DIR, name, MOD_FILE)))
 
+
+# --- Settings ---------------------------------------------------------
 
 def _load_state():
     if not os.path.isfile(STATE_PATH):
         return {}
     try:
         with open(STATE_PATH, "r", encoding="utf-8") as f:
-            return json.load(f)
+            state = json.load(f)
     except (OSError, ValueError):
         return {}
+    return state if isinstance(state, dict) else {}
 
 
 def _save_state(state):
@@ -165,213 +227,348 @@ def _save_state(state):
         json.dump(state, f, indent=2)
 
 
-def _entry(filename):
-    """The per-mod state dict, normalizing the legacy format (enabled_mods.json
-    used to map filename -> a plain enabled bool, from before mods could be
-    individually sandboxed) into {"enabled": ..., "sandboxed": ...}."""
-    raw = _load_state().get(filename)
-    if isinstance(raw, dict):
-        return raw
-    if isinstance(raw, bool):
-        return {"enabled": raw}
-    return {}
+def _entry(mod_id):
+    """The saved settings of one mod. A mod with no entry is off and sandboxed."""
+    entry = _load_state().get(mod_id)
+    return entry if isinstance(entry, dict) else {}
 
 
-def is_mod_enabled(filename):
-    # A mod dropped in by hand, with no entry yet, defaults to disabled --
-    # a mod silently patching game files the moment its file appears is
-    # surprising behavior; it should have to be turned on explicitly via
-    # the Mods screen.
-    return _entry(filename).get("enabled", False)
+def is_mod_enabled(mod_id):
+    return bool(_entry(mod_id).get("enabled", False))
 
 
-def is_mod_sandboxed(filename):
-    # No entry yet (freshly imported, or dropped in by hand) defaults to
-    # sandboxed -- mods should be opt-in to filesystem/process access, not
-    # opt-out.
-    return _entry(filename).get("sandboxed", True)
+def is_mod_sandboxed(mod_id):
+    return bool(_entry(mod_id).get("sandboxed", True))
 
 
-def _set_field(filename, key, value):
+def _set_field(mod_id, key, value):
     state = _load_state()
-    entry = state.get(filename)
-    entry = dict(entry) if isinstance(entry, dict) else {}
-    entry[key] = value
-    state[filename] = entry
+    entry = state.get(mod_id)
+    state[mod_id] = {**(entry if isinstance(entry, dict) else {}), key: value}
     _save_state(state)
 
 
-def set_mod_enabled(filename, enabled):
-    """enabled=None clears the entry entirely (used when a mod is deleted)."""
-    if enabled is None:
-        state = _load_state()
-        state.pop(filename, None)
+def set_mod_enabled(mod_id, enabled):
+    """Turn a mod on or off. None forgets every setting of the mod."""
+    if enabled is not None:
+        return _set_field(mod_id, "enabled", bool(enabled))
+    state = _load_state()
+    if state.pop(mod_id, None) is not None:
         _save_state(state)
-        return
-    _set_field(filename, "enabled", enabled)
 
 
-def set_mod_sandboxed(filename, sandboxed):
-    _set_field(filename, "sandboxed", sandboxed)
+def set_mod_sandboxed(mod_id, sandboxed):
+    _set_field(mod_id, "sandboxed", bool(sandboxed))
 
 
-def _path_to_module_name(rel_path):
-    rel_path = rel_path.strip().replace("\\", "/")
-    if not rel_path or not rel_path.endswith(".py"):
-        return None
-    parts = [p for p in rel_path[:-3].split("/") if p not in ("", ".")]
-    if not parts or ".." in parts:
-        return None
-    return ".".join(parts)
+# --- Reading a mod ----------------------------------------------------
 
-
-def _resolve_target(rel_path):
-    """(module_name, abs_path) for a target that's a real .py file inside the
-    project; (module_name, None) for a valid path inside the game folder whose
-    file does not exist; or (None, None) if the target is malformed, would
-    resolve outside the game folder, or is on the reserved-targets blacklist.
-    Callers should also call _is_reserved_target() to produce a more useful
-    error message in the reserved case."""
-    module_name = _path_to_module_name(rel_path)
-    if not module_name:
-        return None, None
-    if module_name in _RESERVED_TARGETS:
-        return None, None
-    # Rebuilt from module_name's parts (always "/"-delimited, per
-    # _path_to_module_name) rather than joining rel_path directly -- a mod
-    # written on Windows arrives with backslashes, which os.path.join treats
-    # as a literal filename character on macOS/Linux instead of a separator,
-    # so joining rel_path as-is would look for a file that can't exist there.
-    parts = module_name.split(".")
-    abs_target = os.path.normpath(os.path.join(BASE_DIR, *parts[:-1], parts[-1] + ".py"))
+def read_mod(path):
+    """Read and check a mod folder without running its code. Mod.error says what is wrong with it."""
+    mod = Mod(os.path.basename(path), path)
     try:
-        if os.path.commonpath([BASE_DIR, abs_target]) != BASE_DIR:
-            return None, None
-    except ValueError:
-        return None, None  # e.g. different drives on Windows
-    if not os.path.isfile(abs_target):
-        # Callers report "target file not found" for this case.
-        return module_name, None
-    return module_name, abs_target
+        mod.manifest = _read_manifest(path)
+        data_dir = os.path.join(path, DATA_DIR)
+        if os.path.isdir(data_dir):
+            for name in sorted(os.listdir(data_dir)):
+                stem, extension = os.path.splitext(name)
+                if extension.lower() == ".json":
+                    mod.data[stem] = _read_json(os.path.join(data_dir, name), f"{DATA_DIR}/{name}")
+        mod.assets = _asset_files(os.path.join(path, ASSETS_DIR))
+        mod.code_files = _code_files(path)
+        if mod.code_files:
+            mod.code_hash = _code_hash(path, mod.code_files)
+            _read_targets(mod)
+    except (OSError, UnicodeDecodeError, modding.ModError) as error:
+        mod.error = str(error)
+    return mod
 
 
-def _is_reserved_target(rel_path):
-    candidate = _path_to_module_name(rel_path)
-    return candidate is not None and candidate in _RESERVED_TARGETS
+def _asset_files(directory):
+    return {os.path.relpath(file, directory).replace(os.sep, "/"): file
+            for folder, _folders, names in os.walk(directory) for file in (os.path.join(folder, name) for name in names)}
 
 
-def _parse_first_line(first_line):
-    """Parse a mod file's first line. Returns a dict with keys:
-      target           -- the project-relative path string (e.g. "data/queries/economy.py"),
-                         or None if the line is malformed.
-      declared_sandbox -- "auto" (default), "on", or "off".
-      legacy_format    -- True if the line was the bare "#path" form, False
-                         if it was the manifest "# mod: ..." form.
+def _read_json(path, label):
+    try:
+        with open(path, "r", encoding="utf-8-sig") as f:
+            data = json.load(f)
+    except ValueError as error:
+        raise modding.ModError(f"{label} is not valid JSON: {error}") from error
+    if not isinstance(data, dict):
+        raise modding.ModError(f"{label} must contain a JSON object")
+    return data
 
-    Both formats are accepted; legacy emits a deprecation log when the mod
-    is actually loaded in install().
+
+def _read_manifest(path):
+    manifest = _read_json(os.path.join(path, MOD_FILE), MOD_FILE)
+    if not isinstance(manifest.get("name"), str) or not manifest["name"].strip():
+        raise modding.ModError(f"{MOD_FILE} needs a name")
+    for key in ("author", "version", "description"):
+        if not isinstance(manifest.get(key, ""), str):
+            raise modding.ModError(f"{MOD_FILE}: {key} must be text")
+    if manifest.get("sandbox", "auto") not in SANDBOX_CHOICES:
+        raise modding.ModError(f"{MOD_FILE}: sandbox must be auto, on, or off")
+    if not isinstance(manifest.get("targets", {}), dict):
+        raise modding.ModError(f"{MOD_FILE}: targets must be a JSON object")
+    return manifest
+
+
+def write_manifest(path, manifest):
+    with open(os.path.join(path, MOD_FILE), "w", encoding="utf-8") as f:
+        json.dump(manifest, f, indent=2, ensure_ascii=False)
+
+
+def create_mod(name, author=""):
+    """Make an empty mod folder and return its ID. The ID comes from the name and is new."""
+    stem = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or "mod"
+    mod_id, number = stem, 1
+    while os.path.lexists(mod_path(mod_id)):
+        number += 1
+        mod_id = f"{stem}_{number}"
+    os.makedirs(mod_path(mod_id))
+    write_manifest(mod_path(mod_id), {"name": name, "author": author, "version": "1.0", "description": ""})
+    return mod_id
+
+
+def write_mod_data(mod_id, data):
+    """Write the data files of a mod. A file with no changes is removed, so an export holds only changes."""
+    folder = os.path.join(mod_path(mod_id), DATA_DIR)
+    os.makedirs(folder, exist_ok=True)
+    for name in os.listdir(folder):
+        stem, extension = os.path.splitext(name)
+        if extension.lower() == ".json" and not data.get(stem):
+            os.remove(os.path.join(folder, name))
+    for stem, changes in data.items():
+        if changes:
+            with open(os.path.join(folder, f"{stem}.json"), "w", encoding="utf-8") as f:
+                json.dump(changes, f, indent=2, ensure_ascii=False)
+
+
+STARTER_CODE = '''"""Code of this mod. The game runs it after you turn the mod on and restart the game."""
+
+from modding import on
+
+
+@on("game_started")
+def hello(controller):
+    print("Hello from my mod!")
+'''
+
+
+def create_code_file(mod_id):
+    """Add a starter code/main.py if the mod has none. Returns the file's path."""
+    path = os.path.join(mod_path(mod_id), CODE_DIR, f"{CODE_START}.py")
+    if not os.path.isfile(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(STARTER_CODE)
+    return path
+
+
+def _code_files(path):
+    root = os.path.join(path, CODE_DIR)
+    files = [os.path.join(folder, name) for folder, _folders, names in os.walk(root)
+             for name in names if name.lower().endswith(".py")]
+    if files and not os.path.isfile(os.path.join(root, f"{CODE_START}.py")):
+        raise modding.ModError(f"{CODE_DIR}/{CODE_START}.py is missing")
+    return sorted(files)
+
+
+def _code_hash(path, code_files):
+    digest = hashlib.sha256()
+    for name, file in sorted((os.path.relpath(file, path).replace(os.sep, "/"), file) for file in code_files):
+        digest.update(name.encode("utf-8"))
+        with open(file, "rb") as f:
+            # Another computer can store the same text with other line endings.
+            digest.update(f.read().replace(b"\r\n", b"\n"))
+    return digest.hexdigest()
+
+
+def _read_targets(mod):
+    for path in mod.code_files:
+        label = os.path.relpath(path, mod.path).replace("\\", "/")
+        with open(path, "r", encoding="utf-8-sig") as f:
+            source = f.read()
+        try:
+            tree = ast.parse(source)
+        except (SyntaxError, ValueError) as error:
+            raise modding.ModError(f"{label}: {error}") from error
+        for written in _written_targets(tree):
+            if written not in mod.targets:
+                mod.targets[written] = find_target(written)
+
+
+def _written_targets(tree):
+    """The text of every before, after, wrap, and replace decorator, including `after("...")(function)`."""
+    calls = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            calls += node.decorator_list
+        elif isinstance(node, ast.Call):
+            calls.append(node.func)
+    for call in calls:
+        if not isinstance(call, ast.Call) or not call.args:
+            continue
+        name = call.func.attr if isinstance(call.func, ast.Attribute) else getattr(call.func, "id", None)
+        target = call.args[0]
+        if name in ("before", "after", "wrap", "replace") and isinstance(target, ast.Constant) and isinstance(target.value, str):
+            yield target.value
+
+
+# --- Finding game functions -------------------------------------------
+
+def _module_file(module):
+    """The source file of a game module, or None. Frozen builds keep the source next to the program."""
+    parts = module.split(".")
+    if parts[0] not in GAME_PACKAGES and module != MAIN_MODULE or not all(part.isidentifier() for part in parts):
+        return None
+    path = os.path.join(BASE_DIR, *parts)
+    for candidate in (path + ".py", os.path.join(path, "__init__.py")):
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+def _functions(body, prefix=""):
+    """(name, node) for every function and method that a module defines, but not functions inside functions."""
+    for node in body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            yield prefix + node.name, node
+        elif isinstance(node, ast.ClassDef):
+            yield from _functions(node.body, f"{prefix}{node.name}.")
+        elif isinstance(node, (ast.If, ast.Try)):
+            yield from _functions([*node.body, *node.orelse, *(child for handler in getattr(node, "handlers", ())
+                                                               for child in handler.body)], prefix)
+
+
+def _read_source(path):
+    with open(path, "r", encoding="utf-8-sig") as f:
+        return f.read()
+
+
+def _split_target(target):
+    """(module, function name) for a dotted target, or (None, None) when no part of it is a game module."""
+    parts = target.split(".")
+    for count in range(len(parts) - 1, 0, -1):
+        module = ".".join(parts[:count])
+        if _module_file(module):
+            return module, ".".join(parts[count:])
+    return None, None
+
+
+def find_target(written):
+    """The target in this version of the game for the target that a mod's author wrote.
+
+    A function that moved to another module keeps working if only one function has its name.
     """
-    line = first_line.strip()
-    if not line.startswith("#"):
-        return {"target": None, "declared_sandbox": "auto", "legacy_format": False}
+    target = RENAMED_TARGETS.get(written, written)
+    if target.split(".")[0] in RESERVED_MODULES:
+        raise modding.ModError(f"mods cannot change {written}")
+    module, name = _split_target(target)
+    if module and any(name == found for found, _node in _functions(ast.parse(_read_source(_module_file(module))).body)):
+        return target
+    parts = target.split(".")
+    # A class name starts with a capital letter, so its method keeps both parts.
+    name = ".".join(parts[-2:] if len(parts) > 1 and parts[-2].lstrip("_")[:1].isupper() else parts[-1:])
+    found = _find_by_name(name)
+    if len(found) == 1:
+        return found[0]
+    reason = "several functions have that name" if found else "this version of the game does not have it"
+    raise modding.ModError(f"cannot find {written}: {reason}")
 
-    body = line[1:].strip()
-    # Manifest format: "# mod: target=... sandbox=auto"
-    if body.lower().startswith("mod:"):
-        fields = {}
-        for token in body[4:].split():
-            if "=" in token:
-                k, _, v = token.partition("=")
-                fields[k.strip().lower()] = v.strip()
-            # Bare tokens (no '=') are ignored for forward-compat.
-        target = fields.get("target")
-        sandbox = fields.get("sandbox", "auto").lower()
-        if sandbox not in ("auto", "on", "off"):
-            sandbox = "auto"
-        return {
-            "target": target or None,
-            "declared_sandbox": sandbox,
-            "legacy_format": False,
-        }
-    # Legacy format: bare path after the '#'.
+
+def _find_by_name(name):
+    defines = re.compile(rf"\bdef\s+{re.escape(name.rpartition('.')[2])}\b")
+    found = []
+    for package in GAME_PACKAGES:
+        for folder, folders, names in os.walk(os.path.join(BASE_DIR, package)):
+            folders[:] = sorted(entry for entry in folders if entry != "__pycache__")
+            for file_name in sorted(names):
+                if not file_name.endswith(".py"):
+                    continue
+                path = os.path.join(folder, file_name)
+                source = _read_source(path)
+                if defines.search(source) and any(name == other for other, _node in _functions(ast.parse(source).body)):
+                    module = os.path.relpath(path, BASE_DIR)[:-3].replace(os.sep, ".").removesuffix(".__init__")
+                    found.append(f"{module}.{name}")
+    return found
+
+
+def target_fingerprints(targets):
+    """{target: a short hash of the function's code}, ignoring blank lines, indentation, and comment lines."""
+    result = {}
+    for target in targets:
+        module, name = _split_target(target)
+        source = _read_source(_module_file(module))
+        lines = source.splitlines()
+        code = [line.strip() for found, node in _functions(ast.parse(source).body) if found == name
+                for line in lines[node.lineno - 1:node.end_lineno]]
+        text = "\n".join(line for line in code if line and not line.startswith("#"))
+        result[target] = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+    return result
+
+
+def changed_targets(mod):
+    """The functions that this mod changes and that the game changed after the mod's export."""
+    recorded = mod.manifest.get("targets", {})
+    current = target_fingerprints({target for written, target in mod.targets.items() if written in recorded})
+    return [written for written, target in mod.targets.items()
+            if written in recorded and recorded[written] != current[target]]
+
+
+def record_targets(mod_id, game_version):
+    """Before an export, write which version of the game's functions the mod was made for."""
+    mod = read_mod(mod_path(mod_id))
+    if mod.error:
+        return
+    manifest = {**mod.manifest, "game_version": game_version}
+    manifest.pop("targets", None)
+    if mod.targets:
+        current = target_fingerprints(set(mod.targets.values()))
+        manifest["targets"] = {written: current[target] for written, target in mod.targets.items()}
+    write_manifest(mod.path, manifest)
+
+
+def describe_mod(mod_id):
+    """Everything that the Mods screen shows about one mod."""
+    mod = read_mod(mod_path(mod_id))
+    sandboxed = _effective_sandbox_setting(mod_id, mod.sandbox_request)
+    error = mod.error or _broken_mods.get(mod_id)
     return {
-        "target": body or None,
-        "declared_sandbox": "auto",
-        "legacy_format": True,
+        "name": mod.name,
+        "author": mod.manifest.get("author", ""),
+        "version": mod.manifest.get("version", ""),
+        "description": mod.manifest.get("description", ""),
+        "enabled": is_mod_enabled(mod_id),
+        "active": is_mod_active(mod_id),
+        "valid": error is None,
+        "error": error,
+        "has_code": mod.has_code,
+        "sandboxed": sandboxed,
+        "sandbox_active": is_mod_sandbox_active(mod_id),
+        "sandbox_request": mod.sandbox_request,
+        "requests_unrestricted": mod.has_code and _requests_unrestricted(mod.sandbox_request, sandboxed),
+        "changed_targets": [] if error else changed_targets(mod),
     }
 
 
+def _effective_sandbox_setting(mod_id, declared_sandbox):
+    """Combine the mod's own request with the player's setting.
 
-def _read_mod_full(filename):
-    """(target_rel_path, source_text, declared_sandbox, legacy_format)."""
-    with open(os.path.join(MODS_DIR, filename), "r", encoding="utf-8") as f:
-        text = f.read()
-    first_line = text.split("\n", 1)[0]
-    parsed = _parse_first_line(first_line)
-    if not parsed["target"]:
-        raise ValueError(
-            'first line must be "#path/to/target.py" (legacy) or '
-            '"# mod: target=path/to/target.py [sandbox=auto|on|off]" (current)'
-        )
-    return parsed["target"], text, parsed["declared_sandbox"], parsed["legacy_format"]
+    auto follows the player's setting. on always enables the sandbox.
+    off permits unsandboxed execution only when the player also selects it,
+    so a conflicting off request keeps the sandbox enabled.
+    install() and the Mods screen (through describe_mod) both use this result.
+    """
+    if declared_sandbox == "on":
+        return True
+    return is_mod_sandboxed(mod_id)
 
 
-def describe_mod(filename):
-    """Read-only summary for the Mods screen: target, module, validity, and
-    current enabled/sandboxed state. "sandbox_request" is the manifest's
-    sandbox value, and "requests_unrestricted" is True when a sandbox=off mod
-    still runs Restricted by the user's setting. Never raises -- a bad mod (including one
-    with a syntax error, which would otherwise only surface as a crash the
-    moment something imports its target module) just comes back invalid with
-    an explanation in "error"."""
-    info = {
-        "target": None, "module": None, "valid": False, "error": None,
-        "enabled": is_mod_enabled(filename), "active": is_mod_active(filename),
-        "sandboxed": is_mod_sandboxed(filename),
-        "sandbox_active": is_mod_sandbox_active(filename),
-        "sandbox_request": "auto", "requests_unrestricted": False,
-        "legacy_format": False,
-    }
-    try:
-        target, source, declared_sandbox, legacy = _read_mod_full(filename)
-        info["target"] = target
-        info["legacy_format"] = legacy
-        # "sandboxed" is the setting the next launch uses, the same result as install().
-        # A sandbox=on mod is Restricted whatever the user's toggle says.
-        info["sandbox_request"] = declared_sandbox
-        info["sandboxed"] = _effective_sandbox_setting(filename, declared_sandbox)
-        info["sandbox_active"] = _active_sandbox.get(filename, info["sandboxed"])
-        info["requests_unrestricted"] = _requests_unrestricted(declared_sandbox, info["sandboxed"])
-        module_name, abs_target = _resolve_target(target)
-        if module_name is None:
-            if _is_reserved_target(target):
-                info["error"] = (
-                    f"target {target} is reserved for the game's own boot/sandbox "
-                    "machinery and cannot be modded"
-                )
-            else:
-                info["error"] = "target must be a .py file inside the game folder"
-        elif abs_target is None:
-            info["error"] = f"target file not found: {target}"
-        else:
-            compile(source, os.path.join(MODS_DIR, filename), "exec")
-            info["module"] = module_name
-            info["valid"] = True
-    except SyntaxError as e:
-        info["error"] = f"syntax error: {e}"
-    except Exception as e:
-        # Mod boundary: mod code and mod files can raise anything; the game continues without that mod.
-        info["error"] = str(e)
-
-    # Passing the compile check only means the mod is syntactically valid --
-    # it can still have blown up when its top-level code actually ran (see
-    # _ModSourceLoader.exec_module). That's a stronger, more specific verdict
-    # than anything above, so it wins even over "valid": True.
-    runtime_error = _broken_mods.get(filename)
-    if runtime_error:
-        info["valid"] = False
-        info["error"] = f"failed to load: {runtime_error}"
-    return info
+def _requests_unrestricted(declared_sandbox, sandboxed):
+    """Whether a mod asks to be Unrestricted but runs Restricted by the player's setting."""
+    return declared_sandbox == "off" and sandboxed
 
 
 # --- Sandboxing -------------------------------------------------------
@@ -415,7 +612,7 @@ _IMPORT_MACHINERY_PREFIXES = (
 )
 
 _audit_hook_installed = False
-# Filled in by _install_sandbox_audit_hook(). _ModSourceLoader.exec_module
+# Filled in by _install_sandbox_audit_hook(). _ModCodeLoader.exec_module
 # uses it to register each sandboxed mod's module __dict__ id. Storing the
 # *registrar* (rather than the set itself) as a module attribute is fine:
 # the set is captured in the registrar's closure and is not reachable by
@@ -424,6 +621,26 @@ _audit_hook_installed = False
 # registrations -- its own module was already registered before its
 # top-level code started running.
 _register_sandboxed_module = None
+
+
+# Web only: active while the loader writes enabled_mods.json on the blocked
+# mod's own thread, so the hook does not block that write. Desktop never
+# sets it (see turn_off).
+_state_write = threading.local()
+
+
+def _write_turned_off(mod_id):
+    try:
+        set_mod_enabled(mod_id, False)
+    except OSError as e:
+        print(f"[WARN] Could not turn off mod '{mod_id}': {e}")
+        return
+    # pygbag's filesystem is in memory, so the change must also reach IndexedDB.
+    # Use only loaded modules: importing here could wait on an import lock the blocked thread holds.
+    platform_module, constants = sys.modules.get("data.platform"), sys.modules.get("data.constants")
+    if sys.platform == "emscripten" and platform_module and constants:
+        platform_module.sync_persisted_dir(constants.MODS_DIR)
+    print(f"Turned off mod '{mod_id}'.")
 
 
 def _install_sandbox_audit_hook():
@@ -443,7 +660,7 @@ def _install_sandbox_audit_hook():
     blocked_prefixes = tuple(_SANDBOX_BLOCKED_PREFIXES)
     import_prefixes = tuple(_IMPORT_MACHINERY_PREFIXES)
 
-    # id(module.__dict__) -> mod filename for every sandboxed module
+    # id(module.__dict__) -> mod ID for every sandboxed module
     # registered this process. We hold strong refs to the modules themselves
     # so their __dict__ isn't GC'd before the module is (which would let a
     # future dict get the same id() and falsely read as sandboxed).
@@ -452,52 +669,37 @@ def _install_sandbox_audit_hook():
     # Mods this process already turned off, so a mod that retries every frame
     # does not rewrite enabled_mods.json every frame.
     turned_off = set()
-    # Web only: set while turn_off() writes enabled_mods.json on the blocked
-    # mod's own thread, so the hook does not block that write. Desktop never
-    # sets it (see turn_off).
-    state_write = threading.local()
+    # A mod can reach _state_write, so the hook reads it only on web, where the sandbox protects nothing.
+    state_write = _state_write if sys.platform == "emscripten" else None
     start_thread = threading.Thread
 
-    def register(module, mod_filename):
-        sandboxed_dict_ids[id(module.__dict__)] = mod_filename
+    def register(module, mod_id):
+        sandboxed_dict_ids[id(module.__dict__)] = mod_id
         sandboxed_module_refs.append(module)
 
-    def write_turned_off(mod_filename):
-        try:
-            set_mod_enabled(mod_filename, False)
-        except OSError as e:
-            print(f"[WARN] Could not turn off mod '{mod_filename}': {e}")
-            return
-        # pygbag's filesystem is in memory, so the change must also reach IndexedDB.
-        # Use only loaded modules: importing here could wait on an import lock the blocked thread holds.
-        platform_module, constants = sys.modules.get("data.platform"), sys.modules.get("data.constants")
-        if sys.platform == "emscripten" and platform_module and constants:
-            platform_module.sync_persisted_dir(constants.MODS_DIR)
-        print(f"Turned off mod '{mod_filename}': it tried an operation that Restricted mods cannot use.")
-
-    def turn_off(mod_filename):
+    def turn_off(mod_id):
         """Disable a mod that tried a blocked operation, from the next launch on.
 
-        A Restricted mod that replaces a screen can make that screen fail every
-        time it opens. If that screen is the Mods screen, the player could not
-        turn the mod off without editing enabled_mods.json by hand.
+        A Restricted mod that changes the Mods screen can make it fail every
+        time it opens. The player could then not turn the mod off without
+        editing enabled_mods.json by hand.
         """
-        if mod_filename in turned_off:
+        if mod_id in turned_off:
             return
-        turned_off.add(mod_filename)
+        turned_off.add(mod_id)
         if sys.platform == "emscripten":
             # pygbag has no threads. Relaxing the hook for this write is
             # acceptable only because the sandbox protects nothing on web.
             state_write.active = True
             try:
-                write_turned_off(mod_filename)
+                _write_turned_off(mod_id)
             finally:
                 state_write.active = False
             return
         # Never relax the hook on desktop: the write calls module functions a mod
         # can replace, and its replacement would then run unchecked. A new thread
         # has no mod frame on its stack, so the ordinary rules permit the write.
-        writer = start_thread(target=write_turned_off, args=(mod_filename,), name="gd5-mod-turn-off")
+        writer = start_thread(target=_write_turned_off, args=(mod_id,), name="gd5-mod-turn-off")
         writer.start()
         writer.join(timeout=5)
 
@@ -517,7 +719,7 @@ def _install_sandbox_audit_hook():
             event.startswith(p) for p in blocked_prefixes
         ):
             return
-        if getattr(state_write, "active", False):
+        if state_write is not None and getattr(state_write, "active", False):
             return
         # frame 0 is this hook itself; frame 1 is whatever Python code directly
         # invoked the audited operation.
@@ -562,11 +764,11 @@ def _install_sandbox_audit_hook():
         # See documentation/other/SANDBOX_SECURITY.md.
         # The blocked mod is turned off so it cannot block the same screen on the next launch.
         while frame is not None:
-            mod_filename = sandboxed_dict_ids.get(id(frame.f_globals))
-            if mod_filename is not None:
-                turn_off(mod_filename)
-                raise PermissionError(
-                    f"'{event}' is blocked because the Restricted mod '{mod_filename}' "
+            mod_id = sandboxed_dict_ids.get(id(frame.f_globals))
+            if mod_id is not None:
+                turn_off(mod_id)
+                raise modding.ModBlocked(
+                    f"'{event}' is blocked because the Restricted mod '{mod_id}' "
                     "tried to use it, so the game turned the mod off. Restart the game "
                     "to play without it. If you trust the mod and it needs this access, "
                     "turn it on again and set it to Unrestricted on the Mods screen."
@@ -578,80 +780,281 @@ def _install_sandbox_audit_hook():
     _audit_hook_installed = True
 
 
-class _ModSourceLoader(importlib.abc.Loader):
-    def __init__(self, source, origin, sandboxed, mod_filename):
-        self.source = source
-        self.origin = origin
-        self.sandboxed = sandboxed
-        self.mod_filename = mod_filename
+# --- Loading ----------------------------------------------------------
+
+class _PreparedSourceLoader(importlib.machinery.SourceFileLoader):
+    """Load a game module from its own source, with modding.shim on the functions that mods change."""
+
+    def __init__(self, module, path, names):
+        super().__init__(module, path)
+        self.names = names
+
+    def get_code(self, fullname):
+        # get_data runs inside Python's import system, which the sandbox allows.
+        tree = ast.parse(self.get_data(self.path))
+        for name, node in _functions(tree.body):
+            if name in self.names:
+                # Last in the list, so it is closest to the function. property, classmethod, and caches then work.
+                shim = ast.parse(f"__gd5_shim__({f'{fullname}.{name}'!r})", mode="eval").body
+                for part in ast.walk(shim):
+                    ast.copy_location(part, node)
+                node.decorator_list.append(shim)
+        return compile(tree, self.path, "exec")
 
     def exec_module(self, module):
-        # Set before exec (not left to importlib's own has_location/spec
-        # machinery, which doesn't kick in for a plain Loader like this one)
-        # so __file__ is already there both for the mod's own top-level code
-        # and for the module afterwards -- several screens (map.py, the
-        # editors, the file browser) read __file__ for asset-relative paths,
-        # and would break without it even though the code actually came from
-        # the mod instead of disk.
-        module.__file__ = self.origin
-        if self.sandboxed:
-            # Register BEFORE exec, so the sandbox catches any audited op
-            # the mod's top-level code triggers (including imports the mod
-            # does at module load time). The set the registrar mutates is
-            # a closure variable inside _install_sandbox_audit_hook -- it
-            # is NOT this module's _SANDBOX_MARKER in module.__dict__, so
-            # the mod cannot globals().pop(...) its way out.
-            if _register_sandboxed_module is not None:
-                _register_sandboxed_module(module, self.mod_filename)
-        code = compile(self.source, self.origin, "exec")
-        try:
-            exec(code, module.__dict__)
-        except Exception as e:
-            # Compiling only proves the mod is syntactically valid -- its
-            # top-level code (a typo'd name, a bad default-argument
-            # expression, whatever) can still blow up the moment it actually
-            # runs. Rather than let that exception propagate up through
-            # whatever import statement first pulled this module in (almost
-            # always deep inside main.py's own startup chain, taking the
-            # whole game down before it even reaches a screen that could
-            # explain why), fall back to the real, unmodified file so the
-            # rest of the game boots normally; the Mods screen picks up
-            # _broken_mods to show what happened.
-            _broken_mods[self.mod_filename] = f"{type(e).__name__}: {e}"
-            _active_mods.discard(self.mod_filename)
-            _active_sandbox.pop(self.mod_filename, None)
-            print(f"Mod '{self.mod_filename}' failed to load ({type(e).__name__}: {e}) -- "
-                  f"falling back to the original file.")
+        module.__gd5_shim__ = modding.shim
+        super().exec_module(module)
 
-            # The failed exec() above may have partially populated
-            # module.__dict__ before raising -- clear it back to a blank
-            # slate (short of the housekeeping dunders importlib already
-            # set) so none of the mod's half-applied state leaks into the
-            # real module.
-            for key in list(module.__dict__):
-                if key not in ("__name__", "__loader__", "__spec__", "__file__", "__package__", "__path__"):
-                    del module.__dict__[key]
 
-            with open(self.origin, "r", encoding="utf-8") as f:
-                real_source = f.read()
-            real_code = compile(real_source, self.origin, "exec")
-            exec(real_code, module.__dict__)
+class _ModCodeLoader(importlib.machinery.SourceFileLoader):
+    """Load one file of a mod's code. A sandboxed mod's file is registered before it runs."""
 
-    def get_source(self, fullname):
-        return self.source
+    def __init__(self, module, path, mod_id):
+        super().__init__(module, path)
+        self.mod_id = mod_id
+
+    def get_code(self, fullname):
+        # Compile each time. A cached __pycache__ folder would end up in the mod's export.
+        return compile(self.get_data(self.path), self.path, "exec")
+
+    def exec_module(self, module):
+        # Registering is a closure of the audit hook, so the mod cannot undo it.
+        if _active_sandbox.get(self.mod_id) and _register_sandboxed_module is not None:
+            _register_sandboxed_module(module, self.mod_id)
+        super().exec_module(module)
 
 
 class _ModFinder(importlib.abc.MetaPathFinder):
-    def __init__(self, overrides):
-        self.overrides = overrides  # module_name -> (source, origin_path, sandboxed, mod_filename)
+    def __init__(self):
+        #: {game module: names of the functions that mods change}
+        self.prepared = {}
 
     def find_spec(self, fullname, path, target=None):
-        entry = self.overrides.get(fullname)
-        if entry is None:
+        if fullname in self.prepared and fullname != MAIN_MODULE:
+            file = _module_file(fullname)
+            loader = _PreparedSourceLoader(fullname, file, self.prepared[fullname])
+        elif fullname == modding.MOD_PACKAGE:
+            # The parent of every mod's package. It has no file.
+            spec = importlib.machinery.ModuleSpec(fullname, None, is_package=True)
+            spec.submodule_search_locations = []
+            return spec
+        elif fullname.startswith(modding.MOD_PACKAGE + "."):
+            package, *rest = fullname.split(".")[1:]
+            mod = _active_mods.get(modding.mod_ids.get(f"{modding.MOD_PACKAGE}.{package}"))
+            if mod is None:
+                return None
+            file = os.path.join(mod.path, CODE_DIR, *rest)
+            if os.path.isfile(file + ".py") and rest:
+                file += ".py"
+            elif os.path.isfile(os.path.join(file, "__init__.py")):
+                file = os.path.join(file, "__init__.py")
+            elif os.path.isdir(file):
+                # A folder without __init__.py, including the code folder itself.
+                spec = importlib.machinery.ModuleSpec(fullname, None, is_package=True)
+                spec.submodule_search_locations = [file]
+                return spec
+            else:
+                return None
+            loader = _ModCodeLoader(fullname, file, mod.id)
+        else:
             return None
-        source, origin, sandboxed, mod_filename = entry
-        loader = _ModSourceLoader(source, origin, sandboxed, mod_filename)
-        return importlib.util.spec_from_loader(fullname, loader, origin=origin)
+        locations = [os.path.dirname(file)] if os.path.basename(file) == "__init__.py" else None
+        return importlib.util.spec_from_file_location(fullname, file, loader=loader, submodule_search_locations=locations)
+
+
+_finder = _ModFinder()
+
+
+def _package_name(mod_id):
+    """The module name of a mod's code folder. A dot would split it into two modules."""
+    return f"{modding.MOD_PACKAGE}.{mod_id.replace('.', '_')}"
+
+
+def install():
+    """Load every mod that is on, and prepare the functions that their code changes.
+
+    Safe to call with a damaged settings file or a broken mod: the game starts without that mod.
+
+    On web, restore_mods_dir_from_indexeddb() must already have been awaited
+    before this runs, or mods/ will still be empty in pygbag's in-memory
+    filesystem -- see that function's docstring and main.py's _bootstrap().
+    """
+    try:
+        _recover_from_failed_start()
+        activate([mod_id for mod_id in mod_folders() if is_mod_enabled(mod_id)])
+        if _active_mods:
+            _write_start_marker(list(_active_mods))
+    except Exception as e:
+        # Mod boundary: mod files can cause any error; the game continues without mods.
+        print(f"[ERROR] Mod loading failed, continuing without mods: {e}")
+        traceback.print_exc()
+
+
+def activate(mod_ids):
+    """Load the named mods."""
+    for mod_id in mod_ids:
+        mod = read_mod(mod_path(mod_id))
+        if mod.error:
+            print(f"[WARN] Skipping mod '{mod_id}': {mod.error}")
+            continue
+        _active_mods[mod_id] = mod
+        if not mod.has_code:
+            continue
+        _active_sandbox[mod_id] = _effective_sandbox_setting(mod_id, mod.sandbox_request)
+        modding.mod_ids[_package_name(mod_id)] = mod_id
+        modding.target_names.update(mod.targets)
+        for target in mod.targets.values():
+            modding.prepare(target)
+            module, name = _split_target(target)
+            _finder.prepared.setdefault(module, set()).add(name)
+        if _active_sandbox[mod_id] and sys.platform == "emscripten":
+            print(f"Mod '{mod_id}' is set to Restricted, but on the web build the "
+                  "Python-level sandbox does not extend to platform.window or browser "
+                  "APIs. Treat it as fully privileged.")
+    if any(_active_sandbox.values()):
+        _install_sandbox_audit_hook()
+    if _active_sandbox and _finder not in sys.meta_path:
+        sys.meta_path.insert(0, _finder)
+
+
+def use_data_mods(mods):
+    """Make exactly these mods active. An AI order worker calls this with the game's mods, which have no code."""
+    _active_mods.clear()
+    _active_mods.update((mod.id, mod) for mod in mods)
+
+
+def reload_data():
+    """Read the mods' data again, after the player changed or toggled one. Returns the active mods.
+
+    A mod with code keeps running or stays off until the game restarts, but its data changes at once.
+    """
+    running = dict(_active_mods)
+    _active_mods.clear()
+    for mod_id in dict.fromkeys([*mod_folders(), *_active_sandbox]):
+        mod = read_mod(mod_path(mod_id))
+        if mod_id in _active_sandbox:
+            _active_mods[mod_id] = running[mod_id]
+            if not mod.error:
+                running[mod_id].data, running[mod_id].assets = mod.data, mod.assets
+            continue
+        if is_mod_enabled(mod_id) and not mod.error and not mod.has_code:
+            _active_mods[mod_id] = mod
+    return active_mods()
+
+
+def run_code(main_module):
+    """Run each active mod's code. main.py calls this after it imports the game's modules.
+
+    main_module is main.py itself. The import system cannot prepare its functions, because it is already running.
+    """
+    _prepare_main(main_module)
+    for mod_id in [mod_id for mod_id in _active_mods if mod_id in _active_sandbox]:
+        try:
+            importlib.import_module(f"{_package_name(mod_id)}.{CODE_START}")
+        except (Exception, SystemExit) as error:
+            # Mod boundary: mod code can raise anything; the game continues without that mod.
+            _broken_mods[mod_id] = f"failed to load: {type(error).__name__}: {error}"
+            modding.forget(mod_id)
+            _active_mods.pop(mod_id)
+            _active_sandbox.pop(mod_id)
+            print(f"[WARN] Mod '{mod_id}' failed to load, so the game continues without it.")
+            _run_outside_mods(lambda error=error: traceback.print_exception(error))
+
+
+def _prepare_main(main_module):
+    for name in _finder.prepared.get(MAIN_MODULE, ()):
+        *classes, function = name.split(".")
+        owner = main_module
+        for class_name in classes:
+            owner = getattr(owner, class_name)
+        setattr(owner, function, modding.shim(f"{MAIN_MODULE}.{name}")(vars(owner)[function]))
+
+
+def _run_outside_mods(task):
+    """Run the loader's own file work so that the sandbox does not take it for a mod's.
+
+    Never relax the hook on desktop: the task calls module functions a mod can replace, and its replacement
+    would then run unchecked. A new thread has no mod frame on its stack, so the ordinary rules permit the task.
+    pygbag has no threads, and the sandbox protects nothing on web.
+    """
+    if sys.platform == "emscripten":
+        return task()
+    thread = _start_thread(target=task, name="gd5-mod-report")
+    thread.start()
+    thread.join(timeout=5)
+
+
+_start_thread = threading.Thread
+
+
+def _stop_failed_mod(mod_id, error):
+    """modding.fail calls this when a running mod raised an error."""
+    def report():
+        traceback.print_exception(error)
+        _write_turned_off(mod_id)
+    if sys.platform == "emscripten":
+        _state_write.active = True
+        try:
+            report()
+        finally:
+            _state_write.active = False
+    else:
+        _run_outside_mods(report)
+
+
+modding.stop_mod = _stop_failed_mod
+
+
+# --- Failed starts ----------------------------------------------------
+
+def _start_marker_path():
+    return os.path.join(MODS_DIR, START_MARKER)
+
+
+def _write_start_marker(mod_ids):
+    text = json.dumps(mod_ids)
+    if sys.platform == "emscripten":
+        # Files reach IndexedDB too late for a start that fails. localStorage writes at once.
+        import platform
+        platform.window.localStorage.setItem("gd5_mods_starting", text)
+        return
+    with open(_start_marker_path(), "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def _read_start_marker():
+    if sys.platform == "emscripten":
+        import platform
+        text = platform.window.localStorage.getItem("gd5_mods_starting")
+        return json.loads(str(text)) if text else []
+    if not os.path.isfile(_start_marker_path()):
+        return []
+    with open(_start_marker_path(), "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def start_finished():
+    """The game reached its first frame, so the active mods did not stop it from starting."""
+    if sys.platform == "emscripten":
+        import platform
+        platform.window.localStorage.removeItem("gd5_mods_starting")
+    elif os.path.isfile(_start_marker_path()):
+        os.remove(_start_marker_path())
+
+
+def _recover_from_failed_start():
+    try:
+        mod_ids = _read_start_marker()
+    except ValueError:
+        # The computer stopped while the game wrote the marker.
+        mod_ids = mod_folders()
+    turned_off = [mod_id for mod_id in mod_ids if is_mod_enabled(mod_id)]
+    for mod_id in turned_off:
+        set_mod_enabled(mod_id, False)
+    start_finished()
+    if turned_off:
+        modding.notices.append("The game did not finish starting last time, so it turned off your mods:\n\n"
+                               + "\n".join(turned_off) + "\n\nTurn them on again one at a time to find the cause.")
 
 
 async def restore_mods_dir_from_indexeddb():
@@ -683,9 +1086,8 @@ async def restore_mods_dir_from_indexeddb():
     IndexedDB exists), and install() has to run before any other project
     module is imported (see this file's own docstring), so this can't just
     delegate to data.platform.restore_persisted_dir() -- importing
-    data.platform this early would let it dodge patching by any mod that
-    targets data/platform.py itself (now blocked by _RESERVED_TARGETS, but
-    this duplication predates that and is still a reasonable isolation).
+    data.platform this early would let it dodge a mod that changes a
+    function there.
     So this duplicates just the read half of data/platform.py's
     hand-rolled IndexedDB glue, kept self-contained and stdlib-only like
     the rest of this file.
@@ -758,116 +1160,4 @@ async def restore_mods_dir_from_indexeddb():
     else:
         _log("[gd5 mods] pull timed out after 20s")
 
-    _log(f"[gd5 mods] mods/ dir now contains: {mod_files()}")
-
-
-def _effective_sandbox_setting(filename, declared_sandbox):
-    """Combine the manifest preference with the user's per-mod toggle.
-
-    auto follows the user's toggle. on always enables the sandbox.
-    off permits unsandboxed execution only when the user also selects it,
-    so a conflicting off preference keeps the sandbox enabled.
-    install() and the Mods screen (through describe_mod) both use this result.
-    """
-    if declared_sandbox == "on":
-        return True
-    return is_mod_sandboxed(filename)
-
-
-def _requests_unrestricted(declared_sandbox, sandboxed):
-    """Whether a mod asks to be Unrestricted but runs Restricted by the user's setting."""
-    return declared_sandbox == "off" and sandboxed
-
-
-def install():
-    """Builds the override table from every enabled, valid mod and installs
-    the import finder. Safe to call even with a corrupt state file or a
-    garbage mod dropped in by hand -- anything that doesn't check out is
-    skipped with a console message rather than blocking the game from
-    starting at all.
-
-    On web, restore_mods_dir_from_indexeddb() must already have been awaited
-    before this runs, or mods/ will still be empty in pygbag's in-memory
-    filesystem -- see that function's docstring and main.py's _bootstrap().
-    """
-    try:
-        overrides = {}
-        for filename in mod_files():
-            if not is_mod_enabled(filename):
-                continue
-            try:
-                target, source, declared_sandbox, legacy = _read_mod_full(filename)
-            except Exception as e:
-                # Mod boundary: mod code and mod files can raise anything; the game continues without that mod.
-                print(f"[WARN] Skipping mod '{filename}': {e}")
-                continue
-
-            if legacy:
-                print(f"Mod '{filename}' uses the legacy '#path' header format; "
-                      "consider migrating to '# mod: target=... sandbox=auto'.")
-
-            module_name, abs_target = _resolve_target(target)
-            if module_name is None:
-                if _is_reserved_target(target):
-                    print(f"Skipping mod '{filename}': target {target} is a reserved "
-                          "module (mod_loader, main, or data.platform) and cannot be modded")
-                else:
-                    print(f"Skipping mod '{filename}': target must be a .py file inside the game folder")
-                continue
-            if abs_target is None:
-                print(f"Skipping mod '{filename}': target file not found ({target})")
-                continue
-            if module_name in overrides:
-                print(f"Skipping mod '{filename}': {target} is already patched by another enabled mod")
-                continue
-
-            try:
-                compile(source, os.path.join(MODS_DIR, filename), "exec")
-            except SyntaxError as e:
-                print(f"Skipping mod '{filename}': syntax error: {e}")
-                continue
-
-            sandboxed = _effective_sandbox_setting(filename, declared_sandbox)
-            if _requests_unrestricted(declared_sandbox, sandboxed):
-                print(f"Mod '{filename}' asks to be Unrestricted, but it is set to Restricted, "
-                      "so it runs Restricted. If you trust it, set it to Unrestricted on the Mods screen.")
-
-            # On web, 'sandboxed' is advisory only. platform.window is
-            # reachable from any Python code via `import platform` (stdlib,
-            # patched by pygbag) and gives the mod the full browser: fetch,
-            # XMLHttpRequest, localStorage, eval. None of those are CPython
-            # audit events, so the audit hook can't see them. Tell the user
-            # in plain text -- don't pretend the sandbox holds.
-            if sandboxed and sys.platform == "emscripten":
-                print(f"Mod '{filename}' is marked sandboxed, but on the web build the "
-                      "Python-level sandbox does not extend to platform.window or browser "
-                      "APIs. Treat it as fully privileged. A WASM runtime is proposed "
-                      "in issue #51 but is not planned.")
-
-            overrides[module_name] = (source, abs_target, sandboxed, filename)
-            _active_mods.add(filename)
-            _active_sandbox[filename] = sandboxed
-
-        if overrides:
-            if any(sandboxed for _source, _origin, sandboxed, _filename in overrides.values()):
-                _install_sandbox_audit_hook()
-            sys.meta_path.insert(0, _ModFinder(overrides))
-
-        if sys.platform == "emscripten":
-            try:
-                import platform
-                platform.window.console.log(f"[gd5 mods] install() finished, active mods: {sorted(_active_mods)}")
-            except Exception:
-                # Browser console logging is optional.
-                pass
-    except Exception as e:
-        # Mod boundary: mod code and mod files can raise anything; the game continues without that mod.
-        print(f"[ERROR] Mod loading failed, continuing without mods: {e}")
-        if sys.platform == "emscripten":
-            try:
-                import platform
-                platform.window.console.log(f"[gd5 mods] install() raised: {e}")
-                platform.window.console.log(traceback.format_exc())
-            except Exception:
-                # Browser console logging is optional.
-                pass
+    _log(f"[gd5 mods] mods/ dir now contains: {mod_folders()}")

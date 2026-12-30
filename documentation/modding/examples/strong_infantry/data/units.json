@@ -1,0 +1,6 @@
+{
+  "Infantry": {
+    "attack": {"multiply": 1.2},
+    "cost_materials": {"add": 50}
+  }
+}

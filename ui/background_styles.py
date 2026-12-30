@@ -143,6 +143,7 @@ EDITOR_PANEL_STYLES = {
     "convoy_converter": {"color": c.PANEL_THEME_CONFIRM[0], "gradient_strength": DEFAULT_GRADIENT_EDITOR_PANELS},
     "resource_brush": {"color": c.PANEL_THEME_SPECIAL[0], "gradient_strength": DEFAULT_GRADIENT_EDITOR_PANELS},
     "clear_map": {"color": c.PANEL_THEME_DANGER[0], "gradient_strength": DEFAULT_GRADIENT_EDITOR_PANELS},
+    "mod_maker": {"color": c.MODAL_BG, "gradient_strength": DEFAULT_GRADIENT_EDITOR_PANELS},
     "scripted_events": {"color": c.MODAL_BG, "gradient_strength": DEFAULT_GRADIENT_EDITOR_PANELS},
     "scripted_event_lists": {"color": (26, 26, 34), "gradient_strength": DEFAULT_GRADIENT_EDITOR_PANELS},
     "unit_stats": {"color": c.MODAL_BG, "gradient_strength": DEFAULT_GRADIENT_EDITOR_PANELS},

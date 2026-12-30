@@ -969,7 +969,8 @@ class TextField:
     unfocuses. Screens that need Tab-like
     behaviour between fields should defocus other fields themselves on click.
     on_change receives the new text after each edit, for a screen that applies
-    the value while the player types. A disabled field shows muted text and
+    the value while the player types. A numeric field accepts whole numbers, or
+    decimals when `decimal` is set. A disabled field shows muted text and
     ignores edits. Wrapped fields also support caret placement, selection, and
     vertical scrolling.
     """
@@ -977,10 +978,12 @@ class TextField:
     WRAP_SCROLLBAR_WIDTH = 15
 
     def __init__(self, x, y, width, height, initial_text="", numeric=False,
-                max_length=None, on_submit=None, label=None, on_change=None, pad_x=8, font_preset="normal", *, wrap=False):
+                max_length=None, on_submit=None, label=None, on_change=None, pad_x=8, font_preset="normal", *, wrap=False,
+                decimal=False):
         self.rect = pygame.Rect(x, y, width, height)
         self.text = str(initial_text)
         self.numeric = numeric
+        self.decimal = decimal
         self.max_length = max_length
         self.on_submit = on_submit
         self.label = label
@@ -1005,7 +1008,8 @@ class TextField:
 
     def _valid_char(self, ch):
         if self.numeric:
-            return ch.isdigit() or (ch == "-" and not self.text)
+            return (ch.isdigit() or (ch == "-" and not self.text)
+                    or (self.decimal and ch == "." and "." not in self.text))
         return ch.isprintable()
 
     def handle_event(self, event):

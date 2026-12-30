@@ -9,7 +9,7 @@ missing-attribute regressions. Getting there needs three things arranged first:
 2. mod_loader neutralised. main._import_project_modules() calls
    mod_loader.install(), which would otherwise apply whatever happens to be
    sitting in the developer's mods/ folder and make test results depend on local
-   state. Stubbing mod_files() to return nothing is enough -- install() reads the
+   state. Stubbing mod_folders() to return nothing is enough -- install() reads the
    mod set through it and does nothing when it comes back empty.
 3. A real display surface, since several screen constructors call
    pygame.display.get_surface() to snapshot a background.
@@ -63,7 +63,7 @@ def boot():
         return _controller, _surface
 
     import mod_loader
-    mod_loader.mod_files = lambda: []
+    mod_loader.mod_folders = lambda: []
 
     import main
     main._import_project_modules()

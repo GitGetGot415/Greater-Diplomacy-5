@@ -4,6 +4,7 @@ from pathlib import Path
 import webbrowser
 import pygame
 import data.constants as c
+from data.io import mod_assets
 from ui.rendering.font_manager import fonts
 from ui.dialogs.base import open_dialog
 from ui.widgets import text_utils
@@ -90,7 +91,7 @@ class _PersonInfoModal(_MessageModal):
         for image in images:
             path = image["path"]
             if path not in loaded_images:
-                source = pygame.image.load(path)
+                source = mod_assets.load_image(path)
                 scale = _IMAGE_SIZE / max(source.get_size())
                 size = tuple(max(1, round(dimension * scale)) for dimension in source.get_size())
                 loaded_images[path] = pygame.transform.scale(source, size)

@@ -1,9 +1,9 @@
 """Resources, costs, production output, administrative actions, and economy projections."""
 
 import data.constants as c
-import json
 from math import fsum
 import random
+from data.mod_changes import read_library
 from data.state_access import session_for, world_for
 from map_logic import politics
 from data.queries.combat_state import is_province_in_active_combat
@@ -672,8 +672,7 @@ def get_building_stat_defaults(building_library=None):
     """
     if building_library is None:
         # The live library can omit buildings disabled in the previous game.
-        with open(c.BUILDING_DATA_PATH, encoding="utf-8") as handle:
-            building_library = json.load(handle)
+        building_library = read_library(c.BUILDING_DATA_PATH, "building_library")
     families = {}
     for name, stats in building_library.items():
         families.setdefault(base_item_name_from_text(name), []).append((get_building_level(name), stats))

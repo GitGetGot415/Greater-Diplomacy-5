@@ -16,7 +16,7 @@ MUSIC_ASSET_DIR = f"{ASSETS_ROOT_DIR}/music"
 GLOBAL_ASSET_FOLDERS = ("flags", "portraits", "terrains", "symbols", "mouse", "sounds", "file_system")
 
 SOURCE_PACKAGES = ("data", "ui", "screens", "map_logic")
-SOURCE_FILES = ("main.py", "mod_loader.py", "beepbox_audio.py")
+SOURCE_FILES = ("main.py", "mod_loader.py", "modding.py", "beepbox_audio.py")
 DESKTOP_SOURCE_FILES = SOURCE_FILES + ("soloud.py",)
 NATIVE_BINARIES = ("win64-libsoloud.dll", "mac64-libsoloud.dylib", "lin64-libsoloud.so")
 #: The video export program for each platform.system() name. A release ships only its own.

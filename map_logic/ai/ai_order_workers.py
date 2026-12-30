@@ -28,7 +28,7 @@ import threading
 import traceback
 from collections import deque
 
-from data import queries
+from data import mod_changes, queries
 import data.constants as c
 from data.map.history_io import HistoryEncoder
 from data.platform import IS_WEB, available_memory
@@ -38,7 +38,7 @@ from data.session_state import SessionState
 from map_logic.ai import ai_tuning, ai_world
 from map_logic.ai.ai_world import AIWorld
 from map_logic.system32 import combat_rules
-from mod_loader import BASE_DIR, is_mod_active, mod_files
+import mod_loader
 
 #: The session fields that order planning reads. The others can hold keys, tasks, and drafts.
 _SESSION_FIELDS = ("player_country", "active_players", "viewing_country", "tactical_mode", "player_unit",
@@ -316,7 +316,7 @@ def _run_worker(channel):
     """Plan countries until the game closes the channel."""
     # Ctrl+C in a console reaches every process. The game decides when workers stop.
     signal.signal(signal.SIGINT, signal.SIG_IGN)
-    os.chdir(BASE_DIR)
+    os.chdir(mod_loader.BASE_DIR)
     # As in turn_processor, garbage sweeps during a turn free almost nothing.
     # The worker collects once, after it sends its last plan.
     gc.disable()
@@ -325,6 +325,9 @@ def _run_worker(channel):
         try:
             kind, value = channel.recv()
             if kind == "state":
+                if value != mod_loader.active_mods():
+                    mod_loader.use_data_mods(value)
+                    mod_changes.apply_active_mods()
                 state = _WorkerState(channel, channel.recv_bytes())
             elif kind == "plan":
                 channel.send(("done", value, state.plan(value)))
@@ -346,12 +349,11 @@ def _run_worker(channel):
 def enable():
     """Allow workers in this process. Only the running game calls this, after its modules load.
 
-    A worker does not install mods, and the macOS app cannot start another copy
-    of its Python, so both keep planning in one process.
+    The macOS app cannot start another copy of its Python, so it keeps planning in one process.
     """
     global _enabled
     frozen_macos = sys.platform == "darwin" and getattr(sys, "frozen", False)
-    _enabled = not IS_WEB and not frozen_macos and not any(map(is_mod_active, mod_files()))
+    _enabled = not IS_WEB and not frozen_macos
 
 
 def _process_tools():
@@ -411,7 +413,8 @@ def plan_countries(context, countries):
     Returns [(country, plan, released units, contested tiles)] for apply_plans, or None when
     the caller must plan in this process.
     """
-    if not _enabled:
+    # A worker uses the changes of data mods. It does not run mod code, which can change the planner itself.
+    if not _enabled or any(mod.has_code for mod in mod_loader.active_mods()):
         return None
     world = context.ai_world
     if world is None:
@@ -447,7 +450,7 @@ def plan_countries(context, countries):
 def _run_countries(channels, payload, countries, progress):
     """Hand out countries in turn order and answer each worker when the earlier plans it needs exist."""
     for channel in channels:
-        channel.send(("state", None))
+        channel.send(("state", mod_loader.active_mods()))
         channel.send_bytes(payload)
     _processes, wait = _process_tools()
     pending = deque(countries)

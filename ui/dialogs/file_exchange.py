@@ -240,12 +240,15 @@ def import_json_file(game_state, title, on_loaded):
                       extensions=[".json"], on_result=_after_pick)
 
 
-def import_zip_to_dir(game_state, target_parent_dir, extensions, on_success=None):
+def import_zip_to_dir(game_state, target_parent_dir, extensions, on_success=None, *, confirm=None, check=None):
     """Prompts for an archive with one of the extensions and unpacks it into a folder named after it.
 
-    Shared by the save and scenario import buttons. An archive that unpacks to more
+    Shared by the save, scenario, and mod import buttons. An archive that unpacks to more
     than MAX_IMPORT_ZIP_BYTES asks the player first. A folder with that name
     gets the Save Scenario prompt: overwrite it, import a numbered copy, or cancel.
+
+    confirm(file_path, proceed) can ask the player before anything is unpacked.
+    check(staging_folder, target_dir) runs before the folder is put in place. A ValueError from it stops the import.
     """
     def extract(file_path, target_dir, overwrite):
         staging = None
@@ -256,6 +259,8 @@ def import_zip_to_dir(game_state, target_parent_dir, extensions, on_success=None
             os.makedirs(target_parent_dir, exist_ok=True)
             staging = tempfile.mkdtemp(prefix=".import-", dir=target_parent_dir)
             extract_and_flatten_zip(file_path, staging)
+            if check:
+                check(staging, target_dir)
             if overwrite:
                 shutil.rmtree(target_dir)
             os.replace(staging, target_dir)
@@ -278,6 +283,12 @@ def import_zip_to_dir(game_state, target_parent_dir, extensions, on_success=None
         else:
             extract(file_path, target_dir, False)
 
+    def proceed(file_path):
+        if confirm:
+            confirm(file_path, lambda: choose_target(file_path))
+        else:
+            choose_target(file_path)
+
     def _after_pick(file_path):
         if not file_path:
             return
@@ -288,55 +299,25 @@ def import_zip_to_dir(game_state, target_parent_dir, extensions, on_success=None
             return
         if size > MAX_IMPORT_ZIP_BYTES:
             ask_load_large_file("Large Archive", f"This archive unpacks to {format_size(size)}.",
-                                lambda confirmed: choose_target(file_path) if confirmed else None)
+                                lambda confirmed: proceed(file_path) if confirmed else None)
         else:
-            choose_target(file_path)
+            proceed(file_path)
 
     pickers.open_file_browser(game_state, "Select File to Import", downloads_dir(),
                       extensions=extensions, on_result=_after_pick)
 
 
-def import_mod_file(game_state, on_success=None):
-    """Prompts for a .py mod file and copies it into mods/, after a warning that
-    it can run arbitrary code with the user's own permissions on next launch --
-    a mod's first line just names the whole Python module it replaces (see
-    mod_loader.py). Picking one isn't a fully sandboxed action even though the
-    file itself looks like ordinary source: mods are sandboxed by *default*
-    (mod_loader.is_mod_sandboxed falls back to True for anything with no entry
-    yet, matching the Mods screen's default for a freshly imported mod), which
-    blocks filesystem/process access but is a best-effort guard, not a
-    hardened security boundary -- see mod_loader.py's "Sandboxing" section.
+def import_mod(game_state, on_success=None):
+    """Import a mod archive into mods/. A mod that contains Python asks the player first.
 
-    A mod with the same file name is replaced only after an overwrite prompt.
-    The import clears that file name's saved settings, so the mod is disabled by
-    default (mod_loader.is_mod_enabled falls back to
-    False for anything with no entry yet) and has to be enabled on the Mods
-    screen. Even then it doesn't take effect until the game is restarted -- Python only imports a module once per process, so
-    anything already running has already loaded the unmodded version.
+    An imported mod is off and Restricted, also when it replaces a mod with the same name, because it is new code.
+    The Restricted setting is a best-effort guard, not a security boundary -- see mod_loader.py.
     """
-    def _do_copy(file_path):
-        target_name = os.path.basename(file_path)
-        os.makedirs(c.MODS_DIR, exist_ok=True)
-        dest = os.path.join(c.MODS_DIR, target_name)
-
-        def copy():
-            try:
-                # A replaced mod is new code, so clear the old file's settings first:
-                # the import starts off and sandboxed even if the copy then fails.
-                mod_loader.set_mod_enabled(target_name, None)
-                shutil.copy2(file_path, dest)
-                sync_persisted_dir(c.MODS_DIR)
-                dialogs.show_success("Import Success",
-                    "Mod imported. It is off for now. Turn it on in the Mods screen, then restart the game.")
-                if on_success:
-                    on_success()
-            except OSError as e:
-                dialogs.show_error("Import Failed", str(e))
-
-        export_with_overwrite_confirmation(dest, copy)
-
-    def _after_pick(file_path):
-        if not file_path:
+    def confirm(file_path, proceed):
+        with zipfile.ZipFile(file_path) as archive:
+            has_code = any(name.lower().endswith(".py") for name in archive.namelist())
+        if not has_code:
+            proceed()
             return
         if IS_WEB:
             sandbox_note = ("On the web build mods are unrestricted. The mod can use "
@@ -347,20 +328,33 @@ def import_mod_file(game_state, on_success=None):
                             "around these limits, so they do not make a mod safe.")
         dialogs.ask_yes_no(
             "Install Mod",
-            "This mod replaces part of the game's own code. "
+            "This mod contains Python code that can change any part of the game. "
             f"{sandbox_note}\n\n"
             "Only install mods from sources you trust.",
-            lambda confirmed: _do_copy(file_path) if confirmed else None,
+            lambda confirmed: proceed() if confirmed else None,
         )
 
-    pickers.open_file_browser(game_state, "Select Mod (.py) File", downloads_dir(),
-                      extensions=[".py"], on_result=_after_pick)
+    def check(staging, target_dir):
+        mod = mod_loader.read_mod(staging)
+        if not mod.manifest:
+            raise ValueError(f"This file is not a mod. {mod.error}.")
+        # Clear the settings of a replaced mod first: the import starts off and Restricted even if the last step fails.
+        mod_loader.set_mod_enabled(os.path.basename(target_dir), None)
+
+    import_zip_to_dir(game_state, c.MODS_DIR, c.MOD_ARCHIVE_EXTENSIONS, on_success, confirm=confirm, check=check)
+
+
+def export_mod(mod_id, *, game_state=None):
+    """Export a mod folder, with a record of the game functions it was made for."""
+    mod_loader.record_targets(mod_id, c.GAME_VERSION)
+    sync_persisted_dir(c.MODS_DIR)
+    return export_dir_as_zip(mod_loader.mod_path(mod_id), mod_id, c.MOD_ARCHIVE_EXTENSIONS, game_state=game_state)
 
 
 def import_character_portrait(game_state, on_success=None):
     """Prompts for an image file (starting in Downloads) and copies it into
     assets/characters/custom/, where the portrait picker's discover_character_images()
-    picks it up like any curated portrait. Unlike import_mod_file, this needs no
+    picks it up like any curated portrait. Unlike import_mod, this needs no
     trust warning first -- an image can't run code, it can only be displayed.
     A portrait with the same file name is replaced only after an overwrite prompt.
 

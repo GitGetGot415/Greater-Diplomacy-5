@@ -1,0 +1,189 @@
+"""Data mods must change content predictably, and a change that does not fit must never stop the game."""
+
+import json
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from tests import app_harness
+
+import data.constants as c
+import mod_loader
+from data import mod_changes, queries
+from data.runtime_rules import RuntimeRules
+
+
+def mod(mod_id="probe", **data):
+    return mod_loader.Mod(mod_id, "", {"name": mod_id}, data=data)
+
+
+class ChangedValueTests(unittest.TestCase):
+    def test_operations_combine_and_whole_numbers_stay_whole(self):
+        self.assertEqual(mod_changes.changed_value(10, 4), 4)
+        self.assertEqual(mod_changes.changed_value(10, {"multiply": 1.26}), 13)
+        self.assertEqual(mod_changes.changed_value(10, {"add": -4, "multiply": 2}), 16)
+        self.assertEqual(mod_changes.changed_value(0.5, {"add": 0.25}), 0.75)
+        self.assertEqual(mod_changes.changed_value(10, {"add": -50}, minimum=1), 1)
+        self.assertEqual(mod_changes.changed_value(10, {"add": 50}, maximum=20), 20)
+
+    def test_a_change_of_the_wrong_kind_is_refused(self):
+        for value, change in ((10, "ten"), (10, True), (10, {}), (10, {"double": 2}), (10, float("nan")),
+                              (10, {"multiply": float("inf")}), ("text", {"add": 1}), (True, 1), ("text", 5),
+                              (["text"], []), ({"a": 1}, {"set": {}})):
+            with self.subTest(value=value, change=change), self.assertRaises(ValueError):
+                mod_changes.changed_value(value, change)
+
+
+class ContentChangeTests(unittest.TestCase):
+    def setUp(self):
+        app_harness.boot()
+        self.addCleanup(mod_changes._problems.clear)
+
+    def change(self, cache_key, library, *mods):
+        with mock.patch.object(mod_loader, "active_mods", return_value=list(mods)):
+            mod_changes.change_content(cache_key, library)
+        return library
+
+    @staticmethod
+    def units():
+        return {name: {"health": 100, "attack": 10, "metadata": {"family": family}}
+                for name, family in (("Tank I", "Tank"), ("Tank II", "Tank"), ("Truck I", "Truck"))}
+
+    def test_a_family_change_reaches_each_member_and_an_exact_name_applies_last(self):
+        units = self.change("unit_library", self.units(), mod(units={"Tank II": {"attack": {"add": 1}},
+                                                                     "Tank": {"attack": {"multiply": 2}}}))
+        self.assertEqual([stats["attack"] for stats in units.values()], [20, 21, 10])
+
+    def test_two_mods_change_the_same_value_in_order(self):
+        units = self.change("unit_library", self.units(), mod("a", units={"Tank": {"attack": {"multiply": 2}}}),
+                            mod("b", units={"Tank": {"attack": {"add": 5}}}))
+        self.assertEqual(units["Tank I"]["attack"], 25)
+
+    def test_a_dotted_field_reaches_nested_values(self):
+        tree = {"training": {"cost": 5, "unit_training": {"health": 100}, "bonuses": [{"outputs": {"fuel": 1}}]}}
+        self.change("tech_tree", tree, mod(research={"training": {"unit_training.health": {"add": 1},
+                                                                  "bonuses.0.outputs.fuel": 3}}))
+        self.assertEqual(tree["training"]["unit_training"]["health"], 101)
+        self.assertEqual(tree["training"]["bonuses"][0]["outputs"]["fuel"], 3)
+
+    def test_changes_that_do_not_fit_are_reported_and_the_rest_apply(self):
+        units = self.change("unit_library", self.units(), mod(units={
+            "Submarine": {"attack": 1}, "Truck": {"wings": 2, "attack": "many", "health": 0}, "Tank": 5}))
+        self.assertEqual(units["Truck I"], {"health": 1, "attack": 10, "metadata": {"family": "Truck"}})
+        self.assertEqual(len(mod_changes.problems("probe")), 4)
+
+    def test_text_accepts_lines_and_refuses_unknown_keys(self):
+        text = {"_README": ["notes"], "TIMEOUT": "Timeout.", "GREETING": ["Hello."]}
+        self.change("ai_responses", text, mod(text={"TIMEOUT": ["Late.", "Too late."], "GREETING": "Hi.",
+                                                    "_README": "x", "GONE": "x"}))
+        self.assertEqual(text, {"_README": ["notes"], "TIMEOUT": ["Late.", "Too late."], "GREETING": "Hi."})
+        self.assertEqual(len(mod_changes.problems("probe")), 2)
+
+    def test_text_that_would_stop_the_game_is_refused(self):
+        group = {"when": {"at_war": True}, "lines": ["War with {enemy}."]}
+        original = [group, {"lines": ["Hello {enemy}."]}]
+        for entry in ("Hi {enemy}.", "Hi.", ["A", "B {enemy}"], [group, "Hi."]):
+            with self.subTest(entry=entry):
+                self.assertIsNone(mod_changes.text_problem(original, entry))
+        for entry in ("Hi {friend}.", "Hi {", "Hi {}.", "Hi {enemy!z}.", "Hi {enemy:d}.", [], [group], 5, [5],
+                      [{"lines": []}], [{"when": "always", "lines": "Hi."}], ["Hi.", None]):
+            with self.subTest(entry=entry):
+                self.assertTrue(mod_changes.text_problem(original, entry))
+
+    def test_every_real_text_entry_keeps_its_meaning_in_groups(self):
+        for name, entry in queries.read_shipped_json("ai_responses").items():
+            if not name.startswith("_"):
+                with self.subTest(name=name):
+                    groups = mod_changes.text_groups(entry)
+                    self.assertEqual(mod_changes.text_groups(mod_changes.text_entry(groups)), groups)
+                    self.assertIsNone(mod_changes.text_problem(entry, entry))
+
+    def test_every_real_family_and_number_field_accepts_a_change(self):
+        for cache_key, path in (("unit_library", c.UNIT_DATA_PATH), ("building_library", c.BUILDING_DATA_PATH),
+                                ("tech_tree", c.RESEARCH_TEMPLATE_PATH)):
+            with open(path, encoding="utf-8") as handle:
+                library = json.load(handle)
+            changes = {}
+            for name, entry in library.items():
+                family = changes.setdefault(mod_changes.content_family(cache_key, name, entry), {})
+                family.update({field: {"add": 1} for field, value in entry.items() if mod_changes._is_number(value)})
+            before = json.loads(json.dumps(library))
+            self.change(cache_key, library, mod(**{mod_changes.CONTENT_FILES[cache_key]: changes}))
+            with self.subTest(library=cache_key):
+                self.assertEqual(mod_changes.problems("probe"), [])
+                for name, entry in before.items():
+                    for field, value in entry.items():
+                        if mod_changes._is_number(value):
+                            self.assertAlmostEqual(library[name][field], value + 1)
+
+    def test_a_map_setting_still_overrides_a_mod(self):
+        buildings = mod_changes.read_library(c.BUILDING_DATA_PATH, "building_library")
+        name, stats = next((name, stats) for name, stats in buildings.items() if stats["time"] > 1)
+        family = queries.get_base_item_name(name)
+        stats["time"] += 5
+        runtime = RuntimeRules()
+        defaults = {"unit_library": queries.get_unit_library(), "building_library": buildings, "tech_tree": queries.get_tech_tree()}
+        runtime.rebuild({}, defaults)
+        self.assertEqual(runtime.libraries["building_library"][name]["time"], stats["time"])
+        runtime.rebuild({queries.MAP_DEFAULTS_KEY: {"building_turn_overrides": {family: 3}}}, defaults)
+        self.assertEqual(runtime.libraries["building_library"][name]["time"], 3)
+
+
+class RuleTests(unittest.TestCase):
+    def setUp(self):
+        app_harness.boot()
+        self.addCleanup(mod_changes.apply_rules, vars(c))
+
+    def apply(self, **rules):
+        with mock.patch.object(mod_loader, "active_mods", return_value=[mod(rules=rules)] if rules else []):
+            mod_changes.apply_rules(vars(c))
+
+    def test_every_rule_exists_inside_its_limits(self):
+        for name, rule in mod_changes.RULES.items():
+            with self.subTest(rule=name):
+                self.assertTrue(mod_changes._is_number(getattr(c, name)))
+                self.assertLessEqual(rule.minimum, mod_changes.base_rule(name))
+                self.assertGreaterEqual(rule.maximum, mod_changes.base_rule(name))
+
+    def test_no_module_keeps_its_own_copy_of_a_rule(self):
+        # A rule changes without a restart, so a copy made while a module loads would keep the old value.
+        import ast
+        root = Path(mod_loader.BASE_DIR)
+        copies = []
+
+        def visit(node, path, inside):
+            if (not inside and isinstance(node, ast.Attribute) and node.attr in mod_changes.RULES
+                    and isinstance(node.value, ast.Name) and node.value.id == "c"):
+                copies.append(f"{path}: {node.attr}")
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                for default in (*node.args.defaults, *filter(None, node.args.kw_defaults)):
+                    visit(default, path, inside)
+                for child in node.body if isinstance(node.body, list) else [node.body]:
+                    visit(child, path, True)
+                return
+            for child in ast.iter_child_nodes(node):
+                visit(child, path, inside)
+
+        for package in mod_loader.GAME_PACKAGES:
+            for path in (root / package).rglob("*.py"):
+                visit(ast.parse(path.read_text(encoding="utf-8-sig")), path.relative_to(root), False)
+        self.assertEqual(copies, [])
+
+    def test_a_rule_changes_within_its_limits_and_returns_to_the_game_value(self):
+        name, rule = next(iter(mod_changes.RULES.items()))
+        original = getattr(c, name)
+        self.apply(**{name: {"set": rule.maximum + 1000}})
+        self.assertEqual(getattr(c, name), rule.maximum)
+        self.apply()
+        self.assertEqual(getattr(c, name), original)
+
+    def test_a_mod_cannot_change_a_constant_that_is_not_a_rule(self):
+        original = c.SAVES_DIR
+        self.addCleanup(mod_changes._problems.clear)
+        self.apply(SAVES_DIR="elsewhere", GAME_VERSION="v0")
+        self.assertEqual(c.SAVES_DIR, original)
+        self.assertEqual(len(mod_changes.problems("probe")), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

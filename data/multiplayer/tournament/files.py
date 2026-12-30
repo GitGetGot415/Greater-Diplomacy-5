@@ -18,6 +18,7 @@ import tempfile
 import zlib
 import pygame
 import data.constants as c
+import mod_loader
 from data import migrations, queries
 from data.map import history_io, load_map
 from data.number_utils import format_size
@@ -300,6 +301,8 @@ def export_tournament(context, file_path, master_key, keys_dict):
     # The main snapshot is shared with all player keys. Deliver private
     # choices and progress to the host and their respective owners separately.
     peace_choices, focus_progress, llm_behavior, llm_diagnostics = {}, {}, {}, {}
+    # Mod code can store anything here, including data that players must not see. Only games with mods have it.
+    mod_data = {"mod_data": save_dict.pop("mod_data")} if "mod_data" in save_dict else {}
     for cid, country in save_dict["nation_data"].items():
         if (country.get("peace_choices") or country.get("focus_progress")
                 or LLM_BEHAVIOR_FIELD in country or LLM_REPLY_DIAGNOSTICS_FIELD in country):
@@ -366,7 +369,7 @@ def export_tournament(context, file_path, master_key, keys_dict):
             "role": "HOST",
             "enc_session": encrypt_dict({"sk": session_key, "keys_dict": keys_dict, "peace_choices": peace_choices,
                                          "focus_progress": focus_progress, LLM_BEHAVIOR_FIELD: llm_behavior,
-                                         LLM_REPLY_DIAGNOSTICS_FIELD: llm_diagnostics}, master_key)
+                                         LLM_REPLY_DIAGNOSTICS_FIELD: llm_diagnostics, **mod_data}, master_key)
         },
         key_index(c.TOURNAMENT_SPECTATOR_KEY, key_salt): {
             "role": c.TOURNAMENT_SPECTATOR_ROLE,
@@ -533,6 +536,8 @@ def load_tournament(file_path, key, *, allow_large=False):
     if not isinstance(country_data, dict):
         return False, None, None, None, None, "Invalid tournament country data"
     if role == "HOST":
+        if "mod_data" in decrypted_session:
+            game_data["mod_data"] = decrypted_session["mod_data"]
         for field, expected, label in ((LLM_BEHAVIOR_FIELD, str, "LLM behavior"),
                                        (LLM_REPLY_DIAGNOSTICS_FIELD, dict, "LLM reply diagnostics")):
             records = decrypted_session.get(field, {})
@@ -621,6 +626,8 @@ def export_move_file(context, file_path, player_key):
     queries.normalize_saved_diplomacy(context)
     commands = collect_map_commands(context, cid)
     player_data = {"game_version": c.GAME_VERSION, "player_intents": commands, "country_id": cid}
+    if mods := mod_loader.gameplay_mods():
+        player_data["mods"] = mods
 
     session_key = context.session.multiplayer_session_key
     if session_key:
@@ -665,7 +672,7 @@ def _move_context_error(context, player_data, country_id):
 
 
 def load_move_files(context, move_file_paths, keys_dict, *, accept_older_versions=False, accept_large=False,
-                    loaded_countries=()):
+                    accept_other_mods=False, loaded_countries=()):
     """
     Loads a list of .gd5move files and applies their orders to the host's map.
 
@@ -673,6 +680,7 @@ def load_move_files(context, move_file_paths, keys_dict, *, accept_older_version
     accept_older_versions converts moves from older releases. They are then validated normally.
     A move whose stamp differs from the host's version, or has no stamp, needs this approval.
     accept_large reads a move file or record over its size limit after the host or player confirms it.
+    accept_other_mods loads moves that a player made with other gameplay mods than the host's.
     loaded_countries preserves batch duplicate checks during a host's review callbacks.
     """
     world_state = world_for(context)
@@ -753,6 +761,13 @@ def load_move_files(context, move_file_paths, keys_dict, *, accept_older_version
                    f"This move was made with {made_with}. The host runs {c.GAME_VERSION}. "
                    "The host can convert it. The converted move must then pass all normal checks.",
                    override="version")
+            continue
+        # Only a player with gameplay mods lists them.
+        player_mods, host_mods = player_data.get("mods", []), mod_loader.gameplay_mods()
+        if player_mods != host_mods and not accept_other_mods:
+            reject(file_path, cid,
+                   f"This move was made with {mod_loader.mod_names(player_mods)}. The host uses {mod_loader.mod_names(host_mods)}. "
+                   "The host can load it. The move must then pass all normal checks.", override="mods")
             continue
         try:
             migrations.upgrade_move(player_data, queries.get_unit_library(context))

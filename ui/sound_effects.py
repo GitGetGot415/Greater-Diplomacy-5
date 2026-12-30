@@ -12,7 +12,7 @@ import numpy as np
 import pygame
 
 import data.constants as c
-from data.io import starting_defaults
+from data.io import mod_assets, starting_defaults
 from ui import browser_sound_effects, music_playback
 
 soloud_engine = None
@@ -162,6 +162,13 @@ def _ui_sound_volume(kind):
     return global_sfx_volume * sound_volume_multipliers.get(_ui_sound_filename(kind), 1.0)
 
 
+def load_soloud_sound(sound, path):
+    """Load a mod's copy of a sound, or the game's own file. SoLoud returns 0 when it can read a file."""
+    file = mod_assets.replacement(path)
+    if file is None or sound.load(file) != 0:
+        sound.load(path)
+
+
 def load_music_ui_sounds(sound_factory, *, soloud=False):
     """Load named control effects when the audio backend starts."""
     sounds = music_ui_sounds if soloud else pygame_music_ui_sounds
@@ -171,7 +178,7 @@ def load_music_ui_sounds(sound_factory, *, soloud=False):
     for kind, path in MUSIC_UI_SOUND_PATHS.items():
         if soloud:
             sound = sound_factory()
-            sound.load(path)
+            load_soloud_sound(sound, path)
         else:
             sound = sound_factory(path)
         sounds[kind] = sound
@@ -180,7 +187,7 @@ def load_music_ui_sounds(sound_factory, *, soloud=False):
 
 def _load_pygame_ui_sound(path):
     try:
-        return music_playback.load_pygame_sound(path)
+        return mod_assets.load(path, music_playback.load_pygame_sound)
     except (pygame.error, OSError) as error:
         print(f"Cannot load UI sound {path}: {error}")
         return None
@@ -197,8 +204,8 @@ def load_pygame_ui_sounds():
 
 def load_browser_ui_sounds():
     """Give every effect to the browser, which then plays all UI sounds."""
-    browser_sound_effects.load({
-        "click": c.SOUND_CLICK_PATH, "slider": c.SOUND_SLIDER_PATH, **MUSIC_UI_SOUND_PATHS})
+    sounds = {"click": c.SOUND_CLICK_PATH, "slider": c.SOUND_SLIDER_PATH, **MUSIC_UI_SOUND_PATHS}
+    browser_sound_effects.load({kind: mod_assets.replacement(path) or path for kind, path in sounds.items()})
 
 
 def _soloud_battle_slot(group):
@@ -298,6 +305,25 @@ def play_ui_sound(kind="click", volume_scale=1.0):
                 sound.play()
             else:
                 _play_pygame_battle_sound(battle_group, sound)
+
+
+def open_sound_file(path):
+    """Return a function that plays any sound file at the sound effects volume. Raises ValueError for an unreadable file."""
+    try:
+        if not c.USE_SOLOUD:
+            sound = music_playback.load_pygame_sound(path)
+            sound.set_volume(min(1.0, global_sfx_volume))
+            return sound.play
+        # The library is absent in the web build, and main.py falls back to Pygame when it cannot load.
+        from soloud import Wav
+        wave = Wav()
+        if wave.load(path) != 0:
+            raise ValueError("the audio library cannot read it")
+        return lambda: soloud_engine.play(wave, aVolume=global_sfx_volume)
+    except Exception as error:
+        # Each audio library reports an unreadable file in its own way.
+        raise ValueError(str(error)) from error
+
 
 def set_pygame_ui_sounds(click, slider):
     """Sets pygame UI sound sources and invalidates their pitch variants."""

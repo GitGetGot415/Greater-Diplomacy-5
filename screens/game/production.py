@@ -13,6 +13,7 @@ from ui.widgets.ui_elements import (
     draw_stat_separator,
     make_back_button,
 )
+from screens.editors import mod_maker
 from screens.game import recruit_ui
 from ui.rendering.font_manager import fonts
 from data import queries
@@ -39,6 +40,9 @@ BAR_WIDTH = 570
 BAR_HEIGHT = 30
 BAR_TEXT_PAD_X = 15
 AIR_DAMAGE_LABEL_GAP = 8
+# While a mod is open in the Mod Maker, a button at the end of each stat bar opens that row's item there.
+MOD_EDIT_SIZE = (44, 30)
+MOD_EDIT_GAP = 6
 
 # Infantry/Artillery/missile rows: variant mode toggles ("Mot"/"Mec"/"IFV",
 # Artillery's single "Hvy", or "SR"/"MR"/"IR"/"IC") sit where the button
@@ -300,6 +304,17 @@ class Production_Screen(Screen):
         self.elements.append(btn)
         return btn
 
+    def _add_mod_edit_button(self, category, item, bar_rect):
+        """Shorten a stat bar and put the open mod's Edit button after it."""
+        if self.editable_mod is None:
+            return
+        width, _height = MOD_EDIT_SIZE
+        bar_rect.width -= width + MOD_EDIT_GAP
+        self._add_scroll_button(bar_rect.right + MOD_EDIT_GAP, self._list_y, "purple", "Edit",
+                                lambda: mod_maker.open_mod_maker(self, self.editable_mod, self.refresh_ui, game=self.map_screen,
+                                                                 category=category, item=item),
+                                size=MOD_EDIT_SIZE, font_preset="tiny")
+
     def refresh_ui(self):
         self.btn_back = make_back_button(self.exit_screen)
         self.view_mode_buttons = view_mode_buttons.build(
@@ -309,6 +324,7 @@ class Production_Screen(Screen):
 
         self.active_bars = []
         self.air_damage_labels = {}
+        self.editable_mod = mod_maker.editable_mod(self.map_screen)
         self._list_y = LIST_START_Y
 
         self.admin_start_y = self._list_y
@@ -341,10 +357,12 @@ class Production_Screen(Screen):
         return self.can_edit_realtime() and production_actions.production_permission(
             self.map_screen, self.target_province.get("owner"), self.target_province)
 
-    def _add_building_row(self, color, text, callback, stats, *, enabled):
+    def _add_building_row(self, color, text, callback, stats, *, enabled, building=None):
         button = self._add_scroll_button(LIST_X, self._list_y, color, text, callback)
         button.apply_state(enabled=enabled, color=color)
         bar_rect = pygame.Rect(LIST_X + BAR_OFFSET_X, self._list_y, BAR_WIDTH, BAR_HEIGHT)
+        if building:
+            self._add_mod_edit_button("buildings", queries.get_base_item_name(building), bar_rect)
         self.active_bars.append((bar_rect, stats, self._list_y, "BUILDING"))
         self._list_y += ROW_STEP_Y
 
@@ -396,7 +414,7 @@ class Production_Screen(Screen):
             enabled = not blocker and self._can_produce()
             label = "Building..." if blocker == "queued" else queries.get_condensed_building_name(target)
             self._add_building_row("orange" if enabled else "grey", label,
-                                   lambda t=target: self.start_construction(t), data, enabled=enabled)
+                                   lambda t=target: self.start_construction(t), data, enabled=enabled, building=target)
 
     def _add_unit_row(self, unit_name, btn_color, x_offset=0):
         province = self.target_province
@@ -419,6 +437,7 @@ class Production_Screen(Screen):
         # row's Mot/Mec toggles push its button right) so every bar's right
         # edge still lines up regardless of which row it belongs to.
         bar_rect = pygame.Rect(LIST_X + BAR_OFFSET_X + x_offset, self._list_y, BAR_WIDTH - x_offset, BAR_HEIGHT)
+        self._add_mod_edit_button("units", queries.get_base_item_name(unit_name), bar_rect)
         self.active_bars.append((bar_rect, stats, self._list_y, "UNIT"))
         self._list_y += ROW_STEP_Y
 

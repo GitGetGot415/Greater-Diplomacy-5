@@ -11,6 +11,7 @@ import os
 import pygame
 
 import data.constants as c
+from data.io import mod_assets
 from ui.widgets import text_utils
 from ui.navigation.modal_screen import ModalScreen
 from ui.widgets.ui_elements import Button
@@ -34,7 +35,7 @@ def _label_for(rel_path):
 
 
 def _load_thumbnail(path, max_w, max_h):
-    raw = pygame.image.load(path).convert_alpha()
+    raw = mod_assets.load_image(path).convert_alpha()
     w, h = raw.get_size()
     if w <= 0 or h <= 0:
         return raw

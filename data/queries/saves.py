@@ -2,6 +2,8 @@
 
 import copy
 import data.constants as c
+import mod_loader
+import modding
 from data.io import standalone_music
 from data.state_access import session_for, world_for
 from data.queries.countries import INTERESTING_COUNTRY_RANKS
@@ -311,6 +313,11 @@ def build_saved_world_fields(context, *, include_provinces=True):
         "script_variables": world.script_variables,
         "tactical_player_unit_id": saved_tactical_player_unit_id(context),
     }
+    # Only games with mods have these.
+    if world.mod_data:
+        fields["mod_data"] = modding.saved_copies(world.mod_data)
+    if world.fired_mod_events:
+        fields["fired_mod_events"] = world.fired_mod_events
     if include_provinces:
         fields["provinces"] = {province["json_key"]: build_saved_province_data(province)
                                for province in world.map_data.values()}
@@ -369,6 +376,9 @@ def build_save_dict(context, *, include_provinces=True, compact_nations=False, i
     }
     if world_state.ironman_mode:
         save_dict["ironman_mode"] = world_state.ironman_mode
+    # A scenario can move to players without these mods, so only a game lists them.
+    if not session_state.is_editor and (mods := mod_loader.gameplay_mods()):
+        save_dict["mods"] = mods
     if world_state.default_focus_tree:
         save_dict["default_focus_tree"] = copy.deepcopy(world_state.default_focus_tree)
     if include_local_preferences:
@@ -406,6 +416,8 @@ def player_snapshot_projection(context, snapshot, country_id, *, player_supply=N
     result.pop("tactical_player_unit_id", None)
     visible = queries.viewer_visible_provinces(world_state, country_id)
     result["player_supply"] = queries.SupplySnapshot(context).player_summary(country_id, visible, player_supply)
+    # Mod code can store anything here, including data that this player must not see.
+    result.pop("mod_data", None)
     # Only the map editor uses these settings, and a background image can be large.
     result.pop("standalone_export_settings", None)
     metadata = result.get("scenario_metadata")

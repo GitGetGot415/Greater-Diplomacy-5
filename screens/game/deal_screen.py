@@ -40,7 +40,7 @@ from ui.bars import ui_bars
 from ui.navigation.screen_runner import _run_pygame_sub_screen
 from ui.widgets.ui_elements import Button, draw_text_box, make_choice_button, process_text_input
 
-from map_logic.ai.scripted_events import scripted_event_response_preview
+from map_logic.ai.scripted_events import has_events, scripted_event_response_preview
 from data.number_utils import count_label
 
 
@@ -886,7 +886,7 @@ class Deal_Screen(MapOverlayScreen):
             self.verdict_color = c.UI_TEXT_MUTED
             return
 
-        if (self.map_screen.world.nation_data[self.target_nation].get("scripted_events")
+        if (has_events(self.map_screen.world, self.target_nation)
                 and queries.get_scenario_flag(
                     "use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS,
                     self.map_screen.world.scenario_settings)):

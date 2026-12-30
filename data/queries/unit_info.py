@@ -2,12 +2,12 @@
 
 import collections
 import data.constants as c
-import json
 import re
 import sys
 from data.state_access import world_for
 from data import migrations
 from data.migrations import normalize_air_category
+from data.mod_changes import read_library
 from data.runtime_rules import ActiveLibrary, for_world
 from data.queries.content import uses_map_defaults
 from data import queries
@@ -17,8 +17,7 @@ def get_unit_range_defaults(unit_library=None):
     """Read editable range families from the complete, unmodified unit library."""
     if unit_library is None:
         # The live cache can contain scenario overrides or omit disabled units.
-        with open(c.UNIT_DATA_PATH, encoding="utf-8") as handle:
-            unit_library = json.load(handle)
+        unit_library = read_library(c.UNIT_DATA_PATH, "unit_library")
     families = collections.defaultdict(list)
     for name, stats in unit_library.items():
         families[get_base_item_name(name)].append((name, stats))

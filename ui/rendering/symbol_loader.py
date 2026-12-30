@@ -5,6 +5,7 @@ import json
 from fnmatch import fnmatchcase
 import numpy as np
 import data.constants as c
+from data.io import mod_assets
 
 from data import queries, research_display
 from data.queries import get_base_item_name
@@ -121,7 +122,7 @@ def load_symbols():
         for file in os.listdir(BUILDINGS_DIR):
             if file.endswith(".png"):
                 name = os.path.splitext(file)[0]
-                img = pygame.image.load(os.path.join(BUILDINGS_DIR, file)).convert_alpha()
+                img = mod_assets.load_image(os.path.join(BUILDINGS_DIR, file)).convert_alpha()
                 SYMBOLS[name] = img
 
     _load_research_display("classic", CLASSIC_UNIT_ART_DIR)
@@ -143,7 +144,7 @@ def _load_flat_symbols(path):
         if file.endswith(".png"):
             name = os.path.splitext(file)[0]
             # Load and keep transparency
-            img = pygame.image.load(os.path.join(path, file)).convert_alpha()
+            img = mod_assets.load_image(os.path.join(path, file)).convert_alpha()
             SYMBOLS[name] = img
 
 
@@ -155,7 +156,7 @@ def _load_army_symbols(path):
         if file.lower().endswith(".png"):
             name = os.path.splitext(file)[0]
             SYMBOLS[f"{c.ARMY_SYMBOL_KEY_PREFIX}{name}"] = (
-                pygame.image.load(os.path.join(path, file)).convert_alpha())
+                mod_assets.load_image(os.path.join(path, file)).convert_alpha())
 
 
 def _load_variant(style, style_dir, name_key, entry, cultures=None):
@@ -197,7 +198,7 @@ def _load_variant(style, style_dir, name_key, entry, cultures=None):
         return None
 
     try:
-        surface = pygame.image.load(img_path).convert_alpha()
+        surface = mod_assets.load_image(img_path).convert_alpha()
     except pygame.error as e:
         # Same posture as the missing-file branch above: one art file the
         # running platform can't decode shouldn't take the entire game down.
