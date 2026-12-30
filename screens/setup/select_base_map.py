@@ -92,7 +92,7 @@ class Select_Base_Map(ScenarioLibraryScreen):
         self.elements.extend([
             make_back_button(self.exit_screen),
             browse_button,
-            Button(c.SCREEN_WIDTH - 324, 24, (160, 40), "green", "Import .zip", self.import_custom_map,
+            Button(c.SCREEN_WIDTH - 324, 24, (160, 40), "green", "Import", self.import_custom_map,
                    font_preset="button_small"),
             Button(c.SCREEN_WIDTH - 152, 24, (128, 40), "grey", "Refresh", self.reload_entries,
                    font_preset="button_small"),
@@ -105,7 +105,7 @@ class Select_Base_Map(ScenarioLibraryScreen):
 
     def import_custom_map(self):
         self.set_sub_state("CUSTOM_MAPS")
-        file_exchange.import_zip_to_dir(self, self.managed_dir, self.reload_entries)
+        file_exchange.import_zip_to_dir(self, self.managed_dir, c.MAP_ARCHIVE_EXTENSIONS, self.reload_entries)
 
     def manage_selected(self, handler):
         if self.sub_state == "CUSTOM_MAPS":
@@ -134,8 +134,8 @@ class Select_Base_Map(ScenarioLibraryScreen):
         )
 
     def export_scenario_zip(self, scenario_name):
-        file_exchange.export_dir_as_zip(os.path.join(self.managed_dir, scenario_name),
-                                        f"{scenario_name}_scenario.zip", game_state=self)
+        file_exchange.export_dir_as_zip(os.path.join(self.managed_dir, scenario_name), scenario_name,
+                                        c.MAP_ARCHIVE_EXTENSIONS, game_state=self)
 
     def browse_map(self):
         def picked(path):

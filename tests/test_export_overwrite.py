@@ -110,7 +110,7 @@ class ExportOverwriteTests(unittest.TestCase):
         source_dir = self.root / "save"
         source_dir.mkdir()
         (source_dir / "fixture.txt").write_text("new archive content")
-        file_exchange.export_dir_as_zip(str(source_dir), destination.name)
+        file_exchange.export_dir_as_zip(str(source_dir), destination.stem, (".zip",))
         self.assertEqual(destination.read_bytes(), b"original archive")
         self.ask.call_args.kwargs["on_result"](True)
         with zipfile.ZipFile(destination) as archive:
@@ -123,7 +123,7 @@ class ExportOverwriteTests(unittest.TestCase):
         (source / "meta.json").write_text('{"name": "fixture"}')
         destination = source / "export.zip"
         self.picker.side_effect = lambda *_args, **kwargs: kwargs["on_result"](str(destination))
-        file_exchange.export_dir_as_zip(str(source), "export.zip")
+        file_exchange.export_dir_as_zip(str(source), "export", (".zip",))
         with zipfile.ZipFile(destination) as archive:
             self.assertEqual(archive.namelist(), ["meta.json"])
 
@@ -355,10 +355,11 @@ class ZipImportOverwriteTests(ImportOverwriteTestCase):
         with zipfile.ZipFile(self.source, "w") as archive:
             archive.writestr("Campaign/map_data.json", "new")
         self.reload = mock.Mock()
+        self.extensions = c.SAVE_ARCHIVE_EXTENSIONS
 
     def import_zip(self, *answers):
         self.answers = list(answers)
-        file_exchange.import_zip_to_dir(None, str(self.saves), self.reload)
+        file_exchange.import_zip_to_dir(None, str(self.saves), self.extensions, self.reload)
 
     def folder(self, path):
         return {item.name: item.read_text() for item in path.iterdir()}
@@ -376,6 +377,17 @@ class ZipImportOverwriteTests(ImportOverwriteTestCase):
         self.ask.assert_not_called()
         self.assertEqual(self.folder(self.saves / "Fresh"), {"map_data.json": "new"})
         self.reload.assert_called_once()
+
+    def test_each_archive_type_exports_and_imports_again(self):
+        for extensions in (c.SAVE_ARCHIVE_EXTENSIONS, c.MAP_ARCHIVE_EXTENSIONS):
+            for extension in extensions:
+                with self.subTest(extension=extension):
+                    self.source = self.root / "Downloads" / f"{extensions[0][1:]} as {extension[1:]}{extension}"
+                    self.extensions = extensions
+                    file_exchange.export_dir_as_zip(str(self.old), self.source.stem, extensions)
+                    self.import_zip()
+                    self.assertEqual(self.folder(self.saves / self.source.stem), self.folder(self.old))
+        self.error.assert_not_called()
 
     def test_archive_entry_paths_cannot_leave_the_import_folder(self):
         # Relative and absolute entry names that resolve into self.root would escape the import folder.

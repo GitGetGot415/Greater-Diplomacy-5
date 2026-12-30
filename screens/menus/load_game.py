@@ -59,11 +59,11 @@ class Load_Game(ContentBrowserScreen):
         return c.SAVES_DIR
 
     def refresh_ui(self):
-        self.build_browser(self.managed_dir, "No saves yet. Save a game or import a .zip archive.")
+        self.build_browser(self.managed_dir, "No saves yet. Save a game or import a .gd5save or .zip file.")
         browse_button = Button(c.SCREEN_WIDTH - 496, 24, (160, 40), "blue", "Browse...", self.browse_save,
                                font_preset="button_small")
-        import_button = Button(c.SCREEN_WIDTH - 324, 24, (160, 40), "green", "Import .zip",
-                               lambda: file_exchange.import_zip_to_dir(self, self.managed_dir, self.reload_entries),
+        import_button = Button(c.SCREEN_WIDTH - 324, 24, (160, 40), "green", "Import",
+                               lambda: file_exchange.import_zip_to_dir(self, self.managed_dir, c.SAVE_ARCHIVE_EXTENSIONS, self.reload_entries),
                                font_preset="button_small")
         # A standalone game plays only its own scenario, so it cannot open saves from other folders or archives.
         browse_button.apply_state(enabled=not IS_WEB and not self.is_standalone and not self.preview)
@@ -111,8 +111,8 @@ class Load_Game(ContentBrowserScreen):
             self.call_selected(self.load_specific_save)
 
     def export_save_zip(self, folder_name):
-        file_exchange.export_dir_as_zip(os.path.join(self.managed_dir, folder_name), f"{folder_name}.zip",
-                                        game_state=self)
+        file_exchange.export_dir_as_zip(os.path.join(self.managed_dir, folder_name), folder_name,
+                                        c.SAVE_ARCHIVE_EXTENSIONS, game_state=self)
 
     def browse_save(self):
         file_exchange.open_saved_content_folder(

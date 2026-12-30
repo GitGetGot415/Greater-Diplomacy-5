@@ -69,6 +69,8 @@ GAME_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__
 # .zip	        # Zip.png
 # .json	        # JSON.png
 # .py	        # Python.png
+# .gd5save	    # gd5save.png
+# .gd5map	    # gd5map.png
 # .gd5tour	    # gd5tour.png
 # .gd5move	    # gd5move.png
 # .svg	        # SVG.png
@@ -86,6 +88,8 @@ EXTENSION_ICONS = {
     ".zip": "Zip.png",
     ".json": "JSON.png",
     ".py": "Python.png",
+    ".gd5save": "gd5save.png",
+    ".gd5map": "gd5map.png",
     ".gd5tour": "gd5tour.png",
     ".gd5move": "gd5move.png",
     ".svg": "SVG.png",
@@ -175,7 +179,7 @@ def _same_path(a, b):
 
 def _file_type_label(name):
     extension = os.path.splitext(name)[1]
-    return f"{extension[1:].upper()} file" if extension else "File"
+    return f"{extension.lower()} file" if extension else "File"
 
 
 def _read_entry(dir_entry):
@@ -402,7 +406,8 @@ class FileBrowserScreen(ModalScreen):
         self.cursor = None
         self.anchor = None
         self.show_hidden = False
-        self.show_all_types = False
+        # The extensions the list shows, or None for all files. A save uses the first one by default.
+        self.type_filter = self._type_options()[0][1] if self.extensions else None
         self.type_menu_open = False
         self.sort_key = "name"
         self.sort_descending = False
@@ -489,9 +494,7 @@ class FileBrowserScreen(ModalScreen):
         return name if self.current_dir == DRIVE_VIEW else os.path.join(self.current_dir, name)
 
     def _matches_filter(self, name):
-        if self.extensions is None or self.show_all_types:
-            return True
-        return name.lower().endswith(self.extensions)
+        return self.type_filter is None or name.lower().endswith(self.type_filter)
 
     def _load_entries(self):
         self.status = ""
@@ -609,7 +612,7 @@ class FileBrowserScreen(ModalScreen):
                 self._navigate(os.path.dirname(path))  # A file names the folder holding it.
                 return
             if not self._matches_filter(os.path.basename(path)):
-                self.show_all_types = True  # A typed file always wins over the filter.
+                self.type_filter = None  # A typed file always wins over the filter.
             self._navigate(os.path.dirname(path))
             self.selected.add(path)
             self.cursor = self.anchor = path
@@ -741,22 +744,35 @@ class FileBrowserScreen(ModalScreen):
         self._load_entries()
         self.refresh_ui()
 
-    def _set_show_all_types(self, show_all):
-        self.show_all_types = show_all
+    def _set_type_filter(self, type_filter):
+        self.type_filter = type_filter
         self.type_menu_open = False
+        if self.mode == "save_file" and type_filter:
+            self._change_name_extension(type_filter[0])
         self.scroll.value = 0
         self._load_entries()
         self.refresh_ui()
+
+    def _change_name_extension(self, extension):
+        """Give the save name the chosen file type. A name without a known type gets it on save."""
+        name = self.name_field.text
+        current = next((e for e in self.extensions if name.lower().endswith(e)), extension)
+        if current != extension:
+            self.name_field.text = name[:-len(current)] + extension
+            self._name_changed(self.name_field.text)
 
     def _toggle_type_menu(self):
         self.type_menu_open = not self.type_menu_open
         self.refresh_ui()
 
     def _type_options(self):
-        """The file type menu, as (label, show_all_types) pairs."""
-        patterns = " ".join("*" + e for e in self.extensions)
-        name = f"{self.extensions[0][1:].upper()} files" if len(self.extensions) == 1 else "Supported files"
-        return [(f"{name} ({patterns})", False), ("All files (*.*)", True)]
+        """The file type menu, as (label, type_filter) pairs. A save has one line for each type it can write."""
+        groups = [(e,) for e in self.extensions] if self.mode == "save_file" else [self.extensions]
+        options = []
+        for group in groups:
+            name = f"{group[0]} files" if len(group) == 1 else "Supported files"
+            options.append((f"{name} ({' '.join('*' + e for e in group)})", group))
+        return options + [("All files (*.*)", None)]
 
     # ------------------------------------------------------------------ #
     #                              CONFIRM                               #
@@ -809,7 +825,7 @@ class FileBrowserScreen(ModalScreen):
                     self._navigate(result)
                     return
                 if self.extensions and not result.lower().endswith(self.extensions):
-                    result += self.extensions[0]
+                    result += (self.type_filter or self.extensions)[0]
             if name_changed:
                 self._name_confirmation_open = True
 
@@ -1109,7 +1125,7 @@ class FileBrowserScreen(ModalScreen):
         font = fonts.get("button_small")
         options = self._type_options()
         size = (self.form_field_w, self.FORM_ROW_H)
-        current = next(label for label, show_all in options if show_all == self.show_all_types)
+        current = next(label for label, type_filter in options if type_filter == self.type_filter)
         text_w = self.form_field_w - 2 * self.CRUMB_PAD - font.size("  v")[0]
         dropdown = Button(self.form_field_x, y, size, "light_blue", f"{_fit_text(current, font, text_w)}  v",
                           self._toggle_type_menu, font_preset="button_small")
@@ -1119,13 +1135,13 @@ class FileBrowserScreen(ModalScreen):
         if not self.type_menu_open:
             return
         # The menu opens upward so that it stays inside the panel.
-        for i, (label, show_all) in enumerate(options):
+        for i, (label, type_filter) in enumerate(options):
             option = Button(self.form_field_x, y - (len(options) - i) * self.MENU_ROW_H,
                             (self.form_field_w, self.MENU_ROW_H), "grey", _fit_text(label, font, text_w),
-                            lambda v=show_all: self._set_show_all_types(v), font_preset="button_small")
+                            lambda v=type_filter: self._set_type_filter(v), font_preset="button_small")
             option.set_colors(CHROME_COLOR, CHROME_HOVER_COLOR)
             option.text_align = "left"
-            option.is_selected = show_all == self.show_all_types
+            option.is_selected = type_filter == self.type_filter
             self._menu_buttons.append(option)
 
     def _build_status_line(self):

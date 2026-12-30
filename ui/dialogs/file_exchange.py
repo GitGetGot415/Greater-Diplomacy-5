@@ -67,9 +67,10 @@ def ask_overwrite_or_copy(path, on_ready, title):
 
 
 def choose_save_destination(default_path, on_ready, *, game_state=None,
-                            title="Save As", directory=False, allow_copy=False):
+                            title="Save As", directory=False, allow_copy=False, extensions=None):
     """Choose a destination before writing. on_ready receives (path, overwrite).
 
+    extensions lists the file types the player can choose. The default is the type in default_path.
     Browser builds retain virtual storage and browser-managed downloads because
     the in-game browser cannot select destinations on the host filesystem.
     """
@@ -90,13 +91,14 @@ def choose_save_destination(default_path, on_ready, *, game_state=None,
     return pickers.open_file_browser(
         game_state, title, os.path.dirname(default_path),
         mode="save_folder" if directory else "save_file",
-        extensions=[extension] if extension and not directory else None,
+        extensions=extensions or ([extension] if extension and not directory else None),
         initial_name=os.path.basename(default_path), on_result=picked)
 
 
-def export_file(file_name, produce, *, game_state=None):
+def export_file(file_name, produce, *, game_state=None, extensions=None):
     """Choose an export destination, starting in Downloads, then produce the file.
 
+    extensions lists the file types the player can choose when there is more than one.
     Web exports use the existing browser download bridge and virtual filesystem.
     A long export returns LoadingSteps from produce, which run behind the loading bar.
     """
@@ -132,7 +134,8 @@ def export_file(file_name, produce, *, game_state=None):
             failed(e)
             return None
 
-    return choose_save_destination(default_path, export, game_state=game_state, title="Export File")
+    return choose_save_destination(default_path, export, game_state=game_state, title="Export File",
+                                   extensions=extensions)
 
 
 def export_file_name(name, fallback_name, ending):
@@ -168,8 +171,11 @@ def _readable_json_payload(file_path):
     return history_io.dump_save_text(value).encode("utf-8")
 
 
-def export_dir_as_zip(source_dir, zip_name, *, game_state=None):
+def export_dir_as_zip(source_dir, name, extensions, *, game_state=None):
     """Zips a folder and sends it to the user.
+
+    The player can choose any of the extensions. The first is the default.
+    The archive contents are the same for each.
 
     Counterpart to extract_and_flatten_zip, and the single implementation
     behind every "Export" button (saves, scenarios). JSON entries are formatted
@@ -190,7 +196,7 @@ def export_dir_as_zip(source_dir, zip_name, *, game_state=None):
                     else:
                         zipf.writestr(archive_name, readable_json)
 
-    return export_file(zip_name, zip_it, game_state=game_state)
+    return export_file(f"{name}{extensions[0]}", zip_it, game_state=game_state, extensions=extensions)
 
 
 def export_json_file(source_path, file_name, *, game_state=None):
@@ -234,8 +240,8 @@ def import_json_file(game_state, title, on_loaded):
                       extensions=[".json"], on_result=_after_pick)
 
 
-def import_zip_to_dir(game_state, target_parent_dir, on_success=None):
-    """Prompts for a .zip and unpacks it into a folder named after the archive.
+def import_zip_to_dir(game_state, target_parent_dir, extensions, on_success=None):
+    """Prompts for an archive with one of the extensions and unpacks it into a folder named after it.
 
     Shared by the save and scenario import buttons. An archive that unpacks to more
     than MAX_IMPORT_ZIP_BYTES asks the player first. A folder with that name
@@ -286,8 +292,8 @@ def import_zip_to_dir(game_state, target_parent_dir, on_success=None):
         else:
             choose_target(file_path)
 
-    pickers.open_file_browser(game_state, "Select Zip File", downloads_dir(),
-                      extensions=[".zip"], on_result=_after_pick)
+    pickers.open_file_browser(game_state, "Select File to Import", downloads_dir(),
+                      extensions=extensions, on_result=_after_pick)
 
 
 def import_mod_file(game_state, on_success=None):

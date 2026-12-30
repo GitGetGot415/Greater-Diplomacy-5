@@ -704,15 +704,16 @@ class ContentBrowserTests(unittest.TestCase):
     def test_import_uses_existing_exchange_and_refreshes_after_success(self):
         from ui.dialogs import file_exchange
 
-        for screen, directory in ((self.save_screen(), self.constants.SAVES_DIR),
-                                  (self.map_screen(), self.constants.SCENARIOS_CUSTOM_DIR)):
+        for screen, directory, extensions in (
+                (self.save_screen(), self.constants.SAVES_DIR, self.constants.SAVE_ARCHIVE_EXTENSIONS),
+                (self.map_screen(), self.constants.SCENARIOS_CUSTOM_DIR, self.constants.MAP_ARCHIVE_EXTENSIONS)):
             with self.subTest(screen=type(screen).__name__), \
                     mock.patch.object(file_exchange, "import_zip_to_dir") as import_zip:
-                self.click(screen, button_named(screen, "Import .zip"))
+                self.click(screen, button_named(screen, "Import"))
                 args = import_zip.call_args.args
-                self.assertEqual(args[:2], (screen, directory))
+                self.assertEqual(args[:3], (screen, directory, extensions))
                 self.bundle("Imported", "SAVES_DIR" if directory == self.constants.SAVES_DIR else "SCENARIOS_CUSTOM_DIR")
-                args[2]()
+                args[3]()
                 self.assertIsNone(screen.selected_entry)
                 self.assertEqual(screen.entries[0].name, "Imported")
 
@@ -721,13 +722,13 @@ class ContentBrowserTests(unittest.TestCase):
 
         save = self.bundle("Campaign")
         custom = self.bundle("Custom", "SCENARIOS_CUSTOM_DIR")
-        for screen, path, filename in ((self.save_screen(), save, "Campaign.zip"),
-                                       (self.map_screen(), custom, "Custom_scenario.zip")):
+        for screen, path, extensions in ((self.save_screen(), save, self.constants.SAVE_ARCHIVE_EXTENSIONS),
+                                         (self.map_screen(), custom, self.constants.MAP_ARCHIVE_EXTENSIONS)):
             with self.subTest(screen=type(screen).__name__), \
                     mock.patch.object(file_exchange, "export_dir_as_zip") as export:
                 self.click(screen, button_named(screen, path.name))
                 self.click(screen, button_named(screen, "Export"))
-                export.assert_called_once_with(str(path), filename, game_state=screen)
+                export.assert_called_once_with(str(path), path.name, extensions, game_state=screen)
 
     def test_browse_opens_a_game_or_editor_map_outside_the_default_library(self):
         from ui.dialogs import pickers

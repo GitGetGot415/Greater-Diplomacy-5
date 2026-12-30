@@ -1349,6 +1349,9 @@ FILE_SYSTEM_ICONS_DIR = f"{_SHARED_ASSETS_ROOT}/file_system"
 MUSIC_DIR = f"{ASSETS_ROOT_DIR}/music"
 # Audio files the game plays from an album folder. BeepBox and UltraBox .json songs are also played.
 MUSIC_AUDIO_EXTENSIONS = (".mp3", ".wav", ".ogg")
+# File types for exported saves and maps. Each one is a zip archive. Exports use the first by default.
+SAVE_ARCHIVE_EXTENSIONS = (".gd5save", ".zip")
+MAP_ARCHIVE_EXTENSIONS = (".gd5map", ".zip")
 # Album folder names the music screen never deletes. Every other album folder
 # gets a delete button. Add the name of each album that ships with the game.
 UNDELETABLE_ALBUMS = (

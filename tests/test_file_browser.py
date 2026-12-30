@@ -319,9 +319,42 @@ class FileBrowserTests(unittest.TestCase):
         screen = self.browser()
         screen.path_field.text = self.path("notes.txt")
         screen._submit_path()
-        self.assertTrue(screen.show_all_types)
+        self.assertIsNone(screen.type_filter)
         self.assertEqual(screen.selected, {self.path("notes.txt")})
         self.assertEqual(self.picked, [])
+
+    def choose_type(self, screen, type_filter):
+        screen._toggle_type_menu()
+        index = [option for _label, option in screen._type_options()].index(type_filter)
+        screen._menu_buttons[index].callback()
+
+    def test_save_type_menu_changes_the_extension_of_the_save_name(self):
+        for name, expected in (("My.Save.gd5save", "My.Save.zip"), ("My Save", "My Save.zip")):
+            with self.subTest(name=name):
+                self.picked.clear()
+                screen = self.browser("save_file", (".gd5save", ".zip"), initial_name=name)
+                self.assertNotIn("a.zip", self.names(screen))
+                self.choose_type(screen, (".zip",))
+                self.assertIn("a.zip", self.names(screen))
+                screen._navigate(self.path("alpha"))
+                screen._open_action()
+                self.assertEqual(self.picked, [self.path("alpha", expected)])
+
+    def test_save_type_menu_can_return_to_the_first_type(self):
+        screen = self.browser("save_file", (".gd5save", ".zip"), initial_name="My Save.gd5save")
+        for type_filter in ((".zip",), None, (".gd5save",)):
+            self.choose_type(screen, type_filter)
+        screen._open_action()
+        self.assertEqual(self.picked, [self.path("My Save.gd5save")])
+
+    def test_typed_save_extension_wins_over_the_type_menu(self):
+        screen = self.browser("save_file", (".gd5save", ".zip"), initial_name="My Save.zip")
+        screen._open_action()
+        self.assertEqual(self.picked, [self.path("My Save.zip")])
+
+    def test_open_mode_shows_every_supported_type_together(self):
+        self.write("d.gd5save", 1)
+        self.assertLessEqual({"a.zip", "d.gd5save"}, set(self.names(self.browser(extensions=(".gd5save", ".zip")))))
 
     def test_file_type_menu_changes_the_filter_and_blocks_controls_under_it(self):
         screen = self.browser()
@@ -450,7 +483,9 @@ class FileBrowserTests(unittest.TestCase):
             screen._show(fb.DRIVE_VIEW)
             self.assertEqual(screen._entry_icon(screen.entries[0]), fb.DRIVE_ICON)
 
-    def test_tournament_files_have_their_own_icons(self):
+    def test_gd5_files_have_their_own_icons(self):
+        self.assertEqual(fb.EXTENSION_ICONS[".gd5save"], "gd5save.png")
+        self.assertEqual(fb.EXTENSION_ICONS[".gd5map"], "gd5map.png")
         self.assertEqual(fb.EXTENSION_ICONS[".gd5tour"], "gd5tour.png")
         self.assertEqual(fb.EXTENSION_ICONS[".gd5move"], "gd5move.png")
 
