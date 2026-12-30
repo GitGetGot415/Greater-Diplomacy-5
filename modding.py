@@ -251,6 +251,13 @@ def forget(mod):
         patches[:] = [patch for patch in patches if patch.mod != mod]
 
 
+def rename_mod(mod, name):
+    """Give everything that a running mod registered its new ID. mod_loader calls this when the mod's folder gets a new name."""
+    mod_ids.update({package: name for package, mod_id in mod_ids.items() if mod_id == mod})
+    for patches in (*_patches.values(), *_listeners.values()):
+        patches[:] = [patch._replace(mod=name) if patch.mod == mod else patch for patch in patches]
+
+
 def fail(mod, error):
     """Stop a mod that raised an error, and tell the player."""
     forget(mod)

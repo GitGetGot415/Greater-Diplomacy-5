@@ -35,7 +35,7 @@ class GameplayModTests(unittest.TestCase):
         use_temp_mods(self)
 
         def copy_of(rules=5, text="Hello.", code="VALUE = 1\n"):
-            mod_id = mod_loader.create_mod("Copy")
+            mod_id = mod_loader.create_mod(f"Copy {len(mod_loader.mod_folders())}")
             path = mod_loader.mod_path(mod_id)
             write_mod_file(mod_id, "data/rules.json", {"TRUCK_ATK": rules})
             write_mod_file(mod_id, "data/text.json", {"TIMEOUT": text})

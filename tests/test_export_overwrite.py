@@ -304,7 +304,9 @@ class ModImportTests(ImportOverwriteTestCase):
         self.mods = self.root / "mods"
         self.source = self.root / "Downloads" / "tweak.gd5mod"
         self.write_archive({"mod.json": '{"name": "New"}', "code/main.py": "VALUE = 1"})
-        self.dest = self.mods / "tweak"
+        self.dest = self.mods / "New"
+        self.patch(file_exchange.mod_loader, "mod_folders",
+                   lambda: sorted(path.parent.name for path in self.mods.glob("[!.]*/mod.json")))
         self.patch(c, "MODS_DIR", str(self.mods))
         self.patch(file_exchange.mod_loader, "MODS_DIR", str(self.mods))
         self.patch(file_exchange.mod_loader, "STATE_PATH", str(self.mods / "enabled_mods.json"))
@@ -316,12 +318,12 @@ class ModImportTests(ImportOverwriteTestCase):
 
     def add_old_mod(self):
         self.dest.mkdir(parents=True)
-        (self.dest / "mod.json").write_text('{"name": "Old"}')
-        file_exchange.mod_loader.set_mod_enabled("tweak", True)
-        file_exchange.mod_loader.set_mod_sandboxed("tweak", False)
+        (self.dest / "mod.json").write_text('{"name": "New", "description": "Old"}')
+        file_exchange.mod_loader.set_mod_enabled("New", True)
+        file_exchange.mod_loader.set_mod_sandboxed("New", False)
 
-    def name(self):
-        return file_exchange.mod_loader.read_mod(str(self.dest)).name
+    def manifest(self, folder="New"):
+        return file_exchange.mod_loader.read_mod(str(self.mods / folder)).manifest
 
     def test_every_import_warns_before_the_player_picks_a_file(self):
         for installed in (False, True):
@@ -338,8 +340,8 @@ class ModImportTests(ImportOverwriteTestCase):
         self.answers = [True, True]
         file_exchange.import_mod(None)
         self.assertEqual(self.ask.call_count, 2)
-        self.assertEqual(self.name(), "New")
-        self.assertFalse(file_exchange.mod_loader.is_mod_enabled("tweak"))
+        self.assertEqual(self.manifest()["name"], "New")
+        self.assertFalse(file_exchange.mod_loader.is_mod_enabled("New"))
         self.success.assert_called_once()
 
     def test_refusing_code_imports_nothing(self):
@@ -352,7 +354,7 @@ class ModImportTests(ImportOverwriteTestCase):
         self.answers = [True]
         file_exchange.import_mod(None)
         self.ask.assert_called_once()
-        self.assertEqual(self.name(), "New")
+        self.assertEqual(self.manifest()["name"], "New")
 
     def test_an_archive_that_is_not_a_mod_is_refused(self):
         self.write_archive({"map_data.json": "{}"})
@@ -366,26 +368,44 @@ class ModImportTests(ImportOverwriteTestCase):
         self.answers = [True, True, None]
         file_exchange.import_mod(None)
         self.assertEqual(self.ask.call_count, 3)
-        self.assertEqual(self.name(), "Old")
-        self.assertTrue(file_exchange.mod_loader.is_mod_enabled("tweak"))
-        self.assertFalse(file_exchange.mod_loader.is_mod_sandboxed("tweak"))
+        self.assertEqual(self.manifest()["description"], "Old")
+        self.assertTrue(file_exchange.mod_loader.is_mod_enabled("New"))
+        self.assertFalse(file_exchange.mod_loader.is_mod_sandboxed("New"))
         self.success.assert_not_called()
 
     def test_confirmed_overwrite_replaces_the_mod_off_and_sandboxed(self):
         self.add_old_mod()
         self.answers = [True, True, True]
         file_exchange.import_mod(None)
-        self.assertEqual(self.name(), "New")
-        self.assertFalse(file_exchange.mod_loader.is_mod_enabled("tweak"))
-        self.assertTrue(file_exchange.mod_loader.is_mod_sandboxed("tweak"))
+        self.assertNotIn("description", self.manifest())
+        self.assertFalse(file_exchange.mod_loader.is_mod_enabled("New"))
+        self.assertTrue(file_exchange.mod_loader.is_mod_sandboxed("New"))
         self.success.assert_called_once()
+
+    def test_a_numbered_copy_gets_the_name_of_its_folder(self):
+        self.add_old_mod()
+        self.answers = [True, True, False]
+        file_exchange.import_mod(None)
+        self.assertEqual((self.manifest()["description"], self.manifest("New-1")["name"]), ("Old", "New-1"))
+
+    def test_a_name_that_differs_only_in_case_or_cannot_be_a_folder_uses_a_name_that_can(self):
+        self.add_old_mod()
+        self.write_archive({"mod.json": '{"name": "NEW"}'})
+        self.answers = [True, True]
+        file_exchange.import_mod(None)
+        self.assertEqual(self.manifest()["name"], "New")
+        self.assertNotIn("description", self.manifest())
+        self.write_archive({"folder/mod.json": '{"name": ".Tanks: Redux?"}'})
+        self.answers = [True]
+        file_exchange.import_mod(None)
+        self.assertEqual(self.manifest("Tanks Redux")["name"], "Tanks Redux")
 
     def test_an_exported_mod_imports_again(self):
         self.write_archive({"mod.json": '{"name": "New"}', "data/rules.json": '{"RATIFICATION_TURNS": 3}'})
         self.answers = [True]
         file_exchange.import_mod(None)
         self.source.unlink()
-        file_exchange.export_mod("tweak")
+        file_exchange.export_mod("New")
         self.answers = [True, True]
         file_exchange.import_mod(None)
         mod = file_exchange.mod_loader.read_mod(str(self.dest))

@@ -84,7 +84,7 @@ def build(workdir, loader, code, state, manifest, extra):
         "data/user.py": "from data.rules import value\n",
         "data/platform.py": "WINDOW = None\n",
         "data/io_helpers.py": IO_HELPER,
-        "mods/probe/mod.json": json.dumps({"name": "Probe", **manifest}),
+        "mods/probe/mod.json": json.dumps({"name": "probe", **manifest}),
         "mods/probe/code/main.py": textwrap.dedent(code).lstrip("\n"),
         "mods/enabled_mods.json": json.dumps(state),
         **{path: textwrap.dedent(text).lstrip("\n") for path, text in extra.items()},
@@ -205,6 +205,54 @@ def _scheduled_callback(loader):
     touched, allowed_out = run_case(loader, code, UNRESTRICTED, then=then)
     unsandboxed_ok = touched and "CALLBACK_RAN" in allowed_out and "CALLBACK_BLOCKED" not in allowed_out
     return sandboxed_ok and unsandboxed_ok, blocked_out + allowed_out
+
+
+@case("renamed while it runs", "a mod with a new name keeps its patches, and the sandbox turns off the right mod")
+def _renamed_mod(loader):
+    code = """
+        from modding import after, replace
+        @after("data.rules.value")
+        def changed(result):
+            return "changed"
+        @replace("data.rules.refuse")
+        def blocked():
+            open("TOUCHED", "w").close()
+    """
+    touched, out = run_case(loader, code, then="""
+        mod_loader.rename_mod("probe", "New Name")
+        print("VALUE", rules.value(), mod_loader.is_mod_active("New Name"), mod_loader.is_mod_active("probe"))
+        print("RESTART", mod_loader.describe_mod("New Name")["restart"])
+        try:
+            rules.refuse()
+        except Exception:
+            pass
+        print("ENABLED", mod_loader.is_mod_enabled("New Name"), mod_loader._load_state())
+    """)
+    ok = (not touched and "VALUE changed True False" in out and "RESTART None" in out
+          and "because the Restricted mod 'New Name'" in out
+          and "ENABLED False {'New Name': {'enabled': False, 'sandboxed': True}}" in out)
+    return ok, out
+
+
+@case("name taken over", "the sandbox turns off the mod that it blocked, not the mod that now has its old name")
+def _name_taken_over(loader):
+    code = """
+        from modding import replace
+        @replace("data.rules.refuse")
+        def blocked():
+            open("TOUCHED", "w").close()
+    """
+    touched, out = run_case(loader, code, then="""
+        mod_loader.rename_mod("probe", "New Name")
+        mod_loader.rename_mod("second", "probe")
+        mod_loader.rename_mod("probe", "Third")
+        try:
+            rules.refuse()
+        except Exception:
+            pass
+        print("ENABLED", mod_loader.is_mod_enabled("New Name"), mod_loader.is_mod_enabled("Third"))
+    """, state={**ON, "second": {"enabled": True, "sandboxed": True}}, extra={"mods/second/mod.json": '{"name": "second"}'})
+    return not touched and "ENABLED False True" in out, out
 
 
 @case("second code file", "every file of a mod's code is sandboxed")
@@ -352,7 +400,7 @@ def _two_mods(loader):
             return result + "{}"
     '''
     _touched, out = run_case(loader, code.format("1"), {**ON, "second": {"enabled": True}}, then="print(rules.value())",
-                             extra={"mods/second/mod.json": '{"name": "Second"}',
+                             extra={"mods/second/mod.json": '{"name": "second"}',
                                     "mods/second/code/main.py": code.format("2")})
     return "real12" in out, out
 

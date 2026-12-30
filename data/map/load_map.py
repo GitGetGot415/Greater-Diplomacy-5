@@ -145,7 +145,7 @@ def missing_mods(load_path):
     try:
         with open(os.path.join(load_path, "meta.json"), "r") as f:
             saved = json.load(f).get("mods", [])
-        active = {mod["id"] for mod in mod_loader.gameplay_mods()}
+        active = {mod["id"] for mod in mod_loader.gameplay_mods()} | mod_loader.renamed_mods().keys()
         missing = [mod for mod in saved if mod["id"] not in active]
     except (OSError, ValueError, AttributeError, KeyError, TypeError):
         # The full load reports unreadable files with their own errors.
@@ -479,7 +479,7 @@ def _restore_session_properties(context, save_meta):
         world_state.time_manager = TimeHandler(start_year=c.START_YEAR)
 
     # Games without mods, and saves written before mods could store data, do not have this field.
-    world_state.mod_data = (save_meta or {}).get("mod_data", {})
+    world_state.mod_data = mod_loader.with_current_ids((save_meta or {}).get("mod_data", {}))
     use_saved_game_state = not (session_state.selection_mode or session_state.is_editor)
     local_metadata = (save_meta or {}) if use_saved_game_state else {}
     world_state.ironman_mode = queries.saved_ironman_mode(local_metadata) if use_saved_game_state else c.DEFAULT_IRONMAN_MODE

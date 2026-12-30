@@ -154,6 +154,17 @@ class MissingModTests(ModEventCase):
                 self.assertIsNone(load_map.missing_mods(folder))
         self.assertIsNone(load_map.missing_mods("missing folder"))
 
+    def test_a_save_finds_a_mod_that_has_a_new_name(self):
+        self.use(units={"Infantry": {"attack": 1}})
+        mod = mod_loader.active_mods()[0]
+        mod.manifest["old_names"] = ["old_folder"]
+        with tempfile.TemporaryDirectory() as folder:
+            self.save(folder, [{"id": "old_folder", "name": "Old Folder"}])
+            self.assertIsNone(load_map.missing_mods(folder))
+        data, other = {"count": 1}, {"count": 2}
+        self.assertEqual(mod_loader.with_current_ids({"old_folder": data, "other": other}), {mod.id: data, "other": other})
+        self.assertEqual(mod_loader.with_current_ids({"old_folder": data, mod.id: other}), {"old_folder": data, mod.id: other})
+
     def test_the_player_can_load_the_save_or_stop(self):
         screen = Load_Game()
         with mock.patch("screens.menus.load_game.missing_mods", return_value="Gone Mod"), \

@@ -10,6 +10,7 @@ from tests.temp_mods import turn_on, use_temp_mods, write_mod_file
 
 import data.constants as c
 import mod_loader
+import modding
 from data import mod_changes, queries
 from data.session_state import REALTIME, TOURNAMENT
 from screens.editors import mod_maker
@@ -102,7 +103,7 @@ class ModMakerTests(unittest.TestCase):
     def test_hand_made_details_and_combined_changes_survive_a_save(self):
         change = {"multiply": 2, "add": 1}
         rule = next(iter(mod_changes.RULES))
-        write_mod_file(self.mod_id, "mod.json", {"name": "By Hand", "sandbox": "on", "note": "keep"})
+        write_mod_file(self.mod_id, "mod.json", {"name": self.mod_id, "sandbox": "on", "note": "keep"})
         write_mod_file(self.mod_id, "data/rules.json", {rule: change})
         screen = self.open(category=mod_changes.RULES_FILE)
         screen.next_operation((mod_changes.RULES_FILE, next(name for name in mod_changes.RULES if name != rule)))
@@ -191,10 +192,79 @@ class ModMakerTests(unittest.TestCase):
             self.assertFalse(screen.save())
         show_error.assert_called_once()
 
-    def test_names_become_new_folders(self):
-        self.assertEqual(mod_loader.create_mod("My  Mod!"), "my_mod_2")
-        self.assertEqual(mod_loader.create_mod("../..\\"), "mod")
-        self.assertEqual(mod_loader.create_mod("CON/Ünï"), "con_n")
+    def folders(self):
+        return {mod_id: mod_loader.read_mod(mod_loader.mod_path(mod_id)).manifest["name"] for mod_id in mod_loader.mod_folders()}
+
+    def test_the_folder_of_a_new_mod_has_its_exact_name(self):
+        for name in ("Flame Tank!", "Ünï v1.2"):
+            self.assertEqual(mod_loader.create_mod(name), name)
+        self.assertEqual(self.folders(), {name: name for name in ("Flame Tank!", "My Mod", "Ünï v1.2")})
+
+    def test_names_that_are_used_or_cannot_be_folders_are_refused(self):
+        before = self.folders()
+        for name in ("My Mod", "my mod", "", " ", "../..", "a/b", "a:b", ".hidden", "end.", "CON", "enabled_mods.json"):
+            mod_loader.set_mod_enabled("My Mod", False)
+            with self.subTest(name=name), self.assertRaises(modding.ModError):
+                mod_loader.create_mod(name)
+        self.assertEqual(self.folders(), before)
+
+    def test_a_refused_name_returns_to_the_typed_text(self):
+        typed = []
+
+        def ask_string(_title, _text, done, initial="", **_options):
+            typed.append(initial)
+            if len(typed) == 1:
+                done("my mod")
+
+        with mock.patch.object(dialogs, "ask_string", ask_string), mock.patch.object(dialogs, "show_error") as show_error:
+            mod_maker.create_mod(self.controller.states["MODS"])
+        show_error.assert_called_once()
+        self.assertEqual(typed, ["", "my mod"])
+
+    def test_save_renames_the_folder_and_keeps_the_settings_and_every_file(self):
+        write_mod_file(self.mod_id, "code/main.py", "VALUE = 1\n")
+        write_mod_file(self.mod_id, "assets/images/Stack.png", "")
+        mod_loader.set_mod_enabled(self.mod_id, True)
+        screen = self.open(category="code")
+        rule = next(iter(mod_changes.RULES))
+        screen.set_change((mod_changes.RULES_FILE, rule), {"set": 1})
+        screen.manifest["name"] = " New Name "
+        self.assertTrue(screen.save())
+
+        self.assertEqual(self.folders(), {"New Name": "New Name"})
+        self.assertEqual((mod_loader.is_mod_enabled("New Name"), mod_loader.is_mod_enabled("My Mod")), (True, False))
+        mod = mod_loader.read_mod(mod_loader.mod_path("New Name"))
+        self.assertEqual((mod.data, list(mod.assets), mod.manifest["old_names"]),
+                         ({"rules": {rule: {"set": 1}}}, ["images/Stack.png"], ["My Mod"]))
+        self.assertEqual((screen.mod.id, screen.item, screen.has_unsaved_changes()), ("New Name", mod.code_files[0], False))
+        screen.draw(self.surface)
+
+        # A name with other capital letters is the same mod, so it can change to that.
+        screen.manifest["name"] = "NEW name"
+        self.assertTrue(screen.save())
+        self.assertEqual(self.folders(), {"NEW name": "NEW name"})
+
+    def test_save_refuses_the_name_of_another_mod(self):
+        mod_loader.create_mod("Other")
+        screen = self.open()
+        screen.manifest["name"] = "other"
+        with mock.patch.object(dialogs, "show_error") as show_error:
+            self.assertFalse(screen.save())
+        show_error.assert_called_once()
+        self.assertEqual(self.folders(), {"My Mod": "My Mod", "Other": "Other"})
+
+    def test_older_folders_get_the_name_of_their_mod(self):
+        for folder, name in (("flame_tank", "Flame Tank"), ("my_copy", "my mod"), ("strange", "a:b")):
+            write_mod_file(folder, "mod.json", {"name": name})
+            mod_loader.set_mod_enabled(folder, True)
+        write_mod_file("broken", "mod.json", "{")
+        self.assertTrue(mod_loader.match_folder_names())
+        self.assertFalse(mod_loader.match_folder_names())
+        self.assertEqual(set(mod_loader.mod_folders()), {"My Mod", "Flame Tank", "my_copy", "strange", "broken"})
+        for mod_id in ("Flame Tank", "my_copy", "strange"):
+            mod = mod_loader.read_mod(mod_loader.mod_path(mod_id))
+            self.assertEqual((mod.manifest["name"], mod.name, mod_loader.is_mod_enabled(mod_id)), (mod_id, mod_id, True))
+        self.assertFalse(mod_loader.is_mod_enabled("flame_tank"))
 
     def test_the_starter_code_file_loads_and_never_replaces_code(self):
         path = mod_loader.create_code_file(self.mod_id)

@@ -240,7 +240,7 @@ def import_json_file(game_state, title, on_loaded):
                       extensions=[".json"], on_result=_after_pick)
 
 
-def import_zip_to_dir(game_state, target_parent_dir, extensions, on_success=None, *, confirm=None, check=None):
+def import_zip_to_dir(game_state, target_parent_dir, extensions, on_success=None, *, confirm=None, check=None, folder_name=None):
     """Prompts for an archive with one of the extensions and unpacks it into a folder named after it.
 
     Shared by the save, scenario, and mod import buttons. An archive that unpacks to more
@@ -248,6 +248,7 @@ def import_zip_to_dir(game_state, target_parent_dir, extensions, on_success=None
     gets the Save Scenario prompt: overwrite it, import a numbered copy, or cancel.
 
     confirm(file_path, proceed) can ask the player before anything is unpacked.
+    folder_name(file_path) can give the folder another name than the archive. A ValueError from it stops the import.
     check(staging_folder, target_dir) runs before the folder is put in place. A ValueError from it stops the import.
     """
     def extract(file_path, target_dir, overwrite):
@@ -276,7 +277,11 @@ def import_zip_to_dir(game_state, target_parent_dir, extensions, on_success=None
             dialogs.show_error("Import Failed", str(e))
 
     def choose_target(file_path):
-        target_dir = os.path.join(target_parent_dir, Path(file_path).stem)
+        try:
+            target_dir = os.path.join(target_parent_dir, folder_name(file_path) if folder_name else Path(file_path).stem)
+        except (OSError, ValueError, zipfile.BadZipFile) as e:
+            dialogs.show_error("Import Failed", str(e))
+            return
         if os.path.isdir(target_dir):
             ask_overwrite_or_copy(target_dir, lambda path, overwrite: extract(file_path, path, overwrite),
                                   "Folder Already Exists")
@@ -305,6 +310,22 @@ def import_zip_to_dir(game_state, target_parent_dir, extensions, on_success=None
 
     pickers.open_file_browser(game_state, "Select File to Import", downloads_dir(),
                       extensions=extensions, on_result=_after_pick)
+
+
+def _archive_mod_name(file_path):
+    """The folder name for the mod in an archive: the name in its mod.json, or the installed mod that has this name."""
+    with zipfile.ZipFile(file_path) as archive:
+        paths = [path for path in archive.namelist()
+                 if path.split("/")[-1] == mod_loader.MOD_FILE and not path.startswith("__MACOSX/")]
+        if not paths:
+            raise ValueError(f"This file is not a mod. {mod_loader.MOD_FILE} is missing.")
+        manifest = json.loads(archive.read(min(paths, key=lambda path: path.count("/"))))
+    name = manifest.get("name") if isinstance(manifest, dict) else None
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError(f"This file is not a mod. {mod_loader.MOD_FILE} needs a name.")
+    # Another system or an older version of the game can allow a name that a folder cannot have.
+    name = portable_save_name(name.lstrip(" ."))
+    return next((mod_id for mod_id in mod_loader.mod_folders() if mod_id.casefold() == name.casefold()), name)
 
 
 def import_mod(game_state, on_success=None):
@@ -338,12 +359,16 @@ def import_mod(game_state, on_success=None):
         mod = mod_loader.read_mod(staging)
         if not mod.manifest:
             raise ValueError(f"This file is not a mod. {mod.error}.")
+        name = os.path.basename(target_dir)
+        if mod.manifest["name"] != name:
+            mod_loader.write_manifest(staging, {**mod.manifest, "name": name})
         # Clear the settings of a replaced mod first: the import starts off and Restricted even if the last step fails.
-        mod_loader.set_mod_enabled(os.path.basename(target_dir), None)
+        mod_loader.set_mod_enabled(name, None)
 
     def warned(confirmed):
         if confirmed:
-            import_zip_to_dir(game_state, c.MODS_DIR, c.MOD_ARCHIVE_EXTENSIONS, on_success, confirm=confirm, check=check)
+            import_zip_to_dir(game_state, c.MODS_DIR, c.MOD_ARCHIVE_EXTENSIONS, on_success, confirm=confirm, check=check,
+                              folder_name=_archive_mod_name)
 
     dialogs.ask_yes_no(
         "READ ME!!! PLEASE!!!",

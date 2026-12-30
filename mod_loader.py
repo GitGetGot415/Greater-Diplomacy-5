@@ -1,6 +1,6 @@
 """Finds, checks, and loads mods.
 
-A mod is a folder in mods/. The folder name is the mod's ID.
+A mod is a folder in mods/. The folder name is the mod's ID and the name that the player sees.
 
     mods/better_infantry/
         mod.json        name, author, description, and other details
@@ -12,7 +12,9 @@ A mod without code can run nothing on the player's computer.
 
 mod.json keys, all optional except name:
 
-    name, author, description    text for the Mods screen
+    name         the same as the folder name. match_folder_names() corrects a difference
+    old_names    earlier folder names, which older saves can contain. rename_mod() writes them
+    author, description          text for the Mods screen
     sandbox      "auto" follows the player's Restricted setting (default), "on" always restricts the mod,
                  and "off" asks the player to make it Unrestricted
     cosmetic     true when the mod's code changes only what one player sees or hears
@@ -106,6 +108,11 @@ RESERVED_MODULES = ("mod_loader", "modding")
 #: Add an entry when a function that mods can use gets a new name. A function that only moved needs no entry.
 RENAMED_TARGETS = {}
 
+#: No file or folder can have these characters or names on every system. data/queries/files.py uses them too. They are
+#: here because this module runs before the game's own modules.
+ILLEGAL_FILE_NAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+_RESERVED_FILE_NAMES = re.compile(r"CON|PRN|AUX|NUL|(?:COM|LPT)[1-9]", re.IGNORECASE)
+
 #: Exists while the game starts with mods on. Finding it at startup means that the last start failed.
 START_MARKER = "starting.json"
 
@@ -128,7 +135,8 @@ class Mod:
 
     @property
     def name(self):
-        return self.manifest.get("name") or self.id
+        """The name that the player sees. It is always the name of the folder."""
+        return self.id
 
     @property
     def has_code(self):
@@ -164,6 +172,8 @@ _active_sandbox = {}
 _broken_mods = {}
 #: {mod ID: asset stamps} of the mods that install() loaded. The game keeps the images and sounds that it started with.
 _start_assets = {}
+#: {ID that a mod had when its code loaded: its ID now} for mods that got a new name while they ran.
+_renamed = {}
 
 
 def active_mods():
@@ -333,16 +343,105 @@ def write_manifest(path, manifest):
         json.dump(manifest, f, indent=2, ensure_ascii=False)
 
 
+def is_reserved_file_name(name):
+    return _RESERVED_FILE_NAMES.fullmatch(name.split(".", 1)[0]) is not None
+
+
+def name_error(name, mod_id=None):
+    """Why a mod cannot have this name, or None. `mod_id` is the mod that gets the name, if it exists.
+
+    The folder gets the same name. Some systems ignore case in folder names, so two mods cannot differ only in case.
+    """
+    if not name.strip():
+        return "Enter a name for the mod."
+    if name != name.strip() or name.startswith(".") or name.endswith(".") or ILLEGAL_FILE_NAME_CHARS.search(name):
+        return 'Mod Name cannot contain <>:"/\\|?*, control characters, or start or end with a period.'
+    if is_reserved_file_name(name):
+        return "Mod Name is reserved by the operating system. Choose another name."
+    used = os.listdir(MODS_DIR) if os.path.isdir(MODS_DIR) else []
+    if any(other != mod_id and other.casefold() == name.casefold() for other in used):
+        return f"A mod named {name} already exists."
+    return None
+
+
 def create_mod(name, author=""):
-    """Make an empty mod folder and return its ID. The ID comes from the name and is new."""
-    stem = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or "mod"
-    mod_id, number = stem, 1
-    while os.path.lexists(mod_path(mod_id)):
-        number += 1
-        mod_id = f"{stem}_{number}"
-    os.makedirs(mod_path(mod_id))
-    write_manifest(mod_path(mod_id), {"name": name, "author": author, "description": ""})
-    return mod_id
+    """Make an empty mod folder and return its ID, which is the name. ModError says why a name cannot be used."""
+    error = name_error(name)
+    if error:
+        raise modding.ModError(error)
+    os.makedirs(mod_path(name))
+    write_manifest(mod_path(name), {"name": name, "author": author, "description": ""})
+    return name
+
+
+def rename_mod(mod_id, name):
+    """Give a mod's folder and mod.json one name. Check it with name_error first.
+
+    The mod keeps its settings, its code continues to run, and older saves still find it through old_names.
+    """
+    manifest = {**_read_manifest(mod_path(mod_id)), "name": name}
+    if name != mod_id:
+        os.rename(mod_path(mod_id), mod_path(name))
+        manifest["old_names"] = list(dict.fromkeys([*(old for old in _old_names(manifest) if old != name), mod_id]))
+    write_manifest(mod_path(name), manifest)
+    if name == mod_id:
+        return
+    state = _load_state()
+    entry = state.pop(mod_id, None)
+    # A deleted mod with this name can have left its settings.
+    state.pop(name, None)
+    _save_state(state if entry is None else {**state, name: entry})
+
+    for registry in (_active_mods, _active_sandbox, _broken_mods, _start_assets):
+        items = [(name if key == mod_id else key, value) for key, value in registry.items()]
+        registry.clear()
+        registry.update(items)
+    running = _active_mods.get(name)
+    if running is not None:
+        running.id, running.path, running.manifest = name, mod_path(name), manifest
+        running.assets = _asset_files(os.path.join(running.path, ASSETS_DIR))
+    modding.rename_mod(mod_id, name)
+    # A different mod can have started with the name that this mod has now.
+    started_as = [old for old, current in _renamed.items() if current == mod_id]
+    if not started_as and mod_id not in _renamed:
+        started_as = [mod_id]
+    _renamed.update(dict.fromkeys(started_as, name))
+
+
+def match_folder_names():
+    """Make the folder of each mod match the name in its mod.json. Returns whether something changed.
+
+    Older versions of the game, and players who copy folders, can make a difference. If the folder cannot have the
+    name, the mod gets the name of its folder.
+    """
+    changed = False
+    for mod_id in mod_folders():
+        try:
+            written = _read_manifest(mod_path(mod_id))["name"]
+            if written != mod_id:
+                name = written.strip()
+                rename_mod(mod_id, mod_id if name_error(name, mod_id) else name)
+                changed = True
+        except (OSError, modding.ModError) as error:
+            print(f"[WARN] The folder of mod '{mod_id}' keeps its name: {error}")
+    return changed
+
+
+def _old_names(manifest):
+    names = manifest.get("old_names")
+    return [name for name in names if isinstance(name, str)] if isinstance(names, list) else []
+
+
+def renamed_mods():
+    """{old ID: ID now} of the active mods, for saves from before a mod got its name."""
+    folders = mod_folders()
+    return {old: mod.id for mod in active_mods() for old in _old_names(mod.manifest) if old not in folders}
+
+
+def with_current_ids(mod_data):
+    """The data that mods keep in a game, under the IDs that the active mods have now."""
+    renamed = renamed_mods()
+    return {mod_id if renamed.get(mod_id, mod_id) in mod_data else renamed[mod_id]: data for mod_id, data in mod_data.items()}
 
 
 def write_mod_data(mod_id, data):
@@ -754,6 +853,7 @@ def _install_sandbox_audit_hook():
         if mod_id in turned_off:
             return
         turned_off.add(mod_id)
+        mod_id = _renamed.get(mod_id, mod_id)
         if sys.platform == "emscripten":
             # pygbag has no threads. Relaxing the hook for this write is
             # acceptable only because the sandbox protects nothing on web.
@@ -835,7 +935,7 @@ def _install_sandbox_audit_hook():
             if mod_id is not None:
                 turn_off(mod_id)
                 raise modding.ModBlocked(
-                    f"'{event}' is blocked because the Restricted mod '{mod_id}' "
+                    f"'{event}' is blocked because the Restricted mod '{_renamed.get(mod_id, mod_id)}' "
                     "tried to use it, so the game turned the mod off. Restart the game "
                     "to play without it. If you trust the mod and it needs this access, "
                     "turn it on again and set it to Unrestricted on the Mods screen."
@@ -948,6 +1048,7 @@ def install():
     """
     try:
         _recover_from_failed_start()
+        match_folder_names()
         activate([mod_id for mod_id in mod_folders() if is_mod_enabled(mod_id)])
         _start_assets.update((mod.id, _asset_stamps(mod.assets)) for mod in active_mods() if mod.assets)
         if _active_mods:

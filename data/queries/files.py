@@ -12,22 +12,17 @@ from data.queries.countries import get_country_display_name
 from data.queries.saves import normalized_scenario_metadata, saved_ironman_mode
 from data import queries
 from data import migrations
+from mod_loader import ILLEGAL_FILE_NAME_CHARS, is_reserved_file_name
 
 
-_ILLEGAL_FILE_NAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
-_RESERVED_FILE_NAMES = re.compile(r"CON|PRN|AUX|NUL|(?:COM|LPT)[1-9]", re.IGNORECASE)
 # A zip that unpacks to more than this asks the player first. It protects the disk and web memory.
 MAX_IMPORT_ZIP_BYTES = 1024 ** 3
 
 
-def _is_reserved_file_name(name):
-    return _RESERVED_FILE_NAMES.fullmatch(name.split(".", 1)[0]) is not None
-
-
 def portable_save_name(name):
     """Return a portable name for one file or folder in a save destination."""
-    name = _ILLEGAL_FILE_NAME_CHARS.sub("", name).lstrip().rstrip(" .") or "Save"
-    return f"_{name}" if _is_reserved_file_name(name) else name
+    name = ILLEGAL_FILE_NAME_CHARS.sub("", name).lstrip().rstrip(" .") or "Save"
+    return f"_{name}" if is_reserved_file_name(name) else name
 
 
 def is_autosave_name(name):
@@ -109,9 +104,9 @@ def validated_scenario_name(name, label="Scenario Name"):
     name = name.strip()
     if not name:
         return ""
-    if name.endswith(".") or _ILLEGAL_FILE_NAME_CHARS.search(name):
+    if name.endswith(".") or ILLEGAL_FILE_NAME_CHARS.search(name):
         raise ValueError(f'{label} cannot contain <>:"/\\|?*, control characters, or end with a period.')
-    if _is_reserved_file_name(name):
+    if is_reserved_file_name(name):
         raise ValueError(f"{label} is reserved by the operating system. Choose another name.")
     return name
 

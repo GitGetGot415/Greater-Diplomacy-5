@@ -13,6 +13,7 @@ import pygame
 
 import data.constants as c
 import mod_loader
+import modding
 from data import mod_changes, mod_code, queries
 from data.io import mod_assets
 from data.platform import sync_persisted_dir
@@ -227,8 +228,10 @@ class ModMakerScreen(ModalScreen):
 
         If another program changed the same code file, the player chooses a version first, and then `retry` runs.
         """
-        if not self.manifest["name"].strip():
-            dialogs.show_error("Mod Maker", "Enter a name for the mod.")
+        name = self.manifest["name"].strip()
+        error = mod_loader.name_error(name, self.mod.id)
+        if error:
+            dialogs.show_error("Mod Maker", error)
             return False
         try:
             conflict = self.code.conflict()
@@ -236,21 +239,38 @@ class ModMakerScreen(ModalScreen):
                 self._ask_about_conflict(conflict, retry or self.save)
                 return False
             # Another program can change mod.json, so keep the keys that this screen does not show.
-            mod_loader.write_manifest(self.mod.path, {**mod_loader.read_mod(self.mod.path).manifest, **self.manifest})
+            mod_loader.write_manifest(self.mod.path, {**mod_loader.read_mod(self.mod.path).manifest, **self.manifest,
+                                                         "name": self.mod.id})
             mod_loader.write_mod_data(self.mod.id, self.data)
             self._write_files()
             self.code.write()
-        except (OSError, UnicodeDecodeError, pygame.error) as error:
+            if name != self.mod.id:
+                self._rename(name)
+        except (OSError, UnicodeDecodeError, pygame.error, modding.ModError) as error:
             dialogs.show_error("Mod Maker", f"Could not save the mod: {error}")
             return False
         sync_persisted_dir(c.MODS_DIR)
-        self.title = f"Mod Maker: {self.manifest['name']}"
+        self.manifest["name"] = name
         self._remember_saved()
         if mod_loader.is_mod_active(self.mod.id) or mod_loader.is_mod_enabled(self.mod.id):
             mod_changes.reload_content(self.map_screen)
         self.read_state()
         self.refresh_ui()
         return True
+
+    def _rename(self, name):
+        """Give the saved mod its new name, and open it again, because the files of the draft are in the renamed folder."""
+        global _open_mod
+        old_id, old_path = self.mod.id, self.mod.path
+        mod_loader.rename_mod(old_id, name)
+        if _open_mod == old_id:
+            _open_mod = name
+        game, item = self.map_screen, self.item
+        if game is not None:
+            game.world.mod_data = mod_loader.with_current_ids(game.world.mod_data)
+        if self.category == "code" and item:
+            item = os.path.join(mod_loader.mod_path(name), os.path.relpath(item, old_path))
+        self.open(name, game, self.category, item)
 
     def _ask_about_conflict(self, path, retry):
         def answered(keep_mine):
@@ -637,20 +657,25 @@ def open_mod_maker(screen, mod_id, category="details", item=None):
     screen.go_to("MOD_MAKER")
 
 
-def create_mod(screen):
-    """Ask for a name, make an empty mod, and open it."""
+def create_mod(screen, name=""):
+    """Ask for a name, make an empty mod, and open it. `name` is the text that the player starts with."""
     def named(name):
         if not name or not name.strip():
             return
         try:
             mod_id = mod_loader.create_mod(name.strip())
+        except modding.ModError as error:
+            # The player returns to the typed name after the message.
+            create_mod(screen, name)
+            dialogs.show_error("Create Mod", str(error))
+            return
         except OSError as error:
             dialogs.show_error("Create Mod", f"Could not make the mod: {error}")
             return
         sync_persisted_dir(c.MODS_DIR)
         open_mod_maker(screen, mod_id)
 
-    dialogs.ask_string("Create Mod", "Name:", named, allow_empty=False, max_length=40)
+    dialogs.ask_string("Create Mod", "Name:", named, initial=name, allow_empty=False, max_length=40)
 
 
 def editable_mod(game):

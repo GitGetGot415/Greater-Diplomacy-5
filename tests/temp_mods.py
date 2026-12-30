@@ -29,6 +29,7 @@ def use_temp_mods(test):
         mock.patch.object(mod_loader, "_active_mods", {}),
         mock.patch.object(mod_loader, "_active_sandbox", {}),
         mock.patch.object(mod_loader, "_start_assets", {}),
+        mock.patch.object(mod_loader, "_renamed", {}),
     ):
         patcher.start()
         test.addCleanup(patcher.stop)
