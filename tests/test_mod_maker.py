@@ -1,4 +1,4 @@
-"""The Mod Maker must store only changes, apply them on Test, and never change the game's own files."""
+"""The Mod Maker must store only changes, apply them when the mod is on, and never change the game's own files."""
 
 import json
 import os
@@ -6,9 +6,8 @@ import unittest
 from unittest import mock
 
 from tests import app_harness
-from tests.temp_mods import use_temp_mods, write_mod_file
+from tests.temp_mods import turn_on, use_temp_mods, write_mod_file
 
-import data.constants as c
 import mod_loader
 from data import mod_changes, queries
 from data.session_state import REALTIME, TOURNAMENT
@@ -23,9 +22,6 @@ class ModMakerTests(unittest.TestCase):
         self.controller, self.surface = app_harness.boot()
         use_temp_mods(self)
         self.mod_id = mod_loader.create_mod("My Mod")
-        patcher = mock.patch.object(dialogs, "show_info")
-        self.show_info = patcher.start()
-        self.addCleanup(patcher.stop)
 
     def open(self, **options):
         return mod_maker.ModMakerScreen(self.controller.states["MODS"], self.mod_id, **options)
@@ -52,7 +48,8 @@ class ModMakerTests(unittest.TestCase):
                     self.assertTrue(screen.page or screen.value_rows())
             screen.draw(self.surface)
 
-    def test_a_typed_change_of_a_family_reaches_every_member_after_test(self):
+    def test_a_typed_change_of_a_family_reaches_every_member_after_save(self):
+        turn_on(self.mod_id)
         screen = self.open(category="units")
         family, members = next((family, names) for family, names in screen._members().items() if len(names) > 1)
         base = {name: queries.read_shipped_json("unit_library")[name]["health"] for name in members}
@@ -61,24 +58,22 @@ class ModMakerTests(unittest.TestCase):
         screen.type_value(path, "10")
         screen.next_operation(path)
         screen.next_operation(path)
-        self.press(screen, "Test")
+        self.press(screen, "Save")
 
         self.assertEqual(self.data_file("units"), {family: {"health": {"add": 10}}})
-        self.assertTrue(mod_loader.is_mod_enabled(self.mod_id))
         self.assertEqual({name: queries.get_unit_library()[name]["health"] for name in members},
                          {name: value + 10 for name, value in base.items()})
-        self.show_info.assert_called_once()
 
-    def test_one_level_changes_alone_and_opens_its_family(self):
-        screen = self.open(category="units")
-        family, members = next((family, names) for family, names in screen._members().items() if len(names) > 1)
-        screen = self.open(category="units", item=members[1])
-        self.assertEqual((screen.item, screen.scope), (family, members[1]))
-        screen.type_value(("units", members[1], "health"), "7")
-        screen.test()
-        library, base = queries.get_unit_library(), queries.read_shipped_json("unit_library")
-        self.assertEqual(library[members[1]]["health"], 7)
-        self.assertEqual(library[members[0]]["health"], base[members[0]]["health"])
+    def test_the_name_of_one_level_opens_its_family(self):
+        family, members = next((family, names) for family, names in self.open(category="units")._members().items() if len(names) > 1)
+        self.assertEqual(self.open(category="units", item=members[1]).item, family)
+
+    def test_hand_made_changes_of_one_level_survive_a_save(self):
+        name = next(iter(queries.read_shipped_json("unit_library")))
+        change = {name: {"health": {"add": 7}}}
+        write_mod_file(self.mod_id, "data/units.json", change)
+        self.assertTrue(self.open(category="units").save())
+        self.assertEqual(self.data_file("units"), change)
 
     def test_the_fields_on_the_screen_edit_the_mod(self):
         screen = self.open(category=mod_changes.RULES_FILE)
@@ -151,11 +146,12 @@ class ModMakerInGameTests(unittest.TestCase):
         self.map = app_harness.boot_map()
         use_temp_mods(self)
         self.mod_id = mod_loader.create_mod("My Mod")
+        turn_on(self.mod_id)
         self.production = self.controller.states["PRODUCTION"]
         # Give the map its own content and stats again. Cleanups run in reverse order, so the mods are gone by then.
         self.addCleanup(self.production.refresh_ui)
         self.addCleanup(mod_changes.reload_content, self.map)
-        self.addCleanup(mod_loader._active_mods.clear)
+        self.addCleanup(mod_loader.set_mod_enabled, self.mod_id, False)
         patcher = mock.patch.object(mod_maker, "_open_mod", self.mod_id)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -173,7 +169,7 @@ class ModMakerInGameTests(unittest.TestCase):
         self.assertEqual((screen.mod.id, screen.game), (self.mod_id, self.map))
         self.assertIn(screen.item, screen._members())
 
-    def test_no_edit_button_without_a_mod_or_in_multiplayer(self):
+    def test_no_edit_button_without_an_active_mod_or_in_multiplayer(self):
         for mode in (TOURNAMENT, REALTIME):
             with self.subTest(mode=mode), mock.patch.object(self.map.session, "mode", mode):
                 self.assertIsNone(mod_maker.editable_mod(self.map))
@@ -181,16 +177,18 @@ class ModMakerInGameTests(unittest.TestCase):
             self.assertEqual(self.edit_buttons(), [])
         with mock.patch.object(mod_maker, "_open_mod", None):
             self.assertEqual(self.edit_buttons(), [])
+        mod_loader.set_mod_enabled(self.mod_id, False)
+        mod_changes.reload_content()
+        self.assertEqual(self.edit_buttons(), [])
 
-    def test_a_test_in_a_game_changes_its_units_now(self):
+    def test_a_save_in_a_game_changes_its_units_now(self):
         unit = next(unit for province in self.map.world.map_data.values() for unit in province.get("units", []))
         family = queries.get_base_item_name(unit["type"], context=self.map)
         before = unit["attack"]
         screen = mod_maker.ModMakerScreen(self.map, self.mod_id, game=self.map, category="units", item=family)
         screen._operations["units", family, "attack"] = "add"
         screen.type_value(("units", family, "attack"), "1000")
-        with mock.patch.object(dialogs, "show_info"):
-            screen.test()
+        self.assertTrue(screen.save())
         self.assertGreater(queries.get_unit_library(self.map)[unit["type"]]["attack"], 1000 - 1)
         self.assertGreater(unit["attack"], before)
 

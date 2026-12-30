@@ -103,7 +103,6 @@ class ModMakerScreen(ModalScreen):
         area = self.content_rect
         self.search = TextField(area.x, area.y, self.ITEMS_W, self.SEARCH_H, on_change=self._search)
         self.category = category
-        self.item = self.scope = None
         self._open_item(item)
         self.refresh_ui()
 
@@ -162,7 +161,7 @@ class ModMakerScreen(ModalScreen):
         self.title = f"Mod Maker: {self.manifest['name']}"
         self._remember_saved()
         if mod_loader.is_mod_active(self.mod.id):
-            self._apply()
+            mod_changes.reload_content(self.game)
         self.refresh_ui()
         return True
 
@@ -181,30 +180,6 @@ class ModMakerScreen(ModalScreen):
             else:
                 shutil.copyfile(source, target)
             self.files[name] = target
-
-    def _apply(self):
-        mod_changes.reload_content(self.game)
-
-    def test(self):
-        """Save the mod, turn it on, and apply it."""
-        if not self.save():
-            return
-        mod_loader.set_mod_enabled(self.mod.id, True)
-        sync_persisted_dir(c.MODS_DIR)
-        self._apply()
-        message = "The mod is on."
-        if self.mod.has_code and not mod_loader.is_mod_active(self.mod.id):
-            message += " It contains code, so restart the game to use it."
-        elif self.game is not None:
-            message += " This game uses its changes now."
-        else:
-            message += " Start or load a game to see its changes."
-        if self.files:
-            message += "\n\nRestart the game to use its art and sounds."
-        problems = mod_changes.problems(self.mod.id)
-        if problems:
-            message += "\n\nThe game skipped these changes:\n" + "\n".join(problems)
-        dialogs.show_info("Test Mod", message)
 
     def export(self):
         if self.save():
@@ -261,7 +236,7 @@ class ModMakerScreen(ModalScreen):
         changes = self.data.get(self.category, {})
         if self.category == mod_changes.RULES_FILE:
             return any(name in changes for name, rule in mod_changes.RULES.items() if rule.category == item)
-        return item in changes or any(name in changes for name in self._members().get(item, ()))
+        return item in changes
 
     def value_rows(self):
         """Every number of the open item."""
@@ -269,16 +244,12 @@ class ModMakerScreen(ModalScreen):
             return [ValueRow((mod_changes.RULES_FILE, name), rule.label, [mod_changes.base_rule(name)], rule.minimum, rule.maximum)
                     for name, rule in mod_changes.RULES.items() if rule.category == self.item]
         library = self._library()
-        members = self._members()[self.item] if self.scope == self.item else [self.scope]
-        entries = [library[name] for name in members]
+        entries = [library[name] for name in self._members()[self.item]]
         rows = []
         for field in dict.fromkeys(field for entry in entries for field in mod_changes.number_fields(entry)):
             minimum = mod_changes.MINIMUMS.get(field, 0)
             values = [value for entry in entries if (value := mod_changes.field_value(entry, field)) is not None]
-            # One level starts from the change of its whole family.
-            family_change = self.change_at((self.category, self.item, field)) if self.scope != self.item else None
-            values = [_changed_or_same(value, family_change, minimum) for value in values]
-            rows.append(ValueRow((self.category, self.scope, field), mod_changes.field_label(field), values, minimum))
+            rows.append(ValueRow((self.category, self.item, field), mod_changes.field_label(field), values, minimum))
         return rows
 
     def select_category(self, category):
@@ -294,15 +265,12 @@ class ModMakerScreen(ModalScreen):
         self.refresh_ui()
 
     def _open_item(self, item):
-        """Open one entry of the left list. A single level opens its family and then that level."""
+        """Open one entry of the left list. The name of a single level opens its family."""
         keys = [key for _label, key in self.items()] if self.category != "details" else []
-        scope = item
         if item not in keys:
             families = self._members() if CATEGORIES[self.category].cache_key else {}
-            item = next((family for family, names in families.items() if item in names), None)
-            if item is None:
-                item = scope = keys[0] if keys else None
-        self.item, self.scope = item, scope
+            item = next((family for family, names in families.items() if item in names), keys[0] if keys else None)
+        self.item = item
         self.pane("values").value = 0
 
     # ------------------------------------------------------------------ #
@@ -393,9 +361,8 @@ class ModMakerScreen(ModalScreen):
         y = p.bottom - self.FOOTER_Y
         self.elements += [
             make_back_button(self.exit_screen, pos=(p.x + self.PAD, y)),
-            self.button(p.centerx - 235, y, 150, "green", "Save", self.save, preset="small"),
-            self.button(p.centerx - 75, y, 150, "blue", "Test", self.test, preset="small"),
-            self.button(p.centerx + 85, y, 150, "blue", "Export", self.export, preset="small"),
+            self.button(p.centerx - 155, y, 150, "green", "Save", self.save, preset="small"),
+            self.button(p.centerx + 5, y, 150, "blue", "Export", self.export, preset="small"),
         ]
 
     def _add_details(self):
@@ -428,13 +395,7 @@ class ModMakerScreen(ModalScreen):
         self.refresh_ui()
 
     def _add_values(self):
-        area, rect = self.content_rect, self.values_rect
-        members = [] if self.category == mod_changes.RULES_FILE else self._members()[self.item]
-        if members and members != [self.item]:
-            self.elements.append(self.combo(area.right - 330, area.y, 330, self.scope,
-                                            [("All Levels", self.item), *((name, name) for name in members)], "Level",
-                                            lambda scope: self._assign("scope", scope),
-                                            display_value="All Levels" if self.scope == self.item else self.scope))
+        rect = self.values_rect
         rows = self.value_rows()
         for index, y in self.pane_rows("values", len(rows), rect.y, rect.height):
             row = rows[index]
@@ -512,16 +473,6 @@ class ModMakerScreen(ModalScreen):
             surface.blit(font.render(result, True, color), (x + self.RESULT_X, text_y))
 
 
-def _changed_or_same(value, change, minimum):
-    if change is None:
-        return value
-    try:
-        return mod_changes.changed_value(value, change, minimum)
-    except ValueError:
-        # The family's own row shows this error.
-        return value
-
-
 def _parse_number(text):
     try:
         number = float(text)
@@ -568,8 +519,11 @@ def create_mod(game_state, on_done=None):
 
 
 def editable_mod(game):
-    """The mod that Edit buttons in this game change, or None. Players in one multiplayer game need the same rules."""
-    if _open_mod is None or game.session.is_networked:
+    """The mod that Edit buttons in this game change, or None. Players in one multiplayer game need the same rules.
+
+    The mod must be on, because a saved change of another mod does nothing in this game.
+    """
+    if _open_mod is None or game.session.is_networked or not mod_loader.is_mod_active(_open_mod):
         return None
     mod = mod_loader.read_mod(mod_loader.mod_path(_open_mod))
     return None if mod.error else _open_mod

@@ -8,7 +8,7 @@ from unittest import mock
 import pygame
 
 from tests import app_harness
-from tests.temp_mods import use_temp_mods, write_mod_file
+from tests.temp_mods import turn_on, use_temp_mods, write_mod_file
 
 import mod_loader
 from data import mod_changes, queries
@@ -26,9 +26,6 @@ class PageCase(unittest.TestCase):
         self.controller, self.surface = app_harness.boot()
         use_temp_mods(self)
         self.mod_id = mod_loader.create_mod("My Mod")
-        patcher = mock.patch.object(dialogs, "show_info")
-        patcher.start()
-        self.addCleanup(patcher.stop)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.folder = folder.name
@@ -48,7 +45,8 @@ class TextPageTests(PageCase):
         screen.page.add_line(0)
         count = len(screen.page.groups()[0][1])
         screen.page.set_line(0, count - 1, "Another line.")
-        screen.test()
+        turn_on(self.mod_id)
+        self.assertTrue(screen.save())
         groups = mod_changes.text_groups(queries.get_ai_responses()[name])
         self.assertEqual((groups[0][1][0], groups[0][1][-1]), ("A new line.", "Another line."))
         screen.page.remove_line(0, count - 1)
@@ -88,7 +86,8 @@ class EventsPageTests(PageCase):
         self.assertTrue(screen.save())
         reopened = self.open(mod_changes.EVENTS_FILE)
         self.assertEqual(reopened.items(), [("New Name", key)])
-        reopened.test()
+        turn_on(self.mod_id)
+        self.assertTrue(reopened.save())
         (mod_id, event_id, event), = mod_changes.events()
         self.assertEqual((mod_id, event_id, event["name"], len(event["conditions"]), len(event["actions"])),
                          (self.mod_id, key, "New Name", 1, 1))
@@ -173,7 +172,8 @@ class AssetPageTests(PageCase):
                 self.assertEqual(screen.files[name].get_size(), wanted)
         screen.draw(self.surface)
         self.assertIsNone(mod_assets.replacement(game_file))
-        screen.test()
+        turn_on(self.mod_id)
+        self.assertTrue(screen.save())
         self.assertFalse(screen.has_unsaved_changes())
         image = mod_assets.load_image(game_file)
         self.assertEqual((image.get_size(), image.get_at((0, 0))[:3]), (size, (255, 0, 0)))
@@ -198,7 +198,8 @@ class AssetPageTests(PageCase):
                 self.pick(screen, path)
                 self.assertTrue(screen.save())
         self.assertEqual(list(mod_loader.read_mod(screen.mod.path).assets), [stem + ".mp3"])
-        screen.test()
+        turn_on(self.mod_id)
+        self.assertTrue(screen.save())
         self.assertEqual(mod_assets.replacement(game_file), mod_loader.asset_path(self.mod_id, stem + ".mp3"))
 
     def test_a_file_that_cannot_load_is_refused(self):

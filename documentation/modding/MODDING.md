@@ -15,8 +15,9 @@ Both ways make the same folder, so you can start in the Mod Maker and add code l
 1. Open **Mods** and select **Create Mod**.
 2. Enter a name. The Mod Maker opens.
 3. Select a tab, then an item on the left, and change it on the right.
-4. Select **Test** to save the mod, turn it on, and use its changes.
-5. Select **Export** to make a `.gd5mod` file that you can share. Other players open it with **Import Mod**.
+4. Select **Save**.
+5. Go back to **Mods** and select the mod's name to turn it on.
+6. In the Mod Maker, select **Export** to make a `.gd5mod` file that you can share. Other players open it with **Import Mod**.
 
 | Tab | What it changes |
 | --- | --- |
@@ -27,14 +28,17 @@ Both ways make the same folder, so you can start in the Mod Maker and add code l
 | Text | What AI countries say when no language model writes the message |
 | Art, Sounds | The game's images and sound effects |
 
+A change of a unit or building applies to all its levels. To change one level, write its name in the mod's
+[data files](#data-files).
+
 **Set** gives a number a new value, **x** multiplies the game's value, and **+** adds to it.
 Prefer **x** and **+**. They still work when an update changes the game's value.
 
 While you play a game that is not multiplayer, Production shows an **Edit** button for each unit and building.
-It opens the mod that you opened last.
+It opens the mod that you opened last in the Mod Maker, if that mod is on.
 
 Changed art and sounds need a restart. The other tabs apply at once, except in a game that you loaded before the change.
-That game uses them after you load it again. **Test** from an **Edit** button changes the open game at once.
+That game uses them after you load it again. **Save** from an **Edit** button changes the open game at once.
 
 ## The files of a mod
 
@@ -86,7 +90,7 @@ A dot reads a value inside another value, such as `unit_training.health`.
 A change of one level runs after a change of its family.
 
 Changes apply in this order: the game's values, then each mod in the order of the folder names, then the settings of the map.
-The game skips a change that does not fit and names it when you select **Test**.
+The game skips a change that does not fit and names it on the Mods screen.
 
 Text can use only the names in braces that the game's own line uses, such as `{target}`.
 

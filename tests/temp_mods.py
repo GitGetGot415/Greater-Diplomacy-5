@@ -34,6 +34,12 @@ def use_temp_mods(test):
     return folder
 
 
+def turn_on(mod_id):
+    """Turn a mod on, as the Mods screen does."""
+    mod_loader.set_mod_enabled(mod_id, True)
+    mod_changes.reload_content()
+
+
 def write_mod_file(mod_id, file_name, content):
     path = os.path.join(mod_loader.mod_path(mod_id), *file_name.split("/"))
     os.makedirs(os.path.dirname(path), exist_ok=True)
