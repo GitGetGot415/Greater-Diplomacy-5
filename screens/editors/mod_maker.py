@@ -46,13 +46,12 @@ CATEGORIES = {
     "buildings": Category("Buildings", "building_library"),
     "research": Category("Research", "tech_tree"),
     mod_changes.RULES_FILE: Category("Rules"),
-    mod_changes.EVENTS_FILE: Category("Events", page=mod_maker_pages.EventsPage),
     "text": Category("Text", page=mod_maker_pages.TextPage),
     "art": Category("Art", page=mod_maker_pages.ArtPage),
     "sounds": Category("Sounds", page=mod_maker_pages.SoundsPage),
 }
 #: (mod.json key, label, field height)
-DETAILS = (("name", "Name", 34), ("author", "Author", 34), ("version", "Version", 34), ("description", "Description", 120))
+DETAILS = (("name", "Name", 34), ("author", "Author", 34), ("description", "Description", 120))
 
 
 class ValueRow(NamedTuple):
@@ -327,9 +326,7 @@ class ModMakerScreen(ModalScreen):
             return {}
         area = self.content_rect
         top = area.y + self.SEARCH_H + 8
-        # The Events page has its Add Event button below the list.
-        bottom = area.bottom - (44 if self.category == mod_changes.EVENTS_FILE else 0)
-        return {"items": pygame.Rect(area.x, top, self.ITEMS_W, bottom - top), "values": self.values_rect}
+        return {"items": pygame.Rect(area.x, top, self.ITEMS_W, area.bottom - top), "values": self.values_rect}
 
     def refresh_ui(self):
         p = self.panel_rect

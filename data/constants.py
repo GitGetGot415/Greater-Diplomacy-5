@@ -1551,4 +1551,3 @@ COUNTRY_APPEARANCE_FIELDS = ("name", "adjective", "leader_name", "leader_title",
 
 # Keep this last. The game's own values must exist before mods change them.
 mod_changes.apply_rules(globals())
-mod_changes.load_events()

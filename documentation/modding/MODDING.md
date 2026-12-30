@@ -1,6 +1,6 @@
 # Modding Guide
 
-A mod is a folder in `mods/`. It can change numbers, rules, text, images, and sounds, add events, and run Python code.
+A mod is a folder in `mods/`. It can change numbers, rules, text, images, and sounds, and run Python code.
 A mod never changes the game's own files. Turn it off to get the original game back.
 
 There are two ways to make a mod:
@@ -21,10 +21,9 @@ Both ways make the same folder, so you can start in the Mod Maker and add code l
 
 | Tab | What it changes |
 | --- | --- |
-| Details | The name, author, version, and description |
+| Details | The name, author, and description |
 | Units, Buildings, Research | Numbers such as ATK, HP, cost, and construction time |
 | Rules | General numbers such as the turns to ratify peace |
-| Events | "When this is true, do that" events that run on every map |
 | Text | What AI countries say when no language model writes the message |
 | Art, Sounds | The game's images and sound effects |
 
@@ -45,7 +44,7 @@ That game uses them after you load it again. **Save** from an **Edit** button ch
 ```text
 mods/strong_infantry/
     mod.json          the name and other details
-    data/             changes to numbers, rules, text, and events
+    data/             changes to numbers, rules, and text
     assets/           images and sounds that replace the game's files
     code/main.py      Python code
 ```
@@ -62,7 +61,7 @@ This folder has two complete examples. Copy one into `mods/` to use it:
 | Key | Meaning |
 | --- | --- |
 | `name` | Necessary. The name on the Mods screen |
-| `author`, `version`, `description` | Text for the Mods screen |
+| `author`, `description` | Text for the Mods screen |
 | `sandbox` | `"auto"` follows the player's choice, `"on"` always restricts the mod, and `"off"` asks the player to make it Unrestricted |
 | `cosmetic` | `true` when the mod's code changes only what one player sees or hears. See [Multiplayer](#multiplayer) |
 
@@ -83,7 +82,6 @@ Each file in `data/` lists only what the mod changes:
 | `research.json` | A technology in `data/json/research_template.json` |
 | `rules.json` | A rule in `RULES` in `data/mod_changes.py` |
 | `text.json` | A key in `data/json/ai_responses.json` |
-| `events.json` | An ID that you choose for each event. Saved games contain it, so do not change it |
 
 A change is a value, or an object with `set`, `multiply`, and `add`. `multiply` runs before `add`.
 A dot reads a value inside another value, such as `unit_training.health`.
@@ -93,10 +91,6 @@ Changes apply in this order: the game's values, then each mod in the order of th
 The game skips a change that does not fit and names it on the Mods screen.
 
 Text can use only the names in braces that the game's own line uses, such as `{target}`.
-
-The Events tab writes `events.json`. A `country` of `""` means that every country runs the event.
-Conditions and actions that need the provinces or variables of one map are not available.
-A scenario that turns off scripted events also turns off mod events.
 
 ### Images and sounds
 

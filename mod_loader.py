@@ -3,7 +3,7 @@
 A mod is a folder in mods/. The folder name is the mod's ID.
 
     mods/better_infantry/
-        mod.json        name, author, version, description, and other details
+        mod.json        name, author, description, and other details
         data/           optional JSON changes to the game's content (data/mod_changes.py applies them)
         assets/         optional art and sounds that replace the game's files with the same path
         code/main.py    optional Python that uses the modding module
@@ -12,7 +12,7 @@ A mod without code can run nothing on the player's computer.
 
 mod.json keys, all optional except name:
 
-    name, author, version, description    text for the Mods screen
+    name, author, description    text for the Mods screen
     sandbox      "auto" follows the player's Restricted setting (default), "on" always restricts the mod,
                  and "off" asks the player to make it Unrestricted
     cosmetic     true when the mod's code changes only what one player sees or hears
@@ -163,11 +163,11 @@ def active_mods():
 
 
 def gameplay_mods():
-    """[{id, name, version, hash}] of the active mods that change the game for every player, in load order.
+    """[{id, name, hash}] of the active mods that change the game for every player, in load order.
 
     Saves list them, and players in one multiplayer game need equal lists.
     """
-    return [{"id": mod.id, "name": mod.name, "version": mod.manifest.get("version", ""), "hash": mod.gameplay_hash}
+    return [{"id": mod.id, "name": mod.name, "hash": mod.gameplay_hash}
             for mod in active_mods() if not mod.cosmetic]
 
 
@@ -175,7 +175,7 @@ def mod_names(mods):
     """Text that names the mods of a gameplay_mods list. The list can come from another player's file or computer."""
     if not isinstance(mods, list):
         return "unknown mods"
-    names = [f"{mod.get('name')} {mod.get('version')}"[:60].strip() if isinstance(mod, dict) else "unknown mod" for mod in mods]
+    names = [str(mod.get('name'))[:60] if isinstance(mod, dict) else "unknown mod" for mod in mods]
     return ", ".join(names[:10]) + (f", and {len(names) - 10} more" if len(names) > 10 else "") if names else "no mods"
 
 
@@ -304,7 +304,7 @@ def _read_manifest(path):
     manifest = _read_json(os.path.join(path, MOD_FILE), MOD_FILE)
     if not isinstance(manifest.get("name"), str) or not manifest["name"].strip():
         raise modding.ModError(f"{MOD_FILE} needs a name")
-    for key in ("author", "version", "description"):
+    for key in ("author", "description"):
         if not isinstance(manifest.get(key, ""), str):
             raise modding.ModError(f"{MOD_FILE}: {key} must be text")
     if manifest.get("sandbox", "auto") not in SANDBOX_CHOICES:
@@ -327,7 +327,7 @@ def create_mod(name, author=""):
         number += 1
         mod_id = f"{stem}_{number}"
     os.makedirs(mod_path(mod_id))
-    write_manifest(mod_path(mod_id), {"name": name, "author": author, "version": "1.0", "description": ""})
+    write_manifest(mod_path(mod_id), {"name": name, "author": author, "description": ""})
     return mod_id
 
 
@@ -538,7 +538,6 @@ def describe_mod(mod_id):
     return {
         "name": mod.name,
         "author": mod.manifest.get("author", ""),
-        "version": mod.manifest.get("version", ""),
         "description": mod.manifest.get("description", ""),
         "enabled": is_mod_enabled(mod_id),
         "active": is_mod_active(mod_id),

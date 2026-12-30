@@ -1,4 +1,4 @@
-"""The Mod Maker's text, event, image, and sound pages must store changes that the game can use."""
+"""The Mod Maker's text, image, and sound pages must store changes that the game can use."""
 
 import os
 import tempfile
@@ -13,12 +13,9 @@ from tests.temp_mods import turn_on, use_temp_mods, write_mod_file
 import mod_loader
 from data import mod_changes, queries
 from data.io import mod_assets
-from map_logic.ai import scripted_events
-from map_logic import scenario_options
-from screens.editors import mod_maker, mod_maker_pages
+from screens.editors import mod_maker
 from ui import dialogs, sound_effects
-from ui.dialogs import pickers, scenario_rule_editor
-from ui.navigation import screen_runner
+from ui.dialogs import pickers
 
 
 class PageCase(unittest.TestCase):
@@ -60,90 +57,6 @@ class TextPageTests(PageCase):
         screen = self.open("text", name)
         screen.draw(self.surface)
         self.assertTrue(screen.is_changed(name))
-
-
-class EventsPageTests(PageCase):
-    def add(self, screen, name="Relief"):
-        """Press Add Event and return the event window that opens."""
-        with mock.patch.object(dialogs, "ask_string", lambda *args, **options: args[2](name)), \
-                mock.patch.object(screen_runner, "run_screen") as run_screen:
-            screen.page.add()
-        return run_screen.call_args.args[0]()
-
-    def save_event(self, screen, name="Relief"):
-        window = self.add(screen, name)
-        window.add_action()
-        window._set(window.conds[0], "type", "True")
-        window._set(window.acts[0], "type", "leave_faction")
-        window.save_event()
-        return screen.item
-
-    def test_an_event_reaches_the_game_with_a_permanent_id(self):
-        screen = self.open(mod_changes.EVENTS_FILE)
-        key = self.save_event(screen)
-        screen.page.assign("name", "New Name")
-        screen.page._set_country(next(iter(queries.get_country_data())))
-        self.assertTrue(screen.save())
-        reopened = self.open(mod_changes.EVENTS_FILE)
-        self.assertEqual(reopened.items(), [("New Name", key)])
-        turn_on(self.mod_id)
-        self.assertTrue(reopened.save())
-        (mod_id, event_id, event), = mod_changes.events()
-        self.assertEqual((mod_id, event_id, event["name"], len(event["conditions"]), len(event["actions"])),
-                         (self.mod_id, key, "New Name", 1, 1))
-
-    def test_a_canceled_or_empty_event_stores_nothing(self):
-        screen = self.open(mod_changes.EVENTS_FILE)
-        window = self.add(screen)
-        with mock.patch.object(dialogs, "show_error") as show_error:
-            window.save_event()
-        show_error.assert_called_once()
-        self.assertFalse(window.done)
-        window.exit_screen()
-        self.assertEqual(screen.data, {})
-
-    def test_delete_asks_first(self):
-        screen = self.open(mod_changes.EVENTS_FILE)
-        self.save_event(screen, "One")
-        self.save_event(screen, "Two")
-        for answer, left in ((False, 2), (True, 1)):
-            with mock.patch.object(dialogs, "ask_yes_no", lambda *args, **options: args[2](answer)):
-                screen.page.remove()
-            self.assertEqual(len(screen.items()), left)
-        screen.draw(self.surface)
-
-    def test_events_offer_only_options_that_work_on_every_map(self):
-        window = mod_maker_pages.ModEventEditScreen
-        for offered, every in ((window.CONDITION_TYPES, scripted_events.CONDITIONS), (window.ACTION_TYPES, scripted_events.ACTIONS)):
-            self.assertTrue(offered)
-            for name, definition in every.items():
-                fields = definition.fields if isinstance(definition, scenario_options.Rule) else (definition.field,)
-                needs_map = bool(set(fields) & {*mod_maker_pages.MAP_FIELDS})
-                self.assertEqual(name in offered, not needs_map, name)
-
-    def test_every_offered_option_opens_without_a_map(self):
-        window = self.add(self.open(mod_changes.EVENTS_FILE))
-        for rows, add, offered in ((window.conds, window.add_condition, window.CONDITION_TYPES),
-                                   (window.acts, window.add_action, window.ACTION_TYPES)):
-            add()
-            row = rows[-1]
-            for name, definition in offered.items():
-                with self.subTest(option=name):
-                    window._set(row, "type", name)
-                    window.draw(self.surface)
-                    if not isinstance(definition, scenario_options.Rule) or not definition.fields:
-                        continue
-                    # Pick the first choice of each field, as a player does.
-                    with mock.patch.object(scenario_rule_editor, "choose_option",
-                                           lambda parent, title, prompt, items, select, back, **options: select(_value(items[0]))), \
-                            mock.patch.object(dialogs, "ask_integer", lambda title, label, answer, **options: answer(options["minvalue"])), \
-                            mock.patch.object(dialogs, "ask_string", lambda title, label, answer, **options: answer(options["initial"] or "Text")):
-                        window._edit_option(row, definition)
-                    scenario_options.validate_parameters(definition, row.parameters)
-
-
-def _value(item):
-    return item[1] if isinstance(item, tuple) else item
 
 
 class AssetPageTests(PageCase):

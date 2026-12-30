@@ -36,8 +36,6 @@ class WorldState:
     ai_war_waits: dict = field(default_factory=dict)
     # {mod ID: what a Python mod stored with modding.saved_data}. Kept while the mod is missing or off.
     mod_data: dict = field(default_factory=dict)
-    # {mod ID: {event ID: [countries that ran it]}} for the mod events of map_logic/ai/scripted_events.py.
-    fired_mod_events: dict = field(default_factory=dict)
     default_research: object = None
     default_focus_tree: dict = field(default_factory=dict)
     time_manager: TimeHandler = field(default_factory=TimeHandler)

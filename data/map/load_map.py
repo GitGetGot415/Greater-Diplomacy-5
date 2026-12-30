@@ -213,9 +213,8 @@ def _apply_history_snapshot(save_meta, history, history_turn):
         save_meta["provinces"] = copy.deepcopy(snap["provinces"])
     if "script_variables" in snap:
         save_meta["script_variables"] = copy.deepcopy(snap["script_variables"])
-    # A turn before the first use of these has none.
-    for field in ("mod_data", "fired_mod_events"):
-        save_meta[field] = copy.deepcopy(snap.get(field, {}))
+    # A turn before the first use of mod data has none.
+    save_meta["mod_data"] = copy.deepcopy(snap.get("mod_data", {}))
     if "factions" in snap:
         save_meta["factions"] = copy.deepcopy(snap["factions"])
     else:
@@ -479,9 +478,8 @@ def _restore_session_properties(context, save_meta):
         world_state.ai_war_waits = {}
         world_state.time_manager = TimeHandler(start_year=c.START_YEAR)
 
-    # Games without mods, and saves written before mods could store data, have neither field.
+    # Games without mods, and saves written before mods could store data, do not have this field.
     world_state.mod_data = (save_meta or {}).get("mod_data", {})
-    world_state.fired_mod_events = (save_meta or {}).get("fired_mod_events", {})
     use_saved_game_state = not (session_state.selection_mode or session_state.is_editor)
     local_metadata = (save_meta or {}) if use_saved_game_state else {}
     world_state.ironman_mode = queries.saved_ironman_mode(local_metadata) if use_saved_game_state else c.DEFAULT_IRONMAN_MODE
@@ -793,7 +791,6 @@ def apply_authoritative_snapshot(context, snapshot):
         return
     if "script_variables" in snapshot:
         world_state.script_variables = copy.deepcopy(snapshot["script_variables"])
-    world_state.fired_mod_events = copy.deepcopy(snapshot.get("fired_mod_events", {}))
     context._supply_presentation = None
     context._supply_presentation_drops = None
     context._movement_speed_presentation = {}

@@ -313,11 +313,9 @@ def build_saved_world_fields(context, *, include_provinces=True):
         "script_variables": world.script_variables,
         "tactical_player_unit_id": saved_tactical_player_unit_id(context),
     }
-    # Only games with mods have these.
+    # Only games with mods have this.
     if world.mod_data:
         fields["mod_data"] = modding.saved_copies(world.mod_data)
-    if world.fired_mod_events:
-        fields["fired_mod_events"] = world.fired_mod_events
     if include_provinces:
         fields["provinces"] = {province["json_key"]: build_saved_province_data(province)
                                for province in world.map_data.values()}

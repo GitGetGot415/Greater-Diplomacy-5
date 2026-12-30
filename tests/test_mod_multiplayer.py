@@ -21,8 +21,8 @@ from ui.dialogs import pickers
 from ui.panels import multiplayer_host_panel
 
 
-def mod(mod_id="rules_mod", version="1.0", **data):
-    return mod_loader.Mod(mod_id, "", {"name": mod_id, "version": version}, data=data or {"rules": {"TRUCK_ATK": 9}})
+def mod(mod_id="rules_mod", **data):
+    return mod_loader.Mod(mod_id, "", {"name": mod_id}, data=data or {"rules": {"TRUCK_ATK": 9}})
 
 
 def play_with(*mods):
@@ -56,7 +56,7 @@ class GameplayModTests(unittest.TestCase):
         for mods in (None, "text", {}, 5):
             self.assertEqual(mod_loader.mod_names(mods), "unknown mods")
         self.assertEqual(mod_loader.mod_names([]), "no mods")
-        self.assertEqual(mod_loader.mod_names([{"name": "Tanks", "version": "2"}, 5]), "Tanks 2, unknown mod")
+        self.assertEqual(mod_loader.mod_names([{"name": "Tanks"}, 5]), "Tanks, unknown mod")
         self.assertLess(len(mod_loader.mod_names([{"name": "x" * 10000}] * 1000)), 1000)
 
 
@@ -90,10 +90,10 @@ class RealtimeModTests(unittest.TestCase):
                         result, player_id = self.join(**payload)
                         self.server.session.disconnect(player_id)
                         self.join("reconnect", reconnect_token=result["reconnect_token"], **payload)
-                        with self.assertRaisesRegex(RealtimeError, "host plays with rules_mod 1.0"):
+                        with self.assertRaisesRegex(RealtimeError, "host plays with rules_mod"):
                             self.join("reconnect", reconnect_token=result["reconnect_token"], mods=[])
                     else:
-                        with self.assertRaisesRegex(RealtimeError, "host plays with rules_mod 1.0"):
+                        with self.assertRaisesRegex(RealtimeError, "host plays with rules_mod"):
                             self.join(**payload)
 
     def test_a_modded_guest_cannot_join_a_host_without_mods(self):
@@ -116,7 +116,7 @@ class TournamentModTests(unittest.TestCase):
         return self.write_move(directory, "move.gd5move", "Leader", data)
 
     def test_the_host_approves_a_move_made_with_other_mods(self):
-        for name, player, host_mods in (("player", [mod()], []), ("host", [], [mod()]), ("copy", [mod(version="2")], [mod()])):
+        for name, player, host_mods in (("player", [mod()], []), ("host", [], [mod()]), ("copy", [mod(rules={"TRUCK_ATK": 5})], [mod()])):
             with self.subTest(modded=name), tempfile.TemporaryDirectory() as directory, play_with(*host_mods):
                 host = test_tournament_moves.Host()
                 path = self.move(directory, host, *player)
@@ -147,7 +147,7 @@ class TournamentModTests(unittest.TestCase):
                     with open(os.path.join(loaded[3], "meta.json"), encoding="utf-8") as f:
                         self.assertEqual(json.load(f).get("mod_data"), wanted)
                     with play_with():
-                        self.assertEqual(load_map.missing_mods(loaded[3]), "rules_mod 1.0")
+                        self.assertEqual(load_map.missing_mods(loaded[3]), "rules_mod")
 
     def test_the_host_panel_asks_before_it_loads_the_move(self):
         for choice in (False, True):
@@ -165,7 +165,7 @@ class TournamentModTests(unittest.TestCase):
                         mock.patch.object(dialogs, "show_message", lambda *args, **options: options["on_result"]()), \
                         mock.patch.object(dialogs, "ask_yes_no") as ask:
                     multiplayer_host_panel.load_multiplayer_moves(host, mock.Mock())
-                    self.assertIn("rules_mod 1.0", ask.call_args.args[1])
+                    self.assertIn("rules_mod", ask.call_args.args[1])
                     ask.call_args.kwargs["on_result"](choice)
                 self.assertEqual(bool(host.session.submitted_moves), choice)
 

@@ -166,8 +166,7 @@ class Mods(FolderListState):
             sandbox_color, sandbox_label = "yellow", "Unrestricting..."
 
         x, width = self.NAME_BUTTON
-        name = " ".join(filter(None, (info["name"], info["version"])))
-        name_btn = Button(x, btn_y, "save_file", name_color, f"{state_label} {name}",
+        name_btn = Button(x, btn_y, "save_file", name_color, f"{state_label} {info['name']}",
                           lambda: self.toggle_mod(mod_id))
         name_btn.text_align = "left"
         name_btn.rect.width = width

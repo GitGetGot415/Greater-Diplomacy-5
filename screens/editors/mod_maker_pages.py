@@ -1,34 +1,20 @@
-"""The Mod Maker's pages for text, events, images, and sounds. screens/editors/mod_maker.py shows them.
+"""The Mod Maker's pages for text, images, and sounds. screens/editors/mod_maker.py shows them.
 
 A page lists its items on the left and shows the open item on the right. It changes only the draft of the Mod Maker,
 which saves the mod.
 """
 
-import copy
 import os
-import types
-import uuid
 
 import pygame
 
 import data.constants as c
 from data import mod_changes, queries
-from data.game_state import WorldState
 from data.io import mod_assets
 from data.platform import downloads_dir
-from data.session_state import SessionState
-from map_logic import scenario_options
-from map_logic.ai.scripted_events import ACTIONS, CONDITIONS
-from screens.editors import scripted_events_editor
 from ui import dialogs, sound_effects
-from ui.dialogs import pickers, scenario_rule_editor
-from ui.navigation import screen_runner
-from ui.widgets import text_utils
+from ui.dialogs import pickers
 from ui.widgets.ui_elements import TextField
-
-#: Event options that name provinces or variables. These belong to one map, but a mod's event runs on every map.
-MAP_FIELDS = {"variable", "compare_tiles", "provinces", "territory", "land_offer", "land_request", "unit"}
-EVERY_COUNTRY = "Every Country"
 
 
 class Page:
@@ -168,166 +154,6 @@ def _condition_text(when):
             options = wanted if isinstance(wanted, list) else [wanted]
             parts.append(f"{label}: {' or '.join(str(option).title() for option in options)}")
     return ", ".join(parts) or "Any Situation"
-
-
-# ============================================================================ #
-#                                  EVENTS                                      #
-# ============================================================================ #
-
-def _works_on_every_map(definition):
-    if isinstance(definition, scenario_options.Rule):
-        return not {"provinces", "variable"} & set(definition.fields)
-    return definition.field not in MAP_FIELDS
-
-
-def _every_country_world():
-    """A context for the event editor's lists, with every country of the game alive. It has no real map."""
-    world = WorldState()
-    world.nation_data = copy.deepcopy(queries.get_country_data())
-    countries = [name for name in world.nation_data if name not in c.UNPLAYABLE_NATIONS]
-    world.map_data = {index: {"owner": name, "cores": [name]} for index, name in enumerate(countries)}
-    return types.SimpleNamespace(world=world, session=SessionState())
-
-
-class ModEventEditScreen(scripted_events_editor._EventEditScreen):
-    """The scripted event window for an event that belongs to a mod instead of a map."""
-    CONDITION_TYPES = {key: value for key, value in CONDITIONS.items() if _works_on_every_map(value)}
-    ACTION_TYPES = {key: value for key, value in ACTIONS.items() if _works_on_every_map(value)}
-
-    def __init__(self, maker, context, event, on_save):
-        self.event = event
-        self.on_save = on_save
-        super().__init__(maker, context, event["country"])
-
-    def event_title(self):
-        return f"Event: {self.event['name']}"
-
-    def stored_event(self):
-        return self.event
-
-    def store_event(self, event):
-        self.on_save({**self.event, **event})
-
-    def save_event(self):
-        if not self.acts:
-            dialogs.show_error("Event Options", "Add at least one action.")
-            return
-        super().save_event()
-
-    def pick_technology(self, select, initial):
-        levels = [(f"{queries.get_tech_display_name(name)} {level}", (name, level))
-                  for name, tech in queries.get_tech_tree().items() for level in range(1, tech["max_lvl"] + 1)]
-        scenario_rule_editor.choose_option(self, "Technology", "Select a technology and level:", levels, select,
-                                           lambda: select(None), redraw=lambda: None)
-
-
-class EventsPage(Page):
-    """Events that run on every map: when this is true, do that."""
-    NAME_W = 420
-
-    def __init__(self, maker):
-        super().__init__(maker)
-        self._context = None
-
-    @property
-    def context(self):
-        if self._context is None:
-            self._context = _every_country_world()
-        return self._context
-
-    def _events(self):
-        return {key: event for key, event in self.maker.data.get(mod_changes.EVENTS_FILE, {}).items() if isinstance(event, dict)}
-
-    def items(self):
-        return [(str(event.get("name") or key), key) for key, event in self._events().items()]
-
-    def is_changed(self, key):
-        return True
-
-    def event(self):
-        """The open event, with every key that the editor reads."""
-        return {"name": self.item, "country": "", "trigger_type": "Both", "fire_once": True, "conditions": [], "actions": [],
-                **self._events()[self.item]}
-
-    def store(self, key, event):
-        self.maker.set_change((mod_changes.EVENTS_FILE, key), event)
-
-    def assign(self, name, value):
-        self.store(self.item, {**self.event(), name: value})
-
-    def add(self):
-        def named(name):
-            if not name or not name.strip():
-                return
-            # Saved games refer to this ID, so it never changes and never comes from the name.
-            key = uuid.uuid4().hex[:12]
-
-            def save(event):
-                self.store(key, event)
-                self.maker.select_item(key)
-
-            self._open({"name": name.strip(), "country": "", "trigger_type": "Both"}, save)
-
-        dialogs.ask_string("Add Event", "Name:", named, allow_empty=False, max_length=40)
-
-    def edit(self):
-        key = self.item
-        self._open(self.event(), lambda event: (self.store(key, event), self.maker.refresh_ui()))
-
-    def _open(self, event, on_save):
-        screen_runner.run_screen(lambda: ModEventEditScreen(self.maker, self.context, event, on_save))
-
-    def remove(self):
-        def confirmed(answer):
-            if answer:
-                self.store(self.item, None)
-                self.maker.select_item(None)
-
-        dialogs.ask_yes_no("Delete Event", f"Delete {self.event()['name']}?", confirmed, yes_label="Delete", no_label="Cancel")
-
-    def _set_country(self, country):
-        self.assign("country", country)
-        self.maker.refresh_ui()
-
-    def build(self, rect):
-        maker, area = self.maker, self.maker.content_rect
-        maker.elements.append(maker.button(area.x, area.bottom - 34, maker.ITEMS_W, "green", "Add Event", self.add, preset="small"))
-        if self.item is None:
-            return
-        event = self.event()
-        nations = self.context.world.nation_data
-        countries = queries.country_picker_items(sorted(queries.get_living_nations(self.context.world.map_data)), nations)
-        label = queries.get_country_display_name(event["country"], nations) if event["country"] else EVERY_COUNTRY
-        maker.elements += [
-            TextField(rect.x, rect.y, self.NAME_W, 34, event["name"], max_length=40,
-                      on_change=lambda text: self.assign("name", text)),
-            maker.combo(rect.x + self.NAME_W + 20, rect.y, 300, event["country"], [(EVERY_COUNTRY, ""), *countries], "Country",
-                        self._set_country, display_value=label),
-            maker.button(rect.x, rect.bottom - 34, 300, "blue", "Edit Conditions and Actions", self.edit, preset="small"),
-            maker.button(rect.x + 320, rect.bottom - 34, 150, "red", "Delete", self.remove, preset="small"),
-        ]
-
-    def draw(self, surface, rect):
-        maker = self.maker
-        if self.item is None:
-            maker.label(surface, "This mod has no events.", (rect.x, rect.y), c.UI_TEXT_MUTED, preset="normal")
-            return
-        event = self.event()
-        maker.label(surface, "Name", (rect.x, rect.y - 20))
-        maker.label(surface, "Country", (rect.x + self.NAME_W + 20, rect.y - 20))
-        once = "Once for Each Country" if event["fire_once"] else "Every Turn"
-        lines = [(f"{event['trigger_type']}, {once}", c.UI_TEXT_LIGHT)]
-        for title, texts in (("If", scripted_events_editor.condition_summaries(self.context, event)),
-                             ("Then", scripted_events_editor.action_summaries(self.context, event))):
-            lines += [("", c.UI_TEXT_LIGHT), (title, c.COLOR_GOLD_HIGHLIGHT), *((text.strip(), c.UI_TEXT_BRIGHT) for text in texts)]
-        y = rect.y + 56
-        limit = rect.bottom - 34 - self.LINE_H
-        for text, color in lines:
-            if y > limit - self.LINE_H:
-                maker.label(surface, "...", (rect.x, y), c.UI_TEXT_MUTED, preset="normal")
-                break
-            maker.label(surface, text_utils.truncate_chars(text, rect.width // 9), (rect.x, y), color, preset="normal")
-            y += self.LINE_H
 
 
 # ============================================================================ #

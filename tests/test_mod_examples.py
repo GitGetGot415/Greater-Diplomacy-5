@@ -65,7 +65,6 @@ class ExampleModTests(unittest.TestCase):
                 mod_changes.reload_content()
                 self.assertTrue(mod_loader.is_mod_active(mod.id))
                 self.assertEqual(mod_changes.problems(mod.id), [])
-                self.assertEqual(len(mod_changes.events()), len(mod.data.get("events", {})))
 
     def test_the_code_example_runs_restricted_in_the_real_game(self):
         app_harness.boot()

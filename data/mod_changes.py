@@ -7,12 +7,8 @@ A mod's data folder holds up to one file per kind of content. Each file names on
     data/research.json    {"cavalry": {"cost": {"set": 900}, "unit_training.health": 120}}
     data/rules.json       {"RATIFICATION_TURNS": 2}
     data/text.json        {"TIMEOUT": ["No answer.", "Time is up."]}
-    data/events.json      {"a1b2c3": {"name": "Early War", "country": "", "trigger_type": "Both", "fire_once": true,
-                                      "conditions": [...], "actions": [...]}}
 
 In units and buildings, a name is a family or one exact entry. Exact entries apply after families.
-An event has the format of a scenario's scripted events. A country runs it, and "" means every country.
-Its key is its ID: games save it, so do not change it.
 A dot reads a value inside another value. A plain value means "set". Multiply runs before add.
 Changes run in mod order, so several mods can change the same value.
 
@@ -30,7 +26,6 @@ import mod_loader
 #: {JSON cache key: name of the mod file that changes it}
 CONTENT_FILES = {"unit_library": "units", "building_library": "buildings", "tech_tree": "research", "ai_responses": "text"}
 RULES_FILE = "rules"
-EVENTS_FILE = "events"
 OPERATIONS = ("set", "multiply", "add")
 
 #: Lowest values that the rules can use. Every other content number can be 0.
@@ -98,8 +93,6 @@ RULES = {
 
 #: The game's own rule values, kept so that turning a mod off restores them.
 _base_rules = {}
-#: [(mod ID, event ID, event)] from every active mod, in mod order.
-_events = []
 #: {mod ID: [messages]} for changes that do not fit this version of the game.
 _problems = {}
 
@@ -360,46 +353,6 @@ def apply_rules(constants):
         _report(mod.id, RULES_FILE, messages)
 
 
-# ============================================================================ #
-#                                 EVENTS                                       #
-# ============================================================================ #
-
-def events():
-    """[(mod ID, event ID, event)] for the scripted events of the active mods. map_logic/ai/scripted_events.py runs them."""
-    return _events
-
-
-def drop_events(mod_id):
-    """Stop the events of a mod until the mods load again."""
-    _events[:] = [entry for entry in _events if entry[0] != mod_id]
-
-
-def _event_problem(event):
-    if not isinstance(event, dict):
-        return "an event must be an object"
-    if not isinstance(event.get("country", ""), str):
-        return "country must be a country ID"
-    for key in ("conditions", "actions"):
-        rows = event.get(key)
-        if not isinstance(rows, list) or not rows or not all(isinstance(row, dict) for row in rows):
-            return f"{key} must be a list with at least one entry"
-    return None
-
-
-def load_events():
-    """Collect the events of the active mods. data/constants.py starts this, and reload_content does it again."""
-    _events.clear()
-    for mod in mod_loader.active_mods():
-        messages = []
-        for event_id, event in mod.data.get(EVENTS_FILE, {}).items():
-            problem = _event_problem(event)
-            if problem:
-                messages.append(f"{EVENTS_FILE}: {event_id}: {problem}")
-            else:
-                _events.append((mod.id, event_id, event))
-        _report(mod.id, EVENTS_FILE, messages)
-
-
 def _report(mod_id, file_name, messages):
     if messages != _problems.get(mod_id, {}).get(file_name, []):
         for message in messages:
@@ -422,12 +375,11 @@ def reload_content(game=None):
 
 
 def apply_active_mods():
-    """Give the constants, the events, and the content libraries the changes of the active mods."""
+    """Give the constants and the content libraries the changes of the active mods."""
     import data.constants as c
     from data import queries
     _problems.clear()
     apply_rules(vars(c))
-    load_events()
     queries.invalidate_unit_metadata()
     for cache_key in CONTENT_FILES:
         # In place, because screens keep references to these dictionaries.

@@ -6,8 +6,7 @@ from typing import Callable
 import random
 
 import data.constants as c
-import modding
-from data import mod_changes, queries
+from data import queries
 from data.state_access import world_for, session_for
 from map_logic import scenario_options, scenario_rules
 from map_logic.actions import unit_actions
@@ -674,45 +673,8 @@ def _event_can_fire(event, index, fired_events, nation, human_players):
     return bool(event.get("conditions", []))
 
 
-def has_events(world, nation):
-    """Whether any scenario event or mod event can run for this country."""
-    return (bool(world.nation_data[nation].get("scripted_events"))
-            or any(event.get("country", "") in ("", nation) for _mod, _id, event in mod_changes.events()))
-
-
-def _country_events(world, nation, data, preview):
-    """(event, its key, the list of keys that fired, mod ID or None) for one country.
-
-    A scenario event's key is its position in the country's list. A mod event has one list for all countries,
-    and its key is the country.
-    """
-    events = data.get("scripted_events", [])
-    if events:
-        fired = data.get("fired_scripted_events", []) if preview else data.setdefault("fired_scripted_events", [])
-        for index, event in enumerate(events):
-            yield event, index, fired, None
-    for mod_id, event_id, event in tuple(mod_changes.events()):
-        if event.get("country", "") in ("", nation):
-            fired = (world.fired_mod_events.get(mod_id, {}).get(event_id, []) if preview
-                     else world.fired_mod_events.setdefault(mod_id, {}).setdefault(event_id, []))
-            yield event, nation, fired, mod_id
-
-
-def _run_actions(run, nation, data, event):
-    pending = data.setdefault("pending_diplomacy", {})
-    for act in event.get("actions", []):
-        definition = ACTIONS.get(act.get("type"))
-        if isinstance(definition, scenario_options.Rule):
-            _run_shared_action(run, nation, definition, act.get("rule_parameters"))
-        elif definition is not None:
-            definition.run(run, nation, data, pending, act)
-
-
 def process_scripted_events(context, preview_request=None, preview_agreement=None):
-    """Run the scripted events of the scenario and of the active mods.
-
-    With preview_request, change nothing and return "YES", "NO", "MAYBE", or None for the answer that the events give.
-    """
+    """Processes scenario-specific scripted events for AI nations."""
     world_state = world_for(context)
     session_state = session_for(context)
     if not queries.get_scenario_flag("use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS, world_state.scenario_settings):
@@ -720,45 +682,51 @@ def process_scripted_events(context, preview_request=None, preview_agreement=Non
 
     run = EventRun(context, world_state, set(queries.get_living_nations(world_state.map_data)),
                    session_state.active_players, queries.get_total_turns(world_state.time_manager), preview_request, preview_agreement)
-    preview = preview_request is not None
-    if not preview:
+    if preview_request is None:
         # Requests left by a turn that failed before its messages were written.
         session_state.scripted_messages = []
     preview_response = None
     preview_unknown = False
-    failed_mods = set()
 
     for nation in run.active_nations:
-        if preview and nation != preview_request[0]:
+        if preview_request is not None and nation != preview_request[0]:
             continue
         data = world_state.nation_data.get(nation, {})
-        for event, key, fired, mod_id in _country_events(world_state, nation, data, preview):
-            try:
-                if mod_id in failed_mods or not _event_can_fire(event, key, fired, nation, run.human_players):
-                    continue
-                met = _conditions_met(run, nation, event["conditions"])
-                if preview:
-                    matched, response = _scripted_event_response(
-                        event.get("actions", []), preview_request[1], preview_request[2])
-                    if matched and met is None:
-                        preview_response = None
-                        preview_unknown = True
-                    elif matched and met:
-                        preview_response = response
-                        preview_unknown = False
-                elif met:
-                    _run_actions(run, nation, data, event)
-                    if event.get("fire_once", True) and key not in fired:
-                        fired.append(key)
-            except Exception as error:
-                if mod_id is None:
-                    raise
-                # Mod boundary: a mod's file can hold any values. The turn continues without that mod's events.
-                failed_mods.add(mod_id)
-                mod_changes.drop_events(mod_id)
-                modding.fail(mod_id, error)
+        events = data.get("scripted_events", [])
+        if not events:
+            continue
+        fired_events = (data.get("fired_scripted_events", [])
+                        if preview_request is not None
+                        else data.setdefault("fired_scripted_events", []))
 
-    if preview:
+        for index, event in enumerate(events):
+            if not _event_can_fire(event, index, fired_events, nation, run.human_players):
+                continue
+            met = _conditions_met(run, nation, event["conditions"])
+
+            if preview_request is not None:
+                matched, response = _scripted_event_response(
+                    event.get("actions", []), preview_request[1], preview_request[2])
+                if matched and met is None:
+                    preview_response = None
+                    preview_unknown = True
+                elif matched and met:
+                    preview_response = response
+                    preview_unknown = False
+                continue
+
+            if met:
+                pending = data.setdefault("pending_diplomacy", {})
+                for act in event.get("actions", []):
+                    definition = ACTIONS.get(act.get("type"))
+                    if isinstance(definition, scenario_options.Rule):
+                        _run_shared_action(run, nation, definition, act.get("rule_parameters"))
+                    elif definition is not None:
+                        definition.run(run, nation, data, pending, act)
+                if event.get("fire_once", True) and index not in fired_events:
+                    fired_events.append(index)
+
+    if preview_request is not None:
         if preview_unknown:
             return "MAYBE"
         if preview_response == diplomacy_messages.RESPONSE_ACCEPT:
