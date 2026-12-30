@@ -1,0 +1,227 @@
+"""The rows of the Mod Maker's list and tabs, their right-click menu, and dragging files between folders."""
+
+from typing import NamedTuple
+
+import pygame
+
+import data.constants as c
+from ui.background_styles import EDITOR_PANEL_STYLES
+from ui.rendering.font_manager import fonts
+from ui.widgets import text_utils
+from ui.widgets.ui_elements import Button, draw_pixel_panel
+
+#: (normal, under the mouse) colors of the one accent color and of a plain button.
+ACCENT_COLORS = (0, 110, 185), (30, 145, 225)
+PLAIN_COLORS = (70, 70, 74), (100, 100, 106)
+#: The Mod Maker's own colors for the shared button colors. Red keeps its meaning.
+BUTTON_COLORS = {"green": ACCENT_COLORS, "blue": ACCENT_COLORS, "light_blue": PLAIN_COLORS}
+SELECTED_ROW_COLOR, HOVER_ROW_COLOR = (66, 66, 72), (54, 54, 58)
+#: The text of a tab or an item that the mod changes.
+CHANGED_COLOR = c.UI_COLORS["orange"][1]
+
+
+class MenuRow(Button):
+    """A row of plain text. Only the open row and the row under the mouse have a background."""
+    TEXT_X = 12
+    DOT = 6
+    INDENT, ARROW_W = 14, 14
+
+    def __init__(self, rect, text, selected, callback, *, sound_kind, depth=0, is_open=None):
+        """`depth` counts the folders around the row. `is_open` is None for a row that is not a folder."""
+        super().__init__(rect.x, rect.y, rect.size, "grey", text, callback, font_preset="button_small", sound_kind=sound_kind)
+        self.is_selected = selected
+        self.text_color = c.UI_TEXT_LIGHT
+        #: Whether the row has a dot for changes that are not saved yet.
+        self.unsaved = False
+        #: Whether the row is lit, because its right-click menu is open or the player drags it.
+        self.is_marked = False
+        self.is_open = is_open
+        self.indent = depth * self.INDENT
+        self._text_x = self.TEXT_X + self.indent + (0 if is_open is None else self.ARROW_W)
+        self._label = text_utils.fit_text(text, self.font, rect.width - self._text_x - self.TEXT_X - self.DOT)
+
+    def draw(self, surface):
+        if not self.visible:
+            return
+        mouse = pygame.mouse.get_pos()
+        covered = self.hover_blocker is not None and self.hover_blocker.rect.collidepoint(mouse)
+        if self.is_selected or self.is_marked or self.rect.collidepoint(mouse) and not covered and not self.disabled:
+            draw_pixel_panel(surface, self.rect, SELECTED_ROW_COLOR if self.is_selected else HOVER_ROW_COLOR, None,
+                             gradient_strength=0.3, border_width=0, recessed=self.is_pressed)
+        if self.is_selected:
+            surface.fill(ACCENT_COLORS[1], (self.rect.x, self.rect.y, 3, self.rect.height))
+        text = self.font.render(self._label, True, c.COLOR_DIM_BORDER if self.disabled else self.text_color)
+        surface.blit(text, text.get_rect(midleft=(self.rect.x + self._text_x, self.rect.centery)))
+        if self.is_open is not None:
+            self._draw_arrow(surface)
+        if self.unsaved:
+            surface.fill(c.UI_TEXT_BRIGHT, (self.rect.right - self.TEXT_X, self.rect.centery - self.DOT // 2, self.DOT, self.DOT))
+
+    def _draw_arrow(self, surface):
+        """An arrow of square steps that points down for an open folder, and right for a closed one."""
+        x, y = self.rect.x + self.TEXT_X + self.indent, self.rect.centery
+        for step in range(4):
+            length = 8 - 2 * step
+            part = (x + step, y - 2 + step, length, 1) if self.is_open else (x + 2 + step, y - 4 + step, 1, length)
+            surface.fill(self.text_color, part)
+
+
+class ContextMenu:
+    """The choices of a right click. The menu stays where it opened until the player picks one or clicks somewhere else."""
+    WIDTH, ROW_H, PAD = 150, 28, 4
+
+    def __init__(self, position, choices, on_close):
+        """`choices` has (label, callback, enabled) of each row."""
+        self.rect = pygame.Rect(position, (self.WIDTH, len(choices) * self.ROW_H + 2 * self.PAD))
+        self.rect.clamp_ip(pygame.Rect(0, 0, c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
+        self.on_close = on_close
+        self.rows = []
+        for index, (label, callback, enabled) in enumerate(choices):
+            rect = pygame.Rect(self.rect.x + self.PAD, self.rect.y + self.PAD + index * self.ROW_H, self.WIDTH - 2 * self.PAD, self.ROW_H)
+            row = MenuRow(rect, label, False, lambda pick=callback: self._pick(pick), sound_kind="click")
+            row.disabled = not enabled
+            self.rows.append(row)
+
+    def _pick(self, callback):
+        self.on_close()
+        callback()
+
+    def handle_event(self, event):
+        """Use an event. Returns whether the screen below must not get it."""
+        if event.type in (pygame.KEYDOWN, pygame.MOUSEWHEEL):
+            self.on_close()
+        elif event.type == pygame.MOUSEBUTTONDOWN and not self.rect.collidepoint(event.pos):
+            self.on_close()
+            # A right click on another item opens the menu of that item.
+            return event.button != 3
+        else:
+            for row in self.rows:
+                row.handle_event(event)
+        return True
+
+    def draw(self, surface):
+        style = EDITOR_PANEL_STYLES["mod_maker_list"]
+        draw_pixel_panel(surface, self.rect, style["color"], PLAIN_COLORS[1], gradient_strength=style["gradient_strength"], border_width=1)
+        for row in self.rows:
+            row.draw(surface)
+
+
+class DropTarget(NamedTuple):
+    """Where a dragged row goes."""
+    folder: str
+    #: The item that comes after the dragged one, or None for the end of the folder.
+    before: str = None
+    #: Whether the player chose a place between two rows. Otherwise the folder decides.
+    placed: bool = True
+    #: The line, or the row of the folder, that shows the place.
+    mark: pygame.Rect = None
+
+
+class ListDrag:
+    """The player drags a file or a folder to another place in the list of code files."""
+    THRESHOLD = 6
+    #: How near to the edge of the list the mouse scrolls it, and how fast.
+    SCROLL_EDGE, SCROLL_STEP = 18, 6
+
+    def __init__(self, page):
+        self.page = page
+        #: The path of the dragged row, or None.
+        self.key = None
+        self.is_active = False
+        self.position = self._start = (0, 0)
+
+    def cancel(self):
+        self.key, self.is_active = None, False
+
+    def _row_at(self, position):
+        maker = self.page.maker
+        if not maker.pane_rects()["items"].collidepoint(position):
+            return None
+        return next((key for key, row in maker.item_rows.items() if row.rect.collidepoint(position)), None)
+
+    def handle_event(self, event):
+        """Use an event. Returns whether the screen must not get it."""
+        maker = self.page.maker
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            self.cancel()
+            # A swipe of a finger scrolls the list. A finger that holds first drags the row.
+            swipe = getattr(event, "mobile_drag", False) and not getattr(event, "mobile_hold", False)
+            if not swipe and not maker.search.text:
+                self.key, self._start = self._row_at(event.pos), event.pos
+        elif self.key is None:
+            return False
+        elif event.type == pygame.MOUSEMOTION:
+            if not event.buttons[0]:
+                self.cancel()
+                return False
+            self.position = event.pos
+            if not self.is_active and max(abs(event.pos[0] - self._start[0]), abs(event.pos[1] - self._start[1])) >= self.THRESHOLD:
+                self.is_active = True
+                # The row is not a click any more, and the list must not scroll with the mouse.
+                maker.cancel_pointer_input(keep_drag=True)
+            return self.is_active
+        elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            self.position = event.pos
+            key, target = self.key, self.target() if self.is_active else None
+            was_active = self.is_active
+            self.cancel()
+            if target:
+                self.page.drop(key, target)
+            return was_active
+        elif event.type == pygame.KEYDOWN and self.is_active:
+            self.cancel()
+            return True
+        return False
+
+    def target(self):
+        """The DropTarget under the mouse, or None where the dragged row cannot go."""
+        maker, code = self.page.maker, self.page.maker.code
+        pane = maker.pane_rects()["items"]
+        if not pane.collidepoint(self.position):
+            return None
+        name = code.name(self.key)
+        key = self._row_at(self.position)
+        if key is None:
+            bottom = max((row.rect.bottom for row in maker.item_rows.values()), default=pane.y)
+            return DropTarget("", mark=pygame.Rect(pane.x, bottom - 1, pane.width, 2))
+        row, over = maker.item_rows[key], code.name(key)
+        if over == name or over.startswith(f"{name}/"):
+            return None
+        part = (self.position[1] - row.rect.y) / row.rect.height
+        if row.is_open is not None and part >= 0.25 and (part < 0.75 or row.is_open):
+            return DropTarget(over, placed=False, mark=row.rect)
+        folder = over.rpartition("/")[0]
+        after = part >= 0.5
+        siblings = [entry.name for entry in code.children(folder) if entry.name != name]
+        index = siblings.index(over) + after
+        line = pygame.Rect(row.rect.x + row.indent, row.rect.bottom - 1 if after else row.rect.y - 1, row.rect.width - row.indent, 2)
+        return DropTarget(folder, siblings[index] if index < len(siblings) else None, mark=line)
+
+    def update(self):
+        """Scroll the list while the mouse is at its edge."""
+        if not self.is_active:
+            return
+        maker = self.page.maker
+        pane, scroll = maker.pane_rects()["items"], maker.pane("items")
+        y, before = self.position[1], scroll.value
+        if abs(y - pane.top) <= self.SCROLL_EDGE:
+            scroll.scroll_by(self.SCROLL_STEP)
+        elif abs(y - pane.bottom) <= self.SCROLL_EDGE:
+            scroll.scroll_by(-self.SCROLL_STEP)
+        if scroll.value != before:
+            maker.refresh_ui()
+
+    def draw(self, surface):
+        if not self.is_active:
+            return
+        target = self.target()
+        if target and target.placed:
+            surface.fill(ACCENT_COLORS[1], target.mark)
+        elif target:
+            pygame.draw.rect(surface, ACCENT_COLORS[1], target.mark, 2)
+        font = fonts.get("small")
+        text = font.render(self.page.maker.code.name(self.key).rsplit("/", 1)[-1], True, c.UI_TEXT_BRIGHT)
+        # Below the mouse, so that the name does not hide the place.
+        box = text.get_rect(topleft=(self.position[0] + 16, self.position[1] + 14)).inflate(12, 6)
+        draw_pixel_panel(surface, box, SELECTED_ROW_COLOR, ACCENT_COLORS[1], gradient_strength=0.3, border_width=1)
+        surface.blit(text, text.get_rect(center=box.center))

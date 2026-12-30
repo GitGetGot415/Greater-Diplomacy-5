@@ -18,6 +18,7 @@ from data import mod_changes, mod_code, queries
 from data.io import mod_assets
 from data.platform import sync_persisted_dir
 from screens.editors import mod_maker_pages
+from screens.editors.mod_maker_list import BUTTON_COLORS, CHANGED_COLOR, ContextMenu, MenuRow
 from ui import dialogs
 from ui.background_styles import EDITOR_PANEL_STYLES
 from ui.dialogs import file_exchange
@@ -25,7 +26,7 @@ from ui.navigation.modal_screen import ModalScreen
 from ui.navigation.screen import Screen
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
-from ui.widgets.ui_elements import Button, TextField, draw_pixel_background, draw_pixel_panel, make_back_button, make_toggle_button
+from ui.widgets.ui_elements import Button, TextField, draw_pixel_background, make_back_button, make_toggle_button
 
 # The mod that the player opened last in this session. Edit buttons in the game open this mod.
 _open_mod = None
@@ -91,16 +92,6 @@ def changed_categories(info):
     return [CATEGORIES[key].label for key in changed_tabs(info["data"], info["assets"], info["has_code"])]
 
 
-#: (normal, under the mouse) colors of the one accent color and of a plain button.
-ACCENT_COLORS = (0, 110, 185), (30, 145, 225)
-PLAIN_COLORS = (70, 70, 74), (100, 100, 106)
-#: The Mod Maker's own colors for the shared button colors. Red keeps its meaning.
-BUTTON_COLORS = {"green": ACCENT_COLORS, "blue": ACCENT_COLORS, "light_blue": PLAIN_COLORS}
-SELECTED_ROW_COLOR, HOVER_ROW_COLOR = (66, 66, 72), (54, 54, 58)
-#: The text of a tab or an item that the mod changes.
-CHANGED_COLOR = c.UI_COLORS["orange"][1]
-
-
 class ValueRow(NamedTuple):
     """One number that a mod can change."""
     #: The keys that lead to the change inside the mod's data.
@@ -110,77 +101,6 @@ class ValueRow(NamedTuple):
     values: list
     minimum: float
     maximum: float = None
-
-
-class MenuRow(Button):
-    """A row of plain text. Only the open row and the row under the mouse have a background."""
-    TEXT_X = 12
-    DOT = 6
-
-    def __init__(self, rect, text, selected, callback, *, sound_kind):
-        super().__init__(rect.x, rect.y, rect.size, "grey", text, callback, font_preset="button_small", sound_kind=sound_kind)
-        self.is_selected = selected
-        self.text_color = c.UI_TEXT_LIGHT
-        #: Whether the row has a dot for changes that are not saved yet.
-        self.unsaved = False
-        #: Whether the right-click menu of this row is open.
-        self.has_menu = False
-        self._label = text_utils.fit_text(text, self.font, rect.width - 2 * self.TEXT_X - self.DOT)
-
-    def draw(self, surface):
-        if not self.visible:
-            return
-        mouse = pygame.mouse.get_pos()
-        covered = self.hover_blocker is not None and self.hover_blocker.rect.collidepoint(mouse)
-        if self.is_selected or self.has_menu or self.rect.collidepoint(mouse) and not covered and not self.disabled:
-            draw_pixel_panel(surface, self.rect, SELECTED_ROW_COLOR if self.is_selected else HOVER_ROW_COLOR, None,
-                             gradient_strength=0.3, border_width=0, recessed=self.is_pressed)
-        if self.is_selected:
-            surface.fill(ACCENT_COLORS[1], (self.rect.x, self.rect.y, 3, self.rect.height))
-        text = self.font.render(self._label, True, c.COLOR_DIM_BORDER if self.disabled else self.text_color)
-        surface.blit(text, text.get_rect(midleft=(self.rect.x + self.TEXT_X, self.rect.centery)))
-        if self.unsaved:
-            surface.fill(c.UI_TEXT_BRIGHT, (self.rect.right - self.TEXT_X, self.rect.centery - self.DOT // 2, self.DOT, self.DOT))
-
-
-class ContextMenu:
-    """The choices of a right click. The menu stays where it opened until the player picks one or clicks somewhere else."""
-    WIDTH, ROW_H, PAD = 150, 28, 4
-
-    def __init__(self, position, choices, on_close):
-        """`choices` has (label, callback, enabled) of each row."""
-        self.rect = pygame.Rect(position, (self.WIDTH, len(choices) * self.ROW_H + 2 * self.PAD))
-        self.rect.clamp_ip(pygame.Rect(0, 0, c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
-        self.on_close = on_close
-        self.rows = []
-        for index, (label, callback, enabled) in enumerate(choices):
-            rect = pygame.Rect(self.rect.x + self.PAD, self.rect.y + self.PAD + index * self.ROW_H, self.WIDTH - 2 * self.PAD, self.ROW_H)
-            row = MenuRow(rect, label, False, lambda pick=callback: self._pick(pick), sound_kind="click")
-            row.disabled = not enabled
-            self.rows.append(row)
-
-    def _pick(self, callback):
-        self.on_close()
-        callback()
-
-    def handle_event(self, event):
-        """Use an event. Returns whether the screen below must not get it."""
-        if event.type in (pygame.KEYDOWN, pygame.MOUSEWHEEL):
-            self.on_close()
-        elif event.type == pygame.MOUSEBUTTONDOWN and not self.rect.collidepoint(event.pos):
-            self.on_close()
-            # A right click on another item opens the menu of that item.
-            return event.button != 3
-        else:
-            for row in self.rows:
-                row.handle_event(event)
-        return True
-
-    def draw(self, surface):
-        style = EDITOR_PANEL_STYLES["mod_maker_list"]
-        draw_pixel_panel(surface, self.rect, style["color"], PLAIN_COLORS[1], gradient_strength=style["gradient_strength"], border_width=1)
-        for row in self.rows:
-            row.draw(surface)
 
 
 class ModMakerScreen(ModalScreen):
@@ -234,7 +154,8 @@ class ModMakerScreen(ModalScreen):
         self.data = copy.deepcopy(self.mod.data)
         #: {name of a game asset: the file that replaces it, or an image that is not saved yet}
         self.files = dict(self.mod.assets)
-        self.code = mod_code.CodeDraft(os.path.join(self.mod.path, mod_loader.CODE_DIR), self.mod.code_files)
+        self.code = mod_code.CodeDraft(os.path.join(self.mod.path, mod_loader.CODE_DIR), self.mod.code_files,
+                                        self.mod.manifest.get("code_order", ()))
         self._remember_saved()
         self._pages = {}
         self._libraries = {}
@@ -336,7 +257,11 @@ class ModMakerScreen(ModalScreen):
                 return False
             # Another program can change mod.json, so keep the keys that this screen does not show.
             details = {key: text for key, text in self.manifest.items() if key != "name"}
-            mod_loader.write_manifest(self.mod.path, {**mod_loader.read_mod(self.mod.path).manifest, **details})
+            manifest = {**mod_loader.read_mod(self.mod.path).manifest, **details}
+            manifest.pop("code_order", None)
+            if self.code.order:
+                manifest["code_order"] = self.code.order
+            mod_loader.write_manifest(self.mod.path, manifest)
             mod_loader.write_mod_data(self.mod.id, self.data)
             self._write_files()
             self.code.write()
@@ -477,12 +402,17 @@ class ModMakerScreen(ModalScreen):
         self._open_item(item)
         self.refresh_ui()
 
+    def select_row(self, key):
+        """Click a row of the list. A page can have rows that are not items, such as folders."""
+        if not (self.page and self.page.click_row(key)):
+            self.select_item(key)
+
     def _open_item(self, item):
         """Open one entry of the left list. The name of a single level opens its family."""
         keys = [key for _label, key in self.items()] if self.category != "details" else []
         if item not in keys:
             families = self._members() if CATEGORIES[self.category].cache_key else {}
-            item = next((family for family, names in families.items() if item in names), keys[0] if keys else None)
+            item = next((family for family, names in families.items() if item in names), None) or (self.page and self.page.default_item()) or (keys[0] if keys else None)
         self.item = item
         self.pane("values").value = 0
 
@@ -555,7 +485,7 @@ class ModMakerScreen(ModalScreen):
         if self.category == "details":
             return {}
         area = self.list_rect
-        above, below = (len(buttons) * self.LIST_BUTTON_STEP for buttons in self._list_buttons())
+        above, below = (self.LIST_BUTTON_STEP if buttons else 0 for buttons in self._list_buttons())
         top = self.search.rect.bottom + self.LIST_PAD + above
         rects = {"items": pygame.Rect(area.x, top, area.width, area.bottom - self.LIST_PAD - below - top)}
         if not self.page or self.page.HAS_ROWS:
@@ -563,12 +493,13 @@ class ModMakerScreen(ModalScreen):
         return rects
 
     def refresh_ui(self):
-        self.menu = None
+        #: The open right-click menu, and the item that it belongs to.
+        self.menu = self._menu_item = None
         self.elements = [make_back_button(self.exit_screen, pos=(self.HEADER_GAP, self.HEADER_GAP))]
         if self.mod is None:
             return
         #: The controls whose color or state follows the draft: {tab or item: button}, and (path, field, button) for each Reset.
-        self._tabs, self._item_buttons, self._resets = {}, {}, []
+        self._tabs, self.item_rows, self._resets = {}, {}, []
         self._add_header()
         for index, (key, category) in enumerate(CATEGORIES.items()):
             tab = MenuRow(pygame.Rect(0, self.tabs_rect.y + index * self.TAB_H, self.TABS_W, self.TAB_H), category.label,
@@ -596,7 +527,7 @@ class ModMakerScreen(ModalScreen):
         for key, tab in self._tabs.items():
             tab.text_color = CHANGED_COLOR if key in changed else c.UI_TEXT_LIGHT
             tab.unsaved = key in unsaved
-        for key, row in self._item_buttons.items():
+        for key, row in self.item_rows.items():
             row.text_color = CHANGED_COLOR if self.is_changed(key) else c.UI_TEXT_LIGHT
             row.unsaved = self.is_unsaved(key)
         for path, field, button in self._resets:
@@ -631,17 +562,21 @@ class ModMakerScreen(ModalScreen):
     def _add_items(self):
         rect = self.pane_rects()["items"]
         self.elements.append(self.search)
-        items = text_utils.filter_picker_items(self.items(), self.search.text)
+        tree = self.page.tree_rows() if self.page and not self.search.text else None
+        # (label, key, the folders around it, whether a folder is open)
+        items = tree or [(label, key, 0, None) for label, key in text_utils.filter_picker_items(self.items(), self.search.text)]
         for index, y in self.pane_rows("items", len(items), rect.y, rect.height, self.ITEM_ROW_H):
-            label, key = items[index]
+            label, key, depth, is_open = items[index]
             row = MenuRow(pygame.Rect(rect.x, y, rect.width - self.SCROLLBAR_W, self.ITEM_ROW_H), label, key == self.item,
-                          lambda k=key: self.select_item(k), sound_kind="select_sub_category")
-            self._item_buttons[key] = row
+                          lambda k=key: self.select_row(k), sound_kind="select_sub_category", depth=depth, is_open=is_open)
+            self.item_rows[key] = row
             self.add_pane_row("items", row)
         search = self.search.rect
         for buttons, y in zip(self._list_buttons(), (search.bottom + self.LIST_PAD, rect.bottom + self.LIST_PAD // 2)):
+            # The buttons of one group share the width of the list.
+            step = (search.width + self.LIST_PAD) // max(1, len(buttons))
             for index, (label, color, callback) in enumerate(buttons):
-                self.elements.append(self.button(search.x, y + index * self.LIST_BUTTON_STEP, search.width, color, label, callback))
+                self.elements.append(self.button(search.x + index * step, y, step - self.LIST_PAD, color, label, callback))
 
     def _list_buttons(self):
         """The buttons above and below the list."""
@@ -691,7 +626,7 @@ class ModMakerScreen(ModalScreen):
         """The key of the list item at a place, if this item has a right-click menu. Otherwise None."""
         if self.page is None or not self.pane_rects()["items"].collidepoint(position):
             return None
-        return next((key for key, row in self._item_buttons.items() if row.rect.collidepoint(position) and self.page.item_menu(key)), None)
+        return next((key for key, row in self.item_rows.items() if row.rect.collidepoint(position) and self.page.item_menu(key)), None)
 
     def has_secondary_action_at(self, position):
         # On a phone, holding a finger on the item is the right click.
@@ -699,13 +634,11 @@ class ModMakerScreen(ModalScreen):
 
     def _open_menu(self, item, position):
         self.menu = ContextMenu(position, self.page.item_menu(item), self._close_menu)
-        self._item_buttons[item].has_menu = True
+        self._menu_item = item
         self._cover_buttons()
 
     def _close_menu(self):
-        self.menu = None
-        for row in self._item_buttons.values():
-            row.has_menu = False
+        self.menu = self._menu_item = None
         self._cover_buttons()
 
     def _cover_buttons(self):
@@ -716,13 +649,19 @@ class ModMakerScreen(ModalScreen):
 
     @property
     def listening_for(self):
-        # The menu uses every key, so that Escape closes only the menu.
-        return self.menu is not None or super().listening_for
+        # The menu and a drag use every key, so that Escape stops only them.
+        return self.menu is not None or self.page is not None and self.page.is_dragging or super().listening_for
 
     def handle_events(self, events):
         for event in events:
-            if self.menu is None or not self.menu.handle_event(event):
+            used = self.menu.handle_event(event) if self.menu else self.page is not None and self.page.handle_event(event)
+            if not used:
                 super().handle_events([event])
+
+    def cancel_pointer_input(self, *, keep_drag=False):
+        super().cancel_pointer_input()
+        if self.page and not keep_drag:
+            self.page.cancel_drag()
 
     def additional_events(self, event):
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
@@ -749,8 +688,14 @@ class ModMakerScreen(ModalScreen):
         return text_utils.fit_text(self.title, fonts.get(self.title_preset), self.TITLE_W)
 
     def draw(self, surface):
+        if self.mod is not None:
+            marked = {self._menu_item, *(self.page.marked_rows() if self.page else ())}
+            for key, row in self.item_rows.items():
+                row.is_marked = key in marked
         # ModalScreen draws the parent screen and a popup panel.
         Screen.draw(self, surface)
+        if self.page:
+            self.page.draw_over(surface)
         if self.menu:
             self.menu.draw(surface)
 

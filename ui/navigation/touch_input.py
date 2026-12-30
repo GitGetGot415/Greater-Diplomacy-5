@@ -264,6 +264,8 @@ class TouchInput:
         starting_drag = not gesture["dragging"]
         if starting_drag and dist(gesture["start"], position) < DRAG_THRESHOLD_PIXELS:
             return []
+        # A list can move the item under a finger that held first, and scroll with a quick swipe.
+        held = starting_drag and self.hold_progress() == 1.0
         gesture["dragging"] = True
         gesture["last"] = position
         if gesture["map"] is not None:
@@ -272,5 +274,5 @@ class TouchInput:
         motion = self._mouse(pygame.MOUSEMOTION, position,
                              rel=(position[0] - previous[0], position[1] - previous[1]),
                              buttons=(1, 0, 0))
-        return ([self._mouse(pygame.MOUSEBUTTONDOWN, gesture["start"], mobile_drag=True), motion]
+        return ([self._mouse(pygame.MOUSEBUTTONDOWN, gesture["start"], mobile_drag=True, mobile_hold=held), motion]
                 if starting_drag else [motion])

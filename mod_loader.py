@@ -17,6 +17,7 @@ mod.json keys, all optional:
     sandbox      "auto" follows the player's Restricted setting (default), "on" always restricts the mod,
                  and "off" asks the player to make it Unrestricted
     cosmetic     true when the mod's code changes only what one player sees or hears
+    code_order   the order in which the Mod Maker lists the code files. It changes nothing in the game
     game_version and targets             written by Export, to find code that changed since then
 
 How code loads:

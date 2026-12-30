@@ -14,6 +14,7 @@ from data import mod_changes, mod_code, queries
 from data.io import mod_assets
 from data.platform import downloads_dir, sync_persisted_dir
 from screens.editors.function_browser import FunctionBrowser
+from screens.editors.mod_maker_list import ListDrag
 from ui import dialogs, sound_effects
 from ui.dialogs import pickers
 from ui.navigation import screen_runner
@@ -58,6 +59,36 @@ class Page:
     def item_menu(self, key):
         """(label, callback, enabled) of the choices when the player right-clicks an item of the list."""
         return ()
+
+    def tree_rows(self):
+        """(label, key, the number of folders around it, whether a folder is open) of each row, or None for a plain list.
+
+        The last value is None for an item that is not a folder.
+        """
+
+    def marked_rows(self):
+        """The keys of the rows that are lit, although they are not the open item."""
+        return ()
+
+    def default_item(self):
+        """The item that opens first, or None for the first one of the list."""
+
+    def click_row(self, key):
+        """Click a row that is not an item. Returns whether the page used the click."""
+        return False
+
+    #: Whether the player drags a row of the list.
+    is_dragging = False
+
+    def handle_event(self, event):
+        """Use an event before the elements of the screen get it. Returns whether they must not get it."""
+        return False
+
+    def cancel_drag(self):
+        """Stop a drag without a change."""
+
+    def draw_over(self, surface):
+        """Draw above every element of the screen."""
 
     def problem(self):
         """The mistake in the open item, for the status bar, or None."""
@@ -384,29 +415,103 @@ class CodePage(Page):
         #: (line, message) of the first mistake in the open file, and the (file, text) that it belongs to.
         self._problem, self._checked = None, None
         self._typed_at = 0
+        #: The folders that hide their content, and the folder that the player clicked last.
+        self._closed, self._folder = set(), None
+        self._drag = ListDrag(self)
 
     def items(self):
         code = self.maker.code
-        return [(code.name(path), path) for path in code.paths]
+        return [(entry.name, code.path(entry.name)) for entry in code.tree() if not entry.is_folder]
+
+    def tree_rows(self):
+        code = self.maker.code
+        return [(entry.name.rsplit("/", 1)[-1], code.path(entry.name), entry.name.count("/"),
+                 entry.name not in self._closed if entry.is_folder else None)
+                for entry in code.tree() if not any(entry.name.startswith(f"{folder}/") for folder in self._closed)]
+
+    def marked_rows(self):
+        code = self.maker.code
+        return [*([code.path(self._folder)] if self._folder in code.folders else ()), *([self._drag.key] if self._drag.is_active else ())]
+
+    def default_item(self):
+        code = self.maker.code
+        return code.main if code.main in code.paths else None
+
+    def click_row(self, path):
+        """Open or close a folder. New files then go into this folder."""
+        name = self.maker.code.name(path)
+        if name not in self.maker.code.folders:
+            self._folder = None
+            return False
+        self._closed ^= {name}
+        self._folder = name
+        self.maker.refresh_ui()
+        return True
+
+    @property
+    def folder(self):
+        """Where a new file or folder goes: the folder that the player clicked, or the folder of the open file."""
+        if self._folder in self.maker.code.folders:
+            return self._folder
+        return self.maker.code.name(self.item).rpartition("/")[0] if self.item else ""
+
+    @property
+    def is_dragging(self):
+        return self._drag.is_active
+
+    def handle_event(self, event):
+        return self._drag.handle_event(event)
+
+    def cancel_drag(self):
+        self._drag.cancel()
+
+    def draw_over(self, surface):
+        self._drag.draw(surface)
+
+    def drop(self, path, target):
+        """Move the dragged file or folder."""
+        code = self.maker.code
+        name = code.name(path)
+        if not target.placed and target.folder == name.rpartition("/")[0]:
+            return
+        error = code.move_error(name, target.folder)
+        if error:
+            dialogs.show_error("Move File", error)
+            return
+        self._moved(name, target.folder, code.move(name, target.folder, target.before, placed=target.placed))
+
+    def _moved(self, name, folder, paths):
+        """Follow a file or a folder that moved. `paths` has {old path: new path} of the files."""
+        for old, new in paths.items():
+            if old in self._fields:
+                # The field keeps its caret and undo steps.
+                field = self._fields.pop(old)
+                field.on_change = lambda text, path=new: self._typed(path, text)
+                self._fields[new] = field
+        self._closed &= self.maker.code.folders
+        self._closed.discard(folder)
+        self._files_changed(paths.get(self.item, self.item))
 
     def is_changed(self, key):
         # Every code file belongs to the mod, so none of them changes a file of the game.
         return False
 
     def is_unsaved(self, key):
-        return self.maker.code.is_changed(key)
+        code = self.maker.code
+        name = code.name(key)
+        return code.is_folder_changed(name) if name in code.folders else code.is_changed(key)
 
     def top_buttons(self):
-        return () if self.item is None else (("New File", "green", self.start_new_file),)
+        return () if self.item is None else (("New File", "green", self.start_new_file), ("New Folder", "green", self.start_new_folder))
 
     def bottom_buttons(self):
         return () if self.item is None else (("Delete Code", "red", self.start_delete),)
 
     def item_menu(self, path):
-        # The mod starts with main.py, so that file must keep its name.
-        code, is_main = self.maker.code, path == self.maker.code.main
-        return (("Rename", lambda: self.start_rename_file(path), not is_main and path in code.texts),
-                ("Delete", lambda: self.start_delete_file(path), not is_main))
+        code = self.maker.code
+        name = code.name(path)
+        return (("Rename", lambda: self.start_rename(name), not code.is_fixed(name)),
+                ("Delete", lambda: self.start_delete_item(name), path != code.main))
 
     def problem(self):
         if self.field and self._problem and self._checked == (self.item, self.field.text):
@@ -429,48 +534,66 @@ class CodePage(Page):
         self.maker.read_state()
         self.maker.select_item(self.maker.code.paths[0])
 
-    def _ask_name(self, title, on_name, initial=""):
-        dialogs.ask_string(title, "Name:", lambda name: on_name(name) if name else None, initial=initial, allow_empty=False,
+    def _ask_name(self, title, on_name, initial="", folder=""):
+        dialogs.ask_string(title, f"Name, in {folder}:" if folder else "Name:", lambda name: on_name(name) if name else None, initial=initial, allow_empty=False,
                            is_valid_char=lambda char: char.isascii() and (char.isalnum() or char == "_"), max_length=self.MAX_NAME_LENGTH)
 
     def start_new_file(self):
         """Ask for the name of a new file."""
-        self._ask_name("New File", self.new_file)
+        self._ask_name("New File", self.new_file, folder=self.folder)
 
     def new_file(self, name):
-        error = self.maker.code.new_file_error(name)
+        code, folder = self.maker.code, self.folder
+        error = code.new_file_error(name, folder)
         if error:
             dialogs.show_error("New File", error)
             return
-        self._files_changed(self.maker.code.new_file(name))
+        path = code.new_file(name, folder)
+        self._closed.discard(folder)
+        self._files_changed(path)
         self.field.active = True
 
-    def start_rename_file(self, path):
-        """Ask for the new name of a file."""
-        name = os.path.splitext(os.path.basename(path))[0]
-        self._ask_name("Rename File", lambda new_name: self.rename_file(path, new_name), initial=name)
+    def start_new_folder(self):
+        """Ask for the name of a new folder."""
+        self._ask_name("New Folder", self.new_folder, folder=self.folder)
 
-    def rename_file(self, path, name):
-        code = self.maker.code
-        error = code.rename_error(path, name)
+    def new_folder(self, name):
+        code, folder = self.maker.code, self.folder
+        error = code.new_folder_error(name, folder)
         if error:
-            dialogs.show_error("Rename File", error)
+            dialogs.show_error("New Folder", error)
             return
-        new_path = code.rename_file(path, name)
-        if path in self._fields:
-            # The field keeps its caret and undo steps.
-            self._fields[new_path] = self._fields.pop(path)
-            self._fields[new_path].on_change = lambda text: self._typed(new_path, text)
-        self._files_changed(new_path if self.item == path else self.item)
+        self._closed.discard(folder)
+        self._folder = code.new_folder(name, folder)
+        self.maker.refresh_ui()
 
-    def start_delete_file(self, path):
-        dialogs.ask_yes_no("Delete File", f"Delete {self.maker.code.name(path)}? Save deletes it from the mod.",
-                           lambda confirmed: self.delete_file(path) if confirmed else None, destructive=True)
+    def start_rename(self, name):
+        """Ask for the new name of a file or a folder."""
+        title = "Rename Folder" if name in self.maker.code.folders else "Rename File"
+        self._ask_name(title, lambda new_name: self.rename(name, new_name, title), initial=name.rsplit("/", 1)[-1].removesuffix(".py"))
 
-    def delete_file(self, path):
-        self.maker.code.delete_file(path)
-        self._fields.pop(path, None)
-        self._files_changed(self.maker.code.main if self.item == path else self.item)
+    def rename(self, name, new_name, title):
+        code = self.maker.code
+        error = code.rename_error(name, new_name)
+        if error:
+            dialogs.show_error(title, error)
+            return
+        self._moved(name, name.rpartition("/")[0], code.rename(name, new_name))
+
+    def start_delete_item(self, name):
+        is_folder = name in self.maker.code.folders
+        text = f"Delete {name} and everything in it?" if is_folder else f"Delete {name}?"
+        dialogs.ask_yes_no("Delete Folder" if is_folder else "Delete File", f"{text} Save deletes it from the mod.",
+                           lambda confirmed: self.delete_item(name) if confirmed else None, destructive=True)
+
+    def delete_item(self, name):
+        code = self.maker.code
+        if name in code.folders:
+            code.delete_folder(name)
+        else:
+            code.delete_file(code.path(name))
+        self._fields = {path: field for path, field in self._fields.items() if path in code.paths}
+        self._files_changed(self.item if self.item in code.paths else code.main)
 
     def _files_changed(self, path):
         """Show the new imports in the files, and open a file. The change of each file is one step for undo."""
@@ -530,6 +653,7 @@ class CodePage(Page):
         self.field.error_line = self._problem[0] if self._problem else None
 
     def update(self):
+        self._drag.update()
         if self.field and self._checked != (self.item, self.field.text) and pygame.time.get_ticks() - self._typed_at >= self.CHECK_DELAY_MS:
             self._check()
 

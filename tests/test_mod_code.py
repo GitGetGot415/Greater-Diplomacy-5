@@ -88,7 +88,13 @@ class SnippetTests(unittest.TestCase):
                 problem = mod_code.import_problem(source, name, files)
                 self.assertEqual(problem and problem[0], line)
 
+    def move_imports(self, source, name, moves, files):
+        place = lambda file: moves.get(file, file)
+        modules = {mod_code._module_parts(file): mod_code._module_parts(place(file)) for file in files}
+        return mod_code._move_imports(source, name, place(name), modules)
+
     def test_a_renamed_file_keeps_every_import_working(self):
+        files = ["main.py", "economy.py", "war.py", "more", "more/names.py"]
         for name, source, expected in (
                 ("main.py", "from . import war, economy  # note\n", "from . import war, trade  # note\n"),
                 ("main.py", "from . import (\n    economy,\n    war)\n", "from . import (\n    trade,\n    war)\n"),
@@ -102,9 +108,27 @@ class SnippetTests(unittest.TestCase):
                 ("more/names.py", "from . import economy\n", None), ("main.py", "from .more import economy\nimport economy\n", None),
                 ("main.py", "from . import economy\ndef (\n", None)):
             with self.subTest(source=source):
-                self.assertEqual(mod_code._rename_file_imports(source, name, "economy.py", "trade"), expected or source)
-        self.assertEqual(mod_code._rename_file_imports("from .more.names import a\n", "main.py", "more/names.py", "new"),
-                         "from .more.new import a\n")
+                self.assertEqual(self.move_imports(source, name, {"economy.py": "trade.py"}, files), expected or source)
+
+    def test_a_moved_file_keeps_every_import_working(self):
+        files = ["main.py", "economy.py", "war.py", "more", "more/names.py", "pack", "pack/__init__.py"]
+        into, folder = {"economy.py": "more/economy.py"}, {"more": "pack/more", "more/names.py": "pack/more/names.py"}
+        for moves, name, source, expected in (
+                (into, "main.py", "from . import economy, war\n", "from .more import economy\nfrom . import war\n"),
+                (into, "main.py", "if True: from . import economy, war as w\n", "if True: from .more import economy; from . import war as w\n"),
+                (into, "main.py", "try:\n    from . import (war,\n        economy)  # note\nfinally: pass\n",
+                 "try:\n    from . import war\n    from .more import economy  # note\nfinally: pass\n"),
+                (into, "main.py", "from .economy import (a,\n    b)\n", "from .more.economy import (a,\n    b)\n"),
+                (into, "more/names.py", "from ..economy import a\n", "from .economy import a\n"),
+                # The moved file finds the others from its new place.
+                (into, "economy.py", "from . import war, pack\nfrom .more.names import a\nfrom .pack import b\n",
+                 "from .. import war, pack\nfrom .names import a\nfrom ..pack import b\n"),
+                (folder, "main.py", "from .more import names\nfrom . import more, pack\n", "from .pack.more import names\nfrom .pack import more\nfrom . import pack\n"),
+                (folder, "more/names.py", "from .. import war\nfrom . import names\n", "from ... import war\nfrom . import names\n")):
+            with self.subTest(source=source):
+                result = self.move_imports(source, name, moves, files)
+                self.assertEqual(result, expected)
+                self.assertIsNone(mod_code.import_problem(result, moves.get(name, name), [moves.get(file, file) for file in files if file.endswith(".py")]))
 
     def test_new_code_keeps_the_names_that_the_file_has(self):
         item = mod_code.events()[0]

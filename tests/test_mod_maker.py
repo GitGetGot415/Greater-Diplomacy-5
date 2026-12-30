@@ -156,7 +156,7 @@ class ModMakerTests(unittest.TestCase):
         save, reset = (next(el for el in screen.elements if getattr(el, "text", None) == label) for label in ("Save", "Reset"))
         self.assertEqual((save.disabled, reset.disabled), (True, False))
         # The mod still changes the item, but nothing waits for Save.
-        for row in (screen._tabs[mod_changes.RULES_FILE], screen._item_buttons[screen.item]):
+        for row in (screen._tabs[mod_changes.RULES_FILE], screen.item_rows[screen.item]):
             self.assertEqual((row.text_color, row.unsaved), (mod_maker.CHANGED_COLOR, False))
 
     def test_each_tab_shows_its_own_unsaved_changes(self):

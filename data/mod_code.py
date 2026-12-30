@@ -9,6 +9,7 @@ import ast
 import keyword
 import os
 import re
+import shutil
 import symtable
 from typing import NamedTuple
 
@@ -299,7 +300,7 @@ def add_snippet(source, item, kind):
 
 
 def _add_import(source, module, name):
-    """Import a name from the modding module, or from "." for another file of the mod."""
+    """Import a name from the modding module, or from a folder such as "." for another file of the mod."""
     line = re.search(rf"^from {re.escape(module)} import ([\w ,]+)$", source, re.MULTILINE)
     if line:
         names = [part.strip() for part in line[1].split(",")]
@@ -321,13 +322,13 @@ def _add_import(source, module, name):
     return "\n".join([*lines[:last_line], *gap, f"from {module} import {name}", *lines[last_line:]])
 
 
-def _remove_file_import(source, name):
-    """Remove a file from the `from . import` lines."""
+def _remove_file_import(source, module, name):
+    """Remove a file from the import lines of its folder, such as "." or ".more"."""
     def without(line):
         names = [part.strip() for part in line[1].split(",")]
         kept = [part for part in names if part.split()[:1] != [name]]
-        return line[0] if kept == names else f"from . import {', '.join(kept)}\n" if kept else ""
-    return re.sub(r"^from \. import ([\w ,]+)(?:\n|\Z)", without, source, flags=re.MULTILINE)
+        return line[0] if kept == names else f"from {module} import {', '.join(kept)}\n" if kept else ""
+    return re.sub(rf"^from {re.escape(module)} import ([\w ,]+)(?:\n|\Z)", without, source, flags=re.MULTILINE)
 
 
 def _import_base(node, file_name):
@@ -338,36 +339,61 @@ def _import_base(node, file_name):
     return [*folder[:len(folder) - node.level + 1], *(node.module.split(".") if node.module else ())]
 
 
-def _rename_file_imports(source, file_name, old, name):
-    """Change the imports of the file `old`, such as "more/names.py", to its new name, without ".py"."""
-    *folder, stem = old.removesuffix(".py").split("/")
+def _move_imports(source, old_name, new_name, modules):
+    """Change the relative imports of a file after a move. The file itself can also have another place.
+
+    `modules` has {the parts of each module of the mod: its parts after the move}.
+    """
     try:
         tree = ast.parse(source)
     except (SyntaxError, ValueError):
         return source
-    imports = [node for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.level]
     used = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
     taken = used | {node.asname or node.name if isinstance(node, ast.alias) else node.name for node in ast.walk(tree)
                     if isinstance(node, (ast.alias, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
     lines = source.split("\n")
+    # Python counts the columns of a line in bytes.
+    place = lambda line, column: sum(len(text) + 1 for text in lines[:line - 1]) + len(lines[line - 1].encode("utf-8")[:column].decode("utf-8"))
+    folder = new_name.split("/")[:-1]
 
-    def replace(line, column, pattern, new):
-        # Python counts the columns of a line in bytes.
-        start = len(lines[line - 1].encode("utf-8")[:column].decode("utf-8"))
-        lines[line - 1] = lines[line - 1][:start] + re.sub(pattern, lambda match: match[1] + new, lines[line - 1][start:], count=1)
+    def import_text(base):
+        common = len(os.path.commonprefix([folder, list(base)]))
+        return "." * (len(folder) - common + 1) + ".".join(base[common:])
 
-    # From the end, so that the places of the other names stay correct.
-    for node in sorted(imports, key=lambda node: (node.lineno, node.col_offset), reverse=True):
-        base = _import_base(node, file_name)
-        if base == folder:
-            for alias in reversed(node.names):
-                if alias.name == stem:
-                    # The code can use the old name, or have something else with the new name.
-                    keep = alias.asname is None and (stem in used or name in taken)
-                    replace(alias.lineno, alias.col_offset, rf"^(){stem}\b", f"{name} as {stem}" if keep else name)
-        elif base == [*folder, stem]:
-            replace(node.lineno, node.col_offset, rf"^(from\s*[.\s]+(?:\w+\s*\.\s*)*){stem}\b", name)
-    return "\n".join(lines)
+    def name_text(alias, name):
+        # The code can use the old name, or have something else with the new name.
+        keep = alias.asname is None and name != alias.name and (alias.name in used or name in taken)
+        return f"{name} as {alias.name}" if keep else name
+
+    edits = []
+    for node in ast.walk(tree):
+        base = _import_base(node, old_name) if isinstance(node, ast.ImportFrom) and node.level else None
+        if base is None:
+            continue
+        # Each name is a file of the mod, or something inside the module.
+        targets = [(modules[parts][:-1], modules[parts][-1]) if (parts := (*base, alias.name)) in modules
+                   else (modules.get(tuple(base), tuple(base)), alias.name) for alias in node.names]
+        texts = [import_text(new_base) for new_base, _name in targets]
+        start, end = place(node.lineno, node.col_offset), place(node.end_lineno, node.end_col_offset)
+        if len(set(texts)) == 1:
+            if texts[0] != "." * node.level + (node.module or ""):
+                head = re.match(r"from\b[\s.\w\\]*?\bimport\b", source[start:end])
+                edits.append((start, start + head.end(), f"from {texts[0]} import"))
+            for alias, (_base, name) in zip(node.names, targets):
+                if name != alias.name:
+                    at = place(alias.lineno, alias.col_offset)
+                    edits.append((at, at + len(alias.name), name_text(alias, name)))
+            continue
+        # The names of one line now come from different places.
+        groups = {}
+        for text, alias, (_base, name) in zip(texts, node.names, targets):
+            groups.setdefault(text, []).append(f"{name} as {alias.asname}" if alias.asname else name_text(alias, name))
+        before = lines[node.lineno - 1][:start - place(node.lineno, 0)]
+        separator = "; " if before.strip() else f"\n{before}"
+        edits.append((start, end, separator.join(f"from {text} import {', '.join(names)}" for text, names in groups.items())))
+    for start, end, text in sorted(edits, reverse=True):
+        source = source[:start] + text + source[end:]
+    return source
 
 
 def import_problem(source, file_name, file_names):
@@ -399,21 +425,39 @@ def import_problem(source, file_name, file_names):
 #                                 THE DRAFT                                    #
 # ============================================================================ #
 
-class CodeDraft:
-    """A mod's code files as the player edits them. Another program can change the files at the same time.
+class TreeEntry(NamedTuple):
+    """One row of a mod's code files."""
+    #: The place below the code folder, such as "more/names.py".
+    name: str
+    is_folder: bool
 
-    New and deleted files are also only in the draft until write().
+
+class CodeDraft:
+    """A mod's code files and folders as the player edits them. Another program can change the files at the same time.
+
+    Every change, such as a new, moved, or deleted file, is only in the draft until write().
     """
 
-    def __init__(self, folder, paths):
+    def __init__(self, folder, paths, order=()):
         self.folder = folder
         self.paths = list(paths)
         #: {path: text} of the files that the game can read.
         self.texts = {}
         self.errors = {}
         self._saved, self._times = {}, {}
-        #: The files on the disk that write() deletes.
-        self._deleted = set()
+        #: {file on the disk that write() deletes: (its text, its time), or None for a file that is not code}
+        self._deleted = {}
+        self.folders = set()
+        #: {name of a file that is not code: where it is on the disk}. It moves with its folder.
+        self._others = {}
+        for parent, folders, files in os.walk(folder):
+            folders[:] = [name for name in folders if name != "__pycache__"]
+            self.folders |= {self.name(os.path.join(parent, name)) for name in folders}
+            self._others |= {self.name(path): path for path in (os.path.join(parent, name) for name in files) if not path.lower().endswith(".py")}
+        self._saved_folders = set(self.folders)
+        #: The names of the files and folders in the order that the player chose, or empty. A name that is not in it comes last.
+        self.order = [name for name in order if isinstance(name, str)] if isinstance(order, (list, tuple)) else []
+        self._saved_order = list(self.order)
         self.refresh()
 
     def add(self, path):
@@ -424,21 +468,47 @@ class CodeDraft:
         """The name that the player sees, such as "more/names.py"."""
         return os.path.relpath(path, self.folder).replace(os.sep, "/")
 
+    def path(self, name):
+        return os.path.join(self.folder, *name.split("/"))
+
     @property
     def main(self):
         return os.path.join(self.folder, MAIN_FILE)
 
-    def _name_error(self, name, folder="", renamed=None):
-        """Why a file in a folder of the code, such as "more/", cannot have this name, without ".py", or None."""
+    # ---------------------------------------------------------------- #
+    #                         FOLDERS AND ORDER                        #
+    # ---------------------------------------------------------------- #
+
+    def children(self, folder):
+        """The TreeEntry of each file and folder directly in a folder, in the player's order. The code folder itself is ""."""
+        places = {name: index for index, name in enumerate(self.order)}
+        entries = [TreeEntry(name, is_folder) for names, is_folder in ((self.folders, True), (map(self.name, self.paths), False))
+                   for name in names if _parent(name) == folder]
+        return sorted(entries, key=lambda entry: (places.get(entry.name, len(places)), not entry.is_folder, entry.name.casefold(), entry.name))
+
+    def tree(self, folder=""):
+        """The TreeEntry of everything in a folder. The content of each folder follows the folder."""
+        return [entry for child in self.children(folder) for entry in (child, *(self.tree(child.name) if child.is_folder else ()))]
+
+    def _name_error(self, name, folder, renamed=None):
+        """Why a file or a folder in a folder cannot have this name, without ".py", or None."""
         if not name.isidentifier() or keyword.iskeyword(name):
             return "Use letters, numbers, and _. The name cannot start with a number or be a word of Python."
-        used = {self.name(path).removeprefix(folder).split("/")[0].removesuffix(".py").casefold()
-                for path in self.paths if path != renamed and self.name(path).startswith(folder)}
+        used = {_stem(entry.name).casefold() for entry in self.children(folder) if entry.name != renamed}
         return "This mod already has a file or folder with that name." if name.casefold() in used else None
 
-    def new_file_error(self, name):
+    def new_folder(self, name, folder=""):
+        """Add a folder. Returns its full name."""
+        name = _join(folder, name)
+        self.folders.add(name)
+        return name
+
+    def new_folder_error(self, name, folder=""):
+        return self._name_error(name, folder)
+
+    def new_file_error(self, name, folder=""):
         """Why a new file cannot have this name, without ".py", or None."""
-        error = self._name_error(name)
+        error = self._name_error(name, folder)
         if error:
             return error
         try:
@@ -447,42 +517,119 @@ class CodeDraft:
             used = ()
         return f"{MAIN_FILE} already uses that name." if name in used else None
 
-    def new_file(self, name):
+    def new_file(self, name, folder=""):
         """Add a file and import it in main.py, because the game starts only main.py. Returns its path."""
-        path = os.path.join(self.folder, f"{name}.py")
-        self.paths = sorted([*self.paths, path])
-        self.texts[path] = NEW_FILE_CODE
+        path = self.path(_join(folder, f"{name}.py"))
+        self._place(path, NEW_FILE_CODE)
         if self.main in self.texts:
-            self.texts[self.main] = _add_import(self.texts[self.main], ".", name)
+            self.texts[self.main] = _add_import(self.texts[self.main], _import_text(folder), name)
         return path
+
+    def _place(self, path, text):
+        """Put a file in the draft. Its place can have a file on the disk that the draft deleted or moved away."""
+        self.paths = sorted([*self.paths, path])
+        self.texts[path] = text
+        saved = self._deleted.pop(path, None)
+        if saved is not None and saved[0] is not None:
+            self._saved[path], self._times[path] = saved
+
+    def _take(self, path):
+        """Remove a file from the draft, and from the disk when the player saves."""
+        if os.path.isfile(path):
+            self._deleted[path] = self._saved.get(path), self._times.get(path)
+        self._forget(path)
+
+    def files_in(self, name):
+        """The paths of the code files in a folder, at any depth."""
+        return [path for path in self.paths if _is_in(self.name(path), name)]
 
     def delete_file(self, path):
         """Delete one file, and its import in main.py. The mod needs main.py itself."""
-        self._forget(path)
-        if os.path.isfile(path):
-            self._deleted.add(path)
-        folder, _slash, name = self.name(path).rpartition("/")
-        if not folder and self.main in self.texts:
-            self.texts[self.main] = _remove_file_import(self.texts[self.main], name.removesuffix(".py"))
+        self._take(path)
+        folder, name = _parent(self.name(path)), _stem(self.name(path))
+        if self.main in self.texts:
+            self.texts[self.main] = _remove_file_import(self.texts[self.main], _import_text(folder), name)
 
-    def rename_error(self, path, name):
-        """Why a file cannot get this name, without ".py", or None."""
-        folder, slash, _name = self.name(path).rpartition("/")
-        return self._name_error(name, folder + slash, renamed=path)
+    def delete_folder(self, name):
+        for path in self.files_in(name):
+            self.delete_file(path)
+        self.folders = {folder for folder in self.folders if folder != name and not _is_in(folder, name)}
+        for other in [other for other in self._others if _is_in(other, name)]:
+            self._deleted[self._others.pop(other)] = None
 
-    def rename_file(self, path, name):
-        """Rename one file, and the imports of it in every file. The mod needs main.py itself. Returns the new path."""
-        old, text = self.name(path), self.texts[path]
-        new_path = os.path.join(os.path.dirname(path), f"{name}.py")
-        if new_path == path:
-            return path
-        self._forget(path)
-        if os.path.isfile(path):
-            self._deleted.add(path)
-        self.paths = sorted([*self.paths, new_path])
-        self.texts[new_path] = text
-        self.texts = {file: _rename_file_imports(source, self.name(file), old, name) for file, source in self.texts.items()}
-        return new_path
+    # ---------------------------------------------------------------- #
+    #                         MOVE AND RENAME                          #
+    # ---------------------------------------------------------------- #
+
+    def is_fixed(self, name):
+        """Whether a file must keep its name and its folder: main.py starts the mod, and __init__.py belongs to its folder."""
+        return name == MAIN_FILE or name.endswith("/__init__.py")
+
+    def move_error(self, name, folder):
+        """Why a file or a folder cannot go to another folder, or None."""
+        if folder == _parent(name):
+            return None
+        if self.is_fixed(name):
+            return f"{name} must stay in its folder."
+        if folder == name or _is_in(folder, name):
+            return "A folder cannot go into itself."
+        return self._read_error(name) or self._name_error(_stem(name), folder)
+
+    def rename_error(self, name, new_name):
+        """Why a file or a folder cannot get this name, without ".py", or None."""
+        return self._read_error(name) or self._name_error(new_name, _parent(name), renamed=name)
+
+    def _read_error(self, name):
+        for path in self.paths:
+            if path not in self.texts and (self.name(path) == name or _is_in(self.name(path), name)):
+                return f"Could not read the file {self.name(path)}: {self.errors.get(path)}"
+        return None
+
+    def rename(self, name, new_name):
+        """Rename a file or a folder. `new_name` has no ".py". Returns {old path: new path} of every file that moved."""
+        extension = "" if name in self.folders else ".py"
+        return self._relocate(name, _join(_parent(name), new_name + extension))
+
+    def move(self, name, folder, before=None, *, placed=True):
+        """Move a file or a folder. Returns {old path: new path} of every file that moved.
+
+        A placed item goes in front of the item `before`, or to the end. Another item goes to its usual place.
+        """
+        new = _join(folder, name.rsplit("/", 1)[-1])
+        siblings = [entry.name for entry in self.children(folder)]
+        moved = self._relocate(name, new)
+        if not placed:
+            self.order = [other for other in self.order if other != new]
+            return moved
+        names = [other for other in siblings if other != name]
+        names.insert(names.index(before) if before in names else len(names), new)
+        if names != siblings:
+            self.order = [*(entry.name for entry in self.tree() if _parent(entry.name) != folder), *names]
+            self.order = [entry.name for entry in self.tree()]
+        return moved
+
+    def _relocate(self, old, new):
+        """Give a file or a folder another place, and change the imports of every file that the move affects."""
+        if old == new:
+            return {}
+        place = lambda name: new + name[len(old):] if name == old or _is_in(name, old) else name
+        names = {path: self.name(path) for path in self.paths}
+        modules = {_module_parts(name): _module_parts(place(name)) for name in (*names.values(), *self.folders)}
+        texts = {self.path(place(names[path])): _move_imports(text, names[path], place(names[path]), modules) for path, text in self.texts.items()}
+        moved = {path: self.path(place(name)) for path, name in names.items() if place(name) != name}
+        for path in moved:
+            self._take(path)
+        for path in moved.values():
+            self._place(path, texts[path])
+        self.texts = texts
+        self.folders = {place(name) for name in self.folders}
+        self._others = {place(name): path for name, path in self._others.items()}
+        self.order = [place(name) for name in self.order]
+        return moved
+
+    # ---------------------------------------------------------------- #
+    #                             THE DISK                             #
+    # ---------------------------------------------------------------- #
 
     def _forget(self, path):
         self.paths.remove(path)
@@ -490,17 +637,24 @@ class CodeDraft:
             values.pop(path, None)
 
     def forget_deleted(self):
-        """Remove the files that are not on the disk."""
-        self._deleted = {path for path in self._deleted if os.path.isfile(path)}
+        """Remove the files and folders that are not on the disk."""
+        self._deleted = {path: saved for path, saved in self._deleted.items() if os.path.isfile(path)}
         for path in [path for path in self.paths if not os.path.isfile(path)]:
             self._forget(path)
+        self._others = {name: path for name, path in self._others.items() if os.path.isfile(path)}
+        self.folders = {name for name in self.folders if os.path.isdir(self.path(name))}
+        self._saved_folders = set(self.folders)
 
     def is_changed(self, path):
         return self.texts.get(path) != self._saved.get(path)
 
+    def is_folder_changed(self, name):
+        return name not in self._saved_folders or any(self.is_changed(path) for path in self.files_in(name))
+
     @property
     def changed(self):
-        return self.texts != self._saved or bool(self._deleted)
+        return (self.texts != self._saved or bool(self._deleted) or self.folders != self._saved_folders or self.order != self._saved_order
+                or any(self.path(name) != path for name, path in self._others.items()))
 
     def refresh(self):
         """Load what another program changed. A file that the player also changed keeps the player's text."""
@@ -517,6 +671,7 @@ class CodeDraft:
                     self.errors[path] = str(error)
                     for values in (self.texts, self._saved, self._times):
                         values.pop(path, None)
+        self.folders |= {parent for path in self.paths for parent in _parents(self.name(path))}
 
     @staticmethod
     def _read(path):
@@ -540,10 +695,17 @@ class CodeDraft:
             self.texts[path] = self._saved[path]
 
     def write(self):
+        self._write_folder_case()
         for path in sorted(self._deleted):
             if os.path.isfile(path):
                 os.remove(path)
-            self._deleted.remove(path)
+            del self._deleted[path]
+        for name in sorted(self.folders):
+            os.makedirs(self.path(name), exist_ok=True)
+        for name, path in self._others.items():
+            if path != self.path(name):
+                os.replace(path, self.path(name))
+                self._others[name] = self.path(name)
         for path, text in self.texts.items():
             if self.is_changed(path):
                 os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -551,3 +713,53 @@ class CodeDraft:
                     f.write(text)
                 self._saved[path] = text
                 self._times[path] = os.path.getmtime(path)
+        # The deepest folders go first.
+        for name in sorted(self._saved_folders - self.folders, reverse=True):
+            shutil.rmtree(os.path.join(self.path(name), "__pycache__"), ignore_errors=True)
+            try:
+                os.rmdir(self.path(name))
+            except OSError:
+                # Another program deleted it, or put a file in it.
+                pass
+        self._saved_folders = set(self.folders)
+        self._saved_order = list(self.order)
+
+    def _write_folder_case(self):
+        """Give the folders that only got other capital letters their new name, on a system that ignores case."""
+        new = {name.casefold(): name for name in self.folders - self._saved_folders}
+        for name in sorted(self._saved_folders - self.folders):
+            target = self.path(new.get(name.casefold(), name))
+            if target != self.path(name) and os.path.isdir(target):
+                os.rename(self.path(name), target)
+
+
+def _parent(name):
+    """The folder of "more/names.py", which is "more"."""
+    return name.rpartition("/")[0]
+
+
+def _parents(name):
+    parts = name.split("/")[:-1]
+    return ["/".join(parts[:count]) for count in range(1, len(parts) + 1)]
+
+
+def _stem(name):
+    return name.rsplit("/", 1)[-1].removesuffix(".py")
+
+
+def _join(folder, name):
+    return f"{folder}/{name}" if folder else name
+
+
+def _is_in(name, folder):
+    return name.startswith(f"{folder}/")
+
+
+def _module_parts(name):
+    """The parts of the module that a file or a folder is. A folder and its __init__.py are one module."""
+    return tuple(name.removesuffix(".py").removesuffix("/__init__").split("/"))
+
+
+def _import_text(folder):
+    """What main.py writes after "from" to import a file in a folder."""
+    return "." + folder.replace("/", ".")

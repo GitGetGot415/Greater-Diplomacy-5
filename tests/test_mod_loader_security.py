@@ -271,6 +271,19 @@ def _second_file(loader):
     return not touched and "HELPER_LOADED" in out, out
 
 
+@case("code file in a folder", "a file in a folder of a mod's code is sandboxed too")
+def _file_in_folder(loader):
+    touched, out = run_case(loader, """
+        from .more.deep import helper
+        print("HELPER_LOADED")
+        helper.write()
+    """, extra={"mods/probe/code/more/deep/helper.py": f"""
+        def write():
+            {TOUCH}
+    """})
+    return not touched and "HELPER_LOADED" in out and "is blocked because the Restricted mod" in out, out
+
+
 @case("blocked mod is turned off", "a blocked operation still fails and turns its mod off for the next launch")
 def _turned_off(loader):
     then = 'print("ENABLED=%s" % mod_loader.is_mod_enabled("probe"))'
