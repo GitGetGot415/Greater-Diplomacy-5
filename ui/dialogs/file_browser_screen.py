@@ -77,6 +77,8 @@ GAME_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__
 # .svg	        # SVG.png
 # .txt	        # Text.png
 
+# The width and height of the square around each icon.
+ICON_SIZE = 20
 # Files in the file browser icon folder.
 FOLDER_ICON = "Folder.png"
 HOME_ICON = "Home.png"
@@ -215,6 +217,20 @@ def format_modified(timestamp):
         return time.strftime(MODIFIED_FORMAT, time.localtime(timestamp))
     except (OSError, OverflowError, ValueError):
         return ""
+
+
+def file_icon_name(filename):
+    """The icon for a file, from its extension."""
+    return EXTENSION_ICONS.get(os.path.splitext(filename)[1].lower(), FILE_ICON)
+
+
+def icon_image(name):
+    """Centers the pixel art at its native size in a fixed square. The icons
+    differ in size, and the square keeps the names beside them aligned."""
+    art = ui_bars.get_ui_image(name, directory=c.FILE_SYSTEM_ICONS_DIR)
+    icon = pygame.Surface((ICON_SIZE, ICON_SIZE), pygame.SRCALPHA)
+    icon.blit(art, art.get_rect(center=icon.get_rect().center))
+    return icon
 
 
 def folder_icon_name(path):
@@ -374,7 +390,6 @@ class FileBrowserScreen(ModalScreen):
     SCROLLBAR_W = 15
     HEADER_H = 26
     ROW_HEIGHT = 28
-    ICON_SIZE = 20
     CELL_PAD = 6
     # The Name column takes whatever width the fixed columns leave.
     COLUMNS = (("name", "Name", None, "left"),
@@ -985,13 +1000,8 @@ class FileBrowserScreen(ModalScreen):
     # ------------------------------------------------------------------ #
 
     def _icon(self, name):
-        """Centers the pixel art at its native size in a fixed square. The icons
-        differ in size, and the square keeps the names beside them aligned."""
         if name not in self._icons:
-            art = ui_bars.get_ui_image(name, directory=c.FILE_SYSTEM_ICONS_DIR)
-            icon = pygame.Surface((self.ICON_SIZE, self.ICON_SIZE), pygame.SRCALPHA)
-            icon.blit(art, art.get_rect(center=icon.get_rect().center))
-            self._icons[name] = icon
+            self._icons[name] = icon_image(name)
         return self._icons[name]
 
     def _entry_icon(self, entry):
@@ -999,7 +1009,7 @@ class FileBrowserScreen(ModalScreen):
             return self._icon(DRIVE_ICON)
         if entry.kind == "dir":
             return self._icon(folder_icon_name(self._full_path(entry.name)))
-        return self._icon(EXTENSION_ICONS.get(os.path.splitext(entry.name)[1].lower(), FILE_ICON))
+        return self._icon(file_icon_name(entry.name))
 
     def _chrome_button(self, x, y, size, text, callback, font_preset="button_small"):
         """A column header or breadcrumb: quieter than the action buttons around it."""
@@ -1013,7 +1023,7 @@ class FileBrowserScreen(ModalScreen):
         cells = []
         for key, _label, _width, align in self.COLUMNS:
             x, width = self.column_rects[key]
-            inset = self.CELL_PAD + (self.ICON_SIZE + self.CELL_PAD if key == "name" else 0)
+            inset = self.CELL_PAD + (ICON_SIZE + self.CELL_PAD if key == "name" else 0)
             cells.append((text[key], x + inset, width - inset - self.CELL_PAD, align))
         return cells
 

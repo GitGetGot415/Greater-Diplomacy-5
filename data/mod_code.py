@@ -18,6 +18,8 @@ import modding
 from data.platform import LoadingSteps
 
 MAIN_FILE = f"{mod_loader.CODE_START}.py"
+#: The game does not run a larger file of another type, so the player does not need it in the editor.
+MAX_TEXT_BYTES = 1_000_000
 NEW_FILE_CODE = f'"""Code of this mod. {MAIN_FILE} imports this file."""\n'
 
 #: {target: what it does} for the functions that a mod changes most often. The search shows them first.
@@ -398,6 +400,7 @@ def _move_imports(source, old_name, new_name, modules):
 
 def import_problem(source, file_name, file_names):
     """(line, message) of the first import of a mod file that does not exist, or None. The names are as in "more/names.py"."""
+    file_names = [name for name in file_names if _is_code(name)]
     modules = {name.removesuffix(".py").removesuffix("/__init__") for name in file_names}
     folders = {name.rpartition("/")[0] for name in file_names}
     exists = lambda parts: "/".join(parts) in modules | folders
@@ -426,34 +429,42 @@ def import_problem(source, file_name, file_names):
 # ============================================================================ #
 
 class TreeEntry(NamedTuple):
-    """One row of a mod's code files."""
+    """One row of the files in a mod's code folder."""
     #: The place below the code folder, such as "more/names.py".
     name: str
     is_folder: bool
 
 
 class CodeDraft:
-    """A mod's code files and folders as the player edits them. Another program can change the files at the same time.
+    """The files and folders in a mod's code folder as the player edits them. Another program can change them at the same time.
 
+    A file can have any type, such as README.md. The game runs only Python files, so only they have imports.
     Every change, such as a new, moved, or deleted file, is only in the draft until write().
     """
 
     def __init__(self, folder, paths, order=()):
+        """`paths` are the Python files. The draft finds the other files."""
         self.folder = folder
+        #: Every file that the player can edit.
         self.paths = list(paths)
-        #: {path: text} of the files that the game can read.
+        #: {path: text} of the files that are readable.
         self.texts = {}
         self.errors = {}
         self._saved, self._times = {}, {}
-        #: {file on the disk that write() deletes: (its text, its time), or None for a file that is not code}
+        #: {file on the disk that write() deletes: (its text, its time), or None for a file that is not text}
         self._deleted = {}
         self.folders = set()
-        #: {name of a file that is not code: where it is on the disk}. It moves with its folder.
+        #: {name of a file that is not text, such as an image: where it is on the disk}. The player can move it, but not edit it.
         self._others = {}
         for parent, folders, files in os.walk(folder):
             folders[:] = [name for name in folders if name != "__pycache__"]
             self.folders |= {self.name(os.path.join(parent, name)) for name in folders}
-            self._others |= {self.name(path): path for path in (os.path.join(parent, name) for name in files) if not path.lower().endswith(".py")}
+            for path in (os.path.join(parent, name) for name in files if not name.lower().endswith(".py")):
+                if not _is_hidden(self.name(path)) and _is_text(path):
+                    self.paths.append(path)
+                else:
+                    self._others[self.name(path)] = path
+        self.paths.sort()
         self._saved_folders = set(self.folders)
         #: The names of the files and folders in the order that the player chose, or empty. A name that is not in it comes last.
         self.order = [name for name in order if isinstance(name, str)] if isinstance(order, (list, tuple)) else []
@@ -475,6 +486,11 @@ class CodeDraft:
     def main(self):
         return os.path.join(self.folder, MAIN_FILE)
 
+    @property
+    def files(self):
+        """The path of every file that the player sees. Another program's hidden files, such as .git, only move with their folder."""
+        return [*self.paths, *(self.path(name) for name in self._others if not _is_hidden(name))]
+
     # ---------------------------------------------------------------- #
     #                         FOLDERS AND ORDER                        #
     # ---------------------------------------------------------------- #
@@ -482,20 +498,41 @@ class CodeDraft:
     def children(self, folder):
         """The TreeEntry of each file and folder directly in a folder, in the player's order. The code folder itself is ""."""
         places = {name: index for index, name in enumerate(self.order)}
-        entries = [TreeEntry(name, is_folder) for names, is_folder in ((self.folders, True), (map(self.name, self.paths), False))
-                   for name in names if _parent(name) == folder]
+        entries = [TreeEntry(name, is_folder) for names, is_folder in ((self.folders, True), (map(self.name, self.files), False))
+                   for name in names if _parent(name) == folder and not _is_hidden(name)]
         return sorted(entries, key=lambda entry: (places.get(entry.name, len(places)), not entry.is_folder, entry.name.casefold(), entry.name))
 
     def tree(self, folder=""):
         """The TreeEntry of everything in a folder. The content of each folder follows the folder."""
         return [entry for child in self.children(folder) for entry in (child, *(self.tree(child.name) if child.is_folder else ()))]
 
-    def _name_error(self, name, folder, renamed=None):
-        """Why a file or a folder in a folder cannot have this name, without ".py", or None."""
-        if not name.isidentifier() or keyword.iskeyword(name):
+    def _name_error(self, name, folder, *, is_folder, renamed=None):
+        """Why a file or a folder in a folder cannot have this name, or None."""
+        is_module = is_folder or _is_code(name)
+        if is_module and (not _stem(name).isidentifier() or keyword.iskeyword(_stem(name))):
             return "Use letters, numbers, and _. The name cannot start with a number or be a word of Python."
-        used = {_stem(entry.name).casefold() for entry in self.children(folder) if entry.name != renamed}
-        return "This mod already has a file or folder with that name." if name.casefold() in used else None
+        if name != name.strip() or name.startswith(".") or name.endswith(".") or mod_loader.ILLEGAL_FILE_NAME_CHARS.search(name):
+            return 'A file name cannot contain <>:"/\\|?*, or start or end with a period.'
+        if mod_loader.is_reserved_file_name(name):
+            return "The operating system reserves that name."
+        others = [entry for entry in self.children(folder) if entry.name != renamed]
+        # Python finds a folder and a Python file by the same name.
+        if (name.casefold() in {_base(entry.name).casefold() for entry in others}
+                or is_module and _stem(name).casefold() in {_stem(entry.name).casefold() for entry in others if entry.is_folder or _is_code(entry.name)}):
+            return "This mod already has a file or folder with that name."
+        return None
+
+    def _new_code_error(self, name):
+        """Why main.py cannot import a file that becomes Python code, or None."""
+        if name == MAIN_FILE:
+            return None
+        if self.main not in self.paths:
+            return f"Make {MAIN_FILE} first. The game starts this file."
+        try:
+            used = symtable.symtable(self.texts.get(self.main, ""), MAIN_FILE, "exec").get_identifiers()
+        except (SyntaxError, ValueError):
+            used = ()
+        return f"{MAIN_FILE} already uses that name." if _stem(name) in used else None
 
     def new_folder(self, name, folder=""):
         """Add a folder. Returns its full name."""
@@ -504,34 +541,35 @@ class CodeDraft:
         return name
 
     def new_folder_error(self, name, folder=""):
-        return self._name_error(name, folder)
+        return self._name_error(name, folder, is_folder=True)
 
     def new_file_error(self, name, folder=""):
-        """Why a new file cannot have this name, without ".py", or None."""
-        error = self._name_error(name, folder)
-        if error:
-            return error
-        try:
-            used = symtable.symtable(self.texts.get(self.main, ""), MAIN_FILE, "exec").get_identifiers()
-        except (SyntaxError, ValueError):
-            used = ()
-        return f"{MAIN_FILE} already uses that name." if name in used else None
+        """Why a new file cannot have this name, or None. A name without an extension becomes a Python file."""
+        name = _with_extension(name, ".py")
+        return self._name_error(name, folder, is_folder=False) or (self._new_code_error(name) if _is_code(name) else None)
 
     def new_file(self, name, folder=""):
-        """Add a file and import it in main.py, because the game starts only main.py. Returns its path."""
-        path = self.path(_join(folder, f"{name}.py"))
-        self._place(path, NEW_FILE_CODE)
-        if self.main in self.texts:
-            self.texts[self.main] = _add_import(self.texts[self.main], _import_text(folder), name)
-        return path
+        """Add a file. main.py imports a new Python file, because the game starts only main.py. Returns its path."""
+        name = _join(folder, _with_extension(name, ".py"))
+        self._place(self.path(name), NEW_FILE_CODE if _is_code(name) else "")
+        self._import_in_main(name)
+        return self.path(name)
+
+    def _import_in_main(self, name):
+        if _is_code(name) and name != MAIN_FILE and self.main in self.texts:
+            self.texts[self.main] = _add_import(self.texts[self.main], _import_text(_parent(name)), _stem(name))
+
+    def _remove_from_main(self, name):
+        if _is_code(name) and self.main in self.texts:
+            self.texts[self.main] = _remove_file_import(self.texts[self.main], _import_text(_parent(name)), _stem(name))
 
     def _place(self, path, text):
         """Put a file in the draft. Its place can have a file on the disk that the draft deleted or moved away."""
         self.paths = sorted([*self.paths, path])
         self.texts[path] = text
-        saved = self._deleted.pop(path, None)
+        saved = self._deleted.get(path)
         if saved is not None and saved[0] is not None:
-            self._saved[path], self._times[path] = saved
+            self._saved[path], self._times[path] = self._deleted.pop(path)
 
     def _take(self, path):
         """Remove a file from the draft, and from the disk when the player saves."""
@@ -540,15 +578,17 @@ class CodeDraft:
         self._forget(path)
 
     def files_in(self, name):
-        """The paths of the code files in a folder, at any depth."""
-        return [path for path in self.paths if _is_in(self.name(path), name)]
+        """The paths of the files in a folder, at any depth."""
+        return [path for path in self.files if _is_in(self.name(path), name)]
 
     def delete_file(self, path):
         """Delete one file, and its import in main.py. The mod needs main.py itself."""
+        name = self.name(path)
+        if name in self._others:
+            self._deleted[self._others.pop(name)] = None
+            return
         self._take(path)
-        folder, name = _parent(self.name(path)), _stem(self.name(path))
-        if self.main in self.texts:
-            self.texts[self.main] = _remove_file_import(self.texts[self.main], _import_text(folder), name)
+        self._remove_from_main(name)
 
     def delete_folder(self, name):
         for path in self.files_in(name):
@@ -573,11 +613,17 @@ class CodeDraft:
             return f"{name} must stay in its folder."
         if folder == name or _is_in(folder, name):
             return "A folder cannot go into itself."
-        return self._read_error(name) or self._name_error(_stem(name), folder)
+        return self._read_error(name) or self._name_error(_base(name), folder, is_folder=name in self.folders)
 
     def rename_error(self, name, new_name):
-        """Why a file or a folder cannot get this name, without ".py", or None."""
-        return self._read_error(name) or self._name_error(new_name, _parent(name), renamed=name)
+        """Why a file or a folder cannot get this name, or None. A file keeps its extension if the new name has none."""
+        is_folder = name in self.folders
+        if not is_folder:
+            new_name = _with_extension(new_name, os.path.splitext(name)[1])
+        if not is_folder and name in self._others and _is_code(new_name):
+            return "This file is not text, so it cannot be Python code."
+        return (self._read_error(name) or self._name_error(new_name, _parent(name), is_folder=is_folder, renamed=name)
+                or (self._new_code_error(new_name) if _is_code(new_name) and not _is_code(name) else None))
 
     def _read_error(self, name):
         for path in self.paths:
@@ -586,9 +632,19 @@ class CodeDraft:
         return None
 
     def rename(self, name, new_name):
-        """Rename a file or a folder. `new_name` has no ".py". Returns {old path: new path} of every file that moved."""
-        extension = "" if name in self.folders else ".py"
-        return self._relocate(name, _join(_parent(name), new_name + extension))
+        """Rename a file or a folder. Returns {old path: new path} of every file that moved.
+
+        A file that becomes Python code gets its import in main.py, and a file that is not code any more loses it.
+        """
+        if name in self.folders:
+            return self._relocate(name, _join(_parent(name), new_name))
+        new = _join(_parent(name), _with_extension(new_name, os.path.splitext(name)[1]))
+        moved = self._relocate(name, new)
+        if not _is_code(new):
+            self._remove_from_main(name)
+        elif not _is_code(name):
+            self._import_in_main(new)
+        return moved
 
     def move(self, name, folder, before=None, *, placed=True):
         """Move a file or a folder. Returns {old path: new path} of every file that moved.
@@ -614,8 +670,10 @@ class CodeDraft:
             return {}
         place = lambda name: new + name[len(old):] if name == old or _is_in(name, old) else name
         names = {path: self.name(path) for path in self.paths}
-        modules = {_module_parts(name): _module_parts(place(name)) for name in (*names.values(), *self.folders)}
-        texts = {self.path(place(names[path])): _move_imports(text, names[path], place(names[path]), modules) for path, text in self.texts.items()}
+        stays_code = lambda name: _is_code(name) and _is_code(place(name))
+        modules = {_module_parts(name): _module_parts(place(name)) for name in (*filter(stays_code, names.values()), *self.folders)}
+        texts = {self.path(place(name)): _move_imports(self.texts[path], name, place(name), modules) if stays_code(name) else self.texts[path]
+                 for path, name in names.items() if path in self.texts}
         moved = {path: self.path(place(name)) for path, name in names.items() if place(name) != name}
         for path in moved:
             self._take(path)
@@ -623,6 +681,7 @@ class CodeDraft:
             self._place(path, texts[path])
         self.texts = texts
         self.folders = {place(name) for name in self.folders}
+        moved |= {self.path(name): self.path(place(name)) for name in self._others if place(name) != name}
         self._others = {place(name): path for name, path in self._others.items()}
         self.order = [place(name) for name in self.order]
         return moved
@@ -646,6 +705,9 @@ class CodeDraft:
         self._saved_folders = set(self.folders)
 
     def is_changed(self, path):
+        name = self.name(path)
+        if name in self._others:
+            return self._others[name] != path
         return self.texts.get(path) != self._saved.get(path)
 
     def is_folder_changed(self, name):
@@ -681,7 +743,7 @@ class CodeDraft:
     def conflict(self):
         """A file that both the player and another program changed, or None."""
         # Windows ignores case in file names, so a file that only got other capital letters is also in the way of itself.
-        deleted = {os.path.normcase(path) for path in self._deleted}
+        deleted = {os.path.normcase(path) for path in (*self._deleted, *(path for name, path in self._others.items() if path != self.path(name)))}
         for path in self.paths:
             if (self.is_changed(path) and os.path.normcase(path) not in deleted and os.path.isfile(path)
                     and self._read(path) not in (self._saved.get(path), self.texts[path])):
@@ -702,10 +764,14 @@ class CodeDraft:
             del self._deleted[path]
         for name in sorted(self.folders):
             os.makedirs(self.path(name), exist_ok=True)
-        for name, path in self._others.items():
-            if path != self.path(name):
-                os.replace(path, self.path(name))
-                self._others[name] = self.path(name)
+        moved = [name for name, path in self._others.items() if path != self.path(name)]
+        # First out of the way, because one file can take the old place of another.
+        for name in moved:
+            os.replace(self._others[name], self.path(name) + ".moving")
+            self._others[name] = self.path(name) + ".moving"
+        for name in moved:
+            os.replace(self._others[name], self.path(name))
+            self._others[name] = self.path(name)
         for path, text in self.texts.items():
             if self.is_changed(path):
                 os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -743,8 +809,42 @@ def _parents(name):
     return ["/".join(parts[:count]) for count in range(1, len(parts) + 1)]
 
 
+def _base(name):
+    return name.rsplit("/", 1)[-1]
+
+
 def _stem(name):
-    return name.rsplit("/", 1)[-1].removesuffix(".py")
+    """The name that an import uses for a Python file or a folder."""
+    return _base(name).removesuffix(".py")
+
+
+def _is_code(name):
+    return name.endswith(".py")
+
+
+def _is_hidden(name):
+    return any(part.startswith(".") for part in name.split("/"))
+
+
+def _is_text(path):
+    """Whether the player can edit a file that is not Python."""
+    try:
+        if os.path.getsize(path) > MAX_TEXT_BYTES:
+            return False
+        with open(path, "rb") as f:
+            text = f.read()
+        text.decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    return b"\0" not in text
+
+
+def _with_extension(name, extension):
+    """The name that a player typed for a file, with an extension if it has none."""
+    if "." not in name:
+        return name + extension
+    # The game finds only this spelling on every system.
+    return name[:-3] + ".py" if name.lower().endswith(".py") else name
 
 
 def _join(folder, name):

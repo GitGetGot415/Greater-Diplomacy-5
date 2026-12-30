@@ -28,11 +28,13 @@ class MenuRow(Button):
     TEXT_X = 12
     DOT = 6
     INDENT, ARROW_W = 14, 14
+    #: The width of an icon and the space behind it.
+    ICON_W = 23
     #: The space at the right of the text, and the place of the dot in it.
     RIGHT_W, DOT_X = 18, 12
 
-    def __init__(self, rect, text, selected, callback, *, sound_kind, depth=0, is_open=None):
-        """`depth` counts the folders around the row. `is_open` is None for a row that is not a folder."""
+    def __init__(self, rect, text, selected, callback, *, sound_kind, depth=0, is_open=None, icon=None):
+        """`depth` counts the folders around the row. `is_open` is None for a row that is not a folder. `icon` is a small image or None."""
         super().__init__(rect.x, rect.y, rect.size, "grey", text, callback, font_preset="button_small", sound_kind=sound_kind)
         self.is_selected = selected
         self.text_color = c.UI_TEXT_LIGHT
@@ -42,7 +44,8 @@ class MenuRow(Button):
         self.is_marked = False
         self.is_open = is_open
         self.indent = depth * self.INDENT
-        self._text_x = self.TEXT_X + self.indent + (0 if is_open is None else self.ARROW_W)
+        self.icon = icon
+        self._text_x = self.TEXT_X + self.indent + (0 if is_open is None else self.ARROW_W) + (self.ICON_W if icon else 0)
         self._label = text_utils.fit_text(text, self.font, rect.width - self._text_x - self.RIGHT_W)
 
     def _is_hovered(self, rect):
@@ -56,6 +59,8 @@ class MenuRow(Button):
         self._draw_back(surface)
         text = self._render_label()
         surface.blit(text, text.get_rect(midleft=(self.rect.x + self._text_x, self.rect.centery)))
+        if self.icon:
+            surface.blit(self.icon, self.icon.get_rect(midleft=(self.rect.x + self._text_x - self.ICON_W, self.rect.centery)))
         if self.is_open is not None:
             self._draw_arrow(surface)
         if self.unsaved:
@@ -102,9 +107,9 @@ class EditorTabRow(MenuRow):
     #: The rows of pixels in one step of a slanted name.
     SLANT = 4
 
-    def __init__(self, x, y, height, tab, label, selected, on_open, on_close):
-        width = min(self.MAX_W, fonts.get("button_small").size(label)[0] + self.TEXT_X + self.RIGHT_W)
-        super().__init__(pygame.Rect(x, y, width, height), label, selected, self._activate, sound_kind="select_sub_category")
+    def __init__(self, x, y, height, tab, label, selected, on_open, on_close, icon=None):
+        width = min(self.MAX_W, fonts.get("button_small").size(label)[0] + self.TEXT_X + self.RIGHT_W + (self.ICON_W if icon else 0))
+        super().__init__(pygame.Rect(x, y, width, height), label, selected, self._activate, sound_kind="select_sub_category", icon=icon)
         self.tab = tab
         self._on_open, self._on_close = on_open, on_close
         self._closes = False
@@ -314,6 +319,10 @@ class ListDrag:
         font = fonts.get("small")
         text = font.render(self.page.maker.code.name(self.key).rsplit("/", 1)[-1], True, c.UI_TEXT_BRIGHT)
         # Below the mouse, so that the name does not hide the place.
-        box = text.get_rect(topleft=(self.position[0] + 16, self.position[1] + 14)).inflate(12, 6)
+        icon = self.page.icon(self.key)
+        icon_w = MenuRow.ICON_W if icon else 0
+        box = pygame.Rect(self.position[0] + 10, self.position[1] + 11, text.get_width() + icon_w + 12, text.get_height() + 6)
         draw_pixel_panel(surface, box, SELECTED_ROW_COLOR, ACCENT_COLORS[1], gradient_strength=0.3, border_width=1)
-        surface.blit(text, text.get_rect(center=box.center))
+        if icon:
+            surface.blit(icon, icon.get_rect(midleft=(box.x + 6, box.centery)))
+        surface.blit(text, text.get_rect(midleft=(box.x + 6 + icon_w, box.centery)))

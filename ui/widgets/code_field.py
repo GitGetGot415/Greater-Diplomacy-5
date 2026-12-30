@@ -68,6 +68,8 @@ class CodeField(TextField):
     def __init__(self, x, y, width, height, text="", on_change=None, *, read_only=False):
         super().__init__(x, y, width, height, text, on_change=on_change, wrap=True, font_preset="code")
         self.read_only = read_only
+        #: Whether the text is Python code. Other text has no colors, and a line that ends with ":" does not indent the next one.
+        self.is_code = True
         #: The line that shows as wrong, counted from 1, or None.
         self.error_line = None
         self._font = None
@@ -244,7 +246,7 @@ class CodeField(TextField):
         before = self.text[line_start:start]
         if key in (pygame.K_RETURN, pygame.K_KP_ENTER):
             indent = before[:len(before) - len(before.lstrip())]
-            if before.split("#")[0].rstrip().endswith(":"):
+            if self.is_code and before.split("#")[0].rstrip().endswith(":"):
                 indent += self._indent_unit()
             self._replace(start, end, "\n" + indent)
         elif key == pygame.K_TAB:
@@ -355,10 +357,11 @@ class CodeField(TextField):
 
     def _color_runs(self, start, end, text_color):
         """(start, end, color) of each part of one row."""
-        if self._colors[0] != self.text:
-            tokens = [(match.start(), match.end(), CODE_COLORS[match.lastgroup]) for match in _TOKENS.finditer(self.text)]
-            self._colors = self.text, tokens, [token[0] for token in tokens]
-        _text, tokens, starts = self._colors
+        key = self.text, self.is_code
+        if self._colors[0] != key:
+            tokens = [(match.start(), match.end(), CODE_COLORS[match.lastgroup]) for match in _TOKENS.finditer(self.text)] if self.is_code else []
+            self._colors = key, tokens, [token[0] for token in tokens]
+        _key, tokens, starts = self._colors
         index = max(0, bisect_right(starts, start) - 1)
         while start < end:
             while index < len(tokens) and tokens[index][1] <= start:

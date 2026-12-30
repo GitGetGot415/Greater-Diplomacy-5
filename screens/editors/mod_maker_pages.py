@@ -17,6 +17,7 @@ from screens.editors.function_browser import FunctionBrowser
 from screens.editors.mod_maker_list import ListDrag
 from ui import dialogs, sound_effects
 from ui.dialogs import pickers
+from ui.dialogs.file_browser_screen import file_icon_name, icon_image
 from ui.navigation import screen_runner
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
@@ -72,6 +73,9 @@ class Page:
 
         The last value is None for an item that is not a folder.
         """
+
+    def icon(self, key):
+        """A small image in front of the name of an item, or None."""
 
     def marked_rows(self):
         """The keys of the rows that are lit, although they are not the open item."""
@@ -416,7 +420,7 @@ class SoundsPage(_AssetPage):
 # ============================================================================ #
 
 class CodePage(Page):
-    """The mod's Python files. The player can also edit them in another program."""
+    """The files in the mod's code folder. The game runs only the Python files. The player can also edit them in another program."""
     HAS_ROWS = False
     BUTTON_W = 130
     BUTTON_GAP = 8
@@ -452,6 +456,10 @@ class CodePage(Page):
         return [(entry.name.rsplit("/", 1)[-1], code.path(entry.name), entry.name.count("/"),
                  entry.name not in self._closed if entry.is_folder else None)
                 for entry in code.tree() if not any(entry.name.startswith(f"{folder}/") for folder in self._closed)]
+
+    def icon(self, path):
+        code = self.maker.code
+        return None if code.name(path) in code.folders else icon_image(file_icon_name(path))
 
     def marked_rows(self):
         code = self.maker.code
@@ -632,15 +640,21 @@ class CodePage(Page):
         self.maker.code.add(mod_loader.create_code_file(self.maker.mod.id))
         sync_persisted_dir(c.MODS_DIR)
         self.maker.read_state()
-        self.maker.select_item(self.maker.code.paths[0])
+        self.maker.select_item(self.maker.code.main)
 
-    def _ask_name(self, title, on_name, initial="", folder=""):
-        dialogs.ask_string(title, f"Name, in {folder}:" if folder else "Name:", lambda name: on_name(name) if name else None, initial=initial, allow_empty=False,
-                           is_valid_char=lambda char: char.isascii() and (char.isalnum() or char == "_"), max_length=self.MAX_NAME_LENGTH)
+    def _ask_name(self, title, on_name, initial="", folder="", *, is_file):
+        """Ask for a name. The name of a file can have any extension."""
+        def is_valid_char(char):
+            if is_file:
+                return char.isprintable() and not mod_loader.ILLEGAL_FILE_NAME_CHARS.search(char)
+            return char.isascii() and (char.isalnum() or char == "_")
+
+        dialogs.ask_string(title, f"Name, in {folder}:" if folder else "Name:", lambda name: on_name(name.strip()) if name and name.strip() else None,
+                           initial=initial, allow_empty=False, is_valid_char=is_valid_char, max_length=self.MAX_NAME_LENGTH)
 
     def start_new_file(self):
         """Ask for the name of a new file."""
-        self._ask_name("New File", self.new_file, folder=self.folder)
+        self._ask_name("New File", self.new_file, folder=self.folder, is_file=True)
 
     def new_file(self, name):
         code, folder = self.maker.code, self.folder
@@ -655,7 +669,7 @@ class CodePage(Page):
 
     def start_new_folder(self):
         """Ask for the name of a new folder."""
-        self._ask_name("New Folder", self.new_folder, folder=self.folder)
+        self._ask_name("New Folder", self.new_folder, folder=self.folder, is_file=False)
 
     def new_folder(self, name):
         code, folder = self.maker.code, self.folder
@@ -669,8 +683,9 @@ class CodePage(Page):
 
     def start_rename(self, name):
         """Ask for the new name of a file or a folder."""
-        title = "Rename Folder" if name in self.maker.code.folders else "Rename File"
-        self._ask_name(title, lambda new_name: self.rename(name, new_name, title), initial=name.rsplit("/", 1)[-1].removesuffix(".py"))
+        is_file = name not in self.maker.code.folders
+        title = "Rename File" if is_file else "Rename Folder"
+        self._ask_name(title, lambda new_name: self.rename(name, new_name, title), initial=name.rsplit("/", 1)[-1], is_file=is_file)
 
     def rename(self, name, new_name, title):
         code = self.maker.code
@@ -693,7 +708,7 @@ class CodePage(Page):
         else:
             code.delete_file(code.path(name))
         self._fields = {path: field for path, field in self._fields.items() if path in code.paths}
-        self._files_changed(self.item if self.item in code.paths else code.main)
+        self._files_changed(self.item if self.item in code.files else code.main)
 
     def _files_changed(self, path):
         """Show the new imports in the files, and open a file. The change of each file is one step for undo."""
@@ -746,8 +761,9 @@ class CodePage(Page):
             self.maker.refresh_ui()
 
     def _check(self):
+        """Look for the first mistake in a Python file. The game does not run other files."""
         code, text = self.maker.code, self.field.text
-        self._problem = (mod_loader.code_problem(text)
+        self._problem = self.field.is_code and (mod_loader.code_problem(text)
                          or mod_code.import_problem(text, code.name(self.item), [code.name(path) for path in code.paths]))
         self._checked = self.item, text
         self.field.error_line = self._problem[0] if self._problem else None
@@ -768,7 +784,8 @@ class CodePage(Page):
         text = maker.code.texts.get(self.item)
         button = maker.button(maker.content_rect.right - self.BUTTON_W, maker.content_rect.y, self.BUTTON_W, "blue", "Find Function",
                               self.find_function, preset="small")
-        button.disabled = text is None
+        is_code = self.item.endswith(".py")
+        button.disabled = text is None or not is_code
         maker.elements.append(button)
         if text is None:
             self._find_buttons = []
@@ -778,6 +795,7 @@ class CodePage(Page):
         elif self.field.text != text:
             # Another program changed the file.
             self.field.set_text(text)
+        self.field.is_code = is_code
         for path, field in self._fields.items():
             field.active = field.active and path == self.item
         maker.elements.append(self.field)
@@ -789,8 +807,9 @@ class CodePage(Page):
             maker.label(surface, "This mod has no code.", (rect.x, rect.y), c.UI_TEXT_MUTED, preset="normal")
             return
         if self.field is None:
-            maker.label(surface, f"Could not read the file: {maker.code.errors.get(self.item)}", (rect.x, rect.y), c.UI_TEXT_BRIGHT,
-                        preset="normal")
+            error = maker.code.errors.get(self.item)
+            text = f"Could not read the file: {error}" if error else "The Mod Maker cannot show this file, because it is not text or is too large."
+            maker.label(surface, text, (rect.x, rect.y), c.UI_TEXT_BRIGHT, preset="normal")
         elif self._find:
             box = self._find.rect
             text = fonts.get("small").render(self.find_count(), True, c.UI_TEXT_LIGHT)

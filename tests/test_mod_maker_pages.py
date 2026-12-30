@@ -703,6 +703,118 @@ class CodePageTests(PageCase):
         screen.handle_back_key()
         self.assertTrue(screen.done)
 
+    def answer(self, name):
+        """The player types a name in the next question. A letter that the question refuses is not typed."""
+        def ask(_title, _text, done, is_valid_char=None, **_options):
+            done("".join(filter(is_valid_char, name)))
+        return mock.patch.object(dialogs, "ask_string", side_effect=ask)
+
+    def test_a_file_can_have_any_extension(self):
+        screen = self.make_files("main.py")
+        for typed, name in (("README.md", "README.md"), ("My notes.txt", "My notes.txt"), ("Tank.java", "Tank.java"), ("war", "war.py"), ("sea.PY", "sea.py")):
+            with self.answer(typed):
+                screen.page.start_new_file()
+            self.assertEqual(screen.code.name(screen.item), name)
+            screen.page._check()
+            screen.draw(self.surface)
+        # Only Python files run, so only they get an import and can use the game's functions.
+        self.assertEqual(screen.code.texts[screen.code.main], "from . import war, sea\n")
+        find = lambda: next(el for el in screen.elements if getattr(el, "text", None) == "Find Function")
+        self.assertFalse(find().disabled)
+        screen.select_item(screen.code.path("README.md"))
+        self.assertTrue(find().disabled)
+        screen.page.field.apply_edit("def broken(:", 0)
+        screen.page._check()
+        self.assertIsNone(screen.page.problem())
+        before = mod_loader.read_mod(screen.mod.path).gameplay_hash
+        self.assertTrue(screen.save())
+        self.assertEqual({name: text for name, text in self.code_files().items() if not name.endswith(".py")},
+                         {"README.md": "def broken(:", "My notes.txt": "", "Tank.java": ""})
+        self.assertIsNone(mod_loader.read_mod(screen.mod.path).error)
+        # A file that the game does not run makes no difference in multiplayer.
+        after = mod_loader.read_mod(screen.mod.path).gameplay_hash
+        self.assertNotEqual(before, after)
+        screen.page.field.apply_edit("Other text", 0)
+        self.assertTrue(screen.save())
+        self.assertEqual(mod_loader.read_mod(screen.mod.path).gameplay_hash, after)
+
+    def test_a_rename_can_change_the_type_of_a_file(self):
+        write_mod_file(self.mod_id, "code/main.py", "from . import war\n")
+        write_mod_file(self.mod_id, "code/war.py", "A = 1\n")
+        screen = self.open("code")
+        def rename(name, new_name):
+            with self.answer(new_name):
+                screen.page.start_rename(name)
+        rename("war.py", "war.txt")
+        self.assertEqual((screen.code.texts, screen.has_unsaved_changes()), ({screen.code.main: "", screen.code.path("war.txt"): "A = 1\n"}, True))
+        # A name without an extension keeps the old one.
+        rename("war.txt", "peace")
+        self.assertIn("peace.txt", self.labels(screen))
+        self.assertTrue(screen.save())
+        self.assertEqual(self.code_files(), {"main.py": "", "peace.txt": "A = 1\n"})
+        rename("peace.txt", "war.py")
+        self.assertTrue(screen.save())
+        self.assertEqual(self.code_files(), {"main.py": "from . import war\n", "war.py": "A = 1\n"})
+        self.assertIsNone(mod_loader.read_mod(screen.mod.path).error)
+
+    def test_names_that_a_file_cannot_have(self):
+        screen = self.make_files("main.py", "war.py", "notes.txt", "more/x.py")
+        code = screen.code
+        for name in ("notes.txt", "NOTES.txt", "war", "more.py", "2.py", "class.py", ".hidden", "end.", "con.txt", "main.py"):
+            with self.subTest(name=name):
+                self.assertIsNotNone(code.new_file_error(name))
+        for name in ("war.txt", "more.md", "2.txt", "class.java", "a.b.c"):
+            with self.subTest(name=name):
+                self.assertIsNone(code.new_file_error(name))
+        # The game needs main.py for every other Python file.
+        write_mod_file(self.mod_id, "code/main.py", "")
+        for name in ("main.py", "war.py", "more/x.py"):
+            os.remove(os.path.join(screen.code.folder, name))
+        code = self.open("code").code
+        self.assertIsNotNone(code.new_file_error("war"))
+        self.assertIsNotNone(code.rename_error("notes.txt", "notes.py"))
+        self.assertIsNone(code.new_file_error("main"))
+        self.assertIsNone(code.new_file_error("other.txt"))
+
+    def test_a_file_that_is_not_text_can_move_but_not_change(self):
+        screen = self.make_files("main.py", "more/x.py", "a.txt", ".hidden")
+        root, images = screen.code.folder, {"one.png": b"\x89PNG\0one", "two.png": b"\x89PNG\0two"}
+        for name, content in images.items():
+            with open(os.path.join(root, name), "wb") as f:
+                f.write(content)
+        screen = self.open("code")
+        self.assertEqual(self.labels(screen), ["more/", "x.py", "a.txt", "main.py", "one.png", "two.png"])
+        screen.select_item(screen.code.path("one.png"))
+        self.assertIsNone(screen.page.field)
+        screen.draw(self.surface)
+        self.assertIsNotNone(screen.code.rename_error("one.png", "one.py"))
+
+        # The two files change places, and a new text file gets the old name of one of them.
+        for name, new_name in (("one.png", "three.png"), ("two.png", "one.png"), ("three.png", "two.png")):
+            screen.page.rename(name, new_name, "Rename File")
+        self.assertEqual(screen.code.name(screen.item), "two.png")
+        self.drag(screen, "two.png", self.row(screen, "more").center)
+        screen.code.new_file("two.png")
+        self.assertTrue(screen.has_unsaved_changes())
+        self.assertTrue(screen.save())
+        self.assertFalse(screen.has_unsaved_changes())
+        with open(os.path.join(root, "one.png"), "rb") as one, open(os.path.join(root, "more", "two.png"), "rb") as two:
+            self.assertEqual((one.read(), two.read()), (images["two.png"], images["one.png"]))
+        self.assertEqual(os.path.getsize(os.path.join(root, "two.png")), 0)
+        self.assertTrue(os.path.isfile(os.path.join(root, ".hidden")))
+        screen.page.delete_item("one.png")
+        self.assertTrue(screen.save())
+        self.assertFalse(os.path.exists(os.path.join(root, "one.png")))
+
+    def test_every_file_has_an_icon(self):
+        screen = self.make_files("main.py", "README.md", "a.unknown", "more/data.json")
+        for name in ("main.py", "README.md", "a.unknown", "more/data.json"):
+            self.assertIsNotNone(screen.item_rows[screen.code.path(name)].icon, name)
+        self.assertIsNone(screen.item_rows[screen.code.path("more")].icon)
+        self.assertIsNotNone(screen.editor_tab_rows[0].icon)
+        screen.select_category("units")
+        self.assertIsNone(screen.item_rows[screen.item].icon)
+
     def test_a_finger_can_use_the_search(self):
         write_mod_file(self.mod_id, "code/main.py", "tax = 1\nTAX = 2\n")
         screen = self.open("code")

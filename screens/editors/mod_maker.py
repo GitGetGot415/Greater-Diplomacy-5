@@ -307,7 +307,7 @@ class ModMakerScreen(ModalScreen):
         game, item = self.map_screen, self.item
         if game is not None:
             game.world.mod_data = mod_loader.with_current_ids(game.world.mod_data)
-        paths = {path: os.path.join(mod_loader.mod_path(name), os.path.relpath(path, old_path)) for path in self.code.paths}
+        paths = {path: os.path.join(mod_loader.mod_path(name), os.path.relpath(path, old_path)) for path in self.code.files}
         self.move_tabs("code", paths)
         self.open(name, game, self.category, paths.get(item, item), self.editor_tabs)
 
@@ -668,6 +668,10 @@ class ModMakerScreen(ModalScreen):
             self.elements.append(field)
             y += height + 34
 
+    def _icon(self, item, category):
+        page = self._page_of(category)
+        return page.icon(item) if page else None
+
     def _add_editor_tabs(self):
         """Add the open items. The mouse wheel and a drag move them sideways when the row is too short."""
         area, pane = self.editor_tabs_rect, self.pane("editor_tabs")
@@ -676,7 +680,7 @@ class ModMakerScreen(ModalScreen):
         self.editor_tab_rows, x = [], 0
         for tab, name in zip(self.editor_tabs, names):
             row = EditorTabRow(x, area.y, area.height, tab, name if names.count(name) == 1 else tab.label, tab is self.active_tab,
-                               lambda t=tab: self.click_tab(t), lambda t=tab: self.close_tab(t))
+                               lambda t=tab: self.click_tab(t), lambda t=tab: self.close_tab(t), icon=self._icon(tab.item, tab.category))
             self.editor_tab_rows.append(row)
             x = row.rect.right
         pane.limit = min(0, area.width - x)
@@ -701,7 +705,8 @@ class ModMakerScreen(ModalScreen):
         for index, y in self.pane_rows("items", len(items), rect.y, rect.height, self.ITEM_ROW_H):
             label, key, depth, is_open = items[index]
             row = MenuRow(pygame.Rect(rect.x, y, rect.width - self.SCROLLBAR_W, self.ITEM_ROW_H), label, key == self.item,
-                          lambda k=key: self.select_row(k), sound_kind="select_sub_category", depth=depth, is_open=is_open)
+                          lambda k=key: self.select_row(k), sound_kind="select_sub_category", depth=depth, is_open=is_open,
+                          icon=self._icon(key, self.category))
             self.item_rows[key] = row
             self.add_pane_row("items", row)
         search = self.search.rect
