@@ -16,7 +16,7 @@ from map_logic.diplomacy.diplomacy_messages import (
     FORWARD_ACTION, has_queued_forward, cancel_queued_forward, automatic_decline_text,
     send_game_notice, send_system_notice, RELEASE_FAILED_ACTION, RELEASE_LOST_TERRITORY_ACTION, SHARED_OUTCOME_ACTION
 )
-from map_logic.diplomacy.war_actions import finalize_war, finalize_neutral
+from map_logic.diplomacy.war_actions import finalize_war
 from map_logic.diplomacy.puppet_actions import finalize_annexation, finalize_release, finalize_take_puppets
 from map_logic.diplomacy.faction_actions import (
     finalize_disband_faction,
@@ -1241,13 +1241,6 @@ def _send_attache_revoke(send):
         "That country has no military attaché with you.")
 
 
-def _send_break_alliance(send):
-    log_global_event(send.world.nation_data, f"{send.country} has broken their alliance with {send.target}.")
-    _announce(send)
-    finalize_neutral(send.world.nation_data, send.country, send.target)
-    return False
-
-
 def _send_annex_puppet(send):
     finalize_annexation(send.world.map_data, send.world.nation_data, send.country, send.target, send.context)
     return True
@@ -1360,7 +1353,8 @@ def _send_kick_member(send):
                      f"FACTION EXPULSION: {send.country} has kicked {send.target} from the faction!")
     _announce(send)
     finalize_faction_kick(send.world.nation_data, send.country, send.target)
-    return False
+    _await_reaction(send)
+    return True
 
 
 def _send_leave_faction(send):
@@ -1654,7 +1648,7 @@ def _resolve_human_answer(context, sender, target, action, info):
 def _resolve_ai_answer(context, ai_results, active_nations_list, delayed_responses, sender, target, action, info):
     reply_dict = ai_results.get((sender, target, action), {})
     accepted = reply_dict.get("accepted", False)
-    message = reply_dict.get("message", "Timeout.")
+    message = reply_dict.get("message", ai_prompts.AI_FALLBACK_RESPONSES["TIMEOUT"])
     wrote_it = bool(reply_dict.get("llm"))
 
     _react_to_reply(context, active_nations_list, delayed_responses, target, sender, reply_dict)

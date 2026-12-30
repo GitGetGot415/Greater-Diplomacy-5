@@ -299,7 +299,6 @@ AI_ACTION_PHRASES = {
     "REQ_MILITARY_ACCESS": "request military access through",
     "SEND_MILITARY_ATTACHE": "send a military attaché to",
     "TRADE": "propose a trade with",
-    "BREAK_ALLIANCE": "break our alliance with",
 }
 
 #: What each action does, said on the director's menu next to it. "call to

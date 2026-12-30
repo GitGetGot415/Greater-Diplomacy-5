@@ -699,9 +699,7 @@ async def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai
             accepted, allow_override, verdict.reason, verdict.confidence, custom_voice=custom_voice)
         user_prompt = f"{context}\n{action_context} Provide your response."
 
-    reply = await ai_handler._run_provider(mode, system_prompt, user_prompt, turn_id,
-                                           ai_prompts.AI_FALLBACK_RESPONSES["GENERIC_ACCEPT"], accepted,
-                                           raw=True,
+    reply = await ai_handler._run_provider(mode, system_prompt, user_prompt, turn_id, None, accepted, raw=True,
                                            schema=ai_prompts.reply_schema(active_nations, allow_override))
     if isinstance(reply, dict) and not reply.get("error") and allow_override and isinstance(reply.get("accepted"), bool):
         accepted = reply["accepted"]

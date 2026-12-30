@@ -31,8 +31,7 @@ class CategoryTests(unittest.TestCase):
                                  ("TRADE", "TRADE"),
                                  ("FACTION_INVITE", "FACTION"),
                                  ("REQ_MILITARY_ACCESS", "ACCESS"),
-                                 ("ANNEX_PUPPET", "PUPPET"),
-                                 ("BREAK_ALLIANCE", "ALLIANCE")):
+                                 ("ANNEX_PUPPET", "PUPPET")):
             with self.subTest(action=action):
                 self.assertEqual(
                     dm.message_category({"action": action, "type": "DIPLOMACY"}), expected)

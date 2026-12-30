@@ -53,6 +53,13 @@ class SubmittedTurnDiplomacyTests(unittest.TestCase):
             deal.KIND_PEACE, ["A"], ["B"], [deal.white_peace()])
         self.assertTrue(actions.validate_draft("A", [command]))
 
+    def test_a_submitted_move_cannot_end_a_war_without_the_other_side(self):
+        """An action that no button offered once did this from an edited move."""
+        game = StubMapScreen(["A", "B"], human_players=["A"])
+        command = {"type": "country_diplomacy", "pending": {"B": {"action": "BREAK_ALLIANCE"}}}
+        with self.assertRaises(PlayerActionError):
+            PlayerActions(game).validate_draft("A", [command])
+
     def test_submitted_player_cannot_call_a_faction_member_to_arms(self):
         game = StubMapScreen(["A", "B", "C"], human_players=["A"])
         game.set_faction("Pact", "A", "B")
@@ -714,6 +721,17 @@ class OneSidedActionReactionTests(unittest.TestCase):
         nations = game.world.nation_data
         self.assertEqual(ai_evaluation.war_origin(nations, "A", "B", date)[0], "you")
         self.assertEqual(ai_evaluation.war_origin(nations, "B", "A", date)[0], "they")
+
+    def test_an_offer_does_not_erase_an_expelled_members_reaction(self):
+        game = StubMapScreen(["A", "B", "C"], human_players=["A"])
+        game.set_faction("Pact", "A", "B", "C")
+        game.propose("A", "B", "KICK_FACTION_MEMBER")
+        game.run_turn()
+        self.assertEqual(queries.get_country_faction("B", game.world.nation_data), "")
+        game.propose("A", "B", "TRADE", parameters={"give_materials": 1})
+        game.run_turn()
+        self.assertTrue(set(game.inbound("A", "B")) & set(lines_for("FACTION_BETRAYED")))
+        self.assertEqual(game.pending_action("A", "B"), "TRADE")
 
     def test_other_notices_get_their_own_lines(self):
         for action in ("GUARANTEE", "RECALL_VOLUNTEERS", "REVOKE_MILITARY_ACCESS"):

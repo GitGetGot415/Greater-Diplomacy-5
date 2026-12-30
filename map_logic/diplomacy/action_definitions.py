@@ -253,13 +253,6 @@ ACTION_DEFINITIONS = {
         proactive_context="declaring war on {target} to reclaim rightful core territory, you are not negotiating",
         unilateral_notice="{sender} has DECLARED WAR on us!",
     ),
-    "BREAK_ALLIANCE": ActionDefinition(
-        "unilateral", "send", _check_existing, message_category="ALLIANCE",
-        send_handler="_send_break_alliance",
-        announcement=("BREAK_ALLIANCE", "We have broken our alliance."),
-        lite_response="ALLIANCE_BROKEN",
-        unilateral_notice="{sender} has broken their alliance with us!",
-    ),
     "KICK_FACTION_MEMBER": ActionDefinition(
         "unilateral", "send", _check_faction_control, message_category="FACTION",
         send_handler="_send_kick_member", display_name="Kick from Faction", retaliation_handler="_retaliate_kick_member",

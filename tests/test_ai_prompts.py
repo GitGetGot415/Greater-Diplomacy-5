@@ -108,8 +108,7 @@ class FallbackTableTests(unittest.TestCase):
     def test_every_canned_response_the_handler_names_exists(self):
         from map_logic.ai import ai_handler
         keys = set(ai_handler.LITE_RESPONSE_KEYS.values())
-        keys |= {"AI_OFF_ACCEPT", "AI_OFF_REJECT",
-                 "GENERIC_ACCEPT", "GENERIC_MESSAGE"}
+        keys |= {"AI_OFF_ACCEPT", "AI_OFF_REJECT", "GENERIC_MESSAGE"}
         for key in sorted(keys):
             with self.subTest(key=key):
                 self.assertIn(key, ai_prompts.AI_FALLBACK_RESPONSES)
