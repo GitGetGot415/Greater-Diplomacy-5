@@ -5,6 +5,7 @@ from ui.dialogs import file_exchange
 from ui.navigation.screen import FolderListState
 from ui.widgets.ui_elements import Button, make_back_button, make_info_button
 from ui.rendering.font_manager import fonts
+from screens.editors import mod_maker
 import data.constants as c
 from data.platform import IS_WEB
 import mod_loader
@@ -14,6 +15,7 @@ SUBTEXT_COLOR = (180, 180, 180)
 REQUEST_TEXT_COLOR = c.UI_COLORS["orange"][1]
 ERROR_TEXT_COLOR = c.UI_COLORS["red"][1]
 HELP_BUTTON_GAP = 10  # between Import Mod and its help button
+CREATE_BUTTON_X = c.SCREEN_WIDTH - 220
 
 MODS_HELP = (
     "A mod changes the game. Some mods change only data, such as unit stats, and contain no code. "
@@ -35,7 +37,7 @@ MODS_HELP = (
 
 
 class Mods(FolderListState):
-    """Import/list/toggle/delete screen for the mod folders in mods/.
+    """Create/import/list/edit/toggle/delete screen for the mod folders in mods/.
 
     A mod without code applies as soon as the player turns it on. A mod with code
     changes functions while the game loads (see mod_loader.py), so its changes
@@ -57,7 +59,8 @@ class Mods(FolderListState):
     ROW_HEIGHT = 60
     ROW_TOP = 130
     # Each row: the name, then the buttons at these places (x, width).
-    NAME_BUTTON = (20, 715)
+    NAME_BUTTON = (20, 615)
+    EDIT_BUTTON = (645, 90)
     EXPORT_BUTTON = (745, 90)
     SANDBOX_BUTTON = (845, 150)
     DELETE_BUTTON_X = 1005
@@ -106,7 +109,9 @@ class Mods(FolderListState):
     def refresh_ui(self):
         import_btn = Button(160, 20, "medium", "green", "Import Mod",
                             lambda: file_exchange.import_mod(self, self._settings_changed))
-        self.elements = [make_back_button(self.exit_screen), import_btn]
+        create_btn = Button(CREATE_BUTTON_X, 20, "medium", "green", "Create Mod",
+                            lambda: mod_maker.create_mod(self, self._settings_changed))
+        self.elements = [make_back_button(self.exit_screen), import_btn, create_btn]
         for el in self.elements:
             el.text_align = "left"
         help_y_offset = (import_btn.rect.height - c.SIZES["scenario_setting_info"][1]) // 2
@@ -169,6 +174,9 @@ class Mods(FolderListState):
         name_btn.disabled = not info["valid"] and not enabled
         self.add_list_row(name_btn)
 
+        edit_btn = self._add_row_button(self.EDIT_BUTTON, btn_y, "blue", "Edit",
+                                        lambda: mod_maker.open_mod_maker(self, mod_id, self._settings_changed))
+        edit_btn.disabled = not info["valid"]
         self._add_row_button(self.EXPORT_BUTTON, btn_y, "blue", "Export",
                              lambda: file_exchange.export_mod(mod_id, game_state=self))
 

@@ -32,6 +32,23 @@ OPERATIONS = ("set", "multiply", "add")
 MINIMUMS = {"health": 1, "speed": 1, "time": 1, "production_time": 1, "bombard_range": 1, "air_range_px": 1,
             "unit_training.turns": 1}
 
+#: Names of content values in the Mod Maker. A value that is not here shows its own name.
+FIELD_LABELS = {
+    "health": "HP", "attack": "ATK", "defense": "DEF", "speed": "Speed", "production_time": "Production Turns",
+    "time": "Construction Turns", "cost": "Research Cost",
+    "cost_materials": "Materials Cost", "cost_manpower": "Manpower Cost", "cost_fuel": "Fuel Cost",
+    "prod_materials": "Materials Income", "prod_manpower": "Manpower Income", "prod_fuel": "Fuel Income",
+    "bombard_attack": "Bombardment ATK", "bombard_range": "Bombardment Range",
+    "aircraft_capacity": "Aircraft Capacity", "air_range_px": "Air Range", "air_attack_multiplier": "Air Damage",
+    "air_transport_capacity": "Transport Capacity",
+    "unit_training.turns": "Training Turns", "unit_training.health": "Training HP",
+    "building_output_bonuses.0.flat_outputs.materials": "Materials per Building",
+    "building_output_bonuses.0.outputs.materials": "Materials Bonus",
+    "building_cost_modifiers.0.increase": "Building Cost Increase",
+}
+#: Values that link content together. The Mod Maker does not show them, because a changed one breaks research or units.
+HIDDEN_FIELDS = {"metadata", "order", "years", "max_lvl", "req", "level_reqs", "level_names", "level_icons"}
+
 
 class Rule(NamedTuple):
     label: str
@@ -202,6 +219,29 @@ def _change_fields(library, members, name, fields, file_name, messages):
             messages.append(f"{file_name}: {name}: {error}")
 
 
+def number_fields(entry):
+    """The dotted name of every number that the Mod Maker shows for one unit, building, or research."""
+    def walk(value, prefix):
+        for key, part in value.items() if isinstance(value, dict) else enumerate(value):
+            if isinstance(part, (dict, list)):
+                yield from walk(part, f"{prefix}{key}.")
+            elif _is_number(part):
+                yield f"{prefix}{key}"
+    for key, value in entry.items():
+        if key not in HIDDEN_FIELDS:
+            yield from walk({key: value}, "")
+
+
+def field_label(field):
+    return FIELD_LABELS.get(field) or field.rsplit(".", 1)[-1].replace("_", " ").title()
+
+
+def field_value(entry, field):
+    """The value of a dotted field, or None when the entry does not have it."""
+    owner, key = _find_field(entry, field)
+    return None if owner is None else owner[key]
+
+
 def _find_field(entry, field):
     """The dict or list that holds a dotted field, and its key there."""
     *parents, last = field.split(".")
@@ -267,9 +307,13 @@ def _report(mod_id, file_name, messages):
     _problems.setdefault(mod_id, {})[file_name] = messages
 
 
-def reload_content():
-    """Read the mods without code again and apply them now. A loaded game gets the changes when it loads again."""
+def reload_content(game=None):
+    """Read the mods' data again and apply it now.
+
+    A loaded game gets the changes when it loads again, or now if it is `game`.
+    """
     import data.constants as c
+    from data import runtime_rules
     from data import queries
     _problems.clear()
     mod_loader.reload_data()
@@ -278,3 +322,6 @@ def reload_content():
     for cache_key in CONTENT_FILES:
         # In place, because screens keep references to these dictionaries.
         queries._load_cached_json(cache_key, reload=True)
+    if game is not None:
+        runtime_rules.rebuild(game)
+        queries.refresh_unit_stats(game.world.map_data, game.world.nation_data, queries.get_unit_library(game))

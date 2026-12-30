@@ -280,6 +280,53 @@ def write_manifest(path, manifest):
         json.dump(manifest, f, indent=2, ensure_ascii=False)
 
 
+def create_mod(name, author=""):
+    """Make an empty mod folder and return its ID. The ID comes from the name and is new."""
+    stem = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or "mod"
+    mod_id, number = stem, 1
+    while os.path.lexists(mod_path(mod_id)):
+        number += 1
+        mod_id = f"{stem}_{number}"
+    os.makedirs(mod_path(mod_id))
+    write_manifest(mod_path(mod_id), {"name": name, "author": author, "version": "1.0", "description": ""})
+    return mod_id
+
+
+def write_mod_data(mod_id, data):
+    """Write the data files of a mod. A file with no changes is removed, so an export holds only changes."""
+    folder = os.path.join(mod_path(mod_id), DATA_DIR)
+    os.makedirs(folder, exist_ok=True)
+    for name in os.listdir(folder):
+        stem, extension = os.path.splitext(name)
+        if extension.lower() == ".json" and not data.get(stem):
+            os.remove(os.path.join(folder, name))
+    for stem, changes in data.items():
+        if changes:
+            with open(os.path.join(folder, f"{stem}.json"), "w", encoding="utf-8") as f:
+                json.dump(changes, f, indent=2, ensure_ascii=False)
+
+
+STARTER_CODE = '''"""Code of this mod. The game runs it after you turn the mod on and restart the game."""
+
+from modding import on
+
+
+@on("game_started")
+def hello(controller):
+    print("Hello from my mod!")
+'''
+
+
+def create_code_file(mod_id):
+    """Add a starter code/main.py if the mod has none. Returns the file's path."""
+    path = os.path.join(mod_path(mod_id), CODE_DIR, f"{CODE_START}.py")
+    if not os.path.isfile(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(STARTER_CODE)
+    return path
+
+
 def _code_files(path):
     root = os.path.join(path, CODE_DIR)
     files = [os.path.join(folder, name) for folder, _folders, names in os.walk(root)
@@ -822,17 +869,19 @@ def activate(mod_ids):
 
 
 def reload_data():
-    """Read the mods without code again, after the player changed or toggled one. Returns the active mods.
+    """Read the mods' data again, after the player changed or toggled one. Returns the active mods.
 
-    A mod with code keeps its current state until the game restarts.
+    A mod with code keeps running or stays off until the game restarts, but its data changes at once.
     """
     running = dict(_active_mods)
     _active_mods.clear()
-    for mod_id in mod_folders():
+    for mod_id in dict.fromkeys([*mod_folders(), *_active_sandbox]):
+        mod = read_mod(mod_path(mod_id))
         if mod_id in _active_sandbox:
             _active_mods[mod_id] = running[mod_id]
+            if not mod.error:
+                running[mod_id].data = mod.data
             continue
-        mod = read_mod(mod_path(mod_id))
         if is_mod_enabled(mod_id) and not mod.error and not mod.has_code:
             _active_mods[mod_id] = mod
     return active_mods()

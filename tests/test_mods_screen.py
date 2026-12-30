@@ -2,11 +2,11 @@
 
 import json
 import os
-import tempfile
 import unittest
 from unittest import mock
 
 from tests import app_harness
+from tests.temp_mods import use_temp_mods, write_mod_file
 
 import mod_loader
 import data.constants as c
@@ -19,35 +19,14 @@ SANDBOX_LABELS = {"Restricted", "Unrestricted", "Restricting...", "Unrestricting
 class ModsScreenStateTests(unittest.TestCase):
     def setUp(self):
         app_harness.boot()
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.mods_dir = directory.name
-        # Runs after the patches below stop, so the content is the game's own again.
-        self.addCleanup(mod_changes.reload_content)
-        for patcher in (
-            mock.patch.object(mod_loader, "MODS_DIR", self.mods_dir),
-            mock.patch.object(c, "MODS_DIR", self.mods_dir),
-            mock.patch.object(mod_loader, "STATE_PATH", os.path.join(self.mods_dir, "enabled_mods.json")),
-            mock.patch.object(mod_loader, "mod_folders", lambda: sorted(
-                name for name in os.listdir(self.mods_dir) if os.path.isdir(os.path.join(self.mods_dir, name)))),
-            mock.patch.object(mod_loader, "_active_mods", {}),
-            mock.patch.object(mod_loader, "_active_sandbox", {}),
-        ):
-            patcher.start()
-            self.addCleanup(patcher.stop)
-
-    def write(self, mod_id, file_name, content):
-        path = os.path.join(self.mods_dir, mod_id, *file_name.split("/"))
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(content if isinstance(content, str) else json.dumps(content))
+        self.mods_dir = use_temp_mods(self)
 
     def add_mod(self, mod_id, sandbox="auto", *, running=False, code="VALUE = 1\n", data=None):
-        self.write(mod_id, "mod.json", {"name": mod_id, "sandbox": sandbox})
+        write_mod_file(mod_id, "mod.json", {"name": mod_id, "sandbox": sandbox})
         if code is not None:
-            self.write(mod_id, "code/main.py", code)
+            write_mod_file(mod_id, "code/main.py", code)
         for name, changes in (data or {}).items():
-            self.write(mod_id, f"data/{name}.json", changes)
+            write_mod_file(mod_id, f"data/{name}.json", changes)
         mod_loader.set_mod_enabled(mod_id, True)
         if running:
             mod_loader._active_mods[mod_id] = mod_loader.read_mod(mod_loader.mod_path(mod_id))
@@ -136,7 +115,7 @@ class ModsScreenStateTests(unittest.TestCase):
                  "cannot find data.gone.gone_function")):
             with self.subTest(mod=mod_id):
                 self.add_mod(mod_id)
-                self.write(mod_id, path, text)
+                write_mod_file(mod_id, path, text)
                 screen = self.open_screen()
                 self.assertIn(error, self.notes(screen))
                 self.assertFalse(self.row(screen, mod_id).disabled)

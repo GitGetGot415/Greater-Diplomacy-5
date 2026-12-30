@@ -264,6 +264,14 @@ def _load_cached_json(cache_key, *, reload=False):
     return cache_obj["data"]
 
 
+def read_shipped_json(cache_key):
+    """Read the game's own copy of a library, without mods. The cache does not change."""
+    with open(queries._JSON_CACHE[cache_key]["path"], encoding="utf-8") as f:
+        data = json.load(f)
+    normalize_cached_json_names(cache_key, data)
+    return data
+
+
 def save_cached_json(cache_key, new_data):
     """Saves data to disk AND updates the cache instantly."""
     cache_obj = queries._JSON_CACHE[cache_key]
