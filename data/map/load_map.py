@@ -90,7 +90,6 @@ def read_scenario_country_selection(load_path, *, legacy_export_settings=None):
         return {}, []
     if not isinstance(save_meta, dict):
         raise ValueError("meta.json must contain an object.")
-    migrations.check_version(save_meta.get("version"))
     migrations.convert_scenario_interesting_countries(save_meta, legacy_export_settings)
     metadata = queries.normalized_scenario_metadata(save_meta.get("scenario_metadata", {}))
     entries = metadata.get("interesting_countries", [])
@@ -121,23 +120,6 @@ def restore_scenario_metadata(context, save_meta, scenario_path=None):
     session = session_for(context)
     session.editor_scenario_name = (
         os.path.basename(os.path.normpath(scenario_path)) if session.is_editor and scenario_path else "")
-
-
-def newer_version_message(load_path):
-    """Return the update message for a save from a newer game, or None."""
-    meta_path = os.path.join(load_path, "meta.json")
-    if not os.path.exists(meta_path):
-        return None
-    try:
-        with open(meta_path, "r") as f:
-            version = json.load(f).get("version")
-        migrations.check_version(version)
-    except migrations.NewerVersionError as error:
-        return str(error)
-    except (OSError, ValueError, AttributeError):
-        # The full load reports unreadable files with their own errors.
-        return None
-    return None
 
 
 def missing_mods(load_path):

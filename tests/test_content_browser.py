@@ -747,7 +747,7 @@ class ContentBrowserTests(unittest.TestCase):
                 self.assertEqual(screen.selected_save_path, str(outside))
                 go.assert_called_once_with("MAP")
 
-    def test_browse_rejects_incomplete_and_newer_saves_and_can_be_canceled(self):
+    def test_browse_rejects_incomplete_saves_opens_newer_ones_and_can_be_canceled(self):
         from ui import dialogs
         from ui.dialogs import pickers
 
@@ -767,9 +767,11 @@ class ContentBrowserTests(unittest.TestCase):
                 picked(None)
                 error.assert_not_called()
                 picked(str(outside))
-                picked(str(newer))
-                self.assertEqual(error.call_count, 2)
+                error.assert_called_once()
                 go.assert_not_called()
+                picked(str(newer))
+                error.assert_called_once()
+                go.assert_called_once()
 
     def test_background_refresh_reloads_only_when_work_finishes(self):
         screen = self.map_screen()
@@ -822,7 +824,7 @@ class ContentBrowserTests(unittest.TestCase):
 
         path = self.bundle()
         self.assertEqual(queries.read_saved_content_summary(str(path))["error"], "")
-        for payload in ("{broken", "[]", '{"scenario_metadata": {"author": []}}', '{"version": "v999999"}'):
+        for payload in ("{broken", "[]", '{"scenario_metadata": {"author": []}}'):
             with self.subTest(payload=payload):
                 (path / "meta.json").write_text(payload, encoding="utf-8")
                 screen = self.save_screen()

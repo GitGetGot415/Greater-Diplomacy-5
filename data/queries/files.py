@@ -56,7 +56,6 @@ def read_saved_content_summary(directory):
             meta = json.load(source)
         if not isinstance(meta, dict):
             raise ValueError("meta.json must contain an object.")
-        migrations.check_version(meta.get("version"))
         metadata = normalized_scenario_metadata(meta.get("scenario_metadata", {}))
     except (OSError, ValueError) as error:
         result["error"] = f"Cannot open this item: {error}"

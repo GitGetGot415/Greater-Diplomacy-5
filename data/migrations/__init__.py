@@ -24,10 +24,8 @@ must replace it in data.migrations.versions, which reads it.
 """
 
 from data.migrations.versions import (
-    NewerVersionError,
     version_number,
     CURRENT_VERSION,
-    check_version,
     upgrade_save,
     upgrade_history_turn,
     move_version,

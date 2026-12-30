@@ -564,11 +564,6 @@ def load_tournament(file_path, key, *, allow_large=False):
         if not isinstance(summary, dict):
             return False, None, None, None, None, "Invalid tournament supply data"
         game_data["player_supply"] = queries.normalize_supply_projection(summary)
-    try:
-        # An older game cannot read a newer tournament. Older tournaments upgrade on load.
-        migrations.check_version(game_data.get("version"), "This tournament")
-    except migrations.NewerVersionError as error:
-        return False, None, None, None, None, str(error)
 
     # Extract raw geometry if present.  Reject a malformed archive here so the
     # player gets a useful load error instead of a later Map-constructor crash.

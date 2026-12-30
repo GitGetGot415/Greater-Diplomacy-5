@@ -1198,34 +1198,18 @@ class OneSoundPerClickTests(SharedUiTestCase):
         screen = save_browser()
         return screen, button_named(screen, label)
 
-    def test_save_row_clicks_when_it_loads_and_plays_info_when_refused(self):
+    def test_save_row_clicks_when_it_loads(self):
         from screens.menus import load_game
 
         screen, row = self.load_game_row("Load Game")
-        with mock.patch.object(load_game, "newer_version_message", return_value="Update the game."):
-            self.assertEqual(self.click_sounds(row, load_game), ["info"])
-        self.assertFalse(screen.done)
-        with mock.patch.object(load_game, "newer_version_message", return_value=None):
-            self.assertEqual(self.click_sounds(row, load_game), ["click"])
+        self.assertEqual(self.click_sounds(row, load_game), ["click"])
         self.assertTrue(screen.done)
-
-    def test_history_refuses_a_newer_save_before_reading_its_turns(self):
-        from screens.menus import load_game
-
-        for label in ("History", "Timelapse"):
-            _screen, row = self.load_game_row(label)
-            with self.subTest(label=label), \
-                    mock.patch.object(load_game, "newer_version_message", return_value="Update the game."), \
-                    mock.patch.object(load_game.timelapse_screen, "open_timelapse") as viewer:
-                self.assertEqual(self.click_sounds(row, load_game), ["info"])
-                viewer.assert_not_called()
 
     def test_a_turn_from_the_history_menu_does_not_click_a_second_time(self):
         from screens.menus import load_game
 
         screen, _row = self.load_game_row("History")
-        with mock.patch.object(load_game, "newer_version_message", return_value=None), \
-                mock.patch.object(load_game, "play_ui_sound") as sound:
+        with mock.patch.object(load_game, "play_ui_sound") as sound:
             screen.load_specific_save("Save", history_turn=3)
         sound.assert_not_called()
 

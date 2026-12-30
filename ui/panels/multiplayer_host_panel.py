@@ -52,7 +52,7 @@ def load_multiplayer_moves(map_ref, on_result):
                 map_ref.refresh_all_maps()
             detail = f"Loaded {count_label(loaded, 'move file')}. Rejected {rejected}."
             if summary["converted"]:
-                detail += f" Converted {summary['converted']} from an older game version."
+                detail += f" Converted {summary['converted']} from a different game version."
             map_ref.show_feedback(detail)
             on_result(bool(loaded))
 
@@ -64,7 +64,7 @@ def load_multiplayer_moves(map_ref, on_result):
             review(rejection)
 
         def review(rejection, approved=frozenset()):
-            """Show one rejection and offer to load a large move, a move with other mods, or a supported older move.
+            """Show one rejection and offer to load a large move, a move with other mods, or a move from another game version.
 
             approved holds the overrides the host already accepted for this file.
             """
@@ -97,7 +97,7 @@ def load_multiplayer_moves(map_ref, on_result):
                         elif retry["rejections"]:
                             again = retry["rejections"][0]
                             if again["overridable"] and again["override"] not in now_approved:
-                                # One move can need several approvals, such as a large move from an older version.
+                                # One move can need several approvals, such as a large move from another version.
                                 review(again, now_approved)
                                 return
                             retry_message = f"{file_name}\n\n{again['reason']}"
@@ -117,9 +117,9 @@ def load_multiplayer_moves(map_ref, on_result):
                     dialogs.ask_yes_no("Different Mods", f"{header}\n\n{rejection['reason']}",
                                        on_result=after_choice, yes_label="Load", no_label="Reject")
                     return
-                question = ("This move was made with an older game version. Converting it can lose "
+                question = ("This move was made with a different game version. Converting it can lose "
                             "choices the current version reads differently. Convert and validate it?")
-                dialogs.ask_yes_no("Convert Older Move", f"{header}\n\n{question}",
+                dialogs.ask_yes_no("Convert Move", f"{header}\n\n{question}",
                                    on_result=after_choice, yes_label="Convert", no_label="Reject")
 
             show_move_rejection(map_ref, rejection, on_result=after_details)

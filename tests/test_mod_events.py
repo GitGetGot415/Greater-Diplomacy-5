@@ -168,7 +168,6 @@ class MissingModTests(ModEventCase):
     def test_the_player_can_load_the_save_or_stop(self):
         screen = Load_Game()
         with mock.patch("screens.menus.load_game.missing_mods", return_value="Gone Mod"), \
-                mock.patch("screens.menus.load_game.newer_version_message", return_value=None), \
                 mock.patch.object(screen, "go_to") as go_to:
             for answer in (False, True):
                 with mock.patch.object(dialogs, "ask_yes_no", lambda *args, **options: args[2](answer)):

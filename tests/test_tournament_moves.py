@@ -403,7 +403,7 @@ class TournamentMoveTests(unittest.TestCase):
                                   "unit_queue": [copy.deepcopy(converted)]}}
         host.world.id_to_province = {1: host.world.map_data["home"]}
         command = {"type": "province_queue", "province_id": 1, "queue": "unit_queue", "items": [copy.deepcopy(paid)]}
-        move = self.previous_release_move(host, player_intents=[command])
+        move = self.other_release_move(host, player_intents=[command])
         before = copy.deepcopy(host.world.nation_data["Leader"])
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_move(directory, "paid.gd5move", "Leader", move)
@@ -517,7 +517,7 @@ class TournamentMoveTests(unittest.TestCase):
         for shape in ("country_only", "v46_snapshot", "current_stamp"):
             with self.subTest(shape=shape), tempfile.TemporaryDirectory() as directory:
                 host = Host()
-                move = self.previous_release_move(host)
+                move = self.other_release_move(host)
                 del move["player_intents"]
                 country = dict(host.world.nation_data["Leader"], faction="Untrusted")
                 if shape == "country_only":
@@ -608,7 +608,7 @@ class TournamentMoveTests(unittest.TestCase):
         for choice in (False, True):
             with self.subTest(choice=choice), tempfile.TemporaryDirectory() as directory:
                 host = Host()
-                move = self.previous_release_move(host)
+                move = self.other_release_move(host)
                 host.multiplayer_host_mode = True
                 host.session.multiplayer_keys_dict = self.keys
                 host.show_feedback = mock.Mock()
@@ -642,7 +642,7 @@ class TournamentMoveTests(unittest.TestCase):
         for change in ("turn", "permission"):
             with self.subTest(change=change), tempfile.TemporaryDirectory() as directory:
                 host = Host()
-                move = self.previous_release_move(host)
+                move = self.other_release_move(host)
                 host.world.time_manager = Time()
                 host.multiplayer_host_mode = True
                 host.session.multiplayer_keys_dict = self.keys
@@ -768,9 +768,9 @@ class TournamentMoveTests(unittest.TestCase):
                     self.assertEqual(summary["rejected"], 1)
                     self.assertNotIn("release_puppet_queue", nations["Leader"])
 
-    def previous_release_move(self, host, **extra):
+    def other_release_move(self, host, distance=-1, **extra):
         from data import migrations
-        return self.player_data(host, game_version=f"v{migrations.CURRENT_VERSION - 1}", **extra)
+        return self.player_data(host, game_version=f"v{migrations.CURRENT_VERSION + distance}", **extra)
 
     def test_move_from_this_release_needs_no_conversion_or_host_review(self):
         host = Host()
@@ -787,44 +787,31 @@ class TournamentMoveTests(unittest.TestCase):
         self.assertEqual(host.world.nation_data["Leader"]["release_puppet_queue"][0]["release_type"],
                          c.PUPPET_TYPE_INTEGRATED)
 
-    def test_older_move_waits_for_host_conversion_then_validates_normally(self):
-        host = Host()
+    def test_a_move_from_an_older_or_newer_game_waits_for_the_host_then_validates_normally(self):
         command = {"type": "country_preferences", "conscription_slider": 0.25}
-        move = self.previous_release_move(host, player_intents=[command])
-        with tempfile.TemporaryDirectory() as directory:
-            path = self.write_move(directory, "older.gd5move", "Leader", move)
-            before = copy.deepcopy(host.world.nation_data)
-            held = self.import_moves(host, [path])
-            self.assertEqual(held["loaded"], 0)
-            self.assertEqual(held["rejections"][0]["override"], "version")
-            self.assertEqual(host.world.nation_data, before)
-            converted = self.import_moves(host, [path], accept_older_versions=True)
-        self.assertEqual(converted["loaded"], 1, converted["rejections"])
-        self.assertEqual(converted["converted"], 1)
-        self.assertEqual(host.world.nation_data["Leader"]["conscription_slider"], 0.25)
+        for distance in (-1, 1):
+            with self.subTest(distance=distance), tempfile.TemporaryDirectory() as directory:
+                host = Host()
+                path = self.write_move(directory, "other.gd5move", "Leader", self.other_release_move(host, distance, player_intents=[command]))
+                before = copy.deepcopy(host.world.nation_data)
+                held = self.import_moves(host, [path])
+                self.assertEqual(held["loaded"], 0)
+                self.assertEqual(held["rejections"][0]["override"], "version")
+                self.assertEqual(host.world.nation_data, before)
+                converted = self.import_moves(host, [path], accept_older_versions=True)
+                self.assertEqual(converted["loaded"], 1, converted["rejections"])
+                self.assertEqual(converted["converted"], 1)
+                self.assertEqual(host.world.nation_data["Leader"]["conscription_slider"], 0.25)
 
     def test_converted_move_still_fails_normal_validation(self):
         host = Host()
-        move = self.previous_release_move(host, tournament_turn=host.world.time_manager.total_turns + 1)
+        move = self.other_release_move(host, tournament_turn=host.world.time_manager.total_turns + 1)
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_move(directory, "older.gd5move", "Leader", move)
             before = copy.deepcopy(host.world.nation_data)
             summary = self.import_moves(host, [path], accept_older_versions=True)
         self.assertEqual(summary["loaded"], 0)
         self.assertIn("turn", summary["rejections"][0]["reason"])
-        self.assertEqual(host.world.nation_data, before)
-
-    def test_newer_moves_are_refused_with_an_update_message(self):
-        from data import migrations
-        with tempfile.TemporaryDirectory() as directory:
-            host = Host()
-            move = self.player_data(host, game_version=f"v{migrations.CURRENT_VERSION + 1}")
-            path = self.write_move(directory, "move.gd5move", "Leader", move)
-            before = copy.deepcopy(host.world.nation_data)
-            summary = self.import_moves(host, [path], accept_older_versions=True)
-        self.assertEqual(summary["loaded"], 0)
-        self.assertFalse(summary["rejections"][0]["overridable"])
-        self.assertIn("update", summary["rejections"][0]["reason"].lower())
         self.assertEqual(host.world.nation_data, before)
 
     def test_host_ui_converts_an_older_move_only_after_approval(self):
@@ -838,7 +825,7 @@ class TournamentMoveTests(unittest.TestCase):
                 host.session.multiplayer_keys_dict = self.keys
                 host.show_feedback = mock.Mock()
                 host.refresh_all_maps = mock.Mock()
-                path = self.write_move(directory, "older.gd5move", "Leader", self.previous_release_move(host))
+                path = self.write_move(directory, "older.gd5move", "Leader", self.other_release_move(host))
                 completed = mock.Mock()
                 with mock.patch.object(pickers, "open_file_browser") as browser, \
                         mock.patch.object(dialogs, "show_message") as message, \
@@ -847,7 +834,7 @@ class TournamentMoveTests(unittest.TestCase):
                     multiplayer_host_panel.load_multiplayer_moves(host, completed)
                     browser.call_args.kwargs["on_result"]([path])
                     message.call_args.kwargs["on_result"]()
-                    self.assertEqual(ask.call_args.args[0], "Convert Older Move")
+                    self.assertEqual(ask.call_args.args[0], "Convert Move")
                     completed.assert_not_called()
                     ask.call_args.kwargs["on_result"](choice)
                 completed.assert_called_once_with(choice)
@@ -863,7 +850,7 @@ class TournamentMoveTests(unittest.TestCase):
             host.session.multiplayer_keys_dict = self.keys
             host.show_feedback = mock.Mock()
             host.refresh_all_maps = mock.Mock()
-            path = self.write_move(directory, "large.gd5move", "Leader", self.previous_release_move(host))
+            path = self.write_move(directory, "large.gd5move", "Leader", self.other_release_move(host))
             completed = mock.Mock()
             with mock.patch.object(pickers, "open_file_browser") as browser, \
                     mock.patch.object(dialogs, "show_message") as message, \
@@ -878,7 +865,7 @@ class TournamentMoveTests(unittest.TestCase):
                 ask.call_args.kwargs["on_result"](True)
                 self.assertIn("host can convert", message.call_args.args[1])
                 message.call_args.kwargs["on_result"]()
-                self.assertEqual(ask.call_args.args[0], "Convert Older Move")
+                self.assertEqual(ask.call_args.args[0], "Convert Move")
                 completed.assert_not_called()
                 ask.call_args.kwargs["on_result"](True)
             completed.assert_called_once_with(True)
@@ -1234,7 +1221,7 @@ class TournamentMoveTests(unittest.TestCase):
         politics.set_axis_drift(host.world.nation_data, "Leader", politics.STRATEGY, -1)
         host.world.nation_data["Leader"]["research_funding_slider"] = 0.2
         command = {"type": "country_preferences", "political_drift": 1}
-        move = self.previous_release_move(host, player_intents=[command])
+        move = self.other_release_move(host, player_intents=[command])
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_move(directory, "older-compass.gd5move", "Leader", move)
             summary = self.import_moves(host, [path], accept_older_versions=True)

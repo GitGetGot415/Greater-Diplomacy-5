@@ -14,7 +14,7 @@ from data.io import standalone_game
 import data.constants as c
 from data import queries
 
-from data.map.load_map import missing_mods, newer_version_message
+from data.map.load_map import missing_mods
 
 
 class Load_Game(ContentBrowserScreen):
@@ -130,10 +130,6 @@ class Load_Game(ContentBrowserScreen):
     def open_turn_viewer(self, folder_name, on_load=None):
         """Show the recorded turns of a save. on_load receives the turn that the player chooses."""
         save_dir = os.path.join(self.managed_dir, folder_name)
-        message = newer_version_message(save_dir)
-        if message:
-            dialogs.show_info("Update Required", message)
-            return
 
         def show_empty(turn_count):
             has_file = any(os.path.exists(os.path.join(save_dir, name))
@@ -147,10 +143,6 @@ class Load_Game(ContentBrowserScreen):
 
     def load_specific_save(self, folder_name, history_turn=None, *, play_sound=True):
         if self.preview:
-            return
-        message = newer_version_message(os.path.join(self.managed_dir, folder_name))
-        if message:
-            dialogs.show_info("Update Required", message)
             return
         # The History screen's button already played a sound.
         if history_turn is None and play_sound:

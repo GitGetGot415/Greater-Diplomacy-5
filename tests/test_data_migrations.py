@@ -28,6 +28,7 @@ from tests.politics_fixtures import policy_fixtures
 ROOT = Path(__file__).resolve().parents[1]
 #: A stamp from an older release. Conversion does not depend on it.
 PREVIOUS_VERSION = f"v{migrations.CURRENT_VERSION - 1}"
+NEXT_VERSION = f"v{migrations.CURRENT_VERSION + 1}"
 
 
 def round_trip(value):
@@ -58,21 +59,9 @@ class GameVersionTests(unittest.TestCase):
         released = (ROOT / "version.txt").read_text(encoding="utf-8").strip()
         self.assertGreaterEqual(migrations.CURRENT_VERSION, migrations.version_number(released))
 
-    def test_newer_saves_are_refused_with_an_update_message(self):
-        newer = f"v{migrations.CURRENT_VERSION + 1}"
-        with self.assertRaisesRegex(migrations.NewerVersionError, "Update the game"):
-            migrations.upgrade_save({"version": newer}, {})
-        with tempfile.TemporaryDirectory() as directory:
-            with open(os.path.join(directory, "meta.json"), "w") as file:
-                json.dump({"version": newer}, file)
-            self.assertIn("Update the game", load_map.newer_version_message(directory))
-            with open(os.path.join(directory, "meta.json"), "w") as file:
-                json.dump({"version": c.GAME_VERSION}, file)
-            self.assertIsNone(load_map.newer_version_message(directory))
-
     def test_every_save_converts_whatever_version_wrote_it(self):
-        # Conversion never depends on the stamp. The stamp only refuses newer saves.
-        for stamp in (None, "v20", PREVIOUS_VERSION, c.GAME_VERSION):
+        # Conversion never depends on the stamp. A newer game can also write a save.
+        for stamp in (None, "v20", PREVIOUS_VERSION, c.GAME_VERSION, NEXT_VERSION):
             with self.subTest(stamp=stamp):
                 saved = {"nation_data": {"A": {"allied_with": ["B"]}}}
                 if stamp is not None:
@@ -94,7 +83,7 @@ class GameVersionTests(unittest.TestCase):
         self.assertEqual(country["temp_modifiers"], {"B": {"kept_word": 15}})
 
     def test_every_move_converts_whatever_version_wrote_it(self):
-        for stamp in (None, PREVIOUS_VERSION, c.GAME_VERSION):
+        for stamp in (None, PREVIOUS_VERSION, c.GAME_VERSION, NEXT_VERSION):
             with self.subTest(stamp=stamp):
                 move = {"player_intents": [
                     {"type": "province_queue", "items": [{"days_remaining": 0}]}]}
@@ -103,8 +92,6 @@ class GameVersionTests(unittest.TestCase):
                 self.assertEqual(migrations.upgrade_move(move), migrations.version_number(stamp))
                 self.assertEqual(move["player_intents"][0]["items"], [{"turns_remaining": 1}])
                 self.assertEqual(move["game_version"], c.GAME_VERSION)
-        with self.assertRaisesRegex(migrations.NewerVersionError, "Update the game"):
-            migrations.upgrade_move({"game_version": f"v{migrations.CURRENT_VERSION + 1}"})
         move = {"player_intents": []}
         migrations.upgrade_move(move)
         self.assertEqual(move, {"player_intents": [], "game_version": c.GAME_VERSION})
