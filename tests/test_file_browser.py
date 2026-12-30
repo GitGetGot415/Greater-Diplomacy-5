@@ -451,8 +451,8 @@ class FileBrowserTests(unittest.TestCase):
             self.assertEqual(screen._entry_icon(screen.entries[0]), fb.DRIVE_ICON)
 
     def test_tournament_files_have_their_own_icons(self):
-        self.assertEqual(fb.EXTENSION_ICONS[".gd5tour"], "GD5TOUR.png")
-        self.assertEqual(fb.EXTENSION_ICONS[".gd5move"], "GD5MOVE.png")
+        self.assertEqual(fb.EXTENSION_ICONS[".gd5tour"], "gd5tour.png")
+        self.assertEqual(fb.EXTENSION_ICONS[".gd5move"], "gd5move.png")
 
     def test_vector_and_text_files_have_their_own_icons(self):
         self.assertEqual(fb.EXTENSION_ICONS[".svg"], "SVG.png")

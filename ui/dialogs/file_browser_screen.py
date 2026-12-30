@@ -69,8 +69,8 @@ GAME_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__
 # .zip	        # Zip.png
 # .json	        # JSON.png
 # .py	        # Python.png
-# .gd5tour	    # GD5TOUR.png
-# .gd5move	    # GD5MOVE.png
+# .gd5tour	    # gd5tour.png
+# .gd5move	    # gd5move.png
 # .svg	        # SVG.png
 # .txt	        # Text.png
 
@@ -86,8 +86,8 @@ EXTENSION_ICONS = {
     ".zip": "Zip.png",
     ".json": "JSON.png",
     ".py": "Python.png",
-    ".gd5tour": "GD5TOUR.png",
-    ".gd5move": "GD5MOVE.png",
+    ".gd5tour": "gd5tour.png",
+    ".gd5move": "gd5move.png",
     ".svg": "SVG.png",
     ".txt": "Text.png",
 }

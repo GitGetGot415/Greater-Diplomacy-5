@@ -25,6 +25,17 @@ def resolve_commit(repository, revision):
     return git(repository, "rev-parse", "--verify", "--end-of-options", f"{revision}^{{commit}}").decode("ascii").strip()
 
 
+def asset_patch(repository, previous, current, diff_filter):
+    """Return the asset changes that match a Git diff filter: D for deletions, d for all other changes."""
+    return git(repository, "diff", "--binary", "--no-ext-diff", "--no-textconv", "--no-renames", f"--diff-filter={diff_filter}",
+               "--src-prefix=a/", "--dst-prefix=b/", previous, current, "--", *GLOBAL_ASSET_FOLDERS)
+
+
+def apply_patch(patch, *options):
+    if patch:
+        git(ROOT, "apply", f"--directory={GLOBAL_ASSETS_DIR}", "--whitespace=nowarn", *options, "-", input_data=patch)
+
+
 def sync(repository, revision):
     previous = resolve_commit(repository, REVISION_FILE.read_text(encoding="ascii").strip())
     current = resolve_commit(repository, revision)
@@ -32,10 +43,16 @@ def sync(repository, revision):
         print(f"GD5 already records Global-Assets commit {current}.")
         return
 
-    patch = git(repository, "diff", "--binary", "--no-ext-diff", "--no-textconv", "--no-renames",
-                "--src-prefix=a/", "--dst-prefix=b/", previous, current, "--", *GLOBAL_ASSET_FOLDERS)
-    if patch:
-        git(ROOT, "apply", f"--directory={GLOBAL_ASSETS_DIR}", "--whitespace=nowarn", "-", input_data=patch)
+    # Windows and macOS treat names that differ only in capitalization as one file,
+    # so remove the old names before adding the new ones.
+    removed = asset_patch(repository, previous, current, "D")
+    added = asset_patch(repository, previous, current, "d")
+    apply_patch(removed)
+    try:
+        apply_patch(added)
+    except subprocess.CalledProcessError:
+        apply_patch(removed, "--reverse")
+        raise
     REVISION_FILE.write_text(f"{current}\n", encoding="ascii")
     print(f"Updated GD5's Global-Assets copy to {current}.")
 
