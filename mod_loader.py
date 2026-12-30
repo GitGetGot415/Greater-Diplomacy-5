@@ -56,6 +56,7 @@ import shutil
 import sys
 import threading
 import traceback
+import warnings
 from dataclasses import dataclass, field
 
 import modding
@@ -132,6 +133,11 @@ class Mod:
     @property
     def has_code(self):
         return bool(self.code_files)
+
+    @property
+    def editable(self):
+        """Whether the Mod Maker can open this mod. read_mod reads the code last, so an error in the code still leaves the rest."""
+        return self.error is None or self.has_code
 
     @property
     def sandbox_request(self):
@@ -407,8 +413,8 @@ def _read_targets(mod):
                 mod.targets[written] = find_target(written)
 
 
-def _written_targets(tree):
-    """The text of every before, after, wrap, and replace decorator, including `after("...")(function)`."""
+def _written_decorators(tree):
+    """(name, text, line) of every decorator of the modding module, including `after("...")(function)`."""
     calls = []
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -420,13 +426,37 @@ def _written_targets(tree):
             continue
         name = call.func.attr if isinstance(call.func, ast.Attribute) else getattr(call.func, "id", None)
         target = call.args[0]
-        if name in ("before", "after", "wrap", "replace") and isinstance(target, ast.Constant) and isinstance(target.value, str):
-            yield target.value
+        if name in ("on", "before", "after", "wrap", "replace") and isinstance(target, ast.Constant) and isinstance(target.value, str):
+            yield name, target.value, call.lineno
+
+
+def _written_targets(tree):
+    return (written for name, written, _line in _written_decorators(tree) if name != "on")
+
+
+def code_problem(source):
+    """(line, message) of the first mistake that stops this code from loading, or None. It does not run the code."""
+    try:
+        with warnings.catch_warnings():
+            # A warning does not stop the code.
+            warnings.simplefilter("ignore")
+            tree = ast.parse(source)
+            compile(tree, "<mod>", "exec", dont_inherit=True)
+    except SyntaxError as error:
+        return error.lineno or 1, error.msg
+    except ValueError as error:
+        return 1, str(error)
+    for name, written, line in _written_decorators(tree):
+        try:
+            modding.check_event(written) if name == "on" else find_target(written)
+        except modding.ModError as error:
+            return line, str(error)
+    return None
 
 
 # --- Finding game functions -------------------------------------------
 
-def _module_file(module):
+def module_file(module):
     """The source file of a game module, or None. Frozen builds keep the source next to the program."""
     parts = module.split(".")
     if parts[0] not in GAME_PACKAGES and module != MAIN_MODULE or not all(part.isidentifier() for part in parts):
@@ -438,29 +468,29 @@ def _module_file(module):
     return None
 
 
-def _functions(body, prefix=""):
+def functions(body, prefix=""):
     """(name, node) for every function and method that a module defines, but not functions inside functions."""
     for node in body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             yield prefix + node.name, node
         elif isinstance(node, ast.ClassDef):
-            yield from _functions(node.body, f"{prefix}{node.name}.")
+            yield from functions(node.body, f"{prefix}{node.name}.")
         elif isinstance(node, (ast.If, ast.Try)):
-            yield from _functions([*node.body, *node.orelse, *(child for handler in getattr(node, "handlers", ())
+            yield from functions([*node.body, *node.orelse, *(child for handler in getattr(node, "handlers", ())
                                                                for child in handler.body)], prefix)
 
 
-def _read_source(path):
+def read_source(path):
     with open(path, "r", encoding="utf-8-sig") as f:
         return f.read()
 
 
-def _split_target(target):
+def split_target(target):
     """(module, function name) for a dotted target, or (None, None) when no part of it is a game module."""
     parts = target.split(".")
     for count in range(len(parts) - 1, 0, -1):
         module = ".".join(parts[:count])
-        if _module_file(module):
+        if module_file(module):
             return module, ".".join(parts[count:])
     return None, None
 
@@ -473,8 +503,8 @@ def find_target(written):
     target = RENAMED_TARGETS.get(written, written)
     if target.split(".")[0] in RESERVED_MODULES:
         raise modding.ModError(f"mods cannot change {written}")
-    module, name = _split_target(target)
-    if module and any(name == found for found, _node in _functions(ast.parse(_read_source(_module_file(module))).body)):
+    module, name = split_target(target)
+    if module and any(name == found for found, _node in functions(ast.parse(read_source(module_file(module))).body)):
         return target
     parts = target.split(".")
     # A class name starts with a capital letter, so its method keeps both parts.
@@ -486,20 +516,25 @@ def find_target(written):
     raise modding.ModError(f"cannot find {written}: {reason}")
 
 
-def _find_by_name(name):
-    defines = re.compile(rf"\bdef\s+{re.escape(name.rpartition('.')[2])}\b")
-    found = []
+def game_files():
+    """(module, path) of every file with functions that mods can change."""
     for package in GAME_PACKAGES:
         for folder, folders, names in os.walk(os.path.join(BASE_DIR, package)):
             folders[:] = sorted(entry for entry in folders if entry != "__pycache__")
             for file_name in sorted(names):
-                if not file_name.endswith(".py"):
-                    continue
-                path = os.path.join(folder, file_name)
-                source = _read_source(path)
-                if defines.search(source) and any(name == other for other, _node in _functions(ast.parse(source).body)):
-                    module = os.path.relpath(path, BASE_DIR)[:-3].replace(os.sep, ".").removesuffix(".__init__")
-                    found.append(f"{module}.{name}")
+                if file_name.endswith(".py"):
+                    path = os.path.join(folder, file_name)
+                    module = os.path.relpath(path, BASE_DIR)[:-len(".py")].replace(os.sep, ".")
+                    yield module.removesuffix(".__init__"), path
+
+
+def _find_by_name(name):
+    defines = re.compile(rf"\bdef\s+{re.escape(name.rpartition('.')[2])}\b")
+    found = []
+    for module, path in game_files():
+        source = read_source(path)
+        if defines.search(source) and any(name == other for other, _node in functions(ast.parse(source).body)):
+            found.append(f"{module}.{name}")
     return found
 
 
@@ -507,10 +542,10 @@ def target_fingerprints(targets):
     """{target: a short hash of the function's code}, ignoring blank lines, indentation, and comment lines."""
     result = {}
     for target in targets:
-        module, name = _split_target(target)
-        source = _read_source(_module_file(module))
+        module, name = split_target(target)
+        source = read_source(module_file(module))
         lines = source.splitlines()
-        code = [line.strip() for found, node in _functions(ast.parse(source).body) if found == name
+        code = [line.strip() for found, node in functions(ast.parse(source).body) if found == name
                 for line in lines[node.lineno - 1:node.end_lineno]]
         text = "\n".join(line for line in code if line and not line.startswith("#"))
         result[target] = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
@@ -550,6 +585,7 @@ def describe_mod(mod_id):
         "enabled": is_mod_enabled(mod_id),
         "active": is_mod_active(mod_id),
         "valid": error is None,
+        "editable": mod.editable,
         "error": error,
         "has_code": mod.has_code,
         "sandboxed": sandboxed,
@@ -799,7 +835,7 @@ class _PreparedSourceLoader(importlib.machinery.SourceFileLoader):
     def get_code(self, fullname):
         # get_data runs inside Python's import system, which the sandbox allows.
         tree = ast.parse(self.get_data(self.path))
-        for name, node in _functions(tree.body):
+        for name, node in functions(tree.body):
             if name in self.names:
                 # Last in the list, so it is closest to the function. property, classmethod, and caches then work.
                 shim = ast.parse(f"__gd5_shim__({f'{fullname}.{name}'!r})", mode="eval").body
@@ -838,7 +874,7 @@ class _ModFinder(importlib.abc.MetaPathFinder):
 
     def find_spec(self, fullname, path, target=None):
         if fullname in self.prepared and fullname != MAIN_MODULE:
-            file = _module_file(fullname)
+            file = module_file(fullname)
             loader = _PreparedSourceLoader(fullname, file, self.prepared[fullname])
         elif fullname == modding.MOD_PACKAGE:
             # The parent of every mod's package. It has no file.
@@ -912,7 +948,7 @@ def activate(mod_ids):
         modding.target_names.update(mod.targets)
         for target in mod.targets.values():
             modding.prepare(target)
-            module, name = _split_target(target)
+            module, name = split_target(target)
             _finder.prepared.setdefault(module, set()).add(name)
         if _active_sandbox[mod_id] and sys.platform == "emscripten":
             print(f"Mod '{mod_id}' is set to Restricted, but on the web build the "

@@ -11,7 +11,7 @@ from tests import app_harness
 from tests.temp_mods import turn_on, use_temp_mods, write_mod_file
 
 import mod_loader
-from data import mod_changes, queries
+from data import mod_changes, mod_code, queries
 from data.io import mod_assets
 from screens.editors import mod_maker
 from ui import dialogs, sound_effects
@@ -136,7 +136,19 @@ class AssetPageTests(PageCase):
 
 class CodePageTests(PageCase):
     def shown(self, screen):
-        return "".join(screen.page.lines(screen.values_rect.width))
+        return screen.page.field.text
+
+    @staticmethod
+    def change_file(path, text, time):
+        """Change a file as another program does. The time makes sure that the change is visible."""
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.utime(path, (time, time))
+
+    @staticmethod
+    def read(path):
+        with open(path, encoding="utf-8") as f:
+            return f.read()
 
     def test_create_code_adds_a_file_that_the_tab_shows(self):
         screen = self.open("code")
@@ -145,7 +157,7 @@ class CodePageTests(PageCase):
         next(el for el in screen.elements if getattr(el, "text", None) == "Create Code").callback()
         screen.draw(self.surface)
         self.assertEqual([label for label, _path in screen.items()], ["main.py"])
-        self.assertEqual(self.shown(screen), mod_loader.STARTER_CODE.replace("\n", ""))
+        self.assertEqual(self.shown(screen), mod_loader.STARTER_CODE)
         self.assertFalse(screen.has_unsaved_changes())
         self.assertIsNone(mod_loader.read_mod(screen.mod.path).error)
         self.assertNotIn("Create Code", [getattr(el, "text", None) for el in screen.elements])
@@ -190,24 +202,98 @@ class CodePageTests(PageCase):
         show_error.assert_called_once()
         self.assertEqual([label for label, _path in screen.items()], ["main.py"])
 
-    def test_the_code_keeps_its_spaces_and_follows_other_programs(self):
-        long_line = "    VALUE = " + " + ".join(["1"] * 400)
-        write_mod_file(self.mod_id, "code/main.py", f"if True:\n{long_line}\n")
-        write_mod_file(self.mod_id, "code/more/helpers.py", "\tDEEP = 1\n" * 500)
+    def test_the_editor_follows_other_programs_until_the_player_types(self):
+        write_mod_file(self.mod_id, "code/main.py", "OLD = 1\n")
+        write_mod_file(self.mod_id, "code/more/helpers.py", "\tDEEP = 1\n")
         screen = self.open("code")
         self.assertEqual([label for label, _path in screen.items()], ["main.py", "more/helpers.py"])
-        self.assertEqual(self.shown(screen), f"if True:{long_line}")
-        write_mod_file(self.mod_id, "code/main.py", "NEW = 1\n")
-        os.utime(screen.item, (1, 1))
+        self.change_file(screen.item, "NEW = 1\n", 1)
         screen.refresh_ui()
-        self.assertEqual(self.shown(screen), "NEW = 1")
+        self.assertEqual(self.shown(screen), "NEW = 1\n")
+        self.assertFalse(screen.has_unsaved_changes())
+
+        screen.page.field.apply_edit("MINE = 1\n", 0)
+        self.change_file(screen.item, "OTHER = 1\n", 2)
+        screen.refresh_ui()
+        self.assertEqual(self.shown(screen), "MINE = 1\n")
 
         screen.select_item(screen.items()[1][1])
-        self.assertNotEqual(screen.pane_scroll_limit("values"), 0)
+        self.assertEqual(self.shown(screen), "\tDEEP = 1\n")
         os.remove(screen.item)
         screen.refresh_ui()
         screen.draw(self.surface)
-        self.assertIn("Could not read the file", self.shown(screen))
+        self.assertIsNone(screen.page.field)
+
+    def test_save_writes_only_the_files_that_the_player_changed(self):
+        write_mod_file(self.mod_id, "code/main.py", "A = 1\n")
+        write_mod_file(self.mod_id, "code/helpers.py", "B = 1\n")
+        screen = self.open("code")
+        helpers, main = (path for _label, path in screen.items())
+        times = {path: os.path.getmtime(path) for path in (main, helpers)}
+        screen.select_item(main)
+        screen.page.field.apply_edit("A = 'é'\n", 0)
+        self.assertTrue(screen.has_unsaved_changes())
+        self.assertTrue(screen.is_changed(main))
+        self.assertTrue(screen.save())
+        self.assertFalse(screen.has_unsaved_changes())
+        self.assertEqual(self.read(main), "A = 'é'\n")
+        self.assertEqual(os.path.getmtime(helpers), times[helpers])
+
+    def test_the_player_chooses_when_two_programs_changed_a_file(self):
+        for answer, expected in ((None, "OTHER = 1\n"), (True, "MINE = 1\n"), (False, "OTHER = 1\n")):
+            with self.subTest(answer=answer):
+                write_mod_file(self.mod_id, "code/main.py", "OLD = 1\n")
+                screen = self.open("code")
+                screen.page.field.apply_edit("MINE = 1\n", 0)
+                self.change_file(screen.item, "OTHER = 1\n", 1)
+                with mock.patch.object(dialogs, "ask_yes_no", side_effect=lambda _title, _text, done, **_options: done(answer)) as ask:
+                    self.assertFalse(screen.save())
+                ask.assert_called_once()
+                self.assertEqual(self.read(screen.item), expected)
+                self.assertEqual(screen.has_unsaved_changes(), answer is None)
+                self.assertEqual(self.shown(screen), "MINE = 1\n" if answer is None else expected)
+
+    def test_a_mistake_shows_its_line_and_the_mod_stays_editable(self):
+        screen = self.open("code")
+        screen.page.create()
+        screen.page.update()
+        self.assertIsNone(screen.page.field.error_line)
+        with mock.patch.object(screen.page, "CHECK_DELAY_MS", 0):
+            for code, line in (("A = 1\nif A\n", 2), ('from modding import on\n\n@on("no_event")\ndef f(): pass\n', 3),
+                               ('from modding import after\n@after("data.no_function")\ndef f(): pass\n', 2)):
+                with self.subTest(code=code):
+                    screen.page.field.apply_edit(code, 0)
+                    screen.page.update()
+                    screen.draw(self.surface)
+                    self.assertEqual(screen.page.field.error_line, line)
+        self.assertTrue(screen.save())
+        info = mod_loader.describe_mod(self.mod_id)
+        self.assertEqual((info["valid"], info["editable"]), (False, True))
+        self.assertEqual(self.shown(self.open("code")), code)
+
+    def test_escape_leaves_the_field_before_it_closes_the_mod_maker(self):
+        screen = self.open("code")
+        screen.page.create()
+        screen.page.field.active = True
+        escape = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0, unicode="")
+        screen.handle_back_key()
+        screen.handle_events([escape])
+        self.assertEqual((screen.page.field.active, screen.done), (False, False))
+        screen.handle_back_key()
+        self.assertTrue(screen.done)
+
+    def test_a_picked_function_goes_into_the_open_file_as_one_undo_step(self):
+        screen = self.open("code")
+        screen.page.create()
+        before = self.shown(screen)
+        item = mod_code.useful_functions()[0]
+        screen.page.add_code(item, "after")
+        self.assertIn(f'@after("{item.target}")', self.shown(screen))
+        self.assertIsNone(mod_loader.code_problem(self.shown(screen)))
+        self.assertTrue(screen.has_unsaved_changes())
+        screen.page.field.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_z, mod=pygame.KMOD_CTRL, unicode=""))
+        self.assertEqual(self.shown(screen), before)
+        self.assertFalse(screen.has_unsaved_changes())
 
 
 if __name__ == "__main__":

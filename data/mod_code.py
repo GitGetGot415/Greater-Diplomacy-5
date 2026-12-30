@@ -1,0 +1,394 @@
+"""Helps a player write the Python code of a mod.
+
+It lists the events and functions that a mod can use, writes the code that changes one of them, and holds the code
+that the player edits until the Mod Maker saves it. mod_loader.py finds and checks the functions, so the editor and
+the game use the same rules. This module never runs a mod's code.
+"""
+
+import ast
+import os
+import re
+import symtable
+from typing import NamedTuple
+
+import mod_loader
+import modding
+from data.platform import LoadingSteps
+
+#: {target: what it does} for the functions that a mod changes most often. The search shows them first.
+USEFUL_FUNCTIONS = {
+    "data.queries.economy.calculate_all_economies": "The income and costs of every country. The top bar, the economy screen, the AI, and the turn all use this result.",
+    "data.queries.economy.get_unit_upkeep": "What a unit costs its country each turn.",
+    "data.queries.economy.get_building_cost": "The price of a building.",
+    "data.queries.economy.get_building_output": "What a building produces, before the province lowers it.",
+    "data.queries.economy.get_core_cost": "The price of making a province a core.",
+    "data.queries.economy.get_country_damage_multiplier": "How much a country's politics change the damage of its units.",
+    "data.queries.economy.generate_rebellion_name": "The name of a new rebellion.",
+    "data.queries.tech.get_unmodified_research_points": "Research points for each slot, before any bonus.",
+    "data.queries.tech.get_base_research_points": "Research points for each slot of one country.",
+    "data.queries.tech.get_project_research_rate": "How fast one country researches one technology.",
+    "data.queries.tech.research_start_error": "Whether a country can start a technology. It returns the reason if it cannot.",
+    "data.queries.unit_info.is_unit_unlocked": "Whether a country's research lets it build a unit.",
+    "data.queries.unit_info.get_bombardment_range": "How many provinces away a unit can bombard.",
+    "data.queries.units.generate_unit_custom_name": "The name of a new unit.",
+    "data.queries.units.apply_unit_health_loss": "Removes health from a unit after damage.",
+    "data.queries.units.unit_target_damage_multiplier": "Extra or lower damage of a unit against one type of target.",
+    "data.queries.supply.unit_movement_speed": "How far a unit can move in one turn with its supply.",
+    "data.queries.supply.unit_supply_multiplier": "How much low supply weakens a unit.",
+    "data.queries.supply.apply_supply_attrition": "Damages units that have no supply.",
+    "data.queries.forts.get_fort_defense_bonus": "The defense that a fort gives to a unit.",
+    "map_logic.system32.combat_rules.combat_width_for_terrain": "How many units can fight at the same time on a type of terrain.",
+    "map_logic.system32.combat_rules.terrain_damage_multiplier": "How much the terrain changes a unit's damage.",
+    "map_logic.system32.combat_rules.health_damage_multiplier": "How much lost health lowers a unit's attack.",
+    "map_logic.system32.combat_rules.damage_after_defense": "The damage that is left after a unit's defense.",
+    "map_logic.system32.combat_processor.process_combat": "Fights every battle of the turn.",
+    "map_logic.system32.combat_processor.check_for_post_combat_captures": "Gives provinces to the units that took them.",
+    "map_logic.system32.movement_processor.process_movement": "Moves every unit for the turn.",
+    "map_logic.system32.economy_processor.process_economy": "Adds income and removes costs for the turn.",
+    "map_logic.system32.economy_processor.process_queues": "Continues the production of units and buildings.",
+    "map_logic.system32.research_processor.process_national_research": "Continues every country's research for the turn.",
+    "data.queries.relations.get_relation_score": "One country's opinion of another country.",
+    "data.queries.relations.add_temporary_modifier": "Changes one country's opinion of another country for some turns.",
+    "data.queries.diplomacy.has_military_access": "Whether a country's units can enter another country.",
+    "data.queries.strength.get_military_strength": "How strong a country's army is.",
+    "data.queries.strength.get_economic_power": "How strong a country's economy is.",
+    "map_logic.diplomacy.war_actions.link_war": "Puts two countries at war with each other.",
+    "map_logic.diplomacy.faction_actions.finalize_faction_join": "Adds a country to a faction.",
+    "map_logic.ai.ai_opinion.war_desire": "How much an AI country wants a war with another country, from 0 to 1.",
+    "map_logic.ai.ai_opinion.peace_appetite": "How much an AI country wants peace with an enemy, from 0 to 1.",
+    "map_logic.ai.ai_opinion.alliance_appetite": "How much an AI country wants a faction with another country, from 0 to 1.",
+    "map_logic.ai.ai_opinion.trade_verdict": "Whether an AI country accepts a trade.",
+    "map_logic.ai.ai_politics.decide": "How an AI country changes its politics.",
+}
+
+
+class CodeItem(NamedTuple):
+    """An event or a game function that a mod's code can use."""
+    #: The text in the decorator.
+    target: str
+    #: The function's name, with its class. An event uses its own name.
+    name: str
+    description: str
+    #: The game module that has the function, or "" for an event.
+    module: str = ""
+
+    @property
+    def is_event(self):
+        return not self.module
+
+
+#: [CodeItem] of every game function, and {bare name of a function: targets of the functions that call it}. The
+#: game's files do not change while it runs, so the list is made one time.
+_functions, _callers = [], {}
+
+
+def events():
+    descriptions = {name: text.partition(": ")[2] for name, text in modding.EVENTS.items()}
+    return [CodeItem(name, name, f"{text[:1].upper()}{text[1:].rstrip('.')}.") for name, text in descriptions.items()]
+
+
+def useful_functions():
+    return [CodeItem(target, _function_name(target), description, _module(target))
+            for target, description in USEFUL_FUNCTIONS.items()]
+
+
+def all_functions():
+    """Every game function, after function_steps finished."""
+    return _functions
+
+
+def function_steps():
+    """Read every game function. Each stage is one file."""
+    files = list(mod_loader.game_files())
+
+    def steps():
+        found, callers = {}, {}
+        for module, path in files:
+            yield "Reading Functions..."
+            for name, node in mod_loader.functions(ast.parse(mod_loader.read_source(path)).body):
+                target = f"{module}.{name}"
+                description = USEFUL_FUNCTIONS.get(target) or " ".join((ast.get_docstring(node) or "").split("\n\n")[0].split())
+                found.setdefault(target, CodeItem(target, name, description, module))
+                for call in ast.walk(node):
+                    if isinstance(call, ast.Call):
+                        called = getattr(call.func, "attr", getattr(call.func, "id", None))
+                        callers.setdefault(called, {})[target] = True
+        _functions[:] = sorted(found.values(), key=lambda item: (item.name.lstrip("_").casefold(), item.module))
+        _callers.clear()
+        _callers.update(callers)
+    return LoadingSteps(steps(), len(files))
+
+
+def callers(item):
+    """The functions that call this function, or None if other functions have the same name."""
+    bare_name = item.name.rpartition(".")[2]
+    if sum(other.name.rpartition(".")[2] == bare_name for other in _functions) != 1:
+        return None
+    return [target for target in _callers.get(bare_name, ()) if target != item.target]
+
+
+def search(items, text):
+    """The items with every word of the text in their name, module, or description. Matches in the name come first."""
+    words = text.casefold().split()
+    if not words:
+        return items
+    found = [item for item in items if all(word in f"{item.target} {item.description}".casefold() for word in words)]
+    return sorted(found, key=lambda item: not all(word in item.name.casefold() for word in words))
+
+
+# ============================================================================ #
+#                                WRITING CODE                                  #
+# ============================================================================ #
+
+def _module(target):
+    return mod_loader.split_target(target)[0]
+
+
+def _function_name(target):
+    return mod_loader.split_target(target)[1]
+
+
+def _read_function(item):
+    """(source of the module, node of the function)"""
+    source = mod_loader.read_source(mod_loader.module_file(item.module))
+    return source, next(node for name, node in mod_loader.functions(ast.parse(source).body) if name == item.name)
+
+
+def function_source(item):
+    """The game's code of a function, without the indentation of its class."""
+    source, node = _read_function(item)
+    return _own_source(source, node)
+
+
+def _own_source(source, node):
+    # The lines inside a long string keep their spaces, because these are part of the string.
+    string_lines = {line for part in ast.walk(node)
+                    if isinstance(part, (ast.JoinedStr, ast.Constant)) and part is not _docstring_node(node)
+                    and (isinstance(part, ast.JoinedStr) or isinstance(part.value, (str, bytes)))
+                    for line in range(part.lineno + 1, part.end_lineno + 1)}
+    lines = source.split("\n")[node.lineno - 1:node.end_lineno]
+    indent = " " * node.col_offset
+    return "\n".join(line if number in string_lines else line.removeprefix(indent) if line.strip() else ""
+                     for number, line in enumerate(lines, node.lineno))
+
+
+def _docstring_node(node):
+    return node.body[0].value if ast.get_docstring(node) is not None else None
+
+
+def can_replace(item):
+    """Whether a copy of the function works in a mod. These functions need their own file or class."""
+    if item.is_event:
+        return False
+    _source, node = _read_function(item)
+    for part in ast.walk(node):
+        name = getattr(part, "attr", None) or getattr(part, "id", None) or ""
+        if isinstance(part, ast.Global) or name in ("super", "__class__") or name.startswith("__") and not name.endswith("__"):
+            return False
+    return True
+
+
+def snippet(item, kind, source=""):
+    """The code that uses an event ("on") or changes a function ("before", "after", "wrap", or "replace").
+
+    `source` is the code that the snippet joins. Its functions keep their names.
+    """
+    new_name = f"{kind}_{item.name.rpartition('.')[2].strip('_')}"
+    name, number = new_name, 1
+    while re.search(rf"\bdef\s+{name}\b", source):
+        number += 1
+        name = f"{new_name}_{number}"
+    if kind == "on":
+        inputs, _colon, _description = modding.EVENTS[item.target].partition(":")
+        return f'@on("{item.target}")\ndef {name}({inputs}):\n    # {item.description}\n    pass\n'
+    decorator = f'@{kind}("{item.target}")\n'
+    if kind == "replace":
+        return _replacement(item, decorator, name)
+    if kind == "wrap":
+        return (f"{decorator}def {name}(original, *args, **kwargs):\n"
+                "    # original is the game's function. You can change its inputs, change its result, or not call it.\n"
+                "    result = original(*args, **kwargs)\n"
+                "    return result\n")
+    _source, node = _read_function(item)
+    arguments, unknown = _simple_arguments(node.args)
+    note = f"    # {', '.join(unknown)}: None here means that the game uses its own default.\n" if unknown else ""
+    if kind == "before":
+        return (f"{decorator}def {name}({ast.unparse(arguments)}):\n"
+                "    # This runs before the game's function, with the same inputs.\n"
+                f"{note}    pass\n")
+    names = {part.arg for part in ast.walk(arguments) if isinstance(part, ast.arg)}
+    result = "game_result" if "result" in names else "result"
+    first = arguments.posonlyargs or arguments.args
+    first.insert(0, ast.arg(result))
+    return (f"{decorator}def {name}({ast.unparse(arguments)}):\n"
+            f"    # {result} is what the game's function returned. Return a new value to change it.\n"
+            f"{note}    return {result}\n")
+
+
+def _simple_arguments(arguments):
+    """The arguments without types, and the names whose default a mod cannot write. Those get None."""
+    unknown = []
+
+    def default(argument, value):
+        if value is None:
+            return None
+        try:
+            ast.literal_eval(value)
+        except ValueError:
+            unknown.append(argument.arg)
+            return ast.Constant(None)
+        return value
+
+    plain = lambda argument: argument and ast.arg(argument.arg)
+    positional = [*arguments.posonlyargs, *arguments.args]
+    with_default = positional[len(positional) - len(arguments.defaults):]
+    return ast.arguments(
+        posonlyargs=[plain(argument) for argument in arguments.posonlyargs],
+        args=[plain(argument) for argument in arguments.args],
+        vararg=plain(arguments.vararg),
+        kwonlyargs=[plain(argument) for argument in arguments.kwonlyargs],
+        kw_defaults=[default(*pair) for pair in zip(arguments.kwonlyargs, arguments.kw_defaults)],
+        kwarg=plain(arguments.kwarg),
+        defaults=[default(*pair) for pair in zip(with_default, arguments.defaults)]), unknown
+
+
+def _replacement(item, decorator, name):
+    """A copy of the function. It imports the names of the original file in its body, so two copies cannot mix them up."""
+    source, node = _read_function(item)
+    copy = _own_source(source, node)
+    module_names = {symbol.get_name() for symbol in symtable.symtable(source, item.module, "exec").get_symbols()
+                    if symbol.is_assigned() or symbol.is_imported() or symbol.is_namespace()}
+    node = ast.parse(copy).body[0]
+    outer = symtable.symtable(copy, item.module, "exec")
+    used = _global_names(next(table for table in outer.get_children() if table.get_name() == node.name)) & module_names
+    header_parts = [node.args, node.returns] if node.returns else [node.args]
+    in_header = {part.id for whole in header_parts for part in ast.walk(whole) if isinstance(part, ast.Name)} & module_names
+    lines = copy.split("\n")
+    body = node.body[1:] if _docstring_node(node) else node.body
+    if used and body:
+        first = body[0]
+        line = min([first.lineno, *(part.lineno for part in getattr(first, "decorator_list", ()))]) - 1
+        names = f"    from {item.module} import {', '.join(sorted(used))}"
+        if line == 0:
+            # The body is on the line of the header.
+            text = lines[0].encode("utf-8")
+            lines[0] = text[:first.col_offset].decode("utf-8").rstrip()
+            lines.insert(1, "    " + text[first.col_offset:].decode("utf-8"))
+            line = 1
+        lines.insert(line, names)
+    copy = re.sub(r"def\s+\w+", f"def {name}", "\n".join(lines), count=1)
+    header = f"from {item.module} import {', '.join(sorted(in_header))}\n\n\n" if in_header else ""
+    return f"{header}{decorator}{copy}\n"
+
+
+def _global_names(table):
+    return ({symbol.get_name() for symbol in table.get_symbols() if symbol.is_global()}
+            | {name for child in table.get_children() for name in _global_names(child)})
+
+
+def add_snippet(source, item, kind):
+    """Add the code of an event or a function change to a file. Returns the new text and the place of the new code."""
+    source = _import_from_modding(source, kind)
+    code = snippet(item, kind, source)
+    start = source.rstrip() + "\n\n\n"
+    return start + code, len(start)
+
+
+def _import_from_modding(source, name):
+    line = re.search(r"^from modding import ([\w ,]+)$", source, re.MULTILINE)
+    if line:
+        names = [part.strip() for part in line[1].split(",")]
+        if name in names:
+            return source
+        return f"{source[:line.end()].rstrip()}, {name}{source[line.end():]}"
+    # The import goes below the description of the file and its __future__ imports.
+    last_line = 0
+    try:
+        for index, node in enumerate(ast.parse(source).body):
+            is_description = index == 0 and isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
+            if not is_description and not (isinstance(node, ast.ImportFrom) and node.module == "__future__"):
+                break
+            last_line = node.end_lineno
+    except (SyntaxError, ValueError):
+        # The player can add code while another part of the file is not complete.
+        pass
+    lines = source.split("\n")
+    gap = [""] if last_line else []
+    return "\n".join([*lines[:last_line], *gap, f"from modding import {name}", *lines[last_line:]])
+
+
+# ============================================================================ #
+#                                 THE DRAFT                                    #
+# ============================================================================ #
+
+class CodeDraft:
+    """A mod's code files as the player edits them. Another program can change the files at the same time."""
+
+    def __init__(self, paths):
+        self.paths = list(paths)
+        #: {path: text} of the files that the game can read.
+        self.texts = {}
+        self.errors = {}
+        self._saved, self._times = {}, {}
+        self.refresh()
+
+    def add(self, path):
+        self.paths.append(path)
+        self.refresh()
+
+    def forget_deleted(self):
+        """Remove the files that are not on the disk."""
+        for path in [path for path in self.paths if not os.path.isfile(path)]:
+            self.paths.remove(path)
+            for values in (self.texts, self.errors, self._saved, self._times):
+                values.pop(path, None)
+
+    def is_changed(self, path):
+        return self.texts.get(path) != self._saved.get(path)
+
+    @property
+    def changed(self):
+        return self.texts != self._saved
+
+    def refresh(self):
+        """Load what another program changed. A file that the player also changed keeps the player's text."""
+        for path in self.paths:
+            try:
+                time = os.path.getmtime(path)
+                if time == self._times.get(path) or self.is_changed(path):
+                    continue
+                self.texts[path] = self._saved[path] = self._read(path)
+                self._times[path] = time
+                self.errors.pop(path, None)
+            except (OSError, UnicodeDecodeError) as error:
+                if not self.is_changed(path):
+                    self.errors[path] = str(error)
+                    for values in (self.texts, self._saved, self._times):
+                        values.pop(path, None)
+
+    @staticmethod
+    def _read(path):
+        with open(path, encoding="utf-8-sig") as f:
+            return f.read()
+
+    def conflict(self):
+        """A file that both the player and another program changed, or None."""
+        for path in self.paths:
+            if self.is_changed(path) and os.path.isfile(path) and self._read(path) not in (self._saved[path], self.texts[path]):
+                return path
+        return None
+
+    def resolve(self, path, keep_mine):
+        """Choose the text of a file with a conflict."""
+        self._saved[path] = self._read(path)
+        if not keep_mine:
+            self.texts[path] = self._saved[path]
+
+    def write(self):
+        for path, text in self.texts.items():
+            if self.is_changed(path):
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text)
+                self._saved[path] = text
+                self._times[path] = os.path.getmtime(path)

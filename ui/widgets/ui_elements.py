@@ -1074,14 +1074,24 @@ class TextField:
             self._selecting = False
             self._text_scroll.cancel()
 
+    def _text_font(self):
+        return fonts.get(self.font_preset)
+
+    def _text_view(self):
+        """The area of the wrapped text and its scrollbar."""
+        return self.rect.inflate(-2 * self.pad_x, -2 * self.WRAP_INSET_Y)
+
+    def _line_spans(self, font, width):
+        return wrap_paragraph_spans(self.text, font, width)
+
     def _wrapped_layout(self):
-        font = fonts.get(self.font_preset)
-        view = self.rect.inflate(-2 * self.pad_x, -2 * self.WRAP_INSET_Y)
+        font = self._text_font()
+        view = self._text_view()
         view.width = max(1, view.width - self.WRAP_SCROLLBAR_WIDTH)
         line_height = font.get_linesize()
         cache_key = (self.text, font, view.width)
         if self._line_cache is None or self._line_cache[0] != cache_key:
-            self._line_cache = cache_key, wrap_paragraph_spans(self.text, font, view.width)
+            self._line_cache = cache_key, self._line_spans(font, view.width)
         lines = self._line_cache[1]
         self._text_scroll.limit = min(0, view.height - len(lines) * line_height)
         self._text_scroll.scroll_by(0)

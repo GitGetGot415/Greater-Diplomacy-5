@@ -1,0 +1,204 @@
+"""The code that the Mod Maker writes must load in the game, and the function search must show the game's real functions."""
+
+import ast
+import unittest
+from unittest import mock
+
+import pygame
+
+from tests import app_harness
+from tests.temp_mods import use_temp_mods
+
+import mod_loader
+import modding
+from data import mod_code
+from screens.editors.function_browser import FunctionBrowser
+from ui.widgets import ui_elements
+from ui.widgets.code_field import CodeField
+
+
+def read_functions():
+    if not mod_code.all_functions():
+        steps = mod_code.function_steps()
+        count = sum(1 for _step in steps)
+        assert count == steps.total
+
+
+def key(key_code, text="", mod=0):
+    return pygame.event.Event(pygame.KEYDOWN, key=key_code, unicode=text, mod=mod)
+
+
+class SnippetTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        app_harness.boot()
+        read_functions()
+
+    def test_every_useful_function_exists(self):
+        targets = {item.target for item in mod_code.all_functions()}
+        self.assertEqual([target for target in mod_code.USEFUL_FUNCTIONS if target not in targets], [])
+
+    def test_the_code_of_every_event_and_useful_function_loads(self):
+        for item in (*mod_code.events(), *mod_code.useful_functions()):
+            kinds = ("on",) if item.is_event else ("before", "after", "wrap", "replace")
+            source = mod_loader.STARTER_CODE
+            for kind in kinds:
+                if kind == "replace" and not mod_code.can_replace(item):
+                    continue
+                with self.subTest(target=item.target, kind=kind):
+                    source, caret = mod_code.add_snippet(source, item, kind)
+                    self.assertIsNone(mod_loader.code_problem(source))
+                    self.assertTrue(source[caret:].startswith(("@", "from ")))
+
+    def test_a_replacement_works_like_the_original(self):
+        item = next(item for item in mod_code.useful_functions() if item.name == "get_military_strength")
+        code = mod_code.snippet(item, "replace")
+        names = {}
+        with mock.patch.dict(modding._patches, {item.target: []}), \
+                mock.patch.dict(modding.mod_ids, {f"{modding.MOD_PACKAGE}.probe": "probe"}):
+            names.update(__name__=f"{modding.MOD_PACKAGE}.probe.main", replace=modding.replace)
+            exec(compile(code, "probe", "exec"), names)
+        from data.queries import strength
+        game = {"1": {"units": [{"owner": "A", "health": 5, "attack": 3, "defense": 2, "type": "Unknown"}]}}
+        self.assertEqual(names["replace_get_military_strength"]("A", game), strength.get_military_strength("A", game))
+
+    def test_functions_that_need_their_class_or_file_cannot_be_replaced(self):
+        source = ("import os\n\nclass A:\n    def plain(self, size=os.sep):\n        text = '''a\n  b'''\n        return os.path, text\n"
+                  "    def parent(self): return super().parent()\n    def secret(self): return self.__x\n\ndef change():\n    global os\n")
+        items = {name: mod_code.CodeItem(f"game.{name}", name, "", "game") for name in ("A.plain", "A.parent", "A.secret", "change")}
+        with mock.patch.object(mod_loader, "module_file", return_value="game.py"), \
+                mock.patch.object(mod_loader, "read_source", return_value=source):
+            self.assertEqual({name: mod_code.can_replace(item) for name, item in items.items()},
+                             {"A.plain": True, "A.parent": False, "A.secret": False, "change": False})
+            code = mod_code.snippet(items["A.plain"], "replace")
+            before = mod_code.snippet(items["A.plain"], "before")
+        self.assertIn("a\n  b", next(node.value for node in ast.walk(ast.parse(code))
+                                     if isinstance(node, ast.Constant) and "a" in str(node.value) and "\n" in str(node.value)))
+        self.assertEqual(code.count("from game import os"), 2)
+        self.assertIn("size=None", before)
+
+    def test_new_code_keeps_the_names_that_the_file_has(self):
+        item = mod_code.events()[0]
+        source = '"""A mod."""\nfrom __future__ import annotations\nimport os\n'
+        for count in (1, 2):
+            source, _caret = mod_code.add_snippet(source, item, "on")
+            tree = ast.parse(source)
+            self.assertEqual(len([node for node in tree.body if isinstance(node, ast.FunctionDef)]), count)
+        self.assertEqual(len({node.name for node in tree.body if isinstance(node, ast.FunctionDef)}), 2)
+        self.assertEqual(source.count("from modding import on"), 1)
+        self.assertEqual(ast.get_docstring(tree), "A mod.")
+        source, _caret = mod_code.add_snippet(source, mod_code.useful_functions()[0], "wrap")
+        self.assertIn("from modding import on, wrap\n", source)
+        self.assertIsNone(mod_loader.code_problem(source))
+
+
+class FunctionBrowserTests(unittest.TestCase):
+    def setUp(self):
+        self.controller, self.surface = app_harness.boot()
+        use_temp_mods(self)
+        read_functions()
+        self.picked = []
+        self.screen = FunctionBrowser(self.controller.states["MODS"], lambda *picked: self.picked.append(picked))
+
+    def press(self, label):
+        next(el for el in self.screen.elements if label in getattr(el, "text", "") and hasattr(el, "callback")).callback()
+
+    def test_every_listed_item_opens_and_draws(self):
+        for item in list(self.screen._items):
+            with self.subTest(item=item.target):
+                self.screen.select(item)
+                self.screen.draw(self.surface)
+                self.assertTrue(self.screen.code.text)
+
+    def test_show_all_adds_every_function_and_the_search_filters_them(self):
+        short = len(self.screen._items)
+        self.press("Show All")
+        self.assertEqual(len(self.screen._items), len(modding.EVENTS) + len(mod_code.all_functions()))
+        self.assertGreater(len(self.screen._items), short)
+        item = mod_code.useful_functions()[-1]
+        self.screen.search.set_text(item.target)
+        self.screen._list_items()
+        self.assertEqual(self.screen._items[0].target, item.target)
+        self.screen.search.set_text("no function has this name")
+        self.screen._list_items()
+        self.screen.draw(self.surface)
+        self.assertIsNone(self.screen.item)
+
+    def test_a_change_goes_to_the_editor_and_closes_the_search(self):
+        item = mod_code.useful_functions()[0]
+        self.screen.select(item)
+        self.press("Wrap")
+        self.assertEqual(self.picked, [(item, "wrap")])
+        self.assertTrue(self.screen.done)
+
+
+class CodeFieldTests(unittest.TestCase):
+    def setUp(self):
+        _controller, self.surface = app_harness.boot()
+
+    def field(self, text="", caret=None, **options):
+        field = CodeField(0, 0, 400, 200, text, **options)
+        field.active = True
+        field._place_caret(len(text) if caret is None else caret)
+        return field
+
+    def type(self, field, *events):
+        for event in events:
+            field.handle_event(key(*event) if isinstance(event, tuple) else key(pygame.key.key_code(event), event))
+        return field.text
+
+    def test_enter_and_tab_follow_the_indentation(self):
+        enter, tab, back = (pygame.K_RETURN, "\r"), (pygame.K_TAB, "\t"), (pygame.K_BACKSPACE, "\b")
+        self.assertEqual(self.type(self.field("def f():"), enter, "a", enter, "b"), "def f():\n    a\n    b")
+        self.assertEqual(self.type(self.field("ab"), tab), "ab  ")
+        self.assertEqual(self.type(self.field("x = 1\n        "), back), "x = 1\n    ")
+        self.assertEqual(self.type(self.field("\tif x:"), enter), "\tif x:\n\t\t")
+        self.assertEqual(self.type(self.field("    x"), (pygame.K_TAB, "\t", pygame.KMOD_SHIFT)), "x")
+
+    def test_tab_moves_every_selected_line(self):
+        field = self.field("a\n\nb\nc")
+        field._place_caret(0)
+        field._place_caret(4, extend=True)
+        self.assertEqual(self.type(field, (pygame.K_TAB, "\t")), "    a\n\n    b\nc")
+        self.assertEqual(self.type(field, (pygame.K_TAB, "\t", pygame.KMOD_SHIFT)), "a\n\nb\nc")
+
+    def test_undo_and_redo_follow_words(self):
+        undo, redo = (pygame.K_z, "", pygame.KMOD_CTRL), (pygame.K_y, "", pygame.KMOD_CTRL)
+        changes = []
+        field = self.field(on_change=changes.append)
+        self.type(field, "a", "b", (pygame.K_SPACE, " "), "c", "d")
+        self.assertEqual([self.type(field, undo) for _step in range(4)], ["ab ", "ab", "", ""])
+        self.assertEqual([self.type(field, redo) for _step in range(4)], ["ab", "ab ", "ab cd", "ab cd"])
+        self.assertEqual(changes[-1], "ab cd")
+        self.type(field, undo, "x")
+        self.assertEqual(self.type(field, redo), "ab x")
+
+    def test_paste_keeps_lines_and_alt_gr_types_brackets(self):
+        field = self.field()
+        with mock.patch.object(ui_elements, "_clipboard_text", return_value="if a:\r\n\tb\n"):
+            self.type(field, (pygame.K_v, "", pygame.KMOD_CTRL))
+        self.assertEqual(field.text, "if a:\n\tb\n")
+        self.assertEqual(self.type(self.field(), (pygame.K_8, "[", pygame.KMOD_LCTRL | pygame.KMOD_RALT)), "[")
+
+    def test_a_read_only_field_only_copies(self):
+        field = self.field("abc", read_only=True)
+        self.type(field, "x", (pygame.K_RETURN, "\r"), (pygame.K_BACKSPACE, "\b"), (pygame.K_v, "", pygame.KMOD_CTRL))
+        self.assertEqual(field.text, "abc")
+        with mock.patch.object(ui_elements, "_copy_to_clipboard", return_value=True) as copy:
+            self.type(field, (pygame.K_a, "", pygame.KMOD_CTRL), (pygame.K_c, "", pygame.KMOD_CTRL))
+        copy.assert_called_once_with("abc")
+
+    def test_each_row_draws_all_of_its_text(self):
+        text = 'def f(a):\n\t"""Text\n  more""" # note\n\treturn f"{a}" + \'b\' * 12\n' + "x = " + " + ".join(["long"] * 60) + "\n'open"
+        field = self.field(text)
+        field.error_line = 2
+        field.draw(self.surface)
+        _font, _view, _height, lines = field._wrapped_layout()
+        for start, end in lines:
+            parts = list(field._color_runs(start, end, "plain"))
+            self.assertEqual("".join(text[first:last] for first, last, _color in parts), text[start:end])
+        self.assertEqual([number for number in field._numbers if number], list(range(1, text.count("\n") + 2)))
+
+
+if __name__ == "__main__":
+    unittest.main()

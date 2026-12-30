@@ -116,6 +116,7 @@ class FontManager:
             "resource_hud": {"size": 18, "bold": False, "path": c.FONT_PATH_RESOURCES},
             # fonts.get("title")
             # --- NEW: Production HUD mapping ---
+            "code": {"size": 16, "bold": False, "path": c.FONT_PATH_CODE},
             "production_hud": {"size": 28, "bold": False, "path": c.FONT_PATH_RESOURCES},
         }
 

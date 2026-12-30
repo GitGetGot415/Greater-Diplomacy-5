@@ -176,7 +176,8 @@ class Mods(FolderListState):
 
         edit_btn = self._add_row_button(self.EDIT_BUTTON, btn_y, "blue", "Edit",
                                         lambda: mod_maker.open_mod_maker(self, mod_id, self._settings_changed))
-        edit_btn.disabled = not info["valid"]
+        # The player can correct a mistake in the code in the Mod Maker.
+        edit_btn.disabled = not info["editable"]
         self._add_row_button(self.EXPORT_BUTTON, btn_y, "blue", "Export",
                              lambda: file_exchange.export_mod(mod_id, game_state=self))
 

@@ -1397,6 +1397,7 @@ FONT_PATH_MAP = f"{ASSETS_ROOT_DIR}/fonts/PixelOperatorMonoHB.ttf"
 # UI Specific Font Paths
 FONT_PATH_DATE = FONT_PATH_MAP
 FONT_PATH_TOP_COUNTRY = FONT_PATH_MAP
+FONT_PATH_CODE = FONT_PATH_MAP
 FONT_PATH_RESOURCES = FONT_PATH_DEFAULT
 # Draws words that the fonts above have no glyphs for.
 FONT_PATH_FALLBACK = f"{ASSETS_ROOT_DIR}/fonts/unifont.otf"

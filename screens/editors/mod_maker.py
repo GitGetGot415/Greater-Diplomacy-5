@@ -1,4 +1,4 @@
-"""The Mod Maker: make a data mod in the game, without a text editor.
+"""The Mod Maker: make a mod in the game, without another program.
 
 It edits one mod folder in mods/. The mod stores only what it changes, so an update of the game keeps every other
 value current. data/mod_changes.py owns the format of the changes and their effect. This screen only shows them.
@@ -13,7 +13,7 @@ import pygame
 
 import data.constants as c
 import mod_loader
-from data import mod_changes, queries
+from data import mod_changes, mod_code, queries
 from data.platform import sync_persisted_dir
 from screens.editors import mod_maker_pages
 from ui import dialogs
@@ -94,6 +94,7 @@ class ModMakerScreen(ModalScreen):
         self.data = copy.deepcopy(self.mod.data)
         #: {name of a game asset: the file that replaces it, or an image that is not saved yet}
         self.files = dict(self.mod.assets)
+        self.code = mod_code.CodeDraft(self.mod.code_files)
         self._remember_saved()
         self._pages = {}
         self._libraries = {}
@@ -115,7 +116,7 @@ class ModMakerScreen(ModalScreen):
         self._saved_files = dict(self.files)
 
     def has_unsaved_changes(self):
-        return (self.manifest, self.data) != self._saved or self.files != self._saved_files
+        return (self.manifest, self.data) != self._saved or self.files != self._saved_files or self.code.changed
 
     def change_at(self, path):
         """The mod's change of one value, or None."""
@@ -144,17 +145,25 @@ class ModMakerScreen(ModalScreen):
             if not parent[key]:
                 del parent[key]
 
-    def save(self):
-        """Write the mod. Returns whether that worked."""
+    def save(self, retry=None):
+        """Write the mod. Returns whether that worked.
+
+        If another program changed the same code file, the player chooses a version first, and then `retry` runs.
+        """
         if not self.manifest["name"].strip():
             dialogs.show_error("Mod Maker", "Enter a name for the mod.")
             return False
         try:
+            conflict = self.code.conflict()
+            if conflict:
+                self._ask_about_conflict(conflict, retry or self.save)
+                return False
             # Another program can change mod.json, so keep the keys that this screen does not show.
             mod_loader.write_manifest(self.mod.path, {**mod_loader.read_mod(self.mod.path).manifest, **self.manifest})
             mod_loader.write_mod_data(self.mod.id, self.data)
             self._write_files()
-        except (OSError, pygame.error) as error:
+            self.code.write()
+        except (OSError, UnicodeDecodeError, pygame.error) as error:
             dialogs.show_error("Mod Maker", f"Could not save the mod: {error}")
             return False
         sync_persisted_dir(c.MODS_DIR)
@@ -164,6 +173,16 @@ class ModMakerScreen(ModalScreen):
             mod_changes.reload_content(self.game)
         self.refresh_ui()
         return True
+
+    def _ask_about_conflict(self, path, retry):
+        def answered(keep_mine):
+            if keep_mine is not None:
+                self.code.resolve(path, keep_mine)
+                self.refresh_ui()
+                retry()
+
+        dialogs.ask_yes_no("File Changed", f"Another program changed {os.path.basename(path)} after you opened it.", answered,
+                           yes_label="Keep Mine", no_label="Use Other", back_label="Cancel")
 
     def _write_files(self):
         """Write the images and sounds that changed. Files that the mod got from outside the Mod Maker stay."""
@@ -182,7 +201,7 @@ class ModMakerScreen(ModalScreen):
             self.files[name] = target
 
     def export(self):
-        if self.save():
+        if self.save(retry=self.export):
             file_exchange.export_mod(self.mod.id, game_state=self)
 
     # ------------------------------------------------------------------ #
@@ -319,7 +338,10 @@ class ModMakerScreen(ModalScreen):
             return {}
         area = self.content_rect
         top = area.y + self.SEARCH_H + 8
-        return {"items": pygame.Rect(area.x, top, self.ITEMS_W, area.bottom - top), "values": self.values_rect}
+        rects = {"items": pygame.Rect(area.x, top, self.ITEMS_W, area.bottom - top)}
+        if not self.page or self.page.HAS_ROWS:
+            rects["values"] = self.values_rect
+        return rects
 
     def refresh_ui(self):
         p = self.panel_rect
@@ -412,6 +434,15 @@ class ModMakerScreen(ModalScreen):
 
     def additional_events(self, event):
         self.route_pane_scroll(event)
+
+    def handle_back_key(self):
+        # A code field uses Escape and every other key while the player types in it.
+        if not (self.page and self.page.is_typing):
+            super().handle_back_key()
+
+    def update(self):
+        if self.page:
+            self.page.update()
 
     # ------------------------------------------------------------------ #
     #                              RENDERING                              #

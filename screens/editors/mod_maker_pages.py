@@ -10,19 +10,26 @@ import pygame
 
 import data.constants as c
 import mod_loader
-from data import mod_changes, queries
+from data import mod_changes, mod_code, queries
 from data.io import mod_assets
 from data.platform import downloads_dir, sync_persisted_dir
+from screens.editors.function_browser import FunctionBrowser
 from ui import dialogs, sound_effects
 from ui.dialogs import pickers
+from ui.navigation import screen_runner
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
+from ui.widgets.code_field import CodeField
 from ui.widgets.ui_elements import TextField
 
 
 class Page:
     """One tab of the Mod Maker."""
     LINE_H = 24
+    #: Whether the page fills the "values" pane. Another page places its elements itself.
+    HAS_ROWS = True
+    #: Whether a field of the page uses every key, Escape included.
+    is_typing = False
 
     def __init__(self, maker):
         self.maker = maker
@@ -42,6 +49,9 @@ class Page:
 
     def draw_rows(self, surface):
         """Draw behind the rows of the "values" pane."""
+
+    def update(self):
+        """Do work that waits until the player stops typing."""
 
     @property
     def item(self):
@@ -327,29 +337,41 @@ class SoundsPage(_AssetPage):
 # ============================================================================ #
 
 class CodePage(Page):
-    """The mod's Python files, to read. The player edits them in a text editor."""
-    CODE_LINE_H = 22
-    TAB_SPACES = 4
-    DELETE_W = 150
+    """The mod's Python files. The player can also edit them in another program."""
+    HAS_ROWS = False
+    BUTTON_W = 150
+    BUTTON_GAP = 10
+    #: The time without a key before the page looks for a mistake, because a line is often wrong while the player types it.
+    CHECK_DELAY_MS = 600
 
     def __init__(self, maker):
         super().__init__(maker)
-        #: The open file's wrapped lines, and the file and time that they belong to.
-        self._lines, self._read = [], None
-        self._rows = []
+        #: {path: the field that edits it}. A field keeps its caret and undo steps while another file is open.
+        self._fields = {}
+        #: (line, message) of the first mistake in the open file, and the text that it belongs to.
+        self._problem, self._checked = None, None
+        self._typed_at = 0
 
     def items(self):
         root = os.path.join(self.maker.mod.path, mod_loader.CODE_DIR)
-        return [(os.path.relpath(path, root).replace(os.sep, "/"), path) for path in self.maker.mod.code_files]
+        return [(os.path.relpath(path, root).replace(os.sep, "/"), path) for path in self.maker.code.paths]
 
     def is_changed(self, key):
-        return False
+        return self.maker.code.is_changed(key)
+
+    @property
+    def field(self):
+        """The field of the open file, or None for a file that cannot be read."""
+        return self._fields.get(self.item) if self.item in self.maker.code.texts else None
+
+    @property
+    def is_typing(self):
+        return self.field is not None and self.field.active
 
     def create(self):
-        path = mod_loader.create_code_file(self.maker.mod.id)
-        self.maker.mod.code_files = [path]
+        self.maker.code.add(mod_loader.create_code_file(self.maker.mod.id))
         sync_persisted_dir(c.MODS_DIR)
-        self.maker.select_item(path)
+        self.maker.select_item(self.maker.code.paths[0])
 
     def start_delete(self):
         """Opens the popup that asks the player to confirm the deletion."""
@@ -357,50 +379,83 @@ class CodePage(Page):
                            lambda confirmed: self.delete() if confirmed else None, destructive=True)
 
     def delete(self):
-        mod = self.maker.mod
         try:
-            mod_loader.delete_code(mod.id)
+            mod_loader.delete_code(self.maker.mod.id)
         except OSError as error:
             dialogs.show_error("Delete Code", f"Could not delete all of the code: {error}")
         # A failed deletion can leave some of the files.
-        mod.code_files = [path for path in mod.code_files if os.path.isfile(path)]
+        self.maker.code.forget_deleted()
+        self._fields = {path: field for path, field in self._fields.items() if path in self.maker.code.paths}
         sync_persisted_dir(c.MODS_DIR)
         self.maker.select_item(None)
 
-    def lines(self, width):
-        """The open file as lines that fit the width. It reads the file again after another program changes it."""
-        try:
-            read = self.item, os.path.getmtime(self.item)
-            if read != self._read:
-                with open(self.item, encoding="utf-8-sig", errors="replace") as f:
-                    text = f.read().expandtabs(self.TAB_SPACES)
-                font = fonts.get("normal")
-                self._lines = [line[start:end] for line in text.splitlines()
-                               for start, end in text_utils.wrap_paragraph_spans(line, font, width)]
-                self._read = read
-        except OSError as error:
-            self._lines, self._read = [f"Could not read the file: {error}"], None
-        return self._lines
+    def find_function(self):
+        """Open the function search. The first time, it reads the game's functions."""
+        def show(_result=None):
+            screen_runner.run_screen(lambda: FunctionBrowser(self.maker, self.add_code))
+
+        if mod_code.all_functions():
+            show()
+        else:
+            screen_runner.run_loading(mod_code.function_steps(), on_done=show)
+
+    def add_code(self, item, kind):
+        """Add the code for an event or a function to the open file."""
+        field = self.field
+        text, caret = mod_code.add_snippet(field.text, item, kind)
+        field.apply_edit(text, caret)
+        field.active = True
+
+    def _typed(self, path, text):
+        was_changed = self.is_changed(path)
+        self.maker.code.texts[path] = text
+        self._typed_at = pygame.time.get_ticks()
+        if self.is_changed(path) != was_changed:
+            self.maker.refresh_ui()
+
+    def _check(self):
+        text = self.field.text
+        self._problem, self._checked = mod_loader.code_problem(text), text
+        self.field.error_line = self._problem[0] if self._problem else None
+
+    def update(self):
+        if self.field and self.field.text != self._checked and pygame.time.get_ticks() - self._typed_at >= self.CHECK_DELAY_MS:
+            self._check()
 
     def build(self, rect):
         maker = self.maker
-        self._rows = []
+        maker.code.refresh()
         if self.item is None:
             maker.elements.append(maker.button(rect.x, rect.y + 34, 200, "green", "Create Code", self.create, preset="small"))
             return
-        maker.elements.append(maker.button(maker.content_rect.right - self.DELETE_W, maker.content_rect.y, self.DELETE_W, "red",
-                                           "Delete Code", self.start_delete, preset="small"))
-        lines = self.lines(rect.width - maker.SCROLLBAR_W - 10)
-        self._rows = [(lines[index], y) for index, y in
-                      maker.pane_rows("values", len(lines), rect.y, rect.height, self.CODE_LINE_H)]
+        x, y = maker.content_rect.right - self.BUTTON_W, maker.content_rect.y
+        maker.elements.append(maker.button(x, y, self.BUTTON_W, "red", "Delete Code", self.start_delete, preset="small"))
+        text = maker.code.texts.get(self.item)
+        if text is None:
+            return
+        maker.elements.append(maker.button(x - self.BUTTON_W - self.BUTTON_GAP, y, self.BUTTON_W, "blue", "Find Function",
+                                           self.find_function, preset="small"))
+        if self.item not in self._fields:
+            self._fields[self.item] = CodeField(*rect, text, on_change=lambda new, path=self.item: self._typed(path, new))
+        elif self.field.text != text:
+            # Another program changed the file.
+            self.field.set_text(text)
+        for path, field in self._fields.items():
+            field.active = field.active and path == self.item
+        maker.elements.append(self.field)
 
     def draw(self, surface, rect):
+        maker = self.maker
         if self.item is None:
-            self.maker.label(surface, "This mod has no code.", (rect.x, rect.y), c.UI_TEXT_MUTED, preset="normal")
+            maker.label(surface, "This mod has no code.", (rect.x, rect.y), c.UI_TEXT_MUTED, preset="normal")
             return
-        path = text_utils.fit_path(os.path.abspath(self.item), fonts.get("small"), rect.width)
-        self.maker.label(surface, path, (rect.x, rect.y - self.LINE_H))
-
-    def draw_rows(self, surface):
-        for text, y in self._rows:
-            self.maker.label(surface, text, (self.maker.values_rect.x, y), c.UI_TEXT_BRIGHT, preset="normal")
+        if self.field is None:
+            maker.label(surface, f"Could not read the file: {maker.code.errors.get(self.item)}", (rect.x, rect.y), c.UI_TEXT_BRIGHT,
+                        preset="normal")
+        font = fonts.get("small")
+        if self.field and self._problem and self._checked == self.field.text:
+            line, message = self._problem
+            text, color = text_utils.fit_text(f"Line {line}: {message}", font, rect.width), c.UI_COLORS["red"][1]
+        else:
+            text, color = text_utils.fit_path(os.path.abspath(self.item), font, rect.width), c.UI_TEXT_DIM
+        maker.label(surface, text, (rect.x, rect.y - self.LINE_H), color)

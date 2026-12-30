@@ -79,8 +79,7 @@ stop_mod = None
 
 def on(event):
     """Run the function when `event` happens. EVENTS lists what it receives."""
-    if event not in EVENTS:
-        raise ModError(f"There is no event named {event!r}. The events are: {', '.join(EVENTS)}.")
+    check_event(event)
     return lambda function: _add(_listeners[event], "on", function)
 
 
@@ -174,6 +173,11 @@ def show_message(title, text):
 # ============================================================================ #
 #                                FOR THE GAME                                  #
 # ============================================================================ #
+
+def check_event(event):
+    if event not in EVENTS:
+        raise ModError(f"There is no event named {event!r}. The events are: {', '.join(EVENTS)}.")
+
 
 def saved_copies(mod_data):
     """The parts of {mod ID: data} that a save can hold. A mod that stored another type is turned off."""
