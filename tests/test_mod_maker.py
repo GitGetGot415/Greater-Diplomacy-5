@@ -739,9 +739,33 @@ class ResearchAppearanceTests(ModMakerScreenTestCase):
         self.drag(self.button().center, (0, 0))
         empty = self.view.preview_rect.x + 5, self.view.preview_rect.bottom - 5
         self.assertFalse(any(self.view._placed(node).collidepoint(empty) for node in self.view.nodes))
-        scroll = self.view.scroll_x
+        scroll = self.view.scroll.value
         self.drag(empty, (60, 0))
-        self.assertNotEqual(self.view.scroll_x, scroll)
+        self.assertNotEqual(self.view.scroll.value, scroll)
+        self.assertFalse(self.screen.has_unsaved_changes())
+
+    def test_the_scrollbar_goes_from_the_first_year_to_the_last(self):
+        self.screen.draw(self.surface)
+        track, center = self.view.scroll.track, self.view.preview_rect.width / 2
+        self.assertTrue(self.screen.content_rect.contains(track))
+        self.assertFalse(self.view.preview_rect.colliderect(track))
+
+        def shown_year():
+            return queries.c.START_YEAR + (center - self.view.scroll.value) / self.view._year_width
+
+        self.mouse(pygame.MOUSEBUTTONDOWN, self.view.scroll.handle.center)
+        for x, year in ((track.x - 50, queries.c.START_YEAR), (track.right + 50, queries.c.END_YEAR)):
+            self.mouse(pygame.MOUSEMOTION, (x, track.centery))
+            self.assertAlmostEqual(shown_year(), year, delta=1)
+            self.screen.draw(self.surface)
+        self.mouse(pygame.MOUSEBUTTONUP, (track.right + 50, track.centery))
+        # The mouse moves nothing after its button goes up.
+        self.mouse(pygame.MOUSEMOTION, track.center, buttons=(0, 0, 0))
+        self.assertAlmostEqual(shown_year(), queries.c.END_YEAR, delta=1)
+        # A press on the track goes there at once.
+        self.mouse(pygame.MOUSEBUTTONDOWN, track.center)
+        self.mouse(pygame.MOUSEBUTTONUP, track.center)
+        self.assertAlmostEqual(shown_year(), (queries.c.START_YEAR + queries.c.END_YEAR) / 2, delta=5)
         self.assertFalse(self.screen.has_unsaved_changes())
 
     def test_typed_values_apply_and_a_value_that_does_not_fit_shows_why(self):

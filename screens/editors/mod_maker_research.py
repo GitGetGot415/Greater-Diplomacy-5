@@ -16,6 +16,7 @@ from screens.game.research import NodeLook, entity_name, node_look
 from ui.background_styles import EDITOR_PANEL_STYLES
 from ui.dialogs import pickers
 from ui.rendering.font_manager import fonts
+from ui.widgets.scroll_state import ScrollState
 from ui.widgets.ui_elements import TextField, draw_pixel_background, draw_pixel_panel
 
 
@@ -44,7 +45,7 @@ class ResearchView:
         self._levels = {}
         #: The (item, level) that the preview shows in its center.
         self._centered = None
-        self.scroll_x = 0
+        self.scroll = ScrollState("x")
         self._drag = None
         self._problem = None
 
@@ -183,7 +184,7 @@ class ResearchView:
     def preview_rect(self):
         area = self.maker.content_rect
         top = area.y + self.maker.HEADER_H + self.FIELDS_H
-        return pygame.Rect(area.x, top, area.width, area.bottom - top)
+        return pygame.Rect(area.x, top, area.width, area.bottom - self.maker.SCROLLBAR_W - top)
 
     @property
     def _scale(self):
@@ -240,20 +241,21 @@ class ResearchView:
         self._overlaps = {part[:2] for node in own for other in others if node.rect.colliderect(other.rect) for part in (node, other)}
         if self._centered != (self.tech, self.level):
             self._centered = self.tech, self.level
-            self.scroll_x = self.preview_rect.width // 2 - self._open_node().rect.centerx
+            self.scroll.value = self.preview_rect.width // 2 - self._open_node().rect.centerx
         self._limit_scroll()
 
     def _open_node(self):
         return next(node for node in self.nodes if (node.tech, node.level) == (self.tech, self.level))
 
     def _limit_scroll(self):
-        width = (c.END_YEAR - c.START_YEAR) * self._year_width
+        # The first and the last year can go to the center.
         middle = self.preview_rect.width // 2
-        self.scroll_x = max(middle - width, min(middle, self.scroll_x))
+        self.scroll.limit, self.scroll.upper_limit = middle - (c.END_YEAR - c.START_YEAR) * self._year_width, middle
+        self.scroll.scroll_by(0)
 
     def _placed(self, node):
         """The rectangle of a button on the screen."""
-        return node.rect.move(round(self.preview_rect.x + self.scroll_x), 0)
+        return node.rect.move(round(self.preview_rect.x + self.scroll.value), 0)
 
     def _corner(self, node):
         rect = pygame.Rect(0, 0, self.CORNER, self.CORNER)
@@ -271,9 +273,11 @@ class ResearchView:
     def handle_event(self, event):
         """Use an event before the elements of the screen get it. Returns whether they must not get it."""
         if event.type == pygame.MOUSEWHEEL and self.preview_rect.collidepoint(pygame.mouse.get_pos()):
-            self.scroll_x += (event.y or -event.x) * self.WHEEL_STEP
-            self._limit_scroll()
+            self.scroll.scroll_by((event.y or -event.x) * self.WHEEL_STEP)
             return True
+        if self._use_scrollbar(event):
+            # The fields also get the press, so that the player stops typing.
+            return event.type != pygame.MOUSEBUTTONDOWN
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and self.preview_rect.collidepoint(event.pos):
             self._press(event.pos)
             # The fields also get the click, so that the player stops typing.
@@ -295,6 +299,19 @@ class ResearchView:
             return True
         return False
 
+    def _use_scrollbar(self, event):
+        """Move the preview with the scrollbar below it. Returns whether the event was for the scrollbar."""
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            return self.scroll.press_scrollbar(event.pos)
+        if not self.scroll.bar_drag:
+            return False
+        if event.type == pygame.MOUSEMOTION and event.buttons[0]:
+            self.scroll.snap(event.pos)
+            return True
+        if event.type == pygame.MOUSEMOTION or event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            self.scroll.cancel()
+        return event.type == pygame.MOUSEBUTTONUP
+
     def _press(self, position):
         node = next((node for node in reversed(self.nodes) if self._placed(node).collidepoint(position)), None)
         kind = "scroll"
@@ -304,7 +321,7 @@ class ResearchView:
                 # The preview stays where it is.
                 self._centered = self.tech, node.level
                 self.show_level(node.level)
-        self._drag = {"kind": kind, "start": position, "scroll": self.scroll_x, "values": self.values(), "is_active": False,
+        self._drag = {"kind": kind, "start": position, "scroll": self.scroll.value, "values": self.values(), "is_active": False,
                       "years": list(self.entry["years"]),
                       "node": self._open_node(), "saved": {name: copy.deepcopy(self._changes(name))
                                                           for name in (mod_changes.RESEARCH_FILE, mod_changes.DISPLAY_FILE)}}
@@ -316,7 +333,7 @@ class ResearchView:
             return
         drag["is_active"] = True
         if drag["kind"] == "scroll":
-            self.scroll_x = drag["scroll"] + x
+            self.scroll.value = drag["scroll"] + x
             self._limit_scroll()
             return
         if drag["kind"] == "resize":
@@ -348,6 +365,7 @@ class ResearchView:
 
     def cancel_drag(self):
         """Stop a drag and go back to the place and size before it."""
+        self.scroll.cancel()
         if self._drag is None:
             return
         saved, was_active = self._drag["saved"], self._drag["is_active"]
@@ -386,13 +404,14 @@ class ResearchView:
                     surface.fill(c.UI_TEXT_BRIGHT, (corner.right - step, corner.bottom - 4, 2, 2))
                     surface.fill(c.UI_TEXT_BRIGHT, (corner.right - 4, corner.bottom - step, 2, 2))
         surface.set_clip(clip)
+        self.scroll.draw_scrollbar(surface, area.x, area.bottom, area.width, maker.SCROLLBAR_W)
 
     def _draw_years(self, surface, area):
         font = fonts.get("small")
-        first = max(c.START_YEAR, c.START_YEAR + int(-self.scroll_x // self._year_width))
+        first = max(c.START_YEAR, c.START_YEAR + int(-self.scroll.value // self._year_width))
         last = min(c.END_YEAR, first + int(area.width // self._year_width) + 2)
         for year in range(first, last + 1):
-            x = round(area.x + self.scroll_x + (year - c.START_YEAR) * self._year_width)
+            x = round(area.x + self.scroll.value + (year - c.START_YEAR) * self._year_width)
             surface.fill(PLAIN_COLORS[0], (x, area.y + self.AXIS_H - 4, 1, area.height))
             label = font.render(str(year), True, c.UI_TEXT_LIGHT)
             surface.blit(label, label.get_rect(midtop=(x, area.y + 3)))
