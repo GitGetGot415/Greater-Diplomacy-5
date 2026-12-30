@@ -532,19 +532,23 @@
   "PROACTIVE_CEASEFIRE": [
     {"when": {"strength": "weaker"},
      "lines": ["We have lost enough. We ask you to stop.",
-               "Name terms we can live with and this ends today."]},
+               "Name terms we can live with and this ends today.",
+               "PLEASE PLEASE PLEASE PLEASE PLEASE"]},
     {"when": {"strength": "stronger"},
      "lines": ["We could continue. We would rather not. Stand down and so will we.",
-               "There is nothing further we need from this war. Let it end."]},
+               "There is nothing further we need from this war. Let it end.",
+               "we're here to offer ya'll the opportunity to not be killed by us, just sign here"]},
     {"lines": ["We offer terms for a ceasefire.",
                "Neither of us is winning this. Let us stop pretending otherwise.",
-               "Enough. We propose the guns fall silent."]}
+               "Enough. We propose the guns fall silent.",
+               "Had enough yet?"]}
   ],
 
   "PROACTIVE_PEACE_TREATY": [
     {"when": {"strength": "weaker"},
      "lines": ["We propose terms while we still have terms to propose.",
-               "This war has cost us more than it can ever return. We sue for peace."]},
+               "This war has cost us more than it can ever return. We sue for peace.",
+               "would you be so kind as to not kill us and agree to this deal please thank you"]},
     {"lines": ["This war has cost us both too much. We propose terms.",
                "Let us write an ending before one is written for us.",
                "We are ready to talk, if you are ready to listen."]}
@@ -556,10 +560,12 @@
                "We have what you lack, and you have what we lack. Shall we?"]},
     {"when": {"opinion": "hostile"},
      "lines": ["We need not like each other to find this arrangement useful.",
-               "Commerce, nothing more. Read the terms."]},
+               "Commerce, nothing more. Read the terms.",
+               "You're awful, however you also have resources we want, so..."]},
     {"lines": ["We propose an exchange to the benefit of us both.",
                "A straightforward trade, if it interests you.",
-               "Our stores and yours are unevenly filled. We propose to fix that."]}
+               "Our stores and yours are unevenly filled. We propose to fix that.",
+               "Hello fellow country, would you be interested in my wares?"]}
   ],
 
   "ACCEPT_TRADE": ["We gladly accept your trade offer.", "The terms suit us. Done.",
