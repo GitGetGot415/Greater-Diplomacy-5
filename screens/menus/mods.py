@@ -19,7 +19,8 @@ CREATE_BUTTON_X = c.SCREEN_WIDTH - 220
 
 MODS_HELP = (
     "A mod changes the game. Some mods change only data, such as unit stats, and contain no code. "
-    "They cannot harm your computer, and they take effect at once. A game in progress gets the changes when you load it again.\n\n"
+    "They cannot harm your computer, and they take effect at once. A game in progress gets the changes when you load it again. "
+    "Changed images and sounds need a restart.\n\n"
     "A mod with code can change any part of the game. It is Restricted or Unrestricted, and a new mod is Restricted. "
     "Restart the game after you change one of these mods.\n\n"
     "Restricted: the game blocks the mod when it tries to read, write, or delete files, list folders, "
