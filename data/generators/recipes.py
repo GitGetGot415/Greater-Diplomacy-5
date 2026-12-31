@@ -208,7 +208,7 @@ EQUIPMENT_COLUMNS = {
 
 # Row columns match EQUIPMENT_COLUMNS after the year and name.
 # Equipment rows add (levels, years between levels, per-level stat increases).
-# BOMB=None omits bombardment.
+# BOMB=None omits the bombardment attack. A unit that can bombard then uses its regular attack.
 EQUIPMENT_STAGES = {
     "infantry_type": [
         #YR    NAME                           HP    ATK   DEF SPD MAT   MAN   FUEL TIME BOMB  UPGRADES
@@ -256,21 +256,21 @@ EQUIPMENT_STAGES = {
     ],
     "artillery": [
         #YR    NAME                                HP    ATK   DEF SPD MAT   MAN  FUEL TIME BOMB  UPGRADES
-        (1800, "Smoothbore Artillery",             60,   50,   0,  1,  400,  500, 0,   2,   50,   (5, 5, {'health': 1, 'attack': 2, 'bombard_attack': 2, 'cost_materials': 20})),
-        (1825, "Improved Field Artillery",         65,   60,   0,  1,  500,  500, 0,   2,   60,   (5, 5, {'health': 1, 'attack': 2, 'bombard_attack': 2, 'cost_materials': 20})),
-        (1850, "Rifled Artillery",                 70,   70,   0,  1,  600,  500, 0,   2,   70,   (5, 5, {'health': 2, 'attack': 2, 'bombard_attack': 2, 'cost_materials': 20})),
-        (1875, "Breech-Loading Artillery",         80,   80,   0,  1,  700,  500, 0,   2,   80,   (3, 5, {'health': 5, 'attack': 5, 'bombard_attack': 5, 'cost_materials': 50})),
-        (1890, "Quick-Firing Artillery",           100,  100,  0,  1,  850,  500, 0,   2,   90,   (2, 5, {'health': 10, 'attack': 10, 'bombard_attack': 10, 'cost_materials': 50})),
-        (1900, "Recoil-System Artillery",          120,  120,  0,  1,  950,  500, 0,   2,   110,  (3, 5, {'health': 20, 'attack': 20, 'bombard_attack': 20, 'cost_materials': 50})),
-        (1915, "Indirect-Fire Artillery",          180,  180,  0,  1,  1100, 500, 0,   2,   180,  (3, 5, {'health': 40, 'attack': 40, 'bombard_attack': 40, 'cost_materials': 50})),
-        (1930, "Modern Field Artillery",           300,  300,  0,  1,  1250, 500, 0,   2,   300,  (2, 5, {'health': 50, 'attack': 50, 'bombard_attack': 50, 'cost_materials': 50})),
-        (1940, "Radio-Coordinated Artillery",      400,  400,  0,  1,  1400, 500, 0,   2,   400,  (3, 5, {'health': 50, 'attack': 50, 'bombard_attack': 50, 'cost_materials': 50})),
-        (1955, "Advanced-Ammunition Artillery",    550,  550,  0,  1,  1550, 500, 0,   2,   550,  (4, 5, {'health': 50, 'attack': 50, 'bombard_attack': 50, 'cost_materials': 50})),
-        (1975, "Computer-Assisted Artillery",      750,  750,  0,  1,  1700, 500, 0,   2,   750,  (4, 5, {'health': 50, 'attack': 50, 'bombard_attack': 50, 'cost_materials': 50})),
-        (1995, "Digital Fire-Control Artillery",   950,  950,  0,  1,  1850, 500, 0,   2,   950,  (3, 5, {'health': 50, 'attack': 50, 'bombard_attack': 50, 'cost_materials': 50})),
-        (2010, "Precision-Guided Artillery",       1100, 1100, 0,  1,  2000, 500, 0,   2,   1100, (3, 5, {'health': 50, 'attack': 50, 'bombard_attack': 50, 'cost_materials': 50})),
-        (2025, "Sensor-Linked Artillery",          1250, 1250, 0,  1,  2150, 500, 0,   2,   1250, (3, 5, {'health': 50, 'attack': 50, 'bombard_attack': 50, 'cost_materials': 50})),
-        (2040, "Automated Fire-Control Artillery", 1400, 1400, 0,  1,  2300, 500, 0,   2,   1400, (41, 4, {'health': 100, 'attack': 100, 'bombard_attack': 100, 'cost_materials': 100})),
+        (1800, "Smoothbore Artillery",             60,   50,   0,  1,  400,  500, 0,   2,   None, (5, 5, {'health': 1, 'attack': 2, 'cost_materials': 20})),
+        (1825, "Improved Field Artillery",         65,   60,   0,  1,  500,  500, 0,   2,   None, (5, 5, {'health': 1, 'attack': 2, 'cost_materials': 20})),
+        (1850, "Rifled Artillery",                 70,   70,   0,  1,  600,  500, 0,   2,   None, (5, 5, {'health': 2, 'attack': 2, 'cost_materials': 20})),
+        (1875, "Breech-Loading Artillery",         80,   80,   0,  1,  700,  500, 0,   2,   None, (3, 5, {'health': 5, 'attack': 5, 'cost_materials': 50})),
+        (1890, "Quick-Firing Artillery",           100,  100,  0,  1,  850,  500, 0,   2,   None, (2, 5, {'health': 10, 'attack': 10, 'cost_materials': 50})),
+        (1900, "Recoil-System Artillery",          120,  120,  0,  1,  950,  500, 0,   2,   None, (3, 5, {'health': 20, 'attack': 20, 'cost_materials': 50})),
+        (1915, "Indirect-Fire Artillery",          180,  180,  0,  1,  1100, 500, 0,   2,   None, (3, 5, {'health': 40, 'attack': 40, 'cost_materials': 50})),
+        (1930, "Modern Field Artillery",           300,  300,  0,  1,  1250, 500, 0,   2,   None, (2, 5, {'health': 50, 'attack': 50, 'cost_materials': 50})),
+        (1940, "Radio-Coordinated Artillery",      400,  400,  0,  1,  1400, 500, 0,   2,   None, (3, 5, {'health': 50, 'attack': 50, 'cost_materials': 50})),
+        (1955, "Advanced-Ammunition Artillery",    550,  550,  0,  1,  1550, 500, 0,   2,   None, (4, 5, {'health': 50, 'attack': 50, 'cost_materials': 50})),
+        (1975, "Computer-Assisted Artillery",      750,  750,  0,  1,  1700, 500, 0,   2,   None, (4, 5, {'health': 50, 'attack': 50, 'cost_materials': 50})),
+        (1995, "Digital Fire-Control Artillery",   950,  950,  0,  1,  1850, 500, 0,   2,   None, (3, 5, {'health': 50, 'attack': 50, 'cost_materials': 50})),
+        (2010, "Precision-Guided Artillery",       1100, 1100, 0,  1,  2000, 500, 0,   2,   None, (3, 5, {'health': 50, 'attack': 50, 'cost_materials': 50})),
+        (2025, "Sensor-Linked Artillery",          1250, 1250, 0,  1,  2150, 500, 0,   2,   None, (3, 5, {'health': 50, 'attack': 50, 'cost_materials': 50})),
+        (2040, "Automated Fire-Control Artillery", 1400, 1400, 0,  1,  2300, 500, 0,   2,   None, (41, 4, {'health': 100, 'attack': 100, 'cost_materials': 100})),
     ],
 }
 

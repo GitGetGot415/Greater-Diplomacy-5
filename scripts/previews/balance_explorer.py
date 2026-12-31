@@ -96,6 +96,7 @@ def _unit_rows(unit_library, tech_tree, sheet):
         if year is None:
             year = _research_year(tech_tree, research["tech"], research["level"])
         row = {field: stats.get(field) for field in UNIT_FIELDS}
+        row["bombard_attack"] = (queries.get_bombardment_stats(stats) or (None,))[0]
         row.update(name=name, family=meta["family"], group=meta["production_group"],
                    year=year, level=research.get("level"),
                    tier_order=meta.get("tier_order", 0), tier_label=meta.get("tier_label"))
