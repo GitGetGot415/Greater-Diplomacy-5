@@ -6,12 +6,12 @@ import data.constants as c
 from map_logic.ai import ai_tuning
 from data import queries
 from map_logic.actions import unit_actions
-from map_logic.ai import ai_retreat, ai_tech_eval, ai_unit_eval, ai_unit_maintenance, ai_world
+from map_logic.ai import ai_order_workers, ai_retreat, ai_tech_eval, ai_unit_eval, ai_unit_maintenance, ai_world
 from map_logic.diplomacy import global_rules, restrictions
 
 
 # ============================================================================ #
-#              process_ai_economy_decisions PHASE HELPERS                      #
+#                  plan_country_economy PHASE HELPERS                          #
 # ============================================================================ #
 # One nation's economy pass runs a fixed pipeline: work out its upkeep ratios
 # and army-composition targets, tally what it already has (disbanding or
@@ -1012,137 +1012,157 @@ def _apply_construction_logic(context, ai_name, data, my_provs, building_library
         built += 1
 
 
-def process_ai_economy_decisions(context, *, countries=None, prioritize_naval_repairs=False):
-    """Handles AI unit recruitment and building construction based on economy."""
-    world_state = world_for(context)
-    unit_library = queries.get_unit_library(context)
-    building_library = queries.get_building_library(context)
+class EconomyPass:
+    """What the countries of one economy pass share. It does not change while they decide, except for the cache."""
 
-    tech_tree = queries.get_tech_tree(context)
-    # Parsed once for the pass, as process_ai_research does. The library does
-    # not change while nations decide, so each one need not re-check it.
-    research_index = queries.get_unit_research_index(unit_library)
+    def __init__(self, context, countries, *, prioritize_naval_repairs=False):
+        world_state = world_for(context)
+        self.prioritize_naval_repairs = prioritize_naval_repairs
+        # Parsed once for the pass, as process_ai_research does. The library does
+        # not change while nations decide, so each one need not re-check it.
+        self.research_index = queries.get_unit_research_index(queries.get_unit_library(context))
+        self.economies = queries.calculate_all_economies(world_state.map_data, world_state.nation_data, context=context)
+        self.modifier_cache = {}
 
-    all_econ = queries.calculate_all_economies(world_state.map_data, world_state.nation_data, context=context)
+        # Pre-group provinces by owner for efficiency
+        nation_provs = {}
+        for prov in world_state.map_data.values():
+            owner = prov.get("owner")
+            # Prevent AI from treating bugged water tiles as valid build sites
+            if owner and not queries.is_water_province(prov):
+                nation_provs.setdefault(owner, []).append(prov)
+        #: The countries that decide, in turn order, with their provinces.
+        self.provinces = {country: nation_provs[country] for country in countries
+                          if self.economies.get(country) and nation_provs.get(country)}
 
-    # Border and coast counts, and the enemy stacks each nation is facing, all
-    # come off this turn's snapshot rather than being re-derived per nation.
-    world = ai_world.for_screen(context)
-
-    # Pre-group provinces by owner for efficiency
-    nation_provs = {}
-    for prov in world_state.map_data.values():
-        owner = prov.get("owner")
-        # Prevent AI from treating bugged water tiles as valid build sites
-        if owner and not queries.is_water_province(prov):
-            nation_provs.setdefault(owner, []).append(prov)
-
-    ai_nations = queries.get_active_ai_nations(context) if countries is None else countries
-    modifier_cache = {}
-
-    for ai_name in ai_nations:
-        data = world_state.nation_data[ai_name]
-        econ = all_econ.get(ai_name)
-        if not econ: continue
-
-        my_provs = nation_provs.get(ai_name, [])
-        if not my_provs: continue
-
-        # --- NEW: Randomize Tile Selection ---
+        # --- Randomize Tile Selection ---
         # By shuffling the array before doing any queue length sorting,
         # the AI will organically distribute its units to random valid tiles
         # instead of always hard-focusing the first province id it owns.
         # Buildings go where they are worth most (_construction_options).
-        random.shuffle(my_provs)
+        # All shuffles are done here, so they do not depend on where a country is planned.
+        for my_provs in self.provinces.values():
+            random.shuffle(my_provs)
 
-        # --- 1. EVALUATE RECRUITMENT RATIOS ---
-        state = _compute_economy_ratios(context, ai_name, data, my_provs, econ, unit_library)
 
-        # --- 1b. VALUE EVERY UNIT THIS NATION COULD FIELD ---
-        # Scored against the war it is actually in: what its fronts are being
-        # hit with, and how well armoured the things it is shooting at are.
-        # Existing unit types are valued alongside the buildable ones purely so
-        # the tally below can bucket them by the same rule; only the buildable
-        # set is ever purchased from.
-        candidates = ai_unit_eval.buildable_units(data.get("research", {}), unit_library, research_index=research_index)
-        owned_types = {u.get("type", "") for p in my_provs
-                       for u in queries.units_with_air_cargo(p.get("units", []))
-                       if u.get("owner") == ai_name}
-        owned_types |= {q.get("unit_type", "") for p in my_provs
-                        for q in p.get("unit_queue", [])}
+def process_ai_economy_decisions(context, *, countries=None, prioritize_naval_repairs=False):
+    """Handles AI unit recruitment and building construction based on economy."""
+    ai_nations = queries.get_active_ai_nations(context) if countries is None else countries
+    economy_pass = EconomyPass(context, ai_nations, prioritize_naval_repairs=prioritize_naval_repairs)
+    plans = ai_order_workers.plan_economies(context, economy_pass) if countries is None else None
+    if plans is not None:
+        ai_order_workers.apply_economies(context, plans)
+        return
+    for ai_name in economy_pass.provinces:
+        plan_country_economy(context, ai_name, economy_pass)
 
-        volley, enemy_def, enemy_stack = ai_unit_eval.threat_profile(
-            world, ai_name, unit_library, candidates)
-        air_pressure, air_enemy_def, air_enemy_stack = ai_unit_eval.air_threat_profile(
-            world, ai_name, unit_library)
-        frontline = len(world.land_border_tiles.get(ai_name, ())) if world else len(my_provs)
-        coast = len(world.coast_tiles.get(ai_name, ())) if world else 0
 
-        unit_prices = ai_unit_eval.resource_prices(econ, data)
-        unit_ctx = ai_unit_eval.context(
-            unit_prices,
-            volley=volley, stack=max(1.0, queries.typical_lane_slots()),
-            enemy_def=enemy_def, enemy_stack=enemy_stack,
-            frontline=max(1, frontline), coast=coast,
-            air_pressure=air_pressure, air_enemy_def=air_enemy_def, air_enemy_stack=air_enemy_stack,
-            budget=ai_unit_eval.spending_budget(econ, data, unit_prices),
-            training=queries.get_unit_training(data.get("research", {}), context=context),
-            air_volley=ai_unit_eval.air_return_fire(world, ai_name, unit_library))
+def plan_country_economy(context, ai_name, economy_pass):
+    """Decide one country's sliders, recruitment, construction, and coring.
 
-        all_values = ai_unit_eval.evaluate(
-            sorted(set(candidates) | {t for t in owned_types if t}), unit_library, unit_ctx)
-        roles = {name: value.role for name, value in all_values.items()}
-        # How much of its role each unit fills. One per unit, except assault,
-        # which counts firepower; see ai_unit_eval._apply_slot_quality.
-        weights = {name: value.weight for name, value in all_values.items()}
-        buildable_values = ai_unit_eval.purchasable({n: v for n, v in all_values.items() if n in set(candidates)})
+    Changes only that country's stockpiles and sliders, the queues of its
+    provinces, and the orders of its units there, and draws no random numbers.
+    ai_order_workers relies on both.
+    """
+    world_state = world_for(context)
+    unit_library = queries.get_unit_library(context)
+    building_library = queries.get_building_library(context)
+    tech_tree = queries.get_tech_tree(context)
+    # Border and coast counts, and the enemy stacks each nation is facing, all
+    # come off this turn's snapshot rather than being re-derived per nation.
+    world = ai_world.for_screen(context)
+    data = world_state.nation_data[ai_name]
+    econ = economy_pass.economies[ai_name]
+    my_provs = economy_pass.provinces[ai_name]
 
-        # Sliders no longer have a tank quota to save up for; they key off the
-        # same upkeep ratios they always did.
-        _update_conscription_slider(data, state)
-        _update_fuel_conversion_slider(data, state)
+    # --- 1. EVALUATE RECRUITMENT RATIOS ---
+    state = _compute_economy_ratios(context, ai_name, data, my_provs, econ, unit_library)
 
-        _disband_worst_unit_if_deficit(context, data, my_provs, ai_name,
-                                       state["disband_deficits"], unit_library, all_values)
+    # --- 1b. VALUE EVERY UNIT THIS NATION COULD FIELD ---
+    # Scored against the war it is actually in: what its fronts are being
+    # hit with, and how well armoured the things it is shooting at are.
+    # Existing unit types are valued alongside the buildable ones purely so
+    # the tally below can bucket them by the same rule; only the buildable
+    # set is ever purchased from.
+    candidates = ai_unit_eval.buildable_units(data.get("research", {}), unit_library, research_index=economy_pass.research_index)
+    owned_types = {u.get("type", "") for p in my_provs
+                   for u in queries.units_with_air_cargo(p.get("units", []))
+                   if u.get("owner") == ai_name}
+    owned_types |= {q.get("unit_type", "") for p in my_provs
+                    for q in p.get("unit_queue", [])}
 
-        if prioritize_naval_repairs and not state["at_war"]:
-            ai_unit_maintenance.repair_docked_warships(context, ai_name, world.units_by_owner.get(ai_name, ()))
+    volley, enemy_def, enemy_stack = ai_unit_eval.threat_profile(
+        world, ai_name, unit_library, candidates)
+    air_pressure, air_enemy_def, air_enemy_stack = ai_unit_eval.air_threat_profile(
+        world, ai_name, unit_library)
+    frontline = len(world.land_border_tiles.get(ai_name, ())) if world else len(my_provs)
+    coast = len(world.coast_tiles.get(ai_name, ())) if world else 0
 
-        # --- Panic Builds & Combat Queue Clearing ---
-        force_tally = _panic_build_and_tally_forces(
-            context, ai_name, data, my_provs, unit_library, state, roles, weights,
-            panic_candidates=buildable_values)
+    unit_prices = ai_unit_eval.resource_prices(econ, data)
+    unit_ctx = ai_unit_eval.context(
+        unit_prices,
+        volley=volley, stack=max(1.0, queries.typical_lane_slots()),
+        enemy_def=enemy_def, enemy_stack=enemy_stack,
+        frontline=max(1, frontline), coast=coast,
+        air_pressure=air_pressure, air_enemy_def=air_enemy_def, air_enemy_stack=air_enemy_stack,
+        budget=ai_unit_eval.spending_budget(econ, data, unit_prices),
+        training=queries.get_unit_training(data.get("research", {}), context=context),
+        air_volley=ai_unit_eval.air_return_fire(world, ai_name, unit_library))
 
-        state.update(force_tally)
-        state["econ"] = econ
-        state["unit_values"] = buildable_values
-        state["unit_context"] = unit_ctx
-        state["role_targets"] = ai_unit_eval.role_targets(
-            unit_ctx,
-            naval_need=naval_need(force_tally["land_border_count"],
-                                   force_tally["sea_border_count"]),
-            values=buildable_values,
-            owned_pain=sum(all_values[name].pain * count for name, count in force_tally["type_counts"].items()
-                           if name in all_values and not all_values[name].naval))
+    all_values = ai_unit_eval.evaluate(
+        sorted(set(candidates) | {t for t in owned_types if t}), unit_library, unit_ctx)
+    roles = {name: value.role for name, value in all_values.items()}
+    # How much of its role each unit fills. One per unit, except assault,
+    # which counts firepower; see ai_unit_eval._apply_slot_quality.
+    weights = {name: value.weight for name, value in all_values.items()}
+    buildable_values = ai_unit_eval.purchasable({n: v for n, v in all_values.items() if n in set(candidates)})
 
-        # Allow the AI to purchase multiple units per turn until its budget maxes out
-        recruitment_reserve = _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree, state)
+    # Sliders no longer have a tank quota to save up for; they key off the
+    # same upkeep ratios they always did.
+    _update_conscription_slider(data, state)
+    _update_fuel_conversion_slider(data, state)
 
-        # Count after panic orders can cancel construction. Use all owned
-        # provinces for pricing, including those excluded as build sites.
-        factory_count = queries.count_factories(world.provs_by_owner.get(ai_name, ()))
-        _apply_construction_logic(context, ai_name, data, my_provs, building_library, state,
-                                  recruitment_reserve=recruitment_reserve, factory_count=factory_count,
-                                  modifier_cache=modifier_cache)
+    _disband_worst_unit_if_deficit(context, data, my_provs, ai_name,
+                                   state["disband_deficits"], unit_library, all_values)
 
-        # Past the upkeep targets only now, so a bigger army does not stop construction.
-        if state.get("upkeep_limited") and recruitment_reserve is None:
-            recruitment_reserve = _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree, state,
-                                                     surplus=True)
+    if economy_pass.prioritize_naval_repairs and not state["at_war"]:
+        ai_unit_maintenance.repair_docked_warships(context, ai_name, world.units_by_owner.get(ai_name, ()))
 
-        # After the purchases, so it can see what was actually ordered.
-        _disband_peacetime_militia(ai_name, my_provs, state["at_war"],
-                                   protected=tactical_player_unit(context), context=context)
+    # --- Panic Builds & Combat Queue Clearing ---
+    force_tally = _panic_build_and_tally_forces(
+        context, ai_name, data, my_provs, unit_library, state, roles, weights,
+        panic_candidates=buildable_values)
 
-        _apply_coring_priority(context, ai_name, data, my_provs, unit_library, state,
-                               recruitment_reserve=recruitment_reserve)
+    state.update(force_tally)
+    state["econ"] = econ
+    state["unit_values"] = buildable_values
+    state["unit_context"] = unit_ctx
+    state["role_targets"] = ai_unit_eval.role_targets(
+        unit_ctx,
+        naval_need=naval_need(force_tally["land_border_count"],
+                               force_tally["sea_border_count"]),
+        values=buildable_values,
+        owned_pain=sum(all_values[name].pain * count for name, count in force_tally["type_counts"].items()
+                       if name in all_values and not all_values[name].naval))
+
+    # Allow the AI to purchase multiple units per turn until its budget maxes out
+    recruitment_reserve = _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree, state)
+
+    # Count after panic orders can cancel construction. Use all owned
+    # provinces for pricing, including those excluded as build sites.
+    factory_count = queries.count_factories(world.provs_by_owner.get(ai_name, ()))
+    _apply_construction_logic(context, ai_name, data, my_provs, building_library, state,
+                              recruitment_reserve=recruitment_reserve, factory_count=factory_count,
+                              modifier_cache=economy_pass.modifier_cache)
+
+    # Past the upkeep targets only now, so a bigger army does not stop construction.
+    if state.get("upkeep_limited") and recruitment_reserve is None:
+        recruitment_reserve = _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree, state,
+                                                 surplus=True)
+
+    # After the purchases, so it can see what was actually ordered.
+    _disband_peacetime_militia(ai_name, my_provs, state["at_war"],
+                               protected=tactical_player_unit(context), context=context)
+
+    _apply_coring_priority(context, ai_name, data, my_provs, unit_library, state,
+                           recruitment_reserve=recruitment_reserve)

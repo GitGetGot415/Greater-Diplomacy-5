@@ -1,4 +1,4 @@
-"""Unit orders planned in worker processes match the orders that one process plans.
+"""Construction and unit orders planned in worker processes match the plans of one process.
 
 Avaria and Cirenia are allies at war with Bruland. The isolated tests need no
 processes: they plan each country in its own copy of the turn, which has only
@@ -8,12 +8,13 @@ the earlier results that the plan asks for.
 import copy
 import pickle
 import unittest
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import data.constants as c
 import mod_loader
 from data import mod_changes, queries
-from map_logic.ai import ai_movement, ai_order_workers, ai_retreat, ai_tuning, ai_world
+from map_logic.ai import ai_construction, ai_movement, ai_order_workers, ai_retreat, ai_tuning, ai_world
 from map_logic.system32 import combat_rules
 from tests import app_harness
 from tests.air_fixtures import TransportFixture
@@ -97,7 +98,7 @@ class IsolatedPlanTests(unittest.TestCase):
 
     def plan_apart(self, results, country):
         channel = RecordedChannel(results)
-        state = ai_order_workers._WorkerState(channel, self.payload)
+        state = ai_order_workers._OrderState(channel, self.payload)
         plan, _released, contested = state.plan(country)
         combat_rules.before_battle = None
         return channel, plan, contested
@@ -133,6 +134,70 @@ class IsolatedPlanTests(unittest.TestCase):
             earlier.finish()
 
 
+class EconomyTransferTests(unittest.TestCase):
+    def test_changed_stockpiles_queues_and_units_reach_the_game(self):
+        screen = GridScreen({1: ("Avaria", [2]), 2: ("Avaria", [1]), 3: ("Bruland", [])})
+        dismissed, repaired, kept = (fixture_unit() for _ in range(3))
+        repaired["repair_trip"] = {"tile": 1}
+        screen.place(1, kept, dismissed)
+        screen.place(2, repaired)
+        home, second, _foreign = screen.world.map_data.values()
+        home["unit_queue"] = [{"unit_type": "Cancelled"}]
+        avaria = screen.world.nation_data["Avaria"]
+        avaria.update(materials=100, research={"fixture": 1})
+        before = copy.deepcopy((screen.world.map_data, screen.world.nation_data))
+
+        def plan(context, country, economy_pass):
+            first, other = economy_pass.provinces[country]
+            first["unit_queue"].clear()
+            first["building_queue"] = [{"item_name": "Fixture Works"}]
+            first["units"][1]["order"] = {"type": "DISBAND"}
+            other["units"][0]["order"] = {"type": "REPAIR"}
+            del other["units"][0]["repair_trip"]
+            context.world.nation_data[country].update(materials=40, conscription_slider=0.5)
+
+        economy_pass = SimpleNamespace(provinces={"Avaria": [home, second]})
+        with patch.object(ai_construction, "plan_country_economy", side_effect=plan):
+            state = ai_order_workers._EconomyState(None, ai_order_workers._pack_state(screen, economy_pass))
+            plans = pickle.loads(pickle.dumps({"Avaria": state.plan("Avaria")}))
+        self.assertEqual((screen.world.map_data, screen.world.nation_data), before, "planning must not change the game")
+
+        ai_order_workers.apply_economies(screen, plans)
+        self.assertEqual((home["unit_queue"], home["building_queue"]), ([], [{"item_name": "Fixture Works"}]))
+        self.assertEqual((dismissed["order"], repaired["order"]), ({"type": "DISBAND"}, {"type": "REPAIR"}))
+        self.assertNotIn("repair_trip", repaired)
+        self.assertEqual(kept, before[0]["1"]["units"][0])
+        self.assertEqual(avaria, {**before[1]["Avaria"], "materials": 40, "conscription_slider": 0.5})
+        self.assertEqual(screen.world.map_data["3"], before[0]["3"])
+
+    def test_a_copy_of_the_game_decides_the_same_construction(self):
+        app_harness.boot()
+        import main
+        game = main.Map(load_path=app_harness.SCENARIO_PATH, is_scenario=True)
+        game.session.player_country = "Spectator"
+        game.ai_world = ai_world.build(game)
+        economy_pass = ai_construction.EconomyPass(game, queries.get_active_ai_nations(game), prioritize_naval_repairs=True)
+        payload = ai_order_workers._pack_state(game, economy_pass)
+        state = ai_order_workers._EconomyState(None, payload)
+        applied, _ = ai_order_workers._unpack_state(payload)
+        # The other way around, because a worker does not know what earlier countries decided.
+        ai_order_workers.apply_economies(applied, {country: state.plan(country) for country in reversed(economy_pass.provinces)})
+        for country in economy_pass.provinces:
+            ai_construction.plan_country_economy(game, country, economy_pass)
+        self.assertEqual(applied.world.map_data, game.world.map_data)
+        self.assertEqual(applied.world.nation_data, game.world.nation_data)
+
+    def test_a_small_game_plans_construction_in_one_process(self):
+        economy_pass = SimpleNamespace(provinces=dict.fromkeys(("Avaria", "Bruland"), []))
+        context = SimpleNamespace(ai_world=object())
+        with patch.object(ai_order_workers, "_enabled", True), patch.object(mod_loader, "active_mods", return_value=[]), \
+                patch.object(ai_order_workers, "_plan_in_workers", return_value={}) as workers:
+            for least, planned in ((3, None), (2, {})):
+                with patch.object(ai_tuning, "AI_ECONOMY_WORKER_MIN_COUNTRIES", least):
+                    self.assertEqual(ai_order_workers.plan_economies(context, economy_pass), planned)
+        self.assertEqual(workers.call_count, 1)
+
+
 class CargoTransferTests(TransportFixture, unittest.TestCase):
     def setUp(self):
         self.set_up_transport()
@@ -153,7 +218,7 @@ class CargoTransferTests(TransportFixture, unittest.TestCase):
 
 
 class WorkerProcessTests(unittest.TestCase):
-    def test_worker_processes_give_the_orders_of_one_process(self):
+    def test_worker_processes_give_the_plans_of_one_process(self):
         app_harness.boot()
         import main
         game = main.Map(load_path=app_harness.SCENARIO_PATH, is_scenario=True)
@@ -167,6 +232,12 @@ class WorkerProcessTests(unittest.TestCase):
         # A data mod must reach the workers. This one changes no order, so both plans still have to match.
         changed = mod_loader.Mod("probe", "", {"name": "Probe"}, data={"text": {"TIMEOUT": "Late."}})
         self.enterContext(patch.object(mod_loader, "active_mods", return_value=[changed]))
+        self.enterContext(patch.object(ai_tuning, "AI_ECONOMY_WORKER_MIN_COUNTRIES", 0))
+        economy_pass = ai_construction.EconomyPass(game, countries)
+        plans = ai_order_workers.plan_economies(game, economy_pass)
+        self.assertIsNotNone(plans, "the workers must plan construction")
+        self.assertEqual(plans.keys(), economy_pass.provinces.keys())
+
         with queries.diplomacy_snapshot():
             plans = ai_order_workers.plan_countries(game, countries)
             self.assertIsNotNone(plans, "the workers must plan this turn")
@@ -191,8 +262,8 @@ class WorkerModTests(unittest.TestCase):
             seen.append((c.TRUCK_ATK, next(iter(queries.get_unit_library().values()))["health"]))
 
         channel = Mock()
-        channel.recv.side_effect = [("state", []), ("state", [changed]), ("state", [changed]), ("state", []), EOFError]
-        with patch.object(ai_order_workers, "_WorkerState", values), patch.object(ai_order_workers.gc, "disable"), \
+        channel.recv.side_effect = [("orders", []), ("orders", [changed]), ("orders", [changed]), ("orders", []), EOFError]
+        with patch.dict(ai_order_workers._STATES, orders=values), patch.object(ai_order_workers.gc, "disable"), \
                 patch.object(ai_order_workers.signal, "signal"):
             ai_order_workers._run_worker(channel)
         channel.send.assert_not_called()
@@ -205,6 +276,7 @@ class WorkerModTests(unittest.TestCase):
         with patch.object(ai_order_workers, "_enabled", True), \
                 patch.object(mod_loader, "active_mods", return_value=[code_mod]):
             self.assertIsNone(ai_order_workers.plan_countries(None, []))
+            self.assertIsNone(ai_order_workers.plan_economies(None, SimpleNamespace(provinces={})))
 
 
 if __name__ == "__main__":

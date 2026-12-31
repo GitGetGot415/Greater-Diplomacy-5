@@ -1,9 +1,15 @@
-"""Plan AI unit orders for several countries at once in worker processes.
+"""Plan the construction and the unit orders of several AI countries at once in worker processes.
 
-ai_movement owns the planning. Each worker runs its per-country function on a
-copy of the turn's state, and the game applies the finished orders. The orders
-are the same as when one process plans the countries in turn order, because a
-worker waits at the three places where a plan reads what earlier countries did:
+ai_construction and ai_movement own the planning. Each worker runs their
+per-country function on a copy of the turn's state, and the game applies the
+finished plans. The results are the same as when one process plans the
+countries in turn order.
+
+Construction needs no waiting: a country decides from its own provinces and
+stockpiles and from what stays the same during the pass (EconomyPass).
+
+For unit orders, a worker waits at the three places where a plan reads what
+earlier countries did:
 
 * Loading or releasing air cargo moves units on the map that later countries see.
 * Battle forecasts seat units by the reserve stances that each country rotates.
@@ -45,6 +51,9 @@ _SESSION_FIELDS = ("player_country", "active_players", "viewing_country", "tacti
                    "mode", "submitted_moves", "multiplayer_protected_countries")
 #: The unit fields that order planning changes. Cargo moves travel separately.
 _UNIT_FIELDS = ("order", "repair_trip", "combat_stance", "lane_target", "_combat_locked")
+#: The country and province fields that construction changes. It also changes _UNIT_FIELDS.
+_ECONOMY_FIELDS = (*c.ECON_RESOURCE_KEYS, "conscription_slider", "mat_to_fuel_slider")
+_QUEUES = ("unit_queue", "building_queue")
 #: Read by the native math library when a process loads it. The planner makes no use of its
 #: threads, and each one reserves memory.
 _WORKER_ENVIRONMENT = {"OPENBLAS_NUM_THREADS": "1", "PYGAME_HIDE_SUPPORT_PROMPT": "1"}
@@ -64,7 +73,7 @@ class StaleAirCargo(Exception):
 # ============================================================================ #
 
 class _StatePickler(pickle.Pickler):
-    """Copy the state that order planning reads, without surfaces, history, or tasks."""
+    """Copy the state that planning reads, without surfaces, history, or tasks."""
 
     def reducer_override(self, value):
         if isinstance(value, StateAccess):
@@ -85,13 +94,35 @@ class _StatePickler(pickle.Pickler):
         return NotImplemented
 
 
-def _pack_state(context, countries):
+def _pack_state(context, work):
+    """Copy the state with `work`: the countries of an order pass, or an EconomyPass."""
     # Aircraft ranges come from the map picture, which a worker does not have.
     if not hasattr(context, "_air_geometry") and hasattr(context, "id_map"):
         queries.build_air_geometry(context)
     buffer = io.BytesIO()
-    _StatePickler(buffer, pickle.HIGHEST_PROTOCOL).dump((context, countries, queries.get_scenario_settings()))
+    _StatePickler(buffer, pickle.HIGHEST_PROTOCOL).dump((context, work, queries.get_scenario_settings()))
     return buffer.getvalue()
+
+
+def _unpack_state(payload):
+    """The copied context and work. Also gives this process the game's scenario settings."""
+    context, work, settings = pickle.loads(payload)
+    defaults = queries.get_scenario_settings()
+    defaults.clear()
+    defaults.update(settings)
+    return context, work
+
+
+def _unit_fields(unit):
+    return {name: unit[name] for name in _UNIT_FIELDS if name in unit}
+
+
+def _set_unit_fields(unit, fields):
+    for name in _UNIT_FIELDS:
+        if name in fields:
+            unit[name] = fields[name]
+        else:
+            unit.pop(name, None)
 
 
 class _UnitIndex:
@@ -129,8 +160,7 @@ class _UnitIndex:
         transports = self.transports.get(country, ()) if cargo_changed else ()
         record = self.nations[country]
         return {
-            "units": [(number, {name: unit[name] for name in _UNIT_FIELDS if name in unit})
-                      for number in self.commanded.get(country, ()) for unit in (self.units[number],)],
+            "units": [(number, _unit_fields(self.units[number])) for number in self.commanded.get(country, ())],
             "resources": {resource: record[resource] for resource in c.ECON_RESOURCE_KEYS if resource in record},
             "rosters": {place: [self.numbers[id(unit)] for unit in self.provinces[place]["units"]] for _, place in transports},
             "cargo": {number: [self.numbers[id(unit)] for unit in self.units[number]["air_cargo"]]
@@ -140,12 +170,7 @@ class _UnitIndex:
     def apply(self, country, plan):
         """Make this copy of the state match a plan from another copy."""
         for number, fields in plan["units"]:
-            unit = self.units[number]
-            for name in _UNIT_FIELDS:
-                if name in fields:
-                    unit[name] = fields[name]
-                else:
-                    unit.pop(name, None)
+            _set_unit_fields(self.units[number], fields)
         self.nations[country].update(plan["resources"])
         for place, numbers in plan["rosters"].items():
             self.provinces[place]["units"][:] = [self.units[number] for number in numbers]
@@ -267,17 +292,43 @@ class _EarlierCountries:
             self.ordered.update(earlier)
 
 
-class _WorkerState:
-    """One turn's copied state and the countries planned from it."""
+class _EconomyState:
+    """One turn's copied state for construction."""
+
+    def __init__(self, _channel, payload):
+        # ai_construction imports this module, so a worker loads the planner after startup.
+        from map_logic.ai import ai_construction
+        self.planner = ai_construction
+        self.context, self.economy_pass = _unpack_state(payload)
+        self.places = {id(province): place for place, province in enumerate(world_for(self.context).map_data.values())}
+
+    def plan(self, country):
+        """What `country`'s construction changed: its own fields, the queues of its provinces, and units there."""
+        def state(province):
+            return ({queue: list(province[queue]) for queue in _QUEUES if queue in province},
+                    [_unit_fields(unit) for unit in province.get("units", ())])
+
+        provinces = self.economy_pass.provinces[country]
+        starting = [state(province) for province in provinces]
+        self.planner.plan_country_economy(self.context, country, self.economy_pass)
+        changes = []
+        for province, (old_queues, old_units) in zip(provinces, starting):
+            queues, units = state(province)
+            if (queues, units) != (old_queues, old_units):
+                changes.append((self.places[id(province)], queues, [
+                    (position, fields) for position, (fields, old) in enumerate(zip(units, old_units)) if fields != old]))
+        record = world_for(self.context).nation_data[country]
+        return {name: record[name] for name in _ECONOMY_FIELDS if name in record}, changes
+
+
+class _OrderState:
+    """One turn's copied state for unit orders, and the countries planned from it."""
 
     def __init__(self, channel, payload):
         # ai_movement imports this module, so a worker loads the planner after startup.
         from map_logic.ai import ai_movement
         self.planner = ai_movement
-        self.context, countries, settings = pickle.loads(payload)
-        defaults = queries.get_scenario_settings()
-        defaults.clear()
-        defaults.update(settings)
+        self.context, countries = _unpack_state(payload)
         self.index = _UnitIndex(self.context)
         planned = ai_world.planning_countries(self.context, ai_world.for_screen(self.context), countries)
         self.earlier = _EarlierCountries(channel, self.index, planned)
@@ -312,6 +363,10 @@ class _WorkerState:
         return self.earlier.finish(), released, contested
 
 
+#: What a worker can plan. The game names one of these when it sends a state.
+_STATES = {"economy": _EconomyState, "orders": _OrderState}
+
+
 def _run_worker(channel):
     """Plan countries until the game closes the channel."""
     # Ctrl+C in a console reaches every process. The game decides when workers stop.
@@ -324,11 +379,12 @@ def _run_worker(channel):
     while True:
         try:
             kind, value = channel.recv()
-            if kind == "state":
+            if kind in _STATES:
                 if value != mod_loader.active_mods():
                     mod_loader.use_data_mods(value)
                     mod_changes.apply_active_mods()
-                state = _WorkerState(channel, channel.recv_bytes())
+                state = None  # Free the last copy before this one loads.
+                state = _STATES[kind](channel, channel.recv_bytes())
             elif kind == "plan":
                 channel.send(("done", value, state.plan(value)))
             elif kind == "finish":
@@ -407,18 +463,63 @@ def stop_workers():
         process.terminate()
 
 
+def _may_use_workers(context):
+    # A worker uses the changes of data mods. It does not run mod code, which can change the planner itself.
+    return _enabled and not any(mod.has_code for mod in mod_loader.active_mods()) and context.ai_world is not None
+
+
+def _plan_in_workers(work_kind, context, work, countries, on_progress=lambda finished: None):
+    """{country: result of its plan in _STATES[work_kind]}, or None when the caller must plan in this process."""
+    if not _workers_lock.acquire(blocking=False):
+        return None
+    try:
+        count = _worker_count(len(countries))
+        if count < 2:
+            return None
+        try:
+            _start_workers(count)
+            return _run_countries([channel for _, channel in _workers[:count]], work_kind, _pack_state(context, work),
+                                  countries, on_progress)
+        except (EOFError, OSError, ChildProcessError) as error:
+            print(f"[WARN] AI order workers stopped, so this turn uses one process: {type(error).__name__} {error}")
+            stop_workers()
+            return None
+    finally:
+        _workers_lock.release()
+
+
+def plan_economies(context, economy_pass):
+    """Plan construction in workers without changing `context`.
+
+    Returns {country: changes} for apply_economies, or None when the caller must plan in this process.
+    """
+    countries = list(economy_pass.provinces)
+    if not _may_use_workers(context) or len(countries) < ai_tuning.AI_ECONOMY_WORKER_MIN_COUNTRIES:
+        return None
+    return _plan_in_workers("economy", context, economy_pass, countries)
+
+
+def apply_economies(context, plans):
+    """Make the game's countries, queues, and units match the finished construction plans."""
+    world = world_for(context)
+    provinces = list(world.map_data.values())
+    for country, (record, changes) in plans.items():
+        world.nation_data[country].update(record)
+        for place, queues, units in changes:
+            provinces[place].update(queues)
+            for position, fields in units:
+                _set_unit_fields(provinces[place]["units"][position], fields)
+
+
 def plan_countries(context, countries):
-    """Plan `countries` in workers without changing `context`.
+    """Plan the unit orders of `countries` in workers without changing `context`.
 
     Returns [(country, plan, released units, contested tiles)] for apply_plans, or None when
     the caller must plan in this process.
     """
-    # A worker uses the changes of data mods. It does not run mod code, which can change the planner itself.
-    if not _enabled or any(mod.has_code for mod in mod_loader.active_mods()):
+    if not _may_use_workers(context):
         return None
     world = context.ai_world
-    if world is None:
-        return None
     units = world.units_by_side
     planned = ai_world.planning_countries(context, world, countries)
     active = [country for country in planned if units.get(country)]
@@ -428,29 +529,21 @@ def plan_countries(context, countries):
     if not all(unit.get("unit_id") for province in world_for(context).map_data.values()
                for unit in queries.units_with_air_cargo(province.get("units", ()))):
         return None
-    if not _workers_lock.acquire(blocking=False):
-        return None
-    try:
-        count = _worker_count(len(active))
-        if count < 2:
-            return None
-        try:
-            _start_workers(count)
-            session_for(context).progress["movement_tasks"].total = len(planned)
-            return _run_countries([channel for _, channel in _workers[:count]], _pack_state(context, countries),
-                                  active, session_for(context).progress["movement_tasks"])
-        except (EOFError, OSError, ChildProcessError) as error:
-            print(f"[WARN] AI order workers stopped, so this turn uses one process: {type(error).__name__} {error}")
-            stop_workers()
-            return None
-    finally:
-        _workers_lock.release()
+    progress = session_for(context).progress["movement_tasks"]
+    progress.total = len(planned)
+
+    def on_progress(finished):
+        # Keep the final country pending until the shared order cleanup also finishes.
+        progress.completed = min(len(planned) - len(active) + finished, len(planned) - 1)
+
+    plans = _plan_in_workers("orders", context, countries, active, on_progress)
+    return None if plans is None else [(country, *plans[country]) for country in active]
 
 
-def _run_countries(channels, payload, countries, progress):
+def _run_countries(channels, work_kind, payload, countries, on_progress):
     """Hand out countries in turn order and answer each worker when the earlier plans it needs exist."""
     for channel in channels:
-        channel.send(("state", mod_loader.active_mods()))
+        channel.send((work_kind, mod_loader.active_mods()))
         channel.send_bytes(payload)
     _processes, wait = _process_tools()
     pending = deque(countries)
@@ -465,7 +558,6 @@ def _run_countries(channels, payload, countries, progress):
 
     for channel in channels:
         start_next(channel)
-    skipped = progress.total - len(countries)
     while len(plans) < len(countries):
         for channel in wait(channels):
             kind, country, value = channel.recv()
@@ -473,11 +565,11 @@ def _run_countries(channels, payload, countries, progress):
                 raise ChildProcessError(value)
             if kind == "done":
                 plans[country] = value
-                known["orders"][country] = value[0]
-                # A country without a battle ends its plan without publishing reserves.
-                known["reserves"].setdefault(country, {number: fields.get("combat_stance") for number, fields in value[0]["units"]})
-                # Keep the final country pending until the shared order cleanup also finishes.
-                progress.completed = min(skipped + len(plans), progress.total - 1)
+                if work_kind == "orders":
+                    known["orders"][country] = value[0]
+                    # A country without a battle ends its plan without publishing reserves.
+                    known["reserves"].setdefault(country, {number: fields.get("combat_stance") for number, fields in value[0]["units"]})
+                on_progress(len(plans))
                 start_next(channel)
             elif kind == "moved":
                 known["cargo"][country] = value
@@ -491,7 +583,7 @@ def _run_countries(channels, payload, countries, progress):
                 channel.send([(country, known[kind][country]) for country in needed])
     for channel in channels:
         channel.send(("finish", None))
-    return [(country, *plans[country]) for country in countries]
+    return plans
 
 
 def apply_plans(context, plans, nation_units):

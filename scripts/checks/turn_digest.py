@@ -47,7 +47,7 @@ def play_scenario(scenario, turns, output, order_workers=False):
     uuid.uuid4 = lambda: uuid.UUID(int=id_source.getrandbits(128), version=4)
     # Local imports: the seeded uuid4 must be installed before game modules load.
     from data import queries
-    from map_logic.ai import ai_movement, ai_order_workers, ai_tuning
+    from map_logic.ai import ai_construction, ai_movement, ai_order_workers, ai_tuning
     from map_logic.system32 import turn_processor
     from tests import app_harness
     import main
@@ -56,23 +56,25 @@ def play_scenario(scenario, turns, output, order_workers=False):
     if order_workers:
         ai_order_workers.enable()
         # The default scenarios are too small to use workers in the game.
-        ai_tuning.AI_ORDER_WORKER_MIN_UNITS = 0
+        ai_tuning.AI_ORDER_WORKER_MIN_UNITS = ai_tuning.AI_ECONOMY_WORKER_MIN_COUNTRIES = 0
         # Workers get random hash seeds, as in the real game.
         del os.environ["PYTHONHASHSEED"]
-    # The planner gives IDs to temporary units that never reach the map. They
+    # The planners give IDs to temporary units that never reach the map. They
     # use a separate sequence, so planning in workers does not change saved IDs.
-    process_orders = ai_movement.process_ai_unit_orders
     game_ids = uuid.uuid4
     planning_ids = random.Random(SEED + 1)
 
-    def process_orders_with_own_ids(context, **options):
-        uuid.uuid4 = lambda: uuid.UUID(int=planning_ids.getrandbits(128), version=4)
-        try:
-            process_orders(context, **options)
-        finally:
-            uuid.uuid4 = game_ids
+    def with_own_ids(process):
+        def process_with_own_ids(context, **options):
+            uuid.uuid4 = lambda: uuid.UUID(int=planning_ids.getrandbits(128), version=4)
+            try:
+                process(context, **options)
+            finally:
+                uuid.uuid4 = game_ids
+        return process_with_own_ids
 
-    ai_movement.process_ai_unit_orders = process_orders_with_own_ids
+    ai_construction.process_ai_economy_decisions = with_own_ids(ai_construction.process_ai_economy_decisions)
+    ai_movement.process_ai_unit_orders = with_own_ids(ai_movement.process_ai_unit_orders)
     # The check must not call a model or depend on the local LLM setting.
     queries.get_settings()["ai_mode"] = "OFF"
     game = main.Map(load_path=scenario, is_scenario=True)
@@ -137,7 +139,7 @@ def main():
     parser.add_argument("--compare", help="Compare new digests to this JSON file.")
     parser.add_argument("--turns", type=int, default=DEFAULT_TURNS)
     parser.add_argument("--scenario", action="append", help="Scenario path. Repeat for more than one.")
-    parser.add_argument("--order-workers", action="store_true", help="Plan AI unit orders in worker processes.")
+    parser.add_argument("--order-workers", action="store_true", help="Plan AI construction and unit orders in worker processes.")
     parser.add_argument("--child", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.child:
