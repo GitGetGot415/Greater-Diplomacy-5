@@ -752,6 +752,13 @@ class CodePage(Page):
     def start_delete(self):
         """Opens the popup that asks the player to confirm the deletion."""
         dialogs.ask_yes_no("Delete Code", f"Delete the code folder of '{self.maker.mod.name}' and everything in it? This cannot be undone.",
+                           lambda confirmed: self.confirm_delete() if confirmed else None, destructive=True)
+
+    def confirm_delete(self):
+        """Ask again, because the other changes to a mod wait for Save and this one does not."""
+        dialogs.ask_yes_no("Delete Code Permanently",
+                           "Are you sure? This deletes the code right now, not when you save. "
+                           "You cannot get it back by leaving the mod without saving.",
                            lambda confirmed: self.delete() if confirmed else None, destructive=True)
 
     def delete(self):
