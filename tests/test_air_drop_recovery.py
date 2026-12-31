@@ -18,7 +18,7 @@ from map_logic.system32 import (
     turn_processor,
     unit_events,
 )
-from screens.game.battle_screen import Battle_Screen
+from screens.game.battle_view import BattleView
 from screens.game.map import Map
 from tests.air_fixtures import TransportFixture, install_transport_library, make_runtime_save, tile, wing
 from tests.tournament_fixtures import fast_tournament_crypto
@@ -160,7 +160,7 @@ class AirDropRecoveryTests(TransportFixture, unittest.TestCase):
 
     def test_battle_screen_cannot_command_recovering_units(self):
         target = self.land()
-        screen = object.__new__(Battle_Screen)
+        screen = object.__new__(BattleView)
         screen.map_screen = self.game
         screen.province = target
         screen.player = "A"

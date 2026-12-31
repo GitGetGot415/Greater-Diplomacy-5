@@ -2787,9 +2787,9 @@ class AirAppSmokeTests(unittest.TestCase):
         wing(base, "WW1 Tank I", "B")
         loaded.selected_province = base
         loaded.invalidate_map_presentation_cache()
-        battle_screen = Battle_Screen(loaded, base)
+        battle_screen = Battle_Screen(loaded, base, loaded, self.surface.get_rect())
         sidebar_row = loaded._unit_roster_cache[1][2][id(aircraft)]
-        battle_row = battle_screen.combat_row_data[id(aircraft)]
+        battle_row = battle_screen.view.combat_row_data[id(aircraft)]
         self.assertEqual(sidebar_row["attack"], battle_row["attack"])
         self.assertEqual(sidebar_row["profile"]["attack"], 0)
         self.assertEqual(battle_row["profile"]["health"], 0)

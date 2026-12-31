@@ -6,9 +6,8 @@ import pygame
 import data.constants as c
 from data import queries
 from map_logic.actions import unit_actions
-from screens.game.battle_screen import (
-    PANE_FRONT, PANE_RESERVE, PANE_ENEMY, PANE_LANES, UNIT_ICON_GAP, UNIT_ICON_PADDING,
-)
+from screens.game.battle_screen import PANE_ENEMY, PANE_FRONT, PANE_LANES
+from screens.game.battle_view import LANE_ROW_H
 from ui.navigation.screen import Screen
 from ui.widgets.scroll_panes import ScrollPanes
 from ui.widgets.ui_elements import Button, draw_pixel_button, draw_pixel_panel, draw_wrapped_icon_row, make_info_button
@@ -20,6 +19,7 @@ from ui import dialogs
 
 
 DRAG_THRESHOLD = 6
+PANE_RESERVE = "reserve"
 PANE_ENEMY_RESERVE = "enemy_reserve"
 PANE_ENEMY_HELD = "enemy_held"
 PANE_HELD = "held"
@@ -40,7 +40,8 @@ FRONT_GRID_ROWS = 2
 SCROLLBAR_W = 15
 FRONT_SCROLLBAR_H = 9
 FRONT_SCROLLBAR_BOTTOM_INSET = 1
-LANE_ROW_H = 42
+UNIT_ICON_GAP = 4
+UNIT_ICON_PADDING = 6
 PANEL_BORDER = MESSAGE_PANEL_STYLES['contacts']['color']
 ARENA_OPACITY = 180
 # Switch Perspective trades these areas, so each side's cards, captions, and
@@ -68,7 +69,7 @@ HELP_TEXT = (
 
 
 class BattleEditorScreen(ScrollPanes, Screen):
-    """A controller state; the battle overview supplies shared presentation data."""
+    """A controller state that borrows the battle overview's BattleView while it is open."""
 
     title = "Edit Battle"
     title_y = 12
@@ -77,8 +78,7 @@ class BattleEditorScreen(ScrollPanes, Screen):
 
     def __init__(self, overview=None):
         super().__init__()
-        self.overview = self.province = None
-        self.selected_lane = 0
+        self.overview = self.view = self.province = None
         self.drag_unit = None
         self.drag_surface = self.drag_rect = None
         self.drag_start = None
@@ -102,11 +102,11 @@ class BattleEditorScreen(ScrollPanes, Screen):
 
     def start(self, overview):
         self.overview = overview
-        self.map_screen = overview.map_screen
-        self.province = overview.province
-        self.player = overview.player
+        self.view = overview.view
+        self.map_screen = self.view.map_screen
+        self.province = self.view.province
+        self.player = self.view.player
         self.opened_turn = self.map_screen.world.time_manager.total_turns
-        self.selected_lane = overview.selected_lane
         self.done = False
         self.flipped = False
         self._exit_confirmation_open = False
@@ -119,36 +119,27 @@ class BattleEditorScreen(ScrollPanes, Screen):
         self._observed_state = self._source_stamp()
 
     def current(self):
-        lane, near, far = self.overview.current()
+        lane, near, far = self.view.current()
         if lane is not None and self.front_slots is not None:
             near = near._replace(
                 front=[unit for unit in self.front_slots[lane.index] if unit is not None],
                 reserve=self._reserve_units(near))
         return lane, near, far
 
-    def my_units(self):
-        return self.overview.my_units()
-
-    def can_command(self, unit):
-        return self.overview.can_command(unit)
-
-    def is_mine(self, side):
-        return self.overview.is_mine(side)
-
     def seated(self):
         if self.front_slots is None:
-            return self.overview.seated()
+            return self.view.seated()
         seated = {id(unit) for slots in self.front_slots.values() for unit in slots if unit is not None}
-        for lane in self.overview.battle.lanes:
-            _near, far = self.overview.near_far(lane)
+        for lane in self.view.battle.lanes:
+            _near, far = self.view.near_far(lane)
             seated.update(id(unit) for unit in far.front)
         return seated
 
     def _reserve_units(self, side):
         """The editor's bench follows its cards, rather than automatic seating."""
         seated = self.seated()
-        mine = ([unit for unit in self.my_units() if id(unit) not in seated]
-                if self.overview.is_mine(side) else [])
+        mine = ([unit for unit in self.view.my_units() if id(unit) not in seated]
+                if self.view.is_mine(side) else [])
         commanded = {id(unit) for unit in mine}
         rest = [unit for unit in self.province.get('units', [])
                 if queries.get_unit_combat_owner(unit) in side.nations
@@ -232,7 +223,7 @@ class BattleEditorScreen(ScrollPanes, Screen):
                 self.front_slots = None
                 self.province = self.map_screen.world.id_to_province.get(self.province['id'], self.province)
                 self._observed_state = stamp
-            self.overview.province = self.province
+            self.view.province = self.province
         for pane in self.regions:
             self.pane(pane).limit = 0
         automation = self.automation_rect
@@ -253,33 +244,29 @@ class BattleEditorScreen(ScrollPanes, Screen):
         self.elements.extend((organize, perspective, help_button, done))
         if self.overview is None:
             return
-        self.overview.visible = queries.is_province_visible(self.map_screen, self.province['id'])
-        self.overview.selected_lane = self.selected_lane
-        self.overview.rebuild(unit_icon_size=(
+        self.view.rebuild(unit_icon_size=(
             CARD_H - 2 * UNIT_ICON_PADDING,
             CARD_H - fonts.get('small').get_height() - 2 * UNIT_ICON_PADDING))
-        self.selected_lane = self.overview.selected_lane
-        self.battle = self.overview.battle
-        verb = "Edit" if self.my_units() else "View"
+        verb = "Edit" if self.view.my_units() else "View"
         self.title = f"{verb} Battle - Province {self.province['id']}"
-        if not self.overview.visible or not self.battle.lanes:
+        if not self.view.visible or not self.view.battle.lanes:
             return
         if self.front_slots is None:
             # Positions are temporary editor state. Rebuilding the execution
             # preview must not fill vacancies or compact the player's cards.
             self.front_slots = {}
-            for lane in self.battle.lanes:
-                near, far = self.overview.near_far(lane)
+            for lane in self.view.battle.lanes:
+                near, far = self.view.near_far(lane)
                 count = max(lane.slots, len(near.front), len(far.front))
                 self.front_slots[lane.index] = list(near.front) + [None] * (count - len(near.front))
         if placed_unit is not None:
             self._fill_shared_fronts(placed_unit)
         self._lane_rows()
         lane, near, far = self.current()
-        self.lane_outcome = self.overview._estimate_lane_outcome(lane)
+        self.lane_outcome = self.view.estimate_outcome(lane)
         self.outcome_surface = pygame.Surface(self.outcome_rect.size, pygame.SRCALPHA)
-        self.overview._paint_outcome(self.outcome_surface, lane,
-                                     rect=self.outcome_surface.get_rect(), outcome=self.lane_outcome)
+        self.view.draw_outcome(self.outcome_surface, lane,
+                               self.outcome_surface.get_rect(), self.lane_outcome)
         slots = len(self.front_slots[lane.index])
         self._card_grid(PANE_ENEMY, far.front, slots=slots)
         self._card_grid(PANE_FRONT, self.front_slots[lane.index], slots=slots)
@@ -300,7 +287,7 @@ class BattleEditorScreen(ScrollPanes, Screen):
         self._card_grid(PANE_ENEMY_HELD, enemy_held)
         self._card_grid(PANE_RESERVE, reserves)
         self._card_grid(PANE_HELD, held)
-        if self.is_mine(near) or self.is_mine(far):
+        if self.view.is_mine(near) or self.view.is_mine(far):
             near_name, far_name = "YOUR SIDE'S", "ENEMY"
             near_front = "YOUR"
         else:
@@ -321,33 +308,22 @@ class BattleEditorScreen(ScrollPanes, Screen):
     def _lane_rows(self):
         rect = self.regions[PANE_LANES]
         self.row_paint[PANE_LANES] = []
-        for index, y in self.pane_rows(PANE_LANES, len(self.battle.lanes),
+        for index, y in self.pane_rows(PANE_LANES, len(self.view.battle.lanes),
                                        rect.y, rect.height,
                                        row_h=LANE_ROW_H):
-            lane = self.battle.lanes[index]
-            near, far = self.overview.near_far(lane)
+            lane = self.view.battle.lanes[index]
+            near, far = self.view.near_far(lane)
             front_count = sum(unit is not None for unit in self.front_slots[lane.index])
-            mine = self.is_mine(near) or self.is_mine(far)
+            mine = self.view.is_mine(near) or self.view.is_mine(far)
             button = Button(rect.x + GAP, y, (rect.width - SCROLLBAR_W - 2 * GAP, LANE_ROW_H),
                             'blue' if mine else 'grey', '', lambda i=index: self._select(i))
-            button.is_selected = index == self.selected_lane
+            button.is_selected = index == self.view.selected_lane
             self.add_pane_row(PANE_LANES, button)
-            label = pygame.Surface(button.rect.size, pygame.SRCALPHA)
-            font = fonts.get('small')
-            x = 6
-            number = font.render(f"{index + 1}.", True, c.UI_TEXT_LIGHT)
-            label.blit(number, (x, 12))
-            x += number.get_width() + GAP
             # The lower area's side is listed first, following Switch Perspective.
             sides = ((near, front_count), (far, len(far.front)))
             if self.flipped:
                 sides = sides[::-1]
-            for side, _count in sides:
-                owner = self.overview.side_display_nations(side)[0]
-                x = flag_icons.draw_flag_centered(label, owner, self.map_screen.world.nation_data,
-                                                  x, 0, LANE_ROW_H) + GAP
-            tally = font.render(f"{sides[0][1]} v {sides[1][1]}", True, c.UI_TEXT_LIGHT)
-            label.blit(tally, (label.get_width() - tally.get_width() - 5, 12))
+            label = self.view.lane_label(lane, button.rect.size, sides)
             self.lane_labels.append((button.rect, label))
 
     def _card_grid(self, pane, units, slots=None):
@@ -411,7 +387,7 @@ class BattleEditorScreen(ScrollPanes, Screen):
 
     def _card_surface(self, unit, pane, size):
         surface = pygame.Surface(size, pygame.SRCALPHA)
-        mine = self.can_command(unit)
+        mine = self.view.can_command(unit)
         color = battle_card_color(
             frontline=pane in (PANE_FRONT, PANE_ENEMY),
             held=unit.get('combat_stance') == 'RESERVE', controllable=mine)
@@ -421,7 +397,7 @@ class BattleEditorScreen(ScrollPanes, Screen):
         else:
             draw_pixel_panel(surface, surface.get_rect(), color, PANEL_BORDER,
                              gradient_strength=style['gradient_strength'])
-        row = self.overview.combat_row_data[id(unit)]
+        row = self.view.combat_row_data[id(unit)]
         font = fonts.get('small')
         x = flag_icons.draw_flag_centered(surface, unit.get('owner'), self.map_screen.world.nation_data,
                                           5, 3, font.get_height())
@@ -458,7 +434,7 @@ class BattleEditorScreen(ScrollPanes, Screen):
         return surface
 
     def _select(self, index):
-        self.selected_lane = index
+        self.view.selected_lane = index
         for pane in self.regions:
             self.pane(pane).value = 0
         self.refresh_ui()
@@ -546,7 +522,7 @@ class BattleEditorScreen(ScrollPanes, Screen):
                 and self.map_screen.world.id_to_province.get(self.province['id']) is self.province
                 and queries.is_province_visible(self.map_screen, self.province['id'])
                 and self.map_screen.can_select_map_units()
-                and bool(self.my_units()))
+                and bool(self.view.my_units()))
 
     def _source_stamp(self):
         map_ref = self.map_screen
@@ -573,10 +549,10 @@ class BattleEditorScreen(ScrollPanes, Screen):
 
     def _fill_shared_fronts(self, unit):
         """Mirror required shared defense without filling unrelated vacancies."""
-        if self.battle.shares.get(id(unit), 0) < 2:
+        if self.view.battle.shares.get(id(unit), 0) < 2:
             return
-        for lane in self.battle.lanes:
-            near, _far = self.overview.near_far(lane)
+        for lane in self.view.battle.lanes:
+            near, _far = self.view.near_far(lane)
             if not any(current is unit for current in near.front):
                 continue
             slots = self.front_slots[lane.index]
@@ -621,16 +597,16 @@ class BattleEditorScreen(ScrollPanes, Screen):
         if not self.can_edit_now():
             return
         unit_actions.reset_battle_orders(
-            self.map_screen, self.player, self.province, self.my_units())
+            self.map_screen, self.player, self.province, self.view.my_units())
         self.front_slots = None
         self._changed()
 
     def drop_unit(self, unit, pane, replacement=None, slot_index=None):
         """Move a unit to the front, available reserves, or held reserves."""
-        if not self.can_edit_now() or not self.can_command(unit):
+        if not self.can_edit_now() or not self.view.can_command(unit):
             return False
         lane, near, far = self.current()
-        if lane is None or not self.is_mine(near):
+        if lane is None or not self.view.is_mine(near):
             return False
         if pane in (PANE_RESERVE, PANE_HELD):
             hold = pane == PANE_HELD
@@ -653,7 +629,7 @@ class BattleEditorScreen(ScrollPanes, Screen):
                 slot_index = next((index for index, current in enumerate(slots) if current is None), None)
                 if slot_index is None:
                     slot_index = next((index for index in reversed(range(len(slots)))
-                                       if self.can_command(slots[index])
+                                       if self.view.can_command(slots[index])
                                        and queries.get_unit_combat_owner(slots[index]) == nation), None)
             if type(slot_index) is not int or not 0 <= slot_index < len(slots):
                 return False
@@ -663,7 +639,7 @@ class BattleEditorScreen(ScrollPanes, Screen):
             changes = [(unit, target, False)]
             if replacement is not None:
                 if (not any(current is replacement for current in near.front)
-                        or not self.can_command(replacement)
+                        or not self.view.can_command(replacement)
                         or queries.get_unit_combat_owner(replacement) != nation):
                     return False
                 changes.append((replacement, None, False))
@@ -723,7 +699,7 @@ class BattleEditorScreen(ScrollPanes, Screen):
                     and self.can_edit_now()):
                 for pane in EDITABLE_PANES:
                     row = self._row_at(pane, event.pos)
-                    if row is not None and self.can_command(row[1]):
+                    if row is not None and self.view.can_command(row[1]):
                         rect, unit = row
                         self.drag_unit, self.drag_start = unit, event.pos
                         self.drag_stamp = self._source_stamp()
@@ -796,10 +772,10 @@ class BattleEditorScreen(ScrollPanes, Screen):
             return False
         # Read the execution owner's actual arrangement, across every lane;
         # an empty slot alone does not mean enough reserves exist to fill it.
-        self.overview.rebuild()
-        for lane in self.overview.battle.lanes:
+        self.view.rebuild()
+        for lane in self.view.battle.lanes:
             slots = self.front_slots.get(lane.index, ())
-            near, _far = self.overview.near_far(lane)
+            near, _far = self.view.near_far(lane)
             if any(unit is None for unit in slots) and len(near.front) > sum(
                     unit is not None for unit in slots):
                 return True
@@ -810,6 +786,5 @@ class BattleEditorScreen(ScrollPanes, Screen):
         self._organize_confirmation_open = False
         self.cancel_drag()
         if self.overview is not None:
-            self.overview.selected_lane = self.selected_lane
-            self.overview._editor_closed()
+            self.overview.editor_closed()
         super().exit_screen()

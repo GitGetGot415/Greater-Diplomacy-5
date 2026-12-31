@@ -289,4 +289,4 @@ class Tactical_Orders_Screen(UnitCommandControls, Screen):
                                        start_x=view_mode_buttons.RESOURCE_BAR_OFFSET_X)
 
         if self.battle_screen is not None:
-            self.battle_screen.draw_embedded(surface)
+            self.battle_screen.draw(surface)

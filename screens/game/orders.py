@@ -1198,7 +1198,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         army_panel.draw(self.map_screen, surface, orders_screen=self, selected_ids=self._selected_display_ids)
 
         if self.battle_screen is not None:
-            self.battle_screen.draw_embedded(surface)
+            self.battle_screen.draw(surface)
 
     def draw(self, surface):
         """Draw the portrait tooltip above the buttons."""

@@ -13,7 +13,7 @@ from map_logic.actions import unit_actions
 from map_logic.ai import ai_evaluation, ai_movement, ai_order_workers, ai_prompts
 from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, volunteers
 from map_logic.system32 import combat_forecast, combat_processor, combat_rules
-from screens.game.battle_screen import Battle_Screen
+from screens.game.battle_view import BattleView
 from tests.test_ai_orders import GridScreen, fixture_unit
 
 
@@ -302,7 +302,7 @@ class VolunteerTests(unittest.TestCase):
         province["units"] = [volunteer, enemy]
 
         battle = combat_rules.build_battle([province["units"]], game.world.nation_data)
-        screen = object.__new__(Battle_Screen)
+        screen = object.__new__(BattleView)
         screen.player = "A"
         screen.battle = battle
         screen.province = province

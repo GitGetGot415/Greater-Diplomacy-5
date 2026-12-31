@@ -262,7 +262,7 @@ class UnitCommandControls:
                 and previous.opened_turn == game_map.world.time_manager.total_turns):
             # Returning from the full-screen editor keeps the existing Orders
             # workspace, selected units, scroll position, and battle panel.
-            self.target_province = self.battle_screen.province
+            self.target_province = self.battle_screen.view.province
             self.refresh_ui()
             self.battle_screen.refresh_ui()
             return
@@ -301,8 +301,7 @@ class UnitCommandControls:
             return
         if self.battle_screen is None:
             self.battle_screen = battle_screen.Battle_Screen(
-                self.map_screen, self.target_province, origin_screen=self,
-                embedded_rect=self.battle_panel_rect())
+                self.map_screen, self.target_province, self, self.battle_panel_rect())
         self.refresh_ui()
 
     def close_battle_panel(self, panel=None):

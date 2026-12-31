@@ -7,7 +7,6 @@ from ui.camera import camera_handler
 from screens.setup import player_setup
 from data import queries
 from ui import sound_effects
-from screens.game import battle_screen
 from ui.bars import flag_renderer, ui_bars
 
 from ui.panels import sidebar_info, diplomatic_popups, llm_threads_panel, turn_progress
@@ -945,7 +944,7 @@ def _jump_to_view_mode_screen(map_screen, mode, origin=None):
             # import this module for their view-mode row. Every command screen
             # already exists by the time a user can click this control.
             from ui.panels.unit_commands import UnitCommandControls
-            if not isinstance(origin, (UnitCommandControls, battle_screen.Battle_Screen)):
+            if not isinstance(origin, UnitCommandControls):
                 to(orders_state(map_screen))
         else:
             # Orders_Screen already renders fine with nothing to show -- an
