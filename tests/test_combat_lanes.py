@@ -347,7 +347,7 @@ class ReserveTests(unittest.TestCase):
         screen.add_nation("A", at_war_with=["B"])
         screen.add_nation("B", at_war_with=["A"])
 
-        deep = [unit("A", attack=10) for _ in range(c.LANE_SLOTS_TYPICAL + 5)]
+        deep = [unit("A", attack=10) for _ in range(queries.typical_lane_slots() + 5)]
         thin = [unit("B", attack=10)]
         prov = tile(screen, {"A": deep, "B": thin})
 
@@ -355,7 +355,7 @@ class ReserveTests(unittest.TestCase):
         side = side_for(battle, "A")
         reserve_ids = {id(u) for u in side.reserve}
 
-        self.assertEqual(len(side.front), c.LANE_SLOTS_TYPICAL)
+        self.assertEqual(len(side.front), queries.typical_lane_slots())
         self.assertEqual(len(side.reserve), 5)
 
         combat_processor.process_combat(screen)
@@ -363,7 +363,7 @@ class ReserveTests(unittest.TestCase):
         # B's whole volley goes to the front rank; the reserve is untouched, and
         # did not add its attack to A's either.
         self.assertEqual(damage_taken([u for u in deep if id(u) in reserve_ids]), 0)
-        self.assertAlmostEqual(damage_taken(thin), 10.0 * c.LANE_SLOTS_TYPICAL, places=6)
+        self.assertAlmostEqual(damage_taken(thin), 10.0 * queries.typical_lane_slots(), places=6)
 
     def test_depth_no_longer_thins_an_enemy_volley(self):
         """The exploit the lane model closes.
@@ -376,7 +376,7 @@ class ReserveTests(unittest.TestCase):
             screen = StubBattleMap()
             screen.add_nation("A", at_war_with=["B"])
             screen.add_nation("B", at_war_with=["A"])
-            defenders = [unit("A", attack=0) for _ in range(c.LANE_SLOTS_TYPICAL + extra_bodies)]
+            defenders = [unit("A", attack=0) for _ in range(queries.typical_lane_slots() + extra_bodies)]
             attackers = [unit("B", attack=60)]
             tile(screen, {"A": defenders, "B": attackers})
             combat_processor.process_combat(screen)
@@ -398,7 +398,7 @@ class ReserveTests(unittest.TestCase):
 
         held = unit("A", attack=999)
         held["combat_stance"] = "RESERVE"
-        rank = [unit("A", attack=10) for _ in range(c.LANE_SLOTS_TYPICAL)]
+        rank = [unit("A", attack=10) for _ in range(queries.typical_lane_slots())]
         prov = tile(screen, {"A": [held] + rank,
                              "B": [unit("B", attack=10)]})
 
@@ -457,7 +457,7 @@ class CoalitionTests(unittest.TestCase):
         # nobody having spare capacity left, which only holds if this tracks
         # COMBAT_WIDTH rather than a number picked for whatever it was at the
         # time.
-        n = c.LANE_SLOTS_TYPICAL // 2
+        n = queries.typical_lane_slots() // 2
         troops = {name: [unit(name, attack=10) for _ in range(n)]
                   for name in ("BIG", "ALLY", "FOE", "SMALLFOE")}
         return screen, tile(screen, troops, owner="BIG"), troops
@@ -639,7 +639,7 @@ class HeldBackTests(unittest.TestCase):
         held = unit("A", attack=999)
         held["combat_stance"] = "RESERVE"
         prov = tile(screen, {"A": [held] + [unit("A", attack=10)
-                                            for _ in range(c.LANE_SLOTS_TYPICAL)],
+                                            for _ in range(queries.typical_lane_slots())],
                              "B": [unit("B", attack=10)]})
 
         battle = combat_rules.build_battle([prov["units"]], screen.world.nation_data)
@@ -661,11 +661,11 @@ class HeldBackTests(unittest.TestCase):
         # Sized to exactly fill a single duel's per-side cap (like the sibling
         # test above), so "the width isn't shrunk" is actually being tested
         # regardless of how COMBAT_WIDTH is tuned.
-        squad = [unit("A", attack=10) for _ in range(c.LANE_SLOTS_TYPICAL)]
+        squad = [unit("A", attack=10) for _ in range(queries.typical_lane_slots())]
         for u in squad[1:]:
             u["combat_stance"] = "RESERVE"
         prov = tile(screen, {"A": squad,
-                             "B": [unit("B", attack=10) for _ in range(c.LANE_SLOTS_TYPICAL)]})
+                             "B": [unit("B", attack=10) for _ in range(queries.typical_lane_slots())]})
 
         battle = combat_rules.build_battle([prov["units"]], screen.world.nation_data)
         side = side_for(battle, "A")
@@ -796,7 +796,7 @@ class ChargeProbeTests(unittest.TestCase):
 
         garrison = [unit("DEF", attack=1000) for _ in range(3)]
         charge = [unit("ATK", attack=1, health=1)
-                  for _ in range(c.LANE_SLOTS_TYPICAL + 4)]
+                  for _ in range(queries.typical_lane_slots() + 4)]
 
         home = screen.add_province("p1", "DEF", units=garrison)
         away = screen.add_province("p2", "ATK", units=charge)
@@ -845,7 +845,7 @@ class AiRotationTests(unittest.TestCase):
 
         hurt = unit("A", attack=10, health=10)
         hurt["max_health"] = 100
-        fresh = [unit("A", attack=10, health=100) for _ in range(c.LANE_SLOTS_TYPICAL)]
+        fresh = [unit("A", attack=10, health=100) for _ in range(queries.typical_lane_slots())]
         for u in fresh:
             u["max_health"] = 100
         prov = tile(screen, {"A": [hurt] + fresh, "B": [unit("B", attack=10)]})

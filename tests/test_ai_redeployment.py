@@ -7,7 +7,7 @@ of tiles. Its west end is a front with Bruland.
 import unittest
 from unittest.mock import patch
 
-import data.constants as c
+from data import queries
 from map_logic.ai import ai_movement, ai_tuning, ai_world
 from tests.test_ai_orders import GridScreen, fixture_unit
 
@@ -169,7 +169,7 @@ class StrandedUnitTests(RedeploymentTests):
         # The convoys wait at sea between the mainland and an enemy island with one weak defender.
         self.board("Bruland", "Avaria", "Avaria", "Avaria", "Avaria", WATER, WATER, "Bruland")
         self.place(8, "Bruland", attack=1, health=10)
-        ready = [dict(self.place(7, attack=100, health=1000), type="Convoy (Fixture Rifles)") for _ in range(c.LANE_SLOTS_TYPICAL + 2)]
+        ready = [dict(self.place(7, attack=100, health=1000), type="Convoy (Fixture Rifles)") for _ in range(queries.typical_lane_slots() + 2)]
         self.screen.world.id_to_province[7]["units"][:] = ready
 
         def headings():

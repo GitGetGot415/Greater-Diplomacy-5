@@ -448,7 +448,7 @@ AI_STRIKE_SUPPORT_WEIGHT = 4.0
 AI_AIR_COVER_MARGIN = 1.5
 
 # What a unit contributes, given how combat actually resolves:
-#  - only a lane's front rank deals damage -- LANE_SLOTS_TYPICAL of them in an
+#  - only a lane's front rank deals damage -- typical_lane_slots() of them in an
 #    ordinary one-enemy fight -- so offence is raw attack
 #  - incoming damage is split across the enemy front IN THAT LANE, then each
 #    subtracts its own defense flat, so a cheap high-defense body is worth far
@@ -507,7 +507,7 @@ AI_ROLE_DIMINISH = 0.35
 # 2.0 was picked by measurement under the model the lane system replaced, where
 # an extra body always thinned somebody's volley and depth therefore had
 # unbounded if diminishing value. It does not any more: useful line bodies are
-# LANE_SLOTS_TYPICAL x frontline x (AI_RESERVE_DEPTH - 1), which at depth 2.0 is
+# typical_lane_slots() x frontline x (AI_RESERVE_DEPTH - 1), which at depth 2.0 is
 # the same count as the assault target, and a 1:1 spend split is what that
 # implies. That is a derivation, not a measurement -- the harness the old number
 # came from was run offline and does not exist in tests/.

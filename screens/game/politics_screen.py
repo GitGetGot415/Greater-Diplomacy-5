@@ -334,7 +334,7 @@ class Politics_Screen(Screen):
             message = "%s will cancel next turn." % definition["name"]
         else:
             message = "%s activates in %s." % (definition["name"],
-                                                count_label(politics.POLICY_ACTIVATION_TURNS, "turn"))
+                                                count_label(c.POLICY_ACTIVATION_TURNS, "turn"))
         self.map_screen.show_feedback(message)
         self.map_screen.invalidate_map_presentation_cache()
         self.refresh_ui()

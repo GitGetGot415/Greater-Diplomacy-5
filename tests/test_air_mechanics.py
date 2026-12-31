@@ -1040,7 +1040,7 @@ class AirIntegrationTests(unittest.TestCase):
 
         self.assertTrue(politics.activate_or_cancel_policy(nation_data, "A", policy_id))
         self.assertEqual(queries.air_order_radius(self.plane, kind, context=self.game), normal_radius)
-        for _ in range(politics.POLICY_ACTIVATION_TURNS):
+        for _ in range(c.POLICY_ACTIVATION_TURNS):
             politics.tick(self.game)
         self.assertAlmostEqual(queries.air_order_radius(self.plane, kind, context=self.game), normal_radius * boost)
         self.assertIn(target["id"], queries.get_air_targets(self.game, self.plane, self.base, kind))
@@ -1061,7 +1061,7 @@ class AirIntegrationTests(unittest.TestCase):
         infantry = wing(self.base, "Infantry Type 1910")
         baseline_speed = infantry["speed"]
         self.assertTrue(politics.activate_or_cancel_policy(nation_data, "A", policy_id))
-        for _ in range(politics.POLICY_ACTIVATION_TURNS):
+        for _ in range(c.POLICY_ACTIVATION_TURNS):
             politics.tick(self.game)
         queries.apply_library_stats(infantry, queries.get_unit_library(), nation_data)
         infantry["health"] = infantry["max_health"] * 0.5
@@ -2089,7 +2089,7 @@ class AirAppSmokeTests(unittest.TestCase):
         past = game.world.history[str(history_turn)]["nation_data"]["A"]
         past["quality_value"] = -past.pop(politics.QUALITY_VALUE_KEY)
         past["quality_drift"] = 1
-        for _ in range(politics.POLICY_ACTIVATION_TURNS):
+        for _ in range(c.POLICY_ACTIVATION_TURNS):
             owners = politics.tick(game)
             if owners:
                 queries.refresh_unit_stats(game.world.map_data, game.world.nation_data, queries.get_unit_library(game), owners=owners)

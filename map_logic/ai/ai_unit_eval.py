@@ -10,7 +10,7 @@ Everything here is derived instead, and it is derived from how combat actually
 resolves rather than from a general notion of "good stats":
 
   - A tile splits into lanes -- one duel per pair of hostile powers on it --
-    and only a lane's front rank deals damage. LANE_SLOTS_TYPICAL of them in an
+    and only a lane's front rank deals damage. typical_lane_slots() of them in an
     ordinary one-enemy fight (combat_rules.build_battle), so offence is raw
     attack and the unit after that contributes nothing. That is what the role
     targets below are for.
@@ -125,7 +125,7 @@ def air_threat_profile(world, nation, unit_library):
                 cover += attack * bonus
     return (max(0.0, 1.0 - cover / (threat * ai_tuning.AI_AIR_COVER_MARGIN)),
             _mean(float(unit.get("defense", 0)) for unit in raiders),
-            max(1.0, _mean(min(len(units), c.LANE_SLOTS_TYPICAL) for units in threats.values())))
+            max(1.0, _mean(min(len(units), queries.typical_lane_slots()) for units in threats.values())))
 
 
 def spending_budget(econ, stockpile, prices):
@@ -153,7 +153,7 @@ def effective_attack(attack, ctx):
     the enemy's defense contributes literally nothing, however many of them there
     are, and no amount of cheapness fixes that.
 
-    Evaluated for a full front rank of this unit (LANE_SLOTS_TYPICAL of them)
+    Evaluated for a full front rank of this unit (typical_lane_slots() of them)
     rather than one in isolation, because one unit's attack alone almost never
     clears a defense value on its own, while a rank of them routinely does --
     scoring it solo would write off every light unit in the game.
@@ -163,10 +163,10 @@ def effective_attack(attack, ctx):
     never divides that far, and the error runs in the direction that makes deep
     enemy stacks look safe to attack.
     """
-    group = attack * c.LANE_SLOTS_TYPICAL
+    group = attack * queries.typical_lane_slots()
     per_defender = group / max(1.0, ctx.enemy_stack)
     landed = max(0.0, per_defender - ctx.enemy_def) * max(1.0, ctx.enemy_stack)
-    return landed / c.LANE_SLOTS_TYPICAL
+    return landed / queries.typical_lane_slots()
 
 
 # ----------------------------------------------------------------------------
@@ -308,7 +308,7 @@ def evaluate(names, unit_library, ctx):
     share = ctx.volley / max(1.0, ctx.stack)
     air_share = share if ctx.air_volley is None else ctx.air_volley / max(1.0, ctx.stack)
     # Aircraft on one mission share an attack efficiency, so a wing hits below its listed attack.
-    wing_efficiency = queries.air_stack_attack_efficiency(c.LANE_SLOTS_TYPICAL)
+    wing_efficiency = queries.air_stack_attack_efficiency(queries.typical_lane_slots())
 
     raw = {}
     for name in names:
@@ -515,7 +515,7 @@ def role_targets(ctx, naval_need, values=None, owned_pain=0.0):
     exists; without one it falls back to plain counts.
     """
     frontline = max(1.0, float(ctx.frontline))
-    width_cap = max(ai_tuning.AI_MIN_ROLE_TARGET, c.LANE_SLOTS_TYPICAL * frontline)
+    width_cap = max(ai_tuning.AI_MIN_ROLE_TARGET, queries.typical_lane_slots() * frontline)
     depth_cap = max(ai_tuning.AI_MIN_ROLE_TARGET, width_cap * (c.AI_RESERVE_DEPTH - 1.0))
 
     budget = ctx.budget + owned_pain
@@ -654,5 +654,5 @@ def threat_profile(world, nation, unit_library, candidates):
     peers = [unit_library[n] for n in candidates if n in unit_library]
     mean_attack = _mean(float(s.get("attack", 0)) for s in peers)
     mean_defense = _mean(float(s.get("defense", 0)) for s in peers)
-    volley = max(1.0, mean_attack * c.LANE_SLOTS_TYPICAL * ai_tuning.AI_PEACETIME_THREAT_MULTIPLIER)
-    return volley, mean_defense, float(c.LANE_SLOTS_TYPICAL)
+    volley = max(1.0, mean_attack * queries.typical_lane_slots() * ai_tuning.AI_PEACETIME_THREAT_MULTIPLIER)
+    return volley, mean_defense, float(queries.typical_lane_slots())

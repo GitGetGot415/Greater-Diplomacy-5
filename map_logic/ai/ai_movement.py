@@ -74,7 +74,7 @@ def _tile_depth(capacity, tile):
     """
     slots = capacity.get(tile) if capacity else None
     if not slots:
-        slots = c.LANE_SLOTS_TYPICAL
+        slots = queries.typical_lane_slots()
     return max(1.0, slots * c.AI_RESERVE_DEPTH)
 
 
@@ -2879,7 +2879,7 @@ class _Redeployment:
             units = list(self.crossings.sent[goal])
             for _, index in sorted(group):
                 strength = sum(queries.calculate_unit_strength(self.crossings.ashore(unit)) for unit in units)
-                if (len(units) >= c.LANE_SLOTS_TYPICAL and strength >= enemies * ai_tuning.AI_FRONT_STRENGTH_MARGIN
+                if (len(units) >= queries.typical_lane_slots() and strength >= enemies * ai_tuning.AI_FRONT_STRENGTH_MARGIN
                         and self.crossings.holds(goal, units)):
                     extra.append(index)
                 else:

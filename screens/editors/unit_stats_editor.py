@@ -65,7 +65,7 @@ def _number_text(value):
 def _turn_limits(group, name):
     """The (minimum, maximum) whole turns of one slider row."""
     if group == "conversion":
-        return c.MIN_CONVERSION_TURNS, c.MAX_CONVERSION_TURNS
+        return queries.get_conversion_turn_limits(next(action for action, (label, _constant) in queries.CONVERSION_ACTIONS.items() if label == name))
     order = next(order for order, (label, _constant) in queries.ADMINISTRATIVE_ACTIONS.items() if label == name)
     return queries.get_administrative_turn_limits(order)
 

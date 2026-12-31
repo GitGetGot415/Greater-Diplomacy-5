@@ -70,8 +70,6 @@ POLICY_KEY = "domestic_policies"
 POLICY_ACTIVATING = "ACTIVATING"
 POLICY_ACTIVE = "ACTIVE"
 POLICY_CANCELLING = "CANCELLING"
-POLICY_ACTIVATION_TURNS = 2
-POLICY_CANCELLATION_TURNS = 1
 
 POLICY_REQUIREMENTS = {
     "max_politics": (POLITICAL, "<"),
@@ -312,7 +310,7 @@ def activate_or_cancel_policy(nation_data, nation, policy_id):
         # it is just withdrawing this turn's choice -- there is no programme
         # to wind down and no one-turn cancellation delay to show.
         if (current["status"] == POLICY_ACTIVATING
-                and current.get("turns_remaining") == POLICY_ACTIVATION_TURNS):
+                and current.get("turns_remaining") == c.POLICY_ACTIVATION_TURNS):
             states.pop(policy_id, None)
             if not states:
                 stats.pop(POLICY_KEY, None)
@@ -325,7 +323,7 @@ def activate_or_cancel_policy(nation_data, nation, policy_id):
         else:
             states[policy_id] = {
                 "status": POLICY_CANCELLING,
-                "turns_remaining": POLICY_CANCELLATION_TURNS,
+                "turns_remaining": c.POLICY_CANCELLATION_TURNS,
                 "resume_status": current["status"],
                 "resume_turns_remaining": current.get("turns_remaining", 0),
             }
@@ -335,7 +333,7 @@ def activate_or_cancel_policy(nation_data, nation, policy_id):
         return False
     states[policy_id] = {
         "status": POLICY_ACTIVATING,
-        "turns_remaining": POLICY_ACTIVATION_TURNS,
+        "turns_remaining": c.POLICY_ACTIVATION_TURNS,
     }
     return True
 
@@ -381,7 +379,7 @@ def canonicalize_policy_draft(nation_data, nation, requested):
             if desired != POLICY_ACTIVATING or not requirements_met(nation_data, nation, policy_id):
                 raise ValueError("Invalid policy transition.")
             canonical[policy_id] = {"status": POLICY_ACTIVATING,
-                                    "turns_remaining": POLICY_ACTIVATION_TURNS}
+                                    "turns_remaining": c.POLICY_ACTIVATION_TURNS}
             continue
 
         if desired is None or desired == current["status"]:
@@ -389,11 +387,11 @@ def canonicalize_policy_draft(nation_data, nation, requested):
         elif (current["status"] in (POLICY_ACTIVATING, POLICY_ACTIVE)
               and desired == POLICY_CANCELLING):
             if (current["status"] == POLICY_ACTIVATING
-                    and current.get("turns_remaining") == POLICY_ACTIVATION_TURNS):
+                    and current.get("turns_remaining") == c.POLICY_ACTIVATION_TURNS):
                 continue
             canonical[policy_id] = {
                 "status": POLICY_CANCELLING,
-                "turns_remaining": POLICY_CANCELLATION_TURNS,
+                "turns_remaining": c.POLICY_CANCELLATION_TURNS,
                 "resume_status": current["status"],
                 "resume_turns_remaining": current.get("turns_remaining", 0),
             }

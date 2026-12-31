@@ -1185,7 +1185,7 @@ class TournamentMoveTests(unittest.TestCase):
                     self.assertIsNone(state)
                 else:
                     self.assertEqual(state["status"], politics.POLICY_ACTIVATING)
-                    self.assertEqual(state["turns_remaining"], politics.POLICY_ACTIVATION_TURNS)
+                    self.assertEqual(state["turns_remaining"], c.POLICY_ACTIVATION_TURNS)
 
     def test_economic_choices_export_changes_only_the_submitting_country(self):
         host = Host()

@@ -34,7 +34,7 @@ NON_CORE_BUILDING_CENTRE = politics.effect_at("non_core_building_output", c.POLI
 class OutputBonusTests(unittest.TestCase):
     def setUp(self):
         self.library = {
-            "Basic Factory": building(31, 7, 5, "industry"),
+            "Basic Factory": dict(building(31, 7, 5, "industry"), time=len(c.BASIC_FACTORY_CONSTRUCTION_OUTPUT_FRACTIONS) * 4),
             "Factory Lvl 1": dict(building(47, 11, 13, "industry"), research={"tech": "factory", "level": 1}),
             "Workshop": building(19, 3, 2, "industry"),
             "Recruitment Building Lvl 1": building(0, 29, 17, "recruitment"),
@@ -147,7 +147,7 @@ class OutputBonusTests(unittest.TestCase):
     def test_economy_hover_hides_fogged_tile_yield_and_shows_conscription_and_politics(self):
         own = {"id": 1, "owner": "A", "cores": [], "buildings": [],
                "building_queue": [{"order_type": "BUILDING", "item_name": "Basic Factory",
-                                   "turns_remaining": c.BASIC_FACTORY_TURNS}]}
+                                   "turns_remaining": self.library["Basic Factory"]["time"]}]}
         fogged = {"id": 2, "owner": "B", "cores": ["B"], "buildings": []}
         screen = map_double(
             hovered_province=own, secondary_mode="ECONOMY", base_layer="POLITICAL",
@@ -295,14 +295,27 @@ class OutputBonusTests(unittest.TestCase):
         province = self.province(False)
         province["buildings"] = []
         fractions = c.BASIC_FACTORY_CONSTRUCTION_OUTPUT_FRACTIONS
-        for stage, fraction in enumerate(fractions):
-            remaining = c.BASIC_FACTORY_TURNS - stage * (c.BASIC_FACTORY_TURNS // len(fractions)) - 1
-            province["building_queue"] = [{"item_name": "Basic Factory", "turns_remaining": remaining}]
-            for multiplier in (0.7, 1.0, 1.3):
-                output = queries.get_province_building_output(province, {"first": 2}, self.library,
-                                                              factory_multiplier=multiplier)
-                self.assertEqual(output["materials"], int(self.library["Basic Factory"]["prod_materials"]
-                                 * 1.5 ** 2 * multiplier * fraction * NON_CORE_BUILDING_CENTRE))
+        for turns in (len(fractions) * 2, len(fractions) * 4):
+            self.library["Basic Factory"]["time"] = turns
+            for stage, fraction in enumerate(fractions):
+                remaining = turns - stage * (turns // len(fractions)) - 1
+                province["building_queue"] = [{"item_name": "Basic Factory", "turns_remaining": remaining}]
+                for multiplier in (0.7, 1.0, 1.3):
+                    with self.subTest(turns=turns, stage=stage, multiplier=multiplier):
+                        output = queries.get_province_building_output(province, {"first": 2}, self.library,
+                                                                      factory_multiplier=multiplier)
+                        self.assertEqual(output["materials"], int(self.library["Basic Factory"]["prod_materials"]
+                                         * 1.5 ** 2 * multiplier * fraction * NON_CORE_BUILDING_CENTRE))
+
+    def test_every_basic_factory_build_time_gives_a_stage_that_never_goes_back(self):
+        stages = len(c.BASIC_FACTORY_CONSTRUCTION_OUTPUT_FRACTIONS)
+        for turns in range(1, stages * 5):
+            seen = [queries.basic_factory_stage({"turns_remaining": left}, {"Basic Factory": {"time": turns}})
+                    for left in range(turns, -1, -1)]
+            with self.subTest(turns=turns):
+                self.assertEqual(seen, sorted(seen))
+                self.assertEqual(seen[0], 0)
+                self.assertLess(seen[-1], stages)
 
     def test_group_yields_share_prepared_modifiers_for_both_outputs(self):
         self.tree["flat"] = {"max_lvl": 1, "building_output_bonuses": [
@@ -315,7 +328,7 @@ class OutputBonusTests(unittest.TestCase):
         province["building_queue"] = [factory_project, {"item_name": "Recruitment Building Lvl 1"}]
         multipliers = {"factory_multiplier": 1.15, "non_core_multiplier": 0.65}
         modifiers = queries.get_building_output_modifiers(research, self.library)
-        with patch.object(c, "BASIC_FACTORY_TURNS", 6), \
+        with patch.dict(self.library["Basic Factory"], time=6), \
                 patch.object(c, "BASIC_FACTORY_CONSTRUCTION_OUTPUT_FRACTIONS", (0.25, 0.5, 0.75)):
             expected = (
                 queries.get_province_building_output(
@@ -768,6 +781,15 @@ class FactoryResearchContentTests(unittest.TestCase):
         result = queries.canonical_research_selection(country, ["factory"])
         self.assertEqual(result["projects"], [project])
         self.assertEqual(country, before)
+
+    def test_a_country_with_too_many_projects_can_cancel_them_but_not_start_one(self):
+        techs = [f"tech_{index}" for index in range(c.RESEARCH_SLOTS + 3)]
+        tree = {tech: {"max_lvl": 1, "cost": 10, "years": [1800]} for tech in (*techs, "new")}
+        country = {"research": {}, "research_queue": [{"tech_name": tech, "points_remaining": 5} for tech in techs]}
+        kept = queries.canonical_research_selection(country, techs[1:], tree)["projects"]
+        self.assertEqual([project["tech_name"] for project in kept], techs[1:])
+        with self.assertRaises(ValueError):
+            queries.canonical_research_selection(country, [*techs[1:], "new"], tree)
 
     def test_existing_save_and_missing_keys_preserve_research_without_bonus_grants(self):
         completed = queries.edited_research_levels({}, "factory", 9, True)

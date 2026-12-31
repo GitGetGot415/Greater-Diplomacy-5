@@ -5,7 +5,7 @@ A mod's data folder holds up to one file per kind of content. Each file names on
     data/units.json       {"Infantry": {"attack": {"multiply": 1.2}, "cost_materials": {"add": -50}}}
     data/buildings.json   {"Factory": {"prod_materials": {"add": 10}}, "Factory Lvl 3": {"time": 8}}
     data/research.json    {"cavalry": {"cost": {"set": 900}, "unit_training.health": 120}}
-    data/rules.json       {"RATIFICATION_TURNS": 2}
+    data/rules.json       {"RATIFICATION_TURNS": 2, "BASE_YIELDS.manpower": 150}
     data/text.json        {"TIMEOUT": ["No answer.", "Time is up."]}
     data/research_display.json    {"cavalry": {"row": 2, "button_size": [150, 60], "icon_scale": 2.5}}
 
@@ -107,30 +107,83 @@ class Rule(NamedTuple):
     category: str
     minimum: float
     maximum: float
+    #: The group inside the category, for a category with many rules.
+    section: str = None
 
 
-#: {name in data/constants.py: how the Mod Maker shows it}. A data mod can change only these rules.
-#: Every reader must use c.NAME inside a function, because a changed rule applies without a restart.
-#: Mods store the names, so do not rename a rule here without a conversion.
+def _axis_rules(axis, ends, effects):
+    """The rules of one politics axis: the value of each effect at both ends. `effects` has {effect: (label, minimum, maximum)}."""
+    return {f"POLITICS_AXIS_EFFECTS.{axis}.{effect}.{index}": Rule(f"{label} ({end})", "Politics", minimum, maximum, axis.title())
+            for effect, (label, minimum, maximum) in effects.items() for index, end in enumerate(ends)}
+
+
+#: {name in the Game Rules section of data/constants.py: how the Mod Maker shows it}. A data mod can change only these rules.
+#: A dot reads a value inside a table. Every reader must use c.NAME inside a function, because a changed rule applies
+#: without a restart. Mods store the names, so a mod must change when a rule gets another name.
 RULES = {
+    "BASE_YIELDS.manpower": Rule("Province Manpower", "Economy", 0, 1_000_000),
+    "BASE_YIELDS.materials": Rule("Province Materials", "Economy", 0, 1_000_000),
+    "BASE_YIELDS.fuel": Rule("Province Fuel", "Economy", 0, 1_000_000),
+    "COUNTRY_BASE_YIELDS.manpower": Rule("Country Manpower", "Economy", 0, 1_000_000),
+    "COUNTRY_BASE_YIELDS.materials": Rule("Country Materials", "Economy", 0, 1_000_000),
+    "COUNTRY_BASE_YIELDS.fuel": Rule("Country Fuel", "Economy", 0, 1_000_000),
     "CONTESTED_PROVINCE_OUTPUT_MULTIPLIER": Rule("Contested Province Output", "Economy", 0, 1),
-    "CORE_BASE_COST_MANPOWER": Rule("Core Base Cost (Manpower)", "Economy", 0, 1_000_000),
-    "CORE_SCALING_COST_MANPOWER": Rule("Core Extra Cost (Manpower)", "Economy", 0, 1_000_000),
-    "BASIC_FACTORY_BASE_COST_X": Rule("Basic Factory Base Cost", "Economy", 0, 1_000_000),
-    "BASIC_FACTORY_COST_MULTIPLIER": Rule("Basic Factory Extra Cost", "Economy", 0, 1_000_000),
+    "NON_CORE_MULTIPLIERS.manpower": Rule("Non-Core Manpower Output", "Economy", 0, 10),
+    "NON_CORE_MULTIPLIERS.materials": Rule("Non-Core Materials Output", "Economy", 0, 10),
+    "NON_CORE_MULTIPLIERS.fuel": Rule("Non-Core Fuel Output", "Economy", 0, 10),
+    "UPKEEP_MODIFIERS.manpower": Rule("Manpower Upkeep", "Economy", 0, 10),
+    "UPKEEP_MODIFIERS.materials": Rule("Materials Upkeep", "Economy", 0, 10),
+    "UPKEEP_MODIFIERS.fuel": Rule("Fuel Upkeep", "Economy", 0, 10),
+    "GENERAL_RECRUITMENT_BONUS": Rule("General Recruitment Bonus", "Economy", 0, 1_000_000),
+    "RESOURCE_REFINING_BONUS_PER_LVL": Rule("Resource Refining Bonus", "Economy", 0, 10),
+    "FUEL_REFINING_CONVERSION_PER_LVL": Rule("Fuel Refining Bonus", "Economy", 0, 1),
+    "BERGIUS_FUEL_BONUS": Rule("Bergius Process Bonus", "Economy", 0, 1_000_000),
     "CONSCRIPTION_RATIO": Rule("Materials per Manpower", "Economy", 0, 10),
     "FUEL_CONVERSION_RATIO": Rule("Fuel per Materials", "Economy", 0.001, 10),
+    "CORE_BASE_COST_MANPOWER": Rule("Core Base Cost (Manpower)", "Economy", 0, 1_000_000),
+    "CORE_SCALING_COST_MANPOWER": Rule("Core Extra Cost (Manpower)", "Economy", 0, 1_000_000),
+    "CORE_CONSTRUCTION_TURNS": Rule("Turns to Core", "Economy", 1, 1000),
+    "REMOVE_CORE_TURNS": Rule("Turns to Remove Cores", "Economy", 1, 1000),
+    "BASIC_FACTORY_BASE_COST_X": Rule("Basic Factory Base Cost", "Economy", 0, 1_000_000),
+    "BASIC_FACTORY_COST_MULTIPLIER": Rule("Basic Factory Extra Cost", "Economy", 0, 1_000_000),
     "BASE_RESEARCH_POINTS_PER_DAY": Rule("Research Points per Day", "Research", 0, 10_000),
+    "RESEARCH_SLOTS": Rule("Research Slots", "Research", 1, 10),
+    "EARLY_RESEARCH_MULTIPLIER": Rule("Research Speed 1 Year Early", "Research", 0.01, 1),
     "FACTION_RESEARCH_BONUS_PER_MEMBER": Rule("Faction Research Bonus per Member", "Research", 0, 10),
     "FACTION_RESEARCH_BONUS_CAP": Rule("Faction Research Bonus Limit", "Research", 0, 10),
     "CLAIM_TURN_NON_CORE": Rule("Turns to Fabricate a Claim", "Diplomacy", 1, 100),
     "RATIFICATION_TURNS": Rule("Turns to Ratify Peace", "Diplomacy", 1, 100),
     "DEAL_DEMILITARIZE_TURNS": Rule("Demilitarization Turns", "Diplomacy", 1, 1000),
+    "DEAL_MAX_RESOURCE_TURNS": Rule("Turns of Income per Deal", "Diplomacy", 0, 100),
     "FACTION_CHALLENGE_TURNS": Rule("Turns to Challenge a Faction Leader", "Diplomacy", 1, 1000),
     "FACTION_CHALLENGE_MARGIN": Rule("Strength to Challenge a Faction Leader", "Diplomacy", 0, 100),
     "MAX_PUPPET_SIPHON": Rule("Highest Puppet Siphon", "Diplomacy", 0, 1),
+    "ECONOMY_POWER_DIVISOR": Rule("Economy per Point of Strength", "Diplomacy", 1, 1_000_000),
+    "REL_MOD_AT_WAR": Rule("At War", "Relations", -200, 200),
+    "REL_MOD_IN_FACTION": Rule("Same Faction", "Relations", -200, 200),
+    "REL_MOD_RECENT_WAR": Rule("Recent War", "Relations", -200, 200),
+    "REL_MOD_RECENT_FACTION": Rule("Left the Faction", "Relations", -200, 200),
+    "REL_MOD_COMMON_ENEMY": Rule("Common Enemy", "Relations", -200, 200),
+    "REL_MOD_MASTER_OF": Rule("Master's View of a Puppet", "Relations", -200, 200),
+    "REL_MOD_PUPPET_OF": Rule("Puppet's View of the Master", "Relations", -200, 200),
+    "REL_MOD_DEPOSED": Rule("Replaced as Faction Leader", "Relations", -200, 200),
+    "REL_MOD_PER_CLAIM": Rule("Each Claim", "Relations", -200, 0),
+    "REL_MOD_MAX_CLAIM_PENALTY": Rule("Claims Limit", "Relations", -200, 0),
+    "REL_MOD_TRADE_GAIN": Rule("Trade", "Relations", 0, 200),
+    "REL_MOD_MAX_TRADE_GAIN": Rule("Trade Limit", "Relations", 0, 200),
+    "REL_MOD_REMOVE_CORE": Rule("Removed Core", "Relations", -200, 0),
+    "REL_MOD_MAX_REMOVE_CORE_PENALTY": Rule("Removed Cores Limit", "Relations", -200, 0),
     "FORT_DEFENSE_PER_LEVEL": Rule("Fort DEF per Level", "Combat", 0, 1000),
+    "COMBAT_WIDTH": Rule("Combat Width", "Combat", 2, 200),
+    "COMBAT_WIDTH_BY_TERRAIN.mountain": Rule("Combat Width (Mountain)", "Combat", 2, 200),
+    "COMBAT_WIDTH_BY_TERRAIN.plains": Rule("Combat Width (Plains)", "Combat", 2, 200),
+    "MIN_LANE_SLOTS_PER_SIDE": Rule("Fewest Units per Side", "Combat", 1, 100),
+    "SUBMARINE_DAMAGE_BY_TERRAIN.ocean": Rule("Submarine Damage (Ocean)", "Combat", 0, 100),
     "AIR_STACK_EFFICIENCY_PENALTY": Rule("Air Stack Penalty", "Combat", 0, 1),
+    "AIR_STACK_EFFICIENCY_BREAKPOINT": Rule("Large Air Stack Size", "Combat", 0, 1000),
+    "AIR_STACK_LARGE_EFFICIENCY_BASE": Rule("Large Air Stack Efficiency", "Combat", 0, 1),
+    "AIR_STACK_LARGE_EFFICIENCY_PENALTY": Rule("Large Air Stack Penalty", "Combat", 0, 1),
+    "AIR_STACK_MIN_ATTACK_EFFICIENCY": Rule("Lowest Air Stack Efficiency", "Combat", 0, 1),
     "CONSCRIPTION_MAX_DAMAGE_BONUS": Rule("Highest Conscription Damage Bonus", "Combat", 0, 10),
     "CONVOY_MAX_HP": Rule("Convoy HP", "Combat", 1, 1_000_000),
     "CONVOY_ATK": Rule("Convoy ATK", "Combat", 0, 1_000_000),
@@ -138,9 +191,55 @@ RULES = {
     "TRUCK_MAX_HP": Rule("Truck HP", "Combat", 1, 1_000_000),
     "TRUCK_ATK": Rule("Truck ATK", "Combat", 0, 1_000_000),
     "TRUCK_DEF": Rule("Truck DEF", "Combat", 0, 1_000_000),
+    "TRUCK_CONVERT_TURNS": Rule("Truck / Ship Conversion Turns", "Combat", 1, 1000),
+    "AIR_DROP_RECOVERY_TURNS": Rule("Air Drop Recovery Turns", "Combat", 1, 1000),
+    "SUPPLY_ATTRITION_RATE": Rule("HP Loss without Supply", "Combat", 0, 0.9),
     "REBELLION_MIN_MILITIA": Rule("Fewest Rebel Militia", "Rebellions", 1, 100),
     "REBELLION_MAX_MILITIA": Rule("Most Rebel Militia", "Rebellions", 1, 100),
+    "REBELLION_SECONDARY_MILITIA": Rule("Militia in Second Province", "Rebellions", 0, 100),
+    "REBELLION_TERTIARY_MILITIA": Rule("Militia in Third Province", "Rebellions", 0, 100),
     "REBELLION_MAX_SPREAD_DISTANCE": Rule("Rebellion Spread Distance", "Rebellions", 0, 100),
+    "POLITICS_STEP": Rule("Slider Steps per Turn", "Politics", 1, 20, "General"),
+    "POLICY_ACTIVATION_TURNS": Rule("Turns to Start a Policy", "Politics", 1, 100, "General"),
+    "POLICY_CANCELLATION_TURNS": Rule("Turns to Cancel a Policy", "Politics", 1, 100, "General"),
+    **_axis_rules("political", ("Libertarian", "Authoritarian"), {
+        "coring_turns": ("Coring Time", -1000, 1000),
+        "coring_cost": ("Coring Cost", 0, 100),
+        "remove_core_cost": ("Core Removal Cost", 0, 100),
+        "research": ("Research", 0, 100),
+        "reputation": ("Reputation", -200, 200),
+    }),
+    **_axis_rules("economic", ("Planned", "Market"), {
+        "factory_output": ("Factory Output", 0, 100),
+        "deposit_output": ("Deposits", 0, 100),
+        "building_cost": ("Building Cost", 0, 100),
+        "non_core_province_output": ("Non-Core Land", 0, 100),
+        "non_core_building_output": ("Non-Core Buildings", 0, 100),
+    }),
+    **_axis_rules("quality", ("Numerous", "Professional"), {
+        "damage": ("Damage", 0, 100),
+        "tile_manpower": ("Province Manpower", 0, 100),
+        "unit_upkeep": ("Unit Upkeep", 0, 100),
+        "max_health": ("Max HP", 0.1, 100),
+        "research_year_months": ("Research Timing (Months)", -1200, 1200),
+    }),
+    **_axis_rules("strategy", ("Offensive", "Defensive"), {
+        "aircraft_range": ("Aircraft Range", 0, 100),
+        "core_territory_damage": ("Core Damage", 0, 100),
+        "non_core_territory_damage": ("Non-Core Damage", 0, 100),
+        "defense": ("Defense", 0, 100),
+        "fort_cost": ("Fort Cost", 0, 100),
+    }),
+    "AI_WAR_STRENGTH_THRESHOLD": Rule("Border Strength for War", "AI", 0, 100),
+    "AI_GLOBAL_STRENGTH_THRESHOLD": Rule("Total Strength for War", "AI", 0, 100),
+    "AI_DIPLO_COOLDOWN": Rule("Turns between Proposals", "AI", 0, 1000),
+    "AI_WAR_COOLDOWN": Rule("Turns between War Declarations", "AI", 0, 1000),
+    "AI_FACTION_MIN_TENURE": Rule("Turns before Leaving a Faction", "AI", 0, 1000),
+    "AI_WEAK_NEIGHBOR_STRENGTH_RATIO": Rule("Strength of a Weak Neighbor", "AI", 0, 100),
+    "AI_NEARBY_SEA_TILES": Rule("Nearby Sea Distance", "AI", 1, 20),
+    "RANDOM_SCENARIO_MIN_INFANTRY": Rule("Fewest Infantry", "Random Scenarios", 0, 100),
+    "RANDOM_SCENARIO_INFANTRY_PER_TANK": Rule("Infantry per Tank", "Random Scenarios", 0, 100),
+    "RANDOM_SCENARIO_MIN_FACTORIES": Rule("Fewest Factories", "Random Scenarios", 0, 100),
 }
 
 #: The game's own rule values, kept so that turning a mod off restores them.
@@ -639,8 +738,10 @@ def base_rule(name):
 
 def apply_rules(constants):
     """Set the rules in the names of data/constants.py. It calls this once, and reload_content calls it again."""
-    for name in RULES:
-        constants[name] = _base_rules.setdefault(name, constants[name])
+    # Tables change in place, because the game keeps references to them.
+    places = {name: _find_field(constants, name) for name in RULES}
+    for name, (table, key) in places.items():
+        table[key] = _base_rules.setdefault(name, table[key])
     for mod in mod_loader.active_mods():
         messages = []
         for name, change in mod.data.get(RULES_FILE, {}).items():
@@ -648,8 +749,9 @@ def apply_rules(constants):
             if rule is None:
                 messages.append(f"rules: there is no {name}")
                 continue
+            table, key = places[name]
             try:
-                constants[name] = changed_value(constants[name], change, rule.minimum, rule.maximum)
+                table[key] = changed_value(table[key], change, rule.minimum, rule.maximum)
             except ValueError as problem:
                 messages.append(f"rules: {name}: {problem}")
         _report(mod.id, RULES_FILE, messages)

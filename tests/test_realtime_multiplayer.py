@@ -2211,7 +2211,7 @@ class RealtimeStrategicCommandCoverageTests(unittest.TestCase):
         }
         canonical = driver.validate_draft("A", [preferences])[0]
         self.assertEqual(canonical[politics.POLICY_KEY][policy_id]["turns_remaining"],
-                         politics.POLICY_ACTIVATION_TURNS)
+                         c.POLICY_ACTIVATION_TURNS)
 
         async def no_op(*_args, **_kwargs):
             pass

@@ -72,7 +72,7 @@ def get_max_fuel_conversion(nation_data_block):
     """Determines the maximum allowed Mat-to-Fuel conversion slider value based on tech."""
     res = nation_data_block.get("research", {})
     lvl = res.get("fuel_refining", 0)
-    return lvl * c.FUEL_REFINING_CONVERSION_PER_LVL
+    return min(c.MAX_CONVERSION_SLIDER_VAL, lvl * c.FUEL_REFINING_CONVERSION_PER_LVL)
 
 
 def get_conscription_rate(country):
@@ -240,9 +240,10 @@ ADMINISTRATIVE_TURN_LIMITS = {
 
 
 def get_administrative_turn_limits(order_type):
-    """The (minimum, maximum) turns a scenario may set for one administrative action."""
+    """The (minimum, maximum) turns a scenario may set for one administrative action. A mod can put the default outside them."""
     low, high = ADMINISTRATIVE_TURN_LIMITS[order_type]
-    return getattr(c, low), getattr(c, high)
+    default = getattr(c, ADMINISTRATIVE_ACTIONS[order_type][1])
+    return min(getattr(c, low), default), max(getattr(c, high), default)
 
 
 def get_administrative_library():
@@ -273,6 +274,12 @@ CONVERSION_ACTIONS = {
 }
 
 
+def get_conversion_turn_limits(action):
+    """The (minimum, maximum) turns a scenario may set for one conversion. A mod can put the default outside them."""
+    default = getattr(c, CONVERSION_ACTIONS[action][1])
+    return min(c.MIN_CONVERSION_TURNS, default), max(c.MAX_CONVERSION_TURNS, default)
+
+
 def get_conversion_turns(action, scenario_settings=None):
     """Read a scenario timer within the editor's limits. Older saves use defaults."""
     name, constant = CONVERSION_ACTIONS[action]
@@ -281,7 +288,8 @@ def get_conversion_turns(action, scenario_settings=None):
     # Settings can come from older saves or manually edited scenario files.
     if type(raw) is not int:
         raw = getattr(c, constant)
-    return max(c.MIN_CONVERSION_TURNS, min(c.MAX_CONVERSION_TURNS, raw))
+    low, high = get_conversion_turn_limits(action)
+    return max(low, min(high, raw))
 
 
 def get_conversion_library():
@@ -353,7 +361,7 @@ def get_core_cost(nation, map_data, scenario_settings, nation_data):
                                    * politics.axis_effect(nation_data, nation, "coring_cost"))),
         "cost_materials": 0,
         "cost_fuel": 0,
-        "time": turns + int(round(politics.axis_effect(nation_data, nation, "coring_turns"))),
+        "time": max(1, turns + int(round(politics.axis_effect(nation_data, nation, "coring_turns")))),
         "group": "administration"
     }
 
@@ -759,6 +767,14 @@ def get_building_output(building_name, research, building_library=None, *, conte
             for res in c.ECON_RESOURCE_KEYS}
 
 
+def basic_factory_stage(project, building_library):
+    """The stage of a Basic Factory that is under construction, from 0. Its output and its picture grow with each stage."""
+    stages = len(c.BASIC_FACTORY_CONSTRUCTION_OUTPUT_FRACTIONS)
+    turns = building_library.get("Basic Factory", {}).get("time", stages)
+    elapsed = turns - project.get("turns_remaining", turns)
+    return int(max(0, min(stages - 1, elapsed // max(1, turns // stages))))
+
+
 def get_province_building_output(province, research, building_library=None, *, context=None, multipliers=None, modifiers=None, factory_multiplier=1.0,
                                  non_core_multiplier=None):
     """Apply building bonuses and territory penalties, including factory construction yields.
@@ -784,13 +800,10 @@ def get_province_building_output(province, research, building_library=None, *, c
             output[res] += int(yields[res] * territory_mult)
     for project in province.get("building_queue", []):
         if project.get("item_name") == "Basic Factory":
-            remaining = project.get("turns_remaining", c.BASIC_FACTORY_TURNS)
-            fractions = c.BASIC_FACTORY_CONSTRUCTION_OUTPUT_FRACTIONS
-            stage_turns = max(1, c.BASIC_FACTORY_TURNS // len(fractions))
-            stage = int(max(0, min(len(fractions) - 1, (c.BASIC_FACTORY_TURNS - remaining) // stage_turns)))
+            fraction = c.BASIC_FACTORY_CONSTRUCTION_OUTPUT_FRACTIONS[basic_factory_stage(project, building_library)]
             materials = queries.get_building_output("Basic Factory", research, building_library, context=context,
                                            multipliers=multipliers, modifiers=modifiers, factory_multiplier=factory_multiplier)["materials"]
-            output["materials"] += int(materials * fractions[stage] * territory_mult)
+            output["materials"] += int(materials * fraction * territory_mult)
     return output
 
 

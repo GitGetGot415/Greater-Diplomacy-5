@@ -132,7 +132,7 @@ def _rank_for_nation(available_techs, ai_name, data, econ, world,
     frontline = len(world.land_border_tiles.get(ai_name, ())) if world else 1
 
     ctx = ai_unit_eval.context(
-        prices, volley=volley, stack=max(1.0, c.LANE_SLOTS_TYPICAL),
+        prices, volley=volley, stack=max(1.0, queries.typical_lane_slots()),
         enemy_def=enemy_def, enemy_stack=enemy_stack,
         frontline=max(1, frontline),
         air_pressure=air_pressure, air_enemy_def=air_enemy_def, air_enemy_stack=air_enemy_stack,

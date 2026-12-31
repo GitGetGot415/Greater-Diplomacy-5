@@ -80,7 +80,7 @@ class TilePressureTests(WidthTestCase):
     def test_an_unmeasured_tile_falls_back_to_a_typical_lane(self):
         """A quiet border has no fight to measure, so it is worth the fight that
         would open there if one started."""
-        typical = c.LANE_SLOTS_TYPICAL * c.AI_RESERVE_DEPTH
+        typical = queries.typical_lane_slots() * c.AI_RESERVE_DEPTH
         self.assertEqual(ai_movement._tile_pressure({}, {99: typical - 1}, 99)[0], 0)
         self.assertEqual(ai_movement._tile_pressure({}, {99: typical}, 99)[0], 1)
 
@@ -239,7 +239,7 @@ class CapacityIsRoomNotGarrisonTests(unittest.TestCase):
         return combat_rules.nation_front_capacity("A", prov, screen.world.nation_data)
 
     def test_a_lone_defender_is_told_the_whole_lane_is_open_to_it(self):
-        self.assertEqual(self.capacity(1, 8), c.LANE_SLOTS_TYPICAL)
+        self.assertEqual(self.capacity(1, 8), queries.typical_lane_slots())
 
     def test_an_empty_front_uses_its_terrain_width(self):
         from map_logic.system32 import combat_rules
@@ -272,14 +272,14 @@ class CapacityIsRoomNotGarrisonTests(unittest.TestCase):
     def test_the_answer_does_not_depend_on_how_many_we_brought(self):
         """The bug in one assertion: capacity used to track the garrison."""
         self.assertEqual({self.capacity(n, 8) for n in (1, 2, 3, 6, 7)},
-                         {c.LANE_SLOTS_TYPICAL})
+                         {queries.typical_lane_slots()})
 
     def test_a_battle_tile_is_not_saturated_by_its_own_garrison(self):
         """_tile_depth is capacity x AI_RESERVE_DEPTH, and a one-man tile used
         to saturate at two -- so one reserve joined and the rest walked away."""
         depth = ai_movement._tile_depth({1: self.capacity(1, 8)}, 1)
         self.assertGreater(depth, 2)
-        self.assertEqual(depth, c.LANE_SLOTS_TYPICAL * c.AI_RESERVE_DEPTH)
+        self.assertEqual(depth, queries.typical_lane_slots() * c.AI_RESERVE_DEPTH)
 
     def test_allies_already_holding_the_line_still_take_their_share(self):
         """Raising our demand must not take width off an ally who has bodies
@@ -301,7 +301,7 @@ class CapacityIsRoomNotGarrisonTests(unittest.TestCase):
 
         self.assertLess(
             combat_rules.nation_front_capacity("A", prov, screen.world.nation_data),
-            c.LANE_SLOTS_TYPICAL)
+            queries.typical_lane_slots())
 
 
 class ReserveFlowTests(unittest.TestCase):
@@ -361,14 +361,14 @@ class ReserveFlowTests(unittest.TestCase):
         """Not a cliff -- the weight scales with the share of the tile still
         empty, so the reserve is split against the other things wanting it."""
         thin = self.marching_to(self.orders_for(1), 1)
-        half = self.marching_to(self.orders_for(c.LANE_SLOTS_TYPICAL), 1)
+        half = self.marching_to(self.orders_for(queries.typical_lane_slots()), 1)
         self.assertGreater(thin, half)
         self.assertGreater(half, 0)
 
     def test_a_full_front_and_relief_pulls_nobody(self):
         """The cap is the point of the whole mechanism -- bodies past the relief
         rank absorb nothing at all while they wait, so they go somewhere useful."""
-        rear = self.orders_for(int(c.LANE_SLOTS_TYPICAL * c.AI_RESERVE_DEPTH))
+        rear = self.orders_for(int(queries.typical_lane_slots() * c.AI_RESERVE_DEPTH))
         self.assertEqual(self.marching_to(rear, 1), 0)
         self.assertEqual(self.marching_to(rear, 6), 8)
 

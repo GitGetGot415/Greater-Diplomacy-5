@@ -193,7 +193,7 @@ class PoliticsScreenEditGuardTests(unittest.TestCase):
         nation_data = screen.map_screen.world.nation_data
         active_id = "civilian_fixture"
         self.assertTrue(politics.activate_or_cancel_policy(nation_data, "A", active_id))
-        for _ in range(politics.POLICY_ACTIVATION_TURNS):
+        for _ in range(c.POLICY_ACTIVATION_TURNS):
             politics.tick(screen.map_screen)
         research_before = politics.research_multiplier(nation_data, "A")
 
@@ -521,7 +521,7 @@ class PolicyTests(unittest.TestCase):
 
     def activate_and_finish(self, screen, policy_id):
         self.assertTrue(politics.activate_or_cancel_policy(screen.world.nation_data, "A", policy_id))
-        for _ in range(politics.POLICY_ACTIVATION_TURNS):
+        for _ in range(c.POLICY_ACTIVATION_TURNS):
             politics.tick(screen)
 
     def test_policy_requirements_are_strict(self):
@@ -613,7 +613,7 @@ class PolicyTests(unittest.TestCase):
         politics.activate_or_cancel_policy(screen.world.nation_data, "A", "civilian_fixture")
         politics.activate_or_cancel_policy(screen.world.nation_data, "A", "industry_fixture")
 
-        for _ in range(politics.POLICY_ACTIVATION_TURNS):
+        for _ in range(c.POLICY_ACTIVATION_TURNS):
             politics.tick(screen)
 
         self.assertEqual(politics.policy_state(screen.world.nation_data, "A", "civilian_fixture")["status"],
@@ -641,7 +641,7 @@ class PolicyTests(unittest.TestCase):
         screen.world.map_data = {1: {"units": list(units.values())}}
         for policy_id in ("health_fixture", "land_stats_fixture"):
             self.assertTrue(politics.activate_or_cancel_policy(nation_data, "A", policy_id))
-        for _ in range(politics.POLICY_ACTIVATION_TURNS - 1):
+        for _ in range(c.POLICY_ACTIVATION_TURNS - 1):
             self.assertEqual(politics.tick(screen), set())
         self.assertEqual(queries.create_unit_dict("Ground", "A", library, nation_data)["speed"], base["speed"])
 
@@ -701,7 +701,7 @@ class PolicyTests(unittest.TestCase):
         game.world.map_data[1]["units"] = [ground]
         ground["order"]["path"] = [2, 3]
         self.assertTrue(politics.activate_or_cancel_policy(game.world.nation_data, "A", "land_stats_fixture"))
-        for _ in range(politics.POLICY_ACTIVATION_TURNS - 1):
+        for _ in range(c.POLICY_ACTIVATION_TURNS - 1):
             politics.tick(game)
 
         with patch.object(queries, "get_unit_library", return_value=library):

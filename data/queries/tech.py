@@ -125,7 +125,7 @@ def get_tech_unlocks(tech_key, level, *, context=None, unit_unlocks=None):
     if tech_key == "bergius_process" and level == 1:
         unlocks.append(f"+{c.BERGIUS_FUEL_BONUS} Base Fuel/Turn")
     elif tech_key == "fuel_refining":
-        limit = int(level * c.FUEL_REFINING_CONVERSION_PER_LVL * 100)
+        limit = int(queries.get_max_fuel_conversion({"research": {tech_key: level}}) * 100)
         unlocks.append(f"Max Mat-to-Fuel Conversion: {limit}%")
         
     if tech_key == "general_recruitment":
@@ -226,7 +226,7 @@ def _best_unit_for_role(player_research, unit_library, role, preference_list, *,
     candidates = ai_unit_eval.buildable_units(player_research, unit_library)
     if candidates:
         prices = {res: 1.0 for res in ai_unit_eval.RESOURCES}
-        ctx = ai_unit_eval.context(prices, volley=1000.0, stack=c.LANE_SLOTS_TYPICAL)
+        ctx = ai_unit_eval.context(prices, volley=1000.0, stack=queries.typical_lane_slots())
         best = ai_unit_eval.best_by_role(
             ai_unit_eval.evaluate(candidates, unit_library, ctx), role)
         if best:
@@ -327,7 +327,7 @@ def build_research_project(tech_name, points_remaining):
 
 def canonical_research_selection(country_data, requested, tech_tree=None, *, context=None):
     """Preview an ordered selection using authoritative progress and prerequisites."""
-    if (not isinstance(requested, list) or len(requested) > c.RESEARCH_SLOTS or
+    if (not isinstance(requested, list) or
             any(not isinstance(tech, str) for tech in requested) or
             len(set(requested)) != len(requested)):
         raise ValueError("Invalid research selection.")
@@ -342,6 +342,9 @@ def canonical_research_selection(country_data, requested, tech_tree=None, *, con
         raise ValueError("Invalid authoritative research queue.")
     running = {project.get("tech_name"): project for project in current_queue
                if isinstance(project, dict) and isinstance(project.get("tech_name"), str)}
+    # A mod that is off now can have given more slots. The country can still cancel those projects one at a time.
+    if len(requested) > c.RESEARCH_SLOTS and not running.keys() >= set(requested):
+        raise ValueError("Invalid research selection.")
     progress = copy.deepcopy(country_data.get("research_progress", {}))
     if not isinstance(progress, dict):
         progress = {}
@@ -634,7 +637,7 @@ def get_research_multiplier(current_exact_year, target_year):
     """
     years_ahead = target_year - current_exact_year
     if years_ahead > 0:
-        return 0.5 ** years_ahead
+        return c.EARLY_RESEARCH_MULTIPLIER ** years_ahead
     return 1.0
 
 

@@ -31,10 +31,10 @@ from map_logic.ai import ai_unit_eval
 
 
 #: Techs whose whole effect is a flat economic bonus per level, mapped to the
-#: resource and the per-level amount. Building output upgrades use research data.
+#: resource and the rule with the per-level amount. Building output upgrades use research data.
 FLAT_ECONOMY_TECHS = {
-    "general_recruitment": ("manpower", float(c.GENERAL_RECRUITMENT_BONUS)),
-    "bergius_process": ("fuel", float(c.BERGIUS_FUEL_BONUS)),
+    "general_recruitment": ("manpower", "GENERAL_RECRUITMENT_BONUS"),
+    "bergius_process": ("fuel", "BERGIUS_FUEL_BONUS"),
 }
 
 #: Memo for "which units does one more level of this tech unlock", which depends
@@ -272,8 +272,8 @@ def economy_gain(tech_key, level, prices, building_library, income, built=None, 
 
     flat = FLAT_ECONOMY_TECHS.get(tech_key)
     if flat:
-        resource, amount = flat
-        return max(0.0, prices[resource] * amount)
+        resource, rule = flat
+        return max(0.0, prices[resource] * getattr(c, rule))
 
     if tech_key == "resource_refining":
         # A percentage multiplier, so its worth scales with what is already

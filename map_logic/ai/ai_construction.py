@@ -1079,7 +1079,7 @@ def process_ai_economy_decisions(context, *, countries=None, prioritize_naval_re
         unit_prices = ai_unit_eval.resource_prices(econ, data)
         unit_ctx = ai_unit_eval.context(
             unit_prices,
-            volley=volley, stack=max(1.0, c.LANE_SLOTS_TYPICAL),
+            volley=volley, stack=max(1.0, queries.typical_lane_slots()),
             enemy_def=enemy_def, enemy_stack=enemy_stack,
             frontline=max(1, frontline), coast=coast,
             air_pressure=air_pressure, air_enemy_def=air_enemy_def, air_enemy_stack=air_enemy_stack,

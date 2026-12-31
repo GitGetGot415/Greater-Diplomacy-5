@@ -20,6 +20,14 @@ MILITARY_STRENGTH_HEALTH_DIVISOR = 10.0
 SOLDIERS_PER_MANPOWER = 10
 
 
+def typical_lane_slots():
+    """Slots per side in a typical lane: one lane, one enemy, which is what most fights are.
+
+    The AI reasons with this number, since it cannot know in advance how many ways a tile will split.
+    """
+    return c.COMBAT_WIDTH // 2
+
+
 def rank_combat_nations_by_health(units):
     """Rank combat nations by the same cascade used for land capture.
 
@@ -141,7 +149,7 @@ def get_top_attackers(units, count=None):
     combat_rules.build_battle can answer. This used to be the one place combat
     width was applied, which is why the drift is worth naming here.
     """
-    if count is None: count = c.LANE_SLOTS_TYPICAL
+    if count is None: count = typical_lane_slots()
     return sorted(units, key=lambda x: x.get("attack", c.DEFAULT_UNIT_ATK), reverse=True)[:count]
 
 

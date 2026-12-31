@@ -169,7 +169,7 @@ class ModMakerScreen(ModalScreen):
     COLUMNS_H = 24
     FIELD_H = 28
     # Columns of a value row, from the left edge of the values.
-    GAME_X, OPERATION_X, FIELD_X, RESULT_X = 260, 440, 500, 620
+    GAME_X, OPERATION_X, FIELD_X, RESULT_X = 300, 440, 500, 620
     OPERATION_W, FIELD_W, RESET_W = 50, 110, 70
     DETAIL_W = 620
     LEVEL_W, VIEW_W = 120, 180
@@ -487,7 +487,7 @@ class ModMakerScreen(ModalScreen):
     def value_rows(self):
         """Every number and On/Off value of the open item, or of its open level."""
         if self.category == mod_changes.RULES_FILE:
-            return [ValueRow((mod_changes.RULES_FILE, name), rule.label, [mod_changes.base_rule(name)], rule.minimum, rule.maximum)
+            return [ValueRow((mod_changes.RULES_FILE, name), rule.label, [mod_changes.base_rule(name)], rule.minimum, rule.maximum, rule.section)
                     for name, rule in mod_changes.RULES.items() if rule.category == self.item]
         cache_key = CATEGORIES[self.category].cache_key
         library, members, rows = self.content.library(cache_key), self.level_names(), []

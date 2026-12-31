@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 
 import data.constants as c
+from data import queries
 from map_logic.ai import ai_tuning
 from map_logic.ai import ai_unit_eval as ue
 
@@ -307,7 +308,7 @@ class CompositionTests(unittest.TestCase):
         """Only a lane's front rank fires, so that is exactly how many assault
         units a frontline tile is worth."""
         targets = ue.role_targets(context(frontline=4.0), naval_need=0)
-        self.assertEqual(targets[ue.ROLE_ASSAULT], c.LANE_SLOTS_TYPICAL * 4.0)
+        self.assertEqual(targets[ue.ROLE_ASSAULT], queries.typical_lane_slots() * 4.0)
 
     def test_depth_is_capped_at_the_relief_rank(self):
         """New under lanes. A body past the relief rank cannot reach a front
@@ -316,7 +317,7 @@ class CompositionTests(unittest.TestCase):
         targets = ue.role_targets(context(frontline=4.0), naval_need=0)
         self.assertLessEqual(
             targets[ue.ROLE_LINE],
-            c.LANE_SLOTS_TYPICAL * 4.0 * (c.AI_RESERVE_DEPTH - 1.0))
+            queries.typical_lane_slots() * 4.0 * (c.AI_RESERVE_DEPTH - 1.0))
 
     def test_a_landlocked_nation_wants_no_navy(self):
         targets = ue.role_targets(context(), naval_need=0)
@@ -410,7 +411,6 @@ class BuildableTests(unittest.TestCase):
                         for base in ("Test Ship", "Test Tank") for level in (1, 2, 3)}
 
     def test_only_the_top_tier_of_each_family_is_offered(self):
-        from data import queries
         library = self.library
         research = {"test_ship": 2, "test_tank": 3}
         names = ue.buildable_units(research, library)
@@ -419,7 +419,6 @@ class BuildableTests(unittest.TestCase):
         self.assertEqual(ships, ["Test Ship II"])
 
     def test_nothing_researched_yields_nothing_or_only_free_units(self):
-        from data import queries
         library = self.library
         for name in ue.buildable_units({}, library):
             self.assertTrue(queries.is_unit_unlocked(name, {}), name)

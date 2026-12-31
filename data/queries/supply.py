@@ -15,7 +15,6 @@ from data.state_access import session_for, world_for
 
 
 _COMBAT_SUPPLY = ContextVar("combat_supply", default=None)
-_ATTRITION_RATE = 0.10
 _ROUTE_PROJECTION_LIMIT = 24
 # Forecasts test many blockades of the same few areas, and an area map is small.
 _AREA_MAP_LIMIT = 512
@@ -1066,7 +1065,7 @@ def freeze_combat_supply(context, *, snapshot=None):
 def apply_supply_attrition(context, supply_drops=()):
     snapshot = SupplySnapshot(context).with_supply_drops(supply_drops)
     # Resolve all rates before changing upkeep demand through HP loss.
-    losses = [(data, data.unit["health"] * _ATTRITION_RATE * (1.0 - snapshot.status(data.unit).readiness))
+    losses = [(data, data.unit["health"] * c.SUPPLY_ATTRITION_RATE * (1.0 - snapshot.status(data.unit).readiness))
               for data in snapshot.unit_data.values()]
     for data, loss in losses:
         if loss > 0:

@@ -224,7 +224,7 @@ class OneVolleyPerNationTests(unittest.TestCase):
 
         # One more unit than the lane can seat. sorted() puts the weakest last,
         # so it is the one left in reserve and it adds nothing to the volley.
-        squad = [unit("A", attack=10) for _ in range(c.LANE_SLOTS_TYPICAL)]
+        squad = [unit("A", attack=10) for _ in range(queries.typical_lane_slots())]
         squad.append(unit("A", attack=1))
         target = [unit("B", attack=0)]
         screen.add_province("p1", "A", units=squad + target)
@@ -232,7 +232,7 @@ class OneVolleyPerNationTests(unittest.TestCase):
         combat_processor.process_combat(screen)
 
         self.assertAlmostEqual(damage_taken(target),
-                               10.0 * c.LANE_SLOTS_TYPICAL, places=6)
+                               10.0 * queries.typical_lane_slots(), places=6)
 
     def test_a_dying_nation_still_fires_this_turn(self):
         screen = StubBattleMap()

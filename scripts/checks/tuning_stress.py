@@ -109,14 +109,14 @@ class ConstantScaler(ast.NodeTransformer):
 
 
 class MidpointScaler(ast.NodeTransformer):
-    def visit_Tuple(self, node):
+    def visit_List(self, node):
         """Bring both ends 10% closer to their middle, which keeps each end's sign."""
         ends = ast.literal_eval(node)
         middle = sum(ends) / 2
         moved = [middle + (end - middle) * 0.9 for end in ends]
         if all(isinstance(end, int) for end in ends):
             moved = [round(end) for end in moved]
-        return ast.copy_location(ast.Constant(tuple(moved)), node)
+        return ast.copy_location(ast.parse(repr(moved), mode="eval").body, node)
 
 
 def install_scaled_constants():

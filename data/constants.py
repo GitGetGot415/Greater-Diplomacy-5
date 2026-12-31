@@ -80,18 +80,245 @@ TACTICAL_IMPACT_SECONDS = 0.18
 COUNTRY_NAME_MAX_LENGTH = 50
 
 
-# Economy Data
+# ==========================================
+# GAME RULES
+# ==========================================
+# Every number in this section is a rule that a mod can change, in the order of the Rules page of the Mod Maker.
+# RULES in data/mod_changes.py gives each one its label and limits. Add a number to both places.
+# A changed rule applies without a restart. Read it as c.NAME inside a function, and never keep a copy.
+
+# --- Economy ---
+# What each province gives per turn.
 BASE_YIELDS = {
     "manpower": 100,
     "materials": 10,
     "fuel": 2
 }
+# What each country gets per turn, whatever its size.
+COUNTRY_BASE_YIELDS = {
+    "manpower": 200,
+    "materials": 100,
+    "fuel": 0
+}
 CONTESTED_PROVINCE_OUTPUT_MULTIPLIER = 0.5
-
-GENERAL_RECRUITMENT_BONUS = 5 # Add this
-
+# Non-core penalties
+NON_CORE_MULTIPLIERS = {
+    "manpower": 0.1,
+    "materials": 0.5,
+    "fuel": 0.5
+}
+# The share of a unit's cost that it needs each turn.
+UPKEEP_MODIFIERS = {
+    "manpower": 0.10,
+    "materials": 0.05,
+    "fuel": 0.40
+}
+GENERAL_RECRUITMENT_BONUS = 5 # Manpower for each province, per level
 RESOURCE_REFINING_BONUS_PER_LVL = 0.1 # +10% natural resource income per level
+FUEL_REFINING_CONVERSION_PER_LVL = 0.01
+BERGIUS_FUEL_BONUS = 100
+CONSCRIPTION_RATIO = 0.2 # 5 manpower -> 1 material
+FUEL_CONVERSION_RATIO = 0.1 # 10 materials -> 1 fuel
+CORE_BASE_COST_MANPOWER = 1000
+CORE_SCALING_COST_MANPOWER = 500
+# Defaults. A scenario can set its own turns.
+CORE_CONSTRUCTION_TURNS = 24
+REMOVE_CORE_TURNS = 2
+BASIC_FACTORY_BASE_COST_X = 4000
+BASIC_FACTORY_COST_MULTIPLIER = 1000
 
+# --- Research ---
+BASE_RESEARCH_POINTS_PER_DAY = 10
+RESEARCH_SLOTS = 3 # Number of techs a nation can research simultaneously
+# The speed of a research one year before its date. It applies again for each more year.
+EARLY_RESEARCH_MULTIPLIER = 0.5
+# Faction partners that have already completed the exact tech level being
+# researched share their findings. Each partner makes research points 10% more
+# effective; five or more partners reach the 50% cap.
+FACTION_RESEARCH_BONUS_PER_MEMBER = 0.10
+FACTION_RESEARCH_BONUS_CAP = 0.50
+
+# --- Diplomacy ---
+CLAIM_TURN_NON_CORE = 2
+#: Turns a human faction member has to answer before silence counts as consent.
+RATIFICATION_TURNS = 1
+DEAL_DEMILITARIZE_TURNS = 6         # how long a demilitarization clause runs
+#: How many turns of raw output one deal may move, per resource and per payer.
+#:
+#: The number in the box used to mean nothing. Both halves of paying clamped to
+#: the payer's stockpile -- escrow when the offer went out, delivery when it was
+#: signed -- so a promise of 99,999,999 materials was priced at 99,999,999 and
+#: collected at whatever was in the bank. Anything could be bought with money
+#: that did not exist.
+#:
+#: A term is now capped at what a nation actually produces, and collected in
+#: full: see deal.resource_cap and the payment loop in deal_effects.execute.
+#: One turn also bounds the debt that collection can leave behind, because the
+#: income arriving next turn is the same figure that set the ceiling.
+DEAL_MAX_RESOURCE_TURNS = 1
+# Who runs a faction was decided once, by whoever founded it, and could never
+# change: a member that grew into the strongest power in its own bloc still had
+# to ask its founder's permission to negotiate, and the founder still spoke for
+# everyone at the peace table. Leadership is now something a member can take.
+#
+# The two numbers are what stop it being a revolving door. A challenger has to
+# outweigh the leader by half again -- not merely edge ahead, which two
+# comparable powers do to each other constantly as units are built and lost --
+# and it has to hold that lead for six consecutive turns, with the count reset
+# by the first turn it does not. See map_logic/diplomacy/faction_leadership.py.
+FACTION_CHALLENGE_TURNS = 6
+FACTION_CHALLENGE_MARGIN = 1.5
+MAX_PUPPET_SIPHON = 0.50
+# A nation's strength is its army strength plus its weighted income per turn
+# (never its stockpile) divided by this number. Faction leadership, the war score, the peace table,
+# and the AI's war checks all use it. A smaller number makes economy count more.
+ECONOMY_POWER_DIVISOR = 10
+
+# --- Relations ---
+REL_MOD_AT_WAR = -100
+REL_MOD_IN_FACTION = 80
+REL_MOD_RECENT_WAR = -20
+REL_MOD_RECENT_FACTION = -20
+REL_MOD_COMMON_ENEMY = 20
+# How a puppet and its master regard each other. Asymmetric on purpose: a
+# master is fonder of the puppet it installed than the puppet is of the master.
+REL_MOD_MASTER_OF = 50   # our view of a nation we puppeted
+REL_MOD_PUPPET_OF = 20   # our view of the nation that puppeted us
+#: How a deposed faction leader regards the member that took the chair. One-way
+#: on purpose, unlike walking out of a faction: the rest of the bloc did not
+#: lose anything, and did not have a say either.
+REL_MOD_DEPOSED = -40
+REL_MOD_PER_CLAIM = -5
+REL_MOD_MAX_CLAIM_PENALTY = -50
+# Goodwill from a completed trade. A country that gains a full turn of its own
+# materials and fuel income gets the first value, and smaller gains get a share
+# of it. Trades stack up to the second value.
+REL_MOD_TRADE_GAIN = 20
+REL_MOD_MAX_TRADE_GAIN = 30
+REL_MOD_REMOVE_CORE = -30
+REL_MOD_MAX_REMOVE_CORE_PENALTY = -150
+
+# --- Combat ---
+FORT_DEFENSE_PER_LEVEL = 10
+# A tile does not fight as one pot. It splits into lanes -- one duel per pair of
+# hostile powers standing on it -- and these three numbers decide how many units
+# get to be in those duels. See map_logic/system32/combat_rules.py.
+#
+# Width covers ground and sea combat across every lane, rather than each nation.
+# Flying missions have no width limit. Terrain can override width in
+# combat_rules.combat_width_for_terrain.
+COMBAT_WIDTH = 16
+COMBAT_WIDTH_BY_TERRAIN = {
+    "mountain": 12,
+    "plains": 20,
+}
+# Floor on a lane's per-side allowance, so a two-unit ally is never squeezed out
+# of the fight by a fifty-unit one. When lanes * 2 * this exceeds COMBAT_WIDTH
+# the floor wins and the tile fields more than COMBAT_WIDTH -- at 12/2 that
+# needs four separate duels on one tile.
+MIN_LANE_SLOTS_PER_SIDE = 2
+# Submarine attack multiplier on the tile the submarine fights on. Terrain that
+# is not listed has no effect. See combat_rules.terrain_damage_multiplier.
+SUBMARINE_DAMAGE_BY_TERRAIN = {
+    "ocean": 2.0,
+}
+# Flying stacks have no width limit. These constants control attack efficiency.
+AIR_STACK_EFFICIENCY_PENALTY = 0.15
+AIR_STACK_EFFICIENCY_BREAKPOINT = 17
+AIR_STACK_LARGE_EFFICIENCY_BASE = 0.60
+AIR_STACK_LARGE_EFFICIENCY_PENALTY = 0.05
+AIR_STACK_MIN_ATTACK_EFFICIENCY = 0.25
+CONSCRIPTION_MAX_DAMAGE_BONUS = 0.20
+CONVOY_MAX_HP = 1000
+CONVOY_ATK = 100
+CONVOY_DEF = 0
+TRUCK_MAX_HP = 1000
+TRUCK_ATK = 100
+TRUCK_DEF = 0
+# Defaults. A scenario can set its own turns.
+TRUCK_CONVERT_TURNS = 2
+# Recovery includes landing and this many subsequent complete turns.
+AIR_DROP_RECOVERY_TURNS = 2
+# The share of its HP that a unit without any supply loses each turn.
+SUPPLY_ATTRITION_RATE = 0.10
+
+# --- Rebellions ---
+REBELLION_MIN_MILITIA = 4
+REBELLION_MAX_MILITIA = 8
+REBELLION_SECONDARY_MILITIA = 2
+REBELLION_TERTIARY_MILITIA = 1
+REBELLION_MAX_SPREAD_DISTANCE = 3
+
+# --- Politics (map_logic/politics.py) ---
+POLITICS_STEP = 1               # distance per processed turn on each axis
+POLICY_ACTIVATION_TURNS = 2
+POLICY_CANCELLATION_TURNS = 1
+# Every axis effect, as [value at POLITICS_MIN, value at POLITICS_MAX]. A
+# position between the ends interpolates linearly. Effect names are unique
+# across axes, so a name alone identifies its axis.
+POLITICS_AXIS_EFFECTS = {
+    "political": {
+        "coring_turns": [10, -10],          # added to the scenario's coring turns
+        "coring_cost": [1.2, 0.8],
+        "remove_core_cost": [1.2, 0.8],     # removing cores keeps its scenario turns
+        "research": [1.5, 0.5],             # normal research; funded research bypasses it
+        "reputation": [10, -10],            # added to every other country's opinion of this one
+    },
+    "economic": {
+        "factory_output": [0.8, 1.2],       # factories (group "industry") only, on any territory
+        "deposit_output": [0.8, 1.2],       # natural resource deposits only
+        "building_cost": [0.7, 1.3],        # every building except forts
+        "non_core_province_output": [2.0, 0.0],  # multiplies NON_CORE_MULTIPLIERS on tiles and deposits; not buildings
+        "non_core_building_output": [0.6, 0.4],  # every building's output on non-core territory
+    },
+    "quality": {
+        "damage": [0.8, 1.2],
+        "tile_manpower": [1.5, 0.5],        # core and non-core province tiles only
+        "unit_upkeep": [0.5, 1.5],          # the whole upkeep bill: manpower, materials and fuel
+        "max_health": [0.8, 1.2],
+        "research_year_months": [-10, 10],  # the ahead-of-time penalty treats the date as this many months later
+    },
+    "strategy": {
+        "aircraft_range": [1.2, 0.8],
+        # Core and non-core damage are separate so two countries with different
+        # strategies each keep their own modifier in either one's territory.
+        "core_territory_damage": [1.0, 1.2],
+        "non_core_territory_damage": [1.0, 0.8],
+        "defense": [0.9, 1.1],              # unit defense and fort defense
+        "fort_cost": [1.5, 0.5],
+    },
+}
+
+# --- AI ---
+AI_WAR_STRENGTH_THRESHOLD = 1.2 # AI must be 20% stronger on the shared border to declare war
+AI_GLOBAL_STRENGTH_THRESHOLD = 0.8 # AI must have at least 80% of the target's total alliance + economic power to consider war
+AI_DIPLO_COOLDOWN = 12 # How many turns before AI can retry a rejected/ignored proactive diplomatic action. -1 means infinite.
+AI_WAR_COOLDOWN = 12
+# How long an AI must have been in a faction before it will consider walking
+# out. Nothing in the game measured membership at all: the LLM could answer a
+# message with {"action": "LEAVE_FACTION"} and that was the entire process, no
+# war state, no relations, no delay. In saves/"what happened to the allies" the
+# United Kingdom and then the United States each left the Allies that way, ~14
+# turns apart, and each dragged its puppets with it -- which is the whole of how
+# a faction of thirteen became a faction of six with the rest sitting in a rival
+# bloc. Applies to the AI only; a player may still leave whenever they like.
+AI_FACTION_MIN_TENURE = 15
+AI_WEAK_NEIGHBOR_STRENGTH_RATIO = 0.60 # Target must be this much weaker (e.g. 60% of AI's power) to be bullied with claims
+AI_NEARBY_SEA_TILES = 3 # Longest water crossing considered nearby for AI claims and wars
+
+# --- Random Scenarios ---
+RANDOM_SCENARIO_MIN_INFANTRY = 3 # Minimum ground army before buying ships/tanks
+# Infantry bought per tank in a random scenario's starting army, multiplied by the
+# country's manpower-to-materials income ratio, so manpower-rich countries field more infantry.
+RANDOM_SCENARIO_INFANTRY_PER_TANK = 1
+RANDOM_SCENARIO_MIN_FACTORIES = 2 # Minimum factories a country should spawn with
+
+# ==========================================
+# END OF GAME RULES
+# ==========================================
+
+
+# Economy Data
 # Shared resource ordering used across economy and UI calculations.
 # ECON_RESOURCE_KEYS is the canonical order for anything that touches all three;
 # TRADE_RESOURCE_KEYS is the subset nations can actually hand to each other.
@@ -110,40 +337,11 @@ NATURAL_RESOURCE_OUTPUTS = {
     "Fish": "manpower",
 }
 
-COUNTRY_BASE_YIELDS = {
-    "manpower": 200,
-    "materials": 100,
-    "fuel": 0
-}
-
-BERGIUS_FUEL_BONUS = 100
-
-UPKEEP_MODIFIERS = {
-    "manpower": 0.10,
-    "materials": 0.05,
-    "fuel": 0.40
-}
-
 # reminder that base days per turn is the scenario default
 # days per turn is what the game actually does
 # if the days per turn is set to default then it uses the scenario default
 DEFAULT_DAYS_PER_TURN = get_starting_value("random_setup", "base_days_per_turn")
 DAYS_PER_TURN_OPTIONS = ["Default", 5, 10, 15, 30]
-
-# Non-core penalties
-NON_CORE_MULTIPLIERS = {
-    "manpower": 0.1,
-    "materials": 0.5,
-    "fuel": 0.5
-}
-
-CORE_BASE_COST_MANPOWER = 1000
-CORE_SCALING_COST_MANPOWER = 500
-
-CORE_CONSTRUCTION_TURNS = 24
-
-REMOVE_CORE_TURNS = 2
-
 
 # Show the sky checkerboard's reflection on the ocean. The pattern follows
 # the map camera's position, zoom, and tilt. Disabled by default.
@@ -285,10 +483,6 @@ OLLAMA_JSON_SUPPORTED_MODELS = ["llama", "mistral", "phi", "gemma"]
 # ==========================================
 
 DEFAULT_STARTING_FACTORY = "Basic Factory"
-BASIC_FACTORY_BASE_COST_X = 4000
-BASIC_FACTORY_COST_MULTIPLIER = 1000
-BASIC_FACTORY_TURNS = 20
-
 # controls how much material income a Basic Factory produces while it is still being built
 BASIC_FACTORY_CONSTRUCTION_OUTPUT_FRACTIONS = (0.16, 0.32, 0.48, 0.64, 0.8)
 
@@ -296,7 +490,6 @@ BASIC_FACTORY_CONSTRUCTION_OUTPUT_FRACTIONS = (0.16, 0.32, 0.48, 0.64, 0.8)
 # also the amount of defense they provide to friendly units during combat on
 # the tile.
 FORT_MAX_LEVEL = 20
-FORT_DEFENSE_PER_LEVEL = 10
 
 # ==========================================
 # ECONOMY SCREEN
@@ -306,12 +499,7 @@ DEFAULT_CONSCRIPTION_RATE = get_starting_value("country_defaults", "conscription
 DEFAULT_FUEL_CONVERSION_RATE = get_starting_value("country_defaults", "mat_to_fuel_slider")
 DEFAULT_RESEARCH_FUNDING_RATE = get_starting_value("country_defaults", "research_funding_slider")
 
-FUEL_REFINING_CONVERSION_PER_LVL = 0.01
-
 MAX_CONVERSION_SLIDER_VAL = 0.50
-CONSCRIPTION_RATIO = 0.2 # 5 manpower -> 1 material
-CONSCRIPTION_MAX_DAMAGE_BONUS = 0.20
-FUEL_CONVERSION_RATIO = 0.1 # 10 materials -> 1 fuel
 
 # ==========================================
 # AUDIO DEFAULTS
@@ -387,23 +575,10 @@ TACTICAL_INDEPENDENCE_STOCKPILE = {"manpower": 1000, "materials": 1000, "fuel": 
 
 TACTICAL_DEFAULT_YEAR = START_YEAR
 
-BASE_RESEARCH_POINTS_PER_DAY = 10
-RESEARCH_SLOTS = 3 # Number of techs a nation can research simultaneously
-
-# Faction partners that have already completed the exact tech level being
-# researched share their findings. Each partner makes research points 10% more
-# effective; five or more partners reach the 50% cap.
 FACTION_NAME_MAX_LENGTH = 60
-FACTION_RESEARCH_BONUS_PER_MEMBER = 0.10
-FACTION_RESEARCH_BONUS_CAP = 0.50
 
 # Random Scenario Settings
 RANDOM_SCENARIO_SPAWN_UNITS = True
-RANDOM_SCENARIO_MIN_INFANTRY = 3 # Minimum ground army before buying ships/tanks
-# Infantry bought per tank in a random scenario's starting army, multiplied by the
-# country's manpower-to-materials income ratio, so manpower-rich countries field more infantry.
-RANDOM_SCENARIO_INFANTRY_PER_TANK = 1
-RANDOM_SCENARIO_MIN_FACTORIES = 2 # Minimum factories a country should spawn with
 RANDOM_SCENARIO_DEFAULT_ISLAND_FILTER = get_starting_value("random_setup", "island_filter")
 RANDOM_SCENARIO_MAX_ISLAND_FILTER = 50
 RANDOM_SCENARIO_SINGLE_TILE_START = get_starting_value("random_setup", "single_tile_start")
@@ -431,7 +606,6 @@ DATED_UNIT_RESEARCH_TRACKS = ("infantry_type", "cavalry", "militia", "artillery"
 # ==========================================
 
 CLAIM_TURN_CORE = 1
-CLAIM_TURN_NON_CORE = 2
 
 WARGOAL_TAKE_CLAIMS = "Take Claims"
 WARGOAL_NO_CB = "No Casus Belli"
@@ -486,36 +660,9 @@ DEAL_VALUE_OCCUPIED_MULT = 0.6      # already under the receiver's guns
 DEAL_VALUE_RESOURCE_PRICES = {"materials": 0.02, "fuel": 0.05, "manpower": 0.03}
 DEAL_VALUE_VASSAL_FRACTION = 0.75   # of everything the subject owns
 DEAL_VALUE_DEMILITARIZE_PER_TURN = 60.0
-DEAL_DEMILITARIZE_TURNS = 6         # how long a demilitarization clause runs
 DEAL_VALUE_MILITARY_ACCESS = 200.0
 DEAL_VALUE_FACTION_EXIT = 800.0
 DEAL_VALUE_WAR_EXIT = 500.0
-
-#: How many turns of raw output one deal may move, per resource and per payer.
-#:
-#: The number in the box used to mean nothing. Both halves of paying clamped to
-#: the payer's stockpile -- escrow when the offer went out, delivery when it was
-#: signed -- so a promise of 99,999,999 materials was priced at 99,999,999 and
-#: collected at whatever was in the bank. Anything could be bought with money
-#: that did not exist.
-#:
-#: A term is now capped at what a nation actually produces, and collected in
-#: full: see deal.resource_cap and the payment loop in deal_effects.execute.
-#: One turn also bounds the debt that collection can leave behind, because the
-#: income arriving next turn is the same figure that set the ceiling.
-DEAL_MAX_RESOURCE_TURNS = 1
-
-# ==========================================
-# WAR SCORE (LEVERAGE)
-# ==========================================
-# How strong a hand each side is holding at the peace table, 0..1 and summing to
-# 1 across the two. Advisory: it is shown to the player and weighed heavily by
-# the AI, but nothing is forbidden by it -- an outrageous demand is refused
-# rather than disallowed.
-
-
-#: Turns a human faction member has to answer before silence counts as consent.
-RATIFICATION_TURNS = 1
 
 # ==========================================
 # PUPPET SETTINGS
@@ -526,7 +673,6 @@ PUPPET_TYPE_INTEGRATED = "Integrated"
 # Independent is a release choice. Independent countries store no puppet type.
 PUPPET_RELEASE_INDEPENDENT = "Independent"
 PUPPET_RELEASE_TYPES = (PUPPET_TYPE_INTEGRATED, PUPPET_TYPE_AUTONOMOUS, PUPPET_RELEASE_INDEPENDENT)
-MAX_PUPPET_SIPHON = 0.50
 
 # ==========================================
 # UNIT OBSOLESCENCE
@@ -855,35 +1001,6 @@ def _gen_roman(n):
 ROMAN_NUMERALS = {i: _gen_roman(i) for i in range(1, 101)}
 
 
-# ==========================================
-# COMBAT WIDTH
-# ==========================================
-# A tile does not fight as one pot. It splits into lanes -- one duel per pair of
-# hostile powers standing on it -- and these three numbers decide how many units
-# get to be in those duels. See map_logic/system32/combat_rules.py.
-
-# Width covers ground and sea combat across every lane, rather than each nation.
-# Flying missions have no width limit. Terrain can override width in
-# combat_rules.combat_width_for_terrain.
-COMBAT_WIDTH = 16
-COMBAT_WIDTH_BY_TERRAIN = {
-    "mountain": 12,
-    "plains": 20,
-}
-
-# Submarine attack multiplier on the tile the submarine fights on. Terrain that
-# is not listed has no effect. See combat_rules.terrain_damage_multiplier.
-SUBMARINE_DAMAGE_BY_TERRAIN = {
-    "ocean": 2.0,
-}
-
-# Flying stacks have no width limit. These constants control attack efficiency.
-AIR_STACK_EFFICIENCY_PENALTY = 0.15
-AIR_STACK_EFFICIENCY_BREAKPOINT = 17
-AIR_STACK_LARGE_EFFICIENCY_BASE = 0.60
-AIR_STACK_LARGE_EFFICIENCY_PENALTY = 0.05
-AIR_STACK_MIN_ATTACK_EFFICIENCY = 0.25
-
 # What a unit at 0% health still deals, as a fraction of its full attack. Damage
 # scales linearly between this floor (at 0% health) and 1.0 (at 100% health) --
 # see combat_rules.health_damage_multiplier. 0 means a dying unit deals no
@@ -904,17 +1021,6 @@ DEFAULT_DAMAGE_AT_ZERO_HEALTH = DAMAGE_AT_ZERO_HEALTH
 # the default for a reset scenario. Active overrides belong to each world.
 DEFENSE_AT_ZERO_HEALTH = get_starting_value("scenario_settings.json", "defense_at_zero_health")
 DEFAULT_DEFENSE_AT_ZERO_HEALTH = DEFENSE_AT_ZERO_HEALTH
-
-# Floor on a lane's per-side allowance, so a two-unit ally is never squeezed out
-# of the fight by a fifty-unit one. When lanes * 2 * this exceeds COMBAT_WIDTH
-# the floor wins and the tile fields more than COMBAT_WIDTH -- at 12/2 that
-# needs four separate duels on one tile.
-MIN_LANE_SLOTS_PER_SIDE = 2
-
-# Slots per side in a typical lane: one lane, one enemy, which is what most
-# fights are. This is the number the AI reasons with, since it cannot know in
-# advance how many ways a tile will split.
-LANE_SLOTS_TYPICAL = COMBAT_WIDTH // 2
 
 # ==========================================
 # BOMBARDMENT
@@ -941,16 +1047,8 @@ DEFAULT_BOMBARDMENT_RANGE = 1
 
 
 # ==========================================
-# CONVOY & TRUCK LOGIC
+# TURN TIMER LIMITS
 # ==========================================
-
-CONVOY_MAX_HP = 1000
-TRUCK_MAX_HP = 1000
-CONVOY_ATK = 100
-TRUCK_ATK = 100
-CONVOY_DEF = 0
-TRUCK_DEF = 0
-TRUCK_CONVERT_TURNS = 2
 
 # The editor and shared rules use the same inclusive timing limits.
 MIN_CONVERSION_TURNS = 1
@@ -962,9 +1060,6 @@ MIN_CORE_CONSTRUCTION_TURNS = 12
 MAX_CORE_CONSTRUCTION_TURNS = 24
 MIN_REMOVE_CORE_TURNS = 1
 MAX_REMOVE_CORE_TURNS = 9
-
-# Recovery includes landing and this many subsequent complete turns.
-AIR_DROP_RECOVERY_TURNS = 2
 
 # Orders that span more than one turn and are therefore a standing commitment,
 # not a plan to be re-derived. The AI wipes its units' orders every turn so it
@@ -1060,23 +1155,6 @@ SPECTATOR_CAN_EDIT_APPEARANCE = True
 DEFAULT_AI_PERSONALITY_SEED = "greater-diplomacy-5"
 
 
-AI_WAR_STRENGTH_THRESHOLD = 1.2 # AI must be 20% stronger on the shared border to declare war
-AI_GLOBAL_STRENGTH_THRESHOLD = 0.8 # AI must have at least 80% of the target's total alliance + economic power to consider war
-AI_DIPLO_COOLDOWN = 12
-
-# How long an AI must have been in a faction before it will consider walking
-# out. Nothing in the game measured membership at all: the LLM could answer a
-# message with {"action": "LEAVE_FACTION"} and that was the entire process, no
-# war state, no relations, no delay. In saves/"what happened to the allies" the
-# United Kingdom and then the United States each left the Allies that way, ~14
-# turns apart, and each dragged its puppets with it -- which is the whole of how
-# a faction of thirteen became a faction of six with the rest sitting in a rival
-# bloc. Applies to the AI only; a player may still leave whenever they like.
-AI_FACTION_MIN_TENURE = 15 # How many turns before AI can retry a rejected/ignored proactive diplomatic action. -1 means infinite.
-AI_WAR_COOLDOWN = 12
-AI_WEAK_NEIGHBOR_STRENGTH_RATIO = 0.60 # Target must be this much weaker (e.g. 60% of AI's power) to be bullied with claims
-AI_NEARBY_SEA_TILES = 3 # Longest water crossing considered nearby for AI claims and wars
-
 # ==========================================
 # POLITICS (map_logic/politics.py, map_logic/ai/ai_politics.py)
 # ==========================================
@@ -1087,43 +1165,7 @@ AI_NEARBY_SEA_TILES = 3 # Longest water crossing considered nearby for AI claims
 POLITICS_MIN = -10              # libertarian / planned / numerous / offensive
 POLITICS_MAX = 10               # authoritarian / market / professional / defensive
 POLITICS_START = 0              # the centre of every axis
-POLITICS_STEP = 1               # distance per processed turn on each axis
 
-# Every axis effect, as (value at POLITICS_MIN, value at POLITICS_MAX). A
-# position between the ends interpolates linearly. Effect names are unique
-# across axes, so a name alone identifies its axis.
-POLITICS_AXIS_EFFECTS = {
-    "political": {
-        "coring_turns": (10, -10),          # added to the scenario's coring turns
-        "coring_cost": (1.2, 0.8),
-        "remove_core_cost": (1.2, 0.8),     # removing cores keeps its scenario turns
-        "research": (1.5, 0.5),             # normal research; funded research bypasses it
-        "reputation": (10, -10),            # added to every other country's opinion of this one
-    },
-    "economic": {
-        "factory_output": (0.8, 1.2),       # factories (group "industry") only, on any territory
-        "deposit_output": (0.8, 1.2),       # natural resource deposits only
-        "building_cost": (0.7, 1.3),        # every building except forts
-        "non_core_province_output": (2.0, 0.0),  # multiplies NON_CORE_MULTIPLIERS on tiles and deposits; not buildings
-        "non_core_building_output": (0.6, 0.4),  # every building's output on non-core territory
-    },
-    "quality": {
-        "damage": (0.8, 1.2),
-        "tile_manpower": (1.5, 0.5),        # core and non-core province tiles only
-        "unit_upkeep": (0.5, 1.5),          # the whole upkeep bill: manpower, materials and fuel
-        "max_health": (0.8, 1.2),
-        "research_year_months": (-10, 10),  # the ahead-of-time penalty treats the date as this many months later
-    },
-    "strategy": {
-        "aircraft_range": (1.2, 0.8),
-        # Core and non-core damage are separate so two countries with different
-        # strategies each keep their own modifier in either one's territory.
-        "core_territory_damage": (1.0, 1.2),
-        "non_core_territory_damage": (1.0, 0.8),
-        "defense": (0.9, 1.1),              # unit defense and fort defense
-        "fort_cost": (1.5, 0.5),
-    },
-}
 # ==========================================
 # LLM DIRECTOR (map_logic/ai/ai_director.py)
 # ==========================================
@@ -1148,31 +1190,6 @@ AI_OPINION_CHANGE_MAX = 20
 
 TURNS_TO_WAIT_BEFORE_WAR = get_starting_value("scenario_settings.json", "turns_to_wait_before_war") # Turns the AI waits before declaring wars
 AI_WAR_DECLARATION_CHANCE = get_starting_value("scenario_settings.json", "ai_war_declaration_chance") # Chance to declare war when conditions are met
-
-# ==========================================
-# NATION STRENGTH
-# ==========================================
-# A nation's strength is its army strength plus its weighted income per turn
-# (never its stockpile) divided by this number. Faction leadership, the war score, the peace table,
-# and the AI's war checks all use it. A smaller number makes economy count more.
-ECONOMY_POWER_DIVISOR = 10
-
-# ==========================================
-# FACTION LEADERSHIP
-# ==========================================
-# Who runs a faction was decided once, by whoever founded it, and could never
-# change: a member that grew into the strongest power in its own bloc still had
-# to ask its founder's permission to negotiate, and the founder still spoke for
-# everyone at the peace table. Leadership is now something a member can take.
-#
-# The two numbers are what stop it being a revolving door. A challenger has to
-# outweigh the leader by half again -- not merely edge ahead, which two
-# comparable powers do to each other constantly as units are built and lost --
-# and it has to hold that lead for six consecutive turns, with the count reset
-# by the first turn it does not. See map_logic/diplomacy/faction_leadership.py.
-FACTION_CHALLENGE_MARGIN = 1.5
-FACTION_CHALLENGE_TURNS = 6
-
 
 # Distraction Weight
 # How much the AI values the strength of their target's current enemies. 
@@ -1259,47 +1276,8 @@ FACTION_REQUEST_ACTIONS = ("CREATE_FACTION", "JOIN_FACTION_REQ")
 
 
 # ==========================================
-# RELATION MODIFIERS & COLORS
-# ==========================================
-
-REL_MOD_AT_WAR = -100
-REL_MOD_IN_FACTION = 80
-REL_MOD_RECENT_WAR = -20
-REL_MOD_RECENT_FACTION = -20
-REL_MOD_COMMON_ENEMY = 20
-
-# How a puppet and its master regard each other. Asymmetric on purpose: a
-# master is fonder of the puppet it installed than the puppet is of the master.
-REL_MOD_MASTER_OF = 50   # our view of a nation we puppeted
-REL_MOD_PUPPET_OF = 20   # our view of the nation that puppeted us
-
-#: How a deposed faction leader regards the member that took the chair. One-way
-#: on purpose, unlike walking out of a faction: the rest of the bloc did not
-#: lose anything, and did not have a say either.
-REL_MOD_DEPOSED = -40
-
-REL_MOD_PER_CLAIM = -5
-REL_MOD_MAX_CLAIM_PENALTY = -50
-
-# Goodwill from a completed trade. A country that gains a full turn of its own
-# materials and fuel income gets the first value, and smaller gains get a share
-# of it. Trades stack up to the second value.
-REL_MOD_TRADE_GAIN = 20
-REL_MOD_MAX_TRADE_GAIN = 30
-
-REL_MOD_REMOVE_CORE = -30
-REL_MOD_MAX_REMOVE_CORE_PENALTY = -150
-
-
-# ==========================================
 # REBELLION SETTINGS
 # ==========================================
-
-REBELLION_MIN_MILITIA = 4
-REBELLION_MAX_MILITIA = 8
-REBELLION_SECONDARY_MILITIA = 2
-REBELLION_TERTIARY_MILITIA = 1
-REBELLION_MAX_SPREAD_DISTANCE = 3
 
 REBELLION_TERMS = [
     "Rebellion", "Uprising", "Revolt", "Unrest", "Riot",

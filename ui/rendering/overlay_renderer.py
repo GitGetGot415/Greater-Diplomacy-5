@@ -1140,9 +1140,8 @@ def draw_overlay_content(map_screen, surface, draw_combat=True):
                     # --- NEW: Inject transitional workshop building ---
                     b_queue = province.get("building_queue", [])
                     if b_queue and b_queue[0].get("item_name") == "Basic Factory":
-                        rem = b_queue[0].get("turns_remaining", c.BASIC_FACTORY_TURNS)
-                        lvl = 1 if rem >= 17 else 2 if rem >= 13 else 3 if rem >= 9 else 4 if rem >= 5 else 5
-                        buildings.append(f"Workshop Lvl {lvl}")
+                        stage = queries.basic_factory_stage(b_queue[0], queries.get_building_library(map_screen))
+                        buildings.append(f"Workshop Lvl {stage + 1}")
 
                     # Forts form the bottom layer, with factories/workshops in
                     # the middle and recruitment centers on top.  The sprites

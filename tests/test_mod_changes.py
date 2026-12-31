@@ -1,5 +1,6 @@
 """Data mods must change content predictably, and a change that does not fit must never stop the game."""
 
+import ast
 import json
 import unittest
 from pathlib import Path
@@ -11,6 +12,7 @@ import data.constants as c
 import mod_loader
 from data import mod_changes, queries
 from data.runtime_rules import RuntimeRules
+from map_logic.ai import ai_tech_eval
 
 
 def mod(mod_id="probe", **data):
@@ -161,21 +163,46 @@ class RuleTests(unittest.TestCase):
         with mock.patch.object(mod_loader, "active_mods", return_value=[mod(rules=rules)] if rules else []):
             mod_changes.apply_rules(vars(c))
 
+    @staticmethod
+    def value(name):
+        owner, key = mod_changes._find_field(vars(c), name)
+        return owner[key]
+
     def test_every_rule_exists_inside_its_limits(self):
         for name, rule in mod_changes.RULES.items():
             with self.subTest(rule=name):
-                self.assertTrue(mod_changes._is_number(getattr(c, name)))
+                self.assertTrue(mod_changes._is_number(self.value(name)))
                 self.assertLessEqual(rule.minimum, mod_changes.base_rule(name))
                 self.assertGreaterEqual(rule.maximum, mod_changes.base_rule(name))
 
+    def test_the_rules_page_and_the_game_rules_section_hold_the_same_values_in_the_same_order(self):
+        text = (Path(mod_loader.BASE_DIR) / "data/constants.py").read_text(encoding="utf-8-sig")
+        lines = text.splitlines()
+        start, end = lines.index("# GAME RULES"), lines.index("# END OF GAME RULES")
+
+        def numbers(name, value):
+            entries = value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, (list, tuple)) else None
+            return [name] if entries is None else [found for key, entry in entries for found in numbers(f"{name}.{key}", entry)]
+
+        section = [found for node in ast.parse(text).body if start < node.lineno <= end and isinstance(node, ast.Assign)
+                   for found in numbers(node.targets[0].id, getattr(c, node.targets[0].id))]
+        self.assertEqual(section, list(mod_changes.RULES))
+
+    def test_rules_of_a_category_have_different_labels_and_sections_for_all_or_none(self):
+        for category in {rule.category for rule in mod_changes.RULES.values()}:
+            rules = [rule for rule in mod_changes.RULES.values() if rule.category == category]
+            with self.subTest(category=category):
+                self.assertEqual(len({(rule.section, rule.label) for rule in rules}), len(rules))
+                self.assertIn(sum(rule.section is None for rule in rules), (0, len(rules)))
+
     def test_no_module_keeps_its_own_copy_of_a_rule(self):
         # A rule changes without a restart, so a copy made while a module loads would keep the old value.
-        import ast
         root = Path(mod_loader.BASE_DIR)
+        constants = {name.split(".")[0] for name in mod_changes.RULES}
         copies = []
 
         def visit(node, path, inside):
-            if (not inside and isinstance(node, ast.Attribute) and node.attr in mod_changes.RULES
+            if (not inside and isinstance(node, ast.Attribute) and node.attr in constants
                     and isinstance(node.value, ast.Name) and node.value.id == "c"):
                 copies.append(f"{path}: {node.attr}")
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
@@ -190,15 +217,32 @@ class RuleTests(unittest.TestCase):
         for package in mod_loader.GAME_PACKAGES:
             for path in (root / package).rglob("*.py"):
                 visit(ast.parse(path.read_text(encoding="utf-8-sig")), path.relative_to(root), False)
-        self.assertEqual(copies, [])
+        # politics.EFFECT_AXES keeps only the names of the effects, which a rule cannot change.
+        self.assertEqual(copies, [f"{Path('map_logic/politics.py')}: POLITICS_AXIS_EFFECTS"])
 
     def test_a_rule_changes_within_its_limits_and_returns_to_the_game_value(self):
-        name, rule = next(iter(mod_changes.RULES.items()))
-        original = getattr(c, name)
-        self.apply(**{name: {"set": rule.maximum + 1000}})
-        self.assertEqual(getattr(c, name), rule.maximum)
-        self.apply()
-        self.assertEqual(getattr(c, name), original)
+        names = ("RATIFICATION_TURNS", "BASE_YIELDS.manpower", "POLITICS_AXIS_EFFECTS.political.coring_cost.0")
+        tables = [getattr(c, name.split(".")[0]) for name in names[1:]]
+        original = {name: self.value(name) for name in mod_changes.RULES}
+        for name in names:
+            with self.subTest(rule=name):
+                maximum = mod_changes.RULES[name].maximum
+                self.apply(**{name: {"set": maximum + 1000}})
+                self.assertEqual({key: self.value(key) for key in original}, {**original, name: maximum})
+                self.apply()
+                self.assertEqual({key: self.value(key) for key in original}, original)
+        self.assertTrue(all(table is getattr(c, name.split(".")[0]) for table, name in zip(tables, names[1:])))
+
+    def test_queries_follow_a_changed_rule(self):
+        self.apply(COMBAT_WIDTH=40, CORE_CONSTRUCTION_TURNS=c.MAX_CORE_CONSTRUCTION_TURNS + 5, FUEL_REFINING_CONVERSION_PER_LVL=1,
+                   GENERAL_RECRUITMENT_BONUS=777)
+        self.assertEqual(queries.typical_lane_slots(), 20)
+        self.assertEqual(queries.get_administrative_turn_limits("CORE")[1], c.MAX_CORE_CONSTRUCTION_TURNS + 5)
+        self.assertEqual(queries.get_administrative_turns("CORE"), c.MAX_CORE_CONSTRUCTION_TURNS + 5)
+        self.assertEqual(queries.get_max_fuel_conversion({"research": {"fuel_refining": 5}}), c.MAX_CONVERSION_SLIDER_VAL)
+        prices = dict.fromkeys(c.ECON_RESOURCE_KEYS, 1.0)
+        self.assertEqual(ai_tech_eval.economy_gain("general_recruitment", 1, prices, queries.get_building_library(),
+                                                   dict.fromkeys(c.ECON_RESOURCE_KEYS, 0)), 777)
 
     def test_a_mod_cannot_change_a_constant_that_is_not_a_rule(self):
         original = c.SAVES_DIR
