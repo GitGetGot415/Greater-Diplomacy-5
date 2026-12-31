@@ -119,13 +119,13 @@ POLICIES = (
     {
         "id": "siphon_military_funding",
         "name": "Siphon Military Funding",
-        "min_quality": -3,
+        "max_quality": 3,
         "effects": {"materials": 1.10, "fuel": 1.10, "damage": 0.90},
     },
     {
         "id": "quality_fuel",
         "name": "Quality Fuel",
-        "max_quality": 3,
+        "min_quality": -3,
         "effects": {"aircraft_range": 1.10, "fuel": 0.90},
     },
     {
