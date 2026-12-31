@@ -22,7 +22,7 @@ from ui.navigation import screen_runner
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
 from ui.widgets.code_field import CodeField
-from ui.widgets.ui_elements import TextField
+from ui.widgets.ui_elements import TextField, make_info_button
 
 
 def is_shortcut(event, key):
@@ -425,11 +425,35 @@ class SoundsPage(_AssetPage):
 #                                   CODE                                       #
 # ============================================================================ #
 
+CODE_HELP_TEXT = """The code of a mod changes the game's code while the game runs. The game's own files stay the same.
+
+FIND FUNCTION
+A function is a part of the code that does one task, such as the calculation of income. Pick a function, and how to change it:
+- Before: your code runs before the function.
+- After: your code runs after the function and can change its result.
+- Wrap: your code runs in place of the function and can still use it.
+- Replace: you get a copy of the function to edit. The game uses your copy.
+The green entries are events, such as the end of a turn. Add makes a function that runs at that time.
+
+FIND CONSTANT
+A constant is a value in the code, such as the combat width.
+- Change: adds a line that gives the constant a new value.
+- Insert: puts the name of the constant at the text cursor, so your code can use its value.
+
+PRIORITY
+Code has priority over the other categories. If Rules sets the combat width to 20 and your code sets it to 30, the game uses 30. If your code changes a function, it also decides the result of that function, even if the function uses values from Rules, Units, or Buildings.
+
+To run new code, save the mod, turn it on, and restart the game."""
+
+
 class CodePage(Page):
     """The files in the mod's code folder. The game runs only the Python files. The player can also edit them in another program."""
     HAS_ROWS = False
     BUTTON_W = 130
     BUTTON_GAP = 8
+    #: The "|" between the search in the open file and the searches in the game's code.
+    SEPARATOR_W = 6
+    HELP_W, HELP_H = c.SIZES["scenario_setting_info"]
     #: The button that opens the search in the open file. The search takes its place.
     FIND_OPEN_W = 70
     #: The search: its field, the number of matches, and three square buttons.
@@ -566,7 +590,7 @@ class CodePage(Page):
 
     @property
     def header_buttons_w(self):
-        return 2 * self.BUTTON_W + 3 * self.BUTTON_GAP + (self.FIND_ROW_W if self._find else self.FIND_OPEN_W)
+        return self.HELP_W + 2 * self.BUTTON_W + self.SEPARATOR_W + 5 * self.BUTTON_GAP + (self.FIND_ROW_W if self._find else self.FIND_OPEN_W)
 
     def _use_find_key(self, event):
         """Use a key for the search. Returns whether the elements of the screen must not get it."""
@@ -742,6 +766,9 @@ class CodePage(Page):
         self.maker.read_state()
         self.maker.select_item(None)
 
+    def show_help(self):
+        dialogs.show_info("Code Help", CODE_HELP_TEXT, align="left")
+
     def find_function(self, *, constants=False):
         """Open the search for functions or constants. The first time, it reads the game's code."""
         def show(_result=None):
@@ -790,10 +817,12 @@ class CodePage(Page):
             return
         text = maker.code.texts.get(self.item)
         is_code = self.item.endswith(".py")
-        x = maker.content_rect.right
+        x, y = maker.content_rect.right - self.HELP_W, maker.content_rect.y
+        maker.elements.append(make_info_button(x, y, self.show_help, (c.SIZES["small"][1] - self.HELP_H) // 2))
+        x -= self.BUTTON_GAP
         for label, callback in (("Find Function", self.find_function), ("Find Constant", lambda: self.find_function(constants=True))):
             x -= self.BUTTON_W
-            button = maker.button(x, maker.content_rect.y, self.BUTTON_W, "blue", label, callback, preset="small")
+            button = maker.button(x, y, self.BUTTON_W, "blue", label, callback, preset="small")
             button.disabled = text is None or not is_code
             maker.elements.append(button)
             x -= self.BUTTON_GAP
@@ -820,9 +849,14 @@ class CodePage(Page):
             error = maker.code.errors.get(self.item)
             text = f"Could not read the file: {error}" if error else "The Mod Maker cannot show this file, because it is not text or is too large."
             maker.label(surface, text, (rect.x, rect.y), c.UI_TEXT_BRIGHT, preset="normal")
-        elif self._find:
-            box = self._find.rect
-            text = fonts.get("small").render(self.find_count(), True, c.UI_TEXT_LIGHT)
-            surface.blit(text, text.get_rect(center=(box.right + self.FIND_COUNT_W // 2, box.centery)))
+        else:
+            area = maker.content_rect
+            x = area.right - self.HELP_W - 2 * self.BUTTON_W - 3 * self.BUTTON_GAP - self.SEPARATOR_W // 2
+            text = fonts.get("normal").render("|", True, c.UI_TEXT_MUTED)
+            surface.blit(text, text.get_rect(center=(x, area.y + c.SIZES["small"][1] // 2)))
+            if self._find:
+                box = self._find.rect
+                text = fonts.get("small").render(self.find_count(), True, c.UI_TEXT_LIGHT)
+                surface.blit(text, text.get_rect(center=(box.right + self.FIND_COUNT_W // 2, box.centery)))
         path = text_utils.fit_path(os.path.abspath(self.item), fonts.get("small"), rect.width)
         maker.label(surface, path, (rect.x, rect.y - self.LINE_H), c.UI_TEXT_MUTED)

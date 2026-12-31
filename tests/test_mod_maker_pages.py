@@ -873,6 +873,13 @@ class CodePageTests(PageCase):
         self.assertTrue(screen.save())
         self.assertEqual(self.read(paths["war.py"]), mod_code.NEW_FILE_CODE)
 
+    def test_the_help_button_opens_the_help(self):
+        screen = self.open("code")
+        screen.page.create()
+        with mock.patch.object(dialogs, "show_info") as show_info:
+            next(el for el in screen.elements if getattr(el, "text", None) == "?").callback()
+        show_info.assert_called_once()
+
     def test_a_picked_constant_goes_to_the_caret_or_below_the_code(self):
         for _step in mod_code.function_steps() if not mod_code.all_constants() else ():
             pass
