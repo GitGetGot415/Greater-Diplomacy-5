@@ -19,7 +19,7 @@ from ui.navigation.screen import Screen
 from ui.rendering import front_numbers, timelapse
 from ui.rendering.font_manager import fonts
 from ui.sound_effects import play_ui_sound
-from ui.widgets.text_utils import fit_text
+from ui.widgets.text_utils import wrap_text, wrap_text_compact
 from ui.widgets.ui_elements import (OVERLAY_BUTTON_GAP, OVERLAY_BUTTON_SIZE, OVERLAY_BUTTON_TOP, Button, Slider,
                                     TextField, draw_pixel_panel, make_back_button, make_overlay_buttons,
                                     make_toggle_button)
@@ -33,6 +33,9 @@ MARGIN = 24
 VIEW_RECT = pygame.Rect(MARGIN, 76, 960, 540)
 VIEW_COLOR = (15, 17, 22)
 VIEW_BORDER = 4
+#: The lines of a title fill the space above the picture. A longer title gets smaller text, down to this size.
+TITLE_HEIGHT = 64
+MIN_TITLE_SIZE = 14
 # The slider label starts 25 pixels above the track.
 SLIDER_Y = VIEW_RECT.bottom + 44
 COLUMN_X = VIEW_RECT.right + MARGIN
@@ -103,8 +106,7 @@ class TurnViewer(Screen):
         self.bg_color = (25, 28, 35)
         self.turn_map = turn_map
         self.name = name
-        self.title = fit_text(f"{self.menu_name}: {name}" if name else self.menu_name, fonts.get(self.title_preset),
-                              self.title_max_width)
+        self.title_font, self.title_lines = self.fit_title()
         # The time in the recorded turns. 2.5 is halfway between the third and the fourth turn.
         self.position = position
         self.show_names = False
@@ -118,6 +120,27 @@ class TurnViewer(Screen):
         self.slider = Slider(*self.SLIDER, self.turn_text(), self.position,
                              self.drag_to, visual_max=max(1, self.last_index), allowed_max=max(1, self.last_index),
                              click_track=True)
+
+    def get_title(self):
+        return f"{self.menu_name}: {self.name}" if self.name else self.menu_name
+
+    def fit_title(self):
+        """Return the font and the lines of the title. More lines come before smaller text."""
+        for size in range(fonts.presets[self.title_preset]["size"], MIN_TITLE_SIZE - 1, -1):
+            font = fonts.get_size(size)
+            max_lines = TITLE_HEIGHT // font.get_height()
+            lines = wrap_text_compact(self.get_title(), font, self.title_max_width)
+            if len(lines) <= max_lines:
+                return font, lines
+        return font, wrap_text(self.get_title(), font, self.title_max_width, max_lines=max_lines, ellipsis=c.ELLIPSIS)
+
+    def draw_title(self, surface):
+        """Draw the last line at the place of a title with one line, and the other lines above it."""
+        bottom = self.title_y + fonts.get(self.title_preset).get_height()
+        for line in reversed(self.title_lines):
+            picture = self.title_font.render(line, True, c.COLOR_WHITE)
+            rect = surface.blit(picture, picture.get_rect(midbottom=(c.SCREEN_WIDTH // 2, bottom)))
+            bottom = rect.top
 
     @property
     def last_index(self):
@@ -323,6 +346,10 @@ class TimelapseScreen(TurnViewer):
         self.seconds_field = TextField(*self.SECONDS, seconds_text(self.turn_seconds), max_length=6,
                                        label="Seconds per Turn", on_change=self.type_seconds)
         self.refresh_ui()
+
+    def get_title(self):
+        """The name of the save. A running game has no name."""
+        return self.name or self.menu_name
 
     @property
     def listening_for(self):

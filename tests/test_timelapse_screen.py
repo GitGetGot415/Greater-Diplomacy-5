@@ -580,6 +580,30 @@ class TimelapseScreenTests(TimelapseTestCase):
         loaded.assert_called_once_with(10)
         self.assertTrue(screen.done)
 
+    def test_a_long_title_gets_more_lines_before_smaller_text(self):
+        from screens.game import timelapse_screen
+
+        screen = self.viewer()
+        full_size = screen.title_font.get_height()
+        self.assertEqual(screen.title_lines, ["Save"])
+        heights = []
+        for words in range(1, 60):
+            screen.name = " ".join(["Campaign"] * words)
+            font, lines = screen.fit_title()
+            with self.subTest(words=words):
+                self.assertLessEqual(len(lines) * font.get_height(), timelapse_screen.TITLE_HEIGHT)
+                self.assertTrue(all(font.size(line)[0] <= screen.title_max_width for line in lines))
+                if len(lines) == 1:
+                    self.assertEqual(font.get_height(), full_size)
+                if not lines[-1].endswith(c.ELLIPSIS):
+                    self.assertEqual(" ".join(lines), screen.name)
+            heights.append(font.get_height())
+        # A longer title never has larger text.
+        self.assertEqual(heights, sorted(heights, reverse=True))
+        # The running game has no name.
+        screen.name = ""
+        self.assertEqual(screen.get_title(), screen.menu_name)
+
     def test_history_has_no_playback_and_only_the_map_options(self):
         screen = self.history()
         labels = [getattr(element, "text", "") for element in screen.elements]
