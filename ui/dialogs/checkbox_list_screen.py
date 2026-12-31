@@ -10,7 +10,7 @@ import pygame
 import data.constants as c
 from ui.bars import ui_bars
 from ui.navigation.modal_screen import ModalScreen
-from ui.widgets.ui_elements import Button, checkbox_label, toggle_color
+from ui.widgets.ui_elements import Button, MainTextField, checkbox_label, toggle_color
 from ui.widgets import text_utils
 from ui.rendering.font_manager import fonts
 
@@ -35,10 +35,14 @@ class CheckboxListScreen(ModalScreen):
     PANEL_SIZE = (760, 620)
     ROW_HEIGHT = 30
     PAD = 20
+    SEARCH_MAX_CHARS = 40
+
+    # The BACK key clears the filter or closes the list, although the search box has focus.
+    listening_for = None
 
     def __init__(self, game_state, title, prompt, items, on_confirm,
                  confirm_label="Confirm", show_select_all=True, extra_buttons=None,
-                 footnote=None, confirm_sound="click"):
+                 footnote=None, confirm_sound="click", searchable=False):
         super().__init__(game_state, title)
         self.on_confirm = on_confirm
         self.confirm_label = confirm_label
@@ -51,9 +55,13 @@ class CheckboxListScreen(ModalScreen):
         panel_w = self.PANEL_SIZE[0]
         self.prompt_lines = (text_utils.wrap_text(prompt, fonts.get("normal"), panel_w - 2 * self.PAD)
                              if prompt else [])
+        self.search_field = MainTextField(0, 0, 0, 0, max_length=self.SEARCH_MAX_CHARS, on_change=self._filter_rows,
+                                          pad_x=10, placeholder="Search...") if searchable else None
         self._layout()
 
         self.items = []
+        #: The rows that match the search text, with the headers of their sections.
+        self.visible_items = []
         self._row_layout = []
         self.set_items(items)
 
@@ -67,9 +75,16 @@ class CheckboxListScreen(ModalScreen):
         self.prompt_top = p.y + 52
         y = self.prompt_top + len(self.prompt_lines) * (line_h + 2)
 
-        self.tool_y = y + 6 if (self.show_select_all or self.extra_buttons) else y
-        if self.show_select_all or self.extra_buttons:
-            y = self.tool_y + c.SIZES["checkbox_tool"][1] + 10
+        has_tools = self.show_select_all or self.extra_buttons or self.search_field
+        self.tool_y = y + 6 if has_tools else y
+        if has_tools:
+            tool_w, tool_h = c.SIZES["checkbox_tool"]
+            y = self.tool_y + tool_h + 10
+            if self.search_field:
+                # The search box fills the tool row after the buttons.
+                buttons = (2 if self.show_select_all else 0) + len(self.extra_buttons)
+                left = p.x + self.PAD + buttons * (tool_w + 8)
+                self.search_field.rect.update(left, self.tool_y, p.right - self.PAD - left, tool_h)
 
         self.list_top = y
         footnote_h = 24 if self.footnote else 0
@@ -103,10 +118,38 @@ class CheckboxListScreen(ModalScreen):
         self.refresh_ui()
 
     def _set_all(self, value):
-        for item in self.items:
+        """Ticks or clears every row that the search shows."""
+        for item in self.visible_items:
             if isinstance(item, CheckboxItem):
                 item.checked = value
         self.refresh_ui()
+
+    def _filtered_items(self):
+        if not self.search_field or not self.search_field.text:
+            return self.items
+        rows = [(item.label, item) for item in self.items if isinstance(item, CheckboxItem)]
+        matches = {item for _label, item in text_utils.filter_picker_items(rows, self.search_field.text)}
+        shown, header = [], None
+        for item in self.items:
+            if isinstance(item, SectionHeader):
+                header = item
+            elif item in matches:
+                if header is not None:
+                    shown.append(header)
+                    header = None
+                shown.append(item)
+        return shown
+
+    def _filter_rows(self, _text):
+        self.scroll.value = 0
+        self.refresh_ui()
+
+    def handle_back_key(self):
+        # As in ListSelectScreen, the first press clears an active filter.
+        if self.search_field and self.search_field.text:
+            self.search_field.set_text("")
+        else:
+            super().handle_back_key()
 
     def reload(self, items):
         """Convenience for extra-button callbacks that rebuild the row list."""
@@ -126,7 +169,8 @@ class CheckboxListScreen(ModalScreen):
 
     def refresh_ui(self):
         p = self.panel_rect
-        self.elements = []
+        self.elements = [self.search_field] if self.search_field else []
+        self.visible_items = self._filtered_items()
 
         tool_w, _tool_h = c.SIZES["checkbox_tool"]
         x = p.x + self.PAD
@@ -146,13 +190,13 @@ class CheckboxListScreen(ModalScreen):
         cull_top, cull_bottom = self.list_top - 1, self.list_top + self.list_view_h - self.ROW_HEIGHT + 2
         self.scroll.content_rect = pygame.Rect(p.x + self.PAD, self.list_top, p.width - 2 * self.PAD, self.list_view_h)
         self._row_layout = list(self.layout_list_rows(
-            len(self.items), self.ROW_HEIGHT, self.list_top, view_h=self.list_view_h,
+            len(self.visible_items), self.ROW_HEIGHT, self.list_top, view_h=self.list_view_h,
             # Cull a row as soon as it would hang past the bottom of the view,
             # since the list height is derived from the panel and rarely divides evenly.
             cull_top=cull_top, cull_bottom=cull_bottom))
 
         for i, y in self._row_layout:
-            item = self.items[i]
+            item = self.visible_items[i]
             if isinstance(item, SectionHeader):
                 continue  # Drawn as a label in draw(), not as a clickable row.
             btn = Button(self.row_x, y, "checkbox_row", toggle_color(item.checked),
@@ -179,8 +223,8 @@ class CheckboxListScreen(ModalScreen):
             surface.blit(font.render(line, True, (215, 215, 215)), (p.x + self.PAD, y))
             y += font.get_height() + 2
 
-        if not self.items:
-            msg = font.render("Nothing to show.", True, c.UI_TEXT_LIGHT)
+        if not self.visible_items:
+            msg = font.render("No matches found." if self.items else "Nothing to show.", True, c.UI_TEXT_LIGHT)
             surface.blit(msg, msg.get_rect(center=(p.centerx, self.list_top + self.list_view_h // 2)))
 
     def draw_elements(self, surface):
@@ -199,7 +243,7 @@ class CheckboxListScreen(ModalScreen):
                     el.draw(surface)
 
             for i, row_y in self._row_layout:
-                item = self.items[i]
+                item = self.visible_items[i]
                 if isinstance(item, SectionHeader):
                     surf = header_font.render(item.label, True, c.COLOR_GOLD_HIGHLIGHT)
                     surface.blit(surf, (self.row_x + 4, row_y + 5))

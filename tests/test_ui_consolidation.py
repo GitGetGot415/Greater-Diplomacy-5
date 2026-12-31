@@ -704,6 +704,35 @@ class ToggleAndFooterTests(SharedUiTestCase):
         button_named(screen, "Confirm").callback()
         self.assertEqual(results, [["a"]])
 
+    def test_checkbox_list_search_filters_rows_and_keeps_hidden_ticks(self):
+        from ui.dialogs.checkbox_list_screen import CheckboxItem, CheckboxListScreen, SectionHeader
+
+        results = []
+        rome, paris, tank = CheckboxItem("rome", "Rome", checked=True), CheckboxItem("paris", "Paris"), CheckboxItem("tank", "Tank")
+        cities, units = SectionHeader("Cities"), SectionHeader("Units")
+        screen = CheckboxListScreen(self.controller, "Pick", "Prompt", [cities, rome, paris, units, tank], results.append, searchable=True)
+        for letter in "PAR":
+            screen.handle_events([key(getattr(pygame, f"K_{letter.lower()}"), letter)])
+        self.assertEqual(screen.visible_items, [cities, paris])
+        screen.draw(self.surface)
+        # The tools change only the rows that the search shows.
+        button_named(screen, "Select All").callback()
+        self.assertEqual([rome.checked, paris.checked, tank.checked], [True, True, False])
+        button_named(screen, "Deselect All").callback()
+        self.assertEqual([rome.checked, paris.checked, tank.checked], [True, False, False])
+        screen.search_field.set_text("no such row")
+        self.assertEqual(screen.visible_items, [])
+        screen.draw(self.surface)
+        # Back clears the search first and closes the list second.
+        screen.handle_back_key()
+        self.assertEqual((screen.visible_items, screen.done), (screen.items, False))
+        screen.search_field.set_text("tank")
+        button_named(screen, "Confirm").callback()
+        self.assertEqual(results, [["rome"]])
+        screen.search_field.set_text("")
+        screen.handle_back_key()
+        self.assertTrue(screen.done)
+
 
 class FolderRowTests(SharedUiTestCase):
     def test_ironman_disables_history_and_allows_loading_the_current_turn(self):

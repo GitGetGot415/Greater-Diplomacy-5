@@ -806,7 +806,7 @@ class Production_Screen(Screen):
         pickers.open_checkbox_list(
             self, "Manage Custom Production Units",
             "Select researched units to add to the Custom build category:",
-            items, on_picked, confirm_label="Apply")
+            items, on_picked, confirm_label="Apply", searchable=True)
 
     def cancel_order(self, index, q_type):
         queue = "building_queue" if q_type == "building" else "unit_queue"

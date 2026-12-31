@@ -215,6 +215,7 @@ RULES = {
     "REBELLION_SECONDARY_MILITIA": Rule("Militia in Second Province", "Rebellions", 0, 100),
     "REBELLION_TERTIARY_MILITIA": Rule("Militia in Third Province", "Rebellions", 0, 100),
     "REBELLION_MAX_SPREAD_DISTANCE": Rule("Rebellion Spread Distance", "Rebellions", 0, 100),
+    "RUSHED_TRAINING_HEALTH_PENALTY": Rule("Rushed Training HP Penalty", "Combat", 0, 1),
     "POLITICS_STEP": Rule("Slider Steps per Turn", "Politics", 1, 20, "General"),
     "POLICY_ACTIVATION_TURNS": Rule("Turns to Start a Policy", "Politics", 1, 100, "General"),
     "POLICY_CANCELLATION_TURNS": Rule("Turns to Cancel a Policy", "Politics", 1, 100, "General"),

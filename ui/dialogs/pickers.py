@@ -44,10 +44,11 @@ def _clear_phantom_hover(game_state):
 
 
 def open_checkbox_list(game_state, title, prompt, items, on_result, confirm_label="Confirm",
-                       show_select_all=True, extra_buttons=None, footnote=None, confirm_sound="click"):
+                       show_select_all=True, extra_buttons=None, footnote=None, confirm_sound="click", searchable=False):
     """In-engine multi-toggle picker: replaces the scrollable tk.Checkbutton panels.
 
     `items` are ui.dialogs.checkbox_list_screen CheckboxItem / SectionHeader objects.
+    `searchable` adds a search box that filters the rows. Hidden rows keep their ticks.
     Answers on_result with the list of checked keys -- empty when nothing was
     ticked, None when the user cancelled, so the two cases stay distinguishable.
     """
@@ -60,7 +61,7 @@ def open_checkbox_list(game_state, title, prompt, items, on_result, confirm_labe
                                           confirm_label=confirm_label,
                                           show_select_all=show_select_all,
                                           extra_buttons=extra_buttons, footnote=footnote,
-                                          confirm_sound=confirm_sound),
+                                          confirm_sound=confirm_sound, searchable=searchable),
                on_done=_on_done, caption=title)
 
 
