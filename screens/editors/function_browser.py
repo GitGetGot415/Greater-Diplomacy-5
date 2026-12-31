@@ -8,17 +8,21 @@ from ui.background_styles import EDITOR_PANEL_STYLES
 from ui.navigation.modal_screen import ModalScreen
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
-from ui.widgets.code_field import CodeField
+from ui.widgets.code_field import JAVASCRIPT, PYTHON, CodeField
 from ui.widgets.ui_elements import TextField, make_back_button
 
 #: (label, decorator) of the ways to change a function.
 CHANGES = (("Before", "before"), ("After", "after"), ("Wrap", "wrap"), ("Replace", "replace"))
+SCRIPT_CHANGES = (("After", "after"),)
 #: (label, kind) of the ways to use a constant.
 CONSTANT_USES = (("Change", "change"), ("Insert", "insert"))
 
 
 class FunctionBrowser(ModalScreen):
-    """`on_pick` receives the picked CodeItem and the name of its decorator, or "change" or "insert" for a constant."""
+    """`on_pick` receives the picked CodeItem and the name of its decorator, or "change" or "insert" for a constant.
+
+    JavaScript can use only some of the functions and constants, so the list has only those.
+    """
     PANEL_STYLE = EDITOR_PANEL_STYLES["mod_maker"]
 
     CONTENT_Y = 56
@@ -36,15 +40,17 @@ class FunctionBrowser(ModalScreen):
     INFO_H = 5 * LINE_H + 8
     BUTTON_W = 130
 
-    def __init__(self, game_state, on_pick, *, constants=False):
+    def __init__(self, game_state, on_pick, *, constants=False, language=PYTHON):
         super().__init__(game_state, "Find Constant" if constants else "Find Function")
         self.on_pick = on_pick
         self.constants = constants
+        self.is_script = language is JAVASCRIPT
         self.show_all = False
         area = self.content_rect
         self.search = TextField(area.x, area.y, self.ITEMS_W - self.SHOW_ALL_W - 8, self.SEARCH_H, on_change=self._search)
         self.search.active = True
         self.code = CodeField(*self.code_rect, read_only=True)
+        self.code.language = language
         self._items, self.item = [], None
         self._can_replace = False
         self._callers = ""
@@ -55,7 +61,9 @@ class FunctionBrowser(ModalScreen):
     # ------------------------------------------------------------------ #
 
     def _list_items(self):
-        if self.constants:
+        if self.is_script:
+            items = mod_code.useful_constants() if self.constants else mod_code.script_functions()
+        elif self.constants:
             items = mod_code.all_constants() if self.show_all else mod_code.useful_constants()
         else:
             items = [*mod_code.events(), *(mod_code.all_functions() if self.show_all else mod_code.useful_functions())]
@@ -79,13 +87,13 @@ class FunctionBrowser(ModalScreen):
         if item and item.is_event:
             text = mod_code.snippet(item, "on")
         elif item and item.is_constant:
-            text, place = mod_code.constant_source(item)
+            text, place = (mod_code.script_snippet(item), 0) if self.is_script else mod_code.constant_source(item)
             readers = mod_code.readers(item)
             if readers:
                 self._callers = f"Used by: {', '.join(target.rpartition('.')[2] for target in readers)}"
         elif item:
-            text = mod_code.function_source(item)
-            self._can_replace = mod_code.can_replace(item)
+            text = mod_code.script_snippet(item) if self.is_script else mod_code.function_source(item)
+            self._can_replace = not self.is_script and mod_code.can_replace(item)
             callers = mod_code.callers(item)
             if callers:
                 self._callers = f"Called by: {', '.join(target.rpartition('.')[2] for target in callers)}"
@@ -128,6 +136,7 @@ class FunctionBrowser(ModalScreen):
         show_all = self.toggle(area.x + self.ITEMS_W - self.SHOW_ALL_W, area.y, self.SHOW_ALL_W, self.show_all, "Show All",
                                self.toggle_show_all)
         show_all.rect.height = self.SEARCH_H
+        show_all.disabled = self.is_script
         self.elements = [self.search, show_all]
         rect = self.pane_rects()["items"]
         self.pane("items").content_rect = rect
@@ -144,7 +153,7 @@ class FunctionBrowser(ModalScreen):
         if self.item is None:
             return
         self.elements.append(self.code)
-        changes = (("Add", "on"),) if self.item.is_event else CONSTANT_USES if self.item.is_constant else CHANGES
+        changes = (("Add", "on"),) if self.item.is_event else CONSTANT_USES if self.item.is_constant else SCRIPT_CHANGES if self.is_script else CHANGES
         for index, (label, kind) in enumerate(changes):
             button = self.button(self.detail_rect.x + index * (self.BUTTON_W + 10), y, self.BUTTON_W, "green", label,
                                  lambda picked=kind: self.pick(picked), preset="small")

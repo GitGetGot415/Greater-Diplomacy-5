@@ -744,6 +744,11 @@ def base_rule(name):
     return _base_rules[name]
 
 
+def base_rules():
+    """{name: the game's own value} of every rule, without mods."""
+    return dict(_base_rules)
+
+
 def apply_rules(constants):
     """Set the rules in the names of data/constants.py. It calls this once, and reload_content calls it again.
 
@@ -761,13 +766,13 @@ def apply_rules(constants):
         messages = _change_rules(places, mod.data.get(RULES_FILE, {}), RULES_FILE)
         if mod.script is not None:
             try:
-                changes = mod_javascript.changed_constants(mod.script, _rule_values(places))
+                mod.engine = mod_javascript.Engine(mod.script, _rule_values(places))
             except (modding.ModError, ImportError) as error:
                 for name, (table, key) in places.items():
                     table[key] = before[name]
                 mod_loader.leave_out(mod.id, error)
                 continue
-            messages += _change_rules(places, changes, mod_loader.SCRIPT_FILE)
+            messages += _change_rules(places, mod.engine.changed_constants, mod_loader.SCRIPT_FILE)
         _report(mod.id, RULES_FILE, messages)
     for name, (table, key) in places.items():
         table[key] = _applied_rules[name] = _code_rules.get(name, table[key])
@@ -793,6 +798,17 @@ def _change_rules(places, changes, file_name):
         except ValueError as problem:
             messages.append(f"{file_name}: {name}: {problem}")
     return messages
+
+
+def rule_problem(name, value):
+    """Why a rule cannot have this value, or None."""
+    if name not in _base_rules:
+        return f"there is no {name}"
+    try:
+        changed_value(_base_rules[name], value)
+    except ValueError as problem:
+        return f"{name}: {problem}"
+    return None
 
 
 def _report(mod_id, file_name, messages):

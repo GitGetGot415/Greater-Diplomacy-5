@@ -1,8 +1,10 @@
-"""A text field for Python code, with line numbers, colors, indentation, undo, and a search."""
+"""A text field for Python and JavaScript code, with line numbers, colors, indentation, undo, and a search."""
 
 import keyword
+import os
 import re
 from bisect import bisect_left, bisect_right
+from typing import NamedTuple
 
 import pygame
 
@@ -28,12 +30,13 @@ SIDE_STEP = 40
 CODE_COLORS = {
     "comment": (120, 170, 120),
     "string": (230, 180, 120),
+    "regex": (230, 180, 120),
     "decorator": (235, 220, 130),
     "keyword": (130, 180, 255),
     "number": (180, 220, 170),
 }
 # A string without its end colors the rest of the line, or the rest of the code after three quotes.
-_TOKENS = re.compile(
+_PYTHON_TOKENS = re.compile(
     r"(?P<comment>#[^\n]*)"
     r"|(?P<string>(?:\b[rbfuRBFU]{1,2})?(?:"
     r"'''(?:\\.|[^\\])*?(?:'''|\Z)|\"\"\"(?:\\.|[^\\])*?(?:\"\"\"|\Z)"
@@ -42,6 +45,36 @@ _TOKENS = re.compile(
     rf"|(?P<keyword>\b(?:{'|'.join(keyword.kwlist)})\b)"
     r"|(?P<number>\b\d[\w.]*)",
     re.MULTILINE | re.DOTALL)
+JAVASCRIPT_KEYWORDS = (
+    "async", "await", "break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete", "do", "else", "export",
+    "extends", "false", "finally", "for", "function", "if", "import", "in", "instanceof", "let", "new", "null", "of", "return", "static",
+    "super", "switch", "this", "throw", "true", "try", "typeof", "undefined", "var", "void", "while", "with", "yield")
+# A comment or a string in backquotes without its end colors the rest of the code. A "/" starts a regular expression only
+# where a value can start, because it also divides. A keyword after a dot is the name of a property.
+_JAVASCRIPT_TOKENS = re.compile(
+    r"(?P<comment>//[^\n]*|/\*.*?(?:\*/|\Z))"
+    r"|(?P<string>'(?:\\.|[^\\'\n])*'?|\"(?:\\.|[^\\\"\n])*\"?|`(?:\\.|[^\\`])*(?:`|\Z))"
+    r"|(?P<regex>(?:(?<=[(,=:\[!&|?{};+\n])|(?<=\breturn))[ \t]*/(?:\\[^\n]|\[(?:\\[^\n]|[^\]\\\n])*\]|[^/\\\[\n])+/[a-z]*)"
+    rf"|(?P<keyword>(?<![.\w$])(?:{'|'.join(JAVASCRIPT_KEYWORDS)})(?![\w$]))"
+    r"|(?P<number>(?<![\w$])\d[\w.]*)",
+    re.DOTALL)
+
+
+class Language(NamedTuple):
+    tokens: re.Pattern
+    comment: str
+    #: Enter after one of these indents the next line.
+    openers: tuple
+
+
+PYTHON = Language(_PYTHON_TOKENS, "#", (":",))
+JAVASCRIPT = Language(_JAVASCRIPT_TOKENS, "//", ("{", "(", "["))
+_LANGUAGES = {".py": PYTHON, ".js": JAVASCRIPT}
+
+
+def file_language(name):
+    """The Language of a file, or None for a file that is not code."""
+    return _LANGUAGES.get(os.path.splitext(name)[1])
 
 
 class _TabFont:
@@ -66,8 +99,8 @@ class CodeField(TextField):
     def __init__(self, x, y, width, height, text="", on_change=None, *, read_only=False):
         super().__init__(x, y, width, height, text, on_change=on_change, wrap=True, font_preset="code")
         self.read_only = read_only
-        #: Whether the text is Python code. Other text has no colors, and a line that ends with ":" does not indent the next one.
-        self.is_code = True
+        #: The Language of the text, or None. Text without one has no colors, and Enter never adds an indent.
+        self.language = PYTHON
         #: The line that shows as wrong, counted from 1, or None.
         self.error_line = None
         self._font = None
@@ -190,7 +223,7 @@ class CodeField(TextField):
         before = self.text[line_start:start]
         if key in (pygame.K_RETURN, pygame.K_KP_ENTER):
             indent = before[:len(before) - len(before.lstrip())]
-            if self.is_code and before.split("#")[0].rstrip().endswith(":"):
+            if self.language and before.split(self.language.comment)[0].rstrip().endswith(self.language.openers):
                 indent += self._indent_unit()
             self._replace(start, end, "\n" + indent)
         elif key == pygame.K_TAB:
@@ -294,9 +327,10 @@ class CodeField(TextField):
 
     def _color_runs(self, start, end, text_color):
         """(start, end, color) of each part of one row."""
-        key = self.text, self.is_code
+        key = self.text, self.language
         if self._colors[0] != key:
-            tokens = [(match.start(), match.end(), CODE_COLORS[match.lastgroup]) for match in _TOKENS.finditer(self.text)] if self.is_code else []
+            tokens = [(match.start(), match.end(), CODE_COLORS[match.lastgroup])
+                      for match in self.language.tokens.finditer(self.text)] if self.language else []
             self._colors = key, tokens, [token[0] for token in tokens]
         _key, tokens, starts = self._colors
         index = max(0, bisect_right(starts, start) - 1)

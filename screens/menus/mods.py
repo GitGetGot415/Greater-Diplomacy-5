@@ -24,23 +24,25 @@ MODS_HELP = (
     "A mod changes the game. Some mods change only data, such as unit stats, and contain no code. "
     "They cannot harm your computer, and they take effect at once. A game in progress gets the changes when you load it again. "
     "Changed images and sounds need a restart.\n\n"
-    "A mod with code can change any part of the game. "
-    "Restart the game after you change one of these mods."
+    "A mod with Python code can change any part of the game. "
+    "A mod with JavaScript code can change only the rules of the game and the results of some calculations. "
+    "The game gives it no access to your files or the network.\n\n"
+    "Restart the game after you change a mod with code."
 )
 
 ACCESS_HELP = (
-    "A mod with code is Restricted or Unrestricted, and a new mod is Restricted.\n\n"
+    "A mod with Python code is Restricted or Unrestricted, and a new mod is Restricted.\n\n"
     "Restricted: the game blocks the mod when it tries to read, write, or delete files, list folders, "
     "start programs, or open network connections. This includes game code that the mod runs. "
     "If a Restricted mod tries one of these, the game turns the mod off.\n\n"
     "Unrestricted: the mod can do everything that the game can do, including use your files and the network.\n\n"
     "Restricted does not make a mod safe. A mod that is made to get around these limits can do so. "
-    "Any mod with code can also read game data, such as your settings and API keys. "
+    "Any mod with Python code can also read game data, such as your settings and API keys. "
     "Only install mods from people you trust.\n\n"
     "\"This mod asks to be Unrestricted\": the mod needs more access. It stays Restricted until you "
     "set it to Unrestricted.\n"
     "\"This mod is always Restricted\": the mod cannot be set to Unrestricted.\n\n"
-    "In the browser version, every mod with code is Unrestricted."
+    "In the browser version, every mod with Python code is Unrestricted."
 )
 
 
@@ -51,7 +53,7 @@ class Mods(ContentBrowserScreen):
     changes functions while the game loads (see mod_loader.py), so its changes
     wait for a restart.
 
-    Each mod with code is also independently sandboxed or unsandboxed (sandboxed by
+    Each mod with Python is also independently sandboxed or unsandboxed (sandboxed by
     default). The screen calls these Restricted and Unrestricted: the sandbox
     blocks a mod's direct file, process and network access, but a determined
     mod can get around it, so the labels must not promise safety. See
@@ -167,7 +169,7 @@ class Mods(ContentBrowserScreen):
         super().layout_browser()
         self.access_y = self.action_top - self.ACCESS_GAP - self.ACCESS_HEIGHT
         rect = self.regions["details"]
-        bottom = self.access_y if self.selected_info and self.selected_info["has_python"] else self.action_top
+        bottom = self.access_y if self.selected_info and self.selected_info["has_code"] else self.action_top
         rect.y = self.detail_panel.y + self.DETAIL_TEXT_Y
         rect.height = bottom - self.ACCESS_GAP - rect.y
 
@@ -197,6 +199,8 @@ class Mods(ContentBrowserScreen):
             self.add_browser_action("Delete…", lambda: self.call_selected(self.start_delete), 2, "red")
             if info["has_python"]:
                 self._add_access_button(info)
+            else:
+                self.access_note_x = self.regions["details"].x + self.ACCESS_BUTTON_X
 
     def make_content_row(self, rect, entry):
         info = self.summary_for(entry)
@@ -243,7 +247,12 @@ class Mods(ContentBrowserScreen):
         self.elements += [button, help_button]
 
     def access_note(self, info):
-        """(text, color) of the mod's own request, which the button alone does not show. Web has no sandbox."""
+        """(text, color) of the mod's own request, which the button alone does not show. Web has no sandbox.
+
+        JavaScript has no button, so the note says what it can use.
+        """
+        if info["has_code"] and not info["has_python"]:
+            return "Game rules only (JavaScript)", c.UI_TEXT_LIGHT
         if not IS_WEB and info["requests_unrestricted"]:
             return "This mod asks to be Unrestricted", REQUEST_TEXT_COLOR
         if not IS_WEB and info["sandbox_request"] == "on":
@@ -281,7 +290,7 @@ class Mods(ContentBrowserScreen):
         if info and info["author"]:
             author = fit_text(f"by {info['author']}", fonts.get("normal"), self.regions["details"].width)
             surface.blit(fonts.get("normal").render(author, True, c.UI_TEXT_BRIGHT), (x, self.detail_panel.y + self.AUTHOR_Y))
-        if info and info["has_python"]:
+        if info and info["has_code"]:
             font, center_y = fonts.get("normal"), self.access_y + self.ACCESS_HEIGHT // 2
             note, color = self.access_note(info)
             for text, text_color, text_x in (("Access:", c.UI_TEXT_LIGHT, x), (note, color, self.access_note_x)):

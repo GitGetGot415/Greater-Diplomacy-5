@@ -224,6 +224,11 @@ def prepare(target):
     _patches.setdefault(target, [])
 
 
+def add_change(mod, kind, target, function):
+    """Add a change that a mod does not make with Python. mod_loader uses it for JavaScript."""
+    _patches[target].append(Patch(mod, kind, function))
+
+
 def shim(target):
     """A decorator that runs the target's patches. It finds them when the function is called, not before."""
     patches = _patches.setdefault(target, [])

@@ -1,12 +1,13 @@
-"""Helps a player write the Python code of a mod.
+"""Helps a player write the Python or JavaScript code of a mod.
 
 It lists the events, functions, and constants that a mod can use, writes the code that uses one of them, and holds the code
 that the player edits until the Mod Maker saves it. mod_loader.py finds and checks the functions, so the editor and
-the game use the same rules. This module never runs a mod's code.
+the game use the same rules. This module never runs a mod's Python code. script_problem runs JavaScript in its own engine.
 """
 
 import ast
 import functools
+import json
 import keyword
 import os
 import re
@@ -14,12 +15,16 @@ import shutil
 import symtable
 from typing import NamedTuple
 
+import mod_javascript
 import mod_loader
 import modding
 from data import mod_changes
 from data.platform import LoadingSteps
 
 MAIN_FILE = f"{mod_loader.CODE_START}.py"
+SCRIPT_FILE = mod_loader.SCRIPT_FILE
+#: The editor looks for mistakes while the player types, so an endless loop must stop sooner than in the game.
+SCRIPT_CHECK_SECONDS = 0.3
 #: The game does not run a larger file of another type, so the player does not need it in the editor.
 MAX_TEXT_BYTES = 1_000_000
 NEW_FILE_CODE = f'"""Code of this mod. {MAIN_FILE} imports this file."""\n'
@@ -656,6 +661,71 @@ def import_problem(source, file_name, file_names):
 
 
 # ============================================================================ #
+#                                JAVASCRIPT                                    #
+# ============================================================================ #
+
+def script_functions():
+    """The functions that JavaScript can change."""
+    return [CodeItem(function.target, name, USEFUL_FUNCTIONS[function.target], _module(function.target))
+            for name, function in mod_javascript.FUNCTIONS.items()]
+
+
+def _script_constant(item):
+    """The name of a rule in JavaScript, such as constants.BASE_YIELDS.manpower."""
+    return "constants." + re.sub(r'\["(\w+)"\]', r".\1", item.name)
+
+
+def script_snippet(item):
+    """The code that changes the result of a function, or that sets a rule to its value in the game."""
+    if item.is_constant:
+        value = mod_changes.base_rule(item.target.removeprefix(f"{CONSTANTS_MODULE}."))
+        return f"{_script_constant(item)} = {json.dumps(value)};\n"
+    function = mod_javascript.FUNCTIONS[item.name]
+    if isinstance(function.result, mod_javascript.Number):
+        note = "result is a number."
+    else:
+        *names, last = function.result
+        note = f"result has {', '.join(names)}, and {last}."
+    *parts, last = function.unit_parts or ("",)
+    unit_note = f"    // unit has {', '.join(parts)}, and {last}.\n" if parts else ""
+    return (f'after("{item.name}", ({", ".join(("result", *function.names))}) => {{\n'
+            f"    // {note} Return a new value to change it.\n"
+            f"{unit_note}"
+            "    return result;\n"
+            "});\n")
+
+
+def add_script_code(source, item, kind, selection):
+    """Use a function or a rule in JavaScript, as add_snippet and add_constant do in Python. Returns the new text and the place of the caret."""
+    if kind == "insert":
+        start, end = selection
+        name = _script_constant(item)
+        return source[:start] + name + source[end:], start + len(name)
+    source, code = source.rstrip(), script_snippet(item)
+    follows_constant = item.is_constant and source.rpartition("\n")[2].startswith("constants.")
+    start = source + ("\n" if follows_constant else "\n\n" if source else "")
+    return start + code, len(start) + (code.index(" = ") + 3 if item.is_constant else 0)
+
+
+def script_problem(source):
+    """(line, message) of the first mistake in the JavaScript of a mod, or None. The code of a function runs only in a game."""
+    try:
+        engine = mod_javascript.Engine(source, mod_changes.base_rules(), time_limit=SCRIPT_CHECK_SECONDS)
+    except mod_javascript.JavaScriptError as error:
+        return error.line or 1, error.text
+    except ImportError:
+        # The web version has no engine.
+        return None
+    for name, value in engine.changed_constants.items():
+        problem = mod_changes.rule_problem(name, value)
+        if problem:
+            key = next((part for part in reversed(name.split(".")) if not part.isdigit()), name)
+            lines = source.split("\n")
+            return next((number for number, line in enumerate(lines, 1) if re.search(rf"\b{re.escape(key)}\b", line)), 1), problem
+    return None
+
+
+# ============================================================================ #
 #                                 THE DRAFT                                    #
 # ============================================================================ #
 
@@ -669,7 +739,7 @@ class TreeEntry(NamedTuple):
 class CodeDraft:
     """The files and folders in a mod's code folder as the player edits them. Another program can change them at the same time.
 
-    A file can have any type, such as README.md. The game runs only Python files, so only they have imports.
+    A file can have any type, such as README.md. The game runs the Python files or main.js, and only Python files have imports.
     Every change, such as a new, moved, or deleted file, is only in the draft until write().
     """
 
@@ -714,8 +784,13 @@ class CodeDraft:
         return os.path.join(self.folder, *name.split("/"))
 
     @property
+    def uses_javascript(self):
+        return self.path(SCRIPT_FILE) in self.paths and self.path(MAIN_FILE) not in self.paths
+
+    @property
     def main(self):
-        return os.path.join(self.folder, MAIN_FILE)
+        """The file that the game starts."""
+        return self.path(SCRIPT_FILE if self.uses_javascript else MAIN_FILE)
 
     @property
     def files(self):
@@ -753,6 +828,21 @@ class CodeDraft:
             return "This mod already has a file or folder with that name."
         return None
 
+    def _language_error(self, name):
+        """Why this mod cannot have a file because of its language, or None. A mod has Python or JavaScript, not both."""
+        if self.uses_javascript:
+            if _is_code(name):
+                return "This mod uses JavaScript, so it cannot have Python files."
+            if name.lower().endswith(".js"):
+                return f"The game runs only {SCRIPT_FILE}."
+        elif name.casefold() == SCRIPT_FILE and any(_is_code(path) for path in self.paths):
+            return f"This mod uses Python, so it cannot have {SCRIPT_FILE}."
+        return None
+
+    @property
+    def _new_extension(self):
+        return ".js" if self.uses_javascript else ".py"
+
     def _new_code_error(self, name):
         """Why main.py cannot import a file that becomes Python code, or None."""
         if name == MAIN_FILE:
@@ -775,13 +865,14 @@ class CodeDraft:
         return self._name_error(name, folder, is_folder=True)
 
     def new_file_error(self, name, folder=""):
-        """Why a new file cannot have this name, or None. A name without an extension becomes a Python file."""
-        name = _with_extension(name, ".py")
-        return self._name_error(name, folder, is_folder=False) or (self._new_code_error(name) if _is_code(name) else None)
+        """Why a new file cannot have this name, or None. A name without an extension becomes a code file."""
+        name = _with_extension(name, self._new_extension)
+        return (self._name_error(name, folder, is_folder=False) or self._language_error(name)
+                or (self._new_code_error(name) if _is_code(name) else None))
 
     def new_file(self, name, folder=""):
         """Add a file. main.py imports a new Python file, because the game starts only main.py. Returns its path."""
-        name = _join(folder, _with_extension(name, ".py"))
+        name = _join(folder, _with_extension(name, self._new_extension))
         self._place(self.path(name), NEW_FILE_CODE if _is_code(name) else "")
         self._import_in_main(name)
         return self.path(name)
@@ -833,8 +924,8 @@ class CodeDraft:
     # ---------------------------------------------------------------- #
 
     def is_fixed(self, name):
-        """Whether a file must keep its name and its folder: main.py starts the mod, and __init__.py belongs to its folder."""
-        return name == MAIN_FILE or name.endswith("/__init__.py")
+        """Whether a file must keep its name and its folder: main.py or main.js starts the mod, and __init__.py belongs to its folder."""
+        return name in (MAIN_FILE, SCRIPT_FILE) or name.endswith("/__init__.py")
 
     def move_error(self, name, folder):
         """Why a file or a folder cannot go to another folder, or None."""
@@ -854,6 +945,7 @@ class CodeDraft:
         if not is_folder and name in self._others and _is_code(new_name):
             return "This file is not text, so it cannot be Python code."
         return (self._read_error(name) or self._name_error(new_name, _parent(name), is_folder=is_folder, renamed=name)
+                or (None if is_folder else self._language_error(new_name))
                 or (self._new_code_error(new_name) if _is_code(new_name) and not _is_code(name) else None))
 
     def _read_error(self, name):

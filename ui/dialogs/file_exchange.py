@@ -316,16 +316,27 @@ def _mod_folder_name(file_path):
 
 
 def import_mod(game_state, on_success=None):
-    """Import a mod archive into mods/. Every import warns the player first, and a mod that contains Python asks again.
+    """Import a mod archive into mods/. Every import warns the player first, and a mod that contains code asks again.
 
     An imported mod is off and Restricted, also when it replaces a mod with the same name, because it is new code.
     The Restricted setting is a best-effort guard, not a security boundary -- see mod_loader.py.
     """
     def confirm(file_path, proceed):
         with zipfile.ZipFile(file_path) as archive:
-            has_code = any(name.lower().endswith(".py") for name in archive.namelist())
-        if not has_code:
+            names = [name.lower() for name in archive.namelist()]
+        has_python = any(name.endswith(".py") for name in names)
+        script = f"{mod_loader.CODE_DIR}/{mod_loader.SCRIPT_FILE}"
+        if not has_python and not any(f"/{name}".endswith(f"/{script}") for name in names):
             proceed()
+            return
+        if not has_python:
+            dialogs.ask_yes_no(
+                "Install Mod",
+                "This mod contains JavaScript code that can change the rules of the game. "
+                "The game gives it no access to your files, other programs, or the network.\n\n"
+                "Only install mods from sources you trust.",
+                lambda confirmed: proceed() if confirmed else None,
+            )
             return
         if IS_WEB:
             sandbox_note = ("On the web build mods are unrestricted. The mod can use "

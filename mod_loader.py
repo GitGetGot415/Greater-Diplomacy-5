@@ -29,7 +29,8 @@ How code loads:
    Every caller then gets the changed function, including tables and `from x import y`.
 3. run_code() runs each mod's code/main.py after the game's modules load.
 
-JavaScript loads in another way: mod_changes.apply_rules runs code/main.js each time it sets the rules of the game.
+JavaScript loads in another way: mod_changes.apply_rules runs code/main.js each time it sets the rules of the game. The
+functions in mod_javascript.FUNCTIONS get modding.shim as in step 2, so that the code can change their results.
 
 The game's own files are never changed, so turning off or deleting a mod restores the game at the next start.
 
@@ -42,7 +43,7 @@ The sandbox does not make untrusted code safe.
 
 If the game does not reach the main menu with mods on, the next start turns those mods off.
 
-Deliberately dependency-free (stdlib only, plus modding) so it can run as the very first
+Deliberately dependency-free (stdlib only, plus modding and mod_javascript) so it can run as the very first
 thing main.py does, before anything else -- including data.constants -- has
 loaded.
 """
@@ -64,6 +65,7 @@ import traceback
 import warnings
 from dataclasses import dataclass, field
 
+import mod_javascript
 import modding
 
 
@@ -128,6 +130,8 @@ class Mod:
     code_files: list = field(default_factory=list)
     #: The text of code/main.js, or None. A mod has Python or JavaScript, not both.
     script: str = None
+    #: The mod_javascript.Engine that runs the script. mod_changes.apply_rules makes it.
+    engine: object = field(default=None, repr=False, compare=False)
     #: Changes when the code changes. It is the code that install() loaded, also when the files change later.
     code_hash: str = ""
     #: {name of a game asset, such as "images/Stack.png": the file that replaces it}
@@ -457,13 +461,16 @@ def hello(controller):
 '''
 
 
-def create_code_file(mod_id):
-    """Add a starter code/main.py if the mod has none. Returns the file's path."""
-    path = os.path.join(mod_path(mod_id), CODE_DIR, f"{CODE_START}.py")
+STARTER_SCRIPT = "// Code of this mod. The game runs it after you turn the mod on and restart the game.\n"
+
+
+def create_code_file(mod_id, file_name=f"{CODE_START}.py"):
+    """Add a starter code/main.py or code/main.js if the mod has none. Returns the file's path."""
+    path = os.path.join(mod_path(mod_id), CODE_DIR, file_name)
     if not os.path.isfile(path):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
-            f.write(STARTER_CODE)
+            f.write(STARTER_SCRIPT if file_name == SCRIPT_FILE else STARTER_CODE)
     return path
 
 
@@ -1055,22 +1062,30 @@ def activate(mod_ids):
             print(f"[WARN] Skipping mod '{mod_id}': {mod.error}")
             continue
         _active_mods[mod_id] = mod
+        if mod.script is not None:
+            for name, function in mod_javascript.FUNCTIONS.items():
+                _prepare_target(function.target)
+                modding.add_change(mod_id, "after", function.target, mod_javascript.result_change(mod, name))
         if not mod.code_files:
             continue
         _active_sandbox[mod_id] = _effective_sandbox_setting(mod_id, mod.sandbox_request)
         modding.mod_ids[_package_name(mod_id)] = mod_id
         for target in mod.targets:
-            modding.prepare(target)
-            module, name = split_target(target)
-            _finder.prepared.setdefault(module, set()).add(name)
+            _prepare_target(target)
         if _active_sandbox[mod_id] and sys.platform == "emscripten":
             print(f"Mod '{mod_id}' is set to Restricted, but on the web build the "
                   "Python-level sandbox does not extend to platform.window or browser "
                   "APIs. Treat it as fully privileged.")
     if any(_active_sandbox.values()):
         _install_sandbox_audit_hook()
-    if _active_sandbox and _finder not in sys.meta_path:
+    if (_active_sandbox or _finder.prepared) and _finder not in sys.meta_path:
         sys.meta_path.insert(0, _finder)
+
+
+def _prepare_target(target):
+    modding.prepare(target)
+    module, name = split_target(target)
+    _finder.prepared.setdefault(module, set()).add(name)
 
 
 def use_data_mods(mods):

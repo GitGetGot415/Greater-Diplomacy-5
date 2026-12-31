@@ -359,6 +359,15 @@ class ModImportTests(ImportOverwriteTestCase):
         self.ask.assert_called_once()
         self.assertEqual(self.folders(), ["New"])
 
+    def test_a_javascript_mod_asks_again_without_the_python_warning(self):
+        self.write_archive({"tweak/mod.json": "{}", "tweak/code/main.js": ""})
+        for answer, folders in ((False, []), (True, ["New"])):
+            self.answers = [True, answer]
+            file_exchange.import_mod(None)
+            self.assertIn("JavaScript", self.ask.call_args.args[1])
+            self.assertNotIn("Python", self.ask.call_args.args[1])
+            self.assertEqual(self.folders(), folders)
+
     def test_an_archive_that_is_not_a_mod_is_refused(self):
         self.write_archive({"map_data.json": "{}"})
         self.answers = [True]

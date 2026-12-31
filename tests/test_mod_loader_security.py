@@ -77,7 +77,8 @@ UNRESTRICTED = {"probe": {"enabled": True, "sandboxed": False}}
 def build(workdir, loader, code, state, manifest, extra):
     os.makedirs(os.path.join(workdir, "data"), exist_ok=True)
     shutil.copyfile(loader, os.path.join(workdir, "mod_loader.py"))
-    shutil.copyfile(os.path.join(os.path.dirname(loader), "modding.py"), os.path.join(workdir, "modding.py"))
+    for name in ("modding.py", "mod_javascript.py"):
+        shutil.copyfile(os.path.join(os.path.dirname(loader), name), os.path.join(workdir, name))
     files = {
         "main.py": "class Controller:\n    def start(self):\n        return 'started'\n",
         "data/rules.py": GAME_FUNCTIONS,

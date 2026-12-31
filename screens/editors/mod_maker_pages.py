@@ -12,7 +12,7 @@ import data.constants as c
 import mod_loader
 from data import mod_changes, mod_code, queries
 from data.io import mod_assets
-from data.platform import downloads_dir, sync_persisted_dir
+from data.platform import IS_WEB, downloads_dir, sync_persisted_dir
 from screens.editors.function_browser import FunctionBrowser
 from screens.editors.mod_maker_list import ListDrag
 from ui import dialogs, sound_effects
@@ -21,7 +21,7 @@ from ui.dialogs.file_browser_screen import file_icon_name, icon_image
 from ui.navigation import screen_runner
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
-from ui.widgets.code_field import CodeField
+from ui.widgets.code_field import CodeField, file_language
 from ui.widgets.ui_elements import TextField, make_info_button
 
 
@@ -445,9 +445,27 @@ Code has priority over the other categories. If Rules sets the combat width to 2
 
 To run new code, save the mod, turn it on in the Mods screen, and restart the game."""
 
+SCRIPT_HELP_TEXT = """JavaScript changes the rules of the game and the results of some functions. It cannot change anything else, and it cannot use your files or the network.
+
+FIND FUNCTION
+A function is a part of the game that does one task, such as the calculation of a price. After adds code that gets the result of the function and can change it. The other values say what the result is for. The result must depend only on these values, because the game keeps it.
+
+FIND CONSTANT
+A constant is a rule of the game, such as the combat width.
+- Change: adds a line that gives the constant a new value.
+- Insert: puts the name of the constant at the text cursor, so your code can use its value.
+
+LIMITS
+The game changes a value that is too low or too high to the nearest value that works. If the code makes a mistake or runs for too long, the game turns the mod off. Dates and random numbers do not work, because every player in a multiplayer game needs the same results.
+
+PRIORITY
+The code runs after the Rules category of the same mod.
+
+To run new code, save the mod, turn it on in the Mods screen, and restart the game."""
+
 
 class CodePage(Page):
-    """The files in the mod's code folder. The game runs only the Python files. The player can also edit them in another program."""
+    """The files in the mod's code folder. The game runs the Python files or main.js. The player can also edit them in another program."""
     HAS_ROWS = False
     BUTTON_W = 130
     BUTTON_GAP = 8
@@ -497,7 +515,7 @@ class CodePage(Page):
 
     def default_item(self):
         code = self.maker.code
-        return next((path for path in (code.main, code.path(mod_loader.SCRIPT_FILE)) if path in code.paths), None)
+        return code.main if code.main in code.paths else None
 
     def click_row(self, path):
         """Open or close a folder. New files then go into this folder."""
@@ -666,8 +684,8 @@ class CodePage(Page):
     def is_typing(self):
         return self.field is not None and self.field.active
 
-    def create(self):
-        self.maker.code.add(mod_loader.create_code_file(self.maker.mod.id))
+    def create(self, file_name=mod_code.MAIN_FILE):
+        self.maker.code.add(mod_loader.create_code_file(self.maker.mod.id, file_name))
         sync_persisted_dir(c.MODS_DIR)
         self.maker.read_state()
         self.maker.select_item(self.maker.code.main)
@@ -774,12 +792,12 @@ class CodePage(Page):
         self.maker.select_item(None)
 
     def show_help(self):
-        dialogs.show_info("Code Help", CODE_HELP_TEXT, align="left")
+        dialogs.show_info("Code Help", SCRIPT_HELP_TEXT if self.maker.code.uses_javascript else CODE_HELP_TEXT, align="left")
 
     def find_function(self, *, constants=False):
         """Open the search for functions or constants. The first time, it reads the game's code."""
         def show(_result=None):
-            screen_runner.run_screen(lambda: FunctionBrowser(self.maker, self.add_code, constants=constants))
+            screen_runner.run_screen(lambda: FunctionBrowser(self.maker, self.add_code, constants=constants, language=self.field.language))
 
         if mod_code.all_functions():
             show()
@@ -789,7 +807,8 @@ class CodePage(Page):
     def add_code(self, item, kind):
         """Add the code for an event, a function, or a constant to the open file."""
         field = self.field
-        text, caret = (mod_code.add_constant(field.text, item, kind, field.selection) if item.is_constant
+        text, caret = (mod_code.add_script_code(field.text, item, kind, field.selection) if self.maker.code.uses_javascript
+                       else mod_code.add_constant(field.text, item, kind, field.selection) if item.is_constant
                        else mod_code.add_snippet(field.text, item, kind))
         field.apply_edit(text, caret)
         field.active = True
@@ -801,11 +820,21 @@ class CodePage(Page):
         if self.is_unsaved(path) != was_unsaved:
             self.maker.refresh_ui()
 
+    @property
+    def _runs(self):
+        """Whether the game runs the open file."""
+        return self.item.endswith(".py") or self.item == self.maker.code.main
+
     def _check(self):
-        """Look for the first mistake in a Python file. The game does not run other files."""
+        """Look for the first mistake in a file that the game runs."""
         code, text = self.maker.code, self.field.text
-        self._problem = self.field.is_code and (mod_loader.code_problem(text)
-                         or mod_code.import_problem(text, code.name(self.item), [code.name(path) for path in code.paths]))
+        if not self._runs:
+            self._problem = None
+        elif code.uses_javascript:
+            self._problem = mod_code.script_problem(text)
+        else:
+            self._problem = (mod_loader.code_problem(text)
+                             or mod_code.import_problem(text, code.name(self.item), [code.name(path) for path in code.paths]))
         self._checked = self.item, text
         self.field.error_line = self._problem[0] if self._problem else None
 
@@ -821,16 +850,19 @@ class CodePage(Page):
         maker.code.refresh()
         if self.item is None:
             maker.elements.append(maker.button(rect.x, rect.y + 34, 200, "green", "Create Code", self.create, preset="small"))
+            button = maker.button(rect.x + 200 + self.BUTTON_GAP, rect.y + 34, 200, "green", "Create JavaScript",
+                                  lambda: self.create(mod_code.SCRIPT_FILE), preset="small")
+            button.disabled = IS_WEB
+            maker.elements.append(button)
             return
         text = maker.code.texts.get(self.item)
-        is_code = self.item.endswith(".py")
         x, y = maker.content_rect.right - self.HELP_W, maker.content_rect.y
         maker.elements.append(make_info_button(x, y, self.show_help, (c.SIZES["small"][1] - self.HELP_H) // 2))
         x -= self.BUTTON_GAP
         for label, callback in (("Find Function", self.find_function), ("Find Constant", lambda: self.find_function(constants=True))):
             x -= self.BUTTON_W
             button = maker.button(x, y, self.BUTTON_W, "blue", label, callback, preset="small")
-            button.disabled = text is None or not is_code
+            button.disabled = text is None or not self._runs
             maker.elements.append(button)
             x -= self.BUTTON_GAP
         if text is None:
@@ -841,7 +873,7 @@ class CodePage(Page):
         elif self.field.text != text:
             # Another program changed the file.
             self.field.set_text(text)
-        self.field.is_code = is_code
+        self.field.language = file_language(self.item)
         for path, field in self._fields.items():
             field.active = field.active and path == self.item
         maker.elements.append(self.field)
