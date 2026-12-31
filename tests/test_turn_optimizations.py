@@ -198,6 +198,8 @@ class AttackPreviewCacheTests(unittest.TestCase):
         # Reuse the artificial combat fixture, not its test methods.
         self.fixture = test_ai_orders.ImmediateLossAttackTests()
         self.screen = self.fixture.screen(self.fixture.defender(attack=500, health=1000))
+        # The unit next to the target is what lets Avaria see it.
+        self.screen.world.map_data["home"]["units"] = [self.fixture.attacker()]
 
     def check(self, unit, cache):
         return ai_retreat.attack_target_is_immediate_loss(
@@ -232,6 +234,21 @@ class AttackPreviewCacheTests(unittest.TestCase):
                 self.assertEqual(self.check(unit, cache), dies)
                 verdicts.add(dies)
         self.assertEqual(verdicts, {True, False})
+
+    def test_defenders_under_fog_do_not_count(self):
+        weak = self.fixture.attacker(attack=1, health=1)
+        self.assertTrue(self.check(weak, {}))
+        self.screen.world.map_data["home"]["units"] = []
+        self.assertFalse(self.check(weak, {}))
+
+    def test_a_hidden_submarine_does_not_count(self):
+        ship = dict(self.fixture.attacker(attack=1, health=1), type="Destroyer")
+        target = self.screen.world.map_data["near"]
+        target["units"] = [dict(self.fixture.defender(attack=500, health=1000), type="Submarine")]
+        self.assertFalse(self.check(ship, {}))
+        # A fight on the tile reveals it.
+        target["units"].append(dict(ship))
+        self.assertTrue(self.check(ship, {}))
 
     def test_replanning_does_not_reuse_changed_defender_stats(self):
         unit = self.fixture.attacker(attack=1, health=1)

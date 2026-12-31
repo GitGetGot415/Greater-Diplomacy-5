@@ -126,12 +126,16 @@ def _shots_at_attacker(context, ai_name, target_prov, unit):
     Ask the same battle builder and exchange that combat_processor uses. Enemy
     seats and fire depend on the side a lone ground unit or ship fights for,
     not on its own strength, so every such unit of one side meets the same shots.
+
+    Only defenders this nation can see count, by the rule its map uses.
     """
     nation_data = world_for(context).nation_data
-    defenders = target_prov.get("units", ())
+    visible = ai_world.for_screen(context).visible_provinces(ai_name)
+    defenders = [unit for unit in target_prov.get("units", ())
+                 if queries.is_unit_visible_on_map(unit, ai_name, target_prov, nation_data, visible)]
     if not any(queries.are_at_war(ai_name, defender.get("owner"), nation_data) for defender in defenders):
         return ()
-    battle = combat_rules.build_battle([list(defenders), [unit]], nation_data,
+    battle = combat_rules.build_battle([defenders, [unit]], nation_data,
                                        terrain=target_prov.get("terrain"), tiles=(target_prov, target_prov))
     return [attack / len(targets) for targets, attack in combat_rules.exchange(battle, nation_data)
             if any(target is unit for target in targets)]
