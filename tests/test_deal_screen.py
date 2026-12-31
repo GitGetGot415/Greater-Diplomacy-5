@@ -122,7 +122,7 @@ class AmountFieldTests(DealScreenTestCase):
         for char in text:
             screen.handle_events([pygame.event.Event(
                 pygame.KEYDOWN, key=ord(char), unicode=char, mod=0)])
-        return getattr(screen, screen.FIELD_ATTRS[field])
+        return screen.fields[field].text
 
     def test_typing_over_the_default_zero_does_not_leave_it_behind(self):
         screen = self.screen()
@@ -142,6 +142,23 @@ class AmountFieldTests(DealScreenTestCase):
             screen.handle_events([pygame.event.Event(
                 pygame.KEYDOWN, key=pygame.K_BACKSPACE, unicode="", mod=0)])
         self.assertEqual(screen._amount("take_mats_str"), 0)
+
+    def test_an_amount_can_be_edited_in_the_middle(self):
+        screen = self.screen()
+        screen.take_mats_str = "507"
+        self.type_into(screen, "TAKE_MATS", "")
+        screen.handle_events([pygame.event.Event(pygame.KEYDOWN, key=code, unicode=text, mod=0)
+                              for code, text in ((pygame.K_HOME, ""), (pygame.K_RIGHT, ""), (pygame.K_BACKSPACE, ""), (pygame.K_1, "1"))])
+        # The zero in front went away with the 5, and the 1 is still in front of the 7.
+        self.assertEqual(screen.take_mats_str, "17")
+        screen.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_z, unicode="", mod=pygame.KMOD_CTRL) for _ in range(2)])
+        self.assertEqual(screen.take_mats_str, "507")
+
+    def test_a_click_moves_the_focus_to_another_box(self):
+        screen = self.screen()
+        for box in ("NOTE", "GIVE_FUEL"):
+            screen.handle_events([pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=screen.fields[box].rect.center)])
+            self.assertEqual(screen.active_input, box)
 
     def test_the_note_is_prose_and_keeps_its_zeros(self):
         screen = self.screen()

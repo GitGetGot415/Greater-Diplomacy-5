@@ -18,6 +18,7 @@ from data import queries
 
 
 GENERAL_NAME_MAX_LENGTH = 80
+ARMY_NAME_MAX_LENGTH = 80
 _UNCHANGED_GENERAL = object()
 
 
@@ -249,7 +250,7 @@ def normalize_armies(nation_data, map_data):
             if not isinstance(name, str) or not name.strip():
                 name = f"Army {len(valid) + 1}"
             defense_area = normalize_army_defense_area(raw.get("defense_area", []), map_data)
-            valid.append({"id": army_id, "name": name.strip()[:80],
+            valid.append({"id": army_id, "name": name.strip()[:ARMY_NAME_MAX_LENGTH],
                           "unit_ids": unit_ids,
                           "symbol": normalize_army_symbol(raw.get("symbol", "")),
                           "symbol_color": normalize_army_symbol_color(
@@ -431,7 +432,7 @@ def update_army_presentation(country_id, army_id, name, symbol, symbol_color, sy
             army.pop("general", None)
         else:
             army["general"] = canonical_general
-    army["name"] = name.strip()[:80]
+    army["name"] = name.strip()[:ARMY_NAME_MAX_LENGTH]
     army["symbol"] = normalize_army_symbol(symbol)
     army["symbol_color"] = normalize_army_symbol_color(symbol_color)
     army["symbol_rotation"] = normalize_army_symbol_rotation(symbol_rotation)

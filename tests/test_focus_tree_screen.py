@@ -436,7 +436,7 @@ class FocusTreeScreenTests(unittest.TestCase):
 
             editor.edit_text("survey", "name", "Name")
             name_wrapper = modal_stack.active()
-            self.assertFalse(hasattr(name_wrapper.screen, "field"))
+            self.assertFalse(name_wrapper.screen.field.wrap)
 
     def test_realtime_host_switch_updates_the_saved_world_and_lobby_rules(self):
         game = BackendState()

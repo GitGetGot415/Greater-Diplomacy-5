@@ -386,8 +386,9 @@ class GlobalKeyDispatchTests(unittest.TestCase):
         from ui.panels.army_panel import _ArmyEditorModal
 
         game = mock.Mock(map_screen=None, army_editor_state={
-            "name_active": True, "general_name": "", "general_portrait": None, "general_portrait_name": ""})
+            "name": "", "general_name": "", "general_portrait": None, "general_portrait_name": ""})
         state = _ArmyEditorModal(game)
+        state.army_name.active = True
         state.handle_clear_orders_key = mock.Mock()
         event = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DELETE)
         with mock.patch("ui.navigation.screen.queries.get_keybind",

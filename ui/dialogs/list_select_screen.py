@@ -1,13 +1,10 @@
 import pygame
 import data.constants as c
-from ui import mobile_keyboard, sound_effects
-from ui.widgets import ui_elements
+from ui import sound_effects
 from ui.widgets import text_utils
 from ui.navigation.modal_screen import ModalScreen
-from ui.widgets.ui_elements import Button
+from ui.widgets.ui_elements import Button, MainTextField, field_text
 from ui.rendering.font_manager import fonts
-
-from ui.widgets.ui_elements import process_text_input
 
 
 class ListSelectScreen(ModalScreen):
@@ -28,6 +25,10 @@ class ListSelectScreen(ModalScreen):
     SEARCH_BOX_HEIGHT = 34
     SEARCH_MAX_CHARS = 40
 
+    # The BACK key clears the filter or closes the picker, although the search box has focus.
+    listening_for = None
+    search_text = field_text(lambda screen: screen.search_field)
+
     def __init__(self, game_state, title, prompt, items, on_confirm, *, is_enabled=None,
                  close_on_select=True, background_draw=None, selected_value=None, row_color=None):
         super().__init__(game_state, title)
@@ -40,27 +41,16 @@ class ListSelectScreen(ModalScreen):
         self.close_on_select = close_on_select
         self.background_draw = background_draw
         self.selected_value = selected_value
-        self.search_text = ""
-        # Set by tapping the search box. See search_active.
-        self.search_focused = False
-        self.search_rect = pygame.Rect(self.panel_rect.x + 20, self.panel_rect.y + self.SEARCH_BOX_Y,
-                                       self.panel_rect.width - 40, self.SEARCH_BOX_HEIGHT)
+        self.search_field = MainTextField(
+            self.panel_rect.x + 20, self.panel_rect.y + self.SEARCH_BOX_Y, self.panel_rect.width - 40, self.SEARCH_BOX_HEIGHT,
+            max_length=self.SEARCH_MAX_CHARS, on_submit=self._select_first, on_change=self._filter_rows, pad_x=10,
+            placeholder="Search...")
         self.visible_items = self.items
         if selected_value is not None:
             selected_row = next((index for index, item in enumerate(self.items)
                                  if self._item_value(item) == selected_value), None)
             self.scroll.ensure_row_visible(selected_row, self.ROW_HEIGHT, self.panel_rect.height - self.ROW_TOP - 30)
         self.refresh_ui()
-
-    @property
-    def search_active(self):
-        """Whether typing filters the list.
-
-        Without the phone keyboard, the search box is the screen's only text
-        target, so typing always filters. With the phone keyboard, a focused box
-        opens the keyboard, so the box is focused only after the player taps it.
-        """
-        return self.search_focused or not mobile_keyboard.uses_phone_keyboard()
 
     def select(self, item):
         if self.done or not self._item_enabled(item):
@@ -94,7 +84,7 @@ class ListSelectScreen(ModalScreen):
 
     def refresh_ui(self):
         self.elements = [Button(self.panel_rect.x + 20, self.panel_rect.y + 20, "small", "red",
-                                "Cancel", self.exit_screen, sound_kind="back")]
+                                "Cancel", self.exit_screen, sound_kind="back"), self.search_field]
 
         self.visible_items = self._filtered_items()
 
@@ -126,44 +116,26 @@ class ListSelectScreen(ModalScreen):
         # the search box is already empty, so "give up on this search" and
         # "cancel the picker" are two separate presses instead of one.
         if self.search_text:
-            self.search_text = ""
-            self.scroll.value = 0
-            self.refresh_ui()
+            self.search_field.set_text("")
         else:
             self.go_back()
 
-    def _handle_search_key(self, event):
-        if event.key == pygame.K_RETURN:
-            for item in self.visible_items:
-                if self._item_enabled(item):
-                    self.select(item)
-                    break
-            return
-        if event.key == pygame.K_ESCAPE:
-            return  # handled by handle_back_key via dispatch_global_keys
-        new_text, _status = process_text_input(event, self.search_text, max_length=self.SEARCH_MAX_CHARS)
-        if new_text != self.search_text:
-            self.search_text = new_text
-            self.scroll.value = 0
-            self.refresh_ui()
+    def _filter_rows(self, _text):
+        self.scroll.value = 0
+        self.refresh_ui()
+
+    def _select_first(self):
+        """Enter picks the first row that the player can use."""
+        item = next(filter(self._item_enabled, self.visible_items), None)
+        if item is not None:
+            self.select(item)
 
     def additional_events(self, event):
-        if event.type == mobile_keyboard.KEYBOARD_DISMISSED:
-            self.search_focused = False
-            return
-        # Before the list scroll, which consumes the press that starts a drag.
-        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            self.search_focused = self.search_rect.collidepoint(event.pos)
-        if self.handle_list_scroll(event, content=True):
-            return
-        if event.type == pygame.KEYDOWN and self.search_active:
-            self._handle_search_key(event)
+        self.handle_list_scroll(event, content=True)
 
     def draw_body(self, surface):
         prompt_surf = fonts.get("normal").render(self.prompt, True, c.UI_TEXT_BRIGHT)
         surface.blit(prompt_surf, prompt_surf.get_rect(center=(self.panel_rect.centerx, self.panel_rect.y + 75)))
-
-        self.draw_search_box(surface)
 
         if not self.visible_items:
             font = fonts.get("normal")
@@ -176,8 +148,3 @@ class ListSelectScreen(ModalScreen):
     def draw_foreground(self, surface):
         self.draw_list_scrollbar(surface, self.panel_rect.right - 30, self.panel_rect.y + self.ROW_TOP,
                                  self.panel_rect.height - self.ROW_TOP - 30)
-
-    def draw_search_box(self, surface):
-        # An active box also asks for the phone keyboard.
-        ui_elements.draw_text_box(surface, self.search_rect, self.search_text, active=self.search_active,
-                                  placeholder="Search...")

@@ -38,7 +38,7 @@ from ui.widgets import text_utils
 from ui import sound_effects
 from ui.bars import ui_bars
 from ui.navigation.screen_runner import _run_pygame_sub_screen
-from ui.widgets.ui_elements import Button, draw_text_box, make_choice_button, process_text_input
+from ui.widgets.ui_elements import Button, TextField, field_text, make_choice_button
 
 from map_logic.ai.scripted_events import scripted_event_response_preview
 from data.number_utils import count_label
@@ -72,6 +72,16 @@ def _digits(text):
     return trimmed if trimmed or not text else "0"
 
 
+class _AmountField(TextField):
+    """A box for an amount: digits only, with no zeros in front."""
+
+    def _valid_char(self, ch):
+        return ch.isdigit()
+
+    def _set_text(self, text, step=None):
+        super()._set_text(_digits(text), step)
+
+
 def _thousands(number):
     return f"{int(number):,}"
 
@@ -92,14 +102,12 @@ class Deal_Screen(MapOverlayScreen):
     overlay_alpha = 0
     PANEL_BG, PANEL_BORDER, PANEL_BORDER_WIDTH = c.PANEL_THEME_CONFIRM_OVER_MAP
 
-    #: Which text attribute each editable box writes to, and what it will accept.
-    FIELD_ATTRS = {
-        "TAKE_MATS": "take_mats_str",
-        "TAKE_FUEL": "take_fuel_str",
-        "GIVE_MATS": "give_mats_str",
-        "GIVE_FUEL": "give_fuel_str",
-        "NOTE": "note",
-    }
+    #: The text of each editable box.
+    take_mats_str = field_text(lambda screen: screen.fields["TAKE_MATS"])
+    take_fuel_str = field_text(lambda screen: screen.fields["TAKE_FUEL"])
+    give_mats_str = field_text(lambda screen: screen.fields["GIVE_MATS"])
+    give_fuel_str = field_text(lambda screen: screen.fields["GIVE_FUEL"])
+    note = field_text(lambda screen: screen.fields["NOTE"])
 
     #: The four of those that hold a quantity, and what quantity: (column,
     #: resource). Which column a box is in decides who pays out of it, and
@@ -174,18 +182,17 @@ class Deal_Screen(MapOverlayScreen):
         # A set until territory could be routed anywhere but the obvious place.
         self.take_ids = {}
         self.give_ids = {}
-        self.take_mats_str = "0"
-        self.take_fuel_str = "0"
-        self.give_mats_str = "0"
-        self.give_fuel_str = "0"
+        # _rebuild_elements places the boxes.
+        self.fields = {key: _AmountField(0, 0, 0, 0, "0", on_change=self._field_changed, pad_x=5)
+                       for key in self.AMOUNT_FIELDS}
+        self.fields["NOTE"] = TextField(0, 0, 0, 0, max_length=c.DEAL_NOTE_MAX_LEN, on_change=self._field_changed, pad_x=5,
+                                        placeholder="optional -- their leader will read it")
         self.vassalize = False
         self.demilitarize = False
         self.military_access = False
-        self.note = ""
         self.recipients = {TAKE: None, GIVE: None}
 
         self.picking = None       # TAKE / GIVE while the map is being clicked
-        self.active_input = None
         self.list_open = None     # TAKE / GIVE while the recipient list shows
         self.list_scroll = 0
         self._preview = None
@@ -201,6 +208,19 @@ class Deal_Screen(MapOverlayScreen):
     @property
     def is_peace(self):
         return self.kind == deal_mod.KIND_PEACE
+
+    @property
+    def active_input(self):
+        """The key of the box that the player types in, or None."""
+        return next((key for key, field in self.fields.items() if field.active), None)
+
+    @active_input.setter
+    def active_input(self, active_key):
+        for key, field in self.fields.items():
+            field.active = key == active_key
+
+    def _field_changed(self, _text):
+        self.refresh_ui()
 
     @property
     def text_input_active(self):
@@ -552,15 +572,11 @@ class Deal_Screen(MapOverlayScreen):
         super().additional_events(event)
 
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            hit = next((key for key, rect in self.input_rects().items()
-                        if rect.collidepoint(event.pos)), None)
-            if hit:
-                self.active_input = hit
+            if self.active_input:
                 self.list_open = None
                 self.refresh_ui()
                 return
             if self.is_over_ui(event.pos):
-                self.active_input = None
                 return
             if self.list_open:
                 # A click anywhere else closes the list rather than picking a
@@ -576,25 +592,6 @@ class Deal_Screen(MapOverlayScreen):
             self.list_scroll = max(0, min(self._max_list_scroll(),
                                           self.list_scroll - event.y))
             self._rebuild_elements()
-            return
-
-        if event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_RETURN:
-                self.active_input = None
-            elif self.active_input:
-                attr = self.FIELD_ATTRS[self.active_input]
-                # The note takes prose; the four amounts take digits.
-                is_note = self.active_input == "NOTE"
-                text, status = process_text_input(
-                    event, getattr(self, attr),
-                    max_length=c.DEAL_NOTE_MAX_LEN if is_note else None,
-                    validation_func=None if is_note else str.isdigit)
-                if not is_note:
-                    text = _digits(text)
-                setattr(self, attr, text)
-                if status == "CANCEL":
-                    self.active_input = None
-                self.refresh_ui()
 
     def is_over_ui(self, pos=None):
         """The recipient list counts as UI, or a click on it would fall through
@@ -758,10 +755,12 @@ class Deal_Screen(MapOverlayScreen):
         self._save_draft()
 
     def _rebuild_elements(self):
-        """Just the buttons. Split from refresh_ui because scrolling the
+        """Just the buttons and the text boxes. Split from refresh_ui because scrolling the
         recipient list has to re-place its rows without re-pricing the deal."""
         self.elements = [Button(50, c.TOP_BAR_UI_CENTER_Y, "small", "red", "Cancel",
-                                self.exit_screen, sound_kind="back")]
+                                self.exit_screen, sound_kind="back"), *self.fields.values()]
+        for key, rect in self.input_rects().items():
+            self.fields[key].rect = rect
 
         for side, picks in ((TAKE, self.take_ids), (GIVE, self.give_ids)):
             self.elements.append(make_choice_button(
@@ -1143,7 +1142,6 @@ class Deal_Screen(MapOverlayScreen):
     def _draw_columns(self, surface):
         heading = fonts.get("heading2")
         label = fonts.get("normal")
-        rects = self.input_rects()
 
         for side, title, color in ((TAKE, "YOU RECEIVE", c.COLOR_SUCCESS_GREEN),
                                    (GIVE, "YOU GIVE", (235, 110, 110))):
@@ -1157,10 +1155,6 @@ class Deal_Screen(MapOverlayScreen):
                               ("Fuel:", self.Y_FUEL + 3)):
                 self._line(surface, text, x, self.panel_rect.y + row, c.UI_TEXT_LIGHT,
                            font=label)
-
-        for key in ("TAKE_MATS", "TAKE_FUEL", "GIVE_MATS", "GIVE_FUEL"):
-            draw_text_box(surface, rects[key], getattr(self, self.FIELD_ATTRS[key]),
-                          active=self.active_input == key, font=label, pad_x=5)
 
     def _notice(self):
         """(sentence, color) for the one-line status row, or None.
@@ -1236,9 +1230,6 @@ class Deal_Screen(MapOverlayScreen):
         # --- the note that travels with the offer ---
         self._line(surface, "Note to them:", left, self.panel_rect.y + self.Y_NOTE + 4,
                    c.UI_TEXT_LIGHT)
-        draw_text_box(surface, self.input_rects()["NOTE"], self.note,
-                      active=self.active_input == "NOTE", font=fonts.get("normal"),
-                      placeholder="optional -- their leader will read it", pad_x=5)
 
         # --- the verdict ---
         # Two lines, wrapped. It is the most informative sentence on the screen

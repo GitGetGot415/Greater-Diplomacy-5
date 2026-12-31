@@ -1513,6 +1513,28 @@ class OrdersScreenRegressionTests(BattleScreenTestCase):
         self.assertEqual(nation["materials"], materials_before)
         self.assertEqual(screen.renaming_unit_index, index)
 
+    def test_a_unit_name_can_be_edited_with_the_mouse_and_the_keys(self):
+        index, unit = next((index, unit) for index, unit in enumerate(self.province["units"]) if unit["owner"] == self.a)
+        self.enterContext(mock.patch.dict(unit, custom_name="First Guard"))
+        screen = self.orders_screen()
+        screen.start_renaming(index)
+        screen.draw(pygame.display.get_surface())
+        field = screen.rename_field
+        self.assertIn(field, screen.elements)
+        scroll_before = screen.scroll.value
+        left, right = (field.rect.left + 1, field.rect.centery), (field.rect.right - 1, field.rect.centery)
+        with mock.patch("pygame.mouse.get_pos", return_value=right):
+            screen.handle_events([pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=right),
+                                  pygame.event.Event(pygame.MOUSEMOTION, pos=left, rel=(-1, 30), buttons=(1, 0, 0)),
+                                  pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=left)])
+        self.assertEqual(field.selected_text, "First Guard")
+        self.assertEqual(screen.scroll.value, scroll_before)
+        self.assertFalse(screen.is_content_dragging())
+        screen.handle_events([pygame.event.Event(pygame.KEYDOWN, key=code, unicode=text, mod=0)
+                              for code, text in ((pygame.K_HOME, ""), (pygame.K_a, "A"), (pygame.K_RETURN, ""))])
+        self.assertEqual(unit["custom_name"], "AFirst Guard")
+        self.assertIsNone(screen.renaming_unit_index)
+
     def test_clear_orders_key_is_ignored_on_a_read_only_roster(self):
         outsider = next(nation for nation in self.map.world.nation_data
                         if queries.is_playable(nation, self.map.world.nation_data)

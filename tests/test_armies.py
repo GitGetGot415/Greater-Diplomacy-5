@@ -397,6 +397,7 @@ class ArmyControlTests(unittest.TestCase):
         map_stub.army_modal.update()
 
     def _name_editor_map(self):
+        pygame.display.init()
         army = {"id": "army", "name": "Army 1", "unit_ids": []}
         map_stub = map_double(player_country="A", nation_data={"A": {"armies": [army]}},
                                    map_data={}, army_custom_symbol_state=None)
@@ -407,7 +408,7 @@ class ArmyControlTests(unittest.TestCase):
         field = army_panel._name_field_rect(army_panel._editor_rect())
         self._editor_event(map_stub, pygame.event.Event(
             pygame.MOUSEBUTTONDOWN, button=1, pos=field.center))
-        self.assertTrue(map_stub.army_editor_state["name_active"])
+        self.assertTrue(map_stub.army_modal.army_name.active)
 
     def test_general_tab_keeps_army_draft_and_saves_both_tabs(self):
         game = self._name_editor_map()
@@ -550,14 +551,14 @@ class ArmyControlTests(unittest.TestCase):
 
     def test_army_name_requires_focus_for_typing_and_clipboard_shortcuts(self):
         map_stub = self._name_editor_map()
-        self.assertFalse(map_stub.army_editor_state["name_active"])
+        self.assertFalse(map_stub.army_modal.army_name.active)
         keys = ((pygame.K_x, 0, "x"), (pygame.K_BACKSPACE, 0, ""),
                 (pygame.K_a, pygame.KMOD_CTRL, "a"), (pygame.K_c, pygame.KMOD_CTRL, "c"),
                 (pygame.K_v, pygame.KMOD_CTRL, "v"), (pygame.K_INSERT, pygame.KMOD_SHIFT, ""),
                 (pygame.K_a, pygame.KMOD_GUI, "a"), (pygame.K_c, pygame.KMOD_GUI, "c"),
                 (pygame.K_v, pygame.KMOD_GUI, "v"))
         with patch("ui.widgets.ui_elements._clipboard_text") as paste, \
-                patch.object(army_panel.pickers, "copy_to_clipboard") as copy:
+                patch("ui.widgets.ui_elements._copy_to_clipboard") as copy:
             for key, modifiers, text in keys:
                 with self.subTest(key=key, modifiers=modifiers):
                     self._editor_event(map_stub, pygame.event.Event(
@@ -578,7 +579,7 @@ class ArmyControlTests(unittest.TestCase):
         self._editor_event(map_stub, pygame.event.Event(
             pygame.MOUSEBUTTONDOWN, button=1, pos=flip.center))
         self.assertTrue(map_stub.army_editor_state["symbol_flipped"])
-        self.assertFalse(map_stub.army_editor_state["name_active"])
+        self.assertFalse(map_stub.army_modal.army_name.active)
         self._editor_event(map_stub, pygame.event.Event(
             pygame.KEYDOWN, key=pygame.K_BACKSPACE, mod=0, unicode=""))
         self.assertEqual(map_stub.army_editor_state["name"], "Army 1x")
@@ -586,14 +587,14 @@ class ArmyControlTests(unittest.TestCase):
         self._focus_name(map_stub)
         self._editor_event(map_stub, pygame.event.Event(
             pygame.MOUSEBUTTONDOWN, button=1, pos=(-1, -1)))
-        self.assertFalse(map_stub.army_editor_state["name_active"])
+        self.assertFalse(map_stub.army_modal.army_name.active)
 
     def test_reopening_army_editor_requires_another_name_click(self):
         map_stub = self._name_editor_map()
         self._focus_name(map_stub)
         map_stub.army_modal.handle_back_key()
         self._open_name_editor(map_stub, map_stub.world.nation_data["A"]["armies"][0])
-        self.assertFalse(map_stub.army_editor_state["name_active"])
+        self.assertFalse(map_stub.army_modal.army_name.active)
 
     def test_enter_and_escape_keep_editor_shortcuts_with_or_without_name_focus(self):
         for focused in (False, True):
@@ -635,17 +636,31 @@ class ArmyControlTests(unittest.TestCase):
             self._editor_event(map_stub, paste)
         self.assertEqual(map_stub.army_editor_state["name"], "Army 1" + "x" * (80 - len("Army 1")))
 
-    def test_army_name_editor_copies_current_name(self):
+    def test_army_name_editor_copies_the_selected_name(self):
         for modifiers in (pygame.KMOD_CTRL, pygame.KMOD_GUI):
             with self.subTest(modifiers=modifiers):
                 map_stub = self._name_editor_map()
                 self._focus_name(map_stub)
-                copy = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_c,
-                                          mod=modifiers, unicode="c")
-                with patch("ui.panels.army_panel.pickers.copy_to_clipboard", return_value=True) as clipboard:
-                    self._editor_event(map_stub, copy)
+                with patch("ui.widgets.ui_elements._copy_to_clipboard", return_value=True) as clipboard:
+                    for key, text in ((pygame.K_a, "a"), (pygame.K_c, "c")):
+                        self._editor_event(map_stub, pygame.event.Event(pygame.KEYDOWN, key=key, mod=modifiers, unicode=text))
                 clipboard.assert_called_once_with("Army 1")
                 self.assertEqual(map_stub.army_editor_state["name"], "Army 1")
+
+    def test_undo_in_the_general_tab_belongs_to_the_field_or_the_portrait(self):
+        map_stub = self._name_editor_map()
+        editor = map_stub.army_modal
+        editor._select_tab("General")
+        undo = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_z, mod=pygame.KMOD_CTRL, unicode="")
+        editor.general_name.active = True
+        self._editor_event(map_stub, pygame.event.Event(pygame.KEYDOWN, key=pygame.K_x, mod=0, unicode="x"))
+        with patch.object(editor, "_undo_portrait") as undo_portrait:
+            self._editor_event(map_stub, undo)
+            undo_portrait.assert_not_called()
+            self.assertEqual(map_stub.army_editor_state["general_name"], "")
+            editor.general_name.active = False
+            self._editor_event(map_stub, undo)
+            undo_portrait.assert_called_once_with()
 
     def test_army_flip_button_updates_the_editor_draft(self):
         army = {"id": "army", "name": "Army 1", "unit_ids": ["unit"],

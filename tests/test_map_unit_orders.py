@@ -680,10 +680,12 @@ class OrdersBatchCommandsTests(unittest.TestCase):
         game.world.nation_data["B"] = {"master": "A", "puppet_type": c.PUPPET_TYPE_INTEGRATED,
                                        "research": {"fixture_track": 2}}
         from tests.research_fixtures import fixture_metadata
+        from ui.widgets.ui_elements import MainTextField
         screen.unit_library["Fixture"] = dict(screen.unit_library["Infantry"], metadata=fixture_metadata())
         screen.unit_library["Fixture II"] = {"metadata": fixture_metadata(tier=2, level=2)}
         origin = game.selected_unit_records()[0][1]
 
+        screen.rename_field = MainTextField(0, 0, 100, 20)
         screen.start_renaming(0, origin)
         screen.rename_text = "Puppet Division"
         screen.save_unit_name(0, origin)

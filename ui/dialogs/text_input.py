@@ -2,7 +2,7 @@ import pygame
 import data.constants as c
 from ui.rendering.font_manager import fonts
 from ui.dialogs.base import DialogScreen, open_dialog
-from ui.widgets.ui_elements import TextField, draw_text_input_background
+from ui.widgets.ui_elements import TextField
 
 
 # What makes the entry box read as "type here": a gold border, a hint while it is
@@ -18,20 +18,13 @@ class _DialogField(TextField):
     """The entry box of a single-line dialog. It always has the focus, because the dialog has no other box."""
 
     def __init__(self, *args, **options):
-        super().__init__(*args, **options)
+        super().__init__(*args, placeholder=INPUT_HINT, **options)
         self.active = True
-        self.border_color = c.COLOR_GOLD_HIGHLIGHT
 
     def handle_event(self, event):
         super().handle_event(event)
         if event.type != pygame.KEYDOWN:
             self.active = True
-
-    def _draw_background(self, surface):
-        draw_text_input_background(surface, self.rect, active=True, style_name="dialog", border_color=self.border_color)
-        if not self.text:
-            hint = self._text_font().render(INPUT_HINT, True, c.UI_TEXT_MUTED)
-            surface.blit(hint, hint.get_rect(midleft=(self.rect.x + self.pad_x, self.rect.centery)))
 
     def _draw_caret(self, surface, color, x, y, height):
         if pygame.time.get_ticks() // CARET_BLINK_MS % 2 == 0:
@@ -112,7 +105,8 @@ class _TextInputModal(_BaseTextInputModal):
 
     def draw_body(self, surface):
         self.draw_body_lines(surface)
-        self.field.border_color = (220, 80, 80) if self.error_text else c.COLOR_GOLD_HIGHLIGHT
+        self.field.background = {"style_name": "dialog",
+                                 "border_color": (220, 80, 80) if self.error_text else c.COLOR_GOLD_HIGHLIGHT}
         self._draw_error(surface, self.field.rect.y - 14)
 
 

@@ -12,9 +12,8 @@ from ui.dialogs import file_exchange, pickers
 from ui.rendering import symbol_loader
 from ui.rendering.font_manager import fonts
 from ui.panels import map_top_right_layout
-from ui.widgets.ui_elements import process_text_input
 from ui.widgets import pixel_art, text_utils, ui_elements
-from ui import dialogs, mobile_keyboard, sound_effects
+from ui import dialogs, sound_effects
 
 from screens.game.defense_area_screen import DefenseAreaScreen
 from ui.navigation import screen_runner
@@ -158,7 +157,6 @@ def _open_editor(map_screen, army, on_done=None):
         "custom_symbol": queries.normalize_army_custom_symbol(
             army.get("custom_symbol")),
         "color_channel": None,
-        "name_active": False,
     }
     screen_runner._run_pygame_sub_screen(map_screen, _ArmyEditorModal(map_screen), on_done=on_done)
 
@@ -434,19 +432,6 @@ def _handle_editor_event(map_screen, event):
     if state is None:
         return False
     rect = _editor_rect()
-    if event.type == mobile_keyboard.KEYBOARD_DISMISSED:
-        state["name_active"] = False
-        return True
-    if event.type == pygame.KEYDOWN:
-        if not state["name_active"]:
-            return True
-        elif event.key == pygame.K_a and event.mod & (pygame.KMOD_CTRL | pygame.KMOD_GUI):
-            state["name"] = ""
-        elif event.key == pygame.K_c and event.mod & (pygame.KMOD_CTRL | pygame.KMOD_GUI):
-            pickers.copy_to_clipboard(state["name"])
-        else:
-            state["name"], _ = process_text_input(event, state["name"], max_length=80)
-        return True
     if event.type == pygame.MOUSEMOTION and state.get("color_channel") is not None:
         if event.buttons[0]:
             _set_color_from_position(state, rect, state["color_channel"], event.pos)
@@ -461,9 +446,6 @@ def _handle_editor_event(map_screen, event):
         return True
     if event.type != pygame.MOUSEBUTTONDOWN or event.button != 1:
         return False
-    state["name_active"] = _name_field_rect(rect).collidepoint(event.pos)
-    if state["name_active"]:
-        return True
     if not rect.collidepoint(event.pos):
         return True
     for symbol, symbol_rect in _symbol_rects(rect):
@@ -500,13 +482,6 @@ def _draw_editor(map_screen, surface):
     text_font = fonts.get("tiny")
     label = text_font.render("Name", True, (205, 220, 240))
     surface.blit(label, (rect.x + 20, rect.y + 66))
-    name_box = _name_field_rect(rect)
-    style = ARMY_EDITOR_STYLES["name_field"]
-    ui_elements.draw_text_box(
-        surface, name_box, state["name"], active=state["name_active"], font=text_font, pad_x=7,
-        bg_color=style["color"],
-        border_color=c.INPUT_BORDER_ACTIVE if state["name_active"] else (110, 155, 215),
-        gradient_strength=style["gradient_strength"])
     symbol_label = text_font.render("Map emblem", True, (205, 220, 240))
     surface.blit(symbol_label, (rect.x + 20, rect.y + 98))
     for symbol, symbol_rect in _symbol_rects(rect):
@@ -635,6 +610,11 @@ class _ArmyEditorModal(ModalScreen):
             self.active_tab = "Army"
             self.canvas_rect = pygame.Rect(rect.x + 20, rect.y + 142, GENERAL_PORTRAIT_DRAW_SIZE, GENERAL_PORTRAIT_DRAW_SIZE)
             self.palette_x = self.canvas_rect.right + 26
+            style = ARMY_EDITOR_STYLES["name_field"]
+            self.army_name = ui_elements.TextField(
+                *_name_field_rect(rect), initial_text=state["name"], max_length=queries.ARMY_NAME_MAX_LENGTH,
+                on_change=self._set_army_name, pad_x=7, font_preset="tiny",
+                background={"bg_color": style["color"], "gradient_strength": style["gradient_strength"]})
             self.general_name = ui_elements.TextField(
                 rect.x + 70, rect.y + 91, rect.width - 92, 28, initial_text=state["general_name"],
                 max_length=queries.GENERAL_NAME_MAX_LENGTH, on_change=self._set_general_name, font_preset="tiny")
@@ -655,6 +635,7 @@ class _ArmyEditorModal(ModalScreen):
             button.rect.height = EDITOR_TAB_HEIGHT
             self.elements.append(button)
         if self.active_tab != "General":
+            self.elements.append(self.army_name)
             return
         canvas = self.canvas_rect
         x, y = self.palette_x, canvas.top
@@ -683,11 +664,13 @@ class _ArmyEditorModal(ModalScreen):
 
     def _select_tab(self, tab):
         state = self.map_screen.army_editor_state
-        state["name_active"] = False
         state["color_channel"] = None
-        self.general_name.active = False
+        self.army_name.active = self.general_name.active = False
         self.active_tab = tab
         self.refresh_ui()
+
+    def _set_army_name(self, name):
+        self.map_screen.army_editor_state["name"] = name
 
     def _set_general_name(self, name):
         self.map_screen.army_editor_state["general_name"] = name
@@ -783,7 +766,9 @@ class _ArmyEditorModal(ModalScreen):
             self.portrait_history.record(state["general_portrait"], state["general_portrait_name"])
 
     def _handle_general_event(self, event):
-        if event.type == pygame.KEYDOWN and event.mod & (pygame.KMOD_CTRL | pygame.KMOD_GUI):
+        # A name that the player types has its own undo.
+        if (event.type == pygame.KEYDOWN and not self.general_name.active
+                and event.mod & (pygame.KMOD_CTRL | pygame.KMOD_GUI)):
             if event.key == pygame.K_z:
                 self._undo_portrait()
                 return
@@ -818,11 +803,6 @@ class _ArmyEditorModal(ModalScreen):
         pygame.draw.rect(surface, c.COLOR_WHITE, swatch)
         ui_bars.draw_translucent_panel(surface, swatch, self.active_color)
         pygame.draw.rect(surface, EDITOR_BORDER, swatch, 2)
-
-    @property
-    def listening_for(self):
-        state = self.map_screen.army_editor_state
-        return bool(not self.custom and state and (state["name_active"] or self.general_name.active))
 
     def handle_back_key(self):
         if self.custom:
@@ -885,6 +865,7 @@ class _ArmyEditorModal(ModalScreen):
             if self.active_tab == "General":
                 self._draw_general(surface)
             else:
+                self.army_name.background["border_color"] = c.INPUT_BORDER_ACTIVE if self.army_name.active else (110, 155, 215)
                 _draw_editor(self.map_screen, surface)
         self.draw_feedback(surface)
 

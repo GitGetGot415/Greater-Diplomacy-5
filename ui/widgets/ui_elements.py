@@ -975,6 +975,8 @@ class TextField:
     ignores edits. The mouse and the arrow keys place the caret and select text.
     Ctrl, or Cmd on a Mac, works with A, C, X, V, Z, and Y. A single-line field
     is one row that moves sideways to show the caret. A wrapped field scrolls.
+    An empty field shows its placeholder. `background` holds the options of
+    draw_text_input_background for a field that does not have the usual look.
     """
     WRAP_INSET_Y = 4
     WRAP_SCROLLBAR_WIDTH = 15
@@ -987,7 +989,7 @@ class TextField:
 
     def __init__(self, x, y, width, height, initial_text="", numeric=False,
                 max_length=None, on_submit=None, label=None, on_change=None, pad_x=8, font_preset="normal", *, wrap=False,
-                decimal=False):
+                decimal=False, placeholder=None, background=None):
         self.rect = pygame.Rect(x, y, width, height)
         self._text = str(initial_text)
         self.numeric = numeric
@@ -1000,9 +1002,11 @@ class TextField:
         self.font_preset = font_preset
         self.text_color = c.COLOR_WHITE
         self.wrap = wrap
-        self.active = False
+        self.placeholder = placeholder
+        self.background = background or {}
         self.visible = True
         self.disabled = False
+        self.active = False
         self.click_guard = None
         # ScrollState's scrollbar renderer imports this widget module.
         from ui.widgets.scroll_state import ScrollState
@@ -1226,9 +1230,10 @@ class TextField:
             font, view, line_height, lines = self._wrapped_layout()
             if scroll.press_scrollbar(event.pos):
                 return
-            self.active = (not self.disabled and self.rect.collidepoint(event.pos)
-                           and (self.click_guard is None or self.click_guard()))
-            if not self.active:
+            is_hit = (not self.disabled and self.rect.collidepoint(event.pos)
+                      and (self.click_guard is None or self.click_guard()))
+            self.active = is_hit
+            if not is_hit:
                 return
             self._selecting = True
             extend = bool(pygame.key.get_mods() & pygame.KMOD_SHIFT)
@@ -1321,14 +1326,16 @@ class TextField:
                     return status
                 if start == end and inserted == event.unicode and (inserted.isalnum() or inserted == "_"):
                     step = "word"
+            after = len(self.text) - end
             self._set_text(self.text[:start] + inserted + self.text[end:], step)
-            self._place_caret(start + len(inserted))
+            # A field can remove characters before the caret, such as zeros in front of a number.
+            self._place_caret(max(0, len(self.text) - after))
             _, view, line_height, lines = self._wrapped_layout()
         self._text_scroll.ensure_row_visible(self._wrapped_row(lines), line_height, view.height)
         return "TYPING"
 
     def _draw_background(self, surface):
-        draw_text_input_background(surface, self.rect, self.active)
+        draw_text_input_background(surface, self.rect, self.active, **self.background)
 
     def _draw_caret(self, surface, color, x, y, height):
         pygame.draw.line(surface, color, (x, y), (x, y + height - 1))
@@ -1340,6 +1347,8 @@ class TextField:
         scroll, text_left = self._text_scroll, self._text_left(view)
         old_clip = surface.get_clip()
         surface.set_clip((view if self.wrap else self.rect.inflate(-2 * self.EDGE, -4)).clip(old_clip))
+        if self.placeholder and not self.text:
+            surface.blit(font.render(self.placeholder, True, c.UI_TEXT_MUTED), (text_left, view.y))
         selection_start, selection_end = self.selection
         caret_row = self._wrapped_row(lines)
         for row, (start, end) in enumerate(lines):
@@ -1369,6 +1378,35 @@ class TextField:
             surface.blit(label_surf, label_surf.get_rect(midright=(self.rect.x - 10, self.rect.centery)))
 
         self._draw_text(surface, c.UI_TEXT_MUTED if self.disabled else self.text_color)
+
+
+class MainTextField(TextField):
+    """The only text field of a screen, which takes the keys without a click.
+
+    A focused field keeps the phone keyboard open. With the phone keyboard, the
+    field thus has focus only after the player taps it, until the player taps
+    elsewhere or closes the keyboard.
+    """
+
+    @property
+    def focused(self):
+        """Whether the field holds the keyboard focus, also while it is disabled."""
+        return self._tapped or not mobile_keyboard.uses_phone_keyboard()
+
+    @property
+    def active(self):
+        return self.focused and not self.disabled
+
+    @active.setter
+    def active(self, active):
+        self._tapped = active
+
+
+def field_text(get_field):
+    """A property for the text of a field, so that a screen reads and sets it under its own name."""
+    return property(lambda screen: get_field(screen).text,
+                    lambda screen, text: setattr(get_field(screen), "text", text))
+
 
 def _copy_to_clipboard(text):
     try:

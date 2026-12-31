@@ -16,7 +16,7 @@ import data.constants as c
 from data.io import keybind_io
 from ui.navigation.screen import resolve_keybind
 from ui.widgets import flag_icons
-from ui.widgets.ui_elements import Button, draw_text_box, make_info_button, process_text_input
+from ui.widgets.ui_elements import Button, MainTextField, field_text, make_info_button
 from data import queries
 from map_logic.actions import unit_actions
 from ui.widgets.text_utils import fit_text, wrap_text
@@ -161,6 +161,7 @@ class UnitCommandControls:
     can override the ``_handle_panel_event``, ``_handle_map_selection_event``,
     and ``_cancel_box_region`` hooks.
     """
+    rename_text = field_text(lambda screen: screen.rename_field)
 
     def _init_unit_commands(self):
         self.target_province = None
@@ -179,7 +180,7 @@ class UnitCommandControls:
         self.renaming_unit_index = None
         self.renaming_unit_province = None
         self.renaming_unit_actual_index = None
-        self.rename_text = ""
+        self.rename_field = MainTextField(0, 0, *RENAME_BOX_SIZE, max_length=UNIT_NAME_MAX_LENGTH, pad_x=5, font_preset="tiny")
 
         # Capture live unit references while waiting for an aircraft target.
         self._air_target_records = []
@@ -230,7 +231,6 @@ class UnitCommandControls:
         self.renaming_unit_index = None
         self.renaming_unit_province = None
         self.renaming_unit_actual_index = None
-        self.rename_text = ""
         return open_battle_on_entry
 
     def exit_screen(self):
@@ -664,6 +664,10 @@ class UnitCommandControls:
         if self.renaming_unit_index == row_key:
             btn_rename = add(ACTION_COL_CONVERT, "green", "Save unit name (Enter)",
                              lambda idx=index, p=province: self.save_unit_name(idx, p), "Text")
+            self.rename_field.rect.topleft = self.PANEL_X + RENAME_BOX_OFFSET_X, row_y + RENAME_BOX_OFFSET_Y
+            self.rename_field.is_scrollable = row_guard is not None
+            self.rename_field.click_guard = row_guard
+            self.elements.append(self.rename_field)
         else:
             btn_rename = add(ACTION_COL_RENAME, "blue",
                              self._with_keybind_hint("UNIT_RENAME", "Rename unit"),
@@ -783,7 +787,8 @@ class UnitCommandControls:
         if 0 <= index < len(units):
             if self._command_blocked(units[index]):
                 return
-            self.rename_text = units[index].get("custom_name", "")
+            self.rename_field.set_text(units[index].get("custom_name", ""))
+            self.rename_field.active = True
         self.renaming_unit_index = index if row_key is None else row_key
         self.renaming_unit_province = province
         self.renaming_unit_actual_index = index
@@ -1202,6 +1207,14 @@ class UnitCommandControls:
             if self._handle_panel_event(event):
                 continue
 
+            if (self.rename_field in self.elements
+                    and event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP, pygame.MOUSEMOTION)):
+                was_selecting = self.rename_field.is_selecting
+                self.rename_field.handle_event(event)
+                if was_selecting or self.rename_field.is_selecting:
+                    # The mouse selects text. It does not move the list or the map.
+                    continue
+
             if event.type == pygame.KEYDOWN and self.renaming_unit_index is not None:
                 if event.key == pygame.K_RETURN:
                     self.save_unit_name(self.renaming_unit_actual_index,
@@ -1212,8 +1225,8 @@ class UnitCommandControls:
                     self.renaming_unit_actual_index = None
                     self.refresh_ui()
                 else:
-                    self.rename_text, _ = process_text_input(event, self.rename_text, max_length=UNIT_NAME_MAX_LENGTH)
-                return
+                    self.rename_field.handle_event(event)
+                continue
 
             if (event.type == pygame.MOUSEBUTTONDOWN and event.button == 1
                     and not getattr(event, "mobile_drag", False)):
@@ -1494,14 +1507,8 @@ class UnitCommandControls:
         action_x = self.PANEL_X + ACTION_START_OFFSET_X
         text_width = action_x - name_x - 7
 
-        if self.renaming_unit_index == row_key:
-            box_rect = pygame.Rect(
-                self.PANEL_X + RENAME_BOX_OFFSET_X,
-                row_y + RENAME_BOX_OFFSET_Y,
-                *RENAME_BOX_SIZE)
-            draw_text_box(surface, box_rect, self.rename_text, active=True,
-                          font=tiny_font, pad_x=5)
-        else:
+        # rename_field takes the place of the name while the player changes it.
+        if self.renaming_unit_index != row_key:
             name_color = (245, 245, 245) if selectable else c.UI_TEXT_MUTED
             name_start = name_x
             if under_command:

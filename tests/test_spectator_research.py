@@ -502,7 +502,7 @@ class PickerTests(unittest.TestCase):
                 self.assertEqual(picker.mode, "EDIT")
                 self.assertEqual(picker.visible_items, before)
                 picker.draw(pygame.Surface(size))
-                picker._handle_search_key(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN, unicode="\r"))
+                picker.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN, unicode="\r")])
                 self.assertEqual(self.map.viewing_research_mode, "EDIT")
 
     def test_disabled_edit_and_stale_selection_cannot_open_edit_mode(self):

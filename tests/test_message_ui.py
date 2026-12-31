@@ -598,14 +598,12 @@ class ConversationInteractionTests(unittest.TestCase):
             screen.draw(surface)
         self.assertLess(screen.draft_edit_rects[0][0].left, waiting_x)
 
-    def test_composer_edit_refreshes_its_cache_without_rebuilding_history(self):
+    def test_typing_a_message_does_not_rebuild_history(self):
         screen = self.make_screen()
         screen.select_recipient("A")
         prepared = screen.processed_messages
-        old_text = screen.compose_surface
         screen.additional_events(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_h, unicode="h", mod=0))
         self.assertEqual(screen.compose_text, "h")
-        self.assertIsNot(screen.compose_surface, old_text)
         self.assertIs(screen.processed_messages, prepared)
 
     def test_contact_switch_settles_system_notices_with_the_letters(self):
@@ -779,6 +777,26 @@ class ConversationInteractionTests(unittest.TestCase):
                 screen.select_recipient("A")
                 self.assertEqual(screen.drafts, ["h"])
 
+    def test_the_mouse_and_undo_edit_the_middle_of_a_message(self):
+        screen = self.make_screen()
+        screen.select_recipient("A")
+        screen.bar_shown = 1.0
+        screen.compose_text = "Hello there"
+        bar = screen.input_rect
+        for event in (pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(bar.right - 5, bar.centery)),
+                      pygame.event.Event(pygame.MOUSEMOTION, pos=(bar.left + 1, bar.centery), rel=(1, 0), buttons=(1, 0, 0)),
+                      pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=(bar.left + 1, bar.centery))):
+            screen.additional_events(event)
+        self.assertEqual(screen.compose_field.selected_text, "Hello there")
+        screen.additional_events(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_h, unicode="H", mod=0))
+        self.assertEqual(screen.compose_text, "H")
+        screen.additional_events(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_z, unicode="", mod=pygame.KMOD_CTRL))
+        self.assertEqual(screen.compose_text, "Hello there")
+        # Undo does not bring the text to another conversation.
+        screen.select_recipient("B")
+        screen.additional_events(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_z, unicode="", mod=pygame.KMOD_CTRL))
+        self.assertEqual(screen.compose_text, "")
+
     def test_phone_keyboard_composer_takes_focus_only_from_a_tap_on_the_bar(self):
         from ui import mobile_keyboard
 
@@ -801,13 +819,13 @@ class ConversationInteractionTests(unittest.TestCase):
                           pygame.event.Event(mobile_keyboard.KEYBOARD_DISMISSED)):
                 with self.subTest(event=pygame.event.event_name(leave.type)):
                     screen.additional_events(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=bar))
-                    self.assertTrue(screen.compose_active)
+                    self.assertTrue(screen.compose_field.active)
                     screen.draw(surface)
                     request.assert_called()
                     screen.additional_events(typed)
                     request.reset_mock()
                     screen.additional_events(leave)
-                    self.assertFalse(screen.compose_active)
+                    self.assertFalse(screen.compose_field.active)
                     screen.draw(surface)
                     request.assert_not_called()
             self.assertEqual(screen.compose_text, "hh")

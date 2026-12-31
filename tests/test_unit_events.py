@@ -737,14 +737,14 @@ class UnitEventScreenTests(unittest.TestCase):
         self.assertEqual(len(picker.visible_items), 1)
         self.assertTrue(picker.elements[-1].disabled)
         picker.elements[-1].callback()
-        picker._handle_search_key(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
+        picker.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN)])
         self.assertFalse(picker.done)
         self.assertEqual(screen.event_filter, "MOVED")
         picker.search_text = "d"
         picker.refresh_ui()
         self.assertFalse(picker._item_enabled(picker.visible_items[0]))
-        self.assertTrue(any(not button.disabled for button in picker.elements[1:]))
-        picker._handle_search_key(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
+        self.assertTrue(any(not button.disabled for button in picker.elements[-len(picker.visible_items):]))
+        picker.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN)])
         self.assertTrue(picker.done)
         self.assertEqual(screen.event_filter, "DESTROYED")
 

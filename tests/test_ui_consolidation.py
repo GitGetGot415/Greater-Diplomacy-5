@@ -234,7 +234,7 @@ class PickerSearchFocusTests(SharedUiTestCase):
             screen.handle_events([key(pygame.K_UNKNOWN, "r")])
             self.assertEqual(screen.search_text, "")
 
-            screen.handle_events([click(screen.search_rect.center)])
+            screen.handle_events([click(screen.search_field.rect.center)])
             screen.draw(self.surface)
             request.assert_called()
             screen.handle_events([key(pygame.K_UNKNOWN, "r")])
@@ -247,10 +247,10 @@ class PickerSearchFocusTests(SharedUiTestCase):
         with mock.patch.object(mobile_keyboard, "_phone_keyboard", True):
             for leave in (self.empty_spot(screen), pygame.event.Event(mobile_keyboard.KEYBOARD_DISMISSED)):
                 with self.subTest(event=pygame.event.event_name(leave.type)):
-                    screen.handle_events([click(screen.search_rect.center)])
-                    self.assertTrue(screen.search_active)
+                    screen.handle_events([click(screen.search_field.rect.center)])
+                    self.assertTrue(screen.search_field.active)
                     screen.handle_events([leave])
-                    self.assertFalse(screen.search_active)
+                    self.assertFalse(screen.search_field.active)
 
     def test_typing_filters_without_the_phone_keyboard(self):
         from ui import mobile_keyboard
@@ -260,6 +260,22 @@ class PickerSearchFocusTests(SharedUiTestCase):
             screen.handle_events([self.empty_spot(screen), key(pygame.K_UNKNOWN, "p")])
         self.assertEqual(screen.search_text, "p")
         self.assertEqual(screen.visible_items, ["Paris"])
+
+    def test_the_search_box_edits_the_middle_of_its_text(self):
+        screen = self.picker()
+        screen.handle_events([key(pygame.K_UNKNOWN, "p"), key(pygame.K_UNKNOWN, "r"), key(pygame.K_LEFT), key(pygame.K_UNKNOWN, "a")])
+        self.assertEqual(screen.search_text, "par")
+        self.assertEqual(screen.visible_items, ["Paris"])
+
+    def test_back_clears_the_filter_before_it_closes_the_picker(self):
+        screen = self.picker()
+        screen.handle_events([key(pygame.K_UNKNOWN, "p")])
+        self.assertFalse(screen.listening_for)
+        screen.handle_back_key()
+        self.assertEqual(screen.visible_items, screen.items)
+        self.assertFalse(screen.done)
+        screen.handle_back_key()
+        self.assertTrue(screen.done)
 
 
 class MenuListTests(SharedUiTestCase):
@@ -1176,7 +1192,7 @@ class OneSoundPerClickTests(SharedUiTestCase):
                     screen.kind = deal_screen.deal_mod.KIND_TRADE
                     screen.map_screen = map_double(map_data={}, nation_data={"A": {}, "B": {}}, show_feedback=mock.Mock())
                     screen.player, screen.target_nation = "A", "B"
-                    screen.note = "Fixture note"
+                    screen.fields = {"NOTE": SimpleNamespace(text="Fixture note")}
                     screen.reach = {}
                     screen.is_editing = editing
                     screen.done = False
