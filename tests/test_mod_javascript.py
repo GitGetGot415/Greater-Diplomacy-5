@@ -403,11 +403,11 @@ class EditorTests(unittest.TestCase):
 
     @unittest.skipUnless(HAS_ENGINE, "QuickJS is not installed")
     def test_the_template_runs_and_changes_nothing_until_the_player_edits_it(self):
-        costs = {"manpower": 3, "materials": 100, "fuel": 7}
-        for source, materials in ((mod_loader.STARTER_SCRIPT, 100), (mod_loader.STARTER_SCRIPT.replace("*= 1;", "*= 0.5;"), 50)):
+        full, half, unknown = {"health": 80, "max_health": 80}, {"health": 40, "max_health": 80}, {}
+        for source, damages in ((mod_loader.STARTER_SCRIPT, [100, 100, 100]), (mod_loader.STARTER_SCRIPT.replace("- 0 *", "- 20 *"), [100, 90, 100])):
             engine = mod_javascript.Engine(source, mod_changes.base_rules())
-            self.assertEqual((engine.changed_constants, list(engine.functions)), ({}, ["get_building_cost"]))
-            self.assertEqual(engine.call("get_building_cost", costs, ["Probe", None]), {**costs, "materials": materials})
+            self.assertEqual((engine.changed_constants, list(engine.functions)), ({}, ["damage_after_defense"]))
+            self.assertEqual([engine.call("damage_after_defense", 100, [unit, 150]) for unit in (full, half, unknown)], damages)
 
     @unittest.skipUnless(HAS_ENGINE, "QuickJS is not installed")
     def test_the_code_for_every_function_and_constant_changes_nothing_and_has_no_mistake(self):

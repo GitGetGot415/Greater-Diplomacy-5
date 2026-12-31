@@ -489,10 +489,11 @@ def hello(controller):
 
 STARTER_SCRIPT = '''// Code of this mod. The game runs it after you turn the mod on and restart the game.
 
-// The number multiplies the materials that every building costs. 1 changes nothing, and 0.8 makes them 20% cheaper.
-after("get_building_cost", (result, building, country) => {
-    result.materials *= 1;
-    return result;
+// Damaged units block more damage. The number is the extra damage that a unit blocks when it has almost no health left.
+// 0 changes nothing.
+after("damage_after_defense", (result, unit, attack) => {
+    const lost = unit.max_health ? 1 - unit.health / unit.max_health : 0;
+    return result - 0 * lost;
 });
 '''
 
