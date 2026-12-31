@@ -15,7 +15,8 @@ from data.queries import movement
 from ui.rendering import overlay_renderer
 from ui.rendering import country_names
 from ui.rendering import symbol_loader
-from ui.panels import army_panel, map_top_right_layout, minimap
+from ui.navigation import screen_runner
+from ui.panels import army_editor, army_panel, map_top_right_layout, minimap
 from tests.stub_map_screen import state_owner, bare_orders_screen, map_double
 from data.session_state import LOCAL_PLAY, MAP_EDITOR
 
@@ -388,26 +389,30 @@ class ArmyControlTests(unittest.TestCase):
         pygame.font.init()
 
     def _open_name_editor(self, map_stub, army):
-        with patch.object(army_panel.screen_runner, "_run_pygame_sub_screen") as launch:
-            army_panel._open_editor(map_stub, army)
+        with patch.object(army_editor.screen_runner, "_run_pygame_sub_screen") as launch:
+            army_editor.open_army_editor(map_stub, army)
         map_stub.army_modal = launch.call_args.args[1]
 
     def _editor_event(self, map_stub, event):
         map_stub.army_modal.handle_events([event])
         map_stub.army_modal.update()
 
+    def _click(self, map_stub, text):
+        button = next(element for element in map_stub.army_modal.elements if element.text == text)
+        for event_type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+            self._editor_event(map_stub, pygame.event.Event(event_type, pos=button.rect.center, button=1))
+
     def _name_editor_map(self):
         pygame.display.init()
         army = {"id": "army", "name": "Army 1", "unit_ids": []}
         map_stub = map_double(player_country="A", nation_data={"A": {"armies": [army]}},
-                                   map_data={}, army_custom_symbol_state=None)
+                                   map_data={})
         self._open_name_editor(map_stub, army)
         return map_stub
 
     def _focus_name(self, map_stub):
-        field = army_panel._name_field_rect(army_panel._editor_rect())
         self._editor_event(map_stub, pygame.event.Event(
-            pygame.MOUSEBUTTONDOWN, button=1, pos=field.center))
+            pygame.MOUSEBUTTONDOWN, button=1, pos=map_stub.army_modal.army_name.rect.center))
         self.assertTrue(map_stub.army_modal.army_name.active)
 
     def test_general_tab_keeps_army_draft_and_saves_both_tabs(self):
@@ -420,32 +425,27 @@ class ArmyControlTests(unittest.TestCase):
         game.invalidate_map_presentation_cache = Mock()
         editor = game.army_modal
 
-        def select_tab(label):
-            button = next(element for element in editor.elements if element.text == label)
-            for event_type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
-                self._editor_event(game, pygame.event.Event(event_type, pos=button.rect.center, button=1))
-
         self._focus_name(game)
         self._editor_event(game, pygame.event.Event(pygame.KEYDOWN, key=pygame.K_x, mod=0, unicode="x"))
-        select_tab("General")
+        self._click(game, "General")
         with patch.object(c, "PORTRAIT_SIZE", (4, 4)):
             for event_type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
                 self._editor_event(game, pygame.event.Event(event_type, pos=editor.canvas_rect.center, button=1))
-            portrait = game.army_editor_state["general_portrait"]
+            portrait = editor.draft["general_portrait"]
             self.assertEqual(portrait.get_at((0, 0)).a, 0)
             self.assertEqual(portrait.get_at((2, 2)).a, 255)
-            editor._undo_portrait()
-            self.assertIsNone(game.army_editor_state["general_portrait"])
-            editor._redo_portrait()
-            with patch.object(army_panel.dialogs, "show_warning") as show_warning:
+            editor.undo()
+            self.assertIsNone(editor.draft["general_portrait"])
+            editor.redo()
+            with patch.object(army_editor.dialogs, "show_warning") as show_warning:
                 self._editor_event(game, pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN, mod=0))
             show_warning.assert_called_once()
             self.assertEqual(show_warning.call_args.kwargs["opening_sound"], "info")
             game.show_feedback.assert_not_called()
             self.assertFalse(editor.done)
             editor.general_name.set_text("Mira Hale")
-            select_tab("Army")
-            select_tab("General")
+            self._click(game, "Army")
+            self._click(game, "General")
             self.assertEqual(editor.general_name.text, "Mira Hale")
             self.assertEqual(army["name"], "Army 1")
             self.assertNotIn("general", army)
@@ -466,8 +466,8 @@ class ArmyControlTests(unittest.TestCase):
         source = pygame.Surface((2, 2), pygame.SRCALPHA)
         source.set_at((1, 1), (90, 60, 30, 128))
         with patch.object(c, "PORTRAIT_SIZE", source.get_size()), patch.object(pygame.image, "load", return_value=source):
-            game.army_modal._load_portrait("fixture.png")
-        portrait = game.army_editor_state["general_portrait"]
+            game.army_modal.load_portrait("fixture.png")
+        portrait = game.army_modal.draft["general_portrait"]
         self.assertEqual(portrait.get_at((0, 0)).a, 0)
         self.assertEqual(portrait.get_at((1, 1)), (90, 60, 30, 128))
         self.assertEqual(game.army_modal.general_name.text, "fixture")
@@ -478,14 +478,14 @@ class ArmyControlTests(unittest.TestCase):
         app_harness.boot()
         game = self._name_editor_map()
         editor = game.army_modal
-        editor._select_tab("General")
-        self.assertTrue(editor._export_portrait_button.disabled)
+        editor.select_tab("General")
+        self.assertTrue(editor.export_portrait_button.disabled)
         source = pygame.Surface((2, 2), pygame.SRCALPHA)
         source.set_at((1, 1), (90, 60, 30, 128))
         with patch.object(c, "PORTRAIT_SIZE", source.get_size()), patch.object(pygame.image, "load", return_value=source):
-            editor._load_portrait("Mira Hale.png")
+            editor.load_portrait("Mira Hale.png")
         editor.update()
-        self.assertFalse(editor._export_portrait_button.disabled)
+        self.assertFalse(editor.export_portrait_button.disabled)
 
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory) / "Mira Hale.png"
@@ -494,9 +494,9 @@ class ArmyControlTests(unittest.TestCase):
                 self.assertEqual(Path(default_path).name, target.name)
                 on_ready(str(target), False)
 
-            with (patch.object(army_panel.file_exchange, "choose_save_destination", side_effect=choose_destination),
-                  patch.object(army_panel.file_exchange.dialogs, "show_success")):
-                editor._export_portrait_button.callback()
+            with (patch.object(army_editor.file_exchange, "choose_save_destination", side_effect=choose_destination),
+                  patch.object(army_editor.file_exchange.dialogs, "show_success")):
+                editor.export_portrait_button.callback()
 
             self.assertTrue(target.read_bytes().startswith(queries.PNG_SIGNATURE))
             exported = pygame.image.load(target)
@@ -514,27 +514,28 @@ class ArmyControlTests(unittest.TestCase):
         source = pygame.Surface((2, 2), pygame.SRCALPHA)
         editor = game.army_modal
         with (patch.object(c, "PORTRAIT_SIZE", source.get_size()),
-              patch.object(army_panel.pixel_art, "load_canvas_image", return_value=source)):
-            editor._load_portrait("Mira Hale.png")
+              patch.object(army_editor.pixel_art, "load_canvas_image", return_value=source)):
+            editor.load_portrait("Mira Hale.png")
             self.assertEqual(editor.general_name.text, "Mira Hale")
-            editor._load_portrait("Ren Ward.png")
+            editor.load_portrait("Ren Ward.png")
             self.assertEqual(editor.general_name.text, "Ren Ward")
-            editor._undo_portrait()
+            editor.undo()
             self.assertEqual(editor.general_name.text, "Mira Hale")
-            editor._redo_portrait()
+            editor.redo()
             self.assertEqual(editor.general_name.text, "Ren Ward")
-            self.assertTrue(army_panel._save_editor(game))
+            editor.save()
+            self.assertTrue(editor.done)
             saved = game.world.nation_data["A"]["armies"][0]
             self.assertEqual(saved["general"]["portrait_name"], "Ren Ward")
 
             self._open_name_editor(game, saved)
             editor = game.army_modal
-            editor._load_portrait("Alex Gibson.png")
+            editor.load_portrait("Alex Gibson.png")
             self.assertEqual(editor.general_name.text, "Alex Gibson")
             editor.general_name.set_text("My General")
-            editor._load_portrait("Sam Noble.png")
+            editor.load_portrait("Sam Noble.png")
             self.assertEqual(editor.general_name.text, "My General")
-            editor._undo_portrait()
+            editor.undo()
             self.assertEqual(editor.general_name.text, "My General")
 
     def test_canceling_the_general_tab_discards_removal(self):
@@ -563,7 +564,7 @@ class ArmyControlTests(unittest.TestCase):
                 with self.subTest(key=key, modifiers=modifiers):
                     self._editor_event(map_stub, pygame.event.Event(
                         pygame.KEYDOWN, key=key, mod=modifiers, unicode=text))
-                    self.assertEqual(map_stub.army_editor_state["name"], "Army 1")
+                    self.assertEqual(map_stub.army_modal.draft["name"], "Army 1")
         paste.assert_not_called()
         copy.assert_not_called()
 
@@ -572,17 +573,15 @@ class ArmyControlTests(unittest.TestCase):
         self._focus_name(map_stub)
         self._editor_event(map_stub, pygame.event.Event(
             pygame.KEYDOWN, key=pygame.K_x, mod=0, unicode="x"))
-        self.assertEqual(map_stub.army_editor_state["name"], "Army 1x")
+        self.assertEqual(map_stub.army_modal.draft["name"], "Army 1x")
         self.assertEqual(map_stub.world.nation_data["A"]["armies"][0]["name"], "Army 1")
 
-        flip = army_panel._flip_button_rect(army_panel._editor_rect())
-        self._editor_event(map_stub, pygame.event.Event(
-            pygame.MOUSEBUTTONDOWN, button=1, pos=flip.center))
-        self.assertTrue(map_stub.army_editor_state["symbol_flipped"])
+        self._click(map_stub, "Flip")
+        self.assertTrue(map_stub.army_modal.draft["symbol_flipped"])
         self.assertFalse(map_stub.army_modal.army_name.active)
         self._editor_event(map_stub, pygame.event.Event(
             pygame.KEYDOWN, key=pygame.K_BACKSPACE, mod=0, unicode=""))
-        self.assertEqual(map_stub.army_editor_state["name"], "Army 1x")
+        self.assertEqual(map_stub.army_modal.draft["name"], "Army 1x")
 
         self._focus_name(map_stub)
         self._editor_event(map_stub, pygame.event.Event(
@@ -603,14 +602,14 @@ class ArmyControlTests(unittest.TestCase):
                     map_stub = self._name_editor_map()
                     if focused:
                         self._focus_name(map_stub)
-                    with patch.object(army_panel, "_save_editor") as save:
+                    with patch.object(map_stub.army_modal, "save") as save:
                         self._editor_event(map_stub, pygame.event.Event(
                             pygame.KEYDOWN, key=key, mod=0, unicode=""))
                     if key == pygame.K_RETURN:
-                        save.assert_called_once_with(map_stub)
+                        save.assert_called_once_with()
                     else:
                         save.assert_not_called()
-                        self.assertIsNone(map_stub.army_editor_state)
+                        self.assertTrue(map_stub.army_modal.done)
 
     def test_army_name_editor_accepts_clipboard_shortcuts(self):
         for key, modifiers in ((pygame.K_v, pygame.KMOD_CTRL),
@@ -623,7 +622,7 @@ class ArmyControlTests(unittest.TestCase):
                 with patch("ui.widgets.ui_elements._clipboard_text", return_value=" Northern\nCommand"), \
                      patch("ui.widgets.ui_elements.pygame.key.get_mods", return_value=0):
                     self._editor_event(map_stub, paste)
-                self.assertEqual(map_stub.army_editor_state["name"], "Army 1 NorthernCommand")
+                self.assertEqual(map_stub.army_modal.draft["name"], "Army 1 NorthernCommand")
                 self.assertEqual(map_stub.world.nation_data["A"]["armies"][0]["name"], "Army 1")
 
     def test_army_name_editor_limits_pasted_text(self):
@@ -634,7 +633,7 @@ class ArmyControlTests(unittest.TestCase):
         with patch("ui.widgets.ui_elements._clipboard_text", return_value="x" * 100), \
              patch("ui.widgets.ui_elements.pygame.key.get_mods", return_value=0):
             self._editor_event(map_stub, paste)
-        self.assertEqual(map_stub.army_editor_state["name"], "Army 1" + "x" * (80 - len("Army 1")))
+        self.assertEqual(map_stub.army_modal.draft["name"], "Army 1" + "x" * (80 - len("Army 1")))
 
     def test_army_name_editor_copies_the_selected_name(self):
         for modifiers in (pygame.KMOD_CTRL, pygame.KMOD_GUI):
@@ -645,19 +644,19 @@ class ArmyControlTests(unittest.TestCase):
                     for key, text in ((pygame.K_a, "a"), (pygame.K_c, "c")):
                         self._editor_event(map_stub, pygame.event.Event(pygame.KEYDOWN, key=key, mod=modifiers, unicode=text))
                 clipboard.assert_called_once_with("Army 1")
-                self.assertEqual(map_stub.army_editor_state["name"], "Army 1")
+                self.assertEqual(map_stub.army_modal.draft["name"], "Army 1")
 
     def test_undo_in_the_general_tab_belongs_to_the_field_or_the_portrait(self):
         map_stub = self._name_editor_map()
         editor = map_stub.army_modal
-        editor._select_tab("General")
+        editor.select_tab("General")
         undo = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_z, mod=pygame.KMOD_CTRL, unicode="")
         editor.general_name.active = True
         self._editor_event(map_stub, pygame.event.Event(pygame.KEYDOWN, key=pygame.K_x, mod=0, unicode="x"))
-        with patch.object(editor, "_undo_portrait") as undo_portrait:
+        with patch.object(editor, "undo") as undo_portrait:
             self._editor_event(map_stub, undo)
             undo_portrait.assert_not_called()
-            self.assertEqual(map_stub.army_editor_state["general_name"], "")
+            self.assertEqual(map_stub.army_modal.draft["general_name"], "")
             editor.general_name.active = False
             self._editor_event(map_stub, undo)
             undo_portrait.assert_called_once_with()
@@ -670,10 +669,8 @@ class ArmyControlTests(unittest.TestCase):
         map_stub = map_double(player_country="A", nation_data={"A": {"armies": [army]}},
                                    map_data={})
         self._open_name_editor(map_stub, army)
-        rect = army_panel._editor_rect()
-        flip = army_panel._flip_button_rect(rect)
-        self._editor_event(map_stub, pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=flip.center))
-        self.assertTrue(map_stub.army_editor_state["symbol_flipped"])
+        self._click(map_stub, "Flip")
+        self.assertTrue(map_stub.army_modal.draft["symbol_flipped"])
 
     def test_custom_emblem_cache_separates_requested_colors(self):
         size = c.ARMY_CUSTOM_SYMBOL_SIZE
@@ -693,12 +690,11 @@ class ArmyControlTests(unittest.TestCase):
                 "symbol_rotation": 0, "symbol_flipped": False,
                 "custom_symbol": None}
         map_stub = map_double(player_country="A", nation_data={"A": {"armies": [army]}},
-                                   map_data={}, army_custom_symbol_state=None)
+                                   map_data={})
         self._open_name_editor(map_stub, army)
 
         map_stub.army_modal.handle_back_key()
         self.assertTrue(map_stub.army_modal.done)
-        self.assertIsNone(map_stub.army_editor_state)
 
     def test_custom_emblem_back_restores_the_army_draft(self):
         from tests import app_harness
@@ -707,20 +703,54 @@ class ArmyControlTests(unittest.TestCase):
         app_harness.boot()
         army = {"id": "army", "name": "Army 1", "unit_ids": []}
         game = map_double(player_country="A", nation_data={"A": {"armies": [army]}}, map_data={})
-        army_panel._open_editor(game, army)
+        army_editor.open_army_editor(game, army)
         editor = modal_stack.active()
         self.addCleanup(lambda: modal_stack.pop() if modal_stack.active() is editor else None)
         self.assertIsNone(editor.screen.touch_map_at((0, 0)))
-        game.army_editor_state["name"] = "Draft Name"
-        army_panel._open_custom_symbol_editor(game, game.army_editor_state)
+        editor.screen.draft["name"] = "Draft Name"
+        editor.screen.draw_custom_emblem()
         emblem = modal_stack.active()
         self.addCleanup(lambda: modal_stack.pop() if modal_stack.active() is emblem else None)
+        emblem.screen.canvas.set_at((3, 4), c.COLOR_BLACK)
         emblem.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)])
         emblem.update()
         self.assertIs(modal_stack.active(), editor)
-        self.assertIsNone(game.army_custom_symbol_state)
-        self.assertEqual(game.army_editor_state["name"], "Draft Name")
+        self.assertIsNone(editor.screen.draft["custom_symbol"])
+        self.assertEqual(editor.screen.draft["name"], "Draft Name")
         self.assertEqual(army["name"], "Army 1")
+
+    def test_custom_emblem_strokes_undo_and_done(self):
+        game, used = self._name_editor_map(), []
+        editor = army_editor.CustomEmblemEditor(game, None, used.append)
+        self.assertIsNone(editor.rows())
+
+        def stroke():
+            for event_type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+                editor.handle_events([pygame.event.Event(event_type, pos=editor.canvas_rect.center, button=1)])
+
+        stroke()
+        red = editor.rows()
+        self.assertEqual("".join(red).count(c.ARMY_CUSTOM_SYMBOL_RED), 1)
+        editor.brush_color = c.COLOR_BLACK
+        stroke()
+        self.assertEqual("".join(editor.rows()).count(c.ARMY_CUSTOM_SYMBOL_BLACK), 1)
+        editor.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_z, mod=pygame.KMOD_CTRL)])
+        self.assertEqual(editor.rows(), red)
+        editor._clear()
+        self.assertIsNone(editor.rows())
+        editor.undo()
+        editor.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN, mod=0)])
+        self.assertTrue(editor.done)
+        self.assertEqual(used, [red])
+        self.assertEqual(army_editor.CustomEmblemEditor(game, red, used.append).rows(), red)
+
+    def test_color_sliders_change_only_their_channel(self):
+        game = self._name_editor_map()
+        editor = game.army_modal
+        before = list(editor.draft["symbol_color"])
+        red = next(element for element in editor.elements if element.text == "Red")
+        red.callback(1.0)
+        self.assertEqual(editor.draft["symbol_color"], [255, *before[1:]])
 
     def test_map_army_bands_show_each_player_member_but_never_foreign_members(self):
         first = {"owner": "A", "unit_id": "first"}
@@ -1281,20 +1311,6 @@ class ArmyControlTests(unittest.TestCase):
             orders_screen=orders)
         self.assertEqual(len(nations["A"]["armies"]), 2)
 
-    def test_custom_emblem_canvas_is_exactly_twenty_pixels_square(self):
-        pixels = army_panel._blank_custom_symbol()
-        self.assertEqual(len(pixels), c.ARMY_CUSTOM_SYMBOL_SIZE)
-        self.assertTrue(all(len(row) == c.ARMY_CUSTOM_SYMBOL_SIZE for row in pixels))
-        canvas = pygame.Rect(50, 70, army_panel.CUSTOM_CANVAS_SIZE,
-                             army_panel.CUSTOM_CANVAS_SIZE)
-        state = {"pixels": pixels, "brush": c.ARMY_CUSTOM_SYMBOL_BLACK}
-        self.assertTrue(army_panel._set_custom_pixel(state, canvas, canvas.center))
-        custom_symbol = army_panel._custom_symbol_rows(pixels)
-        self.assertIsNotNone(custom_symbol)
-        self.assertEqual(len(custom_symbol), c.ARMY_CUSTOM_SYMBOL_SIZE)
-        self.assertTrue(all(len(row) == c.ARMY_CUSTOM_SYMBOL_SIZE
-                            for row in custom_symbol))
-
     def test_province_view_hides_the_army_tray_until_orders_open(self):
         map_ref = map_double(mode=LOCAL_PLAY, selected_province=None,
                                   selection_mode=False,
@@ -1335,7 +1351,7 @@ class UnassignedArmyPanelTests(unittest.TestCase):
             selected_province=None, selection_mode=False, mode=LOCAL_PLAY,
             tactical_mode=False, map_w=1000, map_h=500,
             selected_map_unit_ids=lambda: [], can_select_map_units=lambda: True,
-            select_army=Mock(), show_feedback=Mock(), army_editor_state=None,
+            select_army=Mock(), show_feedback=Mock(),
             assign_selection_to_army=Mock())
         army_panel.prepare(self.map)
         self.ids = [unit["unit_id"] for unit in self.world["home"]["units"]]
@@ -1428,7 +1444,7 @@ class UnassignedArmyPanelTests(unittest.TestCase):
                                            pos=control(card).center)
                 with (patch.object(queries, "disband_army") as disband,
                       patch.object(queries, "move_army") as move,
-                      patch.object(army_panel, "_open_editor") as edit,
+                      patch.object(army_panel, "open_army_editor") as edit,
                       patch.object(army_panel, "_open_target_area") as target):
                     self.assertTrue(army_panel.handle_event(self.map, event))
                 disband.assert_not_called()
@@ -1436,9 +1452,10 @@ class UnassignedArmyPanelTests(unittest.TestCase):
                 edit.assert_not_called()
                 target.assert_not_called()
         self.map.select_army.assert_called_with(c.UNASSIGNED_ARMY_ID, open_orders=True)
-        army_panel._open_editor(self.map, self.map.unassigned_army_card)
-        army_panel._open_target_area(self.map, self.map.unassigned_army_card)
-        self.assertIsNone(self.map.army_editor_state)
+        with patch.object(screen_runner, "_run_pygame_sub_screen") as launch:
+            army_editor.open_army_editor(self.map, self.map.unassigned_army_card)
+            army_panel._open_target_area(self.map, self.map.unassigned_army_card)
+        launch.assert_not_called()
 
         orders = SimpleNamespace(read_only=False, battle_screen=None, refresh_ui=Mock())
         self.map.selected_map_unit_ids = lambda: self.ids
@@ -1455,7 +1472,7 @@ class UnassignedArmyPanelTests(unittest.TestCase):
         self.map.selected_map_unit_ids = lambda: self.ids
         with (patch.object(army_panel.fonts, "get", return_value=font),
               patch.object(queries, "get_unassigned_army", side_effect=AssertionError("frame scan")),
-              patch.object(army_panel, "_draw_emblem") as emblem,
+              patch.object(army_panel, "draw_emblem") as emblem,
               patch.object(army_panel, "_edit_rect") as edit,
               patch.object(army_panel, "_close_rect") as close,
               patch.object(army_panel, "_target_area_rect") as target,

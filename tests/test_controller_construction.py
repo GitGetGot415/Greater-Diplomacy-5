@@ -379,11 +379,9 @@ class GlobalKeyDispatchTests(unittest.TestCase):
 
     def test_keybinds_do_not_fire_while_an_army_name_editor_is_open(self):
         from ui.navigation.screen import dispatch_global_keys
-        from ui.panels.army_panel import _ArmyEditorModal
+        from ui.panels.army_editor import ArmyEditor
 
-        game = mock.Mock(map_screen=None, army_editor_state={
-            "name": "", "general_name": "", "general_portrait": None, "general_portrait_name": ""})
-        state = _ArmyEditorModal(game)
+        state = ArmyEditor(mock.Mock(map_screen=None), {"id": "army", "name": ""})
         state.army_name.active = True
         state.handle_clear_orders_key = mock.Mock()
         event = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DELETE)

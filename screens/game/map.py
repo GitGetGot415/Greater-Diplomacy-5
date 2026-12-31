@@ -135,7 +135,6 @@ class Map(StateAccess, Screen):
     deal_drafts = None
     hovered_combat_bubble = None
     strategic_unit_fade_states = None
-    army_custom_symbol_state = None
     army_panel_visible_in_orders = False
     # The turn loading screen's model threads panel (ui/panels/llm_threads_panel.py).
     llm_threads_open = False
@@ -492,7 +491,6 @@ class Map(StateAccess, Screen):
         self.army_group_transition_states = {}
         # Army-card editing is local UI state like selection.  The edited
         # record itself still lives in nation_data and is saved/synchronized.
-        self.army_editor_state = None
         self.unassigned_army_card = None
         self.unassigned_army_country = None
         self._ignore_left_until_release = False
