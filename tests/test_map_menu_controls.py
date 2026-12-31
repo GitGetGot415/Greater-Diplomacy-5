@@ -1,11 +1,13 @@
 """Map menu controls remain available in the correct modes and call their handlers."""
 
+import copy
 import unittest
 from unittest import mock
 
 import pygame
 
 import data.constants as c
+from data import queries
 from screens.game import map_buttons
 from screens.setup import player_setup
 from tests import app_harness
@@ -95,20 +97,36 @@ class MapMenuControlTests(unittest.TestCase):
             editor_menus.open_personality_editor = original
         self.assertEqual(len(opened), 1)
 
+    def test_selecting_a_country_on_the_map_keeps_its_queued_mail(self):
+        from map_logic.diplomacy import diplomacy_messages
+        from screens.game import map_input
+
+        game = self.map
+        nation_data = game.world.nation_data
+        player = game.session.player_country
+        province = next(p for p in game.world.map_data.values() if queries.is_foreign_playable(p.get("owner"), player, nation_data))
+        self.addCleanup(setattr, game, "selected_province", game.selected_province)
+        self.enterContext(mock.patch.dict(nation_data, {player: copy.deepcopy(nation_data[player])}))
+        for before, after in ((["One", "Two"], ["One", "Two"]), ([], ["Written while selected"])):
+            with self.subTest(before=before):
+                diplomacy_messages.save_text_drafts(nation_data, player, province["owner"], before)
+                map_input.select_province(game, province)
+                diplomacy_messages.save_text_drafts(nation_data, player, province["owner"], after)
+                game.deselect_province()
+                self.assertEqual(nation_data[player]["draft_lists"][province["owner"]], after)
+
     def test_closing_province_cancels_a_pending_diplomacy_click(self):
         """Back can run before queued mouse events in the same frame."""
         from ui.navigation.screen import dispatch_global_keys
 
         game = self.map
         saved = {attr: getattr(state_owner(game, attr), attr) for attr in (
-            "selected_province", "selection_mode", "mail_draft_text",
-            "navigation_intro_popup")}
+            "selected_province", "selection_mode", "navigation_intro_popup")}
         self.addCleanup(map_buttons.update_button_states, game)
         for attr, value in saved.items():
             self.addCleanup(setattr, state_owner(game, attr), attr, value)
         game.session.selection_mode = False
         game.navigation_intro_popup = None
-        game.mail_draft_text = ""
         game.selected_province = next(
             province for province in game.world.map_data.values()
             if province.get("owner") != game.session.player_country

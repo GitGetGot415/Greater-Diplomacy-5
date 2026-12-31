@@ -1420,7 +1420,7 @@ class RealtimeSessionTests(unittest.TestCase):
         source = {"message_id": "received-id", "sender": "B", "content": "Original text", "read": False}
         game = map_double(map_data={}, id_to_province={}, nation_colors={}, nation_data={
             "A": {"inbox": [source], "pending_diplomacy": {}}, "B": {}, "C": {}})
-        dm.queue_text_message(game.world.nation_data, "A", "C", long_text)
+        dm.save_text_drafts(game.world.nation_data, "A", "C", [long_text])
         dm.queue_forwarded_message(game.world.nation_data, "A", "C", "A", source)
         command = next(item for item in collect_map_commands(game, "A") if item["type"] == "country_diplomacy")
         driver = MapRealtimeDriver(game)
@@ -1476,7 +1476,7 @@ class RealtimeSessionTests(unittest.TestCase):
         previous = copy.deepcopy(dm.set_pending(game.world.nation_data, "A", "C", "MSG:Previous turn", turns=1))
         local = map_double(map_data={}, id_to_province={}, nation_colors={}, nation_data=copy.deepcopy(game.world.nation_data))
         dm.queue_forwarded_message(local.world.nation_data, "A", "C", "A", source)
-        dm.queue_text_message(local.world.nation_data, "A", "C", "Follow-up")
+        dm.save_text_drafts(local.world.nation_data, "A", "C", ["Follow-up"])
         command = next(item for item in collect_map_commands(local, "A") if item["type"] == "country_diplomacy")
         driver = MapRealtimeDriver(game)
         before = copy.deepcopy(game.world.nation_data)
@@ -1490,7 +1490,7 @@ class RealtimeSessionTests(unittest.TestCase):
         combined = dict(previous, forwarded_message=source, forwarded_source="A")
         self.assertEqual(dm.get_pending(game.world.nation_data, "A", "C"), combined)
         self.assertEqual(game.world.nation_data["A"]["draft_lists"], {"C": ["Follow-up"]})
-        dm.cancel_text_message(local.world.nation_data, "A", "C")
+        dm.save_text_drafts(local.world.nation_data, "A", "C", [])
         command = next(item for item in collect_map_commands(local, "A") if item["type"] == "country_diplomacy")
         driver.apply_validated_drafts({"A": driver.validate_draft("A", [command])})
         self.assertEqual(game.world.nation_data["A"]["draft_lists"], {})

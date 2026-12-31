@@ -41,7 +41,7 @@ from ui.panels import diplomatic_popups, army_panel, turn_progress
 from screens.editors import menus as editor_menus
 from ui.camera.camera_handler import MapCamera
 from ui.camera import camera_handler
-from map_logic.diplomacy import diplomacy_messages, guarantees, war_actions
+from map_logic.diplomacy import guarantees, war_actions
 from map_logic.random_map import random_map_generator
 from ui.rendering import map_renderer, overlay_renderer, refresh_map
 from ui.rendering.font_manager import fonts
@@ -385,8 +385,6 @@ class Map(StateAccess, Screen):
         self._relations_hovered_province = None
         self._relations_scores = {}
         self.visible_provinces = None
-        self.mail_draft_text = ""
-        self.mail_input_active = False
 
         # --- NEW REFRESH TRACKERS ---
         self.session.progress["refresh_tasks"].total = 0
@@ -553,10 +551,6 @@ class Map(StateAccess, Screen):
         self.selected_province = temp_prov
 
     # --- Properties ---
-    @property
-    def text_input_active(self):
-        return bool(self.mail_input_active) or super().text_input_active
-
     @property
     def player_manpower(self):
         return self.world.nation_data.get(self.session.player_country, {}).get("manpower", 0)
@@ -861,17 +855,6 @@ class Map(StateAccess, Screen):
                 self.change_state(next_state)
 
     def deselect_province(self):
-        if self.selected_province:
-            owner = self.selected_province.get("owner")
-            is_foreign = queries.is_foreign_playable(owner, self.session.player_country, self.world.nation_data)
-            if is_foreign:
-                draft = self.mail_draft_text.strip()
-                if draft:
-                    diplomacy_messages.queue_text_message(self.world.nation_data, self.session.player_country, owner, draft)
-                else:
-                    diplomacy_messages.cancel_text_message(self.world.nation_data, self.session.player_country, owner)
-                self.mail_input_active = False
-
         self.selected_province = None
         self.hovered_province = self.hover_glow_surf = self.last_hovered_id = None
         self._province_sidebar = None

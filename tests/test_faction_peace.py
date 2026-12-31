@@ -526,8 +526,6 @@ class LeaderToMemberPeaceTests(unittest.TestCase):
         self.game.propose("T", "A", "PEACE_TREATY", parameters=agreement)
         self.game.run_turn()
         self.game.selected_province = self.game.home_of("T")
-        self.game.mail_draft_text = ""
-        self.game.mail_input_active = False
         player_diplomacy_actions.handle_accept_req(self.game)
         self.game.run_turn()
 

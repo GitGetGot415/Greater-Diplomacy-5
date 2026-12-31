@@ -164,7 +164,7 @@ class TextFollowupTests(unittest.TestCase):
 
                 if forward_first:
                     forward()
-                dm.queue_text_message(nation_data, "A", "B", "What do you think?")
+                dm.save_text_drafts(nation_data, "A", "B", ["What do you think?"])
                 if not forward_first:
                     forward()
 
@@ -196,7 +196,7 @@ class TextFollowupTests(unittest.TestCase):
 
         with mock.patch.object(diplomacy_processor, "_execute_ai_tasks", side_effect=answers):
             for content in ("First", "Second", "Third"):
-                dm.queue_text_message(game.world.nation_data, "A", "B", content)
+                dm.save_text_drafts(game.world.nation_data, "A", "B", [content])
                 game.run_turn()
                 self.assertEqual(game.pending_action("A", "B"), f"MSG:{content}")
                 self.assertEqual(game.pending("A", "B")["turns"], 1)
@@ -216,11 +216,11 @@ class TextFollowupTests(unittest.TestCase):
         game = StubMapScreen(["A", "B", "C"], human_players=["A"])
         dm.send_message(game, "C", "A", "Forward this")
         source = game.world.nation_data["A"]["inbox"][0]
-        dm.queue_text_message(game.world.nation_data, "A", "B", "First")
+        dm.save_text_drafts(game.world.nation_data, "A", "B", ["First"])
         game.run_turn()
         dm.queue_forwarded_message(game.world.nation_data, "A", "B", "A", source)
         previous = copy.deepcopy(game.pending("A", "B"))
-        dm.queue_text_message(game.world.nation_data, "A", "B", "Second")
+        dm.save_text_drafts(game.world.nation_data, "A", "B", ["Second"])
         self.assertEqual(game.pending("A", "B"), previous)
         game.world.nation_data = json.loads(json.dumps(game.world.nation_data))
         game.run_turn()
@@ -240,19 +240,12 @@ class TextFollowupTests(unittest.TestCase):
         dm.set_pending(game.world.nation_data, "A", "B", "MSG:Previous turn", turns=1)
         dm.queue_forwarded_message(game.world.nation_data, "A", "B", "A", game.world.nation_data["A"]["inbox"][0])
         previous = copy.deepcopy(game.pending("A", "B"))
-        dm.queue_text_message(game.world.nation_data, "A", "B", "Unsent follow-up")
-        dm.cancel_text_message(game.world.nation_data, "A", "B")
+        dm.save_text_drafts(game.world.nation_data, "A", "B", ["Unsent follow-up"])
+        dm.save_text_drafts(game.world.nation_data, "A", "B", [])
         self.assertEqual(game.pending("A", "B"), previous)
         self.assertNotIn("B", game.world.nation_data["A"]["draft_lists"])
-        dm.cancel_text_message(game.world.nation_data, "A", "B")
+        dm.save_text_drafts(game.world.nation_data, "A", "B", [])
         self.assertEqual(game.pending("A", "B"), previous)
-
-    def test_pending_text_without_a_draft_list_keeps_its_first_message(self):
-        game = StubMapScreen(["A", "B"], human_players=["A"])
-        dm.set_pending(game.world.nation_data, "A", "B", "MSG:First")
-        dm.queue_text_message(game.world.nation_data, "A", "B", "Second")
-        self.assertEqual(game.pending_action("A", "B"), "MSG:First\nSecond")
-        self.assertEqual(game.world.nation_data["A"]["draft_lists"]["B"], ["First", "Second"])
 
     def test_text_edits_keep_formal_request_fields_and_do_not_share_the_list(self):
         import copy
@@ -266,7 +259,7 @@ class TextFollowupTests(unittest.TestCase):
         drafts.append("Local edit")
         self.assertEqual(game.pending("A", "B"), previous)
         self.assertEqual(game.world.nation_data["A"]["draft_lists"]["B"], ["Unsent text"])
-        dm.cancel_text_message(game.world.nation_data, "A", "B")
+        dm.save_text_drafts(game.world.nation_data, "A", "B", [])
         self.assertEqual(game.pending("A", "B"), previous)
         self.assertNotIn("B", game.world.nation_data["A"]["draft_lists"])
 
@@ -317,8 +310,7 @@ class ForwardedMessageTests(unittest.TestCase):
                 dm.send_message(game, "B", "A", "Forward this.")
                 original = game.world.nation_data["A"]["inbox"][0]
                 if use_draft_list:
-                    dm.queue_text_message(game.world.nation_data, "A", "C", "First text")
-                    dm.queue_text_message(game.world.nation_data, "A", "C", "Second text")
+                    dm.save_text_drafts(game.world.nation_data, "A", "C", ["First text", "Second text"])
                 else:
                     dm.set_pending(game.world.nation_data, "A", "C", "MSG:First text\nSecond text")
                 result = dm.queue_forwarded_message(game.world.nation_data, "A", "C", "A", original)
@@ -356,7 +348,7 @@ class ForwardedMessageTests(unittest.TestCase):
 
         dm.send_message(self.game, "B", "A", "Forward this.")
         source = self.game.world.nation_data["A"]["inbox"][0]
-        dm.queue_text_message(self.game.world.nation_data, "A", "C", "Previous turn's message")
+        dm.save_text_drafts(self.game.world.nation_data, "A", "C", ["Previous turn's message"])
         diplomacy_processor._process_pass1_immediate_actions(self.game)
         diplomacy_processor._process_pass2_delayed_actions(self.game, {}, ["A", "B", "C"], [])
         previous = copy.deepcopy(dm.get_pending(self.game.world.nation_data, "A", "C"))

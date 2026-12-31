@@ -17,7 +17,6 @@ class FactionInvitationTests(unittest.TestCase):
                                   human_players=["Leader", "Member", "Outsider"])
         self.game.set_faction("Pact", "Leader", "Member")
         self.game.selected_province = self.game.home_of("Outsider")
-        self.game.mail_draft_text = "Please join."
 
     def raw_invitation(self, sender):
         self.game.world.nation_data[sender]["pending_diplomacy"]["Outsider"] = {
@@ -35,7 +34,6 @@ class FactionInvitationTests(unittest.TestCase):
         player_diplomacy_actions.handle_specific_action(self.game, "JOIN_FACTION_REQ")
         self.assertEqual(self.game.pending_action("Outsider", "Member"), "")
         self.assertIn("faction leader", self.game.feedback[-1])
-        self.assertEqual(self.game.mail_draft_text, "Please join.")
 
     def test_join_request_to_the_leader_can_be_sent_and_undone(self):
         self.game.session.player_country = "Outsider"
@@ -54,7 +52,10 @@ class FactionInvitationTests(unittest.TestCase):
         self.assertEqual(self.game.pending_action("Outsider", "Member"), "")
 
     def test_leader_can_invite_and_the_outsider_can_join_at_peace(self):
+        diplomacy_messages.save_text_drafts(self.game.world.nation_data, "Leader", "Outsider", ["Please join."])
         player_diplomacy_actions.handle_specific_action(self.game, "FACTION_INVITE")
+        # An offer carries the message that the player queued in Mail.
+        self.assertEqual(self.game.pending("Leader", "Outsider")["message"], "Please join.")
         self.game.run_turn()
         self.assertTrue(self.game.inbound("Outsider", "Leader"))
         self.game.session.player_country = "Outsider"

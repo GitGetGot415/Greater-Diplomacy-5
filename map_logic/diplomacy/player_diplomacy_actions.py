@@ -29,17 +29,16 @@ def can_edit_diplomacy(context):
     return queries.require_realtime_turn_open(context, "diplomacy")
 
 
-def _queue_and_report(context, target, action_type, custom_msg):
+def _queue_and_report(context, target, action_type):
     """Hands a validated action to the engine and reports what it said.
 
-    Closing the mail box and echoing the engine's message is the tail of every
-    "queue this offer" path, so it lives here rather than at each caller.
+    Echoing the engine's message is the tail of every "queue this offer" path,
+    so it lives here rather than at each caller.
     """
     if not can_edit_diplomacy(context):
         return None
     msg = diplomacy_processor.toggle_diplomacy_action(
-        context, context.session.player_country, target, action_type, custom_msg)
-    context.mail_input_active = False
+        context, context.session.player_country, target, action_type)
     context.show_feedback(msg)
 
 
@@ -131,9 +130,7 @@ def handle_specific_action(context, action_type):
     target = _selected_diplomacy_target(context)
     if target is None:
         return
-        
-    custom_msg = context.mail_draft_text.strip()
-    
+
     # Block puppets from creating/joining factions independently
     if action_type in ["CREATE_FACTION", "JOIN_FACTION_REQ", "FACTION_INVITE", "LEAVE_FACTION", "DISBAND_FACTION", "KICK_FACTION_MEMBER"]:
         if context.world.nation_data.get(context.session.player_country, {}).get("master"):
@@ -170,7 +167,7 @@ def handle_specific_action(context, action_type):
                 del player_pending[n]
 
     # Pass the validated action down to the engine
-    _queue_and_report(context, target, action_type, custom_msg)
+    _queue_and_report(context, target, action_type)
 
 
 def _toggle_commitment(context, rules, undo_action, active_targets):
@@ -182,17 +179,17 @@ def _toggle_commitment(context, rules, undo_action, active_targets):
         "pending_diplomacy", {}).get(target, {})
     pending_action = pending.get("action")
     if pending_action in (rules.ACTION, undo_action):
-        _queue_and_report(context, target, pending_action, "")
+        _queue_and_report(context, target, pending_action)
         return
     if target in active_targets(context.session.player_country, context.world.nation_data):
-        _queue_and_report(context, target, undo_action, "")
+        _queue_and_report(context, target, undo_action)
         return
     legal, reason = rules.is_eligible(context.session.player_country, target,
                                       context.world.nation_data)
     if not legal:
         context.show_feedback(reason)
         return
-    _queue_and_report(context, target, rules.ACTION, "")
+    _queue_and_report(context, target, rules.ACTION)
 
 
 def handle_guarantee(context):
@@ -216,12 +213,12 @@ def handle_revoke_foreign_military_attache(context):
     pending = context.world.nation_data.get(host, {}).get("pending_diplomacy", {}).get(sender, {})
     pending_action = pending.get("action")
     if pending_action == military_attaches.REVOKE_ACTION:
-        _queue_and_report(context, sender, pending_action, "")
+        _queue_and_report(context, sender, pending_action)
         return
     if host not in military_attaches.hosts_for(sender, context.world.nation_data):
         context.show_feedback("That country has no military attaché with you.")
         return
-    _queue_and_report(context, sender, military_attaches.REVOKE_ACTION, "")
+    _queue_and_report(context, sender, military_attaches.REVOKE_ACTION)
 
 def _answer_incoming_request(context, target, verdict, custom_msg):
     """Shared plumbing for the Accept / Reject buttons.
@@ -245,9 +242,6 @@ def _answer_incoming_request(context, target, verdict, custom_msg):
             context.show_feedback(reason)
             return None
 
-    if custom_msg is None:
-        custom_msg = context.mail_draft_text.strip()
-
     # The terms belong to their offer -- carry them so nothing is lost.
     their_pending = context.world.nation_data.get(target, {}).get("pending_diplomacy", {}).get(context.session.player_country, {})
     params = their_pending.get("parameters")
@@ -256,15 +250,12 @@ def _answer_incoming_request(context, target, verdict, custom_msg):
         context.world.nation_data, context.session.player_country, target,
         verdict, action, custom_msg, parameters=params)
 
-    if not is_undo:
-        context.mail_draft_text = ""
-        context.mail_input_active = False
     context.refresh_diplomacy_maps()
     context.show_feedback(msg)
     return msg
 
 
-def handle_accept_req(context, target=None, custom_msg=None):
+def handle_accept_req(context, target=None, custom_msg=""):
     """Processes the execution of accepting an incoming proposal."""
     if not target:
         target = _selected_diplomacy_target(context)
@@ -315,7 +306,7 @@ def handle_accept_req(context, target=None, custom_msg=None):
     _answer_incoming_request(context, target, diplomacy_messages.RESPONSE_ACCEPT, custom_msg)
 
 
-def handle_reject_req(context, target=None, custom_msg=None):
+def handle_reject_req(context, target=None, custom_msg=""):
     """Processes the execution of rejecting an incoming proposal."""
     if not target:
         target = _selected_diplomacy_target(context)
@@ -365,7 +356,7 @@ def _handle_faction_assist(context, action, at_war_msg, not_allied_msg, leaving_
         context.show_feedback(leaving_msg)
         return
 
-    _queue_and_report(context, target, action, context.mail_draft_text.strip())
+    _queue_and_report(context, target, action)
 
 def handle_join_wars(context):
     _handle_faction_assist(context, "JOIN_WARS",
@@ -482,13 +473,13 @@ def handle_send_home_foreign_volunteers(context):
     pending = context.world.nation_data.get(host, {}).get("pending_diplomacy", {}).get(donor, {})
     pending_action = pending.get("action")
     if pending_action == volunteers.SEND_HOME_ACTION:
-        _queue_and_report(context, donor, pending_action, "")
+        _queue_and_report(context, donor, pending_action)
         return
     state = volunteers.mission_state(context.world.nation_data, donor, host)
     if state not in (volunteers.OUTBOUND, volunteers.DEPLOYED):
         context.show_feedback("That country has no volunteers assigned to you.")
         return
-    _queue_and_report(context, donor, volunteers.SEND_HOME_ACTION, "")
+    _queue_and_report(context, donor, volunteers.SEND_HOME_ACTION)
 
 
 def handle_withdraw_volunteer_offer(context):

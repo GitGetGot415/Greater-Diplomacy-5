@@ -676,7 +676,6 @@ class MapSurfaceCacheTests(unittest.TestCase):
         self.show_relations()
         self.screen.selected_province = self.province_of("B")
         self.hover((8, 1))
-        self.screen.mail_draft_text = ""
         self.screen.elements = []
         self.screen.show_feedback = mock.Mock()
         with (mock.patch("screens.game.map_buttons.update_button_states"),

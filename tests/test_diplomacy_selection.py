@@ -13,8 +13,6 @@ class DiplomacySelectionTests(unittest.TestCase):
     def setUp(self):
         self.game = StubMapScreen(["A", "B"])
         self.game.selected_province = None
-        self.game.mail_draft_text = ""
-        self.game.mail_input_active = False
 
     def test_country_callbacks_reject_missing_or_removed_targets(self):
         callbacks = (

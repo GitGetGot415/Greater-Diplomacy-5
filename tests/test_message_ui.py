@@ -883,7 +883,7 @@ class ConversationInteractionTests(unittest.TestCase):
 
     def test_forward_to_an_existing_text_conversation_keeps_both_drafts_visible(self):
         screen = self.make_screen()
-        dm.queue_text_message(screen.map_screen.world.nation_data, "P", "B", "Already queued")
+        dm.save_text_drafts(screen.map_screen.world.nation_data, "P", "B", ["Already queued"])
         screen.select_recipient("A")
         original = screen.map_screen.world.nation_data["P"]["inbox"][0]
         screen.queue_forward(original, "B")

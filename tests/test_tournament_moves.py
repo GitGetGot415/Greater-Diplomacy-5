@@ -164,7 +164,7 @@ class TournamentMoveTests(unittest.TestCase):
                 source = {"message_id": "received-id", "sender": "Member", "content": "Original text", "read": False}
                 host.world.nation_data["Leader"]["inbox"] = [source]
                 local = copy.deepcopy(host.world.nation_data)
-                dm.queue_text_message(local, "Leader", "Outsider", long_text)
+                dm.save_text_drafts(local, "Leader", "Outsider", [long_text])
                 dm.queue_forwarded_message(local, "Leader", "Outsider", "Leader", source)
                 request = local["Leader"]["pending_diplomacy"]["Outsider"]
                 request["forwarded_message"]["content"] = "Forged text"
@@ -237,7 +237,7 @@ class TournamentMoveTests(unittest.TestCase):
                 previous = copy.deepcopy(dm.set_pending(host.world.nation_data, "Leader", "Outsider", "MSG:Previous turn", turns=1))
                 local = map_double(map_data={}, id_to_province={}, nation_colors={}, nation_data=copy.deepcopy(host.world.nation_data))
                 dm.queue_forwarded_message(local.world.nation_data, "Leader", "Outsider", "Leader", source)
-                dm.queue_text_message(local.world.nation_data, "Leader", "Outsider", "Follow-up")
+                dm.save_text_drafts(local.world.nation_data, "Leader", "Outsider", ["Follow-up"])
                 move = self.player_data(host)
                 move["player_intents"] = [item for item in collect_map_commands(local, "Leader") if item["type"] == "country_diplomacy"]
                 if mode == "stale":

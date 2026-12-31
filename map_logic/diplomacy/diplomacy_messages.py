@@ -205,43 +205,6 @@ def save_text_drafts(nation_data, player_name, target_name, drafts):
             clear_pending(nation_data, player_name, target_name)
 
 
-def queue_text_message(nation_data, player_name, target_name, content):
-    if player_name not in nation_data:
-        return "Cannot send messages as this entity."
-        
-    p_data = nation_data[player_name]
-    current_action = get_pending_action(nation_data, player_name, target_name)
-    cur_list = list(p_data.get("draft_lists", {}).get(target_name, []))
-    if not cur_list:
-        # Text-only pending entries can exist without a separate draft list.
-        draft = queries.get_message_draft(player_name, target_name, nation_data)
-        if draft:
-            cur_list = draft.split("\n")
-    if content and content not in cur_list:
-        cur_list.append(content)
-    save_text_drafts(nation_data, player_name, target_name, cur_list)
-
-    if current_action is not None and not current_action.startswith("MSG:"):
-        return "Message draft saved alongside formal action."
-        
-    return "Message draft saved. Will send at end of turn."
-
-def cancel_text_message(nation_data, player_name, target_name):
-    """Safely clears a drafted text message if it hasn't been sent yet."""
-    if player_name not in nation_data:
-        return "No drafted message to clear."
-        
-    current_action = get_pending_action(nation_data, player_name, target_name)
-    has_drafts = bool(nation_data[player_name].get("draft_lists", {}).get(target_name))
-    if has_drafts or (current_action and current_action.startswith("MSG:")
-                      and get_pending(nation_data, player_name, target_name).get("turns", 0) == 0):
-        save_text_drafts(nation_data, player_name, target_name, [])
-        return "Draft cleared."
-    if current_action and current_action.startswith("MSG:"):
-        return "Cannot undo! Message is already in transit."
-    return "No drafted message to clear."
-
-
 # ==========================================
 # FORWARDED MESSAGE ACCESS
 # ==========================================
