@@ -99,8 +99,8 @@ class BilateralResponseIndicatorTests(unittest.TestCase):
         screen.world.scenario_settings["use_scripted_events"] = True
         screen.world.map_data[1] = {"id": 1, "owner": "Target"}
         screen.world.nation_data["Target"]["scripted_events"] = [{
-            "conditions": [{"type": "True"}],
-            "actions": [{"type": "Accept Military Access", "target": "Sender"}],
+            "conditions": [{"kind": "always"}],
+            "actions": [{"kind": "answer_proposal", "country": "Sender", "proposal": "REQ_MILITARY_ACCESS", "accept": True}],
         }]
         action = "REQ_MILITARY_ACCESS"
         self.assertEqual(map_buttons.bilateral_response_forecast(screen, "Target", action),

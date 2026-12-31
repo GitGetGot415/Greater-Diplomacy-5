@@ -54,6 +54,25 @@ class EditorScreenSmokeTests(unittest.TestCase):
             screen.show_help()
         self.assertEqual(show_info.call_args.kwargs["align"], "left")
 
+    def test_renaming_a_variable_and_changing_its_type_updates_every_rule_that_uses_it(self):
+        from screens.editors import scripted_events_editor as se
+        world = self.map.world
+        uses = {"conditions": [{"kind": "scenario_variable", "variable": "old", "operator": ">", "value": "2"}],
+                "actions": [{"kind": "modify_variable", "variable": "old", "operation": "Add", "value": "2"}]}
+        other = {"conditions": [{"kind": "always"}],
+                 "actions": [{"kind": "modify_variable", "variable": "other", "operation": "Add", "value": "2"}]}
+        with mock.patch.object(world, "script_variables", [{"name": "old", "type": "int", "value": "1"}]), \
+                mock.patch.object(world, "nation_data", {"A": {"scripted_events": [uses, other]}}), \
+                mock.patch("ui.dialogs.ask_yes_no", side_effect=lambda _title, _message, answer: answer(True)) as question:
+            screen = se._VariablesScreen(self.map, self.map)
+            screen.select(0)
+            screen.name_field.text, screen.var_type = "new", "string"
+            screen.update_var()
+        question.assert_called_once()
+        self.assertEqual(uses["conditions"], [{"kind": "scenario_variable", "variable": "new", "operator": "==", "value": "2"}])
+        self.assertEqual(uses["actions"], [{"kind": "modify_variable", "variable": "new", "operation": "Set", "value": "2"}])
+        self.assertEqual(other["actions"][0]["operation"], "Add")
+
     def test_message_popup_accepts_an_alignment_and_defaults_to_center(self):
         from ui.dialogs.message_box import _MessageModal
         modal = _MessageModal(self.surface, "Help", "Short", "info", align="left")

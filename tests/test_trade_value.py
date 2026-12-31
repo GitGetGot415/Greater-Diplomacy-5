@@ -67,8 +67,8 @@ class LandCountsTests(Fixture):
         from map_logic.ai.scripted_events import scripted_event_response_preview
         self.game.world.scenario_settings["use_scripted_events"] = True
         self.game.world.nation_data["B"]["scripted_events"] = [{
-            "conditions": [{"type": "True"}],
-            "actions": [{"type": "Accept Proposal", "target": "A"}]}]
+            "conditions": [{"kind": "always"}],
+            "actions": [{"kind": "answer_proposal", "country": "A", "accept": True}]}]
         self.game.set_war("A", "B")
         self.assertEqual(scripted_event_response_preview(self.game, "B", "A", "TRADE"), "NO")
 

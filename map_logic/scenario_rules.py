@@ -7,32 +7,19 @@ _ALL_COMPARISONS = {"==": operator.eq, "!=": operator.ne, ">": operator.gt, "<":
                     ">=": operator.ge, "<=": operator.le}
 COMPARISON_OPERATORS = tuple(_ALL_COMPARISONS)
 TEXT_COMPARISON_OPERATORS = ("==", "!=")
-RANGE_OPERATORS = ("BETWEEN (INC)", "BETWEEN (EXC)")
+# A comparison with two limits. Both limits are in the range.
+BETWEEN = "BETWEEN"
 
 
-def compare_values(current, op, target):
+def compare_values(current, op, target, maximum=None):
+    if op == BETWEEN:
+        return target <= current <= maximum
     compare = _ALL_COMPARISONS.get(op)
     return compare(current, target) if compare else False
 
 
 def int_value(text):
     return int(float(text))
-
-
-def compare_number(current, op, value, parse):
-    """Compare a number to a single value or a comma-separated BETWEEN range."""
-    text = str(value)
-    try:
-        if "BETWEEN" in op:
-            parts = text.split(",")
-            if len(parts) < 2:
-                return False
-            low, high = parse(parts[0].strip()), parse(parts[1].strip())
-            return low <= current <= high if op == "BETWEEN (INC)" else low < current < high
-        target = parse(text.strip())
-    except ValueError:
-        return False
-    return compare_values(current, op, target)
 
 
 _VARIABLE_MATH = {

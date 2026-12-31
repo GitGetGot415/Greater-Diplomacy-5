@@ -8,7 +8,7 @@ from collections import Counter
 import unicodedata
 
 from data.state_access import session_for, viewer_context, world_for
-from data.queries.geometry import is_water_province, map_neighbors, parse_province_ids, tiles_in_reach
+from data.queries.geometry import is_water_province, map_neighbors, tiles_in_reach
 from map_logic.diplomacy import faction_records
 from data import queries
 
@@ -401,13 +401,6 @@ def is_occupying_all_cores(nation, target_nation, map_data):
             if prov.get("owner") != nation:
                 return False
     return has_cores
-
-
-def is_occupying_tiles(nation, tile_ids_str, id_to_province):
-    """Check ownership of each valid province ID in the scenario field."""
-    province_ids = parse_province_ids(tile_ids_str)
-    return bool(province_ids) and all((province := id_to_province.get(province_id)) and province.get("owner") == nation
-                                     for province_id in province_ids)
 
 
 def is_playable(nation, nation_data):

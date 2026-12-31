@@ -16,7 +16,7 @@ from map_logic.ai import ai_evaluation
 from map_logic.ai.scripted_events import process_scripted_events
 from map_logic.actions import unit_actions
 from map_logic.diplomacy import global_rules, restrictions, treaty_effects, volunteers, war_actions
-from tests.test_scripted_diplomacy_actions import event
+from tests.test_scripted_diplomacy_actions import request
 from map_logic.diplomacy.action_definitions import availability
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -206,7 +206,7 @@ class GlobalRuleTests(unittest.TestCase):
 
     def test_a_scripted_declaration_reaches_war_when_the_rule_lets_events_through(self):
         self.game.world.global_rules = [rule("C", global_rules.DECLARE_WAR, "D", bypass=False)]
-        self.game.world.nation_data["C"]["scripted_events"] = [event("Declare War", "D")]
+        self.game.world.nation_data["C"]["scripted_events"] = [request("WAR_DECLARATION", "D")]
 
         process_scripted_events(self.game)
         self.game.run_turn()
@@ -215,7 +215,7 @@ class GlobalRuleTests(unittest.TestCase):
 
     def test_a_scripted_declaration_is_skipped_when_the_rule_bypasses_events(self):
         self.game.world.global_rules = [rule("C", global_rules.DECLARE_WAR, "D")]
-        self.game.world.nation_data["C"]["scripted_events"] = [event("Declare War", "D")]
+        self.game.world.nation_data["C"]["scripted_events"] = [request("WAR_DECLARATION", "D")]
 
         process_scripted_events(self.game)
 

@@ -337,9 +337,8 @@ class OlderFormatTests(unittest.TestCase):
         meta, _map, _history = upgraded({"nation_data": {"A": {"scripted_events": [
             old, spawn, copy.deepcopy(current)]}}})
         old, spawn, unchanged = meta["nation_data"]["A"]["scripted_events"]
-        self.assertEqual(old["conditions"], [{"type": "Turn Number", "operator": "==",
-                                             "value": "17", "chain": "AND"}])
-        self.assertEqual(old["actions"], [{"type": "Fixture Action", "target": "country"}])
+        self.assertEqual(old["conditions"], [{"kind": "turn", "operator": "==", "turn": 17, "chain": "AND"}])
+        self.assertEqual(old["actions"], [{"kind": "Fixture Action", "target": "country"}])
         self.assertTrue(old["fire_once"])
         self.assertEqual(old["custom_field"], 9)
         self.assertEqual(spawn["actions"][0]["unit_type"], "Biplane Fighter I")
@@ -388,7 +387,8 @@ class OlderFormatTests(unittest.TestCase):
                                        history={"1": {"nation_data": {"A": country()}}})
         for record in (meta["nation_data"]["A"], history["1"]["nation_data"]["A"]):
             self.assertEqual(images(record), png)
-            self.assertEqual(tuple(action["message"] for action in record["scripted_events"][0]["actions"]), png)
+            flag_action, portrait_action = record["scripted_events"][0]["actions"]
+            self.assertEqual((flag_action["flag"], portrait_action["portrait"]), png)
 
         move = {"player_intents": [{"type": "country_appearance", "appearance": appearance()},
                                    {"type": "puppet_draft", "appearances": {"B": appearance()}}]}
@@ -548,7 +548,7 @@ class MigrationBoundaryTests(unittest.TestCase):
                        "B": {"held_units": [{"unit": copy.deepcopy(unit), "future_field": copy.deepcopy(unknown)}],
                              "future_field": copy.deepcopy(unknown)}},
                    "scripted_events": [{"conditions": [], "future_field": copy.deepcopy(unknown), "actions": [
-                       {"type": "Spawn Unit", "unit_type": self.OLDER, "future_field": copy.deepcopy(unknown)},
+                       {"type": "Spawn Unit", "unit_type": self.OLDER},
                        {"type": "Fixture Action", "unit_type": self.OLDER}]}]}
         province = {"units": [copy.deepcopy(unit), carrier], "future_field": copy.deepcopy(unknown),
                     "unit_queue": [{"unit_type": self.OLDER, "future_field": copy.deepcopy(unknown)}]}

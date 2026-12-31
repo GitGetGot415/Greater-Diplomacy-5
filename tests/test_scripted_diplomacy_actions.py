@@ -16,15 +16,18 @@ from map_logic.diplomacy import (
     action_definitions, deal, diplomacy_messages, diplomacy_processor, guarantees, military_attaches, puppet_actions, volunteers, war_actions)
 
 
-def event(action, target, message="", conditions=None, **action_fields):
-    action_data = {"type": action, "target": target, "message": message}
-    action_data.update(action_fields)
+def event(kind, conditions=None, **options):
+    """One event of a country, which fires on the next pass unless `conditions` say otherwise."""
     return {
-        "conditions": conditions or [{"type": "True", "operator": "==", "value": "", "chain": "AND"}],
-        "actions": [action_data],
+        "conditions": conditions or [{"kind": "always", "chain": "AND"}],
+        "actions": [{"kind": kind, **options}],
         "fire_once": True,
         "trigger_type": "Both",
     }
+
+
+def request(action, country, message="", conditions=None, **options):
+    return event("draft_diplomacy", conditions, request=action, country=country, message=message, **options)
 
 
 def division(owner):
@@ -61,9 +64,9 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         country["scripted_events"] = snapshot["nation_data"]["A"]["scripted_events"]
         self.assertEqual(country["scripted_events"], saved["nation_data"]["A"]["scripted_events"])
         rule_event = country["scripted_events"][0]
-        self.assertEqual(rule_event["conditions"][0]["type"], "research_level")
-        self.assertEqual(rule_event["conditions"][0]["rule_parameters"]["level"], 1)
-        self.assertEqual([row["type"] for row in rule_event["actions"]],
+        self.assertEqual(rule_event["conditions"][0]["kind"], "research_level")
+        self.assertEqual(rule_event["conditions"][0]["level"], 1)
+        self.assertEqual([row["kind"] for row in rule_event["actions"]],
                          ["research_level", "research_progress", "research_level"])
         technologies = {
             "industry": {"max_lvl": 1, "cost": 5}, "agriculture": {"max_lvl": 1, "cost": 5},
@@ -91,13 +94,13 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         country = world.nation_data["A"]
         country["scripted_events"] = [{
             "conditions": [
-                {"type": "date", "rule_parameters": {"date": "1941-09-30", "operator": "=="}},
-                {"type": "resource_reserve", "rule_parameters": {"resource": "materials", "amount": 8, "operator": ">="}},
+                {"kind": "date", "date": "1941-09-30", "operator": "=="},
+                {"kind": "resource_reserve", "resource": "materials", "amount": 8, "operator": ">="},
             ],
             "actions": [
-                {"type": "queue_building", "rule_parameters": {"provinces": [1], "building": "Fixture Factory"}},
-                {"type": "advance_building", "rule_parameters": {"provinces": [1], "building": "Fixture Factory", "turns": 2}},
-                {"type": "grant_resources", "rule_parameters": {"resource": "materials", "quantity": 3}},
+                {"kind": "queue_building", "provinces": [1], "building": "Fixture Factory"},
+                {"kind": "advance_building", "provinces": [1], "building": "Fixture Factory", "turns": 2},
+                {"kind": "grant_resources", "resource": "materials", "quantity": 3},
             ],
             "fire_once": True, "trigger_type": "Both",
         }]
@@ -119,22 +122,25 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         world.nation_data["D"]["puppets"] = ["A"]
         world.nation_data["C"]["military_access"] = ["D"]
         self.game.home_of("A")["neighbors"] = [self.game.home_of("B")["id"]]
-        run = scripted_events.EventRun(self.game, world, {"A", "B", "C", "D"}, [], 1, None)
-        for kind, event_type, parameters, expected in (
-            ("in_faction", "Is In Faction", {}, True),
-            ("faction_leader", "Is Faction Leader", {}, True),
-            ("is_puppet", "Is Puppet", {}, True),
-            ("in_faction_with", "In Faction With", {"country": "B"}, True),
-            ("has_truce", "Has Truce With", {"country": "B"}, True),
-            ("bordering", "Bordering", {"country": "B"}, True),
-            ("has_military_access", "Has Military Access Through", {"country": "C"}, True),
-            ("grants_military_access", "Grants Military Access To", {"country": "C"}, False),
+        run = scripted_events.EventRun(self.game, world, {"A", "B", "C", "D"}, [], None)
+        for kind, parameters, expected in (
+            ("in_faction", {}, True),
+            ("in_faction", {"country": "C"}, False),
+            ("faction_leader", {}, True),
+            ("is_puppet", {}, True),
+            ("in_faction_with", {"countries": ["B"]}, True),
+            ("in_faction_with", {"countries": ["B", "C"]}, False),
+            ("in_faction_with", {"countries": ["B", "C"], "every": False}, True),
+            ("has_truce", {"countries": ["B"]}, True),
+            ("bordering", {"countries": ["B"]}, True),
+            ("has_military_access", {"countries": ["C"]}, True),
+            ("grants_military_access", {"countries": ["C"]}, False),
         ):
-            with self.subTest(kind=kind):
-                entry = {"kind": kind, **parameters}
-                condition = {"value": parameters.get("country", "")}
-                self.assertEqual(not focus_rules.first_unmet(world, "A", [entry]), expected)
-                self.assertEqual(scripted_events.CONDITIONS[event_type].evaluate(run, "A", condition), expected)
+            for negate in (False, True):
+                with self.subTest(kind=kind, parameters=parameters, negate=negate):
+                    entry = {"kind": kind, **parameters, "negate": negate}
+                    self.assertEqual(not focus_rules.first_unmet(world, "A", [entry]), expected != negate)
+                    self.assertEqual(scripted_events._conditions_met(run, "A", [entry]), expected != negate)
 
     def test_focus_delivers_request_on_completion_and_event_can_answer_it(self):
         world = self.game.world
@@ -142,9 +148,8 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         reward = {"kind": "draft_diplomacy", "request": "REQ_MILITARY_ACCESS", "country": "B", "message": ""}
         focus_trees.store_tree(world, "A", {"request": {"name": "Request Access", "turns": 1, "effects": [reward]}})
         world.nation_data["B"]["scripted_events"] = [
-            event("Accept Military Access", "A", conditions=[
-                {"type": "Received Action", "operator": "REQ_MILITARY_ACCESS", "value": "A"}
-            ])
+            event("answer_proposal", [{"kind": "received_action", "proposal": "REQ_MILITARY_ACCESS", "country": "A"}],
+                  country="A", proposal="REQ_MILITARY_ACCESS", accept=True)
         ]
         focus_trees.queue_focus(world, "A", "request")
         focus_trees.start_queued(self.game)
@@ -243,15 +248,13 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
                 elsewhere = other_tile["units"][0]
                 position = {"provinces": [tile["id"]], "unit_type": unit_type}
                 rules = [
-                    {"kind": "add_units", **position, "country": "A", "quantity": 2},
+                    {"kind": "add_units", **position, "country": "A", "quantity": 2, "must_control": False},
                     {"kind": "transfer_units", **position, "source_country": "A", "country": "B", "quantity": 1},
                     {"kind": "remove_units", **position, "source_country": "A", "unit_type": None, "quantity": 3},
                 ]
                 if scripted:
-                    authored = event("Add Units", "A")
-                    authored["actions"] = [{"type": rule["kind"],
-                                            "rule_parameters": {key: value for key, value in rule.items() if key != "kind"}}
-                                           for rule in rules]
+                    authored = event("add_units")
+                    authored["actions"] = rules
                     game.world.nation_data["A"]["scripted_events"] = json.loads(json.dumps([authored]))
                     process_scripted_events(game)
                 else:
@@ -303,6 +306,57 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         self.assertEqual(saved, [{"require_leader": False}, {"provinces": [province_id], "source_country": None,
                                                              "unit_type": None, "country": "B", "quantity": 2}])
 
+    def edit_condition(self, kind, entry, *, choices=(), countries=None, numbers=()):
+        """Answer the shared editor's questions in order, and return the saved options and the questions."""
+        from ui.dialogs import scenario_rule_editor
+
+        choices, numbers, saved, asked = list(choices), list(numbers), [], []
+
+        def choose(_title, label, items, accept, _back, **_options):
+            asked.append(label)
+            selected = choices.pop(0)
+            self.assertIn(selected, [item[1] if isinstance(item, tuple) else item for item in items])
+            accept(selected)
+
+        def check(_parent, _title, label, items, accept, **_options):
+            asked.append(label)
+            self.assertEqual({item.key for item in items if getattr(item, "checked", False)}, set(entry.get("countries", ())))
+            accept(countries)
+
+        def ask_number(_title, label, accept, **_options):
+            asked.append(label)
+            accept(numbers.pop(0))
+
+        with patch.object(scenario_rule_editor.pickers, "open_checkbox_list", side_effect=check), \
+                patch.object(scenario_rule_editor.dialogs, "ask_integer", side_effect=ask_number):
+            scenario_rule_editor.edit_fields(self.game, "A", scenario_options.CONDITIONS[kind], entry, saved.append,
+                                             lambda: saved.append(None), choose=choose, redraw=lambda: None)
+        return saved, asked
+
+    def test_shared_editor_asks_how_many_must_match_only_for_more_than_one_country(self):
+        labels = scenario_options.FIELD_LABELS
+        saved, asked = self.edit_condition("at_war", {"countries": ["B"], "every": False}, choices=[None], countries=["C"])
+        self.assertEqual(saved, [{"countries": ["C"]}])
+        self.assertNotIn(labels["every"], asked)
+        saved, asked = self.edit_condition("at_war", {}, choices=["D", False], countries=["B", "C"])
+        self.assertEqual(saved, [{"country": "D", "countries": ["B", "C"], "every": False}])
+        self.assertIn(labels["every"], asked)
+        # Cancel in the first question leaves the condition as it was.
+        self.assertEqual(self.edit_condition("has_truce", {}, countries=None)[0], [None])
+
+    def test_only_an_optional_choice_can_stay_empty(self):
+        for rules, kind, field, label in (("CONDITIONS", "at_war", "country", "This Country"), ("ACTIONS", "answer_proposal", "proposal", "Any Proposal"),
+                                          ("CONDITIONS", "received_action", "proposal", ""), ("ACTIONS", "give_province", "country", ""),
+                                          ("ACTIONS", "transfer_province", "country", "Any")):
+            with self.subTest(kind=kind):
+                self.assertEqual(scenario_options.empty_choice(getattr(scripted_events, rules)[kind], field), label)
+
+    def test_shared_editor_asks_for_an_upper_limit_only_for_a_range(self):
+        saved, asked = self.edit_condition("turn", {}, choices=[">="], numbers=[5])
+        self.assertEqual((saved, len(asked)), ([{"operator": ">=", "turn": 5}], 2))
+        saved, _asked = self.edit_condition("turn", {}, choices=["BETWEEN"], numbers=[5, 9])
+        self.assertEqual(saved, [{"operator": "BETWEEN", "turn": 5, "maximum": 9}])
+
     def test_ai_war_waits_apply_by_country_and_survive_save(self):
         world = self.game.world
         world.ai_war_waits = {country: scenario_options.parse_until(text) for country, text in (
@@ -326,8 +380,8 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
 
     def test_guarantee_and_access_requests_are_queued_through_normal_diplomacy(self):
         self.game.world.nation_data["A"]["scripted_events"] = [
-            event("Guarantee Independence", "B"),
-            event("Request Military Access", "C"),
+            request("GUARANTEE", "B"),
+            request("REQ_MILITARY_ACCESS", "C"),
         ]
 
         process_scripted_events(self.game)
@@ -341,7 +395,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         self.game.set_war("B", "C")
         self.game.propose("A", "B", military_attaches.ACTION)
         self.game.run_turn()  # The request arrives at B.
-        self.game.world.nation_data["B"]["scripted_events"] = [event("Accept Military Attaché", "A")]
+        self.game.world.nation_data["B"]["scripted_events"] = [event("answer_proposal", country="A", proposal=military_attaches.ACTION, accept=True)]
 
         process_scripted_events(self.game)
 
@@ -353,7 +407,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         nation_data = self.game.world.nation_data
         home, other = self.game.home_of("A"), self.game.home_of("C")
         self.game.border(home["id"], self.game.home_of("B")["id"])
-        nation_data["A"]["scripted_events"] = [event("Send Trade Deal", "B", f"{home['id']}, {other['id']}")]
+        nation_data["A"]["scripted_events"] = [event("offer_land", country="B", provinces=[home["id"], other["id"]])]
         # The event replaces an unsent trade offer that has different terms.
         self.game.propose("A", "B", "TRADE")
 
@@ -365,7 +419,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         self.assertEqual(deal.tile_transfers(offer["parameters"]), {home["id"]: "B"})
         self.game.run_turn()
         self.assertEqual(home["owner"], "A")
-        nation_data["B"]["scripted_events"] = [event("Accept Proposal", "A")]
+        nation_data["B"]["scripted_events"] = [event("answer_proposal", country="A", accept=True)]
         process_scripted_events(self.game)
         self.game.run_turn()
         self.assertEqual(home["owner"], "B")
@@ -373,7 +427,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
 
     def test_scripted_trade_deal_without_owned_land_is_not_queued(self):
         other = self.game.home_of("C")
-        self.game.world.nation_data["A"]["scripted_events"] = [event("Send Trade Deal", "B", str(other["id"]))]
+        self.game.world.nation_data["A"]["scripted_events"] = [event("offer_land", country="B", provinces=[other["id"]])]
 
         process_scripted_events(self.game)
 
@@ -386,14 +440,14 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         extra = next(province for province in self.game.world.map_data.values() if province["owner"] == "C")
         extra["owner"] = "B"
         self.game.border(home["id"], wanted["id"], extra["id"])
-        accept = event("Accept Proposal", "A", conditions=[
-            {"type": "received_land_request", "rule_parameters": {"country": "A", "provinces": [wanted["id"]]}, "chain": "AND"}])
+        accept = event("answer_proposal", [{"kind": "received_land_request", "country": "A", "provinces": [wanted["id"]]}],
+                       country="A", accept=True)
         nation_data["B"]["scripted_events"] = [accept]
         return nation_data, wanted, extra
 
     def test_land_request_moves_the_land_only_after_the_target_accepts(self):
         nation_data, wanted, _extra = self.land_request_fixture()
-        nation_data["A"]["scripted_events"] = [event("Request Land", "B", str(wanted["id"]))]
+        nation_data["A"]["scripted_events"] = [event("request_land", country="B", provinces=[wanted["id"]])]
 
         process_scripted_events(self.game)
 
@@ -407,10 +461,8 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
 
     def test_land_request_can_also_make_the_target_a_puppet(self):
         nation_data, wanted, _extra = self.land_request_fixture()
-        nation_data["B"]["scripted_events"][0]["conditions"][0]["rule_parameters"]["become_puppet"] = True
-        request = event("Request Land", "B", str(wanted["id"]))
-        request["actions"][0]["ai_generate"] = True
-        nation_data["A"]["scripted_events"] = [request]
+        nation_data["B"]["scripted_events"][0]["conditions"][0]["become_puppet"] = True
+        nation_data["A"]["scripted_events"] = [event("request_land", country="B", provinces=[wanted["id"]], become_puppet=True)]
 
         process_scripted_events(self.game)
         self.game.run_turn()
@@ -431,8 +483,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         for country, enemy in (("A", "D"), ("D", "A")):
             war_actions.remove_enemy(nation_data, country, enemy)
         self.assertTrue(queries.are_at_war("B", "C", nation_data))
-        release = event("release_as_neutral", "None")
-        release["actions"] = [{"type": "release_as_neutral", "rule_parameters": {"country": "B"}}]
+        release = event("release_as_neutral", country="B")
 
         nation_data["D"]["scripted_events"] = [release]
         process_scripted_events(self.game)
@@ -456,9 +507,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         ):
             with self.subTest(kind=kind, fields=fields):
                 country.update(materials=200, fired_scripted_events=[])
-                entry = event(kind, "None")
-                entry["actions"] = [{"type": kind, "rule_parameters": {"resource": "materials", **fields}}]
-                country["scripted_events"] = [entry]
+                country["scripted_events"] = [event(kind, resource="materials", **fields)]
                 process_scripted_events(self.game)
                 self.assertEqual(country["materials"], expected)
 
@@ -467,10 +516,10 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         home, lost = self.game.home_of("A"), self.game.home_of("C")
         lost["owner"] = "A"
         lost["cores"] = ["C"]
-        release = event("release_country", "None")
+        release = event("release_country")
         release["actions"] = [
-            {"type": "release_country", "rule_parameters": {"released_country": "C"}},
-            {"type": "notify_players", "rule_parameters": {"message": "C is free."}},
+            {"kind": "release_country", "released_country": "C"},
+            {"kind": "notify_players", "message": "C is free."},
         ]
         world.nation_data["A"]["scripted_events"] = [release]
 
@@ -497,9 +546,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
 
         def transfer(new_master):
             nation_data["A"]["fired_scripted_events"] = []
-            entry = event("transfer_puppet", "None")
-            entry["actions"] = [{"type": "transfer_puppet", "rule_parameters": {"country": "B", "new_master": new_master}}]
-            nation_data["A"]["scripted_events"] = [entry]
+            nation_data["A"]["scripted_events"] = [event("transfer_puppet", country="B", new_master=new_master)]
             process_scripted_events(self.game)
 
         for invalid in ("A", "B", "Missing"):
@@ -525,7 +572,8 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
                     puppet_actions.assign_puppet(world.map_data, nation_data, "C", "B", puppet_type)
                     if source == "event":
                         # Naming the master too must not matter.
-                        nation_data["A"]["scripted_events"] = [event("Declare War", "B, C" if puppet_type == "Integrated" else "B")]
+                        targets = ("B", "C") if puppet_type == "Integrated" else ("B",)
+                        nation_data["A"]["scripted_events"] = [request("WAR_DECLARATION", target) for target in targets]
                         process_scripted_events(self.game)
                     else:
                         rule = scenario_options.REWARDS["draft_diplomacy"]
@@ -582,7 +630,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
                 process_scripted_events(self.game)
                 self.assertEqual("A" in nation_data["B"]["diplo_responses"], matches)
         nation_data["B"]["fired_scripted_events"] = []
-        nation_data["B"]["scripted_events"][0]["conditions"][0]["rule_parameters"]["become_puppet"] = True
+        nation_data["B"]["scripted_events"][0]["conditions"][0]["become_puppet"] = True
         for terms, response in (([ask], None), ([ask, deal.puppet_clause("A", "B")], "YES"),
                                 ([ask, other, deal.puppet_clause("A", "B")], None)):
             agreement = deal.new(deal.KIND_TRADE, ["A"], ["B"], terms)
@@ -593,7 +641,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
 
     def test_land_request_replaces_a_waiting_ordinary_trade_but_not_an_earlier_event(self):
         nation_data, wanted, _extra = self.land_request_fixture()
-        nation_data["A"].update(materials=10, scripted_events=[event("Request Land", "B", str(wanted["id"]))])
+        nation_data["A"].update(materials=10, scripted_events=[event("request_land", country="B", provinces=[wanted["id"]])])
         ordinary = deal.new(deal.KIND_TRADE, ["A"], ["B"], [deal.resources_clause("A", "B", "materials", 5)])
         diplomacy_messages.set_pending(nation_data, "A", "B", "TRADE", turns=1, parameters=ordinary, escrow={"materials": 5})
 
@@ -611,9 +659,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
     def test_a_member_leaves_its_faction_through_an_event(self):
         nation_data = self.game.world.nation_data
         self.game.set_faction("Pact", "A", "B", "C")
-        leave = event("leave_faction", "None")
-        leave["actions"] = [{"type": "leave_faction", "rule_parameters": {}}]
-        nation_data["B"]["scripted_events"] = [leave]
+        nation_data["B"]["scripted_events"] = [event("leave_faction")]
 
         process_scripted_events(self.game)
 
@@ -626,7 +672,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         home["units"] = [division("A") for _ in range(10)]
         self.game.border(home["id"], self.game.home_of("B")["id"])
         self.game.world.nation_data["A"]["scripted_events"] = [
-            event("Offer Volunteer Divisions", "B", "1")]
+            event("offer_volunteers", country="B", quantity=1)]
 
         process_scripted_events(self.game)
 
@@ -641,7 +687,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         home["units"] = [division("A") for _ in range(10)]  # Cap is one.
         self.game.border(home["id"], self.game.home_of("B")["id"])
         self.game.world.nation_data["A"]["scripted_events"] = [
-            event("Offer Volunteer Divisions", "B", "5", send_up_to=True)]
+            event("offer_volunteers", country="B", quantity=5, up_to_capacity=True)]
 
         process_scripted_events(self.game)
 
@@ -660,19 +706,19 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         self.game.world.nation_data["C"]["military_access"] = ["A"]
         self.game.world.nation_data["A"]["military_access"] = ["B"]
         conditions = [
-            {"type": "Guaranteeing", "operator": "==", "value": "D", "chain": "AND"},
-            {"type": "Not Guaranteeing", "operator": "==", "value": "C", "chain": "AND"},
-            {"type": "Has Military Attaché", "operator": "==", "value": "B", "chain": "AND"},
-            {"type": "Doesn't Have Military Attaché", "operator": "==", "value": "C", "chain": "AND"},
-            {"type": "Has Military Access Through", "operator": "==", "value": "C", "chain": "AND"},
-            {"type": "Doesn't Have Military Access Through", "operator": "==", "value": "B", "chain": "AND"},
-            {"type": "Grants Military Access To", "operator": "==", "value": "B", "chain": "AND"},
-            {"type": "Doesn't Grant Military Access To", "operator": "==", "value": "C", "chain": "AND"},
-            {"type": "Volunteer Divisions Sent", "operator": "==", "value": "1", "chain": "AND"},
-            {"type": "Volunteer Capacity Remaining", "operator": "==", "value": "1", "chain": "AND"},
+            {"kind": "guaranteeing", "countries": ["D"]},
+            {"kind": "guaranteeing", "countries": ["C"], "negate": True},
+            {"kind": "has_attache", "countries": ["B"]},
+            {"kind": "has_attache", "countries": ["C"], "negate": True},
+            {"kind": "has_military_access", "countries": ["C"]},
+            {"kind": "has_military_access", "countries": ["B"], "negate": True},
+            {"kind": "grants_military_access", "countries": ["B"]},
+            {"kind": "grants_military_access", "countries": ["C"], "negate": True},
+            {"kind": "volunteers_sent", "operator": "==", "amount": 1},
+            {"kind": "volunteer_capacity", "operator": "==", "amount": 1},
         ]
         self.game.world.nation_data["A"]["scripted_events"] = [
-            event("Send Custom Message", "D", "All checks passed.", conditions)]
+            event("send_message", conditions, country="D", message="All checks passed.")]
 
         process_scripted_events(self.game)
 
@@ -684,11 +730,11 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         home["units"] = [division("A") for _ in range(10)]
         self.game.border(home["id"], self.game.home_of("B")["id"])
         self.game.world.nation_data["A"]["scripted_events"] = [
-            event("Offer Volunteer Divisions", "B", "1")]
+            event("offer_volunteers", country="B", quantity=1)]
         process_scripted_events(self.game)
         self.game.run_turn()
         self.game.world.nation_data["B"]["scripted_events"] = [
-            event("Accept Volunteer Divisions", "A")]
+            event("answer_proposal", country="A", proposal=volunteers.ACTION, accept=True)]
 
         process_scripted_events(self.game)
 
@@ -701,7 +747,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         self.game.set_faction("Axis", "A", "B")
         self.game.world.nation_data["A"]["puppets"] = ["B"]
         self.game.world.nation_data["B"].update(master="A", puppet_type="Autonomous")
-        self.game.world.nation_data["A"]["scripted_events"] = [event("Declare War", "B")]
+        self.game.world.nation_data["A"]["scripted_events"] = [request("WAR_DECLARATION", "B")]
 
         process_scripted_events(self.game)
         self.game.run_turn()
@@ -715,11 +761,11 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         """Scripted events use the same structural rules as the player UI."""
         self.game.set_faction("Axis", "A", "B")
         self.game.world.nation_data["A"]["scripted_events"] = [
-            event("Declare War", "B"),
-            event("Send Ceasefire", "C"),
-            event("Guarantee Independence", "B"),
-            event("Send Military Attaché", "C"),
-            event("Request Military Access", "A"),
+            request("WAR_DECLARATION", "B"),
+            request("CEASEFIRE", "C"),
+            request("GUARANTEE", "B"),
+            request("SEND_MILITARY_ATTACHE", "C"),
+            request("REQ_MILITARY_ACCESS", "A"),
         ]
 
         process_scripted_events(self.game)
@@ -729,12 +775,16 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
     def test_scripted_direct_effects_ignore_missing_targets_and_provinces(self):
         home = self.game.home_of("A")
         self.game.world.nation_data["A"]["scripted_events"] = [{
-            "conditions": [{"type": "True", "operator": "==", "value": "", "chain": "AND"}],
+            "conditions": [{"kind": "always"}],
             "actions": [
-                {"type": "Give Territory", "target": "Missing", "message": str(home["id"])},
-                {"type": "Spawn Unit", "target": "Missing", "message": str(home["id"])},
-                {"type": "Queue Claims", "target": "None", "message": "999999"},
-                {"type": "Send Custom Message", "target": "Missing", "message": "Hello."},
+                {"kind": "give_province", "country": "Missing", "provinces": [home["id"]], "must_control": False},
+                {"kind": "add_units", "country": "Missing", "provinces": [home["id"]], "unit_type": "Infantry Type 1910",
+                 "quantity": 1, "must_control": False},
+                {"kind": "queue_claim", "provinces": [999999]},
+                {"kind": "revoke_all_claims", "country": "Missing"},
+                {"kind": "send_message", "country": "Missing", "message": "Hello."},
+                {"kind": "send_message", "message": "The country is not chosen yet."},
+                {"kind": "Unknown Action"},
             ],
             "fire_once": True,
             "trigger_type": "Both",
@@ -753,8 +803,8 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         aircraft = "Fixture Aircraft I"
         stats = {"air_role": "fighter", "health": 100, "attack": 10, "defense": 5, "speed": 1}
         self.game.world.nation_data["A"]["scripted_events"] = [
-            event("Spawn Unit", "A", f"{water['id']},\u00b2,{home['id']}", unit_type=aircraft),
-            event("Spawn Unit", "A", str(home["id"]), unit_type="Disabled Fixture I"),
+            event("add_units", country="A", provinces=[water["id"], home["id"]], unit_type=aircraft, quantity=1, must_control=False),
+            event("add_units", country="A", provinces=[home["id"]], unit_type="Disabled Fixture I", quantity=1, must_control=False),
         ]
 
         with patch.object(queries, "get_unit_library", return_value={aircraft: stats}):
@@ -773,8 +823,8 @@ class ScriptedMessageWritingTests(unittest.TestCase):
         self.game = StubMapScreen(["A", "B", "C"], human_players=("B",))
         self.game.session.force_skip_llm = False
         self.game.world.nation_data["A"]["scripted_events"] = [
-            event("Send Custom Message", "B", "Hello.", ai_generate=True),
-            event("Send Custom Message", "C", "Hi.", ai_generate=True)]
+            event("send_message", country="B", message="Hello.", ai_message=True),
+            event("send_message", country="C", message="Hi.", ai_message=True)]
         # FULL writes to a human only, so A's line to C stays the event's own.
         for name, value in (("get_ai_mode", lambda: "CLAUDE"),
                             ("get_ai_immersion_level", lambda: "FULL")):
@@ -817,31 +867,22 @@ class ScriptedMessageWritingTests(unittest.TestCase):
 
 
 class ScriptedConditionRuleTests(unittest.TestCase):
-    def run_state(self, *, turn=5, variables=(), preview=None):
-        world = SimpleNamespace(script_variables=list(variables), nation_data={}, map_data={}, id_to_province={})
-        return scripted_events.EventRun(None, world, {"A"}, [], turn, preview)
+    def run_state(self, *, turn=5, variables=(), preview=None, humans=()):
+        world = SimpleNamespace(script_variables=list(variables), nation_data={}, map_data={}, id_to_province={},
+                                time_manager=SimpleNamespace(total_turns=turn))
+        return scripted_events.EventRun(None, world, {"A", "B"}, list(humans), preview)
 
     def met(self, run, *conditions):
         return scripted_events._conditions_met(run, "A", list(conditions))
 
-    def test_occupying_tiles_requires_at_least_one_readable_province(self):
-        run = self.run_state()
-        run.world.id_to_province[1] = {"owner": "A"}
-        condition = {"type": "Occupying Tile", "operator": "==", "value": "invalid, \u00b2"}
-        self.assertFalse(self.met(run, condition))
-        condition["operator"] = "!="
-        self.assertFalse(self.met(run, condition))
-        condition.update(operator="==", value=condition["value"] + ", 1")
-        self.assertTrue(self.met(run, condition))
-
-    def test_countries_at_war_needs_those_two_countries_to_fight_each_other(self):
+    def test_war_condition_can_name_two_other_countries(self):
         """The event's own country is not part of the war, and wars with other countries do not count."""
         game = StubMapScreen(["A", "B", "C", "D"])
         nation_data = game.world.nation_data
-        condition = {"type": "countries_at_war", "rule_parameters": {"country": "B", "enemy": "C"}}
+        condition = {"kind": "at_war", "country": "B", "countries": ["C"]}
 
         def fires():
-            nation_data["A"].update(scripted_events=[event("Set Variable", "Fired", "1", conditions=[condition])], fired_scripted_events=[])
+            nation_data["A"].update(scripted_events=[event("leave_faction", [condition])], fired_scripted_events=[])
             process_scripted_events(game)
             return bool(nation_data["A"]["fired_scripted_events"])
 
@@ -851,113 +892,99 @@ class ScriptedConditionRuleTests(unittest.TestCase):
         self.assertFalse(fires())
         war_actions.link_war(nation_data, "B", "C")
         self.assertTrue(fires())
-        condition["rule_parameters"] = {"country": "C", "enemy": "B"}
+        condition.update(country="C", countries=["B"])
         self.assertTrue(fires())
-        self.assertEqual(scenario_options.describe_parameters(
-            game.world, scenario_options.CONDITIONS["countries_at_war"], condition["rule_parameters"]), "C is at war with B")
+        self.assertEqual(scenario_options.describe(game.world, condition, scenario_options.CONDITIONS), "C is at war with B")
 
-    def test_country_owns_province_needs_that_country_to_own_every_province(self):
+    def test_reversed_text_says_what_the_condition_checks(self):
+        world = self.run_state().world
+        for every, negate, text in ((True, False, "This country is at war with B, C"), (False, False, "This country is at war with any of B, C"),
+                                    # Not at war with any of them.
+                                    (False, True, "This country is at peace with B, C"),
+                                    (True, True, "This country is at peace with any of B, C")):
+            entry = {"kind": "at_war", "countries": ["B", "C"], "every": every, "negate": negate}
+            self.assertEqual(scenario_options.describe(world, entry, scenario_options.CONDITIONS), text)
+
+    def test_a_country_without_land_fails_a_relation_and_its_reverse(self):
         run = self.run_state()
-        run.world.id_to_province = {1: {"owner": "B"}, 2: {"owner": "B"}}
-        condition = {"type": "country_owns_province", "rule_parameters": {"country": "B", "provinces": [1, 2]}}
-        self.assertTrue(self.met(run, condition))
-        for owner in ("A", "C"):
-            run.world.id_to_province[2]["owner"] = owner
-            with self.subTest(owner=owner):
-                self.assertFalse(self.met(run, condition))
+        for negate in (False, True):
+            self.assertFalse(self.met(run, {"kind": "at_war", "countries": ["Gone"], "negate": negate}))
+            self.assertFalse(self.met(run, {"kind": "player_controlled", "country": "Gone", "negate": negate}))
 
-    def test_not_equal_reverses_the_province_and_core_checks(self):
+    def test_player_control_can_be_checked_for_this_country_or_another(self):
+        run = self.run_state(humans=("B",))
+        self.assertTrue(self.met(run, {"kind": "player_controlled", "country": "B"}))
+        self.assertTrue(self.met(run, {"kind": "player_controlled", "negate": True}))
+
+    def test_province_and_core_checks_need_every_one_and_can_be_reversed(self):
         run = self.run_state()
         run.world.map_data = {number: {"id": number, "owner": owner, "cores": ["X"]} for number, owner in ((1, "A"), (2, "B"))}
         run.world.id_to_province = run.world.map_data
         for owner in ("B", "A"):
             run.world.map_data[2]["owner"] = owner
-            for kind, value in (("Occupying Tile", "1, 2"), ("Occupying All Cores Of", "X")):
-                with self.subTest(kind=kind, owner=owner):
-                    self.assertIs(self.met(run, {"type": kind, "operator": "==", "value": value}), owner == "A")
-                    self.assertIs(self.met(run, {"type": kind, "operator": "!=", "value": value}), owner != "A")
+            for options in ({"kind": "owns_province", "provinces": [1, 2]}, {"kind": "owns_all_cores_of", "countries": ["X"]}):
+                with self.subTest(options=options, owner=owner):
+                    self.assertIs(self.met(run, options), owner == "A")
+                    self.assertIs(self.met(run, {**options, "negate": True}), owner != "A")
+            self.assertTrue(self.met(run, {"kind": "owns_province", "provinces": [1, 2], "every": False}))
+            self.assertIs(self.met(run, {"kind": "owns_province", "country": "B", "provinces": [2]}), owner == "B")
 
-    def test_editor_choices_all_have_rules(self):
-        from screens.editors.scripted_events_editor import CONDITION_FIELDS, HELP_TEXT
+    def test_every_rule_has_labels_for_its_options_and_a_description(self):
+        for rules in (scripted_events.CONDITIONS, scripted_events.ACTIONS):
+            for name, rule in rules.items():
+                with self.subTest(rule=name):
+                    self.assertLessEqual(set(rule.fields), scenario_options.FIELD_LABELS.keys())
+                    self.assertLessEqual(set(rule.optional_fields) | set(rule.living_fields), set(rule.fields))
+                    text = dict.fromkeys(rule.fields, "x")
+                    self.assertTrue(rule.description.format(**text))
+                    rule.reversed_description.format(**text)
 
-        for name, definition in scripted_events.CONDITIONS.items():
-            with self.subTest(condition=name):
-                if isinstance(definition, scripted_events.EventRule):
-                    # It reads the event pass, so the options that focus trees share must not list it.
-                    self.assertNotIn(name, scenario_options.CONDITIONS)
-                elif isinstance(definition, scenario_options.Rule):
-                    self.assertIs(definition, scenario_options.CONDITIONS[name])
-                else:
-                    self.assertTrue(callable(definition.evaluate))
-                    self.assertIn(definition.field, {*CONDITION_FIELDS, "variable", "turn"})
-                    if definition.help_text:
-                        self.assertIn(definition.help_text, HELP_TEXT)
-        for name, definition in scripted_events.ACTIONS.items():
-            with self.subTest(action=name):
-                if isinstance(definition, scenario_options.Rule):
-                    self.assertIs(definition, scenario_options.REWARDS[name])
-                else:
-                    self.assertTrue(callable(definition.run))
-                    if definition.help_text:
-                        self.assertIn(definition.help_text, HELP_TEXT)
+    def test_events_have_every_focus_rule_and_only_event_rules_read_the_pass(self):
+        for shared, rules in ((scenario_options.CONDITIONS, scripted_events.CONDITIONS),
+                              (scenario_options.REWARDS, scripted_events.ACTIONS)):
+            self.assertLessEqual(shared.keys(), rules.keys())
+            for name, rule in rules.items():
+                with self.subTest(rule=name):
+                    self.assertTrue(isinstance(rule, scripted_events.EventRule) or rule is shared[name])
+            self.assertFalse(any(isinstance(rule, scripted_events.EventRule) for rule in shared.values()))
 
-    def test_turn_number_comparisons_and_ranges(self):
+    def test_turn_comparisons_and_ranges(self):
         run = self.run_state(turn=5)
-        for op, value, expected in (("==", "5", True), (">", "5", False), (">=", "5", True),
-                                    ("BETWEEN (INC)", "5,6", True), ("BETWEEN (EXC)", "5,6", False),
-                                    ("BETWEEN (INC)", "5", False), ("==", "text", False),
-                                    # The editor does not offer this operator for turns.
-                                    ("!=", "4", False)):
-            with self.subTest(op=op, value=value):
-                self.assertIs(self.met(run, {"type": "Turn Number", "operator": op, "value": value}), expected)
+        for options, expected in (({"operator": "==", "turn": 5}, True), ({"operator": ">", "turn": 5}, False),
+                                  ({"operator": "!=", "turn": 4}, True),
+                                  ({"operator": "BETWEEN", "turn": 5, "maximum": 6}, True),
+                                  ({"operator": "BETWEEN", "turn": 6, "maximum": 9}, False),
+                                  # An unfinished range never passes.
+                                  ({"operator": "BETWEEN", "turn": 5}, False), ({"operator": "==", "turn": "5"}, False)):
+            with self.subTest(options=options):
+                self.assertIs(self.met(run, {"kind": "turn", **options}), expected)
 
-    def test_numeric_variable_truncates_and_rejects_comma_ranges(self):
-        run = self.run_state(variables=[{"name": "n", "type": "int", "value": "3.9"}])
-        condition = {"type": "Variable", "variable": "n"}
-        self.assertTrue(self.met(run, dict(condition, operator="==", value="3")))
-        self.assertTrue(self.met(run, dict(condition, operator="!=", value="4")))
-        # Saved variable ranges remain unsupported.
-        self.assertFalse(self.met(run, dict(condition, operator="BETWEEN (INC)", value="1,5")))
+    def test_variables_compare_as_their_own_type(self):
+        run = self.run_state(variables=[{"name": "n", "type": "int", "value": "3.9"}, {"name": "s", "type": "string", "value": "yes"}])
+        for variable, operator, value, expected in (("n", "==", "3", True), ("n", "!=", "4", True), ("n", "==", "text", False),
+                                                    ("s", "==", "yes", True), ("s", "!=", "no", True), ("s", ">", "a", False),
+                                                    ("missing", "==", "0", False)):
+            with self.subTest(variable=variable, operator=operator, value=value):
+                self.assertIs(self.met(run, {"kind": "scenario_variable", "variable": variable, "operator": operator, "value": value}), expected)
 
-    def test_editor_offers_scalar_operators_and_preserves_a_saved_variable_range(self):
-        from screens.editors.scripted_events_editor import _EventEditScreen
-
-        run = self.run_state(variables=[{"name": "n", "type": "int", "value": "3"},
-                                        {"name": "s", "type": "string", "value": "yes"}])
-        editor = _EventEditScreen.__new__(_EventEditScreen)
-        editor.map_ref = SimpleNamespace(world=run.world)
-        editor.list_x = 0
-        editor.conds, editor._hints = [], []
-        row = SimpleNamespace(type="Variable", variable="n", operator="BETWEEN (INC)",
-                              field=SimpleNamespace(rect=SimpleNamespace(), text="1,5"))
-        with patch.object(editor, "button"), patch.object(editor, "combo") as combo, \
-                patch.object(editor, "_row_controls", return_value=[]):
-            editor._build_cond_row(row, 0, 0)
-        self.assertEqual(row.operator, "BETWEEN (INC)")
-        operator_picker = combo.call_args.args
-        self.assertEqual(operator_picker[4], ("==", "!=", ">", "<", ">=", "<="))
-        row.variable = "s"
-        self.assertEqual(editor.cond_options(row)[0], ("==", "!="))
-        row.type = "Turn Number"
-        with patch.object(editor, "refresh_ui"):
-            editor._set(row, "type", "Variable")
-        self.assertEqual(row.operator, "==")
-
-    def test_string_and_missing_variables_compare_as_text(self):
-        run = self.run_state(variables=[{"name": "s", "type": "string", "value": "yes"}])
-        self.assertTrue(self.met(run, {"type": "Variable", "variable": "s", "operator": "==", "value": "yes"}))
-        self.assertTrue(self.met(run, {"type": "Variable", "variable": "s", "operator": "!=", "value": "no"}))
-        self.assertFalse(self.met(run, {"type": "Variable", "variable": "s", "operator": ">", "value": "a"}))
-        self.assertTrue(self.met(run, {"type": "Variable", "variable": "missing", "operator": "==", "value": "0"}))
+    def test_operators_follow_the_rule_and_the_variable_type(self):
+        world = self.run_state(variables=[{"name": "n", "type": "int", "value": "3"}, {"name": "s", "type": "string", "value": "yes"}]).world
+        rules = scripted_events.CONDITIONS
+        self.assertIn("BETWEEN", scenario_options.condition_operators(world, rules["turn"]))
+        self.assertNotIn("BETWEEN", scenario_options.condition_operators(world, rules["date"]))
+        self.assertIn(">", scenario_options.condition_operators(world, rules["scenario_variable"], "n"))
+        self.assertEqual(scenario_options.condition_operators(world, rules["scenario_variable"], "s"), ("==", "!="))
 
     def test_every_random_condition_draws_and_a_preview_draws_none(self):
-        always_false = {"type": "False"}
-        rolled = {"type": "Random (0.00 - 1.00)", "operator": "<", "value": "1", "chain": "AND"}
+        never = {"kind": "always", "negate": True}
+        rolled = {"kind": "random_chance", "percent": 51}
         with patch.object(scripted_events.random, "random", return_value=0.5) as draw:
-            self.assertFalse(self.met(self.run_state(), always_false, rolled, rolled))
+            self.assertFalse(self.met(self.run_state(), never, rolled, rolled))
             self.assertEqual(draw.call_count, 2)
+            self.assertTrue(self.met(self.run_state(), rolled))
+            self.assertFalse(self.met(self.run_state(), {**rolled, "percent": 50}))
             draw.reset_mock()
-            self.assertIsNone(self.met(self.run_state(preview=("A", "B", "TRADE")), rolled))
+            self.assertIsNone(self.met(self.run_state(preview=("A", "B", "TRADE")), {**rolled, "negate": True}))
             draw.assert_not_called()
 
     def test_chains_combine_known_and_unknown_results(self):
