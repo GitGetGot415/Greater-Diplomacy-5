@@ -97,6 +97,8 @@ class _UnitRenderIndex:
         self._map_data = map_data
         self._all_provinces = None
         self._army_unit_object_ids = None
+        #: The kept box arrangement of each province, by object ID. overlay_renderer fills it.
+        self.box_stacks = {}
 
     def culled_candidates(self, map_screen, surface):
         """Return unit or training provinces near this viewport, and carriers launching aircraft."""

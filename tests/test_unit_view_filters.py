@@ -1,4 +1,5 @@
 """Map-only unit filters share classification, fog and rendered hitboxes."""
+import hashlib
 import re
 import unittest
 from pathlib import Path
@@ -206,6 +207,75 @@ class UnitViewFilterTests(unittest.TestCase):
         self.game.session.player_country = "B"
         self.assertEqual(unit_render_index.index_for(self.game).stack_keys[id(planes[0])],
                          ("AIR", "NONE"))
+
+    def drawn_boxes(self, x=200):
+        """Return a digest of the pixels, and the units of each box from top to bottom."""
+        surface = pygame.Surface((400, 400))
+        self.game.unit_hover_hitboxes = []
+        self.game.unit_stack_hitboxes = []
+        overlay_renderer.draw_unit_icon(self.game, surface, x, 200, self.province)
+        return (hashlib.sha256(pygame.image.tobytes(surface, "RGB")).hexdigest(),
+                [[id(unit) for unit in box["units"]] for box in self.game.unit_hover_hitboxes])
+
+    def box_stack_units(self):
+        """Put three units that share one box on the tile."""
+        units = [dict(self.units[0], unit_id=f"land-{index}", health=10) for index in range(3)]
+        self.province["units"] = units
+        self.game._presentation_cache_revision += 1
+        return units
+
+    def test_a_moving_map_draws_the_kept_box_arrangement_at_the_new_position(self):
+        self.box_stack_units()
+        _pixels, members = self.drawn_boxes(x=150)
+        left = self.game.unit_hover_hitboxes[0]["rect"].left
+        with patch.object(queries, "group_units_by_army", side_effect=AssertionError("Frame arranged the boxes")):
+            _pixels, moved_members = self.drawn_boxes(x=250)
+        self.assertEqual(moved_members, members)
+        self.assertGreater(self.game.unit_hover_hitboxes[0]["rect"].left, left)
+
+    def test_each_change_draws_the_same_boxes_as_an_empty_cache(self):
+        units = self.box_stack_units()
+        self.game.is_unit_selected = lambda unit: unit["unit_id"] in selected
+        selected = set()
+        session = self.game.session
+
+        def refresh(change):
+            change()
+            self.game._presentation_cache_revision += 1
+
+        def play_one_unit():
+            session.tactical_mode, session.player_unit = True, units[1]
+
+        army = {"id": "one", "unit_ids": [units[0]["unit_id"]]}
+        # The first six changes come without a refresh. World changes always bring one.
+        changes = {
+            "select": lambda: selected.add(units[2]["unit_id"]),
+            "select another": lambda: (selected.clear(), selected.add(units[1]["unit_id"])),
+            "clear the selection": selected.clear,
+            "play one unit": play_one_unit,
+            "play another unit": lambda: setattr(session, "player_unit", units[2]),
+            "leave tactical play": lambda: setattr(session, "tactical_mode", False),
+            "form an army": lambda: refresh(lambda: self.game.world.nation_data["A"].update(armies=[army])),
+            "damage a stack": lambda: refresh(lambda: units[0].update(health=100)),
+            "change the owner": lambda: refresh(lambda: units[1].update(owner="B")),
+            "lose a unit": lambda: refresh(lambda: self.province["units"].remove(units[2])),
+        }
+        before = self.drawn_boxes()
+        for name, change in changes.items():
+            with self.subTest(change=name):
+                change()
+                kept = self.drawn_boxes()
+                self.game._unit_render_index_cache = None
+                self.assertEqual(kept, self.drawn_boxes())
+                self.assertNotEqual(kept, before)
+                before = kept
+
+    def test_a_box_shows_only_the_units_that_are_visible_now(self):
+        units = self.box_stack_units()
+        for visible in (units, units[:2], units[1:], units[:1]):
+            with patch.object(queries, "filter_visible_units", return_value=visible):
+                _pixels, members = self.drawn_boxes()
+            self.assertEqual(members, [[id(unit) for unit in visible]])
 
     def test_mission_change_preserves_the_compact_marker_without_restarting_animation(self):
         planes = self.mission_units()

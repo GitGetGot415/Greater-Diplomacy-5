@@ -401,6 +401,93 @@ def draw_army_group_transition_units(map_screen, surface, transition_units):
                                units_are_visible=True)
 
 
+def _arranged_box_stacks(map_screen, unit_index, province, units, compact):
+    """Return the boxes of these units from top to bottom, and whether any box has a mission badge.
+
+    Each box is (owner, army, units, best unit, aircraft aboard). The unit index
+    keeps the last arrangement of each province, because a moving map draws the
+    same boxes at new positions. World changes replace the index.
+    """
+    session = map_screen.session
+    is_selected = map_screen.is_unit_selected
+    state = (tuple(id(unit) for unit in units), tuple(is_selected(unit) for unit in units),
+             compact, session.tactical_mode, session.selection_mode, id(session.player_unit))
+    kept_state, arrangement = unit_index.box_stacks.get(id(province), (None, None))
+    if kept_state == state:
+        return arrangement
+
+    # Keep each owner's colors and split the divisions the player commands by army.
+    nation_data = map_screen.world.nation_data
+    player = session.player_country
+    units_by_owner_and_command = {}
+    for unit in units:
+        owner = unit.get("owner", "Unclaimed")
+        local_command = queries.unit_command_country(unit, nation_data) == player
+        units_by_owner_and_command.setdefault((owner, local_command), []).append(unit)
+
+    unit_stacks = []
+    for (owner, local_command), owner_units in units_by_owner_and_command.items():
+        if local_command:
+            unit_stacks.extend((owner, army, army_units)
+                               for army, army_units in
+                               queries.group_units_by_army(owner_units, nation_data))
+        else:
+            unit_stacks.append((owner, None, owner_units))
+
+    # Selection is part of the map presentation, not merely a border color.
+    # Split every stack into its selected and unselected members so a mixed
+    # stack remains readable and the two groups can be clicked independently.
+    split_stacks = []
+    for owner, army, stack_units in unit_stacks:
+        # During tactical play only the player's one division is drawn apart;
+        # every other division stays in its normal stack. Before play starts
+        # (selection_mode) the unit picker needs the normal stacks unchanged.
+        if session.tactical_mode and not session.selection_mode:
+            if any(unit is session.player_unit for unit in stack_units):
+                split_stacks.append((owner, army, [session.player_unit]))
+                stack_units = [unit for unit in stack_units
+                               if unit is not session.player_unit]
+                if not stack_units:
+                    continue
+        for _key, records in army_markers.split_display_records(((unit, province) for unit in stack_units),
+                                                                unit_index, include_missions=not compact):
+            selected_units = [unit for unit, _province in records if is_selected(unit)]
+            unselected_units = [unit for unit, _province in records if not is_selected(unit)]
+            if selected_units:
+                split_stacks.append((owner, army, selected_units))
+            if unselected_units:
+                split_stacks.append((owner, army, unselected_units))
+    unit_stacks = split_stacks
+
+    # Sort selected stacks above their unselected neighbours, while keeping a
+    # tactical player's one controllable division above everything else.
+    is_tactical = session.tactical_mode
+    player_unit = session.player_unit
+
+    def get_stack_sort_weight(stack):
+        _owner, _army, owner_units = stack
+        if is_tactical and any(u is player_unit for u in owner_units):
+            return (2, 0)
+        return (1 if any(is_selected(unit) for unit in owner_units) else 0,
+                sum(u.get("health", 0) for u in owner_units))
+
+    sorted_stacks = sorted(unit_stacks, key=get_stack_sort_weight, reverse=True)
+
+    boxes = []
+    for owner, army, members in sorted_stacks:
+        if is_tactical and any(unit is player_unit for unit in members):
+            best_unit = player_unit
+        else:
+            best_unit = queries.get_best_unit_by_defense_then_attack_then_speed(members)
+        carried = [] if compact else [plane for unit in members for plane in unit.get("carrier_aircraft", ())]
+        boxes.append((owner, army, members, best_unit, carried))
+    has_badge = not compact and any(unit_boxes.mission_icon(unit_index.stack_keys[id(members[0])])
+                                    for _owner, _army, members in sorted_stacks)
+    arrangement = boxes, has_badge
+    unit_index.box_stacks[id(province)] = state, arrangement
+    return arrangement
+
+
 def draw_unit_icon(map_screen, surface, sx, sy, province, is_partial=False,
                    units=None, units_are_visible=False, alpha=255):
     # Target-area pickers make force boxes translucent so their tiles remain
@@ -445,88 +532,22 @@ def draw_unit_icon(map_screen, surface, sx, sy, province, is_partial=False,
         surface.blit(final_surf, final_surf.get_rect(center=(sx, int(sy))))
         return
 
-    # Keep each owner's colors and split the divisions the player commands by army.
-    nation_data = map_screen.world.nation_data
-    player = map_screen.session.player_country
-    units_by_owner_and_command = {}
-    for unit in units:
-        owner = unit.get("owner", "Unclaimed")
-        local_command = queries.unit_command_country(unit, nation_data) == player
-        units_by_owner_and_command.setdefault((owner, local_command), []).append(unit)
-
-    unit_stacks = []
-    for (owner, local_command), owner_units in units_by_owner_and_command.items():
-        if local_command:
-            unit_stacks.extend((owner, army, army_units)
-                               for army, army_units in
-                               queries.group_units_by_army(owner_units, nation_data))
-        else:
-            unit_stacks.append((owner, None, owner_units))
-
-    # Selection is part of the map presentation, not merely a border color.
-    # Split every stack into its selected and unselected members so a mixed
-    # stack remains readable and the two groups can be clicked independently.
-    is_selected = map_screen.is_unit_selected
     unit_index = unit_render_index.index_for(map_screen)
-    split_stacks = []
-    for owner, army, stack_units in unit_stacks:
-        # During tactical play only the player's one division is drawn apart;
-        # every other division stays in its normal stack. Before play starts
-        # (selection_mode) the unit picker needs the normal stacks unchanged.
-        if map_screen.session.tactical_mode and not map_screen.session.selection_mode:
-            if any(unit is map_screen.session.player_unit for unit in stack_units):
-                split_stacks.append((owner, army, [map_screen.session.player_unit]))
-                stack_units = [unit for unit in stack_units
-                               if unit is not map_screen.session.player_unit]
-                if not stack_units:
-                    continue
-        for _key, records in army_markers.split_display_records(((unit, province) for unit in stack_units),
-                                                                unit_index, include_missions=not compact):
-            selected_units = [unit for unit, _province in records if is_selected(unit)]
-            unselected_units = [unit for unit, _province in records if not is_selected(unit)]
-            if selected_units:
-                split_stacks.append((owner, army, selected_units))
-            if unselected_units:
-                split_stacks.append((owner, army, unselected_units))
-    unit_stacks = split_stacks
-
+    boxes, has_badge = _arranged_box_stacks(map_screen, unit_index, province, units, compact)
     gap = max(2, int(4 * display_scale)) # Spacing between stacked boxes
-    row_height = max(scaled_h, unit_boxes.army_emblem_size(scaled_h)) if not compact and any(
-        unit_boxes.mission_icon(unit_index.stack_keys[id(members[0])])
-        for _owner, _army, members in unit_stacks) else scaled_h
+    row_height = max(scaled_h, unit_boxes.army_emblem_size(scaled_h)) if has_badge else scaled_h
 
-    # Sort selected stacks above their unselected neighbours, while keeping a
-    # tactical player's one controllable division above everything else.
-    is_tactical = map_screen.session.tactical_mode
-    player_unit = map_screen.session.player_unit
-    
-    def get_stack_sort_weight(stack):
-        _owner, _army, owner_units = stack
-        if is_tactical and any(u is player_unit for u in owner_units):
-            return (2, 0)
-        return (1 if any(is_selected(unit) for unit in owner_units) else 0,
-                sum(u.get("health", 0) for u in owner_units))
-
-    sorted_stacks = sorted(unit_stacks, key=get_stack_sort_weight, reverse=True)
-
-    # 2. Calculate the vertical offset to perfectly center the entire stack over the province
-    aircraft_aboard = [[] if compact else [plane for unit in members for plane in unit.get("carrier_aircraft", ())]
-                       for _owner, _army, members in sorted_stacks]
-    row_heights = [max(row_height, unit_boxes.aircraft_column_height(planes, (scaled_w, scaled_h))) for planes in aircraft_aboard]
+    # Calculate the vertical offset to perfectly center the entire stack over the province
+    row_heights = [max(row_height, unit_boxes.aircraft_column_height(planes, (scaled_w, scaled_h))) for *_box, planes in boxes]
     total_stack_height = sum(row_heights) + gap * (len(row_heights) - 1)
 
     # Start drawing from the top of the stack and move down.
     row_top = sy - (total_stack_height // 2)
 
-    for (owner, army, owner_units), carried, height in zip(sorted_stacks, aircraft_aboard, row_heights):
+    for (owner, army, owner_units, best_unit, carried), height in zip(boxes, row_heights):
         current_sy = row_top + height // 2
         # Move the offset down for the next owner's box in the stack.
         row_top += height + gap
-        
-        if is_tactical and any(u is player_unit for u in owner_units):
-            best_unit = player_unit
-        else:
-            best_unit = queries.get_best_unit_by_defense_then_attack_then_speed(owner_units)
         
         if not best_unit:
             continue
