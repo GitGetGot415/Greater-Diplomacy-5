@@ -144,7 +144,8 @@ class CrossRow(MenuRow):
 class FileRow(CrossRow):
     """A file or a folder in the list of code files. The cross deletes it, and a click on its name can rename it."""
     TEXT_X = 30
-    CROSS_COLORS = c.UI_COLORS["red"]
+    # Darker than a red button, because every row has one.
+    CROSS_COLORS = (145, 0, 0), c.UI_COLORS["red"][0]
 
     def __init__(self, rect, text, selected, on_open, on_cross, on_name, **options):
         super().__init__(rect, text, selected, on_open, on_cross, **options)
