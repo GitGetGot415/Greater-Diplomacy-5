@@ -1658,15 +1658,3 @@ def draw_bombardment_stats(surface, font, dmg, rng, x, y, color, base_text="Bomb
     entries = get_bombardment_stat_entries(dmg, rng, labeled)
     return draw_icon_row(surface, font, base_text, entries, x, y, color)
 
-def draw_time_stat(surface, font, turns, x, y, color, icon_name="Clock"):
-    """Single 'clock icon + turn count' stat, used where a full "Build Time:
-    N turns" label would take up too much space (e.g. compact list rows)."""
-    return draw_icon_row(surface, font, "", [(icon_name, str(turns))], x, y, color,
-                          icon_size=16, icon_gap=4)
-
-def draw_stat_separator(surface, font, x, y, color=(130, 130, 130)):
-    """Draws a '| ' divider between differently-colored stat segments packed
-    onto the same line, and returns the x position just past it."""
-    sep_surf = font.render("| ", True, color)
-    surface.blit(sep_surf, (x, y))
-    return x + sep_surf.get_width()

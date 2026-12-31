@@ -208,12 +208,17 @@ def advance_building(country_id, province, building, turns):
     return ""
 
 
+def order_total_turns(context, country_id, province, queue, item):
+    """Return the turns that a queued order takes from start to finish."""
+    # A skipped turn is not progress.
+    total = (item["normal_turns"] - 1 if is_rushed(item)
+             else preview_production(context, country_id, province, queue, item).order["turns_remaining"])
+    return max(total, item["turns_remaining"])
+
+
 def lost_progress_turns(context, country_id, province, queue, item):
     """Return the turns of progress that cancelling a queued order throws away."""
-    new_order = preview_production(context, country_id, province, queue, item).order
-    # A skipped turn is not progress.
-    started_turns = item["normal_turns"] - 1 if is_rushed(item) else new_order["turns_remaining"]
-    return max(0, started_turns - item["turns_remaining"])
+    return order_total_turns(context, country_id, province, queue, item) - item["turns_remaining"]
 
 
 def is_rushed(order):

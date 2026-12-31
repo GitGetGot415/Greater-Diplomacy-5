@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 import pygame
 import data.constants as c
 from data import queries
@@ -22,24 +24,50 @@ MAP_QUEUE_OVERLAY_Y = 80
 MAP_QUEUE_MIN_HEIGHT = 80
 MAP_QUEUE_MAX_HEIGHT = 400
 
-# --- Interactive queue panel on the Production screen ---
-PANEL_WIDTH = 460
-PANEL_MARGIN_X = 20
-PANEL_TOP = 100
-PANEL_BOTTOM_MARGIN = 200
-PANEL_COLUMN_SPLIT = 230
-
-# --- Shared row metrics for both panels ---
-ROW_STEP_Y = 35
-ROW_NAME_MAX_CHARS = 13
+# --- Interactive queue cards on the Production screen ---
+# (province queue, heading, button type), left to right.
+QUEUE_COLUMNS = (("building_queue", "Buildings", "building"), ("unit_queue", "Units", "unit"))
+QUEUE_PADDING = 10
+QUEUE_HEADER_HEIGHT = 44
+QUEUE_SCROLLBAR_WIDTH = 8
+QUEUE_SCROLLBAR_GAP = 1
+ACTIVE_CARD_HEIGHT = 78
+ACTIVE_CARD_ART_MARGIN = 6
+ACTIVE_NAME_FONT_SIZE = 20
+WAITING_CARD_HEIGHT = 40
+WAITING_CARD_ART_MARGIN = 4
+WAITING_NAME_FONT_SIZE = 18
+WAITING_TIME_WIDTH = 48
+WAITING_TIME_ICON_SIZE = (14, 14)
+CARD_GAP = 4
+CARD_TEXT_GAP = 4
+CARD_NAME_CENTER_Y = 20
+CARD_BUTTON_TOP = 8
+CARD_BUTTON_MARGIN = 6
+CARD_GRADIENT_STRENGTH = 0.6
+PROGRESS_BAR_TOP = 46
+PROGRESS_BAR_HEIGHT = 22
+PROGRESS_MIN_SEGMENT_WIDTH = 4
+ART_PADDING = 3
 CANCEL_BOX_SIZE = 25
-CANCEL_BOX_OFFSET_X = 185
 RUSH_BOX_GAP = 5
-RUSH_BOX_OFFSET_X = CANCEL_BOX_OFFSET_X - RUSH_BOX_GAP - CANCEL_BOX_SIZE
 RUSH_ICON_SIZE = (19, 19)
 ROW_MIN_FONT_SIZE = 14
 ROW_TEXT_GAP = 5
 
+# --- Read-only map queue rows ---
+ROW_STEP_Y = 35
+ROW_NAME_MAX_CHARS = 13
+
+# The picture for coring and core removal, which are not buildings.
+ADMINISTRATION_SYMBOL = "Flag"
+
+ACTIVE_CARD_COLOR = (62, 62, 84)
+WAITING_CARD_COLOR = (44, 44, 60)
+WAITING_CARD_BORDER_COLOR = (90, 90, 115)
+ART_BOX_COLOR = (24, 24, 34)
+ART_BOX_BORDER_COLOR = (90, 90, 100)
+PROGRESS_SEGMENT_COLOR = (25, 25, 40)
 PANEL_BORDER_COLOR = c.HUD_PANEL_BORDER
 QUEUE_TEXT_COLOR = (255, 200, 50)
 MUTED_TEXT_COLOR = c.UI_TEXT_MUTED
@@ -52,12 +80,7 @@ NAME_ABBREVIATIONS = {"Chadian ": "", "Synthetic ": "Syn. "}
 
 
 def get_queue_entry_text(item):
-    """Renders one queue row as "<short name> (Nt)".
-
-    Both queue panels (the interactive one on the Production screen and the
-    read-only one on the map) show the exact same string, so the abbreviating,
-    truncating and turn lookup all happen here once.
-    """
+    """Renders one row of the read-only map queue as "<short name> (Nt)"."""
     raw_name = item.get("unit_type", item.get("item_name", "Unknown Order"))
     for old, new in NAME_ABBREVIATIONS.items():
         raw_name = raw_name.replace(old, new)
@@ -73,13 +96,27 @@ def get_queue_entry_text(item):
     return f"{raw_name} ({turns}t)"
 
 
-def fitted_row_font(text, max_width):
-    """Return the largest row font that keeps the text clear of the buttons."""
-    for size in range(fonts.presets["button"]["size"], ROW_MIN_FONT_SIZE - 1, -1):
-        font = fonts.get_size(size)
+def fitted_font(text, max_width, size, min_size=ROW_MIN_FONT_SIZE):
+    """Return the largest font up to `size` that keeps the text within the width."""
+    for candidate in range(size, min_size - 1, -1):
+        font = fonts.get_size(candidate)
         if font.size(text)[0] <= max_width:
             break
     return font
+
+
+def fitted_name(full, short, max_width):
+    """Return the full name, or its short form when the full name is too wide at the smallest font."""
+    return full if fonts.get_size(ROW_MIN_FONT_SIZE).size(full)[0] <= max_width else short
+
+
+def draw_item_art(surface, rect, symbol):
+    """Draws a unit's or building's picture in a recessed square."""
+    ui_elements.draw_pixel_panel(surface, rect, ART_BOX_COLOR, ART_BOX_BORDER_COLOR, recessed=True, gradient_strength=0.0)
+    size = rect.width - 2 * ART_PADDING
+    icon = symbol_loader.get_symbol(symbol, 1, fit_size=(size, size))
+    if icon is not None:
+        surface.blit(icon, icon.get_rect(center=rect.center))
 
 
 def draw_cancel_box(surface, font, x, y):
@@ -154,40 +191,155 @@ def cancel_order(map_screen, province, queue, item, on_cancelled):
         yes_label="Cancel Order", no_label="Keep Order", destructive=True)
 
 
-def draw_recruitment_overlay(surface, target_province, can_edit):
-    """Draws the separated queues and returns the cancel buttons and the enabled rush buttons."""
-    cancel_buttons, rush_buttons = [], []
+@dataclass(frozen=True)
+class QueueCard:
+    """One order's picture. `top` is its offset in the scrolling column."""
+    face: pygame.Surface
+    top: int
 
-    panel_rect = pygame.Rect(c.SCREEN_WIDTH - PANEL_WIDTH - PANEL_MARGIN_X, PANEL_TOP,
-                             PANEL_WIDTH, c.SCREEN_HEIGHT - PANEL_BOTTOM_MARGIN)
+
+def queue_state(map_screen, province):
+    """Everything that the queue cards show. The screen rebuilds the cards when it changes."""
+    return (province["id"], map_screen.world.time_manager.total_turns,
+            tuple(tuple((order.get("unit_type"), order.get("item_name"), order["turns_remaining"], order.get("normal_turns"))
+                        for order in province.get(queue, ())) for queue, _label, _type in QUEUE_COLUMNS))
+
+
+def build_queue_cards(map_screen, province, panel_width):
+    """Render each queue's cards. The first order is in progress, and the others wait for it."""
+    paused = queries.is_province_in_active_combat(province, map_screen.world.nation_data)
+    width = panel_width // len(QUEUE_COLUMNS) - 2 * QUEUE_PADDING
+    cards = {}
+    for queue, _label, _type in QUEUE_COLUMNS:
+        cards[queue], top, finish_turns = [], 0, 0
+        for index, order in enumerate(province.get(queue, ())):
+            finish_turns += order["turns_remaining"]
+            face = (_active_card(map_screen, province, queue, order, width, paused) if index == 0
+                    else _waiting_card(map_screen, queue, order, width, finish_turns))
+            cards[queue].append(QueueCard(face, top))
+            top += face.get_height() + CARD_GAP
+    return cards
+
+
+def _order_names(map_screen, queue, order):
+    """Return the picture name, the full name, and the short name of an order."""
+    if queue == "unit_queue":
+        name = order["unit_type"]
+        return name, queries.get_unit_display_name(name, context=map_screen), queries.get_condensed_unit_name(name)
+    name = order["item_name"]
+    symbol = ADMINISTRATION_SYMBOL if order.get("order_type") in queries.ADMINISTRATIVE_ACTIONS else name
+    return symbol, name, queries.get_condensed_building_name(name)
+
+
+def _buttons_left(queue, width):
+    """Return the left edge of an order's buttons on its card."""
+    count = 2 if queue == "unit_queue" else 1
+    return width - CARD_BUTTON_MARGIN - count * CANCEL_BOX_SIZE - (count - 1) * RUSH_BOX_GAP
+
+
+def _card_base(map_screen, queue, order, size, color, border, art_margin):
+    """Draw a card's panel and picture. Return the card, the text's left edge, and both names."""
+    face = pygame.Surface(size)
+    ui_elements.draw_pixel_panel(face, face.get_rect(), color, border, gradient_strength=CARD_GRADIENT_STRENGTH)
+    symbol, full, short = _order_names(map_screen, queue, order)
+    art_size = size[1] - 2 * art_margin
+    draw_item_art(face, pygame.Rect(art_margin, art_margin, art_size, art_size), symbol)
+    return face, 2 * art_margin + art_size + CARD_TEXT_GAP, full, short
+
+
+def _draw_card_name(face, full, short, x, max_width, size):
+    text = fitted_name(full, short, max_width)
+    label = fitted_font(text, max_width, size).render(text, True, c.COLOR_WHITE)
+    face.blit(label, label.get_rect(midleft=(x, CARD_NAME_CENTER_Y)))
+
+
+def _active_card(map_screen, province, queue, order, width, paused):
+    face, text_x, full, short = _card_base(map_screen, queue, order, (width, ACTIVE_CARD_HEIGHT), ACTIVE_CARD_COLOR,
+                                           c.COLOR_GOLD_HIGHLIGHT, ACTIVE_CARD_ART_MARGIN)
+    _draw_card_name(face, full, short, text_x, _buttons_left(queue, width) - text_x - ROW_TEXT_GAP, ACTIVE_NAME_FONT_SIZE)
+
+    remaining = order["turns_remaining"]
+    try:
+        total = production_actions.order_total_turns(map_screen, province.get("owner"), province, queue, order)
+    except ValueError:
+        total = remaining  # The item is no longer in the active library, so its full time is unknown.
+    bar = pygame.Rect(text_x, PROGRESS_BAR_TOP, width - CARD_BUTTON_MARGIN - text_x, PROGRESS_BAR_HEIGHT)
+    ui_elements.draw_progress_bar(face, bar, (total - remaining) / max(1, total), disabled=paused)
+    inner = bar.inflate(-4, -4)
+    if inner.width >= total * PROGRESS_MIN_SEGMENT_WIDTH:
+        for turn in range(1, total):
+            x = inner.x + round(inner.width * turn / total)
+            pygame.draw.line(face, PROGRESS_SEGMENT_COLOR, (x, inner.top), (x, inner.bottom - 1))
+
+    text = "Paused (combat)" if paused else f"{count_label(remaining, 'turn')} left"
+    font = fonts.get("normal")
+    outline, label = font.render(text, True, c.COLOR_BLACK), font.render(text, True, c.COLOR_WHITE)
+    label_rect = label.get_rect(center=bar.center)
+    for offset in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1), (-1, 1), (1, -1)):
+        face.blit(outline, label_rect.move(offset))
+    face.blit(label, label_rect)
+    return face
+
+
+def _waiting_card(map_screen, queue, order, width, finish_turns):
+    face, text_x, full, short = _card_base(map_screen, queue, order, (width, WAITING_CARD_HEIGHT), WAITING_CARD_COLOR,
+                                           WAITING_CARD_BORDER_COLOR, WAITING_CARD_ART_MARGIN)
+    time_x = _buttons_left(queue, width) - WAITING_TIME_WIDTH
+    _draw_card_name(face, full, short, text_x, time_x - text_x - ROW_TEXT_GAP, WAITING_NAME_FONT_SIZE)
+    icon = symbol_loader.get_symbol("Clock", 1, style="classic", fit_size=WAITING_TIME_ICON_SIZE)
+    if icon is not None:
+        face.blit(icon, icon.get_rect(midleft=(time_x, CARD_NAME_CENTER_Y)))
+    label = fonts.get("small").render(str(finish_turns), True, c.COLOR_GOLD_HIGHLIGHT)
+    face.blit(label, label.get_rect(midleft=(time_x + WAITING_TIME_ICON_SIZE[0] + CARD_TEXT_GAP, CARD_NAME_CENTER_Y)))
+    return face
+
+
+def draw_queue_panel(surface, panel_rect, province, cards, scrolls, can_edit):
+    """Draws both queues and returns the visible cancel buttons and the enabled rush buttons.
+
+    `scrolls` holds one ScrollState per queue.
+    """
+    cancel_buttons, rush_buttons = [], []
     style = PRODUCTION_QUEUE_STYLES["production"]
     ui_elements.draw_pixel_panel(surface, panel_rect, style["color"], PANEL_BORDER_COLOR,
                                  gradient_strength=style["gradient_strength"])
-    split_x = panel_rect.x + PANEL_COLUMN_SPLIT
-    pygame.draw.line(surface, PANEL_BORDER_COLOR, (split_x, panel_rect.y), (split_x, panel_rect.bottom), 2)
+    pygame.draw.line(surface, PANEL_BORDER_COLOR, (panel_rect.centerx, panel_rect.y),
+                     (panel_rect.centerx, panel_rect.bottom - 1), 2)
 
-    font = fonts.get("heading1")
-    small_font = fonts.get("button")
+    column_width = panel_rect.width // len(QUEUE_COLUMNS)
+    header_y = panel_rect.y + QUEUE_HEADER_HEIGHT // 2
+    for column, (queue, title, q_type) in enumerate(QUEUE_COLUMNS):
+        orders, scroll = province.get(queue, ()), scrolls[queue]
+        body = pygame.Rect(panel_rect.x + column * column_width + QUEUE_PADDING, panel_rect.y + QUEUE_HEADER_HEIGHT,
+                           column_width - 2 * QUEUE_PADDING, panel_rect.height - QUEUE_HEADER_HEIGHT - QUEUE_PADDING)
+        heading = fonts.get("heading2").render(title, True, c.COLOR_WHITE)
+        surface.blit(heading, heading.get_rect(midleft=(body.x, header_y)))
+        count = fonts.get("normal").render(str(len(orders)), True, c.UI_TEXT_DIM)
+        surface.blit(count, count.get_rect(midright=(body.right, header_y)))
 
-    surface.blit(font.render("Buildings", True, c.COLOR_WHITE), (panel_rect.x + 20, panel_rect.y + 20))
-    surface.blit(font.render("Units", True, c.COLOR_WHITE), (panel_rect.x + 250, panel_rect.y + 20))
-
-    def render_half(queue_list, q_type, start_x):
-        for i, item in enumerate(queue_list):
-            y_pos = panel_rect.y + 70 + (i * ROW_STEP_Y)
-            text = get_queue_entry_text(item)
-            row_font = fitted_row_font(text, RUSH_BOX_OFFSET_X - ROW_TEXT_GAP) if q_type == "unit" else small_font
-            label = row_font.render(text, True, QUEUE_TEXT_COLOR)
-            surface.blit(label, (start_x, y_pos + (small_font.get_height() - label.get_height()) // 2))
-            if q_type == "unit":
-                enabled = can_edit and production_actions.can_toggle_rush(item)
-                rush_box = draw_rush_box(surface, item, start_x + RUSH_BOX_OFFSET_X, y_pos, enabled=enabled)
-                if enabled:
-                    rush_buttons.append((rush_box, i))
-            cancel_buttons.append((draw_cancel_box(surface, small_font, start_x + CANCEL_BOX_OFFSET_X, y_pos), i, q_type))
-
-    render_half(target_province.get("building_queue", []), "building", panel_rect.x + 10)
-    render_half(target_province.get("unit_queue", []), "unit", panel_rect.x + 240)
+        content_height = cards[queue][-1].top + cards[queue][-1].face.get_height() if cards[queue] else 0
+        scroll.limit = min(0, body.height - content_height)
+        scroll.scroll_by(0)
+        scroll.content_rect = body
+        with ui_bars.clip_scroll_region(surface, body):
+            for index, (card, order) in enumerate(zip(cards[queue], orders)):
+                rect = card.face.get_rect(topleft=(body.x, body.y + card.top + int(scroll.value)))
+                if not rect.colliderect(body):
+                    continue
+                surface.blit(card.face, rect)
+                box_x, box_y = rect.right - CARD_BUTTON_MARGIN - CANCEL_BOX_SIZE, rect.y + CARD_BUTTON_TOP
+                # Only the visible part of a button accepts clicks.
+                box = draw_cancel_box(surface, fonts.get("button"), box_x, box_y).clip(body)
+                cancel_buttons.append((box, index, q_type))
+                if q_type == "unit":
+                    enabled = can_edit and production_actions.can_toggle_rush(order)
+                    box = draw_rush_box(surface, order, box_x - RUSH_BOX_GAP - CANCEL_BOX_SIZE, box_y, enabled=enabled).clip(body)
+                    if enabled:
+                        rush_buttons.append((box, index))
+        if scroll.limit < 0:
+            scroll.draw_scrollbar(surface, body.right + QUEUE_SCROLLBAR_GAP, body.y, body.height, QUEUE_SCROLLBAR_WIDTH)
+        else:
+            scroll.track = scroll.handle = None
 
     return cancel_buttons, rush_buttons
 

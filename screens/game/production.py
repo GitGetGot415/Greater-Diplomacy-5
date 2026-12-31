@@ -4,17 +4,10 @@ from ui.navigation.screen import Screen
 from ui.bars import ui_bars
 from ui.background_styles import PRODUCTION_PANEL_STYLES
 from ui.widgets import ui_elements
-from ui.widgets.ui_elements import (
-    Button,
-    draw_resource_string,
-    draw_combat_stats,
-    draw_bombardment_stats,
-    draw_time_stat,
-    draw_stat_separator,
-    make_back_button,
-)
+from ui.widgets.ui_elements import Button, make_back_button
 from screens.editors import mod_maker
 from screens.game import recruit_ui
+from ui.rendering import symbol_loader
 from ui.rendering.font_manager import fonts
 from data import queries
 from ui.dialogs import pickers
@@ -30,32 +23,89 @@ from ui.dialogs.checkbox_list_screen import CheckboxItem, SectionHeader
 # ==========================================
 
 
-# Scrolling list of buttons + their stat bars
-LIST_X = 50
-ROW_STEP_Y = 40
-SECTION_SPACING = 60
+# Fixed chrome (drawn over the scrolling content)
+HEADER_HEIGHT = 80
+HEADER_TITLE_POS = (150, 25)
+CONTENT_MARGIN_Y = 10
 
-BAR_OFFSET_X = 140
-BAR_WIDTH = 570
-BAR_HEIGHT = 30
-BAR_TEXT_PAD_X = 15
-AIR_DAMAGE_LABEL_GAP = 8
-# While a mod is open in the Mod Maker, a button at the end of each stat bar opens that row's item there.
-MOD_EDIT_SIZE = (44, 30)
-MOD_EDIT_GAP = 6
+# Scrolling build table: one panel per section, with a title row and one row per item.
+PANEL_X = 20
+PANEL_WIDTH = 625
+PANEL_LABEL_X = PANEL_X + 10
+SECTION_HEADER_HEIGHT = 24
+SECTION_PAD = 2
+SECTION_GAP = 6
+SECTION_SPACING = 2 * SECTION_PAD + SECTION_GAP + SECTION_HEADER_HEIGHT
+LIST_START_Y = HEADER_HEIGHT + CONTENT_MARGIN_Y + SECTION_HEADER_HEIGHT + SECTION_PAD
+
+ROW_STEP_Y = 28
+ROW_BUTTON_INSET_Y = 2
+ROW_BUTTON_HEIGHT = ROW_STEP_Y - 2 * ROW_BUTTON_INSET_Y
+ROW_ART_X = PANEL_X + 7
+ROW_ART_SIZE = 26
+LIST_X = PANEL_X + 36
+NAME_BUTTON_WIDTH = 196
+NAME_BUTTON_PAD = 12
+STAT_FONT_SIZE = 16
+STAT_MIN_FONT_SIZE = 11
+STAT_CELL_PAD = 2
+STAT_ICON_SIZE = (16, 16)
+STAT_ICON_RIGHT_INSET = 1
+
+# (key, title row icon, width), left to right after the name button.
+STAT_COLUMNS = (
+    ("time", "Clock", 30),
+    ("cost_materials", ui_elements.RESOURCE_ICONS["materials"], 48),
+    ("cost_manpower", ui_elements.RESOURCE_ICONS["manpower"], 42),
+    ("cost_fuel", ui_elements.RESOURCE_ICONS["fuel"], 42),
+    ("attack", c.ICON_ATTACK, 46),
+    ("defense", c.ICON_DEFENSE, 38),
+    ("health", c.ICON_HEALTH, 46),
+    ("speed", ui_elements.ICON_SPEED, 24),
+    ("bombard_attack", c.ICON_BOMBARDMENT, 40),
+    ("bombard_range", ui_elements.ICON_BOMBARD_RANGE, 26),
+)
+COST_COLUMNS = ("time", "cost_materials", "cost_manpower", "cost_fuel")
+COMBAT_COLUMNS = ("attack", "defense", "health", "speed")
+BOMBARD_COLUMNS = ("bombard_attack", "bombard_range")
+
+
+def _stat_column_edges():
+    """Return the left and right edge of each stat column."""
+    edges, x = {}, LIST_X + NAME_BUTTON_WIDTH + 4
+    for key, _icon, width in STAT_COLUMNS:
+        edges[key] = (x, x + width)
+        x += width
+    return edges
+
+
+STAT_COLUMN_EDGES = _stat_column_edges()
+# Building rows show their output in place of the combat stats.
+OUTPUT_X = STAT_COLUMN_EDGES["attack"][0] + 14
+OUTPUT_ENTRY_GAP = 10
+AIR_DAMAGE_RIGHT = PANEL_X + PANEL_WIDTH - 8
+
+# While a mod is open in the Mod Maker, a button at the end of each row opens that row's item there.
+# The table gets this much wider for it, and the queue panel gets narrower.
+MOD_EDIT_SIZE = (34, ROW_BUTTON_HEIGHT)
+MOD_EDIT_COLUMN_WIDTH = 40
+
+# Production queues, right of the table
+QUEUE_PANEL_X = 660
+QUEUE_PANEL_RIGHT = c.SCREEN_WIDTH - 20
 
 # Infantry/Artillery/missile rows: variant mode toggles ("Mot"/"Mec"/"IFV",
 # Artillery's single "Hvy", or "SR"/"MR"/"IR"/"IC") sit where the button
-# normally starts, pushing the button (and its stat bar, which shrinks to keep
-# its right edge fixed) right by this much. Only those rows are affected -
-# every other row keeps its normal x position.
-INFANTRY_MODE_BTN_GAP = 4
-INFANTRY_MODE_TO_MAIN_GAP = 8
+# normally starts. The button gets narrower, so its right edge and the stat
+# columns stay aligned with every other row.
+VARIANT_TOGGLE_SIZE = (26, ROW_BUTTON_HEIGHT)
+INFANTRY_MODE_BTN_GAP = 2
+INFANTRY_MODE_TO_MAIN_GAP = 2
 
 
 def variant_block_width(count):
     """Width of `count` variant-toggle squares plus the gap to the main button."""
-    return 30 * count + INFANTRY_MODE_BTN_GAP * (count - 1) + INFANTRY_MODE_TO_MAIN_GAP
+    return VARIANT_TOGGLE_SIZE[0] * count + INFANTRY_MODE_BTN_GAP * (count - 1) + INFANTRY_MODE_TO_MAIN_GAP
 
 
 # Heavy Artillery rides Artillery's own research (see
@@ -91,20 +141,6 @@ def resolve_variant(mode, variants):
             return (key, prefix) if available else ("normal", None)
     return "normal", None
 
-# Colored section panels drawn behind each group of rows
-PANEL_X = 30
-PANEL_WIDTH = 750
-PANEL_PAD_TOP = 15
-PANEL_LABEL_X = 40
-PANEL_LABEL_OFFSET_Y = -45
-
-# Fixed chrome (drawn over the scrolling content)
-HEADER_HEIGHT = 80
-HEADER_TITLE_POS = (150, 25)
-SCROLL_BOTTOM_PAD = 150
-# Keep the first category's title fully below the fixed header at zero scroll.
-LIST_START_Y = HEADER_HEIGHT - PANEL_LABEL_OFFSET_Y + PANEL_PAD_TOP
-
 # Clicks only register between the header band and the resource bar, so a
 # button that has scrolled behind either one stays visible but inert.
 CLICK_GUARD_TOP = HEADER_HEIGHT
@@ -127,10 +163,10 @@ SECTION_PANELS = [
     ("custom",   "CUSTOM",             (200, 180, 50),  (255, 220, 100)),
 ]
 
-BAR_BORDER_COLOR = (100, 100, 100)
 BAR_YIELD_COLOR = (150, 255, 150)
 BAR_STAT_COLOR = (200, 200, 200)
 BAR_PENALTY_COLOR = (255, 100, 100)
+ROW_STRIPE_COLOR = (0, 0, 0, 45)
 
 class Production_Screen(Screen):
     back_state = "MAP"
@@ -149,7 +185,10 @@ class Production_Screen(Screen):
         self.tech_tree = queries.get_tech_tree(self.map_screen)
         
         self.active_bars = []
-        self.air_damage_labels = {}
+        # Each section's rendered panel and its offset in the scrolling list.
+        self.section_faces = []
+        self.queue_cards = {}
+        self.queue_cards_state = None
 
         # Scroll variables
         self.scroll_y = 0
@@ -268,6 +307,8 @@ class Production_Screen(Screen):
         self.map_screen = map_ref
         self.scroll_y = 0
         self.scroll.value = 0
+        for scroll in self.queue_scrolls.values():
+            scroll.value = 0
         self.infantry_mode = "normal"
         self.custom_infantry_modes = {}
         self.artillery_mode = "normal"
@@ -296,24 +337,48 @@ class Production_Screen(Screen):
                 el.rect.y = el.base_y + int(self.scroll_y)
                 el.click_guard = lambda: CLICK_GUARD_TOP <= pygame.mouse.get_pos()[1] <= CLICK_GUARD_BOTTOM
 
-    def _add_scroll_button(self, x_pos, y_offset, color, text, callback, size="production", font_preset="button_small"):
+    def _add_scroll_button(self, x_pos, row_y, color, text, callback,
+                           size=(NAME_BUTTON_WIDTH, ROW_BUTTON_HEIGHT), font_preset="button_small"):
         """Creates one of the production screen's scrollable list buttons
         (building/unit/manage rows) and registers it in self.elements."""
+        y_offset = row_y + ROW_BUTTON_INSET_Y
         btn = Button(x_pos, y_offset + int(self.scroll_y), size, color, text, callback, font_preset=font_preset)
+        btn.fit_text = btn.fit_single_line = True
         btn.base_y = y_offset
         btn.is_scrollable = True
         self.elements.append(btn)
         return btn
 
-    def _add_mod_edit_button(self, category, item, bar_rect):
-        """Shorten a stat bar and put the open mod's Edit button after it."""
+    def _add_mod_edit_button(self, category, item):
+        """Put the open mod's Edit button at the end of the current row."""
         if self.editable_mod is None:
             return
-        width, _height = MOD_EDIT_SIZE
-        bar_rect.width -= width + MOD_EDIT_GAP
-        self._add_scroll_button(bar_rect.right + MOD_EDIT_GAP, self._list_y, "purple", "Edit",
+        self._add_scroll_button(PANEL_X + PANEL_WIDTH, self._list_y, "purple", "Edit",
                                 lambda: mod_maker.open_mod_maker(self, self.editable_mod, category, item),
                                 size=MOD_EDIT_SIZE, font_preset="tiny")
+
+    @property
+    def _table_width(self):
+        return PANEL_WIDTH + (MOD_EDIT_COLUMN_WIDTH if self.editable_mod is not None else 0)
+
+    def _queue_panel_rect(self):
+        left = QUEUE_PANEL_X + self._table_width - PANEL_WIDTH
+        top = HEADER_HEIGHT + CONTENT_MARGIN_Y
+        return pygame.Rect(left, top, QUEUE_PANEL_RIGHT - left, CLICK_GUARD_BOTTOM - CONTENT_MARGIN_Y - top)
+
+    @property
+    def queue_scrolls(self):
+        """One scrolling pane per production queue."""
+        return {queue: self.scroll_state(queue) for queue, _label, _type in recruit_ui.QUEUE_COLUMNS}
+
+    def _add_section(self, prefix, add_rows):
+        """Add one section's rows. A section without rows takes no space."""
+        start_y = self._list_y
+        setattr(self, f"{prefix}_start_y", start_y)
+        add_rows()
+        setattr(self, f"{prefix}_end_y", self._list_y)
+        if self._list_y > start_y:
+            self._list_y += SECTION_SPACING
 
     def refresh_ui(self):
         self.btn_back = make_back_button(self.exit_screen)
@@ -323,28 +388,24 @@ class Production_Screen(Screen):
         self.elements = [self.btn_back, *self.view_mode_buttons]
 
         self.active_bars = []
-        self.air_damage_labels = {}
+        self.queue_cards_state = None
         self.editable_mod = mod_maker.editable_mod(self.map_screen)
         self._list_y = LIST_START_Y
 
-        self.admin_start_y = self._list_y
-        self._add_administrative_rows()
-        self.admin_end_y = self._list_y
-        self._list_y += SECTION_SPACING
-
-        self.other_start_y = self._list_y
-        self._add_building_rows()
-        self.other_end_y = self._list_y
-        self._list_y += SECTION_SPACING
-
+        self._add_section("admin", self._add_administrative_rows)
+        self._add_section("other", self._add_building_rows)
         self._add_unit_sections()
-        self._add_custom_unit_section()
+        self._add_section("custom", self._add_custom_unit_rows)
 
         # Calculate maximum scroll distance
         # Negative floor, matching ScrollState.limit -- see enforce_scroll_bounds.
-        self.scroll.limit = min(0, c.SCREEN_HEIGHT - SCROLL_BOTTOM_PAD - self._list_y)
+        self.scroll.limit = min(0, CLICK_GUARD_BOTTOM - CONTENT_MARGIN_Y - SECTION_PAD - self.custom_end_y)
 
-        self.scroll.content_rect = pygame.Rect(0, CLICK_GUARD_TOP, c.SCREEN_WIDTH, CLICK_GUARD_BOTTOM - CLICK_GUARD_TOP)
+        # The table's pane ends where the queue panel starts, because the queues scroll on their own.
+        self.scroll.content_rect = pygame.Rect(0, CLICK_GUARD_TOP, self._queue_panel_rect().x,
+                                               CLICK_GUARD_BOTTOM - CLICK_GUARD_TOP)
+        self.section_faces = [self._build_section_face(*section) for section in SECTION_PANELS
+                              if getattr(self, f"{section[0]}_end_y") > getattr(self, f"{section[0]}_start_y")]
 
     def _spectator_locked(self):
         return self.map_screen.session.player_country == "Spectator" and not c.SPECTATOR_CAN_EDIT_PRODUCTION
@@ -360,10 +421,14 @@ class Production_Screen(Screen):
     def _add_building_row(self, color, text, callback, stats, *, enabled, building=None):
         button = self._add_scroll_button(LIST_X, self._list_y, color, text, callback)
         button.apply_state(enabled=enabled, color=color)
-        bar_rect = pygame.Rect(LIST_X + BAR_OFFSET_X, self._list_y, BAR_WIDTH, BAR_HEIGHT)
         if building:
-            self._add_mod_edit_button("buildings", queries.get_base_item_name(building), bar_rect)
-        self.active_bars.append((bar_rect, stats, self._list_y, "BUILDING"))
+            self._add_mod_edit_button("buildings", queries.get_base_item_name(building))
+        self._finish_row({**stats, "row_symbol": building or recruit_ui.ADMINISTRATION_SYMBOL}, "BUILDING")
+
+    def _finish_row(self, stats, row_type):
+        """Record the current row's stats for the table and move to the next row."""
+        row = pygame.Rect(PANEL_X, self._list_y, self._table_width, ROW_STEP_Y)
+        self.active_bars.append((row, stats, self._list_y, row_type))
         self._list_y += ROW_STEP_Y
 
     def _add_administrative_rows(self):
@@ -412,7 +477,8 @@ class Production_Screen(Screen):
                 factory_multiplier=factory_multiplier, non_core_multiplier=non_core_multiplier)
             data.update({f"prod_{res}": amount for res, amount in output.items()})
             enabled = not blocker and self._can_produce()
-            label = "Building..." if blocker == "queued" else queries.get_condensed_building_name(target)
+            label = "Building..." if blocker == "queued" else recruit_ui.fitted_name(
+                target, queries.get_condensed_building_name(target), NAME_BUTTON_WIDTH - NAME_BUTTON_PAD)
             self._add_building_row("orange" if enabled else "grey", label,
                                    lambda t=target: self.start_construction(t), data, enabled=enabled, building=target)
 
@@ -424,22 +490,19 @@ class Production_Screen(Screen):
         can_activate = self._can_produce()
         enabled = can_activate and not quote.blocker
         # The click still explains why this displayed unit cannot be built here.
-        self._add_scroll_button(LIST_X + x_offset, self._list_y, btn_color if enabled else "grey",
-                                queries.get_condensed_unit_name(unit_name, self.unit_library),
-                                (lambda: self.buy_unit(unit_name)) if can_activate else _no_action)
+        width = NAME_BUTTON_WIDTH - x_offset
+        label = recruit_ui.fitted_name(queries.get_unit_display_name(unit_name, self.unit_library),
+                                       queries.get_condensed_unit_name(unit_name, self.unit_library), width - NAME_BUTTON_PAD)
+        self._add_scroll_button(LIST_X + x_offset, self._list_y, btn_color if enabled else "grey", label,
+                                (lambda: self.buy_unit(unit_name)) if can_activate else _no_action,
+                                size=(width, ROW_BUTTON_HEIGHT))
 
-        stats = {**self._trained_stats(unit_name), **quote.cost, "production_time": quote.order["turns_remaining"]}
+        stats = {**self._trained_stats(unit_name), **quote.cost, "time": quote.order["turns_remaining"], "row_symbol": unit_name}
         air_damage = stats.get("air_attack_multiplier", 1.0)
-        if (stats.get("air_role") == "fighter" or air_damage != 1) and id(stats) not in self.air_damage_labels:
-            self.air_damage_labels[id(stats)] = fonts.get("small").render(
-                f"(Air Dmg x{air_damage:g})", True, BAR_PENALTY_COLOR if air_damage < 1 else c.COLOR_SUCCESS_GREEN)
-        # Shrinks to keep its right edge fixed when x_offset > 0 (the Infantry
-        # row's Mot/Mec toggles push its button right) so every bar's right
-        # edge still lines up regardless of which row it belongs to.
-        bar_rect = pygame.Rect(LIST_X + BAR_OFFSET_X + x_offset, self._list_y, BAR_WIDTH - x_offset, BAR_HEIGHT)
-        self._add_mod_edit_button("units", queries.get_base_item_name(unit_name), bar_rect)
-        self.active_bars.append((bar_rect, stats, self._list_y, "UNIT"))
-        self._list_y += ROW_STEP_Y
+        if stats.get("air_role") == "fighter" or air_damage != 1:
+            stats["air_damage"] = air_damage
+        self._add_mod_edit_button("units", queries.get_base_item_name(unit_name))
+        self._finish_row(stats, "UNIT")
 
     def _add_variant_toggles(self, mode, set_mode, variants):
         """Draws the variant toggle squares at the row's left edge (see
@@ -452,9 +515,9 @@ class Production_Screen(Screen):
             toggle_color = "orange" if (available and mode == key) else "blue"
             toggle_cb = (lambda k=key: set_mode(k)) if (available and not spectator_locked) else _no_action
             toggle_btn = self._add_scroll_button(toggle_x, self._list_y, toggle_color, label, toggle_cb,
-                                                  size="tiny_square", font_preset="tiny")
+                                                  size=VARIANT_TOGGLE_SIZE, font_preset="tiny")
             toggle_btn.disabled = not available or spectator_locked
-            toggle_x += 30 + INFANTRY_MODE_BTN_GAP
+            toggle_x += VARIANT_TOGGLE_SIZE[0] + INFANTRY_MODE_BTN_GAP
 
     def _add_variant_row(self, variants, get_mode, store_mode, unit_for_prefix, btn_color):
         """One production button with variant toggles to its left, so a family's
@@ -591,9 +654,6 @@ class Production_Screen(Screen):
         # Mods can add families after this screen exists.
         infantry_groups, tank_groups, navy_groups, air_groups = queries.get_ordered_unit_groups(
             self.unit_library, context=self.map_screen)
-        self.infantry_start_y = self._list_y
-        self._add_infantry_row(self._infantry_variants())
-        self._add_artillery_row()
         # Motorized/Mechanized/IFV are folded into the combined Infantry row above,
         # and Heavy Artillery into the combined Artillery row above - none of the
         # four are listed as their own group here.
@@ -601,38 +661,30 @@ class Production_Screen(Screen):
                                   if g not in ("Infantry Type", "Motorized Infantry Type",
                                                "Mechanized Infantry Type", "Infantry Fighting Vehicle Type",
                                                "Artillery", "Heavy Artillery")]
-        self._add_unit_group_rows(other_infantry_groups, "green")
-        self.infantry_end_y = self._list_y
 
-        self._list_y += SECTION_SPACING
-        self.tank_start_y = self._list_y
-        self._add_unit_group_rows(tank_groups, "green")
-        self.tank_end_y = self._list_y
+        def add_infantry_rows():
+            self._add_infantry_row(self._infantry_variants())
+            self._add_artillery_row()
+            self._add_unit_group_rows(other_infantry_groups, "green")
 
-        self._list_y += SECTION_SPACING
-        if self.target_province.get("is_coastal", False):
-            self.navy_start_y = self._list_y
-            self._add_unit_group_rows(navy_groups, "blue")
-            self.navy_end_y = self._list_y
-        else:
-            self.navy_start_y = self.navy_end_y = self._list_y
+        def add_navy_rows():
+            if self.target_province.get("is_coastal", False):
+                self._add_unit_group_rows(navy_groups, "blue")
 
-        # A hidden/empty naval section must not add a second gap on land tiles.
-        if self.navy_end_y > self.navy_start_y:
-            self._list_y += SECTION_SPACING
-        self.air_start_y = self._list_y
-        # Every missile is folded into the combined missile row.
-        self._add_unit_group_rows([g for g in air_groups if g not in MISSILE_FAMILIES], "red")
-        self._add_missile_row()
-        self.air_end_y = self._list_y
+        def add_air_rows():
+            # Every missile is folded into the combined missile row.
+            self._add_unit_group_rows([g for g in air_groups if g not in MISSILE_FAMILIES], "red")
+            self._add_missile_row()
 
-    def _add_custom_unit_section(self):
+        self._add_section("infantry", add_infantry_rows)
+        self._add_section("tank", lambda: self._add_unit_group_rows(tank_groups, "green"))
+        self._add_section("navy", add_navy_rows)
+        self._add_section("air", add_air_rows)
+
+    def _add_custom_unit_rows(self):
         # --- CUSTOM UNIT LOGIC ---
         # Lets a player build a specific researched tier (e.g. Medium Tank II) even
         # when a higher tier is researched and would otherwise be the only option shown.
-        self._list_y += SECTION_SPACING
-        self.custom_start_y = self._list_y
-
         owner_nation = self.target_province.get("owner")
         research = self._owner_research()
         p_data = self.map_screen.world.nation_data.get(owner_nation)
@@ -670,8 +722,6 @@ class Production_Screen(Screen):
                 self._add_custom_variant_row(unit_name, missile_variants, self.custom_missile_modes, "yellow")
             else:
                 self._add_unit_row(unit_name, "yellow")
-
-        self.custom_end_y = self._list_y
 
     def _can_start_administrative_action(self, order_type):
         return self._can_produce() and queries.is_administrative_action_enabled(
@@ -764,6 +814,14 @@ class Production_Screen(Screen):
                                 self.target_province[queue][index], self.refresh_ui)
 
     def additional_events(self, event):
+        for scroll in self.queue_scrolls.values():
+            if event.type == pygame.MOUSEWHEEL:
+                hovered = scroll.content_rect and scroll.content_rect.collidepoint(pygame.mouse.get_pos())
+                if not hovered or scroll.limit >= 0:
+                    continue
+            if self.handle_list_scroll(event, scroll, content=True, refresh=False):
+                return
+
         if event.type == pygame.MOUSEWHEEL:
             self.scroll.value += event.y * SCROLL_WHEEL_STEP
             self.enforce_scroll_bounds()
@@ -776,7 +834,8 @@ class Production_Screen(Screen):
             self.enforce_scroll_bounds()
             return
 
-        if event.type == pygame.MOUSEBUTTONDOWN:
+        # The wheel also reports button presses, and a touch drag starts with one.
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and not getattr(event, "mobile_drag", False):
             if self.map_screen.session.player_country == "Spectator" and not c.SPECTATOR_CAN_EDIT_PRODUCTION:
                 return
                 
@@ -799,71 +858,110 @@ class Production_Screen(Screen):
         self.draw_chrome(surface)
 
         # --- DRAW SCROLLING CONTENT ---
-        # Every section is the same panel + label, so they are painted from the
-        # SECTION_PANELS table rather than seven near-identical blocks.
-        scroll = int(self.scroll_y)
-        heading_font = fonts.get("heading2")
-
         with ui_bars.clip_scroll_region(surface, self.scroll.content_rect):
-            for prefix, label, border, text_color in SECTION_PANELS:
-                start_y = getattr(self, f"{prefix}_start_y", 0)
-                end_y = getattr(self, f"{prefix}_end_y", 0)
-                if end_y <= start_y:
-                    continue
+            for face, y in self.section_faces:
+                surface.blit(face, (PANEL_X, y + int(self.scroll_y)))
 
-                panel = pygame.Rect(PANEL_X, start_y + scroll - PANEL_PAD_TOP,
-                                    PANEL_WIDTH, end_y - start_y + PANEL_PAD_TOP)
-                ui_elements.draw_pixel_background(surface, panel, PRODUCTION_PANEL_STYLES[prefix])
-                pygame.draw.rect(surface, border, panel, 2)
-                surface.blit(heading_font.render(label, True, text_color),
-                             (PANEL_LABEL_X, start_y + scroll + PANEL_LABEL_OFFSET_Y))
+    def _build_section_face(self, prefix, label, border, text_color):
+        """Render a section's panel, title row, pictures, and stats. Its buttons are drawn over it."""
+        start_y, end_y = getattr(self, f"{prefix}_start_y"), getattr(self, f"{prefix}_end_y")
+        top = start_y - SECTION_PAD - SECTION_HEADER_HEIGHT
+        face = pygame.Surface((self._table_width, end_y + SECTION_PAD - top))
+        ui_elements.draw_pixel_background(face, face.get_rect(), PRODUCTION_PANEL_STYLES[prefix])
+        face.fill(tuple(channel // 2 for channel in border), (0, 0, face.get_width(), SECTION_HEADER_HEIGHT))
+        header_y = SECTION_HEADER_HEIGHT // 2
+        title = fonts.get("normal").render(label, True, text_color)
+        face.blit(title, title.get_rect(midleft=(PANEL_LABEL_X - PANEL_X, header_y)))
 
-            # Stats Bars -- everything packed onto a single line, per-section
-            # colors preserved but labels dropped, so it fits within the bar
-            # instead of running off-screen.
-            bar_font = fonts.get("small")
-            for base_rect, stats, base_y, bar_type in self.active_bars:
-                bar_rect = pygame.Rect(base_rect.x, base_y + scroll, base_rect.width, base_rect.height)
-                ui_elements.draw_pixel_background(surface, bar_rect, PRODUCTION_PANEL_STYLES["stats"])
-                pygame.draw.rect(surface, BAR_BORDER_COLOR, bar_rect, 1)
+        stripe = pygame.Surface((face.get_width(), ROW_STEP_Y), pygame.SRCALPHA)
+        stripe.fill(ROW_STRIPE_COLOR)
+        for y in range(start_y + ROW_STEP_Y, end_y, 2 * ROW_STEP_Y):
+            face.blit(stripe, (0, y - top))
 
-                text_y = bar_rect.y + (bar_rect.height - bar_font.get_height()) // 2
-                x = bar_rect.x + BAR_TEXT_PAD_X
+        rows = [(stats, y - top + ROW_STEP_Y // 2, row_type) for _rect, stats, y, row_type in self.active_bars
+                if start_y <= y < end_y]
+        units = [stats for stats, _y, row_type in rows if row_type == "UNIT"]
+        bombards = any(map(queries.get_bombardment_stats, units))
+        shown = (COST_COLUMNS if rows else ()) + (COMBAT_COLUMNS if units else ()) + (BOMBARD_COLUMNS if bombards else ())
+        for key, icon_name, _width in STAT_COLUMNS:
+            icon = symbol_loader.get_symbol(icon_name, 1, style="classic", fit_size=STAT_ICON_SIZE) if key in shown else None
+            if icon is not None:
+                right = STAT_COLUMN_EDGES[key][1] - PANEL_X - STAT_ICON_RIGHT_INSET
+                face.blit(icon, icon.get_rect(midright=(right, header_y)))
+        if prefix == "other":
+            self._draw_stat(face, "Output", BAR_YIELD_COLOR, header_y, left=OUTPUT_X)
+        elif not bombards and any("air_damage" in stats for stats in units):
+            self._draw_stat(face, "Air Dmg", BAR_STAT_COLOR, header_y, right=AIR_DAMAGE_RIGHT)
 
-                if bar_type == "BUILDING":
-                    t = max(1, stats.get('time', 1))
-                    x = draw_time_stat(surface, bar_font, t, x, text_y, c.COLOR_GOLD_HIGHLIGHT)
-                    x = draw_stat_separator(surface, bar_font, x, text_y)
-                    x = draw_resource_string(surface, bar_font, "", stats.get('cost_materials', 0), stats.get('cost_manpower', 0), stats.get('cost_fuel', 0), x, text_y, c.COLOR_GOLD_HIGHLIGHT)
-                    x = draw_stat_separator(surface, bar_font, x, text_y)
-                    draw_resource_string(
-                        surface, bar_font, "", stats.get('prod_materials', 0),
-                        stats.get('prod_manpower', 0), stats.get('prod_fuel', 0),
-                        x, text_y, BAR_YIELD_COLOR, is_yield=True,
-                        previous_values=stats.get("previous_yields"), previous_color=c.COLOR_GOLD_HIGHLIGHT)
-                else:
-                    t = max(1, stats.get('production_time', 1))
-                    x = draw_time_stat(surface, bar_font, t, x, text_y, c.COLOR_GOLD_HIGHLIGHT)
-                    x = draw_stat_separator(surface, bar_font, x, text_y)
-                    x = draw_resource_string(surface, bar_font, "", stats.get('cost_materials', 0), stats.get('cost_manpower', 0), stats.get('cost_fuel', 0), x, text_y, c.COLOR_GOLD_HIGHLIGHT)
-                    x = draw_stat_separator(surface, bar_font, x, text_y)
-                    x = draw_combat_stats(
-                        surface, bar_font, "",
-                        stats.get('attack', 0), stats.get('defense', 0), stats.get('health', 0), stats.get('speed', 0),
-                        x, text_y, BAR_STAT_COLOR, labeled=False
-                    )
+        for stats, y, row_type in rows:
+            art = pygame.Rect(ROW_ART_X - PANEL_X, 0, ROW_ART_SIZE, ROW_ART_SIZE)
+            art.centery = y
+            recruit_ui.draw_item_art(face, art, stats["row_symbol"])
+            for key in COST_COLUMNS:
+                if stats.get(key):
+                    self._draw_stat_cell(face, key, stats[key], c.COLOR_GOLD_HIGHLIGHT, y)
+            if row_type == "UNIT":
+                self._draw_unit_stats(face, stats, y, bombards)
+            elif prefix == "other":
+                self._draw_output(face, stats, y)
+        pygame.draw.rect(face, border, face.get_rect(), 2)
+        return face, top
 
-                    bombard = queries.get_bombardment_stats(stats)
-                    if bombard:
-                        x = draw_stat_separator(surface, bar_font, x, text_y)
-                        x = draw_bombardment_stats(
-                            surface, bar_font, *bombard,
-                            x, text_y, BAR_STAT_COLOR, base_text="", labeled=False
-                        )
+    @staticmethod
+    def _draw_stat(face, text, color, center_y, *, left=None, right=None, max_width=None):
+        """Draw table text from one edge, at screen x coordinates, shrunk to a maximum width."""
+        font = (fonts.get_size(STAT_FONT_SIZE) if max_width is None
+                else recruit_ui.fitted_font(text, max_width, STAT_FONT_SIZE, STAT_MIN_FONT_SIZE))
+        label = font.render(text, True, color)
+        rect = (label.get_rect(midright=(right - PANEL_X, center_y)) if left is None
+                else label.get_rect(midleft=(left - PANEL_X, center_y)))
+        face.blit(label, rect)
 
-                    air_damage_label = self.air_damage_labels.get(id(stats))
-                    if air_damage_label is not None:
-                        surface.blit(air_damage_label, (x + AIR_DAMAGE_LABEL_GAP, text_y))
+    def _draw_stat_cell(self, face, key, value, color, center_y):
+        left, right = STAT_COLUMN_EDGES[key]
+        self._draw_stat(face, queries.format_number(value), color, center_y, right=right - STAT_CELL_PAD,
+                        max_width=right - left - 2 * STAT_CELL_PAD)
+
+    def _draw_unit_stats(self, face, stats, center_y, section_bombards):
+        for key in COMBAT_COLUMNS:
+            if stats.get(key):
+                self._draw_stat_cell(face, key, stats[key], BAR_STAT_COLOR, center_y)
+        bombard = queries.get_bombardment_stats(stats)
+        if bombard:
+            for key, value in zip(BOMBARD_COLUMNS, bombard):
+                self._draw_stat_cell(face, key, value, BAR_STAT_COLOR, center_y)
+        if "air_damage" in stats:
+            multiplier = stats["air_damage"]
+            # The title row names this value unless the section uses these columns for bombardment.
+            text = f"Air x{multiplier:g}" if section_bombards else f"x{multiplier:g}"
+            self._draw_stat(face, text, BAR_PENALTY_COLOR if multiplier < 1 else c.COLOR_SUCCESS_GREEN, center_y,
+                            right=AIR_DAMAGE_RIGHT, max_width=AIR_DAMAGE_RIGHT - STAT_COLUMN_EDGES["speed"][1])
+
+    def _draw_output(self, face, stats, center_y):
+        """Draw a building's old and new output for each resource, shrunk together to fit the row."""
+        entries = []
+        for resource in c.ECON_RESOURCE_KEYS:
+            previous, new = stats["previous_yields"][resource], stats.get(f"prod_{resource}", 0)
+            if previous or new:
+                sign = "+" if new > 0 else ""
+                entries.append((resource, f"{queries.format_number(previous)} -> ", f"{sign}{queries.format_number(new)}"))
+        if not entries:
+            self._draw_stat(face, "None", BAR_YIELD_COLOR, center_y, left=OUTPUT_X)
+            return
+        fixed_width = len(entries) * (STAT_ICON_SIZE[0] + 4 + OUTPUT_ENTRY_GAP)
+        text = "".join(old + new for _resource, old, new in entries)
+        font = recruit_ui.fitted_font(text, AIR_DAMAGE_RIGHT - OUTPUT_X - fixed_width, STAT_FONT_SIZE, STAT_MIN_FONT_SIZE)
+        x = OUTPUT_X - PANEL_X
+        for resource, old, new in entries:
+            icon = symbol_loader.get_symbol(ui_elements.RESOURCE_ICONS[resource], 1, style="classic", fit_size=STAT_ICON_SIZE)
+            if icon is not None:
+                face.blit(icon, icon.get_rect(center=(x + STAT_ICON_SIZE[0] // 2, center_y)))
+            x += STAT_ICON_SIZE[0] + 4
+            for value, color in ((old, c.COLOR_GOLD_HIGHLIGHT), (new, BAR_YIELD_COLOR)):
+                label = font.render(value, True, color)
+                face.blit(label, label.get_rect(midleft=(x, center_y)))
+                x += label.get_width()
+            x += OUTPUT_ENTRY_GAP
 
     def draw_chrome(self, surface):
         """Fixed header + resource HUD."""
@@ -884,6 +982,11 @@ class Production_Screen(Screen):
         # Drawing uses the silent turn check. _can_produce shows feedback when the turn is closed.
         can_edit = queries.realtime_turn_open(self.map_screen) and production_actions.production_permission(
             self.map_screen, self.target_province.get("owner"), self.target_province)
-        self.cancel_hitboxes, self.rush_hitboxes = recruit_ui.draw_recruitment_overlay(
-            surface, self.target_province, can_edit)
+        panel_rect = self._queue_panel_rect()
+        state = recruit_ui.queue_state(self.map_screen, self.target_province)
+        if state != self.queue_cards_state:
+            self.queue_cards = recruit_ui.build_queue_cards(self.map_screen, self.target_province, panel_rect.width)
+            self.queue_cards_state = state
+        self.cancel_hitboxes, self.rush_hitboxes = recruit_ui.draw_queue_panel(
+            surface, panel_rect, self.target_province, self.queue_cards, self.queue_scrolls, can_edit)
 

@@ -694,7 +694,6 @@ class AirScreenTests(unittest.TestCase):
             self.assertEqual(self.research.tech_year(tech, level), self.research.tech_tree[tech]["years"][level - 1])
 
     def test_production_air_damage_labels_use_current_multipliers_and_cache_results(self):
-        from ui.rendering.font_manager import fonts
         library = dict(self.production.unit_library)
         fighters = [name for name, stats in library.items() if stats.get("air_role") == "fighter"]
         weak, plain = [name for name, stats in library.items() if stats.get("air_role") == "bomber"][:2]
@@ -704,21 +703,17 @@ class AirScreenTests(unittest.TestCase):
         library[plain] = {key: value for key, value in library[plain].items() if key != "air_attack_multiplier"}
         self.enterContext(mock.patch.object(self.production, "unit_library", library))
         self.map.world.nation_data[self.country]["custom_production_units"] = fighters + [weak, plain]
-        font_get = fonts.get
-        small_font = mock.Mock(wraps=font_get("small"))
-        with mock.patch.object(fonts, "get", side_effect=lambda name: small_font if name == "small" else font_get(name)):
-            self.production.start_with_province(self.province, self.map)
+        self.production.start_with_province(self.province, self.map)
         rows = [stats for _, stats, _, kind in self.production.active_bars if kind == "UNIT"]
-        labeled = {id(stats): stats for stats in rows if stats.get("air_role") == "fighter" or stats.get("air_attack_multiplier", 1.0) != 1.0}
-        self.assertIn(0.25, [stats.get("air_attack_multiplier") for stats in labeled.values()])
-        labels = dict(self.production.air_damage_labels)
-        self.assertEqual(set(labels), set(labeled))
-        rendered_text = [call.args[0] for call in small_font.render.call_args_list]
-        for stats in labeled.values():
-            self.assertIn(f"(Air Dmg x{stats.get('air_attack_multiplier', 1.0):g})", rendered_text)
+        labeled = {id(stats): stats.get("air_attack_multiplier", 1.0) for stats in rows
+                   if stats.get("air_role") == "fighter" or stats.get("air_attack_multiplier", 1.0) != 1.0}
+        self.assertIn(0.25, labeled.values())
+        self.assertEqual({id(stats): stats["air_damage"] for stats in rows if "air_damage" in stats}, labeled)
+        faces = [face for face, _y in self.production.section_faces]
         self.production.additional_draw(self.surface)
         self.production.additional_draw(self.surface)
-        self.assertTrue(all(self.production.air_damage_labels[key] is label for key, label in labels.items()))
+        self.assertTrue(all(face is kept for (face, _y), kept in zip(self.production.section_faces, faces, strict=True)))
+
     def test_production_groups_air_and_recruitment_rows(self):
         from screens.game.production import MISSILE_FAMILIES, SECTION_PANELS
         self.production.start_with_province(self.province, self.map)
@@ -824,14 +819,16 @@ class AirScreenTests(unittest.TestCase):
                                        tech: 0}
                 country["custom_production_units"] = [obsolete]
                 self.production.start_with_province(self.province, self.map)
-                old_label = queries.get_condensed_unit_name(obsolete, self.production.unit_library)
-                new_label = queries.get_condensed_unit_name(replacement, self.production.unit_library)
-                self.assertEqual(sum(button.text == old_label for button in self.production.elements), 2)
+                # A row shows the full name, or the short name when the full name does not fit.
+                old_labels, new_labels = ({shorten(name, self.production.unit_library)
+                                           for shorten in (queries.get_unit_display_name, queries.get_condensed_unit_name)}
+                                          for name in (obsolete, replacement))
+                self.assertEqual(sum(button.text in old_labels for button in self.production.elements), 2)
 
                 country["research"][tech] = 1
                 self.production.refresh_ui()
-                old_row, = [button for button in self.production.elements if button.text == old_label]
-                replacement_row, = [button for button in self.production.elements if button.text == new_label]
+                old_row, = [button for button in self.production.elements if button.text in old_labels]
+                replacement_row, = [button for button in self.production.elements if button.text in new_labels]
                 with mock.patch.object(self.production, "buy_unit") as buy:
                     old_row.callback()
                     replacement_row.callback()

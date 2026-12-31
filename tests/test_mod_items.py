@@ -582,8 +582,10 @@ class ProductionTests(unittest.TestCase):
             production.start_with_province(game.selected_province, game)
             production.draw(surface)
             texts = {getattr(element, "text", None) for element in production.elements}
-        self.assertIn(queries.get_condensed_unit_name("Probe Tank I", queries.get_unit_library(game)), texts)
-        self.assertIn(queries.get_condensed_building_name("Probe Mill Lvl 1"), texts)
+        # A row shows the full name, or the short name when the full name does not fit.
+        library = queries.get_unit_library(game)
+        self.assertTrue(texts & {queries.get_unit_display_name("Probe Tank I", library), queries.get_condensed_unit_name("Probe Tank I", library)})
+        self.assertTrue(texts & {"Probe Mill Lvl 1", queries.get_condensed_building_name("Probe Mill Lvl 1")})
 
 
 if __name__ == "__main__":

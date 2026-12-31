@@ -74,7 +74,6 @@ PRODUCTION_PANEL_STYLES = {
     "navy": {"color": (30, 30, 60), "gradient_strength": 0.0},
     "air": {"color": (60, 30, 30), "gradient_strength": 0.0},
     "custom": {"color": (60, 55, 20), "gradient_strength": 0.0},
-    "stats": {"color": (40, 40, 40), "gradient_strength": 0.0},
 }
 
 RESOURCE_BAR_STYLES = {

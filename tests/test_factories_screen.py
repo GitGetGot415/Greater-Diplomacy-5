@@ -111,6 +111,50 @@ class FactoriesScreenTests(unittest.TestCase):
         click_rush(1)
         self.assertEqual(self.province["unit_queue"], before)
 
+    def test_a_long_queue_scrolls_without_moving_the_build_list(self):
+        screen = self.open_province_screen()
+        for _ in range(30):
+            self.queue_order("unit_queue", {"unit_type": self.unit_name})
+        surface = pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
+        screen.draw(surface)
+        queue, listing = screen.queue_scrolls["unit_queue"], screen.scroll
+        self.assertLess(queue.limit, 0)
+        with mock.patch("pygame.mouse.get_pos", return_value=queue.content_rect.center):
+            screen.additional_events(pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=-1))
+        self.assertLess(queue.value, 0)
+        self.assertEqual(listing.value, 0)
+        queue.value = queue.limit
+        screen.draw(surface)
+        unit_buttons = [(rect, index) for rect, index, kind in screen.cancel_hitboxes if kind == "unit"]
+        self.assertEqual(unit_buttons[-1][1], len(self.province["unit_queue"]) - 1)
+        self.assertNotIn(0, [index for _rect, index in unit_buttons])
+        self.assertTrue(all(queue.content_rect.contains(rect) for rect, _index in unit_buttons if rect.height))
+
+    def test_only_a_left_click_uses_the_queue_buttons(self):
+        screen = self.open_province_screen()
+        screen.draw(pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT)))
+        before = copy.deepcopy(self.province)
+        rects = [rect for rect, *_ in screen.cancel_hitboxes + screen.rush_hitboxes]
+        with mock.patch("ui.dialogs.ask_yes_no") as ask:
+            for rect in rects:
+                for options in ({"button": 3}, {"button": 4}, {"button": 5}, {"button": 1, "mobile_drag": True}):
+                    screen.additional_events(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=rect.center, **options))
+        ask.assert_not_called()
+        self.assertEqual(self.province, before)
+
+    def test_queue_cards_are_rebuilt_only_when_an_order_changes(self):
+        screen = self.open_province_screen()
+        surface = pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
+        screen.draw(surface)
+        cards = screen.queue_cards
+        screen.draw(surface)
+        self.assertIs(screen.queue_cards, cards)
+        self.started["turns_remaining"] -= 1
+        screen.draw(surface)
+        self.assertIsNot(screen.queue_cards, cards)
+        self.assertEqual(production_actions.order_total_turns(
+            self.game, self.country, self.province, "unit_queue", self.started), BUILD_TURNS)
+
     def test_a_closed_realtime_turn_disables_rushing_without_repeated_messages(self):
         screen = self.open_province_screen()
         with mock.patch.object(queries, "realtime_turn_open", return_value=False), \

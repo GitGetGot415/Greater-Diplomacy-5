@@ -731,7 +731,6 @@ SIZES = {
     **{name: tuple(size) for name, size in research_display.get_config()["button_sizes"].items()},
     "left_ui_button": (120, 30),
     "new_game": (300, 50),
-    "production": (130, 30),
     "orders": (100, 50),
     "small": (100, 40),
     "tiny": (80, 30),
