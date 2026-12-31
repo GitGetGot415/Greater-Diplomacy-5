@@ -494,6 +494,8 @@ class CodePage(Page):
     BUTTON_GAP = 8
     #: The "|" between the search in the open file and the searches in the game's code.
     SEPARATOR_W = 6
+    #: {language of the mod: the color of the Type button}
+    LANGUAGE_COLORS = {"python": "blue", "javascript": "yellow"}
     HELP_W, HELP_H = c.SIZES["scenario_setting_info"]
     #: The button that opens the search in the open file. The search takes its place.
     FIND_OPEN_W = 70
@@ -610,8 +612,8 @@ class CodePage(Page):
         return code.is_folder_changed(name) if name in code.folders else code.is_changed(key)
 
     def top_buttons(self):
-        return (((f"Type: {mod_loader.LANGUAGES[self.maker.code.language]}", "blue", self.next_language),),
-                (("?", None, self.show_files_help), ("New File", "green", self.start_new_file), ("New Folder", "green", self.start_new_folder)))
+        return (((f"Type: {mod_loader.LANGUAGES[self.maker.code.language]}", self.LANGUAGE_COLORS[self.maker.code.language], self.next_language),),
+                (("?", None, self.show_files_help), ("New File", "light_blue", self.start_new_file), ("New Folder", "light_blue", self.start_new_folder)))
 
     def bottom_buttons(self):
         return ((("Delete Code", "red", self.start_delete),),) if self.maker.code.files or self.maker.code.folders else ()
