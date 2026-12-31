@@ -142,6 +142,7 @@ class Production_Screen(Screen):
         self.map_screen = None
         self.btn_back = None
         self.cancel_hitboxes = []
+        self.rush_hitboxes = []
         
         self.unit_library = queries.get_unit_library(self.map_screen)
         self.building_library = queries.get_building_library(self.map_screen)
@@ -779,6 +780,11 @@ class Production_Screen(Screen):
             if self.map_screen.session.player_country == "Spectator" and not c.SPECTATOR_CAN_EDIT_PRODUCTION:
                 return
                 
+            for rect, index in self.rush_hitboxes:
+                if rect.collidepoint(event.pos):
+                    recruit_ui.toggle_rush(self.map_screen, self.target_province, index, self.refresh_ui)
+                    return
+
             for rect, index, q_type in self.cancel_hitboxes:
                 if rect.collidepoint(event.pos):
                     self.cancel_order(index, q_type)
@@ -875,5 +881,9 @@ class Production_Screen(Screen):
                                        start_x=view_mode_buttons.RESOURCE_BAR_OFFSET_X)
 
         # Draw Queue (Returns hitbox rectangles for the event handler)
-        self.cancel_hitboxes = recruit_ui.draw_recruitment_overlay(surface, self.target_province)
+        # Drawing uses the silent turn check. _can_produce shows feedback when the turn is closed.
+        can_edit = queries.realtime_turn_open(self.map_screen) and production_actions.production_permission(
+            self.map_screen, self.target_province.get("owner"), self.target_province)
+        self.cancel_hitboxes, self.rush_hitboxes = recruit_ui.draw_recruitment_overlay(
+            surface, self.target_province, can_edit)
 

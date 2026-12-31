@@ -9,10 +9,8 @@ import data.constants as c
 from data import queries
 from data.state_access import BackendState
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError
-from map_logic import politics
 from map_logic.actions import production_actions as actions
 from map_logic.system32 import economy_processor, research_processor
-from tests.politics_fixtures import policy_fixtures
 from tests.research_fixtures import fixture_metadata
 
 
@@ -146,65 +144,88 @@ class ProductionActionTests(unittest.TestCase):
         economy_processor.process_queues(self.context)
         self.assertEqual((lost(first), lost(second)), (1, 0))
 
-    def start_rush_policy(self):
-        self.enterContext(policy_fixtures({"id": "rush_fixture", "effects": {"training_turns": -1, "max_health": 0.5}}))
-        self.context.world.nation_data["A"][politics.POLICY_KEY] = {
-            "rush_fixture": {"status": politics.POLICY_ACTIVE, "turns_remaining": 0}}
-
     def test_rushed_training_skips_a_turn_and_spawns_weaker_units(self):
-        self.start_rush_policy()
         self.enterContext(patch.object(c, "RUSHED_TRAINING_HEALTH_PENALTY", 0.5))
         country = self.context.world.nation_data["A"]
         stats = self.library["fixture model"]
         stats["health"] = 80
-        for normal, rushed, fraction in ((0, 1, 1.0), (1, 1, 1.0), (2, 1, 0.25), (3, 2, 0.5), (4, 3, 0.625)):
-            with self.subTest(normal=normal):
-                stats["production_time"] = normal
-                country.update(materials=20, manpower=20, fuel=20)
-                self.province["units"] = []
-                actions.submit_production(self.context, "A", self.province, "unit_queue", self.intent)
-                for turn in range(rushed):
-                    self.assertEqual(self.province["units"], [], turn)
-                    economy_processor.process_queues(self.context)
-                unit, = self.province["units"]
-                full = queries.create_unit_dict("fixture model", "A", self.library, self.context.world.nation_data)
-                self.assertEqual(unit["max_health"], full["max_health"])
-                self.assertLess(unit["max_health"], stats["health"])
-                self.assertAlmostEqual(unit["health"], full["max_health"] * fraction)
+        for normal, fraction in ((2, 0.25), (3, 0.5), (4, 0.625)):
+            for trained in range(normal - 1):  # The player can rush the unit after its training starts.
+                with self.subTest(normal=normal, trained=trained):
+                    stats["production_time"] = normal
+                    country.update(materials=20, manpower=20, fuel=20)
+                    self.province["units"] = []
+                    actions.submit_production(self.context, "A", self.province, "unit_queue", self.intent)
+                    paid = copy.deepcopy(country)
+                    for _ in range(trained):
+                        economy_processor.process_queues(self.context)
+                    actions.toggle_rush(self.context, "A", self.province, 0)
+                    self.assertEqual(country, paid)
+                    for _ in range(normal - 1 - trained):
+                        self.assertEqual(self.province["units"], [])
+                        economy_processor.process_queues(self.context)
+                    unit, = self.province["units"]
+                    self.assertEqual(unit["max_health"], stats["health"])
+                    self.assertAlmostEqual(unit["health"], stats["health"] * fraction)
 
-    def test_an_order_keeps_the_training_it_started_with(self):
+    def test_the_last_turn_cannot_be_rushed(self):
         country = self.context.world.nation_data["A"]
-        country.update(materials=100, manpower=100, fuel=100)
-        normal = self.library["fixture model"]["production_time"]
-        lost = lambda item: actions.lost_progress_turns(self.context, "A", self.province, "unit_queue", item)
-        first = actions.submit_production(self.context, "A", self.province, "unit_queue", self.intent).order
-        self.start_rush_policy()
-        rushed = actions.submit_production(self.context, "A", self.province, "unit_queue", self.intent).order
-        self.assertEqual((first["turns_remaining"], rushed["turns_remaining"]), (normal, normal - 1))
-        self.assertEqual(queries.get_rushed_health_fraction(first), 1.0)
-        fraction = queries.get_rushed_health_fraction(rushed)
-        self.assertLess(fraction, 1.0)
-        self.assertEqual((lost(first), lost(rushed)), (0, 0))
-        politics.activate_or_cancel_policy(self.context.world.nation_data, "A", "rush_fixture")
-        self.assertEqual((lost(first), lost(rushed)), (0, 0))
-        self.assertEqual(queries.get_rushed_health_fraction(rushed), fraction)
+        for production_time in (0, 1):
+            self.library["fixture model"]["production_time"] = production_time
+            country.update(materials=20, manpower=20, fuel=20)
+            self.province["unit_queue"] = []
+            order = actions.submit_production(self.context, "A", self.province, "unit_queue", self.intent).order
+            before = copy.deepcopy(order)
+            self.assertFalse(actions.can_toggle_rush(order))
+            with self.assertRaises(ValueError):
+                actions.toggle_rush(self.context, "A", self.province, 0)
+            self.assertEqual(self.province["unit_queue"], [before])
 
-    def test_multiplayer_host_sets_the_training_of_new_orders(self):
-        self.start_rush_policy()
-        normal = self.library["fixture model"]["production_time"]
+    def test_removing_a_rush_restores_the_order_and_its_progress(self):
+        order = actions.submit_production(self.context, "A", self.province, "unit_queue", self.intent).order
+        lost = lambda: actions.lost_progress_turns(self.context, "A", self.province, "unit_queue", self.province["unit_queue"][0])
+        normal = copy.deepcopy(order)
+        actions.toggle_rush(self.context, "A", self.province, 0)
+        self.assertEqual(lost(), 0)
+        economy_processor.process_queues(self.context)
+        self.assertEqual(lost(), 1)
+        actions.toggle_rush(self.context, "A", self.province, 0)
+        self.assertEqual(self.province["unit_queue"], [{**normal, "turns_remaining": normal["turns_remaining"] - 1}])
+        self.assertEqual(lost(), 1)
+        self.context.session.player_country = "B"
+        with self.assertRaises(ValueError):
+            actions.toggle_rush(self.context, "A", self.province, 0)
+
+    def test_multiplayer_host_applies_rush_choices(self):
         driver = MapRealtimeDriver(self.context)
-        forged = {**self.intent, "turns_remaining": 1, "normal_turns": 1, "rushed_turns": 1}
-        # The host applies policy changes after the orders of the same draft.
-        cancel = {"type": "country_preferences", "political_drift": 0,
-                  politics.POLICY_KEY: {"rush_fixture": {"status": politics.POLICY_CANCELLING}}}
-        queue = {"type": "province_queue", "province_id": 1, "queue": "unit_queue", "items": [forged]}
-        driver.apply_validated_drafts({"A": driver.validate_draft("A", [cancel, queue])})
-        order, = self.context.world.id_to_province[1]["unit_queue"]
-        self.assertEqual((order["turns_remaining"], order["normal_turns"], order["rushed_turns"]),
-                         (normal - 1, normal, normal - 1))
-        paid = copy.deepcopy(order)
-        draft = driver.validate_draft("A", [{**queue, "items": [paid]}])[0]
-        self.assertEqual((draft["items"], draft["new_costs"], draft["cancelled"]), ([order], [], []))
+        normal = self.library["fixture model"]["production_time"]
+
+        def submit(*items):
+            command = {"type": "province_queue", "province_id": 1, "queue": "unit_queue", "items": list(items)}
+            draft = driver.validate_draft("A", [command])
+            driver.apply_validated_drafts({"A": draft})
+            return draft[0], self.context.world.id_to_province[1]["unit_queue"]
+
+        # The host sets the times of a new rushed order.
+        _, (order,) = submit({**self.intent, "turns_remaining": 0, "normal_turns": 99})
+        self.assertEqual((order["turns_remaining"], order["normal_turns"]), (normal - 1, normal))
+        stockpile = copy.deepcopy(self.context.world.nation_data["A"])
+        economy_processor.process_queues(self.context)
+        for _ in range(2):  # Remove the rush, then add it again.
+            province = self.context.world.id_to_province[1]
+            wanted = actions.with_rush_toggled(self.context, "A", province, province["unit_queue"][0])
+            draft, items = submit(copy.deepcopy(wanted))
+            self.assertEqual((items, draft["new_costs"], draft["cancelled"]), ([wanted], [], []))
+        self.assertEqual(self.context.world.nation_data["A"], stockpile)
+        # Forged progress on a paid order is a new order, not a change to its rush.
+        draft = driver.validate_draft("A", [{"type": "province_queue", "province_id": 1, "queue": "unit_queue",
+                                             "items": [{**items[0], "turns_remaining": 0}]}])[0]
+        self.assertEqual(draft["items"][0]["turns_remaining"], normal - 1)
+        self.assertEqual(len(draft["cancelled"]), 1)
+        self.library["fixture model"]["production_time"] = 1
+        with self.assertRaises(RealtimeError):
+            driver.validate_draft("A", [{"type": "province_queue", "province_id": 2, "queue": "unit_queue",
+                                         "items": [{**self.intent, "normal_turns": 2}]}])
 
     def test_aggregate_budget_and_duplicate_projections_are_atomic(self):
         driver = MapRealtimeDriver(self.context)

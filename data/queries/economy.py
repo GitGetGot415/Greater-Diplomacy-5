@@ -618,13 +618,13 @@ def get_trained_unit_stats(name, unit_library, training, *, context=None):
 def get_rushed_health_fraction(order):
     """Return the share of maximum health that a completed unit order spawns with.
 
-    A rushed order records its normal and shortened training turns. The unit has the
+    A rushed order skips one turn and records its normal training turns. The unit has the
     share of training that it received, less a penalty on the share that it skipped.
     """
-    normal, rushed = order.get("normal_turns"), order.get("rushed_turns")
-    if not normal or not rushed:
+    normal = order.get("normal_turns")
+    if not normal:
         return 1.0
-    trained = rushed / normal
+    trained = (normal - 1) / normal
     return trained - (1.0 - trained) * c.RUSHED_TRAINING_HEALTH_PENALTY
 
 

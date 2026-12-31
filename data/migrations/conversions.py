@@ -487,7 +487,7 @@ def _production_entry(entry, path, *, player_input=False):
     if "days_remaining" in entry:
         # The released day field takes priority over any obsolete turn countdown.
         entry["turns_remaining"] = max(1, entry.pop("days_remaining") // c.DEFAULT_DAYS_PER_TURN)
-    numeric_fields(entry, ("turns_remaining", "normal_turns", "rushed_turns"), path, repair=not player_input)
+    numeric_fields(entry, ("turns_remaining", "normal_turns"), path, repair=not player_input)
     if "refund" in entry:
         refund = container(entry, "refund", dict, path, repair=not player_input)
         numeric_fields(refund, tuple("cost_" + resource for resource in c.ECON_RESOURCE_KEYS),

@@ -249,11 +249,13 @@ REBELLION_SECONDARY_MILITIA = 2
 REBELLION_TERTIARY_MILITIA = 1
 REBELLION_MAX_SPREAD_DISTANCE = 3
 
+# --- Unit training ---
+RUSHED_TRAINING_HEALTH_PENALTY = 0.5  # share of the health missing from skipped training that a rushed unit loses again
+
 # --- Politics (map_logic/politics.py) ---
 POLITICS_STEP = 1               # distance per processed turn on each axis
 POLICY_ACTIVATION_TURNS = 2
 POLICY_CANCELLATION_TURNS = 1
-RUSHED_TRAINING_HEALTH_PENALTY = 0.5  # share of the health missing from skipped training that a rushed unit loses again
 # Every axis effect, as [value at POLITICS_MIN, value at POLITICS_MAX]. A
 # position between the ends interpolates linearly. Effect names are unique
 # across axes, so a name alone identifies its axis.

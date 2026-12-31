@@ -84,8 +84,7 @@ UNIT_STAT_POLICY_EFFECTS = {"max_health", "land_max_health", "land_speed"}
 
 # In Politics panel display order.
 # Requirements are strict: e.g. max_politics=-2 means the country must be at
-# -3 or further left. Effects apply only when ACTIVE. Land speed and training
-# turns are additive. Units with shorter training spawn with reduced health.
+# -3 or further left. Effects apply only when ACTIVE. Land speed is additive.
 POLICIES = (
     {
         "id": "research_subsidies",
@@ -146,12 +145,6 @@ POLICIES = (
         "name": "Bewegungskrieg",
         "min_quality": 2,
         "effects": {"land_speed": 1, "land_max_health": 0.50},
-    },
-    {
-        "id": "rush_unit_training",
-        "name": "Rush Unit Training",
-        "max_quality": -2,
-        "effects": {"training_turns": -1, "max_health": 0.90},
     },
 
     # maybe more stuff related to conscription...

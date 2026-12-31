@@ -91,6 +91,34 @@ class FactoriesScreenTests(unittest.TestCase):
         screen.start_with_province(self.province, self.game)
         return screen
 
+    def test_the_rush_button_toggles_only_its_own_order(self):
+        screen = self.open_province_screen()
+        last_turn = self.queue_order("unit_queue", {"unit_type": self.unit_name})
+        last_turn["turns_remaining"] = 1
+        surface = pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
+        before = copy.deepcopy(self.province["unit_queue"])
+
+        def click_rush(index):
+            screen.draw(surface)
+            rect = next(rect for rect, row in screen.rush_hitboxes if row == index)
+            screen.additional_events(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=rect.center, button=1))
+
+        screen.draw(surface)
+        self.assertEqual([row for _rect, row in screen.rush_hitboxes], [0, 1])
+        click_rush(1)
+        self.assertEqual([production_actions.is_rushed(order) for order in self.province["unit_queue"]], [False, True, False])
+        self.assertEqual(self.province["unit_queue"][1]["turns_remaining"], BUILD_TURNS - 1)
+        click_rush(1)
+        self.assertEqual(self.province["unit_queue"], before)
+
+    def test_a_closed_realtime_turn_disables_rushing_without_repeated_messages(self):
+        screen = self.open_province_screen()
+        with mock.patch.object(queries, "realtime_turn_open", return_value=False), \
+                mock.patch.object(self.game, "show_feedback") as feedback:
+            screen.additional_draw(pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT)))
+        self.assertEqual(screen.rush_hitboxes, [])
+        feedback.assert_not_called()
+
     def test_an_order_without_progress_is_cancelled_without_a_warning(self):
         materials = self.game.world.nation_data[self.country]["materials"]
         with mock.patch("ui.dialogs.ask_yes_no") as ask:

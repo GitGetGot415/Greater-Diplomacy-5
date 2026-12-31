@@ -117,10 +117,7 @@ POLICY_EFFECT_DISPLAY = {
     "max_health": ("Unit max HP", c.ICON_HEALTH),
     "land_max_health": ("Land max HP", c.ICON_HEALTH),
     "land_speed": ("Land spd", ui_elements.ICON_SPEED),
-    "training_turns": ("Training turns", "Clock"),
 }
-POLICY_ADDITIVE_EFFECTS = {"land_speed", "training_turns"}
-POLICY_LOWER_IS_BETTER_EFFECTS = {"fort_cost", "training_turns"}
 
 
 @dataclass
@@ -463,16 +460,8 @@ class Politics_Screen(Screen):
         font = fonts.get("small")
         label_x = POLICY_CARD_PADDING + POLICY_EFFECT_ICON_SIZE[0] + POLICY_EFFECT_LABEL_GAP
         value_x = card.width - POLICY_CARD_PADDING
-        rows = []
-        for effect, amount in definition["effects"].items():
-            additive = effect in POLICY_ADDITIVE_EFFECTS
-            change = amount if additive else amount - 1.0
-            is_benefit = change < 0 if effect in POLICY_LOWER_IS_BETTER_EFFECTS else change > 0
-            rows.append((*POLICY_EFFECT_DISPLAY[effect], f"{change:+d}" if additive else f"{change:+.0%}", is_benefit))
-            if effect == "training_turns" and amount < 0:
-                # The exact health depends on each unit's normal training time.
-                rows.append(("New unit HP", c.ICON_HEALTH, "Reduced", False))
-        for row, (label, symbol, value_text, is_benefit) in enumerate(rows):
+        for row, (effect, amount) in enumerate(definition["effects"].items()):
+            label, symbol = POLICY_EFFECT_DISPLAY[effect]
             y = POLICY_EFFECT_FIRST_Y + row * POLICY_EFFECT_ROW_GAP
             icon = symbol_loader.get_symbol(symbol, 1, style="classic", fit_size=POLICY_EFFECT_ICON_SIZE)
             if icon is not None:
@@ -480,8 +469,11 @@ class Politics_Screen(Screen):
                 face.blit(icon, icon.get_rect(center=(icon_center_x, y)))
             label_surf = font.render(label, True, c.UI_TEXT_LIGHT)
             face.blit(label_surf, label_surf.get_rect(midleft=(label_x, y)))
+            additive = effect == "land_speed"
+            change = amount if additive else amount - 1.0
+            is_benefit = change < 0 if effect == "fort_cost" else change > 0
             color = c.COLOR_SUCCESS_GREEN if is_benefit else DECREASE_COLOR
-            value = font.render(value_text, True, color)
+            value = font.render(f"{change:+d}" if additive else f"{change:+.0%}", True, color)
             face.blit(value, value.get_rect(midright=(value_x, y)))
 
         if state:

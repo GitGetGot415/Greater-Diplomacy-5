@@ -8,7 +8,6 @@ from dataclasses import dataclass
 import data.constants as c
 from data import queries
 from data.state_access import world_for, session_for
-from map_logic import politics
 from map_logic.diplomacy import restrictions
 
 
@@ -37,20 +36,12 @@ def production_permission(context, country_id, province, *, authority="player"):
             (session.player_country == "Spectator" and c.SPECTATOR_CAN_EDIT_PRODUCTION))
 
 
-def canonical_queue_entry(queue, *, name, cost, order_type="BUILDING", group=None, training_turns=0):
-    """Record the actual payment for future refunds and preserve queue schemas.
-
-    `training_turns` is the country's change to unit training. An order that it shortens
-    also records both times, which set the health of the new unit.
-    """
+def canonical_queue_entry(queue, *, name, cost, order_type="BUILDING", group=None):
+    """Record the actual payment for future refunds and preserve queue schemas."""
     refund = {key: cost.get(key, 0) for key in COST_KEYS}
     if queue == "unit_queue":
-        normal = max(1, cost.get("production_time", 1))
-        turns = max(1, normal + training_turns)
-        order = {"unit_type": name, "turns_remaining": turns, "refund": refund}
-        if turns < normal:
-            order.update(normal_turns=normal, rushed_turns=turns)
-        return order
+        return {"unit_type": name, "turns_remaining": max(1, cost.get("production_time", 1)),
+                "refund": refund}
     # Every order takes at least the turn it is processed in.
     turns = max(1, cost.get("time", 1))
     return {"order_type": order_type, "item_name": name, "turns_remaining": turns,
@@ -106,8 +97,7 @@ def preview_production(context, country_id, province, queue, intent, *,
             blocker = ("restriction", reason)
         trained = queries.get_unit_training(research, context=context)
         order = canonical_queue_entry(
-            queue, name=name, cost=queries.get_trained_unit_stats(name, library, trained, context=context),
-            training_turns=politics.effect_bonus(world.nation_data, country_id, "training_turns"))
+            queue, name=name, cost=queries.get_trained_unit_stats(name, library, trained, context=context))
         return ProductionResult(queue, order, order["refund"], "recruited", province_id=province.get("id"), blocker=blocker)
 
     if queue != "building_queue":
@@ -221,9 +211,45 @@ def advance_building(country_id, province, building, turns):
 def lost_progress_turns(context, country_id, province, queue, item):
     """Return the turns of progress that cancelling a queued order throws away."""
     new_order = preview_production(context, country_id, province, queue, item).order
-    # Count from the time this order started with, even if a policy changed training since then.
-    started_turns = item.get("rushed_turns") or new_order.get("normal_turns", new_order["turns_remaining"])
+    # A skipped turn is not progress.
+    started_turns = item["normal_turns"] - 1 if is_rushed(item) else new_order["turns_remaining"]
     return max(0, started_turns - item["turns_remaining"])
+
+
+def is_rushed(order):
+    """Only a rushed unit order records its normal training turns."""
+    return "normal_turns" in order
+
+
+def can_toggle_rush(order):
+    """A rush skips one turn, so the last turn cannot be rushed. A rushed order can always return to normal."""
+    return is_rushed(order) or order["turns_remaining"] > 1
+
+
+def with_rush_toggled(context, country_id, province, order):
+    """Return a copy of a unit order with its rush added or removed."""
+    if not can_toggle_rush(order):
+        raise ValueError("A unit with 1 turn left cannot be rushed.")
+    toggled = copy.deepcopy(order)
+    if is_rushed(toggled):
+        del toggled["normal_turns"]
+        toggled["turns_remaining"] += 1
+        return toggled
+    new_order = preview_production(context, country_id, province, "unit_queue", order).order
+    toggled["normal_turns"] = max(new_order["turns_remaining"], order["turns_remaining"])
+    toggled["turns_remaining"] -= 1
+    return toggled
+
+
+def toggle_rush(context, country_id, province, index, *, authority="player"):
+    """Rush one queued unit, or return it to normal training."""
+    if not production_permission(context, country_id, province, authority=authority):
+        raise ValueError("Production editing is not permitted.")
+    items = province.get("unit_queue", [])
+    if type(index) is not int or not 0 <= index < len(items):
+        raise ValueError("The production order no longer exists.")
+    items[index] = with_rush_toggled(context, country_id, province, items[index])
+    return items[index]
 
 
 def cancel_production(context, country_id, province, queue, index, *, authority="player",
@@ -322,6 +348,19 @@ def reconstruct_queue(context, country_id, province, queue, items):
     for item in items:
         index = next((i for i, existing in enumerate(remaining) if existing == item), None)
         retained.append(remaining.pop(index) if index is not None else None)
+    if queue == "unit_queue":
+        # A paid order keeps its payment and progress when the player changes only its rush.
+        for position, item in enumerate(items):
+            if retained[position] is not None:
+                continue
+            for i, existing in enumerate(remaining):
+                if existing.get("unit_type") != item.get("unit_type") or not can_toggle_rush(existing):
+                    continue
+                toggled = with_rush_toggled(context, country_id, province, existing)
+                if toggled == item:
+                    retained[position] = toggled
+                    del remaining[i]
+                    break
     # An omitted order is a cancellation. Retained orders occupy their slots even if
     # the submitted list puts a new order before them.
     occupied = [item for item in retained if item is not None]
@@ -332,8 +371,11 @@ def reconstruct_queue(context, country_id, province, queue, items):
             canonical.append(old)
             continue
         result = prepare_production(context, country_id, draft_province, queue, item)
-        canonical.append(result.order)
-        occupied.append(result.order)
+        order = result.order
+        if queue == "unit_queue" and is_rushed(item):
+            order = with_rush_toggled(context, country_id, draft_province, order)
+        canonical.append(order)
+        occupied.append(order)
         new_costs.append(result.cost)
     return {"type": "province_queue", "province_id": province["id"], "queue": queue,
             "items": canonical, "cancelled": remaining, "new_costs": new_costs}

@@ -4,6 +4,7 @@ from data import queries
 from data.number_utils import count_label
 from map_logic.actions import production_actions
 from ui import dialogs
+from ui.rendering import symbol_loader
 from ui.rendering.font_manager import fonts
 from ui.bars import ui_bars
 from ui.widgets import text_utils
@@ -32,11 +33,19 @@ PANEL_COLUMN_SPLIT = 230
 ROW_STEP_Y = 35
 ROW_NAME_MAX_CHARS = 13
 CANCEL_BOX_SIZE = 25
+CANCEL_BOX_OFFSET_X = 185
+RUSH_BOX_GAP = 5
+RUSH_BOX_OFFSET_X = CANCEL_BOX_OFFSET_X - RUSH_BOX_GAP - CANCEL_BOX_SIZE
+RUSH_ICON_SIZE = (19, 19)
+ROW_MIN_FONT_SIZE = 14
+ROW_TEXT_GAP = 5
 
 PANEL_BORDER_COLOR = c.HUD_PANEL_BORDER
 QUEUE_TEXT_COLOR = (255, 200, 50)
 MUTED_TEXT_COLOR = c.UI_TEXT_MUTED
 CANCEL_BOX_COLOR = (150, 0, 0)
+RUSH_BOX_COLOR = (45, 65, 110)
+RUSH_BOX_ACTIVE_COLOR = (40, 130, 60)
 
 # Long-winded item names shortened so they fit a queue column.
 NAME_ABBREVIATIONS = {"Chadian ": "", "Synthetic ": "Syn. "}
@@ -64,6 +73,15 @@ def get_queue_entry_text(item):
     return f"{raw_name} ({turns}t)"
 
 
+def fitted_row_font(text, max_width):
+    """Return the largest row font that keeps the text clear of the buttons."""
+    for size in range(fonts.presets["button"]["size"], ROW_MIN_FONT_SIZE - 1, -1):
+        font = fonts.get_size(size)
+        if font.size(text)[0] <= max_width:
+            break
+    return font
+
+
 def draw_cancel_box(surface, font, x, y):
     """Draws the red "X" cancel square and returns its rect for hit-testing."""
     rect = pygame.Rect(x, y, CANCEL_BOX_SIZE, CANCEL_BOX_SIZE)
@@ -71,6 +89,34 @@ def draw_cancel_box(surface, font, x, y):
     label = font.render("X", True, c.COLOR_WHITE)
     surface.blit(label, label.get_rect(center=rect.center))
     return rect
+
+
+def draw_rush_box(surface, order, x, y, *, enabled):
+    """Draws the clock square that rushes one unit and returns its rect for hit-testing."""
+    rect = pygame.Rect(x, y, CANCEL_BOX_SIZE, CANCEL_BOX_SIZE)
+    rushed = production_actions.is_rushed(order)
+    ui_elements.draw_pixel_button(surface, rect, RUSH_BOX_ACTIVE_COLOR if rushed else RUSH_BOX_COLOR,
+                                  selected=rushed, disabled=not enabled)
+    icon = symbol_loader.get_symbol("Clock", 1, style="classic", fit_size=RUSH_ICON_SIZE, grayscale=not enabled)
+    if icon is not None:
+        surface.blit(icon, icon.get_rect(center=rect.center))
+    return rect
+
+
+def toggle_rush(map_screen, province, index, on_toggled):
+    """Rush a queued unit, or return it to normal training."""
+    if not queries.require_realtime_turn_open(map_screen, "production"):
+        return
+    try:
+        order = production_actions.toggle_rush(map_screen, province.get("owner"), province, index)
+    except ValueError as error:
+        map_screen.show_feedback(str(error))
+        return
+    map_screen.invalidate_map_presentation_cache()
+    health = queries.get_rushed_health_fraction(order)
+    map_screen.show_feedback(f"Training rushed. The unit will spawn at {health:.0%} HP."
+                             if production_actions.is_rushed(order) else "Training returned to normal.")
+    on_toggled()
 
 
 def cancel_order(map_screen, province, queue, item, on_cancelled):
@@ -108,9 +154,9 @@ def cancel_order(map_screen, province, queue, item, on_cancelled):
         yes_label="Cancel Order", no_label="Keep Order", destructive=True)
 
 
-def draw_recruitment_overlay(surface, target_province):
-    """Draws the separated building and unit queues."""
-    cancel_buttons = []
+def draw_recruitment_overlay(surface, target_province, can_edit):
+    """Draws the separated queues and returns the cancel buttons and the enabled rush buttons."""
+    cancel_buttons, rush_buttons = [], []
 
     panel_rect = pygame.Rect(c.SCREEN_WIDTH - PANEL_WIDTH - PANEL_MARGIN_X, PANEL_TOP,
                              PANEL_WIDTH, c.SCREEN_HEIGHT - PANEL_BOTTOM_MARGIN)
@@ -129,13 +175,21 @@ def draw_recruitment_overlay(surface, target_province):
     def render_half(queue_list, q_type, start_x):
         for i, item in enumerate(queue_list):
             y_pos = panel_rect.y + 70 + (i * ROW_STEP_Y)
-            surface.blit(small_font.render(get_queue_entry_text(item), True, QUEUE_TEXT_COLOR), (start_x, y_pos))
-            cancel_buttons.append((draw_cancel_box(surface, small_font, start_x + 185, y_pos), i, q_type))
+            text = get_queue_entry_text(item)
+            row_font = fitted_row_font(text, RUSH_BOX_OFFSET_X - ROW_TEXT_GAP) if q_type == "unit" else small_font
+            label = row_font.render(text, True, QUEUE_TEXT_COLOR)
+            surface.blit(label, (start_x, y_pos + (small_font.get_height() - label.get_height()) // 2))
+            if q_type == "unit":
+                enabled = can_edit and production_actions.can_toggle_rush(item)
+                rush_box = draw_rush_box(surface, item, start_x + RUSH_BOX_OFFSET_X, y_pos, enabled=enabled)
+                if enabled:
+                    rush_buttons.append((rush_box, i))
+            cancel_buttons.append((draw_cancel_box(surface, small_font, start_x + CANCEL_BOX_OFFSET_X, y_pos), i, q_type))
 
     render_half(target_province.get("building_queue", []), "building", panel_rect.x + 10)
     render_half(target_province.get("unit_queue", []), "unit", panel_rect.x + 240)
 
-    return cancel_buttons
+    return cancel_buttons, rush_buttons
 
 
 def draw_map_queue_overlay(surface, target_province, map_screen=None):
