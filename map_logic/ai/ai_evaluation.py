@@ -16,18 +16,12 @@ import data.constants as c
 from map_logic.ai import ai_tuning
 from map_logic.ai import ai_opinion, ai_personality, ai_settings, ai_world
 from data import queries
+from data.number_utils import to_int
 from map_logic.ai import ai_prompts
 from map_logic.diplomacy import diplomacy_messages
 
 from map_logic.diplomacy import deal as deal_mod, global_rules, volunteers, military_attaches, peace_scope, restrictions, war_actions, war_calls
 from map_logic.system32.time_handler import day_number
-
-
-def _to_int(value, default=0):
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return default
 
 
 def _reply(message, source=None, accepted=None, llm=False):
@@ -57,7 +51,7 @@ def _reply(message, source=None, accepted=None, llm=False):
         "action_target": source.get("action_target", "NONE"),
         "follow_up_action": source.get("follow_up_action", "NONE"),
         "follow_up_target": source.get("follow_up_target", "NONE"),
-        "opinion_change": _to_int(source.get("opinion_change", 0)),
+        "opinion_change": to_int(source.get("opinion_change", 0)),
     })
     return reply
 

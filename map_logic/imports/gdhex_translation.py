@@ -18,6 +18,7 @@ import pygame
 
 import data.constants as c
 from data import queries
+from data.number_utils import non_negative_int
 from map_logic.imports.save_output import write_imported_save
 
 
@@ -109,13 +110,6 @@ def _number(value, label):
         raise GDHEXTranslationError(f"Hex Edition {label} is not numeric") from error
 
 
-def _positive_int(value):
-    try:
-        return max(0, int(float(value)))
-    except (TypeError, ValueError):
-        return 0
-
-
 def _nested_list(value, label):
     try:
         outer = json.loads(value)
@@ -131,7 +125,7 @@ def _resource_balances(value, label):
         values = json.loads(value)
         if not isinstance(values, list) or len(values) < 3:
             raise TypeError("expected three values")
-        return [_positive_int(item) for item in values[:3]]
+        return [non_negative_int(item) for item in values[:3]]
     except (TypeError, ValueError, json.JSONDecodeError) as error:
         raise GDHEXTranslationError(f"invalid Hex Edition {label} resources") from error
 
@@ -142,8 +136,8 @@ def parse_save(source):
     if len(parts) < 12:
         raise GDHEXTranslationError("save is missing required fields")
 
-    width = _positive_int(parts[0])
-    height = _positive_int(parts[1])
+    width = non_negative_int(parts[0])
+    height = non_negative_int(parts[1])
     expected_hexes = width * height
     if not width or not height or expected_hexes > MAX_HEXES:
         raise GDHEXTranslationError("map dimensions are invalid or too large")
@@ -260,7 +254,7 @@ def _country_template(name, color, research):
 
 def _factory_buildings(level, has_resource=False):
     """Match Hex factory levels, seeding resource-only land with industry."""
-    level = min(_positive_int(level), 50)
+    level = min(non_negative_int(level), 50)
     if level:
         return [f"Factory Lvl {level}"]
     return ["Basic Factory"] if has_resource else []
@@ -419,9 +413,9 @@ def build_save_payload(parsed):
         unclaimed = _is_unclaimed(record[2])
         owner = ("Ocean" if water else "Unclaimed" if unclaimed
                  else _country_name(record[2], fallback_names))
-        resource = RESOURCE_BY_CODE.get(_positive_int(record[5]))
+        resource = RESOURCE_BY_CODE.get(non_negative_int(record[5]))
         buildings = _factory_buildings(record[3], has_resource=bool(resource) and not water)
-        fort_level = min(_positive_int(record[4]), 20)
+        fort_level = min(non_negative_int(record[4]), 20)
         if fort_level:
             buildings.append(f"Fort Lvl {fort_level}")
         row, column = divmod(index, width)

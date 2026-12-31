@@ -25,6 +25,22 @@ def clamp_float(value, minimum, maximum, default):
         return default
 
 
+def to_int(value, default=0):
+    """Coerces a value to int, falling back when it is not a number."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def non_negative_int(value):
+    """Coerces a number or its text to a whole number of 0 or more. Other values give 0."""
+    try:
+        return max(0, int(float(value)))
+    except (TypeError, ValueError):
+        return 0
+
+
 def count_label(count, singular, plural=None):
     """Join a count and its noun: "1 turn", "3 turns". The plural defaults to the singular plus "s"."""
     return f"{count} {singular if count == 1 else plural or singular + 's'}"

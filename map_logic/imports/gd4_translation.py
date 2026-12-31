@@ -17,6 +17,7 @@ from datetime import datetime
 
 import data.constants as c
 from data import queries
+from data.number_utils import non_negative_int
 from map_logic.imports.save_output import write_imported_save
 
 
@@ -238,13 +239,6 @@ def _number(value, label):
         raise GD4TranslationError(f"GD4 {label} is not numeric") from error
 
 
-def _positive_int(value):
-    try:
-        return max(0, int(float(value)))
-    except (TypeError, ValueError):
-        return 0
-
-
 def _resource_dict(value):
     if not isinstance(value, str) or value.strip().upper() in {"", "NO"}:
         return {}
@@ -345,7 +339,7 @@ def _apply_diplomacy(nation_data, code_to_name, wars):
 
 
 def _build_units(troops, owner, year, unit_library):
-    troops = _positive_int(troops)
+    troops = non_negative_int(troops)
     if not troops or owner == "Unclaimed":
         return []
     unit_type = queries.get_unit_for_family_year(unit_library, "Infantry Type", year)
@@ -362,7 +356,7 @@ def _build_units(troops, owner, year, unit_library):
 
 def _industry_buildings(level):
     """Translate GD4's combined industry level into GD5 production buildings."""
-    level = min(_positive_int(level), 8)
+    level = min(non_negative_int(level), 8)
     if level == 0:
         return []
     if level == 1:
@@ -411,7 +405,7 @@ def build_save_payload(parsed, base_map_dir=None):
         owner = code_to_name.get(str(record[2]), "Unclaimed")
         if owner not in nation_data:
             owner = "Unclaimed"
-        industry, forts, troops = (_positive_int(record[3]), _positive_int(record[4]), record[5])
+        industry, forts, troops = (non_negative_int(record[3]), non_negative_int(record[4]), record[5])
         buildings = _industry_buildings(industry)
         if forts:
             buildings.append(f"Fort Lvl {min(forts, 20)}")
