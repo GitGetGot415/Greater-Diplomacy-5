@@ -62,7 +62,7 @@ TIME_RECT = DATE_RECT.move(DATE_RECT.width + OVERLAY_BUTTON_GAP, 0)
 
 #: The time that each turn takes, in the preview and in the exported video.
 DEFAULT_TURN_SECONDS = 1.0
-MIN_TURN_SECONDS, MAX_TURN_SECONDS = 0.05, 60
+MIN_TURN_SECONDS, MAX_TURN_SECONDS = 0.05, 300
 #: The longest and the default time that frontline numbers and the glow take to appear or disappear, and the steps of its slider, in seconds.
 MAX_FRONT_FADE = 2
 DEFAULT_FRONT_FADE = 0.1
@@ -320,7 +320,7 @@ class TimelapseScreen(TurnViewer):
         self.play_started = 0
         self.play_position = 0
         self.export_problem = export_problem
-        self.seconds_field = TextField(*self.SECONDS, seconds_text(self.turn_seconds), max_length=5,
+        self.seconds_field = TextField(*self.SECONDS, seconds_text(self.turn_seconds), max_length=6,
                                        label="Seconds per Turn", on_change=self.type_seconds)
         self.refresh_ui()
 
