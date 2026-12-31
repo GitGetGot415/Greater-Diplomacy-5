@@ -22,12 +22,15 @@ from map_logic.diplomacy import global_rules
 from data.queries.air import (
     air_drop_target_is_legal,
     air_move_is_strike,
+    air_target_in_range,
     air_unit_can_air_drop,
     air_unit_can_land,
     air_unit_can_move_on_ground,
     aircraft_carrier_of,
     available_air_missions,
     choose_landing_carrier,
+    find_flight_route,
+    flight_stops,
 )
 from data import queries
 
@@ -48,7 +51,7 @@ def plan_unit_move_orders(context, records, destination, append=False):
         if is_aircraft and (not queries.air_unit_can_move_on_ground(unit, context=context)
                 or air_mission == "STRIKE"
                 or (air_mission != "MOVE" and queries.air_move_is_strike(context, unit, destination))):
-            choices.append((unit, origin, queries.air_move_order(context, unit, origin, destination, planned=choices)))
+            choices.append((unit, origin, queries.air_move_order(context, unit, origin, destination, planned=choices, append=append)))
             continue
         old_path = (list(order.get("path", [])) if append and isinstance(order, dict)
                     and order.get("type") == "MOVE" else [])
@@ -372,12 +375,13 @@ def find_retreat_routes(unit, province, id_to_province, nation_data, *, context=
     return routes
 
 
-def air_move_order(context, unit, base, destination, mission=None, *, planned=()):
+def air_move_order(context, unit, base, destination, mission=None, *, planned=(), append=False):
     """Retarget flights; idle aircraft choose a mission from the visible destination.
 
     A move to a water tile lands on a carrier. The CARRIER mission also lands on a
     docked carrier, and unloads an aircraft aboard one onto its port. `planned` holds
-    the group's earlier (unit, base, order) choices.
+    the group's earlier (unit, base, order) choices. A move beyond the range queues
+    stops for later turns, and `append` adds stops to the current flight.
     """
     world_state = world_for(context)
     if mission is None:
@@ -400,7 +404,19 @@ def air_move_order(context, unit, base, destination, mission=None, *, planned=()
         return canonical_unit_order(context, unit["owner"], base, unit,
                                     {"type": "MOVE", "path": path})
     order = {"type": AIR_TARGET_MISSION_TYPES[mission], "target_id": destination["id"]}
+    current_order = unit.get("order") or {}
+    queued = flight_stops(current_order) if append and current_order.get("type") == "AIR_REPOSITION" else []
     unloads = destination is base and not is_water_province(base) and aircraft_carrier_of(unit, base) is not None
     if mission == "CARRIER" and not unloads or mission == "MOVE" and is_water_province(destination):
+        if queued:
+            raise ValueError("Queued flights cannot include a carrier landing.")
         order["carrier_id"] = choose_landing_carrier(context, unit, base, destination, planned)["unit_id"]
+    elif mission == "MOVE" and (queued or not air_target_in_range(context, unit, base, order["type"], destination["id"])):
+        if queued and current_order.get("carrier_id"):
+            raise ValueError("Queued flights cannot include a carrier landing.")
+        start = world_state.id_to_province.get(queued[-1]) if queued else base
+        segment = None if start is None else find_flight_route(context, unit, start, destination)
+        if segment is None:
+            raise ValueError("No legal flight route exists for this aircraft.")
+        order["target_id"], *order["route"] = queued + segment
     return queries.canonical_air_order(context, unit, base, order)

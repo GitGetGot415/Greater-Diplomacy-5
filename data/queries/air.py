@@ -36,6 +36,10 @@ from data import queries
 import numpy as np
 
 
+class FlightStopError(ValueError):
+    """A Move order has a stop that the aircraft cannot reach or land on."""
+
+
 def is_tactical_player_unit(context, unit):
     session_state = session_for(context)
     return bool(session_state.tactical_mode and unit is session_state.player_unit)
@@ -347,12 +351,18 @@ def air_target_is_hostile(unit, target, nation_data, visible_only=False):
         country, get_unit_combat_owner(other), nation_data) for other in units)
 
 
+def air_unit_can_base(unit, target, nation_data):
+    """Accessible land with an owner can be a base. Enemy troops matter only when the aircraft lands."""
+    owner = target.get("owner", "Unclaimed")
+    country = get_unit_combat_owner(unit)
+    return (not is_water_province(target) and owner not in c.OWNERLESS_OWNERS
+            and not are_at_war(country, owner, nation_data)
+            and _can_enter_owned_tile(country, owner, nation_data))
+
+
 def air_unit_can_land(unit, target, nation_data):
     """Landing needs accessible land without enemy troops or ownerless territory."""
-    owner = target.get("owner", "Unclaimed")
-    return (not is_water_province(target) and owner not in c.OWNERLESS_OWNERS
-            and not air_target_is_hostile(unit, target, nation_data)
-            and _can_enter_owned_tile(get_unit_combat_owner(unit), owner, nation_data))
+    return air_unit_can_base(unit, target, nation_data) and not air_target_is_hostile(unit, target, nation_data)
 
 
 def air_move_is_strike(context, unit, destination):
@@ -621,13 +631,99 @@ def get_air_targets(context, unit, base, kind, *, cache=None, candidate_ids=None
     return {pid for pid in target_ids}
 
 
-def canonical_air_order(context, unit, base, order):
+def flight_stops(order):
+    """Every stop of a flight: this turn's target, then the stops queued for later turns."""
+    return [order["target_id"], *order.get("route", ())]
+
+
+def next_flight_order(order):
+    """The order of an aircraft that landed: its remaining stops, or no order."""
+    route = order.get("route")
+    if not route:
+        return {"type": "MOVE", "path": []}
+    following = {"type": "AIR_REPOSITION", "base_id": order["target_id"], "target_id": route[0]}
+    if len(route) > 1:
+        following["route"] = route[1:]
+    return following
+
+
+def find_flight_route(context, unit, start, destination):
+    """The stops from `start` to `destination` in the fewest turns, or None when no route exists.
+
+    Routes with equal turns use the shorter flight. Only enemies that the country can see rule out a stop.
+    """
+    if destination is start:
+        return []
+    world_state = world_for(context)
+
+    def is_open(province):
+        return (air_unit_can_base(unit, province, world_state.nation_data)
+                and not (province.get("units") and air_move_is_strike(context, unit, province)))
+
+    if not is_open(destination):
+        return None
+    radius_squared = queries.air_order_radius(unit, "AIR_REPOSITION", context=context) ** 2
+    unvisited = {pid: province for pid, province in sorted(world_state.id_to_province.items())
+                 if province is not start and is_open(province)}
+    if not hasattr(context, "_air_geometry") and hasattr(context, "id_map"):
+        queries.build_air_geometry(context)
+    bounds = getattr(context, "_air_bounds", None)  # Headless fixtures can supply just pixel runs.
+    boxes = {} if bounds is None else dict(zip(bounds[0], bounds[1].T))
+    frontier = [(start, 0.0, [])]  # The provinces first reached this turn, the distance flown, and the stops.
+    while frontier:
+        x, y = np.array([province["center"] for province, _flown, _stops in frontier], dtype=float).T
+        flown = np.array([distance for _province, distance, _stops in frontier])
+
+        def reach(pid, province):
+            """This province's frontier entry through the shortest flight in range, or None."""
+            sources = np.arange(len(frontier))
+            if pid in boxes:
+                left, right, bottom, top = boxes[pid]
+                dx = np.maximum(np.maximum(left - x, x - right), 0)
+                dy = np.maximum(np.maximum(bottom - y, y - top), 0)
+                sources = np.flatnonzero(dx * dx + dy * dy <= radius_squared)
+            if not len(sources):
+                return None
+            center_x, center_y = province["center"]
+            total = flown[sources] + np.hypot(x[sources] - center_x, y[sources] - center_y)
+            for index in np.argsort(total, kind="stable"):
+                source, _flown, stops = frontier[sources[index]]
+                if queries.air_distance_squared(context, source, pid) <= radius_squared:
+                    return province, float(total[index]), [*stops, pid]
+            return None
+
+        if arrival := reach(destination["id"], destination):
+            return arrival[2]
+        frontier = [entry for pid, province in unvisited.items() if (entry := reach(pid, province))]
+        for province, _flown, _stops in frontier:
+            del unvisited[province["id"]]
+    return None
+
+
+def _check_flight_route(context, unit, target, route):
+    """Later stops need range from the stop before and landing rights. Enemy troops there can still leave."""
+    world_state = world_for(context)
+    if (not isinstance(route, list) or len(route) >= queries.MAX_UNIT_ORDER_PATH
+            or any(type(stop_id) is not int for stop_id in route)):
+        raise ValueError("Invalid flight route.")
+    radius_squared = queries.air_order_radius(unit, "AIR_REPOSITION", context=context) ** 2
+    previous = target
+    for stop_id in route:
+        stop = world_state.id_to_province.get(stop_id)
+        if (stop is None or stop is previous or not air_unit_can_base(unit, stop, world_state.nation_data)
+                or queries.air_distance_squared(context, previous, stop_id) > radius_squared):
+            raise FlightStopError("The aircraft cannot land at a stop in its route.")
+        previous = stop
+
+
+def canonical_air_order(context, unit, base, order, *, check_route=True):
     """Validate planning/resolution/network air orders against one rule.
 
     Callers enforce controller identity/phase; this validates capabilities, original
     launch base, target, radius, and priority. Old patrols default to WEAKEST.
     Free space on a carrier depends on every order of the turn, so planning checks
-    it for the player and the air phase enforces it.
+    it for the player and the air phase enforces it. The air phase flies to the next
+    stop even when a later one is lost, so it does not check the queued route.
     """
     world_state = world_for(context)
     if (not isinstance(order, dict) or not isinstance(order.get("type"), str)
@@ -660,7 +756,8 @@ def canonical_air_order(context, unit, base, order):
             raise ValueError("Unknown air target.")
         carrier_id = order.get("carrier_id") if kind == "AIR_REPOSITION" else None
         if not air_target_in_range(context, unit, base, kind, target_id, to_carrier=carrier_id is not None):
-            raise ValueError("Air target is out of range or cannot be landed on.")
+            error = FlightStopError if kind == "AIR_REPOSITION" and carrier_id is None else ValueError
+            raise error("Air target is out of range or cannot be landed on.")
         target = world_state.id_to_province[target_id]
         if carrier_id is not None:
             ship = next((ship for ship in carriers_for_landing(context, unit, target)
@@ -669,7 +766,7 @@ def canonical_air_order(context, unit, base, order):
                 raise ValueError("Aircraft can land only on another of your aircraft carriers there.")
             result["carrier_id"] = carrier_id
         elif kind == "AIR_REPOSITION" and not air_unit_can_land(unit, target, world_state.nation_data):
-            raise ValueError("Aircraft must land on accessible land without enemy units.")
+            raise FlightStopError("Aircraft must land on accessible land without enemy units.")
         if kind == "AIR_ATTACK" and not air_target_is_hostile(unit, target, world_state.nation_data):
             raise ValueError("Air strikes require enemy territory or enemy units.")
         if kind == "AIR_DROP" and not air_drop_target_is_legal(unit, target, world_state.nation_data):
@@ -677,6 +774,13 @@ def canonical_air_order(context, unit, base, order):
         if kind == "SUPPLY_DROP" and not supply_drop_target_is_legal(unit, base, target, world_state.nation_data, context=context):
             raise ValueError("Supply drops require another of your land provinces, or land with your or allied ground units.")
         result["target_id"] = target_id
+        route = order.get("route") if kind == "AIR_REPOSITION" else None
+        if route:
+            if carrier_id is not None:
+                raise ValueError("Queued flights cannot include a carrier landing.")
+            if check_route:
+                _check_flight_route(context, unit, target, route)
+            result["route"] = list(route)
     return result
 
 

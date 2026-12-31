@@ -123,6 +123,8 @@ class AircraftCommandControls:
             if key not in seen_ranges:
                 previews.append((base, radius))
                 seen_ranges.add(key)
+        if not self._air_target_records:
+            self._add_flight_end_previews(records, seen_ranges)
 
         preview_key = tuple((tuple(base["center"]), radius, MOVE_TARGET_COLOR)
                             for base, radius in self.air_range_previews)
@@ -133,6 +135,28 @@ class AircraftCommandControls:
             self._air_range_layer_key = None
             if not preview_key:
                 self._air_range_layer = None
+
+    def _add_flight_end_previews(self, records, seen_ranges):
+        """Show the Move and mission ranges that each moving aircraft will have at its last stop."""
+        radii = {}
+        for unit, _base in records:
+            order = unit.get("order")
+            if not isinstance(order, dict) or order.get("type") != "AIR_REPOSITION":
+                continue
+            end = self.map_screen.world.id_to_province.get(queries.flight_stops(order)[-1])
+            if end is None:
+                continue
+            profile = unit.get("type"), unit.get("owner")
+            if profile not in radii:
+                mission = "AIR_DROP" if queries.air_unit_can_transport(unit, context=self.map_screen) else "AIR_ATTACK"
+                radii[profile] = [queries.air_order_radius(unit, kind, context=self.map_screen)
+                                  for kind in ("AIR_REPOSITION", mission)]
+            for previews, is_move, radius in zip((self.air_range_previews, self.air_strike_range_previews),
+                                                 (True, False), radii[profile]):
+                key = (is_move, tuple(end["center"]), radius)
+                if key not in seen_ranges:
+                    previews.append((end, radius))
+                    seen_ranges.add(key)
 
     def _refresh_air_range_hover(self, position):
         """Recheck hover after mouse or camera input, retaining cached outlines."""

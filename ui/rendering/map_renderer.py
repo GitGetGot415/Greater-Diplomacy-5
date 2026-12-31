@@ -295,10 +295,12 @@ def draw_units_and_orders(map_screen, surface):
                         force_visible=force_vis)
 
             elif order.get("type") in queries.AIR_TARGET_MISSION_TYPES.values():
-                target_id = order.get("target_id")
-                if target_id is not None:
+                if order.get("target_id") is not None:
+                    path = queries.flight_stops(order)
+                    if map_screen.session.viewing_ai_moves:
+                        path = path[:1]  # Later stops stay private, as for queued marches below.
                     order_arrows.draw_split_movement_path(surface, map_screen,
-                        unit_boxes.order_path_start(map_screen, unit, province), [target_id], 1, map_screen.nation_colors.get(owner, country_io.DEFAULT_NATION_COLOR),
+                        unit_boxes.order_path_start(map_screen, unit, province), path, 1, map_screen.nation_colors.get(owner, country_io.DEFAULT_NATION_COLOR),
                         force_visible=force_vis)
             elif order.get("type") == "MOVE":
                 path = order.get("path", [])

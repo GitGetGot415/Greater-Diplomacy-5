@@ -42,9 +42,11 @@ def order_refund(unit):
 
 
 def clear_move_path(unit):
-    """Stop a unit's march, keeping its order. A stopped route costs and refunds nothing."""
+    """Stop a unit's march or flight, keeping any other order. A stopped route costs and refunds nothing."""
     order = unit.get("order")
-    if isinstance(order, dict) and "path" in order:
+    if isinstance(order, dict) and order.get("type") == "AIR_REPOSITION":
+        unit["order"] = {"type": "MOVE", "path": []}
+    elif isinstance(order, dict) and "path" in order:
         order["path"] = []
 
 
@@ -325,7 +327,10 @@ def canonical_order(context, country_id, province, unit, order):
     if not isinstance(kind, str):
         raise ValueError("Invalid unit order type.")
     if kind in queries.AIR_ORDER_TYPES:
-        return queries.canonical_air_order(context, unit, province, order)
+        try:
+            return queries.canonical_air_order(context, unit, province, order)
+        except queries.FlightStopError as error:
+            raise IllegalRouteError([unit], province) from error
     if kind == "MOVE":
         path = order.get("path", [])
         if (not isinstance(path, list) or len(path) > queries.MAX_UNIT_ORDER_PATH

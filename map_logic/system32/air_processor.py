@@ -61,7 +61,7 @@ def process_air_orders(context):
                     or order["type"] not in queries.AIR_ORDER_TYPES):
                 continue
             try:
-                order = queries.canonical_air_order(context, unit, base, order)
+                order = queries.canonical_air_order(context, unit, base, order, check_route=False)
             except ValueError:
                 unit["order"] = {"type": "MOVE", "path": []}
                 continue
@@ -213,6 +213,6 @@ def process_air_orders(context):
         else:
             ship = next(ship for ship in target["units"] if ship.get("unit_id") == order["carrier_id"])
             ship.setdefault("carrier_aircraft", []).append(unit)
-        unit["order"] = {"type": "MOVE", "path": []}
-    # Patrols and supply drops persist; strikes, air drops, and repositioning resolve once.
+        unit["order"] = queries.next_flight_order(order)
+    # Patrols, supply drops, and queued flight stops persist; strikes and air drops resolve once.
     return supply_drops

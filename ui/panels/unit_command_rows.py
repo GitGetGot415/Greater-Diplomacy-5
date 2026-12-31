@@ -136,7 +136,9 @@ class UnitCommandRows:
                 target_labels["AIR_REPOSITION"] = "Land on carrier"
             label = (f"Defend area: {order.get('priority', queries.AIR_DEFAULT_PRIORITY).lower()} first"
                      if order_type == "AIR_PATROL" else
-                     f"{target_labels[order_type]}: P{order.get('target_id', '?')}")
+                     f"{target_labels[order_type]}: P{(order.get('route') or [order.get('target_id', '?')])[-1]}")
+            if order.get("route"):
+                label += f" | {len(queries.flight_stops(order))}t"
             return f"{label} | {radius:g}px", BOMBARD_TARGET_COLOR
         if order_type == "CONVERT":
             return f"Convert to {order.get('to', '?')}{turn_suffix}", (100, 180, 255)
@@ -342,4 +344,4 @@ class UnitCommandRows:
                     bomb_range, force_visible=True)
             elif order.get("type") in queries.AIR_TARGET_MISSION_TYPES.values():
                 order_arrows.draw_split_movement_path(surface, self.map_screen,
-                    unit_boxes.order_path_start(self.map_screen, unit, origin), [order["target_id"]], 1, owner_color, force_visible=True)
+                    unit_boxes.order_path_start(self.map_screen, unit, origin), queries.flight_stops(order), 1, owner_color, force_visible=True)

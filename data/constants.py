@@ -855,8 +855,11 @@ AIR_MISSION_HELP = {
         "Aircraft based on land are destroyed immediately when they are caught in ground combat. "
         "Move them away before enemy troops arrive."),
     "MOVE": ("Move",
-        "The aircraft flies to another province in range and stays there. Troops aboard a transport travel with it.\n\n"
-        "The target must be land that you can enter, without enemy units. Select a sea province to land on your aircraft carrier there. "
+        "The aircraft flies to another province and stays there. Troops aboard a transport travel with it.\n\n"
+        "If the province is out of range, the aircraft flies there over several turns and lands at a stop each turn. "
+        "Hold Shift when you give a move order to add your own stops. "
+        "If the aircraft can no longer land at a stop, the turn cannot end until you change the order.\n\n"
+        "The target must be land that you can enter, without enemy units. Select a sea province in range to land on your aircraft carrier there. "
         "Enemy aircraft do not intercept a move.\n\n"
         "Missiles do not fly to a new base. They move along land at their ground speed."),
     "CARRIER": ("Carrier",

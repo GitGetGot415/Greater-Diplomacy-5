@@ -57,11 +57,14 @@ class TransportTests(TransportFixture, unittest.TestCase):
             self.assertEqual(screen.air_range_previews,
                              [(self.base, queries.air_order_radius(empty, "AIR_REPOSITION"))])
 
-    def test_transport_range_comes_from_data_and_rejects_distant_destinations(self):
+    def test_transport_range_comes_from_data_and_limits_each_flight(self):
         radius = queries.air_unit_stats(self.plane)["air_range_px"]
         self.assertEqual(queries.air_order_radius(self.plane, "AIR_REPOSITION"), radius)
         far = tile(self.game, 3, int(self.base["center"][0] + radius + 1))
         queries.build_air_geometry(self.game)
+        with self.assertRaises(ValueError):
+            queries.canonical_air_order(self.game, self.plane, self.base, {"type": "AIR_REPOSITION", "target_id": far["id"]})
+        self.destination["owner"] = "Unclaimed"  # The only possible stop on the way.
         with self.assertRaises(ValueError):
             queries.air_move_order(self.game, self.plane, self.base, far, "MOVE")
 
