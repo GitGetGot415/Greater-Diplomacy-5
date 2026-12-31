@@ -2,6 +2,8 @@ import re
 
 import data.constants as c
 
+MINUTES_PER_HOUR = 60
+MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
 DAYS_PER_MONTH = 30
 MONTHS_PER_YEAR = 12
 MONTH_NAMES = ("January", "February", "March", "April", "May", "June",

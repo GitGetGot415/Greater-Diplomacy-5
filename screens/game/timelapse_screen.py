@@ -51,6 +51,10 @@ HISTORY_VIEW = pygame.Rect(MARGIN, VIEW_RECT.y, c.SCREEN_WIDTH - 2 * MARGIN, HIS
 NAMES_RECT = pygame.Rect(0, OVERLAY_BUTTON_TOP, 120, OVERLAY_BUTTON_SIZE[1])
 NAMES_RECT.right = c.SCREEN_WIDTH - MARGIN - 2 * (OVERLAY_BUTTON_SIZE[0] + OVERLAY_BUTTON_GAP)
 FACTIONS_RECT = NAMES_RECT.move(-NAMES_RECT.width - OVERLAY_BUTTON_GAP, 0)
+#: Turn, Date, and Time, to the right of the Back button of the Timelapse menu.
+TURN_RECT = pygame.Rect(c.BACK_BTN_TOPLEFT[0] + c.SIZES["small"][0] + OVERLAY_BUTTON_GAP, OVERLAY_BUTTON_TOP, 90, OVERLAY_BUTTON_SIZE[1])
+DATE_RECT = TURN_RECT.move(TURN_RECT.width + OVERLAY_BUTTON_GAP, 0)
+TIME_RECT = DATE_RECT.move(DATE_RECT.width + OVERLAY_BUTTON_GAP, 0)
 
 # ==========================================
 # PLAYBACK
@@ -270,6 +274,7 @@ class TimelapseScreen(TurnViewer):
     """
 
     menu_name = "Timelapse"
+    title_max_width = c.SCREEN_WIDTH - 2 * (TIME_RECT.right + CONTROL_GAP)
     VIEW = VIEW_RECT
     SLIDER = VIEW_RECT.x, SLIDER_Y, VIEW_RECT.width
     BACK_STEP = pygame.Rect(COLUMN_X, VIEW_RECT.y, STEP_WIDTH, CONTROL_HEIGHT)
@@ -284,6 +289,8 @@ class TimelapseScreen(TurnViewer):
     def __init__(self, turn_map, name, *, export_problem=None, can_show_fronts=True, controller=None):
         super().__init__(turn_map, name, controller=controller)
         self.turn_seconds = DEFAULT_TURN_SECONDS
+        # The parts of the caption below the map.
+        self.show_turn = self.show_date = self.show_time = True
         self.video_size = next(iter(timelapse.VIDEO_SIZES))
         # Borders speed up and slow down over several turns, without a stop at each turn.
         self.smooth_border_changes = False
@@ -332,6 +339,10 @@ class TimelapseScreen(TurnViewer):
         self.play_button = Button(play_x, self.BACK_STEP.y, (self.NEXT_STEP.left - CONTROL_GAP - play_x, CONTROL_HEIGHT),
                                   "green", "Play", self.toggle_play)
         controls = [self.play_button, self.seconds_field]
+        for rect, label, is_on, on_click in ((TURN_RECT, "Turn", self.show_turn, self.toggle_turn),
+                                             (DATE_RECT, "Date", self.show_date, self.toggle_date),
+                                             (TIME_RECT, "Time", self.show_time, self.toggle_time)):
+            controls.append(make_toggle_button(*rect.topleft, rect.size, label, is_on, on_click, font_preset="button_small"))
         y = self.OPTIONS_Y
         if len(timelapse.VIDEO_SIZES) > 1:
             controls.append(Button(COLUMN_X, y, (COLUMN_WIDTH, OPTION_HEIGHT), "blue", f"Resolution: {self.video_size}",
@@ -394,6 +405,18 @@ class TimelapseScreen(TurnViewer):
         if math.isfinite(seconds):
             self.turn_seconds = max(MIN_TURN_SECONDS, min(seconds, MAX_TURN_SECONDS))
             self.start_clock()
+
+    def toggle_turn(self):
+        self.show_turn = not self.show_turn
+        self.refresh_ui()
+
+    def toggle_date(self):
+        self.show_date = not self.show_date
+        self.refresh_ui()
+
+    def toggle_time(self):
+        self.show_time = not self.show_time
+        self.refresh_ui()
 
     def toggle_smooth(self):
         self.smooth_border_changes = not self.smooth_border_changes
@@ -487,7 +510,8 @@ class TimelapseScreen(TurnViewer):
         front_fade = 0 if self.snap_turns else self.front_fade / self.turn_seconds
         return (*super().picture_options(), self.smooth_border_changes and not self.snap_turns,
                 self.instant_event_transfers, self.frontline_numbers, front_fade, self.frontline_flags,
-                self.hide_empty_sides, self.frontline_glow, self.shown_short_turns)
+                self.hide_empty_sides, self.frontline_glow, self.shown_short_turns,
+                self.show_turn, self.show_date, self.show_time)
 
     def export_video(self):
         self.playing = False

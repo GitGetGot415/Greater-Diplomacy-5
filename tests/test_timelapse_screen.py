@@ -1,5 +1,6 @@
 """Timelapse and History show recorded turns before a player exports or loads one."""
 
+import itertools
 import math
 import os
 import shutil
@@ -516,12 +517,28 @@ class TimelapseMapTests(TimelapseTestCase):
         for (_turn, snapshot), date in zip(turn_map.turns, ("28 December, 5 AD", "3 January, 6 AD", "Unknown")):
             snapshot["date_str"] = date
         # Months have 30 days, so these turns are five days apart.
-        dates = [turn_map._date(0, share / 10) for share in range(10)]
-        self.assertEqual(dates, [date for date in ("28 December, 5 AD", "29 December, 5 AD", "30 December, 5 AD",
-                                                   "1 January, 6 AD", "2 January, 6 AD") for _ in range(2)])
-        # A date that the game cannot read stays as recorded.
-        self.assertEqual(turn_map._date(1, 0.5), "3 January, 6 AD")
-        self.assertEqual(turn_map._date(2, 0), "Unknown")
+        times = [turn_map._date_and_time(0, share / 10) for share in range(10)]
+        self.assertEqual(times, [(date, time) for date in ("28 December, 5 AD", "29 December, 5 AD", "30 December, 5 AD",
+                                                           "1 January, 6 AD", "2 January, 6 AD") for time in ("00:00", "12:00")])
+        # The time is exact to the minute.
+        self.assertEqual(turn_map._date_and_time(0, (1 + (18 * 60 + 53.5) / (24 * 60)) / 5), ("29 December, 5 AD", "18:53"))
+        # A date that the game cannot read stays as recorded and has no time.
+        self.assertEqual(turn_map._date_and_time(1, 0.5), ("3 January, 6 AD", ""))
+        self.assertEqual(turn_map._date_and_time(2, 0), ("Unknown", ""))
+
+    def test_the_caption_shows_only_the_selected_parts(self):
+        turn_map = two_province_map([("A", "B")] * 2)
+        for (_turn, snapshot), date in zip(turn_map.turns, ("3 April, 1939 AD", "4 April, 1939 AD")):
+            snapshot["date_str"] = date
+        pictures = set()
+        for parts in itertools.product((False, True), repeat=3):
+            options = dict(zip(("show_turn", "show_date", "show_time"), parts))
+            picture = turn_map.frame(0.5, self.SIZE, **options)
+            caption = pygame.surfarray.array3d(picture.subsurface((0, 344, 640, 16)))
+            with self.subTest(**options):
+                self.assertEqual(bool((caption != caption[0, 0]).any()), any(parts))
+            pictures.add(caption.tobytes())
+        self.assertEqual(len(pictures), 8)
 
     def test_turns_are_in_number_order(self):
         turn_map = two_province_map([("A", "B")] * 3)
@@ -735,6 +752,15 @@ class TimelapseScreenTests(TimelapseTestCase):
             screen.draw(self.surface)
         self.assertEqual([call.args[7] for call in frame.call_args_list], [before, not before])
 
+    def test_the_caption_options_change_the_picture(self):
+        screen = self.viewer()
+        for index, label in enumerate(("Turn", "Date", "Time"), 11):
+            with self.subTest(label=label):
+                before = screen.picture_options()
+                next(element for element in screen.elements
+                     if getattr(element, "text", "") in (f"{label}: ON", f"{label}: OFF")).callback()
+                self.assertEqual(screen.picture_options(), (*before[:index], not before[index], *before[index + 1:]))
+
     def test_the_fade_slider_needs_the_glow_or_the_numbers(self):
         screen = self.viewer()
         for screen.frontline_glow in (False, True):
@@ -795,15 +821,15 @@ class TimelapseScreenTests(TimelapseTestCase):
         for screen.frontline_numbers in (False, True):
             screen.refresh_ui()
             self.assertEqual(screen.short_slider.disabled, not screen.frontline_numbers)
-        slider, before = screen.short_slider, screen.picture_options()[-1]
+        slider, before = screen.short_slider, screen.picture_options()[10]
         for right, turns in ((True, timelapse_screen.MAX_SHORT_TURNS), (False, 0)):
             place = (slider.rect.right - 1 if right else slider.rect.left, slider.rect.centery)
             slider.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=place, button=1))
             screen.update()
-            self.assertEqual((screen.short_turns, slider.value, screen.picture_options()[-1]), (turns, turns, before))
+            self.assertEqual((screen.short_turns, slider.value, screen.picture_options()[10]), (turns, turns, before))
             slider.handle_event(pygame.event.Event(pygame.MOUSEBUTTONUP, pos=place, button=1))
             screen.update()
-            before = screen.picture_options()[-1]
+            before = screen.picture_options()[10]
             self.assertEqual(before, turns)
 
     def test_fog_of_war_in_the_running_game_disables_frontline_numbers(self):
@@ -839,6 +865,7 @@ class TimelapseScreenTests(TimelapseTestCase):
         screen.frontline_numbers, screen.front_fade, screen.frontline_flags = True, 0.35, True
         screen.frontline_glow = screen.show_factions = True
         screen.hide_empty_sides = False
+        screen.show_turn, screen.show_date, screen.show_time = False, True, False
         screen.drag_short(4)
         screen.update()
         screen.turn_map.camera.pos.x += 3
@@ -856,7 +883,7 @@ class TimelapseScreenTests(TimelapseTestCase):
         rate = timelapse_screen.video_export.VIDEO_FPS
         self.assertEqual((path, count), ("chosen.mp4", round(3 * 0.7 * rate)))
         self.assertEqual(size, timelapse.VIDEO_SIZES[screen.video_size])
-        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False, True, True, True, True, 0.35 / 0.7, True, False, True, 4)})
+        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False, True, True, True, True, 0.35 / 0.7, True, False, True, 4, False, True, False)})
         # Each turn starts at its exact time, and the last turn stays for a full turn.
         positions = [call.args[0] for call in frame.call_args_list]
         self.assertAlmostEqual(positions[rate], 1 / 0.7)

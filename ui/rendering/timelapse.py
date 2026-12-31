@@ -18,7 +18,7 @@ from data import queries
 from data.io import country_io
 from data.map import history_io, load_map
 from data.platform import IS_WEB, run_background
-from map_logic.system32.time_handler import MONTH_NAMES, date_from_day_number, day_number
+from map_logic.system32.time_handler import MINUTES_PER_DAY, MINUTES_PER_HOUR, MONTH_NAMES, date_from_day_number, day_number
 from ui.camera.camera_handler import MapCamera
 from ui.rendering import capture_spread, country_names, front_numbers, frontline_glow, refresh_map
 from ui.rendering.font_manager import fonts
@@ -30,6 +30,8 @@ VIDEO_SIZES = {"720p": (1280, 720)} if IS_WEB else {"1080p": (1920, 1080), "1440
 CAPTION_SHARE = 48 / 1080
 CAPTION_FONT_SHARE = 32 / 1080
 CAPTION_COLOR = c.MODAL_BG
+#: The text between the turn, the date, and the time.
+CAPTION_SEPARATOR = " | "
 #: The smallest side of a map tile that is drawn again as the borders move.
 TILE_SIZE = 128
 #: Province fields that drawing needs. The owner comes from the shown turn.
@@ -205,32 +207,53 @@ class TimelapseMap:
     def _recorded_date(self, index):
         return self.turns[index][1].get("date_str", "")
 
-    def _date(self, index, share):
-        """The date at a time between two turns. Each day between them takes the same time."""
-        date = self._recorded_date(index)
-        if not share:
-            return date
-        first, last = day_number(date), day_number(self._recorded_date(index + 1))
-        if first is None or last is None:
-            return date
-        return date_from_day_number(math.floor(first + (last - first) * share))
+    def _date_and_time(self, index, share):
+        """The date and the time of day at a time between two turns. Each day between them takes the same time.
 
-    def _draw_caption(self, frame, caption, index, share):
-        """Draw the turn, the day, and the month in fixed columns, so they do not shake as the days pass."""
+        A date that the game cannot read has no time of day.
+        """
+        date = self._recorded_date(index)
+        first = day_number(date)
+        last = day_number(self._recorded_date(index + 1)) if share else first
+        if first is None or last is None:
+            return date, ""
+        day, minutes = divmod(math.floor((first + (last - first) * share) * MINUTES_PER_DAY), MINUTES_PER_DAY)
+        hour, minute = divmod(minutes, MINUTES_PER_HOUR)
+        return date_from_day_number(day) if share else date, f"{hour:02}:{minute:02}"
+
+    def _draw_caption(self, frame, caption, index, share, show_turn, show_date, show_time):
+        """Draw the turn, the date, and the time in fixed columns, so they do not shake as the time passes."""
         font = fonts.get_size(round(frame.get_height() * CAPTION_FONT_SHARE))
-        day, month = split_date(self._date(index, share))
-        last_day, last_month = split_date(self._recorded_date(self.last_index))
-        year = last_month.partition(",")[2]
-        months = [f"{name},{year}" for name in MONTH_NAMES] if last_day else [last_month]
-        space = font.size(" ")[0]
-        turn_width = font.size(f"Turn {'0' * len(str(self.turns[-1][0]))}:")[0] + space
-        day_width = font.size("00")[0] + space if last_day else 0
-        left = caption.centerx - (turn_width + day_width + max(font.size(text)[0] for text in months)) // 2
-        month_x = left + turn_width + day_width
-        for text, anchor, x in ((f"Turn {self.turns[index][0]}:", "midleft", left),
-                                (day, "midright", month_x - space), (month, "midleft", month_x)):
-            picture = font.render(text, True, c.COLOR_WHITE)
-            frame.blit(picture, picture.get_rect(**{anchor: (x, caption.centery)}))
+        date, time = self._date_and_time(index, share)
+        # Each column has a width and its texts, as (text, anchor, x in the column).
+        columns = []
+        if show_turn:
+            turn_width = font.size(f"Turn {'0' * len(str(self.turns[-1][0]))}")[0]
+            columns.append((turn_width, [(f"Turn {self.turns[index][0]}", "midright", turn_width)]))
+        if show_date:
+            day, month = split_date(date)
+            last_day, last_month = split_date(self._recorded_date(self.last_index))
+            year = last_month.partition(",")[2]
+            months = [f"{name},{year}" for name in MONTH_NAMES] if last_day else [last_month]
+            space = font.size(" ")[0]
+            day_width = font.size("00")[0] + space if last_day else 0
+            month_width = max(font.size(text)[0] for text in months)
+            # Center the date between the separators. It moves only when the month changes.
+            month_x = day_width + (month_width - font.size(month)[0]) // 2
+            columns.append((day_width + month_width, [(day, "midright", month_x - space), (month, "midleft", month_x)]))
+        if show_time:
+            columns.append((font.size("00:00")[0], [(time, "midleft", 0)]))
+        separator = font.render(CAPTION_SEPARATOR, True, c.COLOR_WHITE)
+        width = sum(column_width for column_width, _texts in columns) + separator.get_width() * (len(columns) - 1)
+        left = caption.centerx - width // 2
+        for number, (column_width, texts) in enumerate(columns):
+            if number:
+                frame.blit(separator, separator.get_rect(midleft=(left, caption.centery)))
+                left += separator.get_width()
+            for text, anchor, x in texts:
+                picture = font.render(text, True, c.COLOR_WHITE)
+                frame.blit(picture, picture.get_rect(**{anchor: (left + x, caption.centery)}))
+            left += column_width
 
     def _nations(self, index):
         return self.turns[index][1].get("nation_data", {})
@@ -621,8 +644,9 @@ class TimelapseMap:
         return view
 
     def frame(self, position, size, area=None, show_names=True, factions=False, smooth=False, instant_events=False, show_fronts=False,
-              front_fade=0, front_flags=False, hide_empty=True, front_glow=False, short_turns=front_numbers.SHORT_TURNS):
-        """Return a new picture of the map and its date.
+              front_fade=0, front_flags=False, hide_empty=True, front_glow=False, short_turns=front_numbers.SHORT_TURNS,
+              show_turn=True, show_date=True, show_time=False):
+        """Return a new picture of the map and its caption.
 
         position counts recorded turns from 0. Position 2.5 is halfway between
         the third and the fourth turn. area is a result of shown_area, or None
@@ -636,6 +660,7 @@ class TimelapseMap:
         of the fronts that last at most this many turns. front_glow
         highlights the borders between countries at war. front_fade is the time
         that the numbers and the glow take to appear or disappear, in turns.
+        show_turn, show_date, and show_time select the parts of the caption.
         """
         index = min(int(position), self.last_index)
         share = position - index if index < self.last_index else 0
@@ -690,7 +715,7 @@ class TimelapseMap:
             self._prepare_ahead(index + self.direction, smooth, instant_events, factions)
 
         caption = pygame.Rect(0, view_size[1], size[0], size[1] - view_size[1])
-        self._draw_caption(frame, caption, index, share)
+        self._draw_caption(frame, caption, index, share, show_turn, show_date, show_time)
         return frame
 
 
