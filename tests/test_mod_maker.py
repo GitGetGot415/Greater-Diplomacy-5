@@ -14,7 +14,7 @@ import mod_loader
 import modding
 from data import mod_changes, mod_items, queries, research_display
 from data.session_state import REALTIME, TOURNAMENT
-from screens.editors import mod_maker, mod_maker_items
+from screens.editors import mod_maker, mod_maker_items, mod_maker_list
 from ui import dialogs
 from ui.dialogs.file_browser_screen import FileBrowserScreen
 from ui.navigation import modal_stack
@@ -49,6 +49,9 @@ class ModMakerScreenTestCase(unittest.TestCase):
         for kind, pos in ((pygame.MOUSEBUTTONDOWN, position), (pygame.MOUSEBUTTONUP, up or position)):
             with mock.patch.object(pygame.mouse, "get_pos", return_value=pos):
                 screen.handle_events([pygame.event.Event(kind, button=button, pos=pos)])
+
+    def names(self, screen):
+        return [tab.item for tab in screen.editor_tabs]
 
 
 class ModMakerTests(ModMakerScreenTestCase):
@@ -221,9 +224,6 @@ class ModMakerTests(ModMakerScreenTestCase):
         screen.files["sounds/New.wav"] = "new.wav"
         screen.show_changes()
         self.assertEqual({key for key, tab in screen._tabs.items() if tab.unsaved}, {"details", "art", "sounds"})
-
-    def names(self, screen):
-        return [tab.item for tab in screen.editor_tabs]
 
     def keep_items(self, screen, category, count):
         """Open some items of a category so that each one keeps its tab. Returns the items."""
@@ -600,46 +600,112 @@ class NewItemEditorTests(ModMakerScreenTestCase):
             self.press(screen, "Delete")
         self.assertNotIn("units", screen.data)
 
-    def test_the_menu_of_a_new_item_stays_until_the_player_uses_or_leaves_it(self):
+    def type_name(self, screen, name):
+        """Replace the selected name in the row, and press Enter."""
+        for key, char in (*((pygame.K_UNKNOWN, char) for char in name), (pygame.K_RETURN, "")):
+            screen.handle_events([pygame.event.Event(pygame.KEYDOWN, key=key, mod=0, unicode=char)])
+
+    def test_the_cross_deletes_a_new_item_and_the_open_item_stays(self):
+        for category in mod_maker_items.KINDS:
+            with self.subTest(category=category):
+                screen = self.open(category=category)
+                for name in ("Probe One", "Probe Two"):
+                    mod_maker_items.add_item(screen, category, name, self.family(category, 1))
+                # Only the new items show, so that no scroll hides them.
+                screen.search.set_text("Probe")
+                screen.draw(self.surface)
+                with mock.patch.object(dialogs, "ask_yes_no", side_effect=lambda _title, _text, done, **_options: done(True)) as ask_yes_no:
+                    self.click(screen, screen.item_rows["Probe One"].cross_rect.center, button=3)
+                    ask_yes_no.assert_not_called()
+                    self.click(screen, screen.item_rows["Probe One"].cross_rect.center)
+                    ask_yes_no.assert_called_once()
+                self.assertEqual((set(screen.data[category]), screen.item), ({"Probe Two"}, "Probe Two"))
+                # The player can only delete and rename what the mod itself adds.
+                screen.search.set_text("")
+                self.assertFalse(any(isinstance(row, mod_maker_list.OwnRow) for key, row in screen.item_rows.items() if key != "Probe Two"))
+
+    def test_a_click_on_the_name_of_an_open_new_item_renames_it(self):
+        for category in mod_maker_items.KINDS:
+            with self.subTest(category=category):
+                screen = self.open(category=category)
+                for name in ("Probe One", "Probe Two"):
+                    mod_maker_items.add_item(screen, category, name, self.family(category, 1))
+                screen.search.set_text("Probe")
+                self.click(screen, screen.item_rows["Probe One"].name_rect.center)
+                self.assertEqual((screen.item, screen.name_edit.is_active), ("Probe One", False))
+                screen.name_edit._last_click = None, 0
+                self.click(screen, screen.item_rows["Probe One"].name_rect.center)
+                self.assertTrue(screen.name_edit.is_active)
+                screen.draw(self.surface)
+                with mock.patch.object(dialogs, "show_error") as show_error:
+                    self.type_name(screen, "Probe Two")
+                    show_error.assert_called_once()
+                self.type_name(screen, " B")
+                self.assertEqual((list(screen.data[category]), screen.item), (["Probe Two B", "Probe Two"], "Probe Two B"))
+                self.assertIn("Probe Two B", self.names(screen))
+                self.assertNotIn("Probe One", self.names(screen))
+                screen.draw(self.surface)
+
+    def test_a_renamed_item_keeps_its_levels_research_and_image(self):
+        turn_on(self.mod_id)
         screen = self.open(category="units")
-        for name in ("Probe One", "Probe Two"):
-            mod_maker_items.add_item(screen, "units", name, self.family("units", 2))
-        # Only the new units show, so that no scroll hides them.
-        screen.search.set_text("Probe")
+        mod_maker_items.add_item(screen, "units", "Probe Tank", self.family("units", 2))
+        screen.type_levels("2")
+        screen.set_image(pygame.Surface((12, 9), pygame.SRCALPHA))
+        screen.type_value(("units", "Probe Tank II", "health"), "4")
+        screen.type_value(("research", "probe_tank", "cost"), "5")
+        screen.set_change(("research_display", "probe_tank", "row"), 1)
+        self.assertTrue(screen.save())
+        before = {name: self.data_file(name) for name in ("units", "research", "research_display")}
+        image = lambda name: os.path.join(mod_loader.mod_path(self.mod_id), "assets", *mod_maker_items.image_name("units", name).split("/"))
 
-        def open_menu(name):
-            position = screen.item_rows[name].rect.center
-            self.assertTrue(screen.has_secondary_action_at(position))
-            self.click(screen, position, button=3)
-            screen.draw(self.surface)
-            return screen.menu
-        # The menu opens below the mouse, so it covers no item above.
-        menu = open_menu("Probe Two")
-        screen.handle_events([pygame.event.Event(pygame.MOUSEMOTION, pos=(900, 500), rel=(1, 1), buttons=(0, 0, 0))])
-        self.assertIs(screen.menu, menu)
-        # A right click on another item moves the menu there. Another click closes it and does nothing else.
-        self.assertIsNot(open_menu("Probe One"), menu)
-        with mock.patch.object(dialogs, "ask_string") as ask_string:
-            self.click(screen, next(el for el in screen.elements if getattr(el, "text", None) == "New Unit").rect.center)
-            ask_string.assert_not_called()
-        self.assertEqual((screen.menu, screen.listening_for), (None, False))
+        screen.show_level("Probe Tank II")
+        # Only other capital letters, and then another name.
+        for old, new in (("Probe Tank", "Probe tank"), ("Probe tank", "Sample Tank")):
+            self.assertTrue(mod_maker_items.rename_item(screen, old, new))
+            self.assertEqual((screen.item, screen.level), (new, f"{new} II"))
+            self.assertTrue(screen.has_unsaved_changes())
+            self.assertTrue(screen.save())
+            self.assertFalse(screen.has_unsaved_changes())
+            self.assertEqual([name for name in os.listdir(os.path.dirname(image(new)))], [os.path.basename(image(new))])
+        self.assertEqual(self.data_file("units"), {"Sample Tank": before["units"]["Probe Tank"], "Sample Tank II": before["units"]["Probe Tank II"]})
+        for name in ("research", "research_display"):
+            self.assertEqual(self.data_file(name), {"sample_tank": before[name]["probe_tank"]})
+        library = queries.get_unit_library()
+        self.assertEqual((library["Sample Tank II"]["health"], "Probe Tank I" in library), (4, False))
+        self.assertIsNone(mod_loader.read_mod(screen.mod.path).error)
 
-        open_menu("Probe One")
-        self.assertTrue(screen.listening_for)
-        screen.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0, unicode="")])
-        self.assertEqual((screen.menu, screen.done), (None, False))
-        row = open_menu("Probe One").rows[0]
-        with mock.patch.object(dialogs, "ask_yes_no") as ask_yes_no:
-            self.click(screen, row.rect.center)
-            ask_yes_no.assert_called_once()
-        self.assertIsNone(screen.menu)
-        # A unit of the game has no menu.
-        screen.search.set_text("")
-        self.assertFalse(screen.has_secondary_action_at(next(row for key, row in screen.item_rows.items() if "Probe" not in key).rect.center))
+        # The old name before Save leaves nothing to save.
+        mod_maker_items.rename_item(screen, "Sample Tank", "Other Tank")
+        mod_maker_items.rename_item(screen, "Other Tank", "Sample Tank")
+        self.assertFalse(screen.has_unsaved_changes())
 
-    def test_the_menu_stays_on_the_screen(self):
-        menu = mod_maker.ContextMenu((self.surface.get_width() - 5, self.surface.get_height() - 5), [("Delete", None, True)], None)
-        self.assertTrue(self.surface.get_rect().contains(menu.rect))
+    def test_two_items_can_swap_their_names_and_images(self):
+        screen = self.open(category="units")
+        colors = {"Probe One": (200, 0, 0), "Probe Two": (0, 0, 200)}
+        for name, color in colors.items():
+            mod_maker_items.add_item(screen, "units", name, self.family("units", 1))
+            image = pygame.Surface((4, 4), pygame.SRCALPHA)
+            image.fill(color)
+            screen.set_image(image)
+        self.assertTrue(screen.save())
+        for old, new in (("Probe One", "Probe"), ("Probe Two", "Probe One"), ("Probe", "Probe Two")):
+            self.assertTrue(mod_maker_items.rename_item(screen, old, new))
+        shown = lambda: [tuple(screen.content.image("units", name).get_at((1, 1)))[:3] for name in colors]
+        swapped = [colors["Probe Two"], colors["Probe One"]]
+        self.assertEqual(shown(), swapped)
+        self.assertTrue(screen.save())
+        self.assertEqual(shown(), swapped)
+        screen = self.open(category="units")
+        self.assertEqual(shown(), swapped)
+
+    def test_a_new_name_can_correct_an_item(self):
+        write_mod_file(self.mod_id, "data/units.json", {"Probe Tank II": {"based_on": self.family("units", 1)}})
+        screen = self.open(category="units", item="Probe Tank II")
+        self.assertTrue(screen.problem())
+        self.assertTrue(mod_maker_items.rename_item(screen, "Probe Tank II", "Probe Tank"))
+        self.assertIsNone(screen.problem())
+        self.assertEqual(set(screen.data["units"]), {"Probe Tank"})
 
     def test_the_image_of_a_new_item_is_saved_with_the_mod(self):
         for category in mod_maker_items.KINDS:

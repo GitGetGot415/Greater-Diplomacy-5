@@ -6,7 +6,7 @@ value current. data/mod_changes.py owns the format of the changes and their effe
 
 import copy
 import os
-import shutil
+from pathlib import Path
 from typing import NamedTuple
 
 import pygame
@@ -18,8 +18,8 @@ from data import mod_changes, mod_code, mod_items, queries
 from data.io import mod_assets
 from data.platform import downloads_dir, sync_persisted_dir
 from screens.editors import mod_maker_items, mod_maker_pages, mod_maker_research
-from screens.editors.mod_maker_list import (ACCENT_COLORS, BUTTON_COLORS, CHANGED_COLOR, PLAIN_COLORS, ContextMenu, EditorTab, EditorTabRow,
-                                            MenuRow)
+from screens.editors.mod_maker_list import (ACCENT_COLORS, BUTTON_COLORS, CHANGED_COLOR, PLAIN_COLORS, EditorTab, EditorTabRow,
+                                            MenuRow, NameEdit, OwnRow, is_shortcut)
 from ui import dialogs, sound_effects
 from ui.background_styles import EDITOR_PANEL_STYLES
 from ui.dialogs import file_exchange, pickers
@@ -30,7 +30,7 @@ from ui.navigation.screen import Screen
 from ui.rendering import symbol_loader
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
-from ui.widgets.ui_elements import (OVERLAY_BUTTON_GAP, OVERLAY_BUTTON_SIZE, Button, TextField, draw_pixel_background, make_back_button,
+from ui.widgets.ui_elements import (OVERLAY_BUTTON_GAP, OVERLAY_BUTTON_SIZE, TextField, draw_pixel_background, make_back_button,
                                     make_info_button, make_overlay_buttons)
 
 # The mod that the player opened last in this session. Edit buttons in the game open this mod.
@@ -184,6 +184,7 @@ class ModMakerScreen(ModalScreen):
         self.controller = None
         self.mod = None
         self._pages = {}
+        self.name_edit = NameEdit(self)
         #: The open items, from left to right, and the one that the player sees. The details are not one of them.
         self.editor_tabs, self.active_tab = [], None
         self.category = "details"
@@ -226,6 +227,7 @@ class ModMakerScreen(ModalScreen):
         self._reveals = False
         #: (tab, time) of the last click on an item, to find a double click.
         self._last_click = None, 0
+        self.name_edit = NameEdit(self)
         area = self.list_rect
         self.search = TextField(area.x + self.LIST_PAD, area.y + self.LIST_CAPTION_H, area.width - 2 * self.LIST_PAD, self.SEARCH_H,
                                 on_change=self._search)
@@ -369,19 +371,22 @@ class ModMakerScreen(ModalScreen):
 
     def _write_files(self):
         """Write the images and sounds that changed. Files that the mod got from outside the Mod Maker stay."""
+        targets = {name: mod_loader.asset_path(self.mod.id, name) for name in self.files}
+        # Read every file first. The image of a renamed item comes from a file that this save removes or replaces.
+        changed = {name: source if isinstance(source, pygame.Surface) else Path(source).read_bytes()
+                   for name, source in self.files.items() if source != targets[name]}
         for name in self._saved_files.keys() - self.files.keys():
             if os.path.isfile(self._saved_files[name]):
                 os.remove(self._saved_files[name])
-        for name, source in self.files.items():
-            target = mod_loader.asset_path(self.mod.id, name)
-            if source == target:
-                continue
+        for name, source in changed.items():
+            target = targets[name]
             os.makedirs(os.path.dirname(target), exist_ok=True)
             if isinstance(source, pygame.Surface):
                 pygame.image.save(source, target)
             else:
-                shutil.copyfile(source, target)
+                Path(target).write_bytes(source)
             self.files[name] = target
+        self.content.clear_images()
 
     def export(self):
         if self.save(retry=self.export):
@@ -720,8 +725,6 @@ class ModMakerScreen(ModalScreen):
         return rects
 
     def refresh_ui(self):
-        #: The open right-click menu, and the item that it belongs to.
-        self.menu = self._menu_item = None
         self.elements = [make_back_button(self.exit_screen, pos=(self.HEADER_GAP, self.HEADER_GAP))]
         if self.mod is None:
             return
@@ -844,14 +847,31 @@ class ModMakerScreen(ModalScreen):
         for index, y in self.pane_rows("items", len(items), rect.y, rect.height, self.ITEM_ROW_H):
             label, key, depth, is_open = items[index]
             area, options = pygame.Rect(rect.x, y, rect.width - self.SCROLLBAR_W, self.ITEM_ROW_H), {"depth": depth, "is_open": is_open}
-            row = (self.page and self.page.make_row(area, label, key, **options)
-                   or MenuRow(area, label, key == self.item, lambda k=key: self.select_row(k), sound_kind="select_sub_category",
-                              icon=self._icon(key, self.category), **options))
+            options["icon"] = self._icon(key, self.category)
+            select, actions = lambda k=key: self.select_row(k), self._row_actions(key)
+            if actions:
+                delete, rename = actions
+                row = OwnRow(area, label, key == self.item, select, delete, lambda k=key, start=rename: self._click_name(k, start), **options)
+            else:
+                row = MenuRow(area, label, key == self.item, select, sound_kind="select_sub_category", **options)
             self.item_rows[key] = row
             self.add_pane_row("items", row)
+        self.name_edit.place()
         for rows, y in zip(self._list_buttons(), (self.search.rect.bottom + self.LIST_PAD, rect.bottom + self.LIST_PAD // 2)):
             for index, buttons in enumerate(rows):
                 self._add_list_buttons(y + index * self.LIST_BUTTON_STEP, buttons)
+
+    def _row_actions(self, key):
+        """(delete, rename) of an item that the mod itself has, or None for another item."""
+        if self.page:
+            return self.page.row_actions(key)
+        if (self.category, key) in self.content.additions:
+            return lambda: mod_maker_items.start_delete_item(self, key), lambda: mod_maker_items.start_rename_item(self, key)
+        return None
+
+    def _click_name(self, key, start_rename):
+        is_open = key == self.item or self.page is not None and key in self.page.marked_rows()
+        self.name_edit.click(key, is_open, start_rename)
 
     def _add_list_buttons(self, y, buttons):
         """Add one row of buttons. They share the width of the list, but a "?" button at the left is only a square."""
@@ -1071,48 +1091,23 @@ class ModMakerScreen(ModalScreen):
             button.set_colors(*BUTTON_COLORS[color])
         return button
 
-    def _item_with_menu_at(self, position):
-        """The key of the list item at a place, if this item has a right-click menu. Otherwise None."""
-        if self.category == "details" or not self.pane_rects()["items"].collidepoint(position):
-            return None
-        return next((key for key, row in self.item_rows.items() if row.rect.collidepoint(position) and self._item_menu(key)), None)
-
-    def _item_menu(self, key):
-        """(label, callback, enabled) of the choices of a right click on an item."""
-        if (self.category, key) in self.content.additions:
-            return (("Delete", lambda: mod_maker_items.start_delete_item(self, key), True),)
-        return ()
-
     def has_secondary_action_at(self, position):
-        # On a phone, holding a finger on the item is the right click, or it starts to drag a file.
-        return self._item_with_menu_at(position) is not None or self.page is not None and self.page.can_drag_at(position)
-
-    def _open_menu(self, item, position):
-        self.menu = ContextMenu(position, self._item_menu(item), self._close_menu)
-        self._menu_item = item
-        self._cover_buttons()
-
-    def _close_menu(self):
-        self.menu = self._menu_item = None
-        self._cover_buttons()
-
-    def _cover_buttons(self):
-        """Show no hover color on the buttons under the menu."""
-        for element in self.elements:
-            if isinstance(element, Button):
-                element.hover_blocker = self.menu
+        # On a phone, holding a finger on a file starts to drag it.
+        return self.page is not None and self.page.can_drag_at(position)
 
     @property
     def listening_for(self):
-        # The menu and a drag use every key, so that Escape stops only them.
-        return (self.menu is not None or self.page is not None and self.page.dragged_item is not None
+        # A drag uses every key, so that Escape stops only the drag.
+        return (self.page is not None and self.page.dragged_item is not None
                 or self.shows_research and self.research_view.is_dragging or super().listening_for)
 
     def handle_events(self, events):
         for event in events:
-            view = self.menu or self.page or self.shows_research and self.research_view
-            used = view and view.handle_event(event)
-            if not used and self.mod is not None and mod_maker_pages.is_shortcut(event, pygame.K_s):
+            used = self.name_edit.handle_event(event)
+            if not used and not self.name_edit.is_active:
+                view = self.page or self.shows_research and self.research_view
+                used = view and view.handle_event(event)
+            if not used and self.mod is not None and is_shortcut(event, pygame.K_s):
                 self._press_save()
             elif not used:
                 super().handle_events([event])
@@ -1138,14 +1133,12 @@ class ModMakerScreen(ModalScreen):
             (self.page or self.research_view).cancel_drag()
 
     def additional_events(self, event):
-        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
-            item = self._item_with_menu_at(event.pos)
-            if item is not None:
-                self._open_menu(item, event.pos)
-                return
         self.route_pane_scroll(event)
 
     def handle_back_key(self):
+        if self.name_edit.is_active:
+            self.name_edit.cancel()
+            return
         if self.page and self.page.stop_finding():
             return
         # A code field uses Escape and every other key while the player types in it.
@@ -1165,7 +1158,7 @@ class ModMakerScreen(ModalScreen):
 
     def draw(self, surface):
         if self.mod is not None:
-            marked = {self._menu_item, *(self.page.marked_rows() if self.page else ())}
+            marked = self.page.marked_rows() if self.page else ()
             for key, row in self.item_rows.items():
                 row.is_marked = key in marked
                 # A dragged row shows only at the mouse, and its place stays free.
@@ -1174,8 +1167,6 @@ class ModMakerScreen(ModalScreen):
         Screen.draw(self, surface)
         if self.page:
             self.page.draw_over(surface)
-        if self.menu:
-            self.menu.draw(surface)
 
     def draw_elements(self, surface):
         self.draw_panes(surface, backdrops={"values": self._draw_values})

@@ -371,17 +371,17 @@ class CodePageTests(PageCase):
             slow, fast = FileBrowserScreen.DOUBLE_CLICK_MS + 1, 1
             # The first click opens the file, and a double click keeps its tab.
             click_name(war, slow)
-            self.assertEqual((screen.item, screen.active_tab.is_preview, screen.page.is_renaming), (war, True, False))
+            self.assertEqual((screen.item, screen.active_tab.is_preview, screen.name_edit.is_active), (war, True, False))
             click_name(war, fast)
-            self.assertEqual((screen.active_tab.is_preview, screen.page.is_renaming), (False, False))
+            self.assertEqual((screen.active_tab.is_preview, screen.name_edit.is_active), (False, False))
             click_name(war, slow)
-        self.assertTrue(screen.page.is_renaming)
+        self.assertTrue(screen.name_edit.is_active)
         # The part before the extension is selected, so typing replaces it. The code stays the same.
         for char in "sea":
             self.key(screen, pygame.K_UNKNOWN, char)
         self.assertEqual(self.labels(screen), ["main.py", "war.py"])
         self.key(screen, pygame.K_RETURN)
-        self.assertFalse(screen.page.is_renaming)
+        self.assertFalse(screen.name_edit.is_active)
         self.assertEqual((self.labels(screen), screen.item), (["main.py", "sea.py"], screen.code.path("sea.py")))
         self.assertEqual(self.shown(screen), "")
         self.assertEqual(self.code_files(), {"main.py": "", "war.py": ""})
@@ -406,7 +406,7 @@ class CodePageTests(PageCase):
                 else:
                     self.key(screen, pygame.K_s, mod=pygame.KMOD_CTRL)
                     self.assertEqual(set(self.code_files()), {"main.py", "sea.py"})
-                self.assertEqual((self.labels(screen), screen.page.is_renaming, screen.done), (sorted(("main.py", name)), False, False))
+                self.assertEqual((self.labels(screen), screen.name_edit.is_active, screen.done), (sorted(("main.py", name)), False, False))
 
     def test_a_click_that_ends_a_name_cannot_reach_a_row_that_moved(self):
         screen = self.make_files("a.py", "b.py", "c.py")
@@ -426,13 +426,13 @@ class CodePageTests(PageCase):
         with mock.patch.object(dialogs, "show_error") as show_error:
             self.rename(screen, screen.code.path("war.py"), "main")
             show_error.assert_called_once()
-        self.assertTrue(screen.page.is_renaming)
+        self.assertTrue(screen.name_edit.is_active)
         self.key(screen, pygame.K_UNKNOWN, "2")
         self.key(screen, pygame.K_RETURN)
         self.assertEqual(self.labels(screen), ["main.py", "main2.py"])
         # An empty name keeps the old one.
         self.rename(screen, screen.code.path("main2.py"), "")
-        self.assertEqual((self.labels(screen), screen.page.is_renaming), (["main.py", "main2.py"], False))
+        self.assertEqual((self.labels(screen), screen.name_edit.is_active), (["main.py", "main2.py"], False))
 
     def test_only_the_left_button_deletes_and_only_on_the_cross(self):
         screen = self.make_files("main.py", "war.py")
@@ -447,7 +447,7 @@ class CodePageTests(PageCase):
                                       pygame.event.Event(pygame.MOUSEMOTION, pos=name, rel=(40, 0), buttons=(1, 0, 0)),
                                       pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=name)])
             ask_yes_no.assert_not_called()
-            self.assertEqual((screen.menu, screen.page.dragged_item, screen.item), (None, None, screen.code.main))
+            self.assertEqual((screen.page.dragged_item, screen.item), (None, screen.code.main))
             self.click(screen, cross)
             ask_yes_no.assert_called_once()
         self.assertEqual(screen.item, screen.code.main)
@@ -553,12 +553,12 @@ class CodePageTests(PageCase):
         more = self.row(screen, "more")
         # The row beside the name opens the folder again, and the name can change.
         self.click(screen, (more.right - 5, more.centery))
-        self.assertEqual((len(self.labels(screen)), screen.page.is_renaming), (5, False))
-        screen.page._last_name_click = None, 0
+        self.assertEqual((len(self.labels(screen)), screen.name_edit.is_active), (5, False))
+        screen.name_edit._last_click = None, 0
         self.click(screen, screen.item_rows[screen.code.path("more")].name_rect.center)
-        self.assertTrue(screen.page.is_renaming)
+        self.assertTrue(screen.name_edit.is_active)
         self.click(screen, self.row(screen, "main.py").center)
-        self.assertEqual((len(self.labels(screen)), screen.page.folder, screen.page.is_renaming), (5, "", False))
+        self.assertEqual((len(self.labels(screen)), screen.page.folder, screen.name_edit.is_active), (5, "", False))
         # The search shows every file, also of a closed folder.
         screen.page.click_row(screen.code.path("more"))
         screen.search.set_text("names")

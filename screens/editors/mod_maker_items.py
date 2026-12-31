@@ -51,6 +51,10 @@ class DraftContent:
         self._additions = None
         self._libraries, self._families, self._research = {}, {}, None
 
+    def clear_images(self):
+        """Forget the loaded images, because a save can put another image in a file."""
+        self._images = {}
+
     def _read(self, cache_key):
         if cache_key not in self._shipped:
             self._shipped[cache_key] = queries.read_shipped_json(cache_key)
@@ -135,7 +139,7 @@ class DraftContent:
 
 
 # ============================================================================ #
-#                              MAKE AND DELETE                                 #
+#                          MAKE, RENAME, AND DELETE                            #
 # ============================================================================ #
 
 def start_new_item(maker, name=""):
@@ -180,6 +184,46 @@ def add_item(maker, category, name, based_on):
     maker.select_item(name)
 
 
+def start_rename_item(maker, name):
+    """Edit the name of a new item in its row."""
+    maker.name_edit.start(name, name, lambda new_name: rename_item(maker, name, new_name), mod_items.NAME_LENGTH)
+
+
+def rename_item(maker, name, new_name):
+    """Rename a new item, with the changes of its levels and research and with its image. Returns whether the name is possible."""
+    category, data = maker.category, maker.data
+    others = [other for other_category, other in maker.content.additions if (other_category, other) != (category, name)]
+    problem = mod_items.name_problem(new_name, others)
+    if problem:
+        dialogs.show_error(f"Rename {KINDS[category][0]}", problem)
+        return False
+    # A deleted item with the new name can still have changes in the draft.
+    remove_lost_changes(maker)
+    levels = {key: new_name + key[len(name):] for key in data[category]
+              if key == name or base_item_name_from_text(key) == name and (category, key) not in maker.content.additions}
+    _move_changes(data[category], levels)
+    old_tech, new_tech = mod_items.tech_key(name), mod_items.tech_key(new_name)
+    # An item with a mistake can have the name of another item, which keeps its research.
+    if old_tech not in map(mod_items.tech_key, others):
+        for file_name in (mod_changes.RESEARCH_FILE, mod_changes.DISPLAY_FILE):
+            _move_changes(data.get(file_name, {}), {old_tech: new_tech})
+    image = maker.files.pop(image_name(category, name), None)
+    if image is not None:
+        maker.files[image_name(category, new_name)] = image
+    maker.content.clear()
+    maker.move_tabs(category, {name: new_name})
+    maker.level = levels.get(maker.level, maker.level)
+    maker.select_item(new_name if maker.item == name else maker.item)
+    return True
+
+
+def _move_changes(changes, names):
+    """Give changes new names, {old: new}. They keep their order, which is the order of the list."""
+    moved = [(names.get(name, name), change) for name, change in changes.items() if name in names or name not in names.values()]
+    changes.clear()
+    changes.update(moved)
+
+
 def start_delete_item(maker, name):
     word = KINDS[maker.category][0]
     dialogs.ask_yes_no(f"Delete {word}", f"Delete {name}? Save deletes it from the mod.",
@@ -189,7 +233,8 @@ def start_delete_item(maker, name):
 def delete_item(maker, name):
     maker.files.pop(image_name(maker.category, name), None)
     maker.set_change((maker.category, name), None)
-    maker.select_item(None)
+    # Another open item stays open.
+    maker.select_item(maker.item)
 
 
 def remove_lost_changes(maker):

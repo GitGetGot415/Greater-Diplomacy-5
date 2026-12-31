@@ -382,9 +382,8 @@ class ResearchView:
 
     def hovered_node(self):
         """The button under the mouse that a click opens, or None."""
-        position, menu = pygame.mouse.get_pos(), self.maker.menu
-        if (not self.preview_rect.collidepoint(position) or menu and menu.rect.collidepoint(position)
-                or self.scroll.bar_drag or self._drag and self._drag["is_active"]):
+        position = pygame.mouse.get_pos()
+        if not self.preview_rect.collidepoint(position) or self.scroll.bar_drag or self._drag and self._drag["is_active"]:
             return None
         node = self._node_at(position)
         return node if node and (self.shows_all_levels or not self._is_open(node)) else None

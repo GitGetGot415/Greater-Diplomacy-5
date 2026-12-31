@@ -1,4 +1,4 @@
-"""The rows of the Mod Maker's list and tabs, their right-click menu, and dragging files between folders."""
+"""The rows of the Mod Maker's list and tabs, the field for a new name, and dragging files between folders."""
 
 from dataclasses import dataclass
 from typing import NamedTuple
@@ -6,10 +6,12 @@ from typing import NamedTuple
 import pygame
 
 import data.constants as c
+from ui import mobile_keyboard
 from ui.background_styles import EDITOR_PANEL_STYLES
+from ui.dialogs.file_browser_screen import FileBrowserScreen
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
-from ui.widgets.ui_elements import Button, draw_pixel_panel
+from ui.widgets.ui_elements import Button, TextField, draw_pixel_panel
 
 #: (normal, under the mouse) colors of the one accent color and of a plain button.
 ACCENT_COLORS = (0, 110, 185), (30, 145, 225)
@@ -21,6 +23,13 @@ SELECTED_ROW_COLOR, HOVER_ROW_COLOR = (66, 66, 72), (54, 54, 58)
 TAB_COLOR, TAB_EDGE_COLOR = (46, 46, 48), (24, 24, 25)
 #: The text of a tab or an item that the mod changes.
 CHANGED_COLOR = c.UI_COLORS["orange"][1]
+
+
+def is_shortcut(event, key):
+    """Whether an event is Ctrl, or Cmd on a Mac, with a key."""
+    # AltGr reports Ctrl and Alt, and some keyboards type a letter with it.
+    return (event.type == pygame.KEYDOWN and event.key == key and bool(event.mod & (pygame.KMOD_CTRL | pygame.KMOD_GUI))
+            and not event.mod & (pygame.KMOD_ALT | pygame.KMOD_SHIFT))
 
 
 class MenuRow(Button):
@@ -40,7 +49,7 @@ class MenuRow(Button):
         self.text_color = c.UI_TEXT_LIGHT
         #: Whether the row has a dot for changes that are not saved yet.
         self.unsaved = False
-        #: Whether the row is lit, because its right-click menu is open or new files go into this folder.
+        #: Whether the row is lit, because new files go into this folder.
         self.is_marked = False
         self.is_open = is_open
         self.indent = depth * self.INDENT
@@ -49,9 +58,7 @@ class MenuRow(Button):
         self._label = text_utils.fit_text(text, self.font, rect.width - self._text_x - self.RIGHT_W)
 
     def _is_hovered(self, rect):
-        mouse = pygame.mouse.get_pos()
-        covered = self.hover_blocker is not None and self.hover_blocker.rect.collidepoint(mouse)
-        return rect.collidepoint(mouse) and not covered and not self.disabled
+        return rect.collidepoint(pygame.mouse.get_pos()) and not self.disabled
 
     def draw(self, surface):
         if not self.visible:
@@ -135,14 +142,19 @@ class CrossRow(MenuRow):
         color = self.CROSS_COLORS[self._is_hovered(rect)]
         if color:
             draw_pixel_panel(surface, rect, color, None, gradient_strength=0.3, border_width=0)
+        # The color of a changed name is hard to see on a red button.
+        cross_color = c.UI_TEXT_LIGHT if self.CROSS_COLORS[0] else self.text_color
         x, y = rect.centerx - self.CROSS // 2, rect.centery - self.CROSS // 2
         for step in range(self.CROSS):
             for left in (step, self.CROSS - 1 - step):
-                surface.fill(self.text_color, (x + left, y + step, 2, 1))
+                surface.fill(cross_color, (x + left, y + step, 2, 1))
 
 
-class FileRow(CrossRow):
-    """A file or a folder in the list of code files. The cross deletes it, and a click on its name can rename it."""
+class OwnRow(CrossRow):
+    """Something that the mod itself has: a code file, a folder, or a new unit or building.
+
+    The cross deletes it, and a click on its name can rename it.
+    """
     TEXT_X = 30
     # Darker than a red button, because every row has one.
     CROSS_COLORS = (145, 0, 0), c.UI_COLORS["red"][0]
@@ -231,44 +243,94 @@ class EditorTabRow(CrossRow):
             surface.fill(ACCENT_COLORS[1], (self.rect.x, self.rect.y, self.rect.width - 1, 2))
 
 
-class ContextMenu:
-    """The choices of a right click. The menu stays where it opened until the player picks one or clicks somewhere else."""
-    WIDTH, ROW_H, PAD = 150, 28, 4
+class NameEdit:
+    """The player types a new name in a row of the list."""
 
-    def __init__(self, position, choices, on_close):
-        """`choices` has (label, callback, enabled) of each row."""
-        self.rect = pygame.Rect(position, (self.WIDTH, len(choices) * self.ROW_H + 2 * self.PAD))
-        self.rect.clamp_ip(pygame.Rect(0, 0, c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
-        self.on_close = on_close
-        self.rows = []
-        for index, (label, callback, enabled) in enumerate(choices):
-            rect = pygame.Rect(self.rect.x + self.PAD, self.rect.y + self.PAD + index * self.ROW_H, self.WIDTH - 2 * self.PAD, self.ROW_H)
-            row = MenuRow(rect, label, False, lambda pick=callback: self._pick(pick), sound_kind="click")
-            row.disabled = not enabled
-            self.rows.append(row)
+    def __init__(self, maker):
+        self.maker = maker
+        #: The row that gets a new name, or None.
+        self.key = None
+        self._field, self._name, self._on_name = None, None, None
+        #: (row, time) of the last click on a name, to find a double click.
+        self._last_click = None, 0
 
-    def _pick(self, callback):
-        self.on_close()
-        callback()
+    @property
+    def is_active(self):
+        return self.key is not None
+
+    def click(self, key, is_open, start):
+        """Click the name of a row. The first click opens the item, and the next one calls `start` to edit the name."""
+        now = pygame.time.get_ticks()
+        is_double = self._last_click[0] == key and now - self._last_click[1] <= FileBrowserScreen.DOUBLE_CLICK_MS
+        self._last_click = key, now
+        # A double click keeps the tab of an item, and it opens and closes a folder.
+        if is_open and not is_double:
+            start()
+        else:
+            self.maker.select_row(key)
+
+    def start(self, key, name, on_name, max_length, *, selected=None, is_valid_char=None):
+        """Edit a name. `on_name` uses the new one and returns whether that worked. The first `selected` letters are selected."""
+        for element in self.maker.elements:
+            if isinstance(element, TextField):
+                element.active = False
+        field = TextField(0, 0, 0, 0, name, max_length=max_length, font_preset="button_small", pad_x=4)
+        if is_valid_char:
+            field._valid_char = is_valid_char
+        field._place_caret(0)
+        field._place_caret(len(name) if selected is None else selected, extend=True)
+        field.active = True
+        self.key, self._field, self._name, self._on_name = key, field, name, on_name
+        self.maker.refresh_ui()
+
+    def place(self):
+        """Put the field on its row, after the screen built its rows again."""
+        row = self.maker.item_rows.get(self.key)
+        if row:
+            row.is_renaming = True
+            self._field.rect = row.field_rect()
+            self.maker.add_pane_row("items", self._field)
+
+    def cancel(self):
+        self.key = None
+        self.maker.refresh_ui()
+
+    def finish(self):
+        """Use the name that the player typed. Returns whether that worked. The player can correct a name with an error."""
+        name = self._field.text.strip()
+        if not name or name == self._name:
+            self.cancel()
+            return True
+        key, self.key = self.key, None
+        if self._on_name(name):
+            return True
+        self.key, self._field.active = key, True
+        return False
 
     def handle_event(self, event):
-        """Use an event. Returns whether the screen below must not get it."""
-        if event.type in (pygame.KEYDOWN, pygame.MOUSEWHEEL):
-            self.on_close()
-        elif event.type == pygame.MOUSEBUTTONDOWN and not self.rect.collidepoint(event.pos):
-            self.on_close()
-            # A right click on another item opens the menu of that item.
-            return event.button != 3
-        else:
-            for row in self.rows:
-                row.handle_event(event)
-        return True
-
-    def draw(self, surface):
-        style = EDITOR_PANEL_STYLES["mod_maker_list"]
-        draw_pixel_panel(surface, self.rect, style["color"], PLAIN_COLORS[1], gradient_strength=style["gradient_strength"], border_width=1)
-        for row in self.rows:
-            row.draw(surface)
+        """Use an event while the player types a name. Returns whether nothing else must get it."""
+        if not self.is_active:
+            return False
+        if event.type == mobile_keyboard.KEYBOARD_DISMISSED or event.type == pygame.KEYDOWN and event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+            self.finish()
+            return True
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+            self.cancel()
+            return True
+        if is_shortcut(event, pygame.K_s):
+            return not self.finish()
+        # The other buttons are the mouse wheel.
+        if event.type != pygame.MOUSEBUTTONDOWN or event.button > 3:
+            return False
+        pane = self.maker.pane_rects()["items"]
+        if self._field in self.maker.elements and self._field.rect.clip(pane).collidepoint(event.pos):
+            return False
+        # A click on something else keeps the new name, and then does its own work.
+        rows = list(self.maker.item_rows)
+        if not self.finish():
+            return True
+        # The new name can move the rows, so a click on the list could reach the wrong one.
+        return list(self.maker.item_rows) != rows and pane.collidepoint(event.pos)
 
 
 class DropTarget(NamedTuple):
