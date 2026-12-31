@@ -12,12 +12,14 @@ from data.migrations import (convert_historical_leader_images, convert_scenario_
                              normalize_cached_json_names, remove_legacy_game_setup_preferences)
 from data.runtime_rules import ActiveLibrary, for_world
 from data.ai_providers import LOCAL_PROVIDERS
+from data.number_utils import to_int
 from data.io import settings_schema, starting_defaults
 from data.mod_changes import change_content
 from data import queries
 
 
 # By mapping the path directly to the cache, we can automate loading and saving!
+# "default" names the starting default to use when the file is missing. "shipped_path" is a whole file to use instead.
 _JSON_CACHE = {
     "settings": {"path": c.SETTINGS_CONFIG_PATH, "data": None, "default": "settings_config.json"},
     "scenario_settings": {"path": "data/json/scenario_settings.json", "data": None, "default": "scenario_settings.json"},
@@ -29,7 +31,7 @@ _JSON_CACHE = {
     "shuffle_disabled_tracks": {"path": c.SHUFFLE_DISABLED_TRACKS_PATH, "data": None, "default": "shuffle_disabled_tracks.json"},
     "starting_song": {"path": c.STARTING_SONG_PATH, "data": None, "default": "starting_song.json"},
     "hildehrand_choice": {"path": c.HILDEHRAND_CHOICE_PATH, "data": None, "default": "hildehrand_choice.json"},
-    "historical_leaders": {"path": c.HISTORICAL_LEADERS_PATH, "data": None},
+    "historical_leaders": {"path": c.CUSTOM_HISTORICAL_LEADERS_PATH, "data": None, "shipped_path": c.HISTORICAL_LEADERS_PATH},
     "ai_responses": {"path": c.AI_RESPONSES_PATH, "data": None},
 }
 
@@ -227,13 +229,19 @@ def clear_json_caches():
     print("[SYSTEM] JSON Memory Caches Cleared.")
 
 
+def json_file_path(cache_key):
+    """The file that a library reads: the player's file, or the shipped file if the player has not saved one."""
+    entry = queries._JSON_CACHE[cache_key]
+    return entry["path"] if os.path.exists(entry["path"]) else entry.get("shipped_path", entry["path"])
+
+
 def _load_cached_json(cache_key, *, reload=False):
     """Helper function to handle file reading and caching dynamically."""
     cache_obj = queries._JSON_CACHE[cache_key]
     
     if cache_obj["data"] is None or reload:
         previous_data = cache_obj["data"]
-        file_path = cache_obj["path"]
+        file_path = json_file_path(cache_key)
         if reload:
             with open(file_path, "r", encoding="utf-8") as f:
                 cache_obj["data"] = json.load(f)
@@ -394,24 +402,17 @@ def save_historical_leader_timeline(data):
     queries.save_cached_json("historical_leaders", data)
 
 
-def _as_int(value, default=0):
-    """Best-effort int coercion for a timeline date component.
-
-    Entry dates are meant to be plain ints on disk (the editor's own Save
-    enforces that), but this is a hot path hit on every historical scenario
-    load -- a stray string (hand-edited JSON, a future format change, a bug
-    upstream) must never crash the whole game with a str/int comparison
-    TypeError. Anything that can't be read as a number quietly falls back to
-    `default` instead.
-    """
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return default
+def reset_historical_leader_timeline():
+    """Delete the player's timeline, so the shipped one applies again."""
+    entry = queries._JSON_CACHE["historical_leaders"]
+    if os.path.exists(entry["path"]):
+        os.remove(entry["path"])
+    entry["data"] = None
 
 
-def _historical_entry_date(entry):
-    return (_as_int(entry.get("year", 0)), _as_int(entry.get("month", 0)), _as_int(entry.get("day", 0)))
+def historical_entry_date(entry):
+    """The date of a timeline entry. A date part that is not a number counts as 0, so a hand-edited file loads."""
+    return (to_int(entry.get("year", 0)), to_int(entry.get("month", 0)), to_int(entry.get("day", 0)))
 
 
 def apply_historical_leader_timeline(nation_data, year, month, day):
@@ -434,7 +435,7 @@ def apply_historical_leader_timeline(nation_data, year, month, day):
     if not timeline:
         return
 
-    current = (_as_int(year), _as_int(month), _as_int(day))
+    current = (to_int(year), to_int(month), to_int(day))
     fields = ("name", "adjective", "color", "flag_data", "portrait_data", "leader_name", "leader_title")
 
     for country, entries in timeline.items():
@@ -442,8 +443,8 @@ def apply_historical_leader_timeline(nation_data, year, month, day):
             continue
 
         applicable = sorted(
-            (e for e in entries if _historical_entry_date(e) <= current),
-            key=_historical_entry_date,
+            (e for e in entries if historical_entry_date(e) <= current),
+            key=historical_entry_date,
         )
         if not applicable:
             continue

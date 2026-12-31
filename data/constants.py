@@ -1320,7 +1320,8 @@ HILDEHRAND_GRADIENT_MAX_STRENGTH = 3.0
 HILDEHRAND_GRADIENT_MIN_BANDS = 2
 HILDEHRAND_GRADIENT_MAX_BANDS = 64
 HISTORICAL_LEADERS_PATH = "data/json/historical_leaders.json"
-HISTORICAL_LEADERS_DEFAULT_PATH = "data/json/historical_leaders_DEFAULT.json"
+# The timeline that the player saves in the Historical Leaders Editor. It replaces the shipped one.
+CUSTOM_HISTORICAL_LEADERS_PATH = "data/json/historical_leaders_custom.json"
 
 # ==========================================
 # HISTORY & SAVING SETTINGS

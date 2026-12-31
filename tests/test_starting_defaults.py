@@ -59,6 +59,23 @@ class StartingDefaultsTests(unittest.TestCase):
                     self.assertEqual(queries._load_cached_json(key), saved)
                     get.assert_not_called()
 
+    def test_historical_leaders_use_the_players_file_until_reset(self):
+        shipped = {"Fixture": [{"year": 1, "name": "Shipped"}]}
+        custom = {"Fixture": [{"year": 1, "name": "Custom"}]}
+        with tempfile.TemporaryDirectory() as temporary:
+            shipped_path, custom_path = Path(temporary, "shipped.json"), Path(temporary, "custom.json")
+            shipped_path.write_text(json.dumps(shipped), encoding="utf-8")
+            entry = {"path": str(custom_path), "shipped_path": str(shipped_path), "data": None}
+            with mock.patch.dict(queries._JSON_CACHE, {"historical_leaders": entry}):
+                self.assertEqual(queries.get_historical_leader_timeline(), shipped)
+                queries.save_historical_leader_timeline(custom)
+                entry["data"] = None
+                self.assertEqual(queries.get_historical_leader_timeline(), custom)
+                self.assertEqual(json.loads(shipped_path.read_text(encoding="utf-8")), shipped)
+                queries.reset_historical_leader_timeline()
+                self.assertEqual(queries.get_historical_leader_timeline(), shipped)
+                self.assertFalse(custom_path.exists())
+
     def test_first_use_general_settings_and_keybinds(self):
         default = {"keybinds": {"BACK": None}, "music_volume": 0.23, "show_fps": True}
         with mock.patch.object(keybind_io.os.path, "exists", return_value=False), \
