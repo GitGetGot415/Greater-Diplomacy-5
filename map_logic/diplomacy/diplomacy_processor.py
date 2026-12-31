@@ -12,6 +12,7 @@ from map_logic.diplomacy import (
     faction_actions, faction_leadership, global_rules, guarantees, military_attaches, peace_scope, puppet_actions, ratification, restrictions, treaty_effects, volunteers, war_actions, war_calls
 )
 from map_logic.diplomacy.diplomacy_messages import (
+    ALREADY_PENDING,
     get_pending, get_pending_action, send_message, send_treaty_message, forward_message,
     get_response, get_response_map, set_response, clear_response, RESPONSE_ACCEPT,
     FORWARD_ACTION, has_queued_forward, cancel_queued_forward, automatic_decline_text,
@@ -77,7 +78,7 @@ def _submit_diplomacy_action(context, player_name, target_name, action_type, cus
     pending = nation_data[player_name].get("pending_diplomacy", {})
     current_action = get_pending_action(nation_data, player_name, target_name)
     if current_action == action_type:
-        return diplomacy_messages.ALREADY_PENDING
+        return ALREADY_PENDING
     if current_action is not None:
         # NEW: Allow upgrading a drafted text message into a formal diplomatic action
         info = pending.get(target_name, {})
@@ -91,7 +92,7 @@ def _submit_diplomacy_action(context, player_name, target_name, action_type, cus
             pass # Safe to overwrite an executed unilateral action
         else:
             # Prevents declaring war while an alliance request is pending, etc.
-            return diplomacy_messages.ALREADY_PENDING
+            return ALREADY_PENDING
 
     available = availability(context, player_name, target_name, action_type, phase="send" if send_now else "draft",
                              allow_member_disband=allow_member_disband)
