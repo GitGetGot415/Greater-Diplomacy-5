@@ -53,6 +53,8 @@ def unit_roster_row(profile, province, nation_data, is_combat, *, library=None):
     stats = library.get(profile.get("type", ""), {})
     damage = combat_rules.effective_damage_multiplier(profile, nation_data, province=province if is_combat else None)
     defense = combat_rules.defense_multiplier(profile, nation_data) if is_combat else 1
+    # The unit's own attack replaces that of the library.
+    bombard = queries.get_bombardment_stats(stats) and queries.get_bombardment_stats({**stats, **profile})
     return {
         "profile": profile,
         "attack": profile.get("attack", 0) * damage,
@@ -60,9 +62,7 @@ def unit_roster_row(profile, province, nation_data, is_combat, *, library=None):
         "speed": queries.unit_movement_speed(profile),
         "fort": queries.get_fort_defense_bonus(
             province, profile, nation_data, combat_active=is_combat),
-        "bombard": (profile.get("bombard_attack", stats.get("bombard_attack", 0)) * damage,
-                     profile.get("bombard_range", stats.get("bombard_range", 0)))
-                   if "bombard_attack" in stats else None,
+        "bombard": (bombard[0] * damage, bombard[1]) if bombard else None,
     }
 
 

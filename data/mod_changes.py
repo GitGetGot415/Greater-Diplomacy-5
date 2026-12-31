@@ -406,7 +406,9 @@ def apply_changes(cache_key, library, mods, report=lambda mod_id, file_name, mes
 
 
 def _change_fields(library, members, name, fields, file_name, messages):
-    for field, change in fields.items():
+    # A unit without a bombardment attack starts from its regular attack. That is the value before this list of changes,
+    # as the Mod Maker shows it, so the order in the file makes no difference.
+    for field, change in sorted(fields.items(), key=lambda item: item[0] != "bombard_attack"):
         if field in mod_items.ITEM_FIELDS and mod_items.is_new_item(fields):
             continue
         error, changed = f"there is no {field}", False
@@ -433,9 +435,6 @@ def change_field(entry, field, change):
     if owner is None:
         owner, key = entry, field
     owner[key] = changed_value(float(value) if field in DECIMAL_STATS else value, change, minimum=minimum)
-    if field == "bombard_range" and owner[key]:
-        # The game shows and uses both stats together.
-        owner.setdefault("bombard_attack", entry["attack"])
     return True
 
 

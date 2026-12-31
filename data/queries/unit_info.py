@@ -682,6 +682,18 @@ def get_bombardment_range(unit_type, stats=None, *, context=None):
     return c.BOMBARDMENT_UNITS.get(get_base_unit_name(unit_type, context=context), 0)
 
 
+def get_bombardment_attack(stats):
+    """The bombardment attack in a unit's stats. A unit without its own value uses its regular attack."""
+    return stats.get("bombard_attack", stats.get("attack", 0))
+
+
+def get_bombardment_stats(stats):
+    """(attack, range) for the display of a unit's stats, or None for a unit without bombardment."""
+    if "bombard_attack" not in stats and not stats.get("bombard_range"):
+        return None
+    return get_bombardment_attack(stats), stats.get("bombard_range", 0)
+
+
 def get_ordinal(n):
     """Returns the ordinal string for an integer."""
     if 11 <= (n % 100) <= 13:

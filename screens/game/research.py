@@ -482,10 +482,10 @@ class ResearchDetailsScreen(ModalScreen):
                 )
                 y_off += self.modal_body_line_step
 
-                if 'bombard_attack' in s:
+                bombard = queries.get_bombardment_stats(s)
+                if bombard:
                     draw_bombardment_stats(
-                        surface, font_small,
-                        s.get('bombard_attack', 0), s.get('bombard_range', 0),
+                        surface, font_small, *bombard,
                         text_x, y_off, c.UI_TEXT_LIGHT
                     )
                     y_off += self.modal_body_line_step

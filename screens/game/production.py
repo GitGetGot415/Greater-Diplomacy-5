@@ -847,11 +847,11 @@ class Production_Screen(Screen):
                         x, text_y, BAR_STAT_COLOR, labeled=False
                     )
 
-                    if 'bombard_attack' in stats:
+                    bombard = queries.get_bombardment_stats(stats)
+                    if bombard:
                         x = draw_stat_separator(surface, bar_font, x, text_y)
                         x = draw_bombardment_stats(
-                            surface, bar_font,
-                            stats.get('bombard_attack', 0), stats.get('bombard_range', 0),
+                            surface, bar_font, *bombard,
                             x, text_y, BAR_STAT_COLOR, base_text="", labeled=False
                         )
 

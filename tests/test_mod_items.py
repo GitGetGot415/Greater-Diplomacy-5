@@ -1,6 +1,7 @@
 """New units and buildings of mods must copy the game's own ones, keep working in a game, and never stop it."""
 
 import copy
+import itertools
 import json
 import unittest
 from pathlib import Path
@@ -16,7 +17,9 @@ import mod_loader
 from data import migrations, mod_changes, mod_items, queries, research_display
 from data.map import load_map
 from data.runtime_rules import RuntimeRules
+from map_logic.system32 import combat_rules
 from screens.editors import mod_maker_items
+from ui.panels.sidebar_info import unit_roster_row
 from ui.rendering import symbol_loader
 
 
@@ -506,9 +509,39 @@ class SpecialStatTests(unittest.TestCase):
         name = next(name for name, stats in self.library.items() if "naval_unit" in stats and not stats.get("air_role") and "bombard_range" not in stats)
         stats = copy.deepcopy(self.library[name])
         self.assertTrue(mod_changes.change_field(stats, "bombard_range", {"set": 2}))
-        self.assertEqual((stats["bombard_range"], stats["bombard_attack"]), (2, stats["attack"]))
+        self.assertEqual(queries.get_bombardment_stats(stats), (stats["attack"], 2))
         self.assertFalse(mod_changes.change_field(stats, "air_attack_multiplier", {"set": 2}))
         self.assertNotIn("air_attack_multiplier", stats)
+
+    def test_the_order_of_changes_makes_no_difference_to_a_bombardment(self):
+        name = next(name for name, stats in self.library.items() if stats["attack"] and "naval_unit" in stats and not stats.get("air_role")
+                    and queries.get_bombardment_stats(stats) is None)
+        attack = self.library[name]["attack"]
+        fields = {"bombard_range": {"set": 2}, "attack": {"multiply": 3}}
+        # Without a change of its own, the bombardment attack is the final regular attack.
+        for own, expected in (({}, 3 * attack), ({"bombard_attack": {"multiply": 2}}, 2 * attack), ({"bombard_attack": {"set": 0}}, 0)):
+            for order in itertools.permutations((fields | own).items()):
+                with self.subTest(order=order):
+                    library = copy.deepcopy(self.library)
+                    mod_changes.apply_changes("unit_library", library, [mod(units={name: dict(order)})])
+                    self.assertEqual(queries.get_bombardment_stats(library[name]), (expected, 2))
+        # The changes can also come from two mods.
+        library = copy.deepcopy(self.library)
+        mods = [mod(field, units={name: {field: change}}) for field, change in fields.items()]
+        mod_changes.apply_changes("unit_library", library, mods)
+        self.assertEqual(queries.get_bombardment_stats(library[name]), (3 * attack, 2))
+
+    def test_a_unit_without_its_own_bombardment_attack_shows_the_damage_that_it_does(self):
+        library = {"Gun": {"attack": 80, "defense": 0, "health": 1000, "bombard_range": 1}}
+        with mock.patch.object(queries, "get_unit_library", return_value=library):
+            gun, target = (queries.create_unit_dict("Gun", owner, library) for owner in "AB")
+            # The attack of the unit can differ from the library, for example after training.
+            gun["attack"] = 90
+            nations = {"A": {}, "B": {}}
+            shown, distance = unit_roster_row(gun, {}, nations, False)["bombard"]
+            [(_targets, damage)] = combat_rules.damage_shots([gun], [target], nation_data=nations, attack_field="bombard_attack")
+        self.assertEqual((shown, distance), (damage, 1))
+        self.assertGreater(shown, 0)
 
     def test_an_air_multiplier_keeps_its_fraction(self):
         name = next(name for name, stats in self.library.items() if stats.get("air_role"))

@@ -376,8 +376,7 @@ def evaluate(names, unit_library, ctx):
         if bomb_range:
             # Bombardment fires outside the combat-width cap and draws no return
             # fire, so it is added on top rather than replacing the melee value.
-            bombard_attack = effective_attack(
-                float(stats.get("bombard_attack", stats.get("attack", 0))), ctx)
+            bombard_attack = effective_attack(float(queries.get_bombardment_attack(stats)), ctx)
             combat += ai_tuning.AI_W_BOMBARD * (bombard_attack / mean_attack) * bomb_range
 
         naval = bool(stats.get("naval_unit", False))
