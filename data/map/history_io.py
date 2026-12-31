@@ -297,18 +297,47 @@ class _GzipText:
         return b"".join((*self._chunks, compressor.compress(end.encode("utf-8")), compressor.flush()))
 
 
+#: The compressed file before its first turn and after its last one.
+_HISTORY_START = '{"_history_format":' + dump_compact_text(DELTA_FORMAT) + ',"turns":['
+_HISTORY_END = "]}"
+
+
 class HistoryEncoder:
     """Keep the compressed history between saves, so each save encodes only new turns.
 
-    A snapshot must not change after its first save.
+    A snapshot must not change after its first save or load. Call forget or
+    restart for a snapshot that must change.
     """
 
     def __init__(self):
-        self._restart()
+        self.restart()
 
-    def _restart(self):
+    def restart(self):
+        """Encode every turn again at the next save."""
         self._turns = []
-        self._deltas = _GzipText('{"_history_format":' + dump_compact_text(DELTA_FORMAT) + ',"turns":[')
+        self._loaded_file = None
+        self._deltas = _GzipText(_HISTORY_START)
+
+    def resume(self, loaded_file, history):
+        """Continue from the bytes of the compressed file that this history was read from."""
+        self.restart()
+        self._turns = list(history.items())
+        self._loaded_file = loaded_file
+
+    def forget(self, snapshot):
+        """Encode every turn again if an earlier save or load holds this changed snapshot."""
+        if any(held is snapshot for _turn, held in self._turns):
+            self.restart()
+
+    def _continue_loaded_file(self):
+        """Take the turns of the loaded file over as text, without comparing them again."""
+        text = gzip.decompress(self._loaded_file).decode("utf-8")
+        self._loaded_file = None
+        if text.startswith(_HISTORY_START) and text.endswith(_HISTORY_END):
+            self._deltas = _GzipText(text[:-len(_HISTORY_END)])
+        else:
+            # An older file can hold full snapshots or other spacing.
+            self.restart()
 
     def _continues_with(self, turns):
         return len(self._turns) <= len(turns) and all(
@@ -319,7 +348,9 @@ class HistoryEncoder:
         """Return the first snapshot and the changes for each later turn, compressed."""
         turns = list(history.items())
         if not self._continues_with(turns):
-            self._restart()
+            self.restart()
+        if self._loaded_file is not None:
+            self._continue_loaded_file()
         try:
             for turn, snapshot in turns[len(self._turns):]:
                 separator = "," if self._turns else ""
@@ -328,9 +359,9 @@ class HistoryEncoder:
                 self._turns.append((turn, snapshot))
         except BaseException:
             # The stream can hold part of a turn that is not in the list.
-            self._restart()
+            self.restart()
             raise
-        return self._deltas.finished("]}")
+        return self._deltas.finished(_HISTORY_END)
 
 
 def _write_compressed_history(save_path, history, encoder):
@@ -384,9 +415,13 @@ def write(save_path, history, compress=True, encoder=None):
     return target
 
 
-def read(load_path):
-    """Load independent full snapshots, compressed or plain."""
-    return _read(load_path, map_only=False)
+def read(load_path, encoder=None):
+    """Load independent full snapshots, compressed or plain.
+
+    The game's HistoryEncoder then continues from a compressed file, so the
+    first save does not encode the loaded turns again.
+    """
+    return _read(load_path, map_only=False, encoder=encoder)
 
 
 def read_map_turns(load_path):
@@ -394,7 +429,7 @@ def read_map_turns(load_path):
     return _read(load_path, map_only=True)
 
 
-def _read(load_path, *, map_only):
+def _read(load_path, *, map_only, encoder=None):
     """Load history data. Return an empty dictionary when no file is usable.
 
     A corrupt or unreadable history costs the timeline, not the save, so this
@@ -410,7 +445,11 @@ def _read(load_path, *, map_only):
         try:
             with opener(path) as f:
                 payload = json.load(f)
-            return decode_history(payload, map_only=map_only)
+            history = decode_history(payload, map_only=map_only)
+            if encoder is not None and path == gz_path:
+                with open(path, "rb") as f:
+                    encoder.resume(f.read(), history)
+            return history
         except (OSError, EOFError, UnicodeError, ValueError) as e:
             print(f"[ERROR] Could not load {os.path.basename(path)}: {e}")
             # A partially written compressed file should not hide a valid

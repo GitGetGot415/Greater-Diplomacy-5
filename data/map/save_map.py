@@ -88,6 +88,7 @@ async def _write_save_files(self, save_path, *, autosave=False):
         if nd and not turn_snap.get(HISTORY_SCRUBBED_KEY):
             queries.scrub_default_images(nd)
             turn_snap[HISTORY_SCRUBBED_KEY] = True
+            self.world.history_encoder.forget(turn_snap)
     history_io.write(save_path, history, encoder=self.world.history_encoder)
     self.session.progress["save"].completed = 4
     await asyncio.sleep(0)

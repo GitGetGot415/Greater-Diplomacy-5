@@ -4,6 +4,7 @@ import data.constants as c
 from math import fsum
 import random
 from data.mod_changes import read_library
+from data.runtime_rules import ActiveLibrary
 from data.state_access import session_for, world_for
 from map_logic import politics
 from data.queries.combat_state import is_province_in_active_combat
@@ -846,6 +847,17 @@ def building_lines(building_library):
     return {line: found[line] for line in dict.fromkeys(order + list(found))}
 
 
+def _buildings_by_line(building_library):
+    """{line: its buildings in library order}. A world keeps this until its rules are rebuilt."""
+    indexes = building_library.runtime_rules.indexes if isinstance(building_library, ActiveLibrary) else {}
+    lines = indexes.get("buildings_by_line")
+    if lines is None:
+        lines = indexes["buildings_by_line"] = {}
+        for name in building_library:
+            lines.setdefault(building_line(name, building_library), []).append(name)
+    return lines
+
+
 def next_building_in_group(group_id, current_buildings, building_library):
     """The building a province can queue next in the line `group_id`, or None at the top.
 
@@ -853,7 +865,7 @@ def next_building_in_group(group_id, current_buildings, building_library):
     the one after the highest it owns, in library order. The Production screen
     offers this and the AI builds it, so both read it here.
     """
-    b_list = [b for b in building_library if building_line(b, building_library) == group_id]
+    b_list = _buildings_by_line(building_library).get(group_id, ())
     owned_in_group = [b for b in current_buildings if building_line(b, building_library) == group_id]
     if not owned_in_group:
         return b_list[0] if b_list else None

@@ -60,7 +60,7 @@ from ui.information import feedback_text, tooltip, ui_info_popup
 from data.number_utils import count_label
 
 
-# Only the progress display changes while the AI thinks. Fewer frames leave more time for the turn.
+# Only the progress display changes while a turn is processed. Fewer frames leave more time for the turn.
 TURN_PROGRESS_FPS = 20
 
 MAX_Y_TILT_FACTOR = 0.0 # The maximum compression of the Y axis (0.6 = 60% of original height)
@@ -800,7 +800,8 @@ class Map(StateAccess, Screen):
         browser runs the turn between frames, so a slower loop would delay it.
         The model threads panel scrolls, so it keeps the player's setting.
         """
-        if IS_WEB or not self.session.ai_is_thinking or turn_progress.threads_panel_available(self):
+        processing = self.session.ai_is_thinking or self.session.is_refreshing
+        if IS_WEB or not processing or turn_progress.threads_panel_available(self):
             return None
         return TURN_PROGRESS_FPS
 

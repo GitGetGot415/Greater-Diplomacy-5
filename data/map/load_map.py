@@ -51,17 +51,18 @@ def _read_saved_provinces(load_path):
         return json.load(f)
 
 
-def read_save_files(load_path):
+def read_save_files(load_path, history_encoder=None):
     """Read meta.json, map_data.json, and the history of one save folder.
 
     Return (save_meta, map_data, history). save_meta is None for a map without
     meta.json. The files are not converted. See migrations.upgrade_save.
+    A game that continues this save passes its history encoder. See history_io.read.
     """
     # Prefers the compressed form, falls back to the plain history.json that
     # every save made before compression still carries.
     save_meta = _read_save_metadata(load_path)
     map_data = _read_saved_provinces(load_path)
-    history = {} if queries.saved_ironman_mode(save_meta) else history_io.read(load_path)
+    history = {} if queries.saved_ironman_mode(save_meta) else history_io.read(load_path, history_encoder)
     return save_meta, map_data, history
 
 
@@ -665,7 +666,9 @@ def _load_map_asset_steps(context, load_path, scenario_settings=None, *, load_pr
 
     # 2. Read the save and convert it to the current version before any of it is used.
     yield "Reading Game Data..."
-    save_meta, raw_map_data, history = read_save_files(load_path)
+    # A selected turn is upgraded in place below, so its history no longer matches the file.
+    save_meta, raw_map_data, history = read_save_files(
+        load_path, world_state.history_encoder if context.history_turn is None else None)
     yield "Preparing Game Data..."
     if session_state.selection_mode and isinstance(save_meta, dict):
         # Standalone export imports this loader as well.
@@ -697,7 +700,10 @@ def _load_map_asset_steps(context, load_path, scenario_settings=None, *, load_pr
     if save_meta:
         # These compare saved research with the active tree, so they run after it is selected.
         # Every snapshot shares the save's research_years, so this one converts all history.
+        saved_years = save_meta.get("research_years")
         migrations.migrate_infantry_research(save_meta, tech_tree, world_state.history)
+        if save_meta["research_years"] != saved_years:
+            world_state.history_encoder.restart()
 
     if context.history_turn is not None and save_meta:
         _apply_history_snapshot(save_meta, world_state.history, context.history_turn)

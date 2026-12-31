@@ -156,6 +156,51 @@ class HistoryEncoderTests(unittest.TestCase):
         self.written(replaced, encoder)
         self.written({"1": history["1"]}, encoder)
 
+    def loaded(self, history, encoder, **options):
+        """Write this history as another game does, then load it for the encoder's game."""
+        with tempfile.TemporaryDirectory() as directory:
+            history_io.write(directory, history, **options)
+            return history_io.read(directory, encoder)
+
+    def test_the_first_save_after_a_load_encodes_only_new_turns(self):
+        history = self.history(6)
+        encoder = history_io.HistoryEncoder()
+        loaded = self.loaded(dict(list(history.items())[:4]), encoder)
+        loaded.update({turn: history[turn] for turn in "56"})
+        with mock.patch.object(history_io, "_snapshot_delta", wraps=history_io._snapshot_delta) as compare:
+            self.written(loaded, encoder)
+        compared = [call.args[1] for call in compare.call_args_list]
+        self.assertFalse(any(snapshot is loaded[turn] for snapshot in compared for turn in "1234"))
+        self.assertTrue(all(any(snapshot is loaded[turn] for snapshot in compared) for turn in "56"))
+
+    def test_a_changed_loaded_history_is_encoded_again(self):
+        def remove_turns(history, _encoder):
+            for turn in "34":
+                del history[turn]
+
+        def change_turn(history, encoder):
+            history["2"]["nation_data"]["A"]["materials"] = 999
+            encoder.forget(history["2"])
+
+        for name, change in (("removed turns", remove_turns), ("changed turn", change_turn)):
+            with self.subTest(change=name):
+                encoder = history_io.HistoryEncoder()
+                history = self.loaded(self.history(4), encoder)
+                change(history, encoder)
+                self.written(history, encoder)
+
+    def test_older_history_files_are_encoded_again_after_a_load(self):
+        history = self.history(4)
+        with tempfile.TemporaryDirectory() as directory:
+            for name, payload in (("full snapshots", history), ("other spacing", history_io.encode_history(history))):
+                with self.subTest(file=name):
+                    with history_io.gzip.open(os.path.join(directory, history_io.GZ_NAME), "wt") as handle:
+                        json.dump(payload, handle)
+                    encoder = history_io.HistoryEncoder()
+                    self.written(history_io.read(directory, encoder), encoder)
+        encoder = history_io.HistoryEncoder()
+        self.written(self.loaded(history, encoder, compress=False), encoder)
+
     def test_a_failed_encoding_does_not_affect_the_next_save(self):
         history = self.history(4)
         encoder = history_io.HistoryEncoder()

@@ -229,12 +229,15 @@ class TurnCounterTests(unittest.TestCase):
                 self.assertEqual((refresh.completed, refresh.total), (0, expected))
 
     def test_only_the_desktop_progress_display_lowers_the_frame_rate(self):
-        for thinking, web, model_work, expected in ((False, False, 0, None), (True, False, 0, map_module.TURN_PROGRESS_FPS),
-                                                    (True, True, 0, None), (True, False, 3, None)):
-            with self.subTest(thinking=thinking, web=web, model_work=model_work), \
+        slow = map_module.TURN_PROGRESS_FPS
+        for thinking, resolving, web, model_work, expected in (
+                (False, False, False, 0, None), (True, False, False, 0, slow), (False, True, False, 0, slow),
+                (True, False, True, 0, None), (False, True, True, 0, None), (True, False, False, 3, None)):
+            with self.subTest(thinking=thinking, resolving=resolving, web=web, model_work=model_work), \
                     mock.patch("screens.game.map.IS_WEB", web):
                 game = Map.__new__(Map)
                 game.session.ai_is_thinking = thinking
+                game.session.is_refreshing = resolving
                 game.session.progress["letters"].total = model_work
                 self.assertEqual(game.frame_rate_limit, expected)
 

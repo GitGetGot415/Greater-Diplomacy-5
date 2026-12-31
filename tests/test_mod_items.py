@@ -177,6 +177,19 @@ class ActiveItemTests(unittest.TestCase):
         self.assertEqual(sorted(queries.buildings_after_adding([first, "Probe Mill Lvl 1"], "Probe Mill Lvl 2", library)),
                          sorted([first, "Probe Mill Lvl 2"]))
 
+    def test_changed_rules_change_the_next_building_of_a_line(self):
+        family = family_with(has_plain_research, levels=2, file_name="buildings")
+        first, second = (level.name for level in mod_items.families("buildings")[family][:2])
+        defaults = {name: queries._load_cached_json(name) for name in ("unit_library", "building_library", "tech_tree")}
+        rules = RuntimeRules()
+        rules.rebuild({}, defaults)
+        library = rules.libraries["building_library"]
+        line = queries.building_line(first, library)
+        self.assertEqual(queries.next_building_in_group(line, [first], library), second)
+        self.assertEqual(queries.next_building_in_group(line, [first], dict(library)), second)
+        rules.rebuild({}, dict(defaults, building_library={first: defaults["building_library"][first]}))
+        self.assertIsNone(queries.next_building_in_group(line, [first], library))
+
     def test_the_building_of_a_mod_that_is_off_waits_in_the_province(self):
         own = mod_items.families("buildings")[family_with(has_plain_research, file_name="buildings")][0].name
         new = {"Probe Mill": {"based_on": own, "levels": 2}}

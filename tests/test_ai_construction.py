@@ -133,9 +133,11 @@ class ConstructionTests(unittest.TestCase):
                 patch.object(queries, "get_building_output_modifiers", wraps=queries.get_building_output_modifiers) as prepare, \
                 patch.object(queries, "get_building_cost", wraps=queries.get_building_cost) as quote, \
                 patch.object(queries, "group_yields", wraps=queries.group_yields) as yields:
+            shared = {}
             ai_construction._construction_options(
-                screen, "Avaria", data, provinces, LIBRARY, {}, {"materials": 1, "manpower": 1, "fuel": 1})
-        prepare.assert_called_once_with(research, LIBRARY, context=screen)
+                screen, "Avaria", data, provinces, LIBRARY, {}, {"materials": 1, "manpower": 1, "fuel": 1},
+                modifier_cache=shared)
+        prepare.assert_called_once_with(research, LIBRARY, context=screen, cache=shared)
         quote.assert_called_once_with("Fixture Works", "Avaria", screen.world.map_data, LIBRARY,
                                       screen.world.nation_data, context=screen)
         self.assertEqual(yields.call_count, 2)

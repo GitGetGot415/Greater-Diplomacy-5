@@ -919,7 +919,8 @@ def _building_slot_free(prov):
     return not any(q.get("group") not in (None, "administration") for q in prov.get("building_queue", []))
 
 
-def _construction_options(context, ai_name, data, my_provs, building_library, econ, prices, *, factory_count=None):
+def _construction_options(context, ai_name, data, my_provs, building_library, econ, prices, *, factory_count=None,
+                          modifier_cache=None):
     """Every building this nation could put up now that is worth having, best first.
 
     One option per province and line of buildings: the next building in the line
@@ -931,7 +932,8 @@ def _construction_options(context, ai_name, data, my_provs, building_library, ec
     outranks a factory upgrade for a nation short of manpower.
 
     Provinces at the front are skipped: a captured province keeps its queue,
-    and the captor finishes it.
+    and the captor finishes it. Nations of one pass can share `modifier_cache`
+    (queries.get_building_output_modifiers).
     """
     research = data.get("research", {})
     modifiers = None
@@ -951,7 +953,8 @@ def _construction_options(context, ai_name, data, my_provs, building_library, ec
             if quote.blocker:
                 continue
             if modifiers is None:
-                modifiers = queries.get_building_output_modifiers(research, building_library, context=context)
+                modifiers = queries.get_building_output_modifiers(
+                    research, building_library, context=context, cache=modifier_cache)
             new, previous = queries.group_yields(
                 prov, target, research, building_library, context=context,
                 factory_multiplier=econ.get("factory_multiplier", 1.0),
@@ -966,7 +969,8 @@ def _construction_options(context, ai_name, data, my_provs, building_library, ec
     return options
 
 
-def _apply_construction_logic(context, ai_name, data, my_provs, building_library, state, *, recruitment_reserve=None, factory_count=None):
+def _apply_construction_logic(context, ai_name, data, my_provs, building_library, state, *, recruitment_reserve=None,
+                              factory_count=None, modifier_cache=None):
     """Section: EVALUATE CONSTRUCTION LOGIC -- puts up the buildings worth the
     most to this nation (_construction_options), at most
     AI_MAX_BUILDINGS_PER_TURN a turn and one per province.
@@ -981,7 +985,8 @@ def _apply_construction_logic(context, ai_name, data, my_provs, building_library
 
     built = 0
     for _value, prov, target in _construction_options(context, ai_name, data, my_provs,
-                                                      building_library, state["econ"], prices, factory_count=factory_count):
+                                                      building_library, state["econ"], prices, factory_count=factory_count,
+                                                      modifier_cache=modifier_cache):
         if built >= ai_tuning.AI_MAX_BUILDINGS_PER_TURN:
             break
         if not _building_slot_free(prov):
@@ -1037,6 +1042,7 @@ def process_ai_economy_decisions(context, *, countries=None, prioritize_naval_re
             nation_provs.setdefault(owner, []).append(prov)
 
     ai_nations = queries.get_active_ai_nations(context) if countries is None else countries
+    modifier_cache = {}
 
     for ai_name in ai_nations:
         data = world_state.nation_data[ai_name]
@@ -1130,7 +1136,8 @@ def process_ai_economy_decisions(context, *, countries=None, prioritize_naval_re
         # provinces for pricing, including those excluded as build sites.
         factory_count = queries.count_factories(world.provs_by_owner.get(ai_name, ()))
         _apply_construction_logic(context, ai_name, data, my_provs, building_library, state,
-                                  recruitment_reserve=recruitment_reserve, factory_count=factory_count)
+                                  recruitment_reserve=recruitment_reserve, factory_count=factory_count,
+                                  modifier_cache=modifier_cache)
 
         # Past the upkeep targets only now, so a bigger army does not stop construction.
         if state.get("upkeep_limited") and recruitment_reserve is None:
