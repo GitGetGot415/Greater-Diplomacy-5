@@ -244,6 +244,10 @@ RULES = {
 
 #: The game's own rule values, kept so that turning a mod off restores them.
 _base_rules = {}
+#: The rule values after apply_rules last ran. A value that differs now comes from a mod's code.
+_applied_rules = {}
+#: Rule values that a mod's code set. They stay until the game restarts, as the code does.
+_code_rules = {}
 #: {mod ID: [messages]} for changes that do not fit this version of the game.
 _problems = {}
 
@@ -737,10 +741,16 @@ def base_rule(name):
 
 
 def apply_rules(constants):
-    """Set the rules in the names of data/constants.py. It calls this once, and reload_content calls it again."""
+    """Set the rules in the names of data/constants.py. It calls this once, and reload_content calls it again.
+
+    A value that a mod's code set has priority over the rules of every mod.
+    """
     # Tables change in place, because the game keeps references to them.
-    places = {name: _find_field(constants, name) for name in RULES}
+    # Code can replace a table with one that has no place for a rule. The code's table stays, without that rule.
+    places = {name: place for name in RULES if (place := _find_field(constants, name)) != (None, None)}
     for name, (table, key) in places.items():
+        if name in _applied_rules and table[key] != _applied_rules[name]:
+            _code_rules[name] = table[key]
         table[key] = _base_rules.setdefault(name, table[key])
     for mod in mod_loader.active_mods():
         messages = []
@@ -749,12 +759,16 @@ def apply_rules(constants):
             if rule is None:
                 messages.append(f"rules: there is no {name}")
                 continue
+            if name not in places:
+                continue
             table, key = places[name]
             try:
                 table[key] = changed_value(table[key], change, rule.minimum, rule.maximum)
             except ValueError as problem:
                 messages.append(f"rules: {name}: {problem}")
         _report(mod.id, RULES_FILE, messages)
+    for name, (table, key) in places.items():
+        table[key] = _applied_rules[name] = _code_rules.get(name, table[key])
 
 
 def _report(mod_id, file_name, messages):

@@ -244,6 +244,25 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(ai_tech_eval.economy_gain("general_recruitment", 1, prices, queries.get_building_library(),
                                                    dict.fromkeys(c.ECON_RESOURCE_KEYS, 0)), 777)
 
+    def test_a_value_from_code_stays_when_the_rules_apply_again(self):
+        self.addCleanup(mod_changes._code_rules.clear)
+        name, other, table_rule = "RATIFICATION_TURNS", "COMBAT_WIDTH", "BASE_YIELDS.manpower"
+        self.apply(**{name: 7, other: 40})
+        for value in (9, 11):  # Code can set a value when it starts, and again in an event.
+            c.RATIFICATION_TURNS = value
+            c.BASE_YIELDS["manpower"] = value
+            for rules in ({name: 7, other: 40, table_rule: 5}, {name: 8, other: 50}, {}):
+                with self.subTest(value=value, rules=rules):
+                    self.apply(**rules)
+                    self.assertEqual((self.value(name), self.value(table_rule)), (value, value))
+                    self.assertEqual(self.value(other), rules.get(other, mod_changes.base_rule(other)))
+
+    def test_a_table_from_code_without_a_place_for_a_rule_stays(self):
+        name = "POLITICS_AXIS_EFFECTS.political.coring_cost.0"
+        with mock.patch.dict(c.POLITICS_AXIS_EFFECTS["political"], coring_cost=(3, 4)):
+            self.apply(**{name: 2})
+            self.assertEqual(c.POLITICS_AXIS_EFFECTS["political"]["coring_cost"], (3, 4))
+
     def test_a_mod_cannot_change_a_constant_that_is_not_a_rule(self):
         original = c.SAVES_DIR
         self.addCleanup(mod_changes._problems.clear)
