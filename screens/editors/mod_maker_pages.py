@@ -17,7 +17,7 @@ from screens.editors.function_browser import FunctionBrowser
 from screens.editors.mod_maker_list import ListDrag, is_shortcut
 from ui import dialogs, sound_effects
 from ui.dialogs import pickers
-from ui.dialogs.file_browser_screen import file_icon_name, icon_image
+from ui.dialogs.file_browser_screen import FILE_ICON, FOLDER_ICON, file_icon_name, icon_image
 from ui.navigation import screen_runner
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
@@ -50,7 +50,8 @@ class Page:
         raise NotImplementedError
 
     def top_buttons(self):
-        """The rows of buttons between the search and the list. Each button is (label, color, callback)."""
+        """The rows of buttons between the search and the list. Each button is (label, color, callback), or
+        (label, color, callback, icon) for a square one that shows an image of the file browser."""
         return ()
 
     def bottom_buttons(self):
@@ -606,8 +607,9 @@ class CodePage(Page):
         return code.is_folder_changed(name) if name in code.folders else code.is_changed(key)
 
     def top_buttons(self):
-        return (((f"Type: {mod_loader.LANGUAGES[self.maker.code.language]}", self.LANGUAGE_COLORS[self.maker.code.language], self.next_language),),
-                (("?", None, self.show_files_help), ("New File", "light_blue", self.start_new_file), ("New Folder", "light_blue", self.start_new_folder)))
+        language = self.maker.code.language
+        return ((("?", None, self.show_files_help), (f"Type: {mod_loader.LANGUAGES[language]}", self.LANGUAGE_COLORS[language], self.next_language)),
+                (("New File", "light_blue", self.start_new_file, FILE_ICON), ("New Folder", "light_blue", self.start_new_folder, FOLDER_ICON)))
 
     def bottom_buttons(self):
         return ((("Delete Code", "red", self.start_delete),),) if self.maker.code.files or self.maker.code.folders else ()
