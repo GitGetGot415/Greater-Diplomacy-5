@@ -772,8 +772,46 @@ class ContentBrowserTests(unittest.TestCase):
                 go.assert_not_called()
                 picked(str(newer))
                 error.assert_called_once()
-                self.assertEqual(ask.called, screen.title == "Load Game")
+                ask.assert_called_once()
                 go.assert_called_once()
+
+    def test_a_map_or_scenario_from_a_newer_game_opens_only_after_the_player_agrees(self):
+        from data import migrations
+        from screens.multiplayer.multiplayer_new import Multiplayer_New
+        from screens.multiplayer.realtime_multiplayer import Realtime_Scenario_Select
+        from ui import dialogs
+
+        newer = f"v{migrations.CURRENT_VERSION + 1}"
+        paths = {version: self.bundle(version, "SCENARIOS_CUSTOM_DIR", {"version": version, "nation_data": {}})
+                 for version in (newer, f"v{migrations.CURRENT_VERSION}")}
+
+        def editor(path):
+            screen = self.map_screen()
+            return screen, lambda: screen.start_editor_with_map(path.name, str(path.parent))
+
+        def new_game(path):
+            screen = self.new_game_screen()
+            return screen, lambda: screen.start_scenario(path.name, str(path.parent))
+
+        def real_time(path):
+            screen = Realtime_Scenario_Select()
+            return screen, lambda: screen.select(str(path))
+
+        def tournament(path):
+            screen = Multiplayer_New()
+            return screen, lambda: screen.start_host_setup(path.name, str(path.parent))
+
+        for opener in (editor, new_game, real_time, tournament):
+            for version, path in paths.items():
+                for answer in (False, True):
+                    screen, start = opener(path)
+                    with self.subTest(opener=opener.__name__, version=version, answer=answer), \
+                            mock.patch.object(dialogs, "ask_yes_no", side_effect=lambda *args, **options: args[2](answer)) as ask, \
+                            mock.patch.object(dialogs, "ask_string") as ask_name, mock.patch.object(screen, "go_to") as go:
+                        start()
+                        self.assertEqual(ask.call_count, version == newer)
+                        # The tournament setup continues with a name, and the other screens go to the next screen.
+                        self.assertEqual(ask_name.called or go.called, answer or version != newer)
 
     def test_background_refresh_reloads_only_when_work_finishes(self):
         screen = self.map_screen()

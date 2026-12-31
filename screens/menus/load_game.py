@@ -154,21 +154,16 @@ class Load_Game(ContentBrowserScreen):
                 self.selected_history_turn = history_turn
                 self.go_to("MAP")
 
-        def check_mods(confirmed=True):
-            if confirmed and missing:
+        def check_mods():
+            if missing:
                 dialogs.ask_yes_no("Missing Mods", f"This game used mods that are not on now: {missing}.\n\n"
                                    "The game keeps the data of these mods. Load it without them?",
                                    load, yes_label="Load", no_label="Cancel")
             else:
-                load(confirmed)
+                load()
 
         newer_version, missing = load_warnings(os.path.join(self.managed_dir, folder_name))
-        if newer_version:
-            dialogs.ask_yes_no("Newer Save", f"This save was made with {newer_version}. This game is {c.GAME_VERSION}.\n\n"
-                               "Parts of the save can be lost or not work correctly. Load it?",
-                               check_mods, yes_label="Load", no_label="Cancel")
-        else:
-            check_mods()
+        map_launch.ask_about_newer_version(newer_version, "Save", check_mods)
 
     def read_directory(self, directory):
         # A fresh export has no saves. Preview never reads or creates the editor's save folder.

@@ -44,6 +44,19 @@ def _finish_steps(steps):
             return done.value
 
 
+def ask_about_newer_version(version, kind, load):
+    """Call load(). If a newer game made the file, ask the player first. `kind` is "Save", "Map", or "Scenario".
+
+    load_map.load_warnings gives the version, which is None for a file from this version or an older one.
+    """
+    if version is None:
+        load()
+        return
+    dialogs.ask_yes_no(f"Newer {kind}", f"This {kind.lower()} was made with {version}. This game is {c.GAME_VERSION}.\n\n"
+                       f"Parts of the {kind.lower()} can be lost or not work correctly. Load it?",
+                       lambda confirmed: load() if confirmed else None, yes_label="Load", no_label="Cancel")
+
+
 def open_new_map(app, **settings):
     app.states["MAP"] = _new_map(num_players=app.num_players, **settings)
 

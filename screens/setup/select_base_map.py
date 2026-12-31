@@ -3,6 +3,7 @@ import os
 import data.constants as c
 from ui import dialogs
 from ui.dialogs import file_exchange
+from data.map.load_map import load_warnings
 from data.platform import IS_WEB
 from screens.game import map_launch
 from ui.navigation.screen import ButtonMenuScreen
@@ -138,14 +139,18 @@ class Select_Base_Map(ScenarioLibraryScreen):
                                         c.MAP_ARCHIVE_EXTENSIONS, game_state=self)
 
     def browse_map(self):
-        def picked(path):
-            self.selected_save_path = path
-            self.go_to("MAP")
-        file_exchange.open_saved_content_folder(self, "Select Map Folder to Edit", self.managed_dir, picked)
+        file_exchange.open_saved_content_folder(self, "Select Map Folder to Edit", self.managed_dir, self.edit_map)
 
     def start_editor_with_map(self, map_name, directory):
-        self.selected_save_path = os.path.join(directory, map_name)
-        self.go_to("MAP")
+        self.edit_map(os.path.join(directory, map_name))
+
+    def edit_map(self, path):
+        def load():
+            self.selected_save_path = path
+            self.go_to("MAP")
+
+        newer_version, _missing = load_warnings(path)
+        map_launch.ask_about_newer_version(newer_version, "Map", load)
 
     def handle_back_key(self):
         if self.search_field.active:

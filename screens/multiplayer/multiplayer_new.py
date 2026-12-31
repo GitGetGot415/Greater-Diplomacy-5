@@ -9,6 +9,8 @@ from map_logic import focus_trees
 
 from data.multiplayer.tournament import files as tournament_files
 from screens.setup.scenario_settings import Scenario_Settings
+from data.map.load_map import load_warnings
+from screens.game import map_launch
 from screens.game.map import Map
 from ui import dialogs
 from ui.dialogs import file_exchange
@@ -46,6 +48,7 @@ class Multiplayer_New(MenuListScreen):
         self.go_to("SCENARIO_SETTINGS")
 
     def start_host_setup(self, scenario_name, directory=c.SCENARIOS_CUSTOM_DIR):
+        path = os.path.join(directory, scenario_name)
 
         def ask_tour_name():
             def on_name(tour_name):
@@ -111,7 +114,6 @@ class Multiplayer_New(MenuListScreen):
                     else:
                         export(focus_trees.enabled(temp_map.world))
 
-                path = os.path.join(directory, scenario_name)
                 total = Map.loading_step_count(load_path=path)
                 screen_runner.run_loading(
                     LoadingSteps(Map.loading_steps(load_path=path, is_scenario=True, map_settings=map_settings), total),
@@ -119,4 +121,5 @@ class Multiplayer_New(MenuListScreen):
 
             dialogs.ask_string("Host Key", "Enter a Master Key for this tournament:", on_key)
 
-        ask_tour_name()
+        newer_version, _missing = load_warnings(path)
+        map_launch.ask_about_newer_version(newer_version, "Scenario", ask_tour_name)

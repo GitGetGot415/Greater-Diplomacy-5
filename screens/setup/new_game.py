@@ -87,7 +87,12 @@ class New_Game(ScenarioLibraryScreen):
         open_historical_leaders_editor(on_done=lambda screen: self.refresh_ui())
 
     def start_scenario(self, scenario_name, directory):
-        self.selected_save_path = os.path.join(directory, scenario_name)
+        path = os.path.join(directory, scenario_name)
+        newer_version, _missing = load_map.load_warnings(path)
+        map_launch.ask_about_newer_version(newer_version, "Scenario", lambda: self.open_scenario(path))
+
+    def open_scenario(self, path):
+        self.selected_save_path = path
         try:
             nation_data, entries = load_map.read_scenario_country_selection(self.selected_save_path)
         except (OSError, ValueError) as error:

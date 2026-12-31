@@ -123,9 +123,9 @@ def restore_scenario_metadata(context, save_meta, scenario_path=None):
 
 
 def load_warnings(load_path):
-    """(newer game version, missing mods) of a save, as text for the player. Each is None when there is nothing to tell.
+    """(newer game version, missing mods) of a save or scenario, as text for the player. Each is None when there is nothing to tell.
 
-    A save from a newer game, or with mods that are not on now, can still load.
+    One from a newer game, or with mods that are not on now, can still load.
     """
     try:
         save_meta = _read_save_metadata(load_path)

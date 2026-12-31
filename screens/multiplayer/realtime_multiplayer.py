@@ -64,7 +64,7 @@ from ui.widgets.ui_elements import Button, UI_ICONS, make_back_button
 from ui.sound_effects import play_ui_sound
 from ui.widgets.flag_icons import flag_surface
 
-from data.map.load_map import load_backend_state
+from data.map.load_map import load_backend_state, load_warnings
 from screens.setup.scenario_settings import Scenario_Settings
 
 
@@ -558,6 +558,10 @@ class Realtime_Scenario_Select(MenuListScreen, _RealtimeScreen):
         self.add_menu_list(self.entries, self.select)
 
     def select(self, path):
+        newer_version, _missing = load_warnings(path)
+        map_launch.ask_about_newer_version(newer_version, "Scenario", lambda: self.use_scenario(path))
+
+    def use_scenario(self, path):
         if self.lobby:
             if self.lobby.apply_scenario(path):
                 self.go_to("REALTIME_LOBBY")

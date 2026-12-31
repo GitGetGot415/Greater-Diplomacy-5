@@ -157,9 +157,9 @@ Saves, tournament files, and move files record the version that wrote them:
 
 The stamp has three uses:
 
-1. The game warns the player about a save or a tournament from a newer version, and still loads it.
-   The load screen asks before it loads the save. The tournament view shows a message after it opens.
-   `load_warnings` in `data/map/load_map.py` compares the versions.
+1. The game warns the player about a save, map, scenario, or tournament from a newer version, and still loads it.
+   A screen that opens a save, map, or scenario asks first, with `ask_about_newer_version` in `screens/game/map_launch.py`.
+   The tournament view shows a message after it opens. `load_warnings` in `data/map/load_map.py` compares the versions.
 2. Real-time messages carry `game_version`. Every player must have the host's version.
    The host tells a guest with a different version why the connection closed.
 3. A tournament host approves a move whose stamp differs from the host's version, or has no stamp.
