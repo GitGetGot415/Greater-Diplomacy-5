@@ -12,7 +12,8 @@ A mod's data folder holds up to one file per kind of content. Each file names on
 In units and buildings, a name is a family or one exact entry. Exact entries apply after families.
 A dot reads a value inside another value. A plain value means "set". Multiply runs before add.
 {"formula": "first * 1.05 ^ (level - 1)"} calculates the value of every level of a unit or building. FORMULA_WORDS has
-its words, and data/formulas.py reads it.
+its words, and data/formulas.py reads it. It can also use another unit or building: "jet_fighter * 2" has the same stat of the
+Jet Fighter in the same year, and "jet_fighter_attack" has its attack.
 A change of infantry or artillery also changes the units that follow it. data/unit_variants.py has their rules.
 Changes run in mod order, so several mods can change the same value.
 
@@ -31,7 +32,10 @@ A change that does not fit this version of the game is skipped and reported. It 
 Keep imports of queries and constants inside functions: constants imports this module.
 """
 
+import bisect
+import copy
 import functools
+import itertools
 import math
 import string
 import json
@@ -308,80 +312,17 @@ def is_formula(change):
     return isinstance(change, dict) and FORMULA in change
 
 
-class UnitBase(NamedTuple):
-    """The unit that another unit follows, after its own changes."""
-    #: The word for its values in a formula.
-    word: str
-    #: {level of the research: stats}
-    levels: dict
-
-
-def unit_base(library, families, family):
-    """The UnitBase of a family, or None. `families` has {family: names of its levels} in the library."""
-    variant = unit_variants.VARIANTS.get(family)
-    if variant is None or variant.base not in families:
-        return None
-    levels = {mod_items.research_level(library[name])[1]: library[name] for name in families[variant.base]}
-    return UnitBase(unit_variants.base_word(variant), levels)
-
-
-def formula_words(family):
-    """{word: its meaning} for the formulas of one unit or building."""
-    variant = unit_variants.VARIANTS.get(family)
-    if variant is None:
-        return FORMULA_WORDS
-    word, name = unit_variants.base_word(variant), variant.base.lower()
-    return {**FORMULA_WORDS, word: f"{name}'s value", f"{word}_attack": f"{name}'s ATK"}
-
-
-@functools.lru_cache(maxsize=256)
-def _read_formula(text, words):
-    return formulas.Formula(text, words)
-
-
 def level_values(entries, field):
     """{name: value} of one field in the levels that have it. `entries` has {name: stats} of all levels in order."""
     values = {name: field_value(entry, field) for name, entry in entries.items()}
     return {name: float(value) if field in DECIMAL_STATS else value for name, value in values.items() if value is not None}
 
 
-def formula_values(entries, values, field, change, read_tree, base=None):
-    """{name: new value} of one field in every level of a unit or building, after a change with a formula.
-
-    `values` are the level_values before the change. `read_tree` returns the tech tree for the years. `base` is the UnitBase or None.
-    Raises FormulaError for a mistake in one level, so a change never reaches only some levels.
-    """
-    if len(change) > 1:
-        raise formulas.FormulaError("a formula must be the only change of a value")
-    base_fields = {base.word: field, f"{base.word}_attack": "attack"} if base else {}
-    formula = _read_formula(change[FORMULA], (*FORMULA_WORDS, *base_fields))
-    if not all(map(_is_number, values.values())):
-        raise formulas.FormulaError("only a number can use a formula")
-    results = {}
-    for level, (name, value) in enumerate(values.items(), 1):
-        words = {"level": level, "levels": len(values), "game": value, "first": next(iter(values.values()))}
-        try:
-            if "year" in formula.words:
-                words["year"] = _level_year(entries[name], read_tree())
-            for word in formula.words & base_fields.keys():
-                stats = base.levels.get(mod_items.research_level(entries[name])[1])
-                words[word] = stats and field_value(stats, base_fields[word])
-                if words[word] is None:
-                    raise formulas.FormulaError(f"{word} has no value")
-            result = formula.value(words)
-        except formulas.FormulaError as problem:
-            raise formulas.FormulaError(f"level {level}: {problem}") from None
-        results[name] = changed_value(value, result, field_minimum(entries[name], field))
-    return results
-
-
 def _level_year(entry, tree):
-    """The year of the research that unlocks a unit or building."""
+    """The year of the research that unlocks a unit or building, or None without research."""
     tech, level, _gate = mod_items.research_level(entry)
-    years = shown_years(tree[tech]) if tech else ()
-    if not 0 < level <= len(years):
-        raise formulas.FormulaError("there is no year without research")
-    return years[level - 1]
+    years = shown_years(tree[tech]) if tech in tree else ()
+    return years[level - 1] if 0 < level <= len(years) else None
 
 
 def _changed_text(value, new):
@@ -454,12 +395,8 @@ def change_content(cache_key, library):
     apply_changes(cache_key, library, mod_loader.active_mods(), _report)
 
 
-def apply_changes(cache_key, library, mods, report=lambda mod_id, file_name, messages: None, *, stops_at_variants=False):
-    """Apply the changes of a list of mods to one library, in place. `report` gets the changes that do not fit.
-
-    A unit that follows another one gets the changes of that unit first, from all mods, and then its own changes.
-    `stops_at_variants` leaves out these own changes.
-    """
+def apply_changes(cache_key, library, mods, report=lambda mod_id, file_name, messages: None):
+    """Apply the changes of a list of mods to one library, in place. `report` gets the changes that do not fit."""
     file_name = CONTENT_FILES.get(cache_key)
     additions = mod_items.additions(mods)
     mod_items.add_items(cache_key, library, [addition.item for addition in additions if addition.item])
@@ -477,86 +414,292 @@ def apply_changes(cache_key, library, mods, report=lambda mod_id, file_name, mes
     all_mods, mods = mods, [mod for mod in mods if file_name in mod.data]
     if not mods:
         return
-    families = {}
-    if cache_key != "ai_responses":
-        for name, entry in library.items():
-            families.setdefault(content_family(cache_key, name, entry), []).append(name)
-    family_of = {name: family for family, names in families.items() for name in names}
-    variants = unit_variants.VARIANTS if cache_key == "unit_library" else ()
-    #: {family: the fields that the mods change}, and the messages for each mod.
-    changed_fields, found = {}, []
-    for mod in mods:
-        refused = {addition.name: addition.problem for addition in additions
-                   if addition.problem and (addition.mod_id, addition.file_name) == (mod.id, file_name)}
-        changes = {name: fields for name, fields in mod.data[file_name].items() if name not in refused}
-        found.append((mod, changes, [f"{file_name}: {name}: {problem}" for name, problem in refused.items()]))
-    for changes_variants in (False, True):
-        if changes_variants:
-            _follow_bases(library, families, changed_fields)
-            if stops_at_variants:
-                return
-        for _mod, changes, messages in found:
-            # Families first, so a mod can change a family and then one member.
-            for name in sorted(changes, key=lambda name: name in library):
-                fields, family = changes[name], family_of.get(name, name)
-                if (family in variants) != changes_variants:
-                    continue
+    if cache_key in mod_items.LIBRARIES.values():
+        changes = LibraryChanges(cache_key, library, mods, additions, read_tree)
+        changes.apply()
+        found = changes.messages()
+    else:
+        found = []
+        for mod in mods:
+            messages = []
+            for name, fields in mod.data[file_name].items():
                 if cache_key == "ai_responses":
                     _change_text(library, name, fields, messages)
-                    continue
-                members = [name] if name in library else families.get(name)
-                if not members:
+                elif name not in library:
                     messages.append(f"{file_name}: there is no {name}")
                 elif not isinstance(fields, dict):
                     messages.append(f"{file_name}: {name} needs a list of fields")
-                elif cache_key == "tech_tree":
-                    _change_research(library[name], name, fields, messages)
                 else:
-                    changed_fields.setdefault(family, set()).update(fields)
-                    _change_fields(library, members, families, family, name, fields, file_name, messages, read_tree)
-    for mod, _changes, messages in found:
+                    _change_research(library[name], name, fields, messages)
+            found.append(messages)
+    for mod, messages in zip(mods, found):
         report(mod.id, file_name, messages)
     if cache_key == "tech_tree":
         _leave_out_late_levels(library)
 
 
-def _follow_bases(library, families, changed_fields):
-    """Change the units that follow another unit, after the changes of that unit."""
-    for family in families.keys() & unit_variants.VARIANTS.keys():
-        variant, base = unit_variants.VARIANTS[family], unit_base(library, families, family)
-        fields = changed_fields.get(variant.base, ())
-        if not base or not fields:
-            continue
-        for name in families[family]:
-            stats = base.levels.get(mod_items.research_level(library[name])[1])
-            for field, value in unit_variants.variant_stats(variant, stats).items() if stats else ():
-                if variant.stats[field][0] in fields:
-                    change_field(library[name], field, value)
+class _Step(NamedTuple):
+    """One change in a data file: of a whole family, or of one level."""
+    name: str
+    field: str
+    change: object
+    #: The messages of its mod, and the place of this change in the file.
+    messages: list
+    order: int
 
 
-def _change_fields(library, members, families, family, name, fields, file_name, messages, read_tree):
-    """Change some entries of a library. A formula of one level also uses the other levels of the family."""
-    # A unit without a bombardment attack starts from its regular attack. That is the value before this list of changes,
-    # as the Mod Maker shows it, so the order in the file makes no difference.
-    for field, change in sorted(fields.items(), key=lambda item: item[0] != "bombard_attack"):
-        if field in mod_items.ITEM_FIELDS and mod_items.is_new_item(fields):
-            continue
-        error, changed = f"there is no {field}", False
-        new_values = {}
-        if is_formula(change):
-            try:
-                entries = {level: library[level] for level in families[family]}
-                new_values = formula_values(entries, level_values(entries, field), field, change, read_tree, unit_base(library, families, family))
-            except ValueError as problem:
-                messages.append(f"{file_name}: {name}: {field}: {problem}")
+class LibraryChanges:
+    """The changes of a list of mods to the units or to the buildings.
+
+    A formula can use the values of another family after all of its changes. Therefore the changes go value by value: first the
+    values that others need. The changes of one value keep the order of the mods, with a whole family before its single levels.
+    """
+
+    def __init__(self, cache_key, library, mods, additions, read_tree):
+        """`library` already has the new items. `read_tree` returns the tech tree with the changes of the mods."""
+        self.cache_key, self.library, self._read_tree = cache_key, library, read_tree
+        #: {family: names of its levels}
+        self.families = {}
+        for name, entry in library.items():
+            self.families.setdefault(content_family(cache_key, name, entry), []).append(name)
+        self._variants = unit_variants.VARIANTS if cache_key == "unit_library" else {}
+        #: {(family, field): {level: the mistake in its last change}}
+        self.problems = {}
+        #: {value: its _Steps}. A value is a (family, field) from _value.
+        self._steps, self._messages = {}, []
+        self._done, self._copied = set(), set()
+        self._formulas, self._needed_values, self._family_years = {}, {}, {}
+        for mod in mods:
+            refused = {addition.name: addition.problem for addition in additions
+                       if addition.problem and (addition.mod_id, addition.file_name) == (mod.id, CONTENT_FILES[cache_key])}
+            self._read_mod(mod.data.get(CONTENT_FILES[cache_key], {}), refused)
+
+    def _read_mod(self, changes, refused):
+        file_name, messages = CONTENT_FILES[self.cache_key], []
+        self._messages.append(messages)
+        family_of = {name: family for family, names in self.families.items() for name in names}
+        order = itertools.count()
+        # Families first, so a mod can change a family and then one member.
+        for name in sorted(changes, key=lambda name: name in self.library):
+            fields, family = changes[name], family_of.get(name, name)
+            if name in refused:
+                messages.append((next(order), f"{file_name}: {name}: {refused[name]}"))
+            elif family not in self.families:
+                messages.append((next(order), f"{file_name}: there is no {name}"))
+            elif not isinstance(fields, dict):
+                messages.append((next(order), f"{file_name}: {name} needs a list of fields"))
+            else:
+                # A unit without a bombardment attack starts from its regular attack. That is the value before this list of changes,
+                # as the Mod Maker shows it, so the order in the file makes no difference.
+                for field, change in sorted(fields.items(), key=lambda item: item[0] != "bombard_attack"):
+                    if not (field in mod_items.ITEM_FIELDS and mod_items.is_new_item(fields)):
+                        self._steps.setdefault(self._value(family, field), []).append(_Step(name, field, change, messages, next(order)))
+
+    def messages(self):
+        """[the messages of each mod, in the order of its file]"""
+        return [[text for _order, text in sorted(messages)] for messages in self._messages]
+
+    @staticmethod
+    def _value(family, field):
+        """(family, field) of a value. A stat that uses another one while a unit does not have it belongs to that one."""
+        stat = SPECIAL_STATS.get(field)
+        return family, stat.default if stat and isinstance(stat.default, str) else field
+
+    # -- the words of other families -------------------------------------- #
+
+    @functools.cached_property
+    def words(self):
+        """{word in a formula: (family, field)}. The field is None in the word of a family, which has the same stat of that family."""
+        words, reserved = {}, {*FORMULA_WORDS, *formulas.FUNCTIONS, formulas.PIECEWISE}
+
+        def add(word, reference):
+            while word in words or word in reserved:
+                word += "_"
+            words[word] = reference
+            return word
+
+        family_words = {family: add(formulas.word(family), (family, None)) for family in self.families}
+        for family, word in family_words.items():
+            for field in self.stats(family):
+                add(f"{word}_{field.replace('.', '_')}", (family, field))
+        return words
+
+    def stats(self, family):
+        """The number fields of a family that the Mod Maker shows."""
+        name = self.families[family][0]
+        return [field for fields in stat_sections(self.cache_key, name, self.library[name]).values() for field in fields
+                if _is_number(field_value(self.library[name], field))]
+
+    def word_of(self, family, field, own_field):
+        """The word for a stat of a family in the formula of `own_field`."""
+        return next(word for word, reference in self.words.items() if reference == (family, None if field == own_field else field))
+
+    def references(self, text, field):
+        """[(word, family, stat)] for each word of another family in a formula of one field. The formula can have a mistake."""
+        found = dict.fromkeys(word.lower() for word in formulas.WORD.findall(text))
+        return [(word, *self._reference(word, field)) for word in found if word in self.words]
+
+    def _reference(self, word, field):
+        family, stat = self.words[word]
+        return family, stat or field
+
+    def _formula(self, text):
+        if text not in self._formulas:
+            self._formulas[text] = formulas.Formula(text, {**FORMULA_WORDS, **self.words})
+        return self._formulas[text]
+
+    # -- the order of the values ------------------------------------------ #
+
+    def _needed(self, value):
+        """The values that must be complete before the changes of this one."""
+        if value in self._needed_values:
+            return self._needed_values[value]
+        needed = self._needed_values[value] = {base for _stat, base in self._followed(value)}
+        for step in self._steps.get(value, ()):
+            if is_formula(step.change):
+                try:
+                    formula = self._formula(step.change[FORMULA])
+                except formulas.FormulaError:
+                    continue
+                needed.update(self._value(*self._reference(word, step.field)) for word in formula.words - FORMULA_WORDS.keys())
+        return needed
+
+    def _needs(self, value, wanted):
+        """Whether a value needs another one, directly or through others."""
+        found, waiting = set(), [value]
+        while waiting:
+            value = waiting.pop()
+            if value == wanted:
+                return True
+            if value not in found:
+                found.add(value)
+                waiting += self._needed(value)
+        return False
+
+    def apply(self):
+        for value in [*self._steps, *((family, stat) for family, variant in self._variants.items() if family in self.families for stat in variant.stats)]:
+            self.resolve(*value)
+
+    def resolve(self, family, field):
+        """Do all changes of one value, after those of the values that it needs."""
+        opened, waiting = set(), [(self._value(family, field), False)]
+        while waiting:
+            value, is_ready = waiting.pop()
+            if value in self._done:
                 continue
+            if is_ready:
+                self._done.add(value)
+                self._follow_base(value)
+                for step in self._steps.get(value, ()):
+                    self._apply(value, step)
+            elif value not in opened:
+                opened.add(value)
+                waiting.append((value, True))
+                waiting += [(needed, False) for needed in self._needed(value)]
+
+    # -- the changes ------------------------------------------------------ #
+
+    def _entry(self, name):
+        """One entry to change. The caller's own entries stay as they are, because the Mod Maker needs them again."""
+        if name not in self._copied:
+            self._copied.add(name)
+            self.library[name] = copy.deepcopy(self.library[name])
+        return self.library[name]
+
+    def _followed(self, value):
+        """[(stat, the value of the base that it follows)] for a unit that follows another one."""
+        family, _field = value
+        variant = self._variants.get(family)
+        if variant is None or variant.base not in self.families:
+            return []
+        return [(stat, self._value(variant.base, source)) for stat, (source, *_rule) in variant.stats.items() if self._value(family, stat) == value]
+
+    def _follow_base(self, value):
+        """Give a unit the changes of the unit that it follows."""
+        stats = [stat for stat, base in self._followed(value) if base in self._steps]
+        if not stats:
+            return
+        family, variant = value[0], self._variants[value[0]]
+        levels = {mod_items.research_level(self.library[name])[1]: name for name in self.families[variant.base]}
+        for name in self.families[family]:
+            base = levels.get(mod_items.research_level(self.library[name])[1])
+            values = unit_variants.variant_stats(variant, self.library[base]) if base else {}
+            for stat in stats:
+                if stat in values:
+                    change_field(self._entry(name), stat, values[stat])
+
+    def _apply(self, value, step):
+        file_name, family, field = CONTENT_FILES[self.cache_key], value[0], step.field
+        problems = self.problems.setdefault((family, field), {})
+        members = [step.name] if step.name in self.library else self.families[family]
+        error, changed, new_values = f"there is no {field}", False, {}
+        if is_formula(step.change):
+            try:
+                new_values = self._formula_values(value, field, step.change)
+            except ValueError as problem:
+                step.messages.append((step.order, f"{file_name}: {step.name}: {field}: {problem}"))
+                problems.update(dict.fromkeys(members, problem))
+                return
         for member in members:
             try:
-                changed |= change_field(library[member], field, new_values.get(member, change))
+                if change_field(self._entry(member), field, new_values.get(member, step.change)):
+                    changed = True
+                    problems.pop(member, None)
             except ValueError as problem:
                 error = f"{field}: {problem}"
+                problems[member] = problem
         if not changed:
-            messages.append(f"{file_name}: {name}: {error}")
+            step.messages.append((step.order, f"{file_name}: {step.name}: {error}"))
+
+    def _formula_values(self, value, field, change):
+        """{level: new value} of one field in the whole family.
+
+        Raises FormulaError for a mistake in one level, so a change never reaches only some levels.
+        """
+        if len(change) > 1:
+            raise formulas.FormulaError("a formula must be the only change of a value")
+        formula = self._formula(change[FORMULA])
+        entries = {name: self.library[name] for name in self.families[value[0]]}
+        values = level_values(entries, field)
+        if not all(map(_is_number, values.values())):
+            raise formulas.FormulaError("only a number can use a formula")
+        references = {word: self._reference(word, field) for word in formula.words - FORMULA_WORDS.keys()}
+        for word, reference in references.items():
+            if self._needs(self._value(*reference), value):
+                raise formulas.FormulaError(f'"{word}" also uses this value')
+        results = {}
+        for level, (name, number) in enumerate(values.items(), 1):
+            words = {"level": level, "levels": len(values), "game": number, "first": next(iter(values.values()))}
+            try:
+                if "year" in formula.words:
+                    words["year"] = _level_year(entries[name], self._read_tree())
+                    if words["year"] is None:
+                        raise formulas.FormulaError("there is no year without research")
+                for word, (family, stat) in references.items():
+                    words[word] = field_value(self.library[self._level_of(family, name, level)], stat)
+                    if not _is_number(words[word]):
+                        raise formulas.FormulaError(f'"{word}" has no value')
+                result = formula.value(words)
+            except formulas.FormulaError as problem:
+                raise formulas.FormulaError(f"level {level}: {problem}") from None
+            results[name] = changed_value(number, result, field_minimum(entries[name], field))
+        return results
+
+    def _level_of(self, family, name, level):
+        """The level of another family that belongs to one level: the newest one in its year, or else the first one.
+
+        Families without years, such as forts, use the level with the same number, or their last one.
+        """
+        years, year = self._years(family), _level_year(self.library[name], self._read_tree())
+        index = bisect.bisect_right(years, year) if years and year is not None else level
+        return self.families[family][max(1, min(index, len(self.families[family]))) - 1]
+
+    def _years(self, family):
+        """The years of all levels, or an empty list if one has none."""
+        if family not in self._family_years:
+            years = [_level_year(self.library[name], self._read_tree()) for name in self.families[family]]
+            self._family_years[family] = [] if None in years else years
+        return self._family_years[family]
 
 
 def field_minimum(entry, field):

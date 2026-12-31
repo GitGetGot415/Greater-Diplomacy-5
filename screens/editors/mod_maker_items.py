@@ -9,7 +9,7 @@ import os
 import pygame
 
 import mod_loader
-from data import mod_changes, mod_items, queries, research_display, unit_variants
+from data import formulas, mod_changes, mod_items, queries, research_display
 from data.io import mod_assets
 from data.queries.unit_info import base_item_name_from_text
 from ui import dialogs
@@ -52,8 +52,7 @@ class DraftContent:
         self._libraries, self._families, self._research = {}, {}, None
         #: {(category, item, field): ({level: new value}, {level: its mistake})}
         self.new_values = {}
-        #: {unit: the library with its changes, and with the units that follow it}
-        self._followed = {}
+        self._changes = {}
 
     def clear_images(self):
         """Forget the loaded images, because a save can put another image in a file."""
@@ -88,21 +87,12 @@ class DraftContent:
             self._libraries[cache_key] = library
         return self._libraries[cache_key]
 
-    def library_before(self, item, cache_key):
-        """The library without the draft's changes of one item. A unit that follows another one already has the changes of that unit."""
-        variant = unit_variants.VARIANTS.get(item) if cache_key == "unit_library" else None
-        library, changes = self.library(cache_key), self.maker.data.get("units", {})
-        if variant is None:
-            return library
-        families = self.members("units", cache_key)
-        if not changes.keys() & {variant.base, *families[variant.base]}:
-            return library
-        if variant.base not in self._followed:
-            names = [name for family in unit_variants.unit_group(variant.base) for name in families[family]]
-            followed = {name: copy.deepcopy(library[name]) for name in names}
-            mod_changes.apply_changes(cache_key, followed, [self._mod()], stops_at_variants=True)
-            self._followed[variant.base] = followed
-        return self._followed[variant.base]
+    def changes(self, cache_key):
+        """The mod_changes.LibraryChanges of the draft. It has its own library, in which the values change when something needs them."""
+        if cache_key not in self._changes:
+            self._changes[cache_key] = mod_changes.LibraryChanges(
+                cache_key, dict(self.library(cache_key)), [self._mod()], self.additions.values(), lambda: self.research()[0])
+        return self._changes[cache_key]
 
     def members(self, category, cache_key):
         """{family: names of its entries}"""
@@ -219,6 +209,7 @@ def rename_item(maker, name, new_name):
         return False
     # A deleted item with the new name can still have changes in the draft.
     remove_lost_changes(maker)
+    _rename_in_formulas(maker, name, new_name)
     levels = {key: new_name + key[len(name):] for key in data[category]
               if key == name or base_item_name_from_text(key) == name and (category, key) not in maker.content.additions}
     _move_changes(data[category], levels)
@@ -235,6 +226,22 @@ def rename_item(maker, name, new_name):
     maker.level = levels.get(maker.level, maker.level)
     maker.select_item(new_name if maker.item == name else maker.item)
     return True
+
+
+def _rename_in_formulas(maker, name, new_name):
+    """Give a new item its new word in the formulas that use it."""
+    old_changes = maker.content.changes(mod_items.LIBRARIES[maker.category])
+    # The words of a name with a mistake do not exist, so nothing uses them.
+    if name not in old_changes.families:
+        return
+    word = next(word for word, reference in old_changes.words.items() if reference == (name, None))
+    for fields in maker.data[maker.category].values():
+        for field, change in fields.items():
+            if not mod_changes.is_formula(change) or not isinstance(change[mod_changes.FORMULA], str):
+                continue
+            words = {old: formulas.word(new_name) + old[len(word):]
+                     for old, family, _stat in old_changes.references(change[mod_changes.FORMULA], field) if family == name}
+            change[mod_changes.FORMULA] = formulas.WORD.sub(lambda match: words.get(match[0].lower(), match[0]), change[mod_changes.FORMULA])
 
 
 def _move_changes(changes, names):

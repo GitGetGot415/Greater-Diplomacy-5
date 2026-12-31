@@ -10,7 +10,7 @@ from tests import app_harness
 
 import data.constants as c
 import mod_loader
-from data import mod_changes, mod_items, queries, unit_variants
+from data import formulas, mod_changes, mod_items, queries, unit_variants
 from data.runtime_rules import RuntimeRules
 from map_logic.ai import ai_tech_eval
 
@@ -107,7 +107,7 @@ class ContentChangeTests(unittest.TestCase):
             families.setdefault(mod_changes.content_family("unit_library", name, entry), {})[mod_items.research_level(entry)[1]] = name
         for family, variant in unit_variants.VARIANTS.items():
             stat, (source, multiplier, added) = next((stat, rule) for stat, rule in variant.stats.items() if rule[0] == "attack")
-            word = f"{unit_variants.base_word(variant)}_attack"
+            word = f"{formulas.word(variant.base)}_attack"
             # The own change comes last, although its mod is the first one.
             mods = [mod("a", units={family: {stat: {"add": 7}}}), mod("b", units={variant.base: {source: {"formula": "game * 2 + level"}}})]
             library = self.change("unit_library", queries.read_shipped_json("unit_library"), *mods)
@@ -122,9 +122,72 @@ class ContentChangeTests(unittest.TestCase):
                     self.assertEqual(library[name][other], shipped[name][other])
                 self.assertEqual([mod_changes.problems(mod_id) for mod_id in "abc"], [[], [], []])
 
-    def test_only_a_unit_with_a_base_knows_the_word_for_it(self):
-        self.change("unit_library", queries.read_shipped_json("unit_library"), mod(units={"Infantry": {"attack": {"formula": "infantry"}}}))
-        self.assertIn('"infantry"', mod_changes.problems("probe")[0])
+    def test_a_formula_uses_the_final_value_of_another_family_in_the_same_year(self):
+        tree = queries.read_shipped_json("tech_tree")
+        for cache_key, file_name in (("unit_library", "units"), ("building_library", "buildings")):
+            shipped = queries.read_shipped_json(cache_key)
+            families = {}
+            for name, entry in shipped.items():
+                families.setdefault(mod_changes.content_family(cache_key, name, entry), []).append(name)
+
+            def years(family):
+                found = []
+                for name in families[family]:
+                    tech, level, _gate = mod_items.research_level(shipped[name])
+                    found.append(tree[tech]["years"][level - 1] if tech else None)
+                return found
+
+            dated = [family for family in families if None not in years(family) and family not in unit_variants.VARIANTS]
+            # Two long families with different years.
+            user, source = next((a, b) for a in dated for b in dated if min(len(families[a]), len(families[b])) > 4 and years(a) != years(b))
+            field = next(iter(mod_changes.number_fields(shipped[families[user][0]])))
+            other = [name for name in mod_changes.number_fields(shipped[families[source][0]]) if name != field][0]
+            for text, stat in ((formulas.word(source), field), (f"{formulas.word(source)}_{other}", other)):
+                with self.subTest(user=user, source=source, stat=stat):
+                    # The mod that changes the other family comes later.
+                    library = self.change(cache_key, queries.read_shipped_json(cache_key), mod("a", **{file_name: {user: {field: {"formula": f"{text} + 1"}}}}),
+                                          mod("b", **{file_name: {source: {stat: {"add": 5}}}}))
+                    self.assertEqual(mod_changes.problems("a") + mod_changes.problems("b"), [])
+                    for name, year in zip(families[user], years(user)):
+                        level = max([index for index, other_year in enumerate(years(source)) if other_year <= year], default=0)
+                        self.assertAlmostEqual(library[name][field], shipped[families[source][level]][stat] + 6, delta=0.5)
+
+    def test_families_without_years_use_the_level_with_the_same_number(self):
+        units = self.change("unit_library", self.units(), mod(units={"Tank": {"attack": {"formula": "truck_health + level"}}, "Truck": {"health": {"formula": "tank"}},
+                                                                     "Tank II": {"health": 7}}))
+        # A truck has only one level, and its health comes from the first tank.
+        self.assertEqual([(stats["health"], stats["attack"]) for stats in units.values()], [(100, 101), (7, 102), (100, 10)])
+        self.assertEqual(mod_changes.problems("probe"), [])
+
+    def test_formulas_that_need_each_other_are_mistakes_and_the_rest_apply(self):
+        units = self.change("unit_library", self.units(), mod(units={"Tank": {"attack": {"formula": "truck * 2"}, "health": {"formula": "tank"}},
+                                                                     "Truck": {"attack": {"formula": "tank_health + tank"}, "health": {"formula": "tank_attack"}}}))
+        # The health of the truck is not part of the circle.
+        self.assertEqual([(stats["health"], stats["attack"]) for stats in units.values()], [(100, 10), (100, 10), (10, 10)])
+        self.assertEqual(len(mod_changes.problems("probe")), 3)
+        # A unit follows its base, so the base cannot use the unit.
+        family, variant = next(iter(unit_variants.VARIANTS.items()))
+        self.change("unit_library", queries.read_shipped_json("unit_library"), mod(units={variant.base: {"attack": {"formula": formulas.word(family)}}}))
+        self.assertEqual(len(mod_changes.problems("probe")), 1)
+
+    def test_a_long_chain_of_formulas_is_not_too_deep(self):
+        count = 1500
+        units = {f"Unit {index}": {"attack": 10, "metadata": {"family": f"Unit {index}"}} for index in range(count)}
+        changes = {f"Unit {index}": {"attack": {"formula": f"unit_{index + 1} + 1"}} for index in range(count - 1)}
+        with mock.patch.object(mod_changes, "stat_sections", return_value={"Basic": ["attack"]}):
+            self.change("unit_library", units, mod(units=changes))
+        self.assertEqual(units["Unit 0"]["attack"], 10 + count - 1)
+
+    def test_every_family_and_stat_has_its_own_word(self):
+        for cache_key in ("unit_library", "building_library"):
+            changes = mod_changes.LibraryChanges(cache_key, queries.read_shipped_json(cache_key), [], [], dict)
+            for family in changes.families:
+                for stat in changes.stats(family):
+                    self.assertEqual(changes.references(changes.word_of(family, stat, None), "x"), [(changes.word_of(family, stat, None), family, stat)])
+        # A unit with the name of a word or function gets another word.
+        units = {name: {"attack": 1, "metadata": {"family": name}} for name in ("Level", "Max", "Max!")}
+        words = mod_changes.LibraryChanges("unit_library", units, [], [], dict).words
+        self.assertEqual({family for family, stat in words.values() if stat is None}, set(units))
 
     def test_rules_and_research_refuse_a_formula(self):
         with self.assertRaises(ValueError):

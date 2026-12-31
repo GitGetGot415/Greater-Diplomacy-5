@@ -48,6 +48,12 @@ class FormulaTests(unittest.TestCase):
     def test_values_without_a_short_formula_start_with_the_word_for_the_game(self):
         self.assertEqual(formulas.game_formula([level ** 3 for level in range(formulas.MAX_LENGTH)]), "game")
 
+    def test_every_name_has_a_word_that_a_formula_can_read(self):
+        for name, word in (("Jet Fighter", "jet_fighter"), ("Landkreuzer P.1000 Ratte", "landkreuzer_p_1000_ratte"), ("88 Gun", "_88_gun"), ("Éclair!", "éclair"), ("?", "_")):
+            with self.subTest(name=name):
+                self.assertEqual(formulas.word(name), word)
+                self.assertEqual(formulas.Formula(f"{word} * 2", {word}).value({word: 4}), 8)
+
     def test_a_formula_knows_the_words_that_it_uses(self):
         self.assertEqual(formulas.Formula("Level + 1", WORDS).words, {"level"})
 

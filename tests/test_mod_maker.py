@@ -976,10 +976,9 @@ class NewItemEditorTests(ModMakerScreenTestCase):
         library = queries.get_unit_library()
         self.assertEqual([library[name]["health"] for name in screen.level_names()], shown)
         self.assertEqual(mod_changes.problems(self.mod_id), [])
-        # One level needs no formula area, but the formula still gives its value.
+        # A unit with one level can have a formula too.
         screen.type_levels("1")
         screen.draw(self.surface)
-        self.assertIsNone(screen._formula_area)
         self.assertEqual(len(screen.new_values(self.value_row(screen, path))), 1)
 
     def test_a_unit_without_a_bombardment_attack_shows_that_it_uses_its_attack(self):
@@ -998,7 +997,57 @@ class NewItemEditorTests(ModMakerScreenTestCase):
                     self.assertEqual(row.values, [library[name]["attack"] for name in levels])
         self.assertEqual(found, {True, False})
 
-    def test_only_a_value_with_levels_gets_a_formula(self):
+    def test_a_picked_unit_or_building_goes_into_the_formula(self):
+        turn_on(self.mod_id)
+        for category, field, other_field in (("units", "health", "attack"), ("buildings", "cost_materials", "cost_fuel")):
+            with self.subTest(category=category):
+                screen, item, path = self.open_formula(category, field)
+                changes = screen.content.changes(mod_items.LIBRARIES[category])
+                # A unit that follows this one cannot be in its formula.
+                other = next(family for family in changes.families if family != item and family not in unit_variants.VARIANTS and {field, other_field} <= set(changes.stats(family)))
+                word = formulas.word(other)
+
+                def pick(stat):
+                    with mock.patch.object(mod_maker_formula.pickers, "open_listbox_selector") as picker:
+                        self.press(screen, f"Add {mod_maker_items.KINDS[category][0]}")
+                        picker.call_args.args[4](other)
+                        self.assertIn(stat, [value for _label, value in picker.call_args.args[3]])
+                        picker.call_args.args[4](stat)
+
+                # The first one replaces the formula of the game. The next one goes to the caret.
+                pick(field)
+                self.assertEqual(screen.change_at(path), {"formula": word})
+                self.type_keys(screen, " + ")
+                pick(other_field)
+                self.type_keys(screen, " * 2")
+                self.assertEqual(screen.change_at(path), {"formula": f"{word} + {word}_{other_field} * 2"})
+                self.assertIsNone(screen.problem())
+                screen.draw(self.surface)
+                # The other one changes later, and the values follow it.
+                before = screen.new_values(self.value_row(screen, path))
+                screen.set_change((category, other, field), {"add": 1000})
+                shown = screen.new_values(self.value_row(screen, path))
+                self.assertEqual(shown, [value + 1000 for value in before])
+                self.assertTrue(screen.save())
+                library = queries.get_unit_library() if category == "units" else queries.get_building_library()
+                self.assertEqual([library[name][field] for name in screen.level_names()], shown)
+                # A circle is a mistake.
+                screen.set_change((category, other, field), {"formula": formulas.word(item)})
+                self.assertIn(word, screen.problem())
+
+    def test_a_new_name_of_a_unit_reaches_the_formulas_that_use_it(self):
+        screen = self.open(category="units")
+        mod_maker_items.add_item(screen, "units", "Probe Tank", self.family("units", 3))
+        cavalry, militia = ("units", "Cavalry", "health"), ("units", "Militia", "health")
+        screen.set_change(cavalry, {"formula": "Probe_Tank + probe_tank_attack * light_tank"})
+        screen.set_change(militia, {"formula": "probe_tank + ("})
+        self.assertTrue(mod_maker_items.rename_item(screen, "Probe Tank", "New Tank"))
+        self.assertEqual(screen.change_at(cavalry), {"formula": "new_tank + new_tank_attack * light_tank"})
+        self.assertEqual(screen.change_at(militia), {"formula": "new_tank + ("})
+        screen.select_item("Cavalry")
+        self.assertIsNone(screen.problem())
+
+    def test_research_and_single_levels_get_no_formula(self):
         screen, _item, path = self.open_formula()
         level = screen.level_names()[1]
         cases = [(path[0], level, path[2])]

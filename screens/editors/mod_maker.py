@@ -573,33 +573,14 @@ class ModMakerScreen(ModalScreen):
         """({level: new value}, {level: its mistake}) of one stat in all levels of the open unit or building."""
         key = self.category, self.item, field
         if key not in self.content.new_values:
-            library = self.content.library_before(self.item, CATEGORIES[self.category].cache_key)
-            entries, problems = {name: library[name] for name in self.level_names()}, {}
-            base = mod_changes.unit_base(library, self._members(), self.item)
-            values = mod_changes.level_values(entries, field)
-            # The change of all levels is before the changes of single levels. An item with the name of its only level has one change.
-            for name in dict.fromkeys((self.item, *values)):
-                change = self.change_at((self.category, name, field))
-                if change is None:
-                    continue
-                levels = [name] if name in values else list(values)
-                try:
-                    if mod_changes.is_formula(change):
-                        new = mod_changes.formula_values(entries, values, field, change, lambda: self.content.research()[0], base)
-                    else:
-                        new = {level: mod_changes.changed_value(values[level], change, mod_changes.field_minimum(entries[level], field))
-                               for level in levels}
-                except ValueError as problem:
-                    problems.update(dict.fromkeys(levels, problem))
-                    continue
-                for level in levels:
-                    values[level] = new[level]
-                    problems.pop(level, None)
-            self.content.new_values[key] = values, problems
+            changes = self.content.changes(CATEGORIES[self.category].cache_key)
+            changes.resolve(self.item, field)
+            values = mod_changes.level_values({name: changes.library[name] for name in self.level_names()}, field)
+            self.content.new_values[key] = values, changes.problems.get((self.item, field), {})
         return self.content.new_values[key]
 
     def has_change(self, row):
-        """Whether the mod changes a value itself, or changes the unit that this unit follows."""
+        """Whether the mod changes a value itself, or changes another one that this value follows."""
         paths = [(self.category, name, row.path[-1]) for name in (self.item, *row.names)] if row.names else [row.path]
         if any(self.change_at(path) is not None for path in paths):
             return True
@@ -717,8 +698,8 @@ class ModMakerScreen(ModalScreen):
         return "set" if change is not None else self._operations.get(path, "set")
 
     def _can_use_formula(self, path):
-        """Whether a value has a different number for each level of a unit or building, so that a formula is useful."""
-        return path[:2] == (self.category, self.item) and len(self.level_names()) > 1
+        """Whether a path is a value of all levels of the open unit or building. Research and single levels have no formulas."""
+        return path[:2] == (self.category, self.item) and bool(self.level_names())
 
     def next_operation(self, path):
         """Go to the next of Set, x, +, and =, and keep the number and the formula that the player typed."""
@@ -1164,7 +1145,7 @@ class ModMakerScreen(ModalScreen):
 
     def _add_value_row(self, row, rect, y):
         change = self.change_at(row.path)
-        # A mod made by hand can combine operations, or use a formula for one level. The player can only reset such a change here.
+        # A mod made by hand can combine operations, or have a formula for one level. The player can only reset such a change here.
         simple = change is None or not isinstance(change, dict) or len(change) == 1
         if mod_changes.is_formula(change) and not self._can_use_formula(row.path):
             simple = False

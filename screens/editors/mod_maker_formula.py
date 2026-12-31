@@ -6,9 +6,11 @@ data/mod_changes.py calculates the results. This view only shows them below the 
 import pygame
 
 import data.constants as c
-from data import formulas, mod_changes, unit_variants
+from data import formulas, mod_changes, mod_items, unit_variants
+from screens.editors import mod_maker_items
 from ui.dialogs import pickers
 from ui.rendering.font_manager import fonts
+from ui.widgets import text_utils
 from ui.widgets.ui_elements import TextField, draw_pixel_panel
 
 #: (name, formula) of the formulas that a player can start from.
@@ -28,7 +30,10 @@ class FormulaEditor:
     """The open formula of the Mod Maker. It is as high as some rows of the values, directly below its own row."""
     ROWS = 5
     FIELD_H, GAP = 30, 10
-    GRAPH_W, WORD_W, WORD_H, LINE_W = 560, 56, 16, 16
+    GRAPH_W, WORD_W, WORD_H, LINE_W = 500, 56, 16, 16
+    ADD_W = 110
+    #: How many of the units or buildings in the formula have a line next to the graph.
+    SHOWN_ITEMS = 2
     GAME_COLOR, NEW_COLOR, WORD_COLOR = (150, 150, 155), c.COLOR_SUCCESS_GREEN, (120, 190, 255)
     GRAPH_COLOR, GRAPH_BORDER, GRID_COLOR, MARK_COLOR = (24, 24, 26), (70, 70, 74), (52, 52, 56), (110, 110, 116)
 
@@ -61,6 +66,26 @@ class FormulaEditor:
         if number is None:
             return None
         return {operation: next(iter(number.values())) if isinstance(number, dict) else number}
+
+    def add_item(self):
+        """Choose another unit or building and one of its values, and put the word for it in the formula."""
+        maker, own_field = self.maker, self.path[-1]
+        kind = mod_maker_items.KINDS[maker.category][0]
+        changes = maker.content.changes(mod_items.LIBRARIES[maker.category])
+        # The word replaces the formula of the game, but not what the player typed.
+        text, caret = (self._field.text, self._field._caret) if self.text(self.path) else ("", 0)
+
+        def picked_item(family):
+            stats = [(mod_changes.field_label(stat), stat) for stat in changes.stats(family) if (family, stat) != (maker.item, own_field)]
+            pickers.open_listbox_selector(maker, family, "Value:", stats, lambda stat: picked(changes.word_of(family, stat, own_field)),
+                                          selected_value=own_field)
+
+        def picked(word):
+            self.type(text[:caret] + word + text[caret:])
+            self.open(self.path)
+            self._field._place_caret(caret + len(word))
+
+        pickers.open_listbox_selector(maker, f"Add {kind}", f"{kind}:", [(family, family) for family in changes.families], picked_item)
 
     def forget(self, path):
         self._formulas.pop(path, None)
@@ -99,11 +124,13 @@ class FormulaEditor:
         self._game_formula = unit_variants.variant_formula(maker.item, row.path[-1]) or formulas.game_formula(row.values)
         self._field = TextField(area.x, area.y + 2, right - area.x, self.FIELD_H, self.text(self.path) or self._game_formula,
                                 max_length=formulas.MAX_LENGTH, placeholder=self._game_formula, on_change=self.type, on_submit=self.close)
-        done = maker.button(right - maker.RESET_W, self._graph_rect(area).bottom - maker.FIELD_H, maker.RESET_W, "light_blue", "Done", self.close,
-                            preset="tiny_square")
-        done.rect.height = maker.FIELD_H
-        for element in (self._field, done):
-            maker.add_pane_row("values", element)
+        maker.add_pane_row("values", self._field)
+        bottom = self._graph_rect(area).bottom - maker.FIELD_H
+        for y, label, callback in ((bottom - maker.FIELD_H - self.GAP // 2, f"Add {mod_maker_items.KINDS[maker.category][0]}", self.add_item),
+                                   (bottom, "Done", self.close)):
+            button = maker.button(right - self.ADD_W, y, self.ADD_W, "light_blue", label, callback, preset="tiny_square")
+            button.rect.height = maker.FIELD_H
+            maker.add_pane_row("values", button)
 
     def _graph_rect(self, area):
         top = area.y + 2 + self.FIELD_H + self.GAP
@@ -121,10 +148,15 @@ class FormulaEditor:
             new = None
         self._draw_graph(surface, graph, font, row.values, new)
         x, y = graph.right + self.GAP + 6, graph.y
-        # The longest line is not the last one, because the Done button is at the right of that.
-        for word, meaning in {formulas.PIECEWISE: "(level, value, added per level)", **mod_changes.formula_words(self.maker.item)}.items():
+        # The longest line is not one of the last ones, because the buttons are at the right of those.
+        for word, meaning in ((formulas.PIECEWISE, "(level, value, added per level)"), *mod_changes.FORMULA_WORDS.items()):
             name = surface.blit(font.render(word, True, self.WORD_COLOR), (x, y))
             surface.blit(font.render(meaning, True, self.GAME_COLOR), (max(x + self.WORD_W, name.right + 6), y))
+            y += self.WORD_H
+        changes = self.maker.content.changes(mod_items.LIBRARIES[self.maker.category])
+        for _word, family, stat in changes.references(self._field.text, self.path[-1])[:self.SHOWN_ITEMS]:
+            meaning = text_utils.fit_text(f"{family}: {mod_changes.field_label(stat)}", font, area.right - self.ADD_W - 2 * self.GAP - x)
+            surface.blit(font.render(meaning, True, self.WORD_COLOR), (x, y))
             y += self.WORD_H
         y = graph.bottom - self.WORD_H
         for color, text in ((self.GAME_COLOR, "Game"), (self.NEW_COLOR, "New")):
@@ -158,6 +190,8 @@ class FormulaEditor:
             points = [place(index, value) for index, value in enumerate(values)]
             if len(points) > 1:
                 pygame.draw.lines(surface, color, False, points, 2)
+            else:
+                pygame.draw.circle(surface, color, points[0], 4)
         mouse = pygame.mouse.get_pos()
         if plot.inflate(2 * self.GAP, 0).collidepoint(mouse) and self.maker.values_rect.collidepoint(mouse):
             index = max(0, min(len(game) - 1, round((mouse[0] - plot.x) * (len(game) - 1) / plot.width)))

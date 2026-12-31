@@ -6,6 +6,8 @@ data/mod_changes.py uses the same rules, so a mod that changes a unit also chang
 
 from typing import NamedTuple
 
+from data import formulas
+
 #: Multipliers leave small errors in fractions.
 DECIMAL_PLACES = 10
 
@@ -45,18 +47,13 @@ def unit_group(family):
     return [base, *followers] if followers else []
 
 
-def base_word(variant):
-    """The word for a value of the base in a formula. The word for its attack has "_attack" at the end."""
-    return variant.base.lower().replace(" ", "_")
-
-
 def variant_formula(family, stat):
     """The rule of one stat as a formula of data/mod_changes.py, or None for a stat that follows no other unit."""
     variant = VARIANTS.get(family)
     if variant is None or stat not in variant.stats:
         return None
     source, multiplier, added = variant.stats[stat]
-    word = base_word(variant)
+    word = formulas.word(variant.base)
     if source != stat:
         word += f"_{source}"
     return word + (f" * {multiplier}" if multiplier != 1 else "") + (f" + {added}" if added else "")

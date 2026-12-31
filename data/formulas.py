@@ -27,8 +27,10 @@ FUNCTIONS = {
 #: piecewise((1, 50, 2), (18, 84, 3)) starts at 50 on level 1 and adds 2 for each level. From level 18 it is 84 and adds 3.
 #: data/generators/recipes.py makes the values of the game in the same way, but it counts the levels from zero.
 PIECEWISE = "piecewise"
+#: One word of a formula, but not the "e" in 1e3.
+WORD = re.compile(r"(?<!\w)[^\W\d]\w*")
 _SIGNS = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv}
-_TOKEN = re.compile(r"\s*(?:(?P<number>(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)|(?P<word>[A-Za-z_]\w*)|(?P<sign>.))", re.DOTALL)
+_TOKEN = re.compile(r"\s*(?:(?P<number>(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)|(?P<word>[^\W\d]\w*)|(?P<sign>.))", re.DOTALL)
 
 
 def game_formula(values):
@@ -56,6 +58,12 @@ def game_formula(values):
     return f"{_number_text(value)} {sign} {_number_text(abs(step))} * (level - 1)" if step else _number_text(value)
 
 
+def word(name):
+    """The word for a unit or building: "Jet Fighter" is jet_fighter."""
+    text = re.sub(r"\W+", "_", name.lower()).strip("_")
+    return text if re.match(r"[^\W\d]", text) else f"_{text}"
+
+
 def _number_text(value):
     return str(int(value)) if value == int(value) else str(value)
 
@@ -65,7 +73,7 @@ class FormulaError(ValueError):
 
 
 class Formula:
-    """A formula without mistakes. `words` has the words that it uses."""
+    """A formula without mistakes. `words` has the words that it uses, in small letters."""
 
     def __init__(self, text, known_words):
         if not isinstance(text, str) or not text.strip():
