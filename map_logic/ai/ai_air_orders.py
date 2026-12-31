@@ -236,7 +236,7 @@ def health_after_strikes(context, country, units_info):
     return health
 
 
-def _patrol_protection_value(context, country, wings, threats, tile):
+def _patrol_protection_value(context, country, wings, threats, tile, unopposed_strikes):
     """What a patrol over `tile` is worth: the air battle plus the strike it blunts.
 
     Interception happens before a strike, and only the surviving attackers
@@ -245,6 +245,9 @@ def _patrol_protection_value(context, country, wings, threats, tile):
     have done to the garrison and forts below -- valued as the enemy's own
     strike, unopposed, minus the same strike flown by the survivors. Valuing
     the air battle alone is why AI aircraft almost never chose to defend.
+
+    `unopposed_strikes` keeps the enemy's unopposed strike on each tile while
+    one country plans its patrols, because every possible patrol faces the same one.
     """
     world_state = world_for(context)
     if not wings:
@@ -255,10 +258,11 @@ def _patrol_protection_value(context, country, wings, threats, tile):
                 and queries.get_unit_combat_owner(unit) in friendly]
     value = _air_exchange_value(context, wings, threats, air_combat=True)
     if garrison or tile.get("owner") == country:
-        unopposed = _air_exchange_value(context, threats, garrison, target=tile)
+        if tile["id"] not in unopposed_strikes:
+            unopposed_strikes[tile["id"]] = _air_exchange_value(context, threats, garrison, target=tile)
         blunted = _air_exchange_value(context, _after_interception(context, wings, threats),
                                       garrison, target=tile)
-        value += max(0.0, unopposed - blunted)
+        value += max(0.0, unopposed_strikes[tile["id"]] - blunted)
     return value
 
 
@@ -376,6 +380,7 @@ def assign_air_orders(context, country, units_info, *, factories=None, known_sup
                  if not queries.is_air_unit(unit, context=context) and not queries.is_water_province(base)
                  for tile in (base["id"], *base.get("neighbors", ()))}
     protection_scores = {}
+    unopposed_strikes = {}
     strike_scores = {}
     for unit, base in units_info:
         if not queries.is_tactical_player_unit(context, unit):
@@ -423,7 +428,7 @@ def assign_air_orders(context, country, units_info, *, factories=None, known_sup
         if key not in protection_scores:
             protection_scores[key] = _patrol_protection_value(
                 context, country, wings, patrol_threats[target_id],
-                world_state.id_to_province[target_id])
+                world_state.id_to_province[target_id], unopposed_strikes)
         return protection_scores[key]
 
     def strength(unit):

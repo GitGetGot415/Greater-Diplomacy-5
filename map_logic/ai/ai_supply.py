@@ -9,41 +9,6 @@ from map_logic.ai import ai_tuning
 from map_logic.system32 import combat_rules
 
 
-def _articulation_tiles(neighbors, areas):
-    """Find provinces whose loss splits a route, including alternate sea routes."""
-    depth = {}
-    low = {}
-    cuts = set()
-    for root in areas:
-        if root in depth:
-            continue
-        depth[root] = low[root] = 0
-        stack = [(root, None, iter(neighbors[root]))]
-        children = 0
-        while stack:
-            tile, parent, edges = stack[-1]
-            neighbor = next(edges, None)
-            if neighbor is None:
-                stack.pop()
-                if parent is not None:
-                    low[parent] = min(low[parent], low[tile])
-                    if parent != root and low[tile] >= depth[parent]:
-                        cuts.add(parent)
-                continue
-            if neighbor == parent or areas.get(neighbor) != areas[tile]:
-                continue
-            if neighbor in depth:
-                low[tile] = min(low[tile], depth[neighbor])
-                continue
-            if tile == root:
-                children += 1
-            depth[neighbor] = low[neighbor] = depth[tile] + 1
-            stack.append((neighbor, tile, iter(neighbors[neighbor])))
-        if children > 1:
-            cuts.add(root)
-    return cuts
-
-
 class SupplyPlanner:
     def __init__(self, actual, known, country):
         self.actual = actual
@@ -87,7 +52,7 @@ class SupplyPlanner:
                           or self.known.occupants.get(near, set()) & self.enemies for near in neighbors[tile])}
         if not threats:
             return set()
-        cuts = _articulation_tiles(neighbors, areas) & threats
+        cuts = self.known.cut_tiles(self.country) & threats
         critical = set()
         units = [(self.known.unit_data[identity], area_id) for identity, area_id in self.network.unit_area.items()]
         for tile in cuts:
@@ -219,7 +184,7 @@ class SupplyPlanner:
             candidates = reachable & base.province_area.keys()
             if candidates:
                 limit = ai_tuning.AI_SUPPLY_LAND_CANDIDATES
-                bridges = _articulation_tiles(self.known.neighbors, base.province_area) & candidates
+                bridges = self.known.cut_tiles(enemy) & candidates
                 nearby = self._nearest_supply_tiles(enemy, candidates, base, limit)
                 priority = self._nearest_supply_tiles(enemy, bridges, base, limit)
                 targets = list(dict.fromkeys(priority + nearby))[:limit]

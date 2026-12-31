@@ -374,10 +374,11 @@ def hostile_positions(context, ai_name, hostile):
     world = ai_world.for_screen(context)
     known = {id(forecast.unit) for forecast in hostile}
     positions = [(forecast.fighting_unit, forecast.end) for forecast in hostile if not forecast.removed]
-    for units in world.units_by_owner.values():
+    # Read the enemies once, because this visits every unit on the map.
+    enemies = set(queries.get_enemies(ai_name, world_state.nation_data))
+    for units in world.units_by_owner.values() if enemies else ():
         for unit, prov in units:
-            if (id(unit) not in known and unit.get("health", 0) > 0
-                    and queries.are_at_war(ai_name, queries.get_unit_combat_owner(unit), world_state.nation_data)
+            if (queries.get_unit_combat_owner(unit) in enemies and id(unit) not in known and unit.get("health", 0) > 0
                     and queries.is_unit_visible_to(unit, ai_name, prov, world_state.nation_data)):
                 positions.append((unit, prov["id"]))
     return positions

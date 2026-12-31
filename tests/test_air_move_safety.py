@@ -380,8 +380,13 @@ class AirMissionPlanningTests(unittest.TestCase):
         self.base["units"].append(wing(self.base, "Ground Target", "A"))
         threats = [self.incoming]
         air_only = ai_air_orders._air_exchange_value(self.game, [self.screen], threats, air_combat=True)
-        self.assertGreater(ai_air_orders._patrol_protection_value(
-            self.game, "A", [self.screen], threats, self.base), air_only)
+        unopposed = {}
+        alone = ai_air_orders._patrol_protection_value(self.game, "A", [self.screen], threats, self.base, unopposed)
+        self.assertGreater(alone, air_only)
+        # A second patrol over the same tile faces the same strike, so only its own two forecasts run.
+        with patch.object(ai_air_orders, "_air_exchange_value", wraps=ai_air_orders._air_exchange_value) as forecast:
+            self.assertEqual(ai_air_orders._patrol_protection_value(self.game, "A", [self.screen], threats, self.base, unopposed), alone)
+        self.assertEqual(forecast.call_count, 2)
 
     def test_a_wounded_aircraft_on_a_safe_factory_repairs(self):
         self.base["buildings"] = ["Basic Factory"]

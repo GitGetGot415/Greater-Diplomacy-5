@@ -445,7 +445,7 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
     ground_route_ids = allowed_prov_ids.difference(unsafe_waters, front.given_up if front is not None else ())
     path_cache = {}
     entry_cache = {}
-    survival_cache = {}
+    enemy_shots = {}
 
     def claim(tile, from_tile=None):
         """Books one unit onto `tile`, freeing the tile it left.
@@ -524,7 +524,7 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
             assignments[path[-1]] += 1
             stacks[path[-1]] = stacks.get(path[-1], 0) + 1
 
-    def restore_supply(unit, prov, signature, wounded):
+    def restore_supply(unit, prov, wounded):
         current = supply.current(unit)
         candidates = [(tile, supply.quality(unit, tile)) for tile in prov.get("neighbors", ())
                       if tile in world_state.id_to_province and tile not in water_ids]
@@ -532,7 +532,7 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
                       if quality > current or (not wounded and tile in relief)]
         for tile, _ in sorted(candidates, key=lambda choice: (-choice[1][0], -choice[1][1], choice[0] not in havens, pressure(choice[0]), choice[0])):
             visible_enemy = supply.known.occupants.get(tile, set()) & supply.enemies
-            if visible_enemy and ai_retreat.attack_target_is_immediate_loss(context, ai_name, tile, unit, survival_cache, signature):
+            if visible_enemy and ai_retreat.attack_target_is_immediate_loss(context, ai_name, tile, unit, enemy_shots):
                 continue
             if assign(unit, prov, [tile]):
                 claim(tile, from_tile=prov["id"])
@@ -542,7 +542,6 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
     for unit, prov in units_info:
         if id(unit) in reserved or not any(current is unit for current in prov.get("units", [])):
             continue
-        attacker_signature = combat_rules.single_attacker_signature(unit)
         u_type = unit.get("type", "")
         is_convoy = u_type.startswith("Convoy")
         is_naval_combatant = ai_movement_paths.is_combat_ship(u_type, context=context)
@@ -565,7 +564,7 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
             if curr_id in supply.critical and target_stacks.get(curr_id, 0) <= 1:
                 _try_bombard(context, ai_name, unit, prov)
                 continue
-            if restore_supply(unit, prov, attacker_signature, wounded):
+            if restore_supply(unit, prov, wounded):
                 continue
 
         if in_combat:
@@ -651,9 +650,7 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
             if adjacent_targets:
                 adjacent_targets = [
                     target_id for target_id in adjacent_targets
-                    if not ai_retreat.attack_target_is_immediate_loss(
-                        context, ai_name, target_id, unit,
-                        survival_cache, attacker_signature)
+                    if not ai_retreat.attack_target_is_immediate_loss(context, ai_name, target_id, unit, enemy_shots)
                     and (supply is None or supply.improves_reinforcement(unit, world_state.id_to_province[target_id]))
                 ]
             if adjacent_targets:
@@ -700,9 +697,7 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
         # where the unit is not at war with anyone remain valid destinations.
         targets = [
             target_id for target_id in targets
-            if not ai_retreat.attack_target_is_immediate_loss(
-                context, ai_name, target_id, unit,
-                survival_cache, attacker_signature)
+            if not ai_retreat.attack_target_is_immediate_loss(context, ai_name, target_id, unit, enemy_shots)
             and (supply is None or target_id not in land_battles
                  or supply.improves_reinforcement(unit, world_state.id_to_province[target_id]))
         ]

@@ -78,7 +78,7 @@ class Crossings:
         if self._marches is None:
             self._marches = defaultdict(list)
             stacks = defaultdict(list)
-            for unit, end in ai_movement_paths.hostile_positions(self.context, self.ai_name, self.ctx.get("predicted_hostile", ())):
+            for unit, end in self.ctx["hostile_positions"]:
                 if ai_movement_paths.holds_land(self.context, unit):
                     stacks[end, queries.unit_movement_speed(unit)].append(unit)
             land = self.neighbor_ids.keys() - self.water_ids
@@ -305,7 +305,7 @@ class Redeployment:
         self.crossings = ctx["crossings"]
         self.fronts = self._find_fronts()
         self.borders = []
-        self.hostiles = ai_movement_paths.hostile_positions(context, ai_name, ctx.get("predicted_hostile", ())) if self.fronts else []
+        self.hostiles = ctx["hostile_positions"] if self.fronts else []
         if self.fronts:
             self._measure()
             self.borders = self._quiet_borders()

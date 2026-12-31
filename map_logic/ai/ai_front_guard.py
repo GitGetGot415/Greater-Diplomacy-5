@@ -53,8 +53,7 @@ class FrontGuard:
         self._holdable = {}
         self._reach = {}
         self._land_ids = land_ids
-        self._hostiles = [(unit, end) for unit, end in ai_movement_paths.hostile_positions(context, ai_name, ctx.get("predicted_hostile", ()))
-                          if ai_movement_paths.holds_land(context, unit)]
+        self._hostiles = [(unit, end) for unit, end in ctx["hostile_positions"] if ai_movement_paths.holds_land(context, unit)]
         army = [(unit, prov) for unit, prov in units_info if ai_movement_paths.holds_land(context, unit)]
         self.strongest = [unit for unit, _ in army if not ai_movement_paths.is_wounded(unit)]
         for unit, prov in army:

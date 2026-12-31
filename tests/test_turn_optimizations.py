@@ -203,16 +203,35 @@ class AttackPreviewCacheTests(unittest.TestCase):
         return ai_retreat.attack_target_is_immediate_loss(
             self.screen, "Avaria", 2, unit, cache)
 
-    def test_equivalent_units_share_one_preview_but_wounds_do_not(self):
+    def test_units_of_one_side_share_a_battle_but_not_a_verdict(self):
         weak = self.fixture.attacker(attack=1, health=1)
         strong = self.fixture.attacker(attack=1, health=1000)
         cache = {}
-        with mock.patch.object(ai_retreat, "_attackers_would_survive",
-                               wraps=ai_retreat._attackers_would_survive) as preview:
+        with mock.patch.object(combat_rules, "build_battle", wraps=combat_rules.build_battle) as battle:
             self.assertTrue(self.check(weak, cache))
-            self.assertTrue(self.check(dict(weak, custom_name="Another division"), cache))
             self.assertFalse(self.check(strong, cache))
-        self.assertEqual(preview.call_count, 2)
+            self.assertFalse(self.check(dict(weak, defense=1000), cache))
+            self.assertEqual(battle.call_count, 1)
+            self.check(dict(weak, volunteer_host="Cirenia"), cache)
+            self.assertEqual(battle.call_count, 2)
+
+    def test_shared_verdicts_match_a_full_forecast_of_each_attacker(self):
+        rng = random.Random(5)
+        target = self.screen.world.map_data["near"]
+        nations = self.screen.world.nation_data
+        verdicts = set()
+        for _ in range(20):
+            target["units"] = [dict(self.fixture.defender(attack=rng.randrange(1, 200), health=100), health=rng.randrange(1, 100))
+                               for _ in range(rng.randrange(1, 12))]
+            cache = {}
+            for _ in range(10):
+                unit = dict(self.fixture.attacker(attack=rng.randrange(1, 200), health=1000), health=rng.randrange(1, 1000),
+                            defense=rng.randrange(60), combat_stance=rng.choice((None, "RESERVE")))
+                battle = combat_rules.build_battle([target["units"], [unit]], nations, terrain=target.get("terrain"), tiles=(target, target))
+                dies = combat_rules.projected_incoming_damage(battle, nations)[id(unit)] >= unit["health"]
+                self.assertEqual(self.check(unit, cache), dies)
+                verdicts.add(dies)
+        self.assertEqual(verdicts, {True, False})
 
     def test_replanning_does_not_reuse_changed_defender_stats(self):
         unit = self.fixture.attacker(attack=1, health=1)
@@ -230,7 +249,7 @@ class AttackPreviewCacheTests(unittest.TestCase):
         self.screen.world.map_data["near"]["units"].append(unit)
         cache = {}
         for attacker in (dict(unit), unit):
-            self.assertEqual(self.check(attacker, cache), self.check(attacker, None))
+            self.assertEqual(self.check(attacker, cache), self.check(attacker, {}))
 
     def test_reserve_pins_volunteer_allegiance_and_missing_health_do_not_alias(self):
         unit = self.fixture.attacker()

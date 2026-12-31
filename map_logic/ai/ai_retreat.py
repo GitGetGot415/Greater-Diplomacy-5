@@ -120,76 +120,39 @@ def retreat_tile(context, ai_name, unit, prov, friendly_nations, unsafe_waters, 
     return min(choices)[-1] if choices else None
 
 
-def _attackers_would_survive(context, ai_name, target_prov, attackers):
-    """Whether at least one attacker survives the first exchange at a target.
+def _shots_at_attacker(context, ai_name, target_prov, unit):
+    """The attack of each shot that hits `unit` in the first exchange if it enters a target alone.
+
+    Ask the same battle builder and exchange that combat_processor uses. Enemy
+    seats and fire depend on the side a lone ground unit or ship fights for,
+    not on its own strength, so every such unit of one side meets the same shots.
+    """
+    nation_data = world_for(context).nation_data
+    defenders = target_prov.get("units", ())
+    if not any(queries.are_at_war(ai_name, defender.get("owner"), nation_data) for defender in defenders):
+        return ()
+    battle = combat_rules.build_battle([list(defenders), [unit]], nation_data,
+                                       terrain=target_prov.get("terrain"), tiles=(target_prov, target_prov))
+    return [attack / len(targets) for targets, attack in combat_rules.exchange(battle, nation_data)
+            if any(target is unit for target in targets)]
+
+
+def attack_target_is_immediate_loss(context, ai_name, target_id, unit, cache):
+    """Whether the first exchange kills a living ground unit or ship that moves into `target_id` alone.
 
     A charge that kills every incoming unit is resolved immediately by
-    ``combat_processor.process_pinning``. Ask the same battle builder and
-    projected damage helper here, so the AI does not deliberately issue a move
-    that the resolver will turn into an instant wipeout. A unit that is not in
-    a lane is treated as surviving: it is not actually part of this fight.
+    ``combat_processor.process_pinning``, so the AI must not order one.
+
+    `cache` keeps the enemy shots for one nation's order assignment. No
+    defender stats, politics or diplomatic state change during that pass; the
+    following nation's reserve rotation must not inherit this nation's shots.
     """
     world_state = world_for(context)
-    attackers = list(attackers)
-    if not attackers:
-        return False
-
-    target_units = list(target_prov.get("units", ()))
-    battle = combat_rules.build_battle(
-        [target_units, attackers], world_state.nation_data,
-        terrain=target_prov.get("terrain"), tiles=(target_prov, target_prov))
-    attackers = [unit for unit in attackers
-                 if battle.profiles.get(id(unit), unit).get("health", 1) > 0]
-    if not attackers:
-        return False
-    if not battle.lanes:
-        return True
-
-    incoming = combat_rules.projected_incoming_damage(
-        battle, world_state.nation_data)
-    engaged_ids = {
-        id(unit)
-        for lane in battle.lanes
-        for side in (lane.a, lane.b)
-        for unit in side.front
-    }
-
-    return any(
-        id(unit) not in engaged_ids
-        or incoming.get(id(unit), 0.0) < unit.get("health", 1)
-        for unit in attackers
-    )
-
-
-def attack_target_is_immediate_loss(context, ai_name, target_id, unit,
-                                   cache=None, attacker_signature=None):
-    """True when moving ``unit`` into ``target_id`` would be an instant wipe."""
-    world_state = world_for(context)
-    if cache is not None:
-        target_prov = world_state.id_to_province.get(target_id)
-        # A unit already on the target appears twice in the hypothetical sides.
-        # That identity-sensitive case must not share another unit's verdict.
-        if target_prov and any(defender is unit for defender in target_prov.get("units", ())):
-            return attack_target_is_immediate_loss(context, ai_name, target_id, unit)
-        if attacker_signature is None:
-            attacker_signature = combat_rules.single_attacker_signature(unit)
-        key = (target_id, attacker_signature)
-        if key in cache:
-            return cache[key]
-        # Cache only within one nation's order assignment. No defender stats,
-        # politics or diplomatic state change during that pass; the following
-        # nation's reserve rotation must not inherit this nation's verdicts.
-        result = attack_target_is_immediate_loss(context, ai_name, target_id, unit)
-        cache[key] = result
-        return result
     target_prov = world_state.id_to_province.get(target_id)
     if not target_prov:
         return False
-
-    if not any(queries.are_at_war(ai_name, defender.get("owner"),
-                                  world_state.nation_data)
-               for defender in target_prov.get("units", ())):
-        return False
-
-    return not _attackers_would_survive(
-        context, ai_name, target_prov, [unit])
+    key = target_id, unit.get("owner"), unit.get("volunteer_host")
+    if key not in cache:
+        cache[key] = _shots_at_attacker(context, ai_name, target_prov, unit)
+    damage = sum(combat_rules.damage_after_defense(unit, shot, world_state.nation_data) for shot in cache[key])
+    return damage >= unit.get("health", 1)

@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 import data.constants as c
 from data import queries
+from data.queries import supply
 from map_logic.ai import ai_movement, ai_naval_orders, ai_supply
 from map_logic.system32 import movement_processor
 from tests.test_supply import SupplyFixture, division, game, province
@@ -514,6 +515,15 @@ class AISupplyTests(SupplyFixture):
         self.assertEqual(guard["order"], {"type": "MOVE", "path": []})
         snapshot = queries.SupplySnapshot(world)
         self.assertEqual(ai_supply.SupplyPlanner(snapshot, snapshot, "A").critical, {2})
+
+    def test_countries_with_the_same_access_share_one_search_for_cut_tiles(self):
+        world = game(province(1, "A", [2]), province(2, "A", [1, 3]), province(3, "A", [2]))
+        snapshot = queries.SupplySnapshot(world)
+        # Later views of the same turn share the area maps too.
+        view = queries.SupplySnapshot(world, visible_to="A", visible_provinces={1, 2, 3}, source=snapshot)
+        with patch.object(supply, "_articulation_tiles", wraps=supply._articulation_tiles) as search:
+            self.assertEqual([known.cut_tiles("A") for known in (snapshot, view, snapshot)], [{2}] * 3)
+        self.assertEqual(search.call_count, 1)
 
     def test_ai_outside_a_pocket_sends_relief(self):
         front = province(1, "A", [2])

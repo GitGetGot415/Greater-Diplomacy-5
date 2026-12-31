@@ -854,7 +854,8 @@ class FrontGuardTests(unittest.TestCase):
         targets = {tile for tile, (owner, _) in self.layout.items() if owner == "Bruland"}
         borders = {tile for tile, (owner, near) in self.layout.items() if owner == "Avaria" and targets.intersection(near)}
         ctx = empty_ctx(enemy_targets=targets, target_destinations=sorted(targets), target_assignments=dict.fromkeys(targets, 0),
-                        target_stacks=dict.fromkeys(targets, 0), expedition_targets=set(), war_borders=borders, reserved_units=set())
+                        target_stacks=dict.fromkeys(targets, 0), expedition_targets=set(), war_borders=borders, reserved_units=set(),
+                        hostile_positions=ai_movement_paths.hostile_positions(self.screen, "Avaria", ()))
         ctx["front"] = ai_front_guard.FrontGuard(self.screen, "Avaria", self.units_info, ctx, set(self.layout))
         neighbors = {tile: list(near) for tile, (_, near) in self.layout.items()}
         ai_strike_orders.reserve_strike_orders(self.screen, "Avaria", self.units_info, ctx, ctx["reserved_units"], set(self.layout))

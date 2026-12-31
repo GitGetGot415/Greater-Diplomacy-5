@@ -535,11 +535,11 @@ def _lane_shares(seats):
 
 
 def single_attacker_signature(unit):
-    """Inputs to a one-unit charge preview against a fixed defender stack.
+    """What one attacker brings to a battle forecast against a fixed defender stack.
 
     Keep this beside the battle/volley rules that consume these fields. Identity,
-    cosmetic text and movement orders do not affect that preview. The caller
-    must scope cached verdicts to unchanged defenders, terrain and nation rules.
+    cosmetic text and movement orders do not affect that forecast. The caller
+    must scope cached forecasts to unchanged defenders, terrain and nation rules.
     """
     return (unit.get("owner"), unit.get("volunteer_host"),
             unit.get("attack", c.DEFAULT_UNIT_ATK), unit.get("defense", 0),

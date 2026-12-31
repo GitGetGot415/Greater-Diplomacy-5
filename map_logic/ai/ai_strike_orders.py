@@ -255,25 +255,25 @@ def predicted_board(context, ai_name):
 
     predicted_hostile   the known orders of units at war with this nation
     predicted_attacks   this nation's tiles they attack (_predicted_attacks)
-    predicted_positions where each known hostile ends this turn (hostile_positions)
     predicted_occupied  every tile those hostiles end on or pass through
     predicted_health    this nation's units after known bombardments (_predicted_shelling)
+    hostile_positions   where each hostile this nation knows of ends this turn (ai_movement_paths.hostile_positions)
 
-    All empty when the rule is off or no order is known, which leaves every
-    planner step exactly as it was.
+    When the rule is off or no order is known, the predicted entries are empty
+    and every visible hostile stays where it is.
     """
     world = ai_world.for_screen(context)
     nation_data = world_for(context).nation_data
     hostile = [forecast for forecast in world.predicted_orders(ai_name)
                if queries.are_at_war(ai_name, queries.get_unit_combat_owner(forecast.unit), nation_data)]
-    if not hostile:
-        return {"predicted_hostile": [], "predicted_attacks": {}, "predicted_positions": [],
-                "predicted_occupied": frozenset(), "predicted_health": {}}
     positions = ai_movement_paths.hostile_positions(context, ai_name, hostile)
+    if not hostile:
+        return {"predicted_hostile": [], "predicted_attacks": {}, "hostile_positions": positions,
+                "predicted_occupied": frozenset(), "predicted_health": {}}
     return {
         "predicted_hostile": hostile,
         "predicted_attacks": _predicted_attacks(context, ai_name, hostile),
-        "predicted_positions": positions,
+        "hostile_positions": positions,
         "predicted_occupied": frozenset({end for _, end in positions}
                                         | {step for forecast in hostile for step in forecast.steps}),
         "predicted_health": _predicted_shelling(context, ai_name, hostile),
@@ -441,7 +441,7 @@ def _safe_capture_group(context, ai_name, tile, routes, reserved, ctx):
          no known hostile can reach next turn (_capture_has_sure_escape).
       4. Fog: an exit near unseen ground is not a sure escape.
     """
-    positions = ctx["predicted_positions"]
+    positions = ctx["hostile_positions"]
     occupied = ctx["predicted_occupied"]
     threats = _next_turn_reach(context, tile, positions)
     sure_escape = _capture_has_sure_escape(context, ai_name, tile, positions, occupied, ctx["friendly_nations"])
@@ -519,7 +519,7 @@ def reserve_predicted_encirclements(context, ai_name, units_info, ctx, reserved,
     advances = _predicted_advances(context, ctx["predicted_hostile"])
     if not advances or not ctx["at_war"] or ctx.get("supply") is None:
         return
-    ends = {end for _, end in ctx["predicted_positions"]}
+    ends = {end for _, end in ctx["hostile_positions"]}
     nation_data = world_state.nation_data
     earliest = {tile: step for tile, step in _tiles_behind_advances(advances).items() if tile not in ends}
     for forecast in advances:

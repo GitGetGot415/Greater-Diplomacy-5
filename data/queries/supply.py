@@ -97,6 +97,42 @@ class SupplyAreaMap:
     province_area: dict
     names: frozenset
     moved: frozenset = frozenset()  # Tiles whose area a forecast changed, or that gained or lost an area.
+    cuts: set | None = None  # Filled by SupplySnapshot.cut_tiles.
+
+
+def _articulation_tiles(neighbors, areas):
+    """Find provinces whose loss splits a route, including alternate sea routes."""
+    depth = {}
+    low = {}
+    cuts = set()
+    for root in areas:
+        if root in depth:
+            continue
+        depth[root] = low[root] = 0
+        stack = [(root, None, iter(neighbors[root]))]
+        children = 0
+        while stack:
+            tile, parent, edges = stack[-1]
+            neighbor = next(edges, None)
+            if neighbor is None:
+                stack.pop()
+                if parent is not None:
+                    low[parent] = min(low[parent], low[tile])
+                    if parent != root and low[tile] >= depth[parent]:
+                        cuts.add(parent)
+                continue
+            if neighbor == parent or areas.get(neighbor) != areas[tile]:
+                continue
+            if neighbor in depth:
+                low[tile] = min(low[tile], depth[neighbor])
+                continue
+            if tile == root:
+                children += 1
+            depth[neighbor] = low[neighbor] = depth[tile] + 1
+            stack.append((neighbor, tile, iter(neighbors[neighbor])))
+        if children > 1:
+            cuts.add(root)
+    return cuts
 
 
 def _divide_surplus(pools, remaining):
@@ -808,6 +844,13 @@ class SupplySnapshot:
             self.area_maps[passable] = SupplyAreaMap(province_area, frozenset(names))
         self.country_areas[country] = self.area_maps[passable]
         return self.country_areas[country]
+
+    def cut_tiles(self, country):
+        """The tiles whose loss splits one of a country's supply areas. Countries that share an area map share the search."""
+        area_map = self._area_map(country)
+        if area_map.cuts is None:
+            area_map.cuts = _articulation_tiles(self.neighbors, area_map.province_area)
+        return area_map.cuts
 
     def _changed_areas(self, country, removed, added):
         """A country's areas after tiles close or open, found from the tiles around the change.
