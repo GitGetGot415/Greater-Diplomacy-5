@@ -10,7 +10,7 @@ from tests.stub_map_screen import StubMapScreen
 from data import queries
 import data.constants as c
 from map_logic.actions import unit_actions
-from map_logic.ai import ai_evaluation, ai_movement, ai_order_workers
+from map_logic.ai import ai_evaluation, ai_movement, ai_order_workers, ai_prompts
 from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, volunteers
 from map_logic.system32 import combat_forecast, combat_processor, combat_rules
 from screens.game.battle_screen import Battle_Screen
@@ -81,6 +81,33 @@ class VolunteerTests(unittest.TestCase):
             game.world.nation_data, game.world.map_data, "B", "A", volunteers.ACTION)
 
         self.assertFalse(verdict.accepted)
+
+    def test_ai_rejects_volunteers_from_a_country_in_its_enemy_s_faction(self):
+        game = self.game()
+        game.set_faction("Pact", "C", "A")
+
+        verdict = ai_evaluation.evaluate_verdict(
+            game.world.nation_data, game.world.map_data, "B", "A", volunteers.ACTION)
+
+        self.assertFalse(verdict.accepted)
+        self.assertEqual(verdict.reason, ai_prompts.AI_FALLBACK_RESPONSES["ALLIED_CONFLICT_FACTION"])
+        self.assertEqual(verdict.confidence, 1.0)
+
+    def test_ai_sends_volunteers_home_when_the_donor_joins_its_enemy_s_faction(self):
+        game = self.game()
+        self.offer(game)
+        game.run_turn()  # Offer arrives.
+        game.run_turn()  # AI accepts.
+        self.assertEqual(volunteers.mission_state(game.world.nation_data, "A", "B"), volunteers.DEPLOYED)
+
+        game.set_faction("Pact", "C", "A")
+        game.run_turn()  # AI schedules the send-home.
+        self.assertEqual(volunteers.mission_state(game.world.nation_data, "A", "B"), volunteers.DEPLOYED)
+        game.run_turn()  # The scheduled send-home starts.
+
+        self.assertNotEqual(volunteers.mission_state(game.world.nation_data, "A", "B"), volunteers.DEPLOYED)
+        reason = ai_prompts.AI_FALLBACK_RESPONSES["ALLIED_CONFLICT_FACTION"]
+        self.assertTrue(any(reason in message for message in game.inbound("A", "B")))
 
     def test_ai_schedules_conflicting_volunteers_for_next_turn_send_home(self):
         game = self.game()

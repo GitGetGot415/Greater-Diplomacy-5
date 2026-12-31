@@ -5,7 +5,7 @@ import unittest
 
 
 from data import queries
-from map_logic.ai import ai_evaluation
+from map_logic.ai import ai_evaluation, ai_prompts
 from map_logic.diplomacy import (diplomacy_processor, military_attaches, treaty_effects, volunteers, war_actions)
 from tests.stub_map_screen import MapDouble, StubMapScreen
 
@@ -80,6 +80,49 @@ class MilitaryAttacheTests(unittest.TestCase):
         self.assertEqual(military_attaches.process_scheduled_revocations(data),
                          [("A", "B"), ("A", "C")])
         self.assertEqual(military_attaches.hosts_for("A", data), [])
+
+    def allied_conflicts(self):
+        """Yield each way that A and B are on opposing sides, with the reason key for A."""
+        for label, key in (("faction", "ALLIED_CONFLICT_FACTION"), ("subject", "ALLIED_CONFLICT_SUBJECT"),
+                           ("overlord", "ALLIED_CONFLICT_SUBJECT"), ("host side", "ALLIED_CONFLICT_HOST_SIDE")):
+            screen = StubMapScreen(["A", "B", "C", "D"])
+            nations = screen.world.nation_data
+            screen.set_war("B", "C")
+            if label == "faction":
+                screen.set_faction("Pact", "C", "A")
+            elif label == "host side":
+                screen.set_faction("Pact", "B", "D")
+                screen.set_war("A", "D")
+            else:
+                master, subject = ("A", "C") if label == "subject" else ("C", "A")
+                nations[master]["puppets"] = [subject]
+                nations[subject]["master"] = master
+            with self.subTest(label=label):
+                yield screen, ai_prompts.AI_FALLBACK_RESPONSES[key]
+
+    def test_ai_refuses_an_attache_when_the_two_sides_are_at_war(self):
+        for screen, reason in self.allied_conflicts():
+            verdict = ai_evaluation.evaluate_verdict(
+                screen.world.nation_data, screen.world.map_data, "B", "A", military_attaches.ACTION)
+            self.assertFalse(verdict.accepted)
+            self.assertEqual(verdict.reason, reason)
+            self.assertEqual(verdict.confidence, 1.0)
+
+    def test_ai_revokes_an_attache_when_the_two_sides_are_at_war(self):
+        for screen, reason in self.allied_conflicts():
+            screen.world.nation_data["A"]["military_attaches"] = ["B"]
+            for _turn in range(2):
+                self.assertEqual(military_attaches.hosts_for("A", screen.world.nation_data), ["B"])
+                asyncio.run(diplomacy_processor.process_diplomacy_turn(screen))
+            self.assertEqual(military_attaches.hosts_for("A", screen.world.nation_data), [])
+            self.assertTrue(any(reason in message for message in screen.inbound("A", "B")))
+
+    def test_ai_accepts_an_attache_from_its_own_faction(self):
+        screen = StubMapScreen(["A", "B", "C"])
+        screen.set_faction("Pact", "A", "B")
+        screen.set_war("B", "C")
+
+        self.assertTrue(military_attaches.ai_can_accept("A", "B", screen.world.nation_data)[0])
 
     def test_simultaneous_opposite_side_requests_are_accepted_then_both_revoked(self):
         data = {"A": nation(), "B": nation(at_war_with=["C"]),

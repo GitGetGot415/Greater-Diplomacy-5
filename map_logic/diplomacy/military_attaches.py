@@ -1,6 +1,7 @@
 """Military attachés: temporary, host-approved intelligence sharing."""
 
 from data import queries
+from map_logic.ai import ai_prompts
 
 
 ACTION = "SEND_MILITARY_ATTACHE"
@@ -61,14 +62,35 @@ def supports_an_enemy(sender, host, nation_data, observed_hosts=None):
     return any(enemy in observed_hosts for enemy in enemies)
 
 
+def allied_conflict_reason(sender, host, nation_data):
+    """Why a war between the sender's side and the host's side rules out support, or an empty string."""
+    host_enemies, sender_enemies = queries.allied_war_conflicts(sender, host, nation_data)
+    if any(queries.are_in_same_faction(sender, enemy, nation_data) for enemy in host_enemies):
+        key = "ALLIED_CONFLICT_FACTION"
+    elif host_enemies:
+        key = "ALLIED_CONFLICT_SUBJECT"
+    elif sender_enemies:
+        key = "ALLIED_CONFLICT_HOST_SIDE"
+    else:
+        return ""
+    return ai_prompts.AI_FALLBACK_RESPONSES[key]
+
+
+def conflict_reason(sender, host, nation_data, observed_hosts=None):
+    """Why an AI ``host`` refuses or ends an attaché or volunteers from ``sender``, or an empty string."""
+    reason = allied_conflict_reason(sender, host, nation_data)
+    if not reason and supports_an_enemy(sender, host, nation_data, observed_hosts):
+        reason = "You are supporting a country we are at war with."
+    return reason
+
+
 def ai_can_accept(sender, host, nation_data):
     """AI-only acceptance rule for an attaché request."""
     legal, reason = is_eligible(sender, host, nation_data)
     if not legal:
         return False, reason
-    if supports_an_enemy(sender, host, nation_data):
-        return False, "You are supporting a country we are at war with."
-    return True, ""
+    reason = conflict_reason(sender, host, nation_data)
+    return not reason, reason
 
 
 def send(sender, host, nation_data):
@@ -92,7 +114,7 @@ def revoke_by_host(host, sender, nation_data):
 
 
 def schedule_conflict_revocations_for_ai_hosts(nation_data, human_hosts=()):
-    """Schedule revocation by AI hosts whose observers support an enemy.
+    """Schedule revocation by AI hosts whose observers support an enemy or are on its side.
 
     Every host makes this decision against the same attachment snapshot. This
     matters when an observer is attached to both sides of one war: each side
@@ -111,7 +133,7 @@ def schedule_conflict_revocations_for_ai_hosts(nation_data, human_hosts=()):
         for sender, hosts in observed_hosts.items()
         for host in hosts
         if host not in human_hosts
-        and supports_an_enemy(sender, host, nation_data, observed_hosts=hosts)
+        and conflict_reason(sender, host, nation_data, observed_hosts=hosts)
     ]
     scheduled = []
     for sender, host in to_revoke:

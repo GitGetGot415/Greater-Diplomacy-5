@@ -1971,10 +1971,14 @@ def _process_scheduled_ai_attache_revocations(context):
     world_state = world_for(context)
     for sender, host in military_attaches.process_scheduled_revocations(
             world_state.nation_data):
-        log_global_event(world_state.nation_data,
-                         f"{host} has revoked {sender}'s military attaché for supporting its enemy.")
-        send_message(context, host, sender,
-                     "Your military attaché has been revoked because you are supporting a country we are fighting.",
+        cause = "for supporting its enemy"
+        content = "Your military attaché has been revoked because you are supporting a country we are fighting."
+        reason = military_attaches.allied_conflict_reason(sender, host, world_state.nation_data)
+        if reason:
+            cause = "because their sides are at war"
+            content = ai_prompts.AI_FALLBACK_RESPONSES["ALLIED_CONFLICT_ATTACHE_REVOKED"].format(reason=reason)
+        log_global_event(world_state.nation_data, f"{host} has revoked {sender}'s military attaché {cause}.")
+        send_message(context, host, sender, content,
                      "DIPLOMACY", extra={"action": military_attaches.REVOKE_ACTION})
 
 
@@ -1982,10 +1986,14 @@ def _process_scheduled_ai_volunteer_send_homes(context):
     """Apply the AI hosts' volunteer return orders from the previous turn."""
     world_state = world_for(context)
     for donor, host in volunteers.process_scheduled_send_homes(context):
-        log_global_event(world_state.nation_data,
-                         f"{host} has sent {donor}'s volunteer divisions home for supporting its enemy.")
-        send_message(context, host, donor,
-                     "Your volunteer divisions are being sent home because you are supporting a country we are fighting.",
+        cause = "for supporting its enemy"
+        content = "Your volunteer divisions are being sent home because you are supporting a country we are fighting."
+        reason = military_attaches.allied_conflict_reason(donor, host, world_state.nation_data)
+        if reason:
+            cause = "because their sides are at war"
+            content = ai_prompts.AI_FALLBACK_RESPONSES["ALLIED_CONFLICT_VOLUNTEERS_SENT_HOME"].format(reason=reason)
+        log_global_event(world_state.nation_data, f"{host} has sent {donor}'s volunteer divisions home {cause}.")
+        send_message(context, host, donor, content,
                      "DIPLOMACY", extra={"action": volunteers.SEND_HOME_ACTION})
 
 

@@ -54,9 +54,8 @@ def ai_can_accept(donor, host, nation_data):
     legal, reason = is_eligible(donor, host, nation_data)
     if not legal:
         return False, reason
-    if military_attaches.supports_an_enemy(donor, host, nation_data):
-        return False, "You are supporting a country we are at war with."
-    return True, ""
+    reason = military_attaches.conflict_reason(donor, host, nation_data)
+    return not reason, reason
 
 
 def _is_land(unit, context=None):
@@ -370,7 +369,7 @@ def send_home_by_host(context, host, donor):
 
 
 def schedule_conflict_send_homes_for_ai_hosts(nation_data, human_hosts=()):
-    """Schedule AI hosts to return foreign volunteers aiding their enemies.
+    """Schedule AI hosts to return volunteers of donors that aid their enemies or are on their side.
 
     Decisions use the same snapshot for every host, then return orders resolve
     on the following turn. That preserves simultaneous diplomacy: two hostile
@@ -389,7 +388,7 @@ def schedule_conflict_send_homes_for_ai_hosts(nation_data, human_hosts=()):
         if isinstance(mission, dict)
         and mission.get("state") in (OUTBOUND, DEPLOYED)
         and host not in human_hosts
-        and military_attaches.supports_an_enemy(donor, host, nation_data)
+        and military_attaches.conflict_reason(donor, host, nation_data)
     ]
     scheduled = []
     for donor, host in to_send_home:

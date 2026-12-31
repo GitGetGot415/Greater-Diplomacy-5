@@ -498,19 +498,20 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
     responses = ai_prompts.AI_FALLBACK_RESPONSES
 
     # Volunteers are welcome unless the donor is supporting one of the host's
-    # enemies through another volunteer mission or military attaché.
+    # enemies through another volunteer mission or military attaché, or the two
+    # sides are at war. Full confidence keeps the LLM from overriding this rule.
     if action_type == "SEND_VOLUNTEERS":
         accepted, reason = volunteers.ai_can_accept(
             sender_nation, ai_nation, nation_data)
-        return Verdict(accepted, 1.0 if accepted else 0.0,
+        return Verdict(accepted, 1.0,
                        responses["AI_ACCEPT_VOLUNTEERS_REASON"] if accepted else reason)
 
     # The host is otherwise happy to share battlefield intelligence, except with
-    # a country supporting one of the other side's war effort.
+    # a country that supports the other side's war effort or is on that side.
     if action_type == "SEND_MILITARY_ATTACHE":
         accepted, reason = military_attaches.ai_can_accept(
             sender_nation, ai_nation, nation_data)
-        return Verdict(accepted, 1.0 if accepted else 0.0,
+        return Verdict(accepted, 1.0,
                        responses["AI_ACCEPT_ATTACHE_REASON"] if accepted else reason)
 
     if action_type in ai_opinion.FACTION_PROPOSALS:

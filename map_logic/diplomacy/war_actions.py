@@ -47,16 +47,9 @@ def sever_military_access(nation_data, a, b):
 
 def shared_war_access(grantee, grantor, nation_data):
     """Common enemies that justify AI passage, and the refusal reason if none."""
-    def allies(country):
-        friendly = queries.get_all_friendly_nations(country, nation_data)
-        return friendly | {subject for member in friendly
-                           for subject in nation_data.get(member, {}).get("puppets", ())}
-
-    grantee_enemies = set(queries.get_enemies(grantee, nation_data))
-    grantor_enemies = set(queries.get_enemies(grantor, nation_data))
-    if grantee_enemies & allies(grantor) or grantor_enemies & allies(grantee):
+    if any(queries.allied_war_conflicts(grantee, grantor, nation_data)):
         return set(), "ACCESS_ALLIED_CONFLICT"
-    mutual = grantee_enemies & grantor_enemies
+    mutual = set(queries.get_enemies(grantee, nation_data)).intersection(queries.get_enemies(grantor, nation_data))
     return mutual, "" if mutual else "ACCESS_NO_SHARED_ENEMY"
 
 

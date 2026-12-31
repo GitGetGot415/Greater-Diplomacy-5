@@ -110,6 +110,19 @@ def are_in_same_faction(nation_a, nation_b, nation_data):
     return faction is not None and faction == faction_records.country_identity(nation_data, nation_b)
 
 
+def get_country_side(country, nation_data):
+    """Fetch a country's friendly nations and all their direct subjects."""
+    friendly = get_all_friendly_nations(country, nation_data)
+    return friendly | {subject for member in friendly
+                       for subject in nation_data.get(member, {}).get("puppets", ())}
+
+
+def allied_war_conflicts(nation, other, nation_data):
+    """Return other's enemies on nation's side, then nation's enemies on other's side."""
+    return (get_country_side(nation, nation_data).intersection(get_enemies(other, nation_data)),
+            get_country_side(other, nation_data).intersection(get_enemies(nation, nation_data)))
+
+
 def get_faction_names(nation_data):
     return sorted(record["name"] for record in faction_records.records_for(nation_data).values())
 
