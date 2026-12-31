@@ -159,7 +159,7 @@ class MapPanelScrollTests(unittest.TestCase):
                                    pos=pos, button=1)
 
         with mock.patch.object(
-                map_input.overlay_renderer,
+                map_input.combat_bubbles,
                 "combat_bubble_at_screen_pos",
                 return_value={"orders_province_id": "hidden"}) as hit_test:
             map_input.handle_map_events(self.map, event)

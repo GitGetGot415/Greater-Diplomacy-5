@@ -21,7 +21,7 @@ from data import queries
 from map_logic.actions import unit_actions
 from ui.widgets.text_utils import fit_text, wrap_text
 from ui.rendering import symbol_loader
-from ui.rendering import overlay_renderer
+from ui.rendering import order_arrows, unit_boxes
 from ui.panels import map_top_right_layout
 from ui.panels import army_panel
 from screens.game import map_input
@@ -1677,7 +1677,7 @@ class UnitCommandControls:
         hovered = queries.get_clicked_province(pygame.mouse.get_pos(), self.map_screen)
         if hovered and hovered["id"] in self.bombard_target_preview:
             bomb_range = queries.get_bombardment_range(focused_units[aiming_index].get("type", ""), context=self.map_screen)
-            overlay_renderer.draw_bombardment_arrow(surface, self.map_screen, aiming_province,
+            order_arrows.draw_bombardment_arrow(surface, self.map_screen, aiming_province,
                 hovered["id"], bomb_range, alpha=BOMBARD_PREVIEW_ALPHA, force_visible=True)
 
     def draw_background(self, surface):
@@ -1759,18 +1759,18 @@ class UnitCommandControls:
                 continue
             path = order.get("path", [])
             if path:
-                overlay_renderer.draw_split_movement_path(
+                order_arrows.draw_split_movement_path(
                     surface, self.map_screen, origin, path,
                     queries.presentation_move_speed(self.map_screen, unit), owner_color, force_visible=True)
             elif order.get("type") == "BOMBARD":
                 target_id = order.get("target_id")
                 bomb_range = queries.get_bombardment_range(unit.get("type", ""), context=self.map_screen)
-                overlay_renderer.draw_bombardment_arrow(
+                order_arrows.draw_bombardment_arrow(
                     surface, self.map_screen, origin, target_id,
                     bomb_range, force_visible=True)
             elif order.get("type") in queries.AIR_TARGET_MISSION_TYPES.values():
-                overlay_renderer.draw_split_movement_path(surface, self.map_screen,
-                    overlay_renderer.order_path_start(self.map_screen, unit, origin), [order["target_id"]], 1, owner_color, force_visible=True)
+                order_arrows.draw_split_movement_path(surface, self.map_screen,
+                    unit_boxes.order_path_start(self.map_screen, unit, origin), [order["target_id"]], 1, owner_color, force_visible=True)
 
     def _cancel_command_input(self):
         """Back first cancels an inline rename or a map target. Returns whether it did."""

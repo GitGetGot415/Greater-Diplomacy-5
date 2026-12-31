@@ -39,7 +39,7 @@ from tests.combat_fixtures import damage_taken, StubBattleMap, unit
 
 import data.constants as c
 from data import queries
-from ui.rendering import overlay_renderer
+from ui.rendering import combat_bubbles
 from map_logic.system32 import combat_forecast, combat_processor, combat_rules, movement_processor
 
 from tests.combat_fixtures import install_neutral_territory
@@ -541,7 +541,7 @@ class PredictionBubbleTests(unittest.TestCase):
         province.pop("owner")
         province["terrain"] = c.WATER_TERRAINS[0]
 
-        self.assertEqual(overlay_renderer._estimated_combat_winner(
+        self.assertEqual(combat_bubbles._estimated_combat_winner(
             province["units"], province, screen.world.nation_data), "A")
 
     def test_volunteer_winner_uses_host_allegiance(self):
@@ -608,10 +608,10 @@ class PredictionBubbleTests(unittest.TestCase):
                     province["units"][0]["attack"] = 0
                     screen._presentation_cache_revision += 1
                 with (patch.object(queries, "get_combat_predictions", return_value=[prediction]),
-                      patch.object(overlay_renderer, "_simulate_combat",
-                                   wraps=overlay_renderer._simulate_combat) as simulate,
-                      patch.object(overlay_renderer, "combat_outlook_color") as outlook):
-                    record = overlay_renderer.combat_bubble_records(screen)[0]
+                      patch.object(combat_bubbles, "_simulate_combat",
+                                   wraps=combat_bubbles._simulate_combat) as simulate,
+                      patch.object(combat_bubbles, "combat_outlook_color") as outlook):
+                    record = combat_bubbles.combat_bubble_records(screen)[0]
 
                 expected = "A" if resolved else None
                 self.assertEqual(record["winner_nation"], expected)
@@ -619,8 +619,8 @@ class PredictionBubbleTests(unittest.TestCase):
                 simulate.assert_called_once()
 
     def test_explicit_unknown_winner_does_not_repeat_the_simulation(self):
-        with patch.object(overlay_renderer, "_simulate_combat") as simulate:
-            overlay_renderer.combat_outlook_color([], {}, capture_owner=None)
+        with patch.object(combat_bubbles, "_simulate_combat") as simulate:
+            combat_bubbles.combat_outlook_color([], {}, capture_owner=None)
         simulate.assert_not_called()
 
     def test_an_unseen_enemy_order_does_not_remove_a_possible_defender(self):

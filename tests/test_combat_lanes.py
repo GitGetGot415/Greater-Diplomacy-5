@@ -198,13 +198,13 @@ class WidthTests(unittest.TestCase):
                              c.COMBAT_WIDTH)
 
     def test_prediction_and_resolution_apply_the_same_terrain_width(self):
-        from ui.rendering import overlay_renderer
+        from ui.rendering import combat_bubbles
 
         for terrain in ("mountain", "plains", "hills"):
             with self.subTest(terrain=terrain):
                 screen, prov, _ = alliance_tile(per_nation=c.COMBAT_WIDTH)
                 prov["terrain"] = terrain
-                estimate = overlay_renderer._simulate_combat(
+                estimate = combat_bubbles._simulate_combat(
                     [prov["units"]], screen.world.nation_data, province=prov,
                     max_turns=0)
                 combat_processor.process_combat(screen)

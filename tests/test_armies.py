@@ -12,7 +12,7 @@ import pygame
 import data.constants as c
 from data import queries
 from data.queries import movement
-from ui.rendering import overlay_renderer
+from ui.rendering import army_markers, combat_bubbles, overlay_renderer, unit_boxes
 from ui.rendering import country_names
 from ui.rendering import symbol_loader
 from ui.navigation import screen_runner
@@ -769,13 +769,13 @@ class ArmyControlTests(unittest.TestCase):
         surface.fill((0, 0, 0))
         box = pygame.Rect(40, 30, 40, 20)
 
-        band_left = overlay_renderer.draw_army_unit_bands(
+        band_left = unit_boxes.draw_army_unit_bands(
             surface, [first, second], "A", "A", nations, box, box.width)
         self.assertLess(band_left, box.left)
 
         foreign_surface = pygame.Surface((100, 100))
         foreign_surface.fill((0, 0, 0))
-        self.assertEqual(overlay_renderer.draw_army_unit_bands(
+        self.assertEqual(unit_boxes.draw_army_unit_bands(
             foreign_surface, [foreign], "B", "A", nations, box, box.width), box.left)
         self.assertEqual(foreign_surface.get_at((box.left - 3, box.centery))[:3], (0, 0, 0))
 
@@ -798,13 +798,13 @@ class ArmyControlTests(unittest.TestCase):
         map_screen.world.map_data = {"one": province}
         surface = pygame.Surface((200, 200), pygame.SRCALPHA)
 
-        with (patch.object(overlay_renderer, "unit_box",
+        with (patch.object(unit_boxes, "unit_box",
                            side_effect=lambda *_args, **kwargs: pygame.Surface(
                                kwargs.get("size", _args[4]), pygame.SRCALPHA)) as boxes,
-              patch.object(overlay_renderer, "draw_army_unit_bands",
+              patch.object(unit_boxes, "draw_army_unit_bands",
                            side_effect=lambda _surface, _units, _owner, _player,
                                               _nations, box, _width, army=None: box.left),
-              patch.object(overlay_renderer, "draw_army_emblem") as emblems):
+              patch.object(unit_boxes, "draw_army_emblem") as emblems):
             overlay_renderer.draw_unit_icon(
                 map_screen, surface, 100, 100, province, units_are_visible=True)
 
@@ -832,13 +832,13 @@ class ArmyControlTests(unittest.TestCase):
         second_province = {"units": second_tile_units}
         map_screen.world.map_data = {"one": first_province, "two": second_province}
 
-        with (patch.object(overlay_renderer, "unit_box",
+        with (patch.object(unit_boxes, "unit_box",
                            side_effect=lambda *_args, **kwargs: pygame.Surface(
                                kwargs.get("size", _args[4]), pygame.SRCALPHA)) as boxes,
-              patch.object(overlay_renderer, "draw_army_unit_bands",
+              patch.object(unit_boxes, "draw_army_unit_bands",
                            side_effect=lambda _surface, _units, _owner, _player,
                                               _nations, box, _width, army=None: box.left),
-              patch.object(overlay_renderer, "draw_army_emblem")):
+              patch.object(unit_boxes, "draw_army_emblem")):
             overlay_renderer.draw_unit_icon(
                 map_screen, surface, 50, 50, first_province,
                 units_are_visible=True)
@@ -862,7 +862,7 @@ class ArmyControlTests(unittest.TestCase):
         first_province = {"center": (20, 20), "units": [first]}
         second_province = {"center": (80, 40), "units": [second]}
         map_screen = map_double(
-            camera=SimpleNamespace(zoom=overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM,
+            camera=SimpleNamespace(zoom=army_markers.ARMY_GROUP_ICON_MAX_ZOOM,
                                    tilt_factor=1),
             player_country="A", nation_data={"A": {"armies": [army]}},
             map_data={"first": first_province, "second": second_province},
@@ -873,18 +873,18 @@ class ArmyControlTests(unittest.TestCase):
             is_unit_selected=lambda _unit: False)
         surface = pygame.Surface((200, 200), pygame.SRCALPHA)
 
-        with (patch.object(overlay_renderer, "compact_army_group_icon",
+        with (patch.object(army_markers, "compact_army_group_icon",
                            return_value=pygame.Surface((20, 20), pygame.SRCALPHA)) as icons,
               patch.object(queries, "world_to_screen", side_effect=lambda center, *_args:
                            center)):
-            groups = overlay_renderer.compact_army_groups(map_screen, set())
-            overlay_renderer.draw_compact_army_groups(map_screen, surface, groups)
+            groups = army_markers.compact_army_groups(map_screen, set())
+            army_markers.draw_compact_army_groups(map_screen, surface, groups)
             map_screen.is_unit_selected = lambda unit: unit is first
-            partial_groups = overlay_renderer.compact_army_groups(map_screen, set())
+            partial_groups = army_markers.compact_army_groups(map_screen, set())
 
         self.assertEqual([call.args[0]["id"] for call in icons.call_args_list], ["one", "one"])
         self.assertEqual(icons.call_args_list[0].args[4],
-                         overlay_renderer.unit_box_size(map_screen)[:2])
+                         unit_boxes.unit_box_size(map_screen)[:2])
         self.assertEqual(groups[0]["center"], (50, 30))
         self.assertEqual([stack["units"] for stack in map_screen.unit_stack_hitboxes],
                          [[first, second]])
@@ -894,21 +894,21 @@ class ArmyControlTests(unittest.TestCase):
     def test_army_group_zoom_hides_partial_fog_unit_markers(self):
         map_screen = map_double(
             camera=SimpleNamespace(
-                zoom=overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM,
+                zoom=army_markers.ARMY_GROUP_ICON_MAX_ZOOM,
                 tilt_factor=1),
             tactical_mode=False, player_country="A", nation_data={})
         surface = pygame.Surface((100, 100), pygame.SRCALPHA)
         unit = {"owner": "B", "type": "Infantry"}
 
-        with patch.object(overlay_renderer, "unknown_box") as unknown:
+        with patch.object(unit_boxes, "unknown_box") as unknown:
             overlay_renderer.draw_unit_icon(
                 map_screen, surface, 50, 50, {"units": [unit]},
                 is_partial=True, units=[unit], units_are_visible=True)
 
         unknown.assert_not_called()
 
-        map_screen.camera.zoom = overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM + 0.1
-        with patch.object(overlay_renderer, "unknown_box",
+        map_screen.camera.zoom = army_markers.ARMY_GROUP_ICON_MAX_ZOOM + 0.1
+        with patch.object(unit_boxes, "unknown_box",
                           return_value=pygame.Surface((10, 10), pygame.SRCALPHA)) as unknown:
             overlay_renderer.draw_unit_icon(
                 map_screen, surface, 50, 50, {"units": [unit]},
@@ -917,7 +917,7 @@ class ArmyControlTests(unittest.TestCase):
         unknown.assert_called_once()
 
         map_screen.is_unit_selected = lambda _unit: True
-        self.assertEqual(overlay_renderer.compact_army_groups(map_screen, set()), [])
+        self.assertEqual(army_markers.compact_army_groups(map_screen, set()), [])
 
     def test_strategic_zoom_groups_unorganized_and_foreign_units_by_visible_area(self):
         organized = {"owner": "A", "unit_id": "organized", "type": "Infantry"}
@@ -928,7 +928,7 @@ class ArmyControlTests(unittest.TestCase):
             organized, unorganized_one, foreign]}
         nearby_province = {"id": 2, "center": (50, 20), "units": [unorganized_two]}
         map_screen = map_double(
-            camera=SimpleNamespace(zoom=overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM,
+            camera=SimpleNamespace(zoom=army_markers.ARMY_GROUP_ICON_MAX_ZOOM,
                                    tilt_factor=1),
             player_country="A", nation_data={"A": {"armies": [
                 {"id": "one", "unit_ids": ["organized"]}]}, "B": {}},
@@ -937,8 +937,8 @@ class ArmyControlTests(unittest.TestCase):
             nation_colors={"A": (220, 60, 70), "B": (70, 120, 220)})
 
         marker = pygame.Surface((20, 20), pygame.SRCALPHA)
-        with patch.object(overlay_renderer, "compact_army_group_icon", return_value=marker):
-            groups = overlay_renderer.compact_area_unit_groups(
+        with patch.object(army_markers, "compact_army_group_icon", return_value=marker):
+            groups = army_markers.compact_area_unit_groups(
                 map_screen, set(), {id(organized)})
 
         self.assertEqual([group["units"] for group in groups], [
@@ -948,15 +948,15 @@ class ArmyControlTests(unittest.TestCase):
         self.assertEqual(groups[1]["center"], (20, 20))
 
         map_screen.camera.zoom = 0.5
-        with patch.object(overlay_renderer, "compact_army_group_icon", return_value=marker):
-            zoomed_out_groups = overlay_renderer.compact_area_unit_groups(
+        with patch.object(army_markers, "compact_army_group_icon", return_value=marker):
+            zoomed_out_groups = army_markers.compact_area_unit_groups(
                 map_screen, set(), {id(organized)})
         self.assertEqual(
             [(group["units"], group["center"]) for group in zoomed_out_groups],
             [(group["units"], group["center"]) for group in groups])
 
         map_screen.visible_provinces = set()
-        self.assertEqual(overlay_renderer.compact_area_unit_groups(
+        self.assertEqual(army_markers.compact_area_unit_groups(
             map_screen, set(), {id(organized)}), [])
 
     def test_strategic_zoom_keeps_a_selected_unorganized_local_stack_expanded(self):
@@ -964,7 +964,7 @@ class ArmyControlTests(unittest.TestCase):
         other_local = {"owner": "A", "unit_id": "other", "type": "Tank"}
         foreign = {"owner": "B", "unit_id": "foreign", "type": "Infantry"}
         map_screen = map_double(
-            camera=SimpleNamespace(zoom=overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM,
+            camera=SimpleNamespace(zoom=army_markers.ARMY_GROUP_ICON_MAX_ZOOM,
                                    tilt_factor=1),
             player_country="A", nation_data={"A": {"armies": []}, "B": {}},
             map_data={"province": {"id": 1, "center": (20, 20), "units": [
@@ -974,24 +974,24 @@ class ArmyControlTests(unittest.TestCase):
             strategic_unit_fade_states={id(foreign): {"target_alpha": 0}})
 
         marker = pygame.Surface((20, 20), pygame.SRCALPHA)
-        with patch.object(overlay_renderer, "compact_army_group_icon", return_value=marker):
-            groups = overlay_renderer.compact_area_unit_groups(map_screen, set(), set())
+        with patch.object(army_markers, "compact_army_group_icon", return_value=marker):
+            groups = army_markers.compact_area_unit_groups(map_screen, set(), set())
 
         self.assertEqual([group["units"] for group in groups], [[foreign]])
-        self.assertEqual(overlay_renderer.strategic_unit_fade_alphas(map_screen), {})
+        self.assertEqual(army_markers.strategic_unit_fade_alphas(map_screen), {})
         self.assertEqual(map_screen.strategic_unit_fade_states, {})
 
     def test_tactical_zoom_never_compacts_or_fades_units(self):
         local = {"owner": "A", "unit_id": "local", "type": "Infantry"}
         foreign = {"owner": "B", "unit_id": "foreign", "type": "Infantry"}
         map_screen = map_double(
-            camera=SimpleNamespace(zoom=overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM),
+            camera=SimpleNamespace(zoom=army_markers.ARMY_GROUP_ICON_MAX_ZOOM),
             player_country="A", nation_data={"A": {"armies": []}, "B": {}},
             map_data={"province": {"units": [local, foreign]}}, tactical_mode=True,
             strategic_unit_fade_states={id(local): {"target_alpha": 0}})
 
-        self.assertFalse(overlay_renderer.uses_compact_army_icons(map_screen))
-        self.assertEqual(overlay_renderer.strategic_unit_fade_alphas(map_screen), {})
+        self.assertFalse(army_markers.uses_compact_army_icons(map_screen))
+        self.assertEqual(army_markers.strategic_unit_fade_alphas(map_screen), {})
         self.assertEqual(map_screen.strategic_unit_fade_states, {})
 
     def test_tactical_country_name_cache_follows_selection_and_toggle(self):
@@ -1016,22 +1016,22 @@ class ArmyControlTests(unittest.TestCase):
         desired = [{"army": {"id": "one"}, "units": [first, second],
                     "province": first_province, "center": (50, 30),
                     "icon": pygame.Surface((20, 20), pygame.SRCALPHA)}]
-        transition_ms = round(overlay_renderer.ARMY_GROUP_TRANSITION_SECONDS * 1000)
+        transition_ms = round(army_markers.ARMY_GROUP_TRANSITION_SECONDS * 1000)
         halfway_ms = transition_ms // 2
 
         with patch.object(pygame.time, "get_ticks", side_effect=[
                 0, halfway_ms, transition_ms + 1, transition_ms + 1,
                 transition_ms + 1 + halfway_ms]):
-            groups, moving, suppressed = overlay_renderer.army_group_presentation(
+            groups, moving, suppressed = army_markers.army_group_presentation(
                 map_screen, desired, set())
             halfway_groups, halfway_moving, _suppressed = (
-                overlay_renderer.army_group_presentation(map_screen, desired, set()))
+                army_markers.army_group_presentation(map_screen, desired, set()))
             _finished_groups, finished_moving, _suppressed = (
-                overlay_renderer.army_group_presentation(map_screen, desired, set()))
+                army_markers.army_group_presentation(map_screen, desired, set()))
             expanding_groups, expanding_moving, _suppressed = (
-                overlay_renderer.army_group_presentation(map_screen, [], set()))
+                army_markers.army_group_presentation(map_screen, [], set()))
             halfway_expanding_groups, halfway_expanding_moving, _suppressed = (
-                overlay_renderer.army_group_presentation(map_screen, [], set()))
+                army_markers.army_group_presentation(map_screen, [], set()))
 
         self.assertEqual(suppressed, {id(first), id(second)})
         self.assertEqual([record["position"] for record in moving], [(20, 20), (80, 40)])
@@ -1064,7 +1064,7 @@ class ArmyControlTests(unittest.TestCase):
         c.ARMY_GROUP_ANIMATIONS = False
 
         with patch.object(pygame.time, "get_ticks") as get_ticks:
-            groups, moving, suppressed = overlay_renderer.army_group_presentation(
+            groups, moving, suppressed = army_markers.army_group_presentation(
                 map_screen, desired, set())
 
         self.assertEqual(groups, desired)
@@ -1085,14 +1085,14 @@ class ArmyControlTests(unittest.TestCase):
                     "units": [first, second], "province": first_province,
                     "center": (35, 20),
                     "icon": pygame.Surface((20, 20), pygame.SRCALPHA)}]
-        transition_ms = round(overlay_renderer.ARMY_GROUP_TRANSITION_SECONDS * 1000)
+        transition_ms = round(army_markers.ARMY_GROUP_TRANSITION_SECONDS * 1000)
         halfway_ms = transition_ms // 2
 
         with patch.object(pygame.time, "get_ticks", side_effect=[0, halfway_ms]):
-            groups, moving, suppressed = overlay_renderer.army_group_presentation(
+            groups, moving, suppressed = army_markers.army_group_presentation(
                 map_screen, desired, set())
             halfway_groups, halfway_moving, _suppressed = (
-                overlay_renderer.army_group_presentation(map_screen, desired, set()))
+                army_markers.army_group_presentation(map_screen, desired, set()))
 
         self.assertEqual(suppressed, {id(first), id(second)})
         self.assertEqual(groups[0]["alpha"], 0)
@@ -1116,13 +1116,13 @@ class ArmyControlTests(unittest.TestCase):
         remaining_area = [{"army": None, "presentation_id": ("area", "A", 1),
                            "units": [first], "province": first_province,
                            "center": (20, 20), "icon": icon}]
-        transition_ms = round(overlay_renderer.ARMY_GROUP_TRANSITION_SECONDS * 1000)
+        transition_ms = round(army_markers.ARMY_GROUP_TRANSITION_SECONDS * 1000)
 
         with patch.object(pygame.time, "get_ticks", side_effect=[
                 0, transition_ms + 1, transition_ms + 1]):
-            overlay_renderer.army_group_presentation(map_screen, combined_area, set())
-            overlay_renderer.army_group_presentation(map_screen, combined_area, set())
-            _groups, moving, suppressed = overlay_renderer.army_group_presentation(
+            army_markers.army_group_presentation(map_screen, combined_area, set())
+            army_markers.army_group_presentation(map_screen, combined_area, set())
+            _groups, moving, suppressed = army_markers.army_group_presentation(
                 map_screen, remaining_area, set())
 
         self.assertEqual(suppressed, {id(first)})
@@ -1143,16 +1143,16 @@ class ArmyControlTests(unittest.TestCase):
         first_only_group = [{"army": {"id": "one"}, "units": [first],
                              "province": first_province, "center": (50, 30),
                              "icon": icon}]
-        transition_ms = round(overlay_renderer.ARMY_GROUP_TRANSITION_SECONDS * 1000)
+        transition_ms = round(army_markers.ARMY_GROUP_TRANSITION_SECONDS * 1000)
 
         with patch.object(pygame.time, "get_ticks", side_effect=[
                 0, transition_ms + 1, transition_ms + 1, transition_ms + 2]):
-            overlay_renderer.army_group_presentation(map_screen, combined_group, set())
-            overlay_renderer.army_group_presentation(map_screen, combined_group, set())
-            overlay_renderer.army_group_presentation(map_screen, first_only_group, set())
+            army_markers.army_group_presentation(map_screen, combined_group, set())
+            army_markers.army_group_presentation(map_screen, combined_group, set())
+            army_markers.army_group_presentation(map_screen, first_only_group, set())
             second_province["units"].remove(second)
             map_screen._presentation_cache_revision += 1
-            _groups, moving, _suppressed = overlay_renderer.army_group_presentation(
+            _groups, moving, _suppressed = army_markers.army_group_presentation(
                 map_screen, first_only_group, set())
 
         self.assertNotIn(second, [record["unit"] for record in moving])
@@ -1172,17 +1172,17 @@ class ArmyControlTests(unittest.TestCase):
         remaining_group = [{"army": {"id": "one"}, "units": [second],
                             "province": second_province, "center": (80, 40),
                             "icon": icon}]
-        transition_ms = round(overlay_renderer.ARMY_GROUP_TRANSITION_SECONDS * 1000)
+        transition_ms = round(army_markers.ARMY_GROUP_TRANSITION_SECONDS * 1000)
         halfway_ms = transition_ms // 2
 
         with patch.object(pygame.time, "get_ticks", side_effect=[
                 0, transition_ms + 1, transition_ms + 1,
                 transition_ms + 1 + halfway_ms]):
-            overlay_renderer.army_group_presentation(map_screen, combined_group, set())
-            overlay_renderer.army_group_presentation(map_screen, combined_group, set())
-            groups, moving, suppressed = overlay_renderer.army_group_presentation(
+            army_markers.army_group_presentation(map_screen, combined_group, set())
+            army_markers.army_group_presentation(map_screen, combined_group, set())
+            groups, moving, suppressed = army_markers.army_group_presentation(
                 map_screen, remaining_group, set())
-            _groups, halfway_moving, _suppressed = overlay_renderer.army_group_presentation(
+            _groups, halfway_moving, _suppressed = army_markers.army_group_presentation(
                 map_screen, remaining_group, set())
 
         self.assertEqual(groups[0]["units"], [second])
@@ -1211,17 +1211,17 @@ class ArmyControlTests(unittest.TestCase):
         second_selected = [{"army": {"id": "one"}, "units": [first],
                             "province": first_province, "center": (50, 30),
                             "icon": icon}]
-        transition_ms = round(overlay_renderer.ARMY_GROUP_TRANSITION_SECONDS * 1000)
+        transition_ms = round(army_markers.ARMY_GROUP_TRANSITION_SECONDS * 1000)
         halfway_ms = transition_ms // 2
 
         with patch.object(pygame.time, "get_ticks", side_effect=[
                 0, transition_ms + 1, transition_ms + 1,
                 transition_ms + 1, transition_ms + 1 + halfway_ms]):
-            overlay_renderer.army_group_presentation(map_screen, combined_group, set())
-            overlay_renderer.army_group_presentation(map_screen, combined_group, set())
-            overlay_renderer.army_group_presentation(map_screen, first_selected, set())
-            overlay_renderer.army_group_presentation(map_screen, second_selected, set())
-            groups, moving, suppressed = overlay_renderer.army_group_presentation(
+            army_markers.army_group_presentation(map_screen, combined_group, set())
+            army_markers.army_group_presentation(map_screen, combined_group, set())
+            army_markers.army_group_presentation(map_screen, first_selected, set())
+            army_markers.army_group_presentation(map_screen, second_selected, set())
+            groups, moving, suppressed = army_markers.army_group_presentation(
                 map_screen, second_selected, set())
 
         self.assertEqual(groups[0]["center"], (50, 30))
@@ -1237,7 +1237,7 @@ class ArmyControlTests(unittest.TestCase):
         second_province = {"id": 2, "center": (80, 40), "units": [second]}
         map_screen = map_double(
             secondary_mode="UNITS", visible_provinces=None,
-            camera=SimpleNamespace(zoom=overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM,
+            camera=SimpleNamespace(zoom=army_markers.ARMY_GROUP_ICON_MAX_ZOOM,
                                    tilt_factor=1),
             player_country="A", nation_data={"A": {"armies": [army]}},
             map_data={"first": first_province, "second": second_province},
@@ -1246,13 +1246,13 @@ class ArmyControlTests(unittest.TestCase):
             unit_selection_drag=None, is_unit_selected=lambda _unit: False)
         surface = pygame.Surface((200, 200), pygame.SRCALPHA)
 
-        with (patch.object(overlay_renderer, "combat_bubble_records", return_value=[]),
-              patch.object(overlay_renderer, "compact_army_group_icon",
+        with (patch.object(combat_bubbles, "combat_bubble_records", return_value=[]),
+              patch.object(army_markers, "compact_army_group_icon",
                            return_value=pygame.Surface((20, 20), pygame.SRCALPHA)),
               patch.object(queries, "world_to_screen", side_effect=lambda center, *_args:
                            center),
               patch.object(overlay_renderer, "draw_unit_icon") as unit_stacks,
-              patch.object(overlay_renderer, "draw_compact_army_groups") as groups):
+              patch.object(army_markers, "draw_compact_army_groups") as groups):
             overlay_renderer.draw_overlay_content(map_screen, surface)
 
         self.assertEqual([call.kwargs["units"] for call in unit_stacks.call_args_list],

@@ -43,7 +43,7 @@ from ui.camera.camera_handler import MapCamera
 from ui.camera import camera_handler
 from map_logic.diplomacy import guarantees, war_actions
 from map_logic.random_map import random_map_generator
-from ui.rendering import map_renderer, overlay_renderer, refresh_map
+from ui.rendering import army_markers, map_renderer, refresh_map, unit_render_index
 from ui.rendering.font_manager import fonts
 from ui.rendering.country_names import update_country_centers as calc_country_centers
 from screens.setup import player_setup
@@ -282,7 +282,7 @@ class Map(StateAccess, Screen):
         economy_processor.initialize_income(self, skip=skip_initial_income)
         modding.emit("map_loaded", self)
         # Build unit membership after loading, before any planning-frame draw.
-        overlay_renderer._unit_render_index(self)
+        unit_render_index.index_for(self)
 
     def _init_session_state(self):
         self.scroll_state("country_actions").content_rect = pygame.Rect(
@@ -680,7 +680,7 @@ class Map(StateAccess, Screen):
             self.unit_stack_hitboxes = []
             self.unit_hover_hitboxes = []
             self.hovered_unit_stack = None
-            overlay_renderer._unit_render_index(self)
+            unit_render_index.index_for(self)
         map_buttons.update_button_states(self)
 
     def set_play_view_defaults(self):
@@ -705,7 +705,7 @@ class Map(StateAccess, Screen):
 
     def focus_camera_on_position(self, center, animate=False):
         """Frame a world position at the unit-visible zoom."""
-        marker_zoom = overlay_renderer.compact_unit_marker_zoom(self)
+        marker_zoom = army_markers.compact_unit_marker_zoom(self)
         detail_zoom = max(c.DEFAULT_COMPACT_UNIT_MARKER_ZOOM, marker_zoom or 0)
         target_zoom = max(
             self.min_zoom,
@@ -965,7 +965,7 @@ class Map(StateAccess, Screen):
         # The next update serializes it once after the action that changed it.
         self._realtime_draft_dirty = True
         # Classification belongs to this state boundary, not the frame loop.
-        overlay_renderer._unit_render_index(self)
+        unit_render_index.index_for(self)
 
     def queue_editor_visual_refresh(self, *layers):
         """Record editor changes for one post-stroke visual-layer rebuild."""

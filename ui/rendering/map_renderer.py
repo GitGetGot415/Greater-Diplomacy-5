@@ -1,5 +1,14 @@
 import pygame
-from ui.rendering import hover_renderer, province_select, overlay_renderer, country_names
+from ui.rendering import (
+    combat_bubbles,
+    country_names,
+    hover_renderer,
+    order_arrows,
+    overlay_renderer,
+    province_select,
+    unit_boxes,
+    unit_render_index,
+)
 from ui.panels import turn_progress
 from ui.panels import minimap
 from data import queries
@@ -257,7 +266,7 @@ def draw_map_screen(map_screen, surface):
         # screen doubles used by isolated render tests may not have drawn that
         # layer, in which case no unit is compacted.
         compacted_units = map_screen.compact_army_unit_object_ids
-        unit_index = overlay_renderer._unit_render_index(map_screen)
+        unit_index = unit_render_index.index_for(map_screen)
         for province in unit_index.occupied_provinces:
             detailed_units = [unit for unit in unit_index.view_units_by_province[id(province)]
                               if id(unit) not in compacted_units]
@@ -287,15 +296,15 @@ def draw_map_screen(map_screen, surface):
                     target_id = order.get("target_id")
                     if target_id is not None:
                         bomb_range = queries.get_bombardment_range(unit.get("type", ""), context=map_screen)
-                        overlay_renderer.draw_bombardment_arrow(
+                        order_arrows.draw_bombardment_arrow(
                             surface, map_screen, province, target_id, bomb_range,
                             force_visible=force_vis)
 
                 elif order.get("type") in queries.AIR_TARGET_MISSION_TYPES.values():
                     target_id = order.get("target_id")
                     if target_id is not None:
-                        overlay_renderer.draw_split_movement_path(surface, map_screen,
-                            overlay_renderer.order_path_start(map_screen, unit, province), [target_id], 1, map_screen.nation_colors.get(owner, country_io.DEFAULT_NATION_COLOR),
+                        order_arrows.draw_split_movement_path(surface, map_screen,
+                            unit_boxes.order_path_start(map_screen, unit, province), [target_id], 1, map_screen.nation_colors.get(owner, country_io.DEFAULT_NATION_COLOR),
                             force_visible=force_vis)
                 elif order.get("type") == "MOVE":
                     path = order.get("path", [])
@@ -313,11 +322,11 @@ def draw_map_screen(map_screen, surface):
                         owner_color = map_screen.nation_colors.get(
                             unit.get("owner", "Unclaimed"), country_io.DEFAULT_NATION_COLOR)
 
-                        overlay_renderer.draw_split_movement_path(surface, map_screen, province, path, speed, owner_color, force_visible=force_vis)
+                        order_arrows.draw_split_movement_path(surface, map_screen, province, path, speed, owner_color, force_visible=force_vis)
 
     if map_screen.secondary_mode == "UNITS":
-        overlay_renderer.draw_midpoint_bounces(map_screen, surface)
-        overlay_renderer.draw_combat_bubbles(map_screen, surface, combat_records)
+        order_arrows.draw_midpoint_bounces(map_screen, surface)
+        combat_bubbles.draw_combat_bubbles(map_screen, surface, combat_records)
 
     # --- LAYER 3.5: COUNTRY NAMES ---
     country_names.draw_country_names(map_screen, surface)

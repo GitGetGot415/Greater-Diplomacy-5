@@ -20,7 +20,7 @@ from tests.air_fixtures import TransportFixture, make_runtime_save, runtime_map,
 from tests.test_air_transport import move_intents
 from tests.tournament_fixtures import fast_tournament_crypto
 from ui.panels import sidebar_info
-from ui.rendering import map_renderer, overlay_renderer
+from ui.rendering import map_renderer, order_arrows, overlay_renderer, unit_boxes, unit_render_index
 
 CARRIER = "Fixture Carrier I"
 CAPACITY = 2
@@ -593,8 +593,8 @@ class CarrierInterfaceTests(CarrierFixture, unittest.TestCase):
         self.game.camera.zoom = c.MAX_CAMERA_ZOOM
         self.game.unit_stack_hitboxes = []
         self.game._presentation_cache_revision += 1
-        with patch.object(overlay_renderer, "unit_box", wraps=overlay_renderer.unit_box) as boxes, \
-                patch.object(overlay_renderer, "_draw_stack_badge", wraps=overlay_renderer._draw_stack_badge) as badges:
+        with patch.object(unit_boxes, "unit_box", wraps=unit_boxes.unit_box) as boxes, \
+                patch.object(unit_boxes, "draw_stack_badge", wraps=unit_boxes.draw_stack_badge) as badges:
             overlay_renderer.draw_unit_icon(self.game, self.surface, 200, 200, self.sea)
         # The first box and badge belong to the ship itself.
         self.assertEqual(boxes.call_args_list[0].args[0], CARRIER)
@@ -674,7 +674,7 @@ class CarrierInterfaceTests(CarrierFixture, unittest.TestCase):
         self.game.camera.zoom = c.MAX_CAMERA_ZOOM
         self.fly(self.plane, self.sea, self.port)
         self.game._presentation_cache_revision += 1
-        with patch.object(overlay_renderer, "draw_split_movement_path") as path:
+        with patch.object(order_arrows, "draw_split_movement_path") as path:
             map_renderer.draw_map_screen(self.game, self.surface)
         self.assertEqual([(call.args[2]["id"], call.args[3]) for call in path.call_args_list],
                          [(self.sea["id"], [self.port["id"]])])
@@ -688,7 +688,7 @@ class CarrierInterfaceTests(CarrierFixture, unittest.TestCase):
         for loop, tilt in ((False, 1.0), (True, 0.6)):
             with self.subTest(loop=loop, tilt=tilt), patch.object(self.game.world, "loop_map", loop), \
                     patch.object(self.game.camera, "tilt_factor", tilt), \
-                    patch.object(overlay_renderer, "draw_split_movement_path") as path:
+                    patch.object(order_arrows, "draw_split_movement_path") as path:
                 self.game._presentation_cache_revision += 1
                 self.game.select_map_units([self.plane])
                 map_renderer.draw_map_screen(self.game, self.surface)
@@ -706,12 +706,12 @@ class CarrierInterfaceTests(CarrierFixture, unittest.TestCase):
         self.game.secondary_mode = "UNITS"
         self.game.visible_provinces = None
         zoom = self.game.camera.zoom = c.MAX_CAMERA_ZOOM
-        far = (self.surface.get_width() + 2 * overlay_renderer.CULL_MARGIN) / zoom
+        far = (self.surface.get_width() + 2 * unit_render_index.CULL_MARGIN) / zoom
         starts = []
         for distance in (10, far, -far):
             self.game.camera.pos.update(self.sea["center"][0] - distance, self.sea["center"][1] - 10)
             self.game._presentation_cache_revision += 1
-            with patch.object(overlay_renderer, "draw_split_movement_path") as path:
+            with patch.object(order_arrows, "draw_split_movement_path") as path:
                 map_renderer.draw_map_screen(self.game, self.surface)
             starts.append(path.call_args.args[2]["center"])
         self.assertNotEqual(starts[0], self.sea["center"])
@@ -736,7 +736,7 @@ class CarrierInterfaceTests(CarrierFixture, unittest.TestCase):
     def test_flight_path_starts_at_the_tile_while_the_aircraft_box_is_not_drawn(self):
         self.fly(self.plane, self.sea, self.port)
         self.game.carried_aircraft_positions = {}
-        self.assertIs(overlay_renderer.order_path_start(self.game, self.plane, self.sea), self.sea)
+        self.assertIs(unit_boxes.order_path_start(self.game, self.plane, self.sea), self.sea)
 
     def test_tactical_orders_list_aircraft_below_their_carrier(self):
         from screens.game.tactical_orders import Tactical_Orders_Screen

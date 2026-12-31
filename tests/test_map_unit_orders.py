@@ -11,7 +11,7 @@ import data.constants as c
 from tests.stub_map_screen import MapDouble, bare_orders_screen, fill_state_defaults, map_double
 from ui.camera import camera_handler
 from ui import sound_effects
-from ui.rendering import overlay_renderer
+from ui.rendering import army_markers, combat_bubbles
 from screens.game.map import Map
 from screens.game import map as map_module
 from screens.game.orders import _OrdersRowHitbox
@@ -235,7 +235,7 @@ class CombatBubbleClickTests(unittest.TestCase):
                                  "province": self.tile, "units": [self.unit]}]))
         self.game.can_select_map_units = Map.can_select_map_units.__get__(self.game)
         self.game.select_map_units = Map.select_map_units.__get__(self.game)
-        self.enterContext(patch.object(overlay_renderer, "combat_bubble_at_screen_pos",
+        self.enterContext(patch.object(combat_bubbles, "combat_bubble_at_screen_pos",
                                       return_value={"orders_province_id": 1}))
         self.sound = self.enterContext(patch.object(sound_effects, "play_ui_sound"))
         self.enterContext(patch.object(pygame.mouse, "get_pos", return_value=self.position))
@@ -1232,7 +1232,7 @@ class MapViewDefaultTests(unittest.TestCase):
 
         self.assertTrue(Map.focus_camera_on_country(map_screen, "A", animate=True))
         self.assertTrue(map_screen.camera.focus_animation)
-        expected_zoom = overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM + 0.1
+        expected_zoom = army_markers.ARMY_GROUP_ICON_MAX_ZOOM + 0.1
         self.assertEqual(map_screen.camera.target_zoom, expected_zoom)
         self.assertAlmostEqual(
             map_screen.camera.target_pos.x,

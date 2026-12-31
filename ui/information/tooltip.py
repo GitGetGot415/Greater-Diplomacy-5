@@ -1,7 +1,7 @@
 import pygame
 import data.constants as c
 from data import queries
-from ui.rendering import overlay_renderer
+from ui.rendering import unit_render_index
 
 UNIT_PREVIEW_LIMIT = 5
 
@@ -111,7 +111,7 @@ def _province_tooltip_lines(map_screen, prov):
         if view_filter != "ALL":
             # Reuse map membership cached at state/input changes. Do not
             # classify units again in the planning-frame draw path.
-            units = overlay_renderer._unit_render_index(map_screen).view_units_by_province.get(
+            units = unit_render_index.index_for(map_screen).view_units_by_province.get(
                 id(prov), ())
         # Filtered up front: a lone hidden submarine must not even trip the
         # "something is here" partial-fog hint, or its position leaks through
