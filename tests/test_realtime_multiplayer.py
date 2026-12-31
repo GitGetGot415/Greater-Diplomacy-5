@@ -41,6 +41,7 @@ from data.multiplayer.realtime.session import (
     _tls_context,
 )
 import data.constants as c
+from tests.diplomacy_fixtures import trade_terms
 from tests.politics_fixtures import policy_fixtures
 from tests.research_fixtures import research_lock_cases
 import json
@@ -1359,14 +1360,14 @@ class RealtimeSessionTests(unittest.TestCase):
         game = map_double(map_data={}, id_to_province={}, nation_data={
             "A": {"at_war_with": ["B"]}, "B": {"at_war_with": ["A"]}})
         command = {"type": "country_diplomacy", "pending": {
-            "B": {"action": "TRADE", "message": "", "parameters": {"give_materials": 30}}}}
+            "B": {"action": "TRADE", "message": "", "parameters": trade_terms("A", "B", give_materials=30)}}}
         driver = MapRealtimeDriver(game)
         canonical = driver.validate_draft("A", [command])
         self.assertNotIn("pending_diplomacy", game.world.nation_data["A"])
         driver.apply_validated_drafts({"A": canonical})
         request = game.world.nation_data["A"]["pending_diplomacy"]["B"]
         self.assertEqual(request["action"], "TRADE")
-        self.assertEqual(request["parameters"], {"give_materials": 30})
+        self.assertEqual(request["parameters"], trade_terms("A", "B", give_materials=30))
         self.assertEqual(game.world.nation_data["A"]["at_war_with"], ["B"])
 
     def test_faction_leadership_claim_can_target_the_claimant(self):

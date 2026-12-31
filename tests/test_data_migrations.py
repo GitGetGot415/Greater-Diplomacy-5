@@ -1170,7 +1170,7 @@ class LibraryAndTournamentTests(unittest.TestCase):
                         "from data.io import settings_schema; "
                         "from map_logic.diplomacy import deal; "
                         "assert migrations.normalize_ai_mode('LING') == 'OPENROUTER'; "
-                        "assert deal.coerce('old text', 'a', 'b', deal.KIND_PEACE)['kind'] == deal.KIND_PEACE")
+                        "assert deal.read_terms(None, 'a', 'b', deal.KIND_PEACE)['kind'] == deal.KIND_PEACE")
                 result = subprocess.run([sys.executable, "-c", code], cwd=ROOT,
                                         capture_output=True, text=True, timeout=30)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

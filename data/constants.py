@@ -572,9 +572,7 @@ WARGOAL_NO_CB = "No Casus Belli"
 WARGOAL_INDEPENDENCE = "Independence"
 WARGOAL_PREEMPTIVE = "Preemptive"
 
-PEACE_SURRENDER = "Surrender"
 PEACE_WHITE_PEACE = "Ceasefire"
-PEACE_DEMAND_CLAIMS = "Demand Claims"
 DEFAULT_TRUCE_TURNS = get_starting_value("scenario_settings.json", "truce_turns")
 MIN_TRUCE_TURNS = 0
 MAX_TRUCE_TURNS = 12

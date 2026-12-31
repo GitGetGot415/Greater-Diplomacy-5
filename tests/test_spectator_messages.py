@@ -17,8 +17,10 @@ import unittest
 from unittest import mock
 
 import data.constants as c
+from data import queries
 from map_logic.ai import ai_tuning
-from map_logic.diplomacy import diplomacy_messages as dm
+from map_logic.diplomacy import deal, diplomacy_messages as dm
+from tests.diplomacy_fixtures import trade_terms
 from tests.stub_map_screen import StubMapScreen
 from tests.test_ai_responses import lines_for
 from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, UNILATERAL_ACTIONS
@@ -102,7 +104,7 @@ class SendTests(unittest.TestCase):
 
     def test_a_treaty_message_records_the_action_on_both_copies(self):
         dm.send_treaty_message(self.game, "A", "B", "TRADE", "Let us deal.",
-                               parameters={"give_materials": 100})
+                               parameters=trade_terms("A", "B", give_materials=100))
         received = self.inbox("B")[0]
         sent = self.inbox("A")[0]
         self.assertEqual(received["action"], "TRADE")
@@ -114,7 +116,7 @@ class SendTests(unittest.TestCase):
         self.assertEqual(dm.message_category(self.inbox("B")[0]), "WAR")
 
     def test_the_terms_still_ride_along(self):
-        params = {"give_materials": 500, "take_fuel": 200}
+        params = trade_terms("A", "B", give_materials=500, take_fuel=200)
         dm.send_treaty_message(self.game, "A", "B", "TRADE", parameters=params)
         self.assertEqual(self.inbox("B")[0]["parameters"], params)
 
@@ -252,7 +254,7 @@ class TextFollowupTests(unittest.TestCase):
 
         game = StubMapScreen(["A", "B"], human_players=["A"])
         request = dm.set_pending(game.world.nation_data, "A", "B", "TRADE", timer=3,
-                                 parameters={"give_materials": 1}, cached_members=["B"])
+                                 parameters=trade_terms("A", "B", give_materials=1), cached_members=["B"])
         previous = copy.deepcopy(request)
         drafts = ["Unsent text"]
         dm.save_text_drafts(game.world.nation_data, "A", "B", drafts)
@@ -400,39 +402,16 @@ class ForwardedMessageTests(unittest.TestCase):
 
 
 class TradeWordingTests(unittest.TestCase):
-    PARAMS = {"give_materials": 400, "take_fuel": 150}
-
     def test_trade_uses_the_requested_deal_title_and_short_category(self):
         self.assertEqual(dm.message_category({"action": "TRADE"}), "TRADE")
         self.assertIn("trade deal", dm.announcement_for("TRADE").lower())
 
-    def test_a_player_is_still_addressed_as_you(self):
-        lines = dm.describe_trade(self.PARAMS)
-        self.assertEqual(lines[0], "You receive: 400 Materials")
-        self.assertEqual(lines[1], "You give: 150 Fuel")
-
-    def test_a_proposer_still_sees_it_inverted(self):
-        lines = dm.describe_trade(self.PARAMS, viewer_is_proposer=True)
-        self.assertEqual(lines[0], "You receive: 150 Fuel")
-        self.assertEqual(lines[1], "You give: 400 Materials")
-
-    def test_a_third_party_reads_a_name_instead_of_you(self):
-        lines = dm.describe_trade(self.PARAMS, subject="Poland")
-        self.assertEqual(lines[0], "Poland receives: 400 Materials")
-        self.assertEqual(lines[1], "Poland gives: 150 Fuel")
-
-    def test_naming_a_subject_does_not_change_which_side_is_which(self):
-        anonymous = dm.describe_trade(self.PARAMS, viewer_is_proposer=True)
-        named = dm.describe_trade(self.PARAMS, viewer_is_proposer=True, subject="Poland")
-        self.assertIn("150 Fuel", named[0])
-        self.assertIn("150 Fuel", anonymous[0])
-
-    def test_an_empty_side_says_nothing_rather_than_going_blank(self):
-        lines = dm.describe_trade({"give_materials": 400}, subject="Poland")
-        self.assertEqual(lines[1], "Poland gives: nothing")
-
-    def test_a_non_trade_produces_no_lines(self):
-        self.assertEqual(dm.describe_trade(None, subject="Poland"), [])
+    def test_a_reader_who_is_neither_party_sees_both_names(self):
+        lines = deal.describe(trade_terms("A", "B", give_materials=400), nation_data={
+            "A": {"name": "Alpha Republic"}, "B": {"name": "Beta Union"}})
+        self.assertIn("Alpha Republic", lines[0])
+        self.assertIn("Beta Union", lines[0])
+        self.assertIn("400 Materials", lines[0])
 
 
 class EndToEndMarkingTests(unittest.TestCase):
@@ -710,7 +689,7 @@ class OverviewTests(unittest.TestCase):
             and isinstance(self.map.world.nation_data[n], dict)
             and self.map.world.nation_data[n].get("is_playable"))
 
-        params = {"give_materials": 4200, "take_fuel": 1100}
+        params = trade_terms("A", "B", give_materials=4200, take_fuel=1100)
         self.send(a, b, action="TRADE", custom_msg="A proposal.", parameters=params)
 
         table = self.build()
@@ -726,7 +705,7 @@ class OverviewTests(unittest.TestCase):
             and isinstance(self.map.world.nation_data[n], dict)
             and self.map.world.nation_data[n].get("is_playable"))
         self.send(a, b, action="TRADE", custom_msg="Another proposal.",
-                  parameters={"give_materials": 777})
+                  parameters=trade_terms(a, b, give_materials=777))
 
         table = self.build()
         row = next(r for r in table.rows if r["message"] == "Another proposal.")
@@ -742,7 +721,8 @@ class OverviewTests(unittest.TestCase):
 
         detail = captured["screen"]
         self.assertIn("777 Materials", detail.body)
-        self.assertIn(b, detail.body, "the terms must name whose side they are")
+        for country in (a, b):
+            self.assertIn(queries.get_country_display_name(country, self.map.world.nation_data), detail.body)
 
     def test_a_model_written_message_reaches_the_row_as_such(self):
         living = sorted(self.map.world.nation_data)

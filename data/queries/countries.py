@@ -5,7 +5,6 @@ import copy
 import data.constants as c
 import random
 from collections import Counter
-import re
 import unicodedata
 
 from data.state_access import session_for, viewer_context, world_for
@@ -465,20 +464,6 @@ def was_original_owner(prov, nation, nation_data):
     """
     recorded = faction_records.recorded_pre_war_owner(nation_data, prov["id"])
     return recorded == nation if recorded else nation in prov.get("cores", [])
-
-
-def parse_peace_frozen_ids(peace_type):
-    """Pulls the explicitly demanded/surrendered province ids out of a peace string."""
-    match = re.search(r'\(Territories (?:demanded|surrendered): ([\d, ]+)', peace_type)
-    if not match:
-        return []
-    return [int(x.strip()) for x in match.group(1).split(",") if x.strip().isdigit()]
-
-
-def get_peace_winner_loser(peace_type, proposer, target):
-    """Returns (winner, loser) for a treaty type, so the preview and the
-    execution can never disagree about which side is taking territory."""
-    return (proposer, target) if peace_type.startswith(c.PEACE_DEMAND_CLAIMS) else (target, proposer)
 
 
 def unique_country_name(base_name, nation_data):

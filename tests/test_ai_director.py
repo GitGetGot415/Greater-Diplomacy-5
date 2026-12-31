@@ -18,6 +18,7 @@ from types import SimpleNamespace
 from map_logic.ai import ai_tuning
 from map_logic.ai import (ai_candidates as ac, ai_diplomacy, ai_director,
                           ai_evaluation, ai_handler, ai_settings, ai_world)
+from tests.diplomacy_fixtures import trade_terms
 from tests.stub_map_screen import StubMapScreen
 
 
@@ -129,11 +130,11 @@ class ValidationTests(NoNetworkTestCase):
         """Without the terms, the model wrote "[insert resource]" into a trade offer."""
         bag = ac.Collector("A", {})
         bag.add(ac.make("TRADE", "B", 0.4, "because",
-                        parameters={"give_materials": 500, "take_fuel": 600}))
+                        parameters=trade_terms("A", "B", give_materials=500, take_fuel=600)))
         _system, user = ai_director.build_prompt(None, "A", bag.ranked(), 2)
         line = next(line for line in user.splitlines() if "with B" in line)
-        self.assertIn("your offer: You receive: 600 Fuel", line)
-        self.assertIn("You give: 500 Materials", line)
+        self.assertIn("you pay 500 Materials to B", line)
+        self.assertIn("B pay 600 Fuel to you", line)
 
     def test_the_messages_are_written_to_their_recipients(self):
         system, _user = ai_director.build_prompt(None, "A", self.cands, 2)

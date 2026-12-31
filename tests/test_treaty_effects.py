@@ -12,6 +12,7 @@ from data import queries
 import unittest
 from unittest.mock import patch
 
+from tests.diplomacy_fixtures import trade_terms
 from tests.stub_map_screen import StubMapScreen
 from tests.test_ai_responses import lines_for
 
@@ -33,19 +34,19 @@ class TreatyEffectTests(unittest.TestCase):
         never called assign_puppet, so an accepted puppet-trade produced no
         puppet at all."""
         host = self.world()
-        self.apply(host, "TRADE", params={"puppet_state": "SENDER"})
+        self.apply(host, "TRADE", params=trade_terms("A", "B", puppet="B"))
         self.assertEqual(host.world.nation_data["B"]["master"], "A")
         self.assertIn("B", host.world.nation_data["A"]["puppets"])
 
     def test_puppet_trade_the_other_way_round(self):
         host = self.world()
-        self.apply(host, "TRADE", params={"puppet_state": "RECEIVER"})
+        self.apply(host, "TRADE", params=trade_terms("A", "B", puppet="A"))
         self.assertEqual(host.world.nation_data["A"]["master"], "B")
         self.assertIn("A", host.world.nation_data["B"]["puppets"])
 
     def test_plain_trade_creates_no_puppet(self):
         host = self.world()
-        self.apply(host, "TRADE", params={"give_materials": 10})
+        self.apply(host, "TRADE", params=trade_terms("A", "B", give_materials=10))
         self.assertEqual(host.world.nation_data["B"].get("master", ""), "")
 
     def test_accepting_peace_says_something(self):
@@ -74,7 +75,7 @@ class TreatyEffectTests(unittest.TestCase):
     def test_a_gift_improves_only_the_receivers_opinion(self):
         host = self.trading_world()
         before = queries.get_relation_score("B", "A", host.world.nation_data)
-        self.apply(host, "TRADE", params={"give_materials": 1000, "give_fuel": 1000})
+        self.apply(host, "TRADE", params=trade_terms("A", "B", give_materials=1000, give_fuel=1000))
         self.assertEqual(self.goodwill(host, "B", "A"), c.REL_MOD_TRADE_GAIN)
         self.assertEqual(self.goodwill(host, "A", "B"), 0)
         self.assertEqual(queries.get_relation_score("B", "A", host.world.nation_data), before + c.REL_MOD_TRADE_GAIN)
@@ -83,19 +84,19 @@ class TreatyEffectTests(unittest.TestCase):
         host = self.trading_world()
         host.economies["A"]["upkeep"] = {"fuel": 1000}
         host.economies["B"]["upkeep"] = {"materials": 1000}
-        self.apply(host, "TRADE", params={"give_materials": 1000, "take_fuel": 1000})
+        self.apply(host, "TRADE", params=trade_terms("A", "B", give_materials=1000, take_fuel=1000))
         self.assertGreater(self.goodwill(host, "A", "B"), 0)
         self.assertGreater(self.goodwill(host, "B", "A"), 0)
 
     def test_a_tiny_gift_earns_no_goodwill(self):
         host = self.trading_world(income=1000000)
-        self.apply(host, "TRADE", params={"give_materials": 1})
+        self.apply(host, "TRADE", params=trade_terms("A", "B", give_materials=1))
         self.assertEqual(self.goodwill(host, "B", "A"), 0)
 
     def test_trade_goodwill_stacks_to_its_limit_and_fades(self):
         host = self.trading_world()
         for _ in range(c.REL_MOD_MAX_TRADE_GAIN // c.REL_MOD_TRADE_GAIN + 1):
-            self.apply(host, "TRADE", params={"give_materials": 1000, "give_fuel": 1000})
+            self.apply(host, "TRADE", params=trade_terms("A", "B", give_materials=1000, give_fuel=1000))
         self.assertEqual(self.goodwill(host, "B", "A"), c.REL_MOD_MAX_TRADE_GAIN)
         diplomacy_processor._decay_modifiers_and_truces(host)
         self.assertEqual(self.goodwill(host, "B", "A"), c.REL_MOD_MAX_TRADE_GAIN - 1)
@@ -103,7 +104,7 @@ class TreatyEffectTests(unittest.TestCase):
     def test_goodwill_counts_only_what_can_be_delivered(self):
         host = self.trading_world()
         host.economies["A"]["total_inc"] = {"materials": 0, "fuel": 0}
-        self.apply(host, "TRADE", params={"give_materials": 1000, "give_fuel": 1000})
+        self.apply(host, "TRADE", params=trade_terms("A", "B", give_materials=1000, give_fuel=1000))
         self.assertEqual(self.goodwill(host, "B", "A"), 0)
 
     def test_goodwill_does_not_depend_on_the_current_opinion(self):
@@ -113,14 +114,14 @@ class TreatyEffectTests(unittest.TestCase):
         neutral = self.trading_world()
         neutral.economies["B"]["upkeep"] = {"materials": 1000}
         for game in (host, neutral):
-            self.apply(game, "TRADE", params={"give_materials": 1000, "take_fuel": 1000})
+            self.apply(game, "TRADE", params=trade_terms("A", "B", give_materials=1000, take_fuel=1000))
         self.assertGreater(self.goodwill(host, "B", "A"), 0)
         self.assertEqual(self.goodwill(host, "B", "A"), self.goodwill(neutral, "B", "A"))
 
     def test_a_blocked_trade_earns_no_goodwill(self):
         host = self.trading_world()
         host.set_war("A", "B")
-        self.apply(host, "TRADE", params={"give_materials": 1000})
+        self.apply(host, "TRADE", params=trade_terms("A", "B", give_materials=1000))
         self.assertEqual(self.goodwill(host, "B", "A"), 0)
 
     def test_a_wartime_trade_accepted_by_ai_is_blocked_and_its_escrow_returned(self):
@@ -130,7 +131,7 @@ class TreatyEffectTests(unittest.TestCase):
         before = (int(host.world.nation_data["A"].get("materials", 0) or 0),
                   int(host.world.nation_data["B"].get("fuel", 0) or 0))
         outcome = treaty_effects.apply_treaty_effect(
-            host, "TRADE", "A", "B", {"give_materials": 500, "take_fuel": 100},
+            host, "TRADE", "A", "B", trade_terms("A", "B", give_materials=500, take_fuel=100),
             escrow={"materials": 500})
         self.assertIn(outcome.blocked, lines_for("TRADE_AT_WAR"))
         self.assertEqual(int(host.world.nation_data["A"].get("materials", 0)), before[0] + 500)
@@ -157,12 +158,12 @@ class TreatyEffectTests(unittest.TestCase):
         for message in ("We accepted.", "The terms suit us."):
             with self.subTest(message=message):
                 human = StubMapScreen(("A", "B"), human_players=("B",))
-                human.propose("A", "B", "TRADE", parameters={"give_materials": 1})
+                human.propose("A", "B", "TRADE", parameters=trade_terms("A", "B", give_materials=1))
                 human.answer("B", "A", diplomacy_messages.RESPONSE_ACCEPT, "TRADE", message)
                 diplomacy_processor._process_queued_responses(human)
 
                 ai = self.world("A", "B")
-                ai.propose("A", "B", "TRADE", parameters={"give_materials": 1})
+                ai.propose("A", "B", "TRADE", parameters=trade_terms("A", "B", give_materials=1))
                 results = {("A", "B", "TRADE"): {"accepted": True, "message": message}}
                 diplomacy_processor._resolve_ai_answer(ai, results, ["A", "B"], [], "A", "B", "TRADE", ai.pending("A", "B"))
 
@@ -172,7 +173,7 @@ class TreatyEffectTests(unittest.TestCase):
 
     def test_a_refused_trade_without_a_message_uses_the_trade_lines(self):
         human = StubMapScreen(("A", "B"), human_players=("B",))
-        human.propose("A", "B", "TRADE", parameters={"give_materials": 1})
+        human.propose("A", "B", "TRADE", parameters=trade_terms("A", "B", give_materials=1))
         human.answer("B", "A", diplomacy_messages.RESPONSE_REJECT, "TRADE", "")
         diplomacy_processor._process_queued_responses(human)
         answer, = human.inbound("A", "B")

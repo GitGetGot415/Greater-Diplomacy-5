@@ -106,7 +106,7 @@ class AIVerdictTests(unittest.TestCase):
 
     def verdict(self, action="CEASEFIRE"):
         return ai_evaluation.evaluate_verdict(
-            self.nation_data, self.map_data, "Avaria", "Borland", action, "")
+            self.nation_data, self.map_data, "Avaria", "Borland", action)
 
     def test_a_puppet_ai_refuses_terms_from_a_third_party(self):
         self.nation_data["Avaria"]["master"] = "Overlord"

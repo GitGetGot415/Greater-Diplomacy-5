@@ -22,6 +22,7 @@ from unittest.mock import patch
 # Running this file directly puts tests/ on the path rather than the repo root,
 # so put the root back before importing anything from the game.
 
+from tests.diplomacy_fixtures import trade_terms
 from tests.stub_map_screen import StubMapScreen, StubTimeManager, apply_drafts
 from tests.test_ai_responses import lines_for
 from data import queries
@@ -159,8 +160,7 @@ class BilateralDeliveryTests(unittest.TestCase):
 class SimultaneousRequestTests(unittest.TestCase):
     """Two proposals crossing in the post must both survive."""
 
-    TRADE_TERMS = {"give_materials": 100, "give_fuel": 0,
-                   "take_materials": 0, "take_fuel": 0, "puppet_state": "NONE"}
+    TRADE_TERMS = trade_terms("A", "B", give_materials=100)
 
     def test_opposite_requests_both_resolve(self):
         """The worked example from diplo_stuff.md: a trade crossing an access request."""
@@ -728,7 +728,7 @@ class OneSidedActionReactionTests(unittest.TestCase):
         game.propose("A", "B", "KICK_FACTION_MEMBER")
         game.run_turn()
         self.assertEqual(queries.get_country_faction("B", game.world.nation_data), "")
-        game.propose("A", "B", "TRADE", parameters={"give_materials": 1})
+        game.propose("A", "B", "TRADE", parameters=trade_terms("A", "B", give_materials=1))
         game.run_turn()
         self.assertTrue(set(game.inbound("A", "B")) & set(lines_for("FACTION_BETRAYED")))
         self.assertEqual(game.pending_action("A", "B"), "TRADE")

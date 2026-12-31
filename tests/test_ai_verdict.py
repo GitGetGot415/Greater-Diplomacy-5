@@ -11,6 +11,7 @@ from data import queries
 from map_logic.ai import ai_evaluation, ai_prompts
 from map_logic.diplomacy import deal, war_score
 from tests.test_ai_responses import lines_for
+from tests.diplomacy_fixtures import trade_terms
 
 
 def nation(**over):
@@ -36,9 +37,9 @@ class VerdictTestCase(unittest.TestCase):
                 "id": prov_id, "owner": owner, "cores": [owner],
                 "neighbors": [prov_id - 1, prov_id + 1], "units": []}
 
-    def verdict(self, action, custom_msg="", ai="Avaria", sender="Borland"):
+    def verdict(self, action, ai="Avaria", sender="Borland"):
         return ai_evaluation.evaluate_verdict(
-            self.nation_data, self.map_data, ai, sender, action, custom_msg)
+            self.nation_data, self.map_data, ai, sender, action)
 
     def accepts(self, action, **kw):
         return self.verdict(action, **kw).accepted
@@ -46,7 +47,7 @@ class VerdictTestCase(unittest.TestCase):
     def offer(self, **params):
         """Records a proposal from Borland to Avaria carrying trade terms."""
         self.nation_data["Borland"]["pending_diplomacy"]["Avaria"] = {
-            "action": "TRADE", "turns": 1, "parameters": params}
+            "action": "TRADE", "turns": 1, "parameters": trade_terms("Borland", "Avaria", **params)}
 
     def garrison(self, prov_key, owner, count=8):
         """Stacks an army somewhere, so one side is visibly winning.
@@ -402,33 +403,18 @@ class PeaceTests(PeaceTestCase):
 
     def test_a_ceasefire_is_refused_while_the_war_is_young(self):
         self.nation_data["Avaria"]["war_durations"] = {"Borland": 0}
-        self.assertFalse(self.accepts("CEASEFIRE", custom_msg=c.PEACE_WHITE_PEACE))
+        self.assertFalse(self.accepts("CEASEFIRE"))
 
     def test_a_ceasefire_is_taken_once_the_war_has_run_and_it_cannot_win(self):
         self.nation_data["Avaria"]["war_durations"] = {"Borland": ai_tuning.MIN_TURNS_FOR_CEASEFIRE + 1}
-        self.assertTrue(self.accepts("CEASEFIRE", custom_msg=c.PEACE_WHITE_PEACE))
-
-    def test_prose_no_longer_changes_the_verdict(self):
-        """The regression this file predicted. custom_msg doubled as the peace
-        type, so "Our terms: Demand Claims" matched no prefix and was waved
-        through by a catch-all -- the same demand accepted purely because it had
-        been worded politely. Terms are data now and the wording is just wording."""
-        self.nation_data["Avaria"]["war_durations"] = {"Borland": 99}
-        self.garrison("1", "Avaria")
-        self.demand([1])
-
-        bare = self.accepts("PEACE_TREATY")
-        with_prose = self.accepts("PEACE_TREATY", custom_msg="Our terms, respectfully offered.")
-        self.assertEqual(bare, with_prose)
-        self.assertFalse(with_prose)
+        self.assertTrue(self.accepts("CEASEFIRE"))
 
     def test_an_offer_carrying_no_terms_at_all_is_read_as_a_white_peace(self):
         """What every AI peace offer used to be: a sentence and nothing else.
         It is judged as the white peace it always executed as, rather than
         falling through to an unconditional yes."""
         self.nation_data["Avaria"]["war_durations"] = {"Borland": 0}
-        self.assertFalse(self.accepts("PEACE_TREATY",
-                                      custom_msg="This war has cost us both too much."))
+        self.assertFalse(self.accepts("PEACE_TREATY"))
 
 
 class TradeTests(VerdictTestCase):
@@ -476,32 +462,10 @@ class TradeTests(VerdictTestCase):
         self.assertTrue(self.accepts("TRADE"))
 
     def test_a_puppet_clause_kills_the_deal(self):
-        self.offer(give_materials=500, puppet_state="SENDER")
+        self.offer(give_materials=500, puppet="Avaria")
         self.assertFalse(self.accepts("TRADE"))
 
-    def test_even_a_puppet_clause_nobody_recognises(self):
-        """"VASSALIZE" is not one of the three values the trade screen ever
-        wrote. It stands in for whatever a mod or an older save might carry: a
-        term about handing a country over that this build cannot read is refused,
-        not ignored."""
-        self.offer(give_materials=500, puppet_state="VASSALIZE")
-        self.assertFalse(self.accepts("TRADE"))
-
-    def test_a_trade_built_as_a_deal_is_read_on_its_contents(self):
-        """The regression that made every player-built trade impossible.
-
-        The deal screen has sent {"clauses": [...]} since it replaced the four
-        number boxes, and this branch was still reading params["give_materials"].
-        Four zeroes net out to nothing, `net > 0` is false, and the AI refused
-        every trade a player could construct with "we give up more than we gain".
-        """
-        agreement = deal.new(deal.KIND_TRADE, ["Borland"], ["Avaria"],
-                             [deal.resources_clause("Borland", "Avaria", "materials", 4000)])
-        self.nation_data["Borland"]["pending_diplomacy"]["Avaria"] = {
-            "action": "TRADE", "turns": 1, "parameters": agreement}
-        self.assertTrue(self.accepts("TRADE"))
-
-    def test_and_refused_on_its_contents_when_it_is_a_bad_deal(self):
+    def test_a_deal_is_refused_when_it_costs_more_than_it_gives(self):
         agreement = deal.new(deal.KIND_TRADE, ["Borland"], ["Avaria"],
                              [deal.resources_clause("Borland", "Avaria", "materials", 1),
                               deal.resources_clause("Avaria", "Borland", "fuel", 400)])

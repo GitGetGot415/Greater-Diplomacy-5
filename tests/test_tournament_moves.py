@@ -9,6 +9,7 @@ from unittest import mock
 
 
 import data.constants as c
+from tests.diplomacy_fixtures import trade_terms
 from tests.stub_map_screen import MapDouble, fill_state_defaults, map_double, state_owner, synchronous_progress
 from tests.research_fixtures import research_lock_cases
 from tests.politics_fixtures import policy_fixtures
@@ -364,14 +365,14 @@ class TournamentMoveTests(unittest.TestCase):
             host.world.nation_data["Leader"]["at_war_with"] = ["Outsider"]
             host.world.nation_data["Outsider"]["at_war_with"] = ["Leader"]
             command = {"type": "country_diplomacy", "pending": {
-                "Outsider": {"action": "TRADE", "message": "", "parameters": {"give_materials": 30}}}}
+                "Outsider": {"action": "TRADE", "message": "", "parameters": trade_terms("Leader", "Outsider", give_materials=30)}}}
             move = self.player_data(host, player_intents=[command])
             path = self.write_move(directory, "trade.gd5move", "Leader", move)
             result = self.import_moves(host, [path])
             self.assertEqual(result["loaded"], 1, result["rejections"])
             request = host.world.nation_data["Leader"]["pending_diplomacy"]["Outsider"]
             self.assertEqual(request["action"], "TRADE")
-            self.assertEqual(request["parameters"], {"give_materials": 30})
+            self.assertEqual(request["parameters"], trade_terms("Leader", "Outsider", give_materials=30))
             self.assertEqual(host.world.nation_data["Leader"]["at_war_with"], ["Outsider"])
 
     def test_response_references_are_checked_before_applying_intents(self):

@@ -9,7 +9,7 @@ from ui.widgets import flag_icons, ui_elements
 from ui import mobile_keyboard, sound_effects
 from ui.widgets.ui_elements import Button, MainTextField, field_text
 from ui.rendering.font_manager import fonts
-from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, volunteers
+from map_logic.diplomacy import deal, diplomacy_messages, diplomacy_processor, volunteers
 from data import queries
 from data.state_access import session_for
 from ui.dialogs import pickers
@@ -744,7 +744,7 @@ class Messages_Screen(Screen):
                 prefix = "You: " if outgoing else ""
                 if diplomacy_messages.is_system_notice(message) and country != diplomacy_messages.GAME_NOTICE_CONTACT:
                     prefix = f"{diplomacy_messages.SYSTEM_NOTICE_AUTHOR}: "
-                content = diplomacy_messages.conversation_message_text(message, self.map_screen.session.player_country, self.map_screen.world.nation_data)
+                content = message.get("content", "")
                 previews[country] = prefix + " ".join(content.split())
             if not outgoing and not message.get("read", False):
                 unread_counts[country] = unread_counts.get(country, 0) + 1
@@ -885,8 +885,7 @@ class Messages_Screen(Screen):
             view_label = "View Peace Treaty" if is_peace else f"View {name}" if is_trade else "View Offer"
             view = self.view_peace_treaty if is_peace else self.view_trade_deal
             request = diplomacy_messages.get_pending(nation_data, target, player)
-            fallback = c.PEACE_WHITE_PEACE if is_peace else {}
-            params = request.get("parameters", request.get("message", fallback))
+            params = request.get("parameters")
             # A trade can arrive after a war broke out while it waited; the
             # send rule then refuses it, so accepting it is unavailable too.
             acceptable = not is_trade or availability(self.map_screen, target, player, action).allowed
@@ -985,14 +984,14 @@ class Messages_Screen(Screen):
             if msg.get("sender") == self.selected_recipient or msg.get("sender") == f"To: {self.selected_recipient}":
                 is_player = msg["sender"].startswith("To: ")
                 is_system = diplomacy_messages.is_system_notice(msg)
-                key = diplomacy_messages.system_notice_identity(msg, player) if is_system else None
+                key = diplomacy_messages.system_notice_id(msg)
                 if key:
                     if key in seen_notices:
                         continue
                     seen_notices.add(key)
 
                 # Detect newlines and split them back into multiple visual bubbles automatically
-                content = diplomacy_messages.conversation_message_text(msg, player, nation_data)
+                content = msg.get("content", "")
                 diagnostic = diplomacy_messages.llm_reply_diagnostic(p_data, msg)
                 if diagnostic:
                     content += f"\nAI reply fallback. {diagnostic}"
@@ -1022,23 +1021,8 @@ class Messages_Screen(Screen):
                 # accept terms they could not see, and after accepting had no
                 # record of what they had agreed to. The numbers ride on the
                 # message now, so they stay put once the offer is resolved and
-                # its pending entry cleared. Keys are written from the
-                # PROPOSER's point of view, so the sent copy reads them
-                # straight and the received copy reads them inverted.
-                trade_subject = None
-                trade_viewer_is_proposer = is_player
-                if diplomacy_messages.is_forwarded(msg):
-                    # A forwarded treaty is being read by a third party. Keep
-                    # the terms in the original recipient's voice instead of
-                    # relabelling them as the current reader's own deal.
-                    trade_details = diplomacy_messages.forwarded_details(msg)
-                    trade_subject = trade_details["original_receiver"]
-                    trade_viewer_is_proposer = False
-                for line in diplomacy_messages.describe_trade(
-                        msg.get("parameters"),
-                        viewer_is_proposer=trade_viewer_is_proposer,
-                        subject=trade_subject,
-                        nation_data=self.map_screen.world.nation_data):
+                # its pending entry cleared.
+                for line in deal.describe(msg.get("parameters"), nation_data=nation_data):
                     archived_terms = True
                     display_thread.append({
                         "content": line, "is_player": is_player, "is_draft": False,
@@ -1054,23 +1038,20 @@ class Messages_Screen(Screen):
                         if rank and rank >= offer["rank"]:
                             offer["at"], offer["rank"] = len(display_thread) - 1, rank
 
-        # Saves made before the terms were recorded on the message still have
-        # them on the sender's pending entry, which is the only place they ever
-        # lived. Read from there when the thread carried none.
+        # A message trimmed from a long inbox takes its terms with it. The sender's
+        # pending entry still has them.
         their_offer = diplomacy_messages.get_pending(
             self.map_screen.world.nation_data, self.selected_recipient, self.map_screen.session.player_country)
         if (not archived_terms and their_offer.get("action") == "TRADE"
                 and their_offer.get("turns", 0) > 0):
-            legacy_lines = diplomacy_messages.describe_trade(
-                their_offer.get("parameters"),
-                nation_data=self.map_screen.world.nation_data)
-            for line in legacy_lines:
+            offer_lines = deal.describe(their_offer.get("parameters"), nation_data=nation_data)
+            for line in offer_lines:
                 display_thread.append({
                     "content": line, "is_player": False, "is_draft": False,
                     "is_diplo": True, "date": "", "forwarded_header": [],
                     "forward_source": None,
                 })
-            if legacy_lines:
+            if offer_lines:
                 for offer in offers:
                     if offer["action"] == "TRADE":
                         offer["at"] = len(display_thread) - 1

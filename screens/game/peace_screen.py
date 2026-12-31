@@ -55,10 +55,9 @@ class View_Peace_Treaty_Screen(MapOverlayScreen):
                 params = asked["deal"]
             else:
                 pending = diplomacy_messages.get_pending(map_screen.world.nation_data, proposer, self.target)
-                fallback = c.PEACE_WHITE_PEACE if kind == deal_mod.KIND_PEACE else {}
-                params = pending.get("parameters", pending.get("message", fallback))
+                params = pending.get("parameters")
 
-        self.deal = deal_mod.coerce(params, proposer, self.target, kind=kind)
+        self.deal = deal_mod.read_terms(params, proposer, self.target, kind)
         self.transfers = deal_mod.tile_transfers(self.deal, map_screen.world.map_data,
                                                  map_screen.world.nation_data)
         # What the map reverts to underneath the treaty's own transfers. Without

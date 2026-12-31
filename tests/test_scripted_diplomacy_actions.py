@@ -769,7 +769,7 @@ class ScriptedMessageWritingTests(unittest.TestCase):
     writes its message after the pass."""
 
     def setUp(self):
-        from map_logic.ai import ai_handler
+        from map_logic.ai import ai_settings
         self.game = StubMapScreen(["A", "B", "C"], human_players=("B",))
         self.game.session.force_skip_llm = False
         self.game.world.nation_data["A"]["scripted_events"] = [
@@ -778,7 +778,7 @@ class ScriptedMessageWritingTests(unittest.TestCase):
         # FULL writes to a human only, so A's line to C stays the event's own.
         for name, value in (("get_ai_mode", lambda: "CLAUDE"),
                             ("get_ai_immersion_level", lambda: "FULL")):
-            patcher = patch.object(ai_handler, name, value)
+            patcher = patch.object(ai_settings, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
         self.asked = []

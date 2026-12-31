@@ -229,7 +229,7 @@ def _accept_trade(host, action, proposer, accepter, params, escrow):
         if escrow:
             deal_effects.release_escrow(host.world.nation_data, escrow, proposer)
         return _blocked("TRADE_AT_WAR")
-    agreement = deal_mod.coerce(params, proposer, accepter, kind=deal_mod.KIND_TRADE)
+    agreement = deal_mod.read_terms(params, proposer, accepter, deal_mod.KIND_TRADE)
     _add_trade_goodwill(host, agreement, proposer, accepter)
     dropped = deal_effects.execute(host, agreement, escrowed=_escrow_pool(proposer, escrow))
     # Peace notes go to the global log (deal_effects.announce). A trade concerns

@@ -946,9 +946,8 @@ def _offer_trades(bag, context, ai_name, active_nations, world):
         if not offer:
             continue
 
-        # The offer is written from our side: "take" is what comes to us.
-        incoming = sum(prices.get(res, 1.0) * offer.get(f"take_{res}", 0)
-                       for res in c.TRADE_RESOURCE_KEYS)
+        received, _paid = deal_mod.resource_flows(offer, ai_name)
+        incoming = sum(prices.get(resource, 1.0) * amount for resource, amount in received.items())
         # Partners arrive sorted, so a tie keeps the first name.
         if best is None or incoming > best[0]:
             best = (incoming, other, offer)

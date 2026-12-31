@@ -24,8 +24,9 @@ pygame.init()
 pygame.display.set_mode((800, 600))
 
 import data.constants as c
+from tests.diplomacy_fixtures import trade_terms
 from tests.stub_map_screen import MapDouble, fill_state_defaults, map_double
-from map_logic.diplomacy import diplomacy_messages as dm
+from map_logic.diplomacy import deal, diplomacy_messages as dm
 from ui.panels import diplomatic_popups
 
 
@@ -63,7 +64,7 @@ class PopupLifetimeTests(unittest.TestCase):
             "Player": nation(inbox=[self.msg]),
             "Avaria": nation(pending_diplomacy={
                 "Player": {"action": "TRADE", "turns": 1,
-                           "parameters": {"give_materials": 500, "take_fuel": 100}}}),
+                           "parameters": trade_terms("Avaria", "Borland", give_materials=500, take_fuel=100)}}),
         }
         self.screen = Screen(self.nation_data)
         self.nation_data = self.screen.world.nation_data
@@ -206,7 +207,7 @@ class TacticalModeTests(unittest.TestCase):
 class ArchivedTradeTermsTests(unittest.TestCase):
     """The terms have to outlive the offer that carried them."""
 
-    PARAMS = {"give_materials": 4200, "take_fuel": 1100}
+    PARAMS = trade_terms("Avaria", "Borland", give_materials=4200, take_fuel=1100)
 
     def setUp(self):
         self.nation_data = {"Avaria": nation(), "Borland": nation()}
@@ -232,17 +233,12 @@ class ArchivedTradeTermsTests(unittest.TestCase):
         dm.clear_pending(self.nation_data, "Avaria", "Borland")
         self.assertEqual(self.nation_data["Borland"]["inbox"][0]["parameters"], self.PARAMS)
 
-    def test_the_two_sides_read_the_same_record_opposite_ways(self):
-        """Keys are written from the proposer's point of view, so rendering
-        them the same way for both would tell one side the exact opposite of
-        what it agreed to."""
+    def test_each_side_reads_the_same_record_from_its_own_view(self):
         self.send()
-        theirs = dm.describe_trade(
-            self.nation_data["Borland"]["inbox"][0]["parameters"], viewer_is_proposer=False)
-        ours = dm.describe_trade(
-            self.nation_data["Avaria"]["inbox"][0]["parameters"], viewer_is_proposer=True)
-        self.assertEqual(theirs[0], "You receive: 4200 Materials")
-        self.assertEqual(ours[0], "You receive: 1100 Fuel")
+        theirs = deal.describe(self.nation_data["Borland"]["inbox"][0]["parameters"], viewer="Borland")
+        ours = deal.describe(self.nation_data["Avaria"]["inbox"][0]["parameters"], viewer="Avaria")
+        self.assertIn("4200 Materials to you", theirs[0])
+        self.assertIn("1100 Fuel to you", ours[1])
 
     def test_a_message_carrying_no_terms_is_unchanged(self):
         dm.send_treaty_message(self.screen, "Avaria", "Borland", "CEASEFIRE")
@@ -258,7 +254,7 @@ class ArchivedTradeTermsTests(unittest.TestCase):
         """It is applied over the built entry, so this is worth knowing about
         rather than discovering later."""
         dm.send_message(self.screen, "Avaria", "Borland", "Hi", "TEXT",
-                        extra={"parameters": {"give_fuel": 1}})
+                        extra={"parameters": trade_terms("Avaria", "Borland", give_fuel=1)})
         self.assertEqual(self.nation_data["Borland"]["inbox"][0]["sender"], "Avaria")
 
 
@@ -534,7 +530,7 @@ class ConversationInteractionTests(unittest.TestCase):
         screen.select_recipient("A")
         prepared = screen.processed_messages
         with mock.patch.object(dm, "get_pending", side_effect=AssertionError("Draw read diplomacy")), \
-                mock.patch.object(dm, "describe_trade", side_effect=AssertionError("Draw described terms")), \
+                mock.patch.object(deal, "describe", side_effect=AssertionError("Draw described terms")), \
                 mock.patch.object(messages_module.flag_icons, "flag_surface", side_effect=AssertionError("Draw rebuilt flags")), \
                 mock.patch.object(messages_module.text_utils, "wrap_text", side_effect=AssertionError("Draw wrapped messages")):
             screen.draw(pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT)))
@@ -619,38 +615,24 @@ class ConversationInteractionTests(unittest.TestCase):
             self.assertTrue(all(row["anim_start"] <= 50.0 - messages_module.MSG_BUBBLE_ANIM_SECONDS
                                 for row in screen.processed_messages))
 
-    def test_legacy_game_notices_show_once_and_cannot_be_forwarded(self):
+    def test_shared_notices_show_once_and_cannot_be_forwarded(self):
         screen = self.make_screen()
-        inbox = screen.map_screen.world.nation_data["P"]["inbox"]
-        old_notice = {"sender": "A", "type": "DIPLOMACY", "content": "Mutual ceasefire agreements signed.",
-                      "date": "Today", "system_notice": True, "message_id": "first"}
-        inbox.extend((old_notice, dict(old_notice, sender="To: A", message_id="second")))
-        old_decline = {"sender": "To: A", "type": "DIPLOMACY", "action": "TRADE", "system_notice": True,
-                       "content": "Your proposal was ignored and automatically declined."}
-        inbox.append(old_decline)
+        data = screen.map_screen.world.nation_data
+        notice = {"sender": "A", "type": "DIPLOMACY", "content": "Shared outcome", "date": "Today",
+                  "action": dm.SHARED_OUTCOME_ACTION, "system_notice": True, "message_id": "first"}
+        data["P"]["inbox"].extend((notice, dict(notice)))
+        dm.set_pending(data, "A", "P", "TRADE", turns=1)
         screen.select_recipient("A")
 
         notices = [row for row in screen.processed_messages if row["msg_data"].get("is_system")]
-        self.assertEqual(len(notices), 2)
-        self.assertTrue(all(row["forward_button"] is None for row in notices))
-        pending = dm.queue_forwarded_message(screen.map_screen.world.nation_data, "P", "B", "P", old_notice)
+        self.assertEqual(len(notices), 1)
+        self.assertIsNone(notices[0]["forward_button"])
+        self.assertFalse(notices[0]["offer_rows"])
+        self.assertTrue(screen.offer_buttons)
+        pending = dm.queue_forwarded_message(data, "P", "B", "P", notice)
         self.assertTrue(pending, "a refused forward returns its reason")
         with self.assertRaises(ValueError):
-            dm.canonical_forward_fields(screen.map_screen.world.nation_data, "P", {"forwarded_message": old_notice})
-        text = dm.automatic_decline_text("A", "P", screen.map_screen.world.nation_data)
-        self.assertTrue(any(row["msg_data"]["content"] == text for row in notices))
-
-    def test_older_named_auto_decline_does_not_get_the_current_offer_controls(self):
-        screen = self.make_screen()
-        data = screen.map_screen.world.nation_data
-        text = dm.automatic_decline_text("P", "A", data)
-        data["P"]["inbox"].append({"sender": "A", "type": "DIPLOMACY", "action": "TRADE", "content": text})
-        dm.set_pending(data, "A", "P", "TRADE", turns=1)
-        screen.select_recipient("A")
-        notice = next(row for row in screen.processed_messages if row["msg_data"]["content"] == text)
-        self.assertTrue(notice["msg_data"]["is_system"])
-        self.assertFalse(notice["offer_rows"])
-        self.assertTrue(screen.offer_buttons)
+            dm.canonical_forward_fields(data, "P", {"forwarded_message": notice})
 
     def test_obsolete_war_request_shows_the_reason_instead_of_reply_buttons(self):
         screen = self.make_screen()
@@ -926,7 +908,7 @@ class ConversationInteractionTests(unittest.TestCase):
         screen = self.make_screen()
         screen.map_screen.refresh_diplomacy_maps = mock.Mock()
         screen.select_recipient("A")
-        terms = {"give_materials": 4}
+        terms = trade_terms("Avaria", "Borland", give_materials=4)
         dm.set_pending(screen.map_screen.world.nation_data, "A", "P", "TRADE", turns=1, parameters=terms)
         for verdict in (dm.RESPONSE_ACCEPT, dm.RESPONSE_REJECT):
             with self.subTest(verdict=verdict):

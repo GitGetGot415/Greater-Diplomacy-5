@@ -139,7 +139,7 @@ def _received_land_request(run, nation, country, provinces, become_puppet=False)
         if pending_action != "TRADE" or pending_turns <= 0:
             return False
         request = diplomacy_messages.get_pending(run.world.nation_data, country, nation)
-        agreement = deal_mod.coerce(request.get("parameters", {}), country, nation, kind=deal_mod.KIND_TRADE)
+        agreement = deal_mod.read_terms(request.get("parameters"), country, nation, deal_mod.KIND_TRADE)
     return deal_mod.gives_only_provinces(agreement, nation, provinces, becomes_puppet=become_puppet)
 
 

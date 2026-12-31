@@ -975,7 +975,7 @@ def _hold_offer_escrow(context, sender, target, info):
     params = info.get("parameters")
     if not params:
         return
-    agreement = deal_mod.coerce(params, sender, target, kind=_offer_kind(info.get("action")))
+    agreement = deal_mod.read_terms(params, sender, target, _offer_kind(info.get("action")))
     held = deal_effects.hold_escrow(world_state.nation_data, agreement, sender,
                                     deal_effects.economies_for(context))
     if any(held.values()):

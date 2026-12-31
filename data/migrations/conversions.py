@@ -9,6 +9,7 @@ when the scenario has selected its libraries. research.py and queries.refresh_un
 """
 
 import base64
+import re
 import uuid
 from functools import partial
 
@@ -23,6 +24,20 @@ LEGACY_RESEARCH_DEFAULT_DAYS = 30
 
 
 LEGACY_RESEARCH_POINTS_PER_DAY = 10
+
+
+#: Notices of matching requests before shared outcomes had their own action, by their text.
+LEGACY_SHARED_OUTCOMES = {
+    "Our requests crossed paths. We are now united!": "CROSS_FACTION_JOIN",
+    "Mutual ceasefire agreements signed.": "CROSS_CEASEFIRE",
+    "Our diplomats crossed paths. We stand together in all our wars!": "CROSS_CALL_TO_ARMS",
+}
+
+
+LEGACY_AUTO_DECLINE = "Your proposal was ignored and automatically declined."
+
+
+LEGACY_NAMED_AUTO_DECLINE = re.compile(r".+'s proposal to (.+) was automatically declined because \1 didn't reply\.", re.DOTALL)
 
 
 #: Released scenario settings of each Unit / Building Stats category, by its Use Defaults setting.
@@ -137,7 +152,8 @@ def convert_save(save_meta, map_data):
             continue
         _province(province, province.get("terrain"), rename, f"map_data.{key}")
     _province_overlays(save_meta, map_data, rename, "meta")
-    _convert_legacy_release_notices(nation_data)
+    _convert_diplomatic_terms(nation_data)
+    _convert_legacy_notices(nation_data)
     _recover_integrated_release_sources(nation_data, map_data, save_meta.get("provinces", {}))
     # Completed real-time saves made before offline_view open as spectator replays.
     realtime_match = save_meta.get("realtime_match")
@@ -157,16 +173,93 @@ def convert_history_turn(snapshot, map_data):
     nation_data = container(snapshot, "nation_data", dict, "history", repair=True)
     _nations(nation_data, rename, "history.nation_data")
     _province_overlays(snapshot, map_data, rename, "history")
-    _convert_legacy_release_notices(nation_data)
+    _convert_diplomatic_terms(nation_data)
+    _convert_legacy_notices(nation_data)
     _recover_integrated_release_sources(nation_data, map_data, snapshot.get("provinces", {}))
 
 
-def _convert_legacy_release_notices(nation_data):
-    """File old release notices in Game and preserve their text and read state."""
+def _trade_terms(terms, proposer, target):
+    """Give the older {give_materials, take_fuel, puppet_state} trade fields as a deal.
+
+    The keys are from the proposer's point of view. Other terms stay unchanged.
+    """
+    # The diplomacy package also uses migrations through the save and query modules.
+    from map_logic.diplomacy import deal
+
+    amounts = {f"{way}_{resource}": (way, resource) for way in ("give", "take") for resource in c.TRADE_RESOURCE_KEYS}
+    if not isinstance(terms, dict) or deal.is_deal(terms) or not any(key in terms for key in (*amounts, "puppet_state")):
+        return terms
+    clauses = []
+    for key, (way, resource) in amounts.items():
+        amount = terms.get(key)
+        if type(amount) in (int, float) and amount >= 1:
+            giver, receiver = (proposer, target) if way == "give" else (target, proposer)
+            clauses.append(deal.resources_clause(giver, receiver, resource, amount))
+    puppet_state = terms.get("puppet_state") or "NONE"
+    if puppet_state == "RECEIVER":
+        clauses.append(deal.puppet_clause(target, proposer))
+    elif puppet_state != "NONE":
+        clauses.append(deal.puppet_clause(proposer, target))
+    return deal.new(deal.KIND_TRADE, [proposer], [target], clauses)
+
+
+def _peace_terms(request, proposer, target, nation_data):
+    """Give the deal for an older peace sentence, or None. An offer without a deal is already a white peace."""
+    # The diplomacy package also uses migrations through the save and query modules.
+    from map_logic.diplomacy import deal, peace_scope
+
+    terms = request.get("parameters") or request.get("message")
+    if deal.is_deal(terms):
+        return None
+    if isinstance(terms, dict):
+        terms = terms.get("peace_type") or terms.get("terms")
+    if not isinstance(terms, str) or not terms.startswith(("Demand Claims", "Surrender")):
+        return None
+    winner, loser = (proposer, target) if terms.startswith("Demand Claims") else (target, proposer)
+    match = re.search(r"\(Territories (?:demanded|surrendered): ([\d, ]+)", terms)
+    tiles = [int(tile) for tile in re.findall(r"\d+", match.group(1))] if match else []
+    ours, theirs = peace_scope.deal_sides(proposer, target, nation_data)
+    return deal.new(deal.KIND_PEACE, ours, theirs, [deal.tiles_clause(loser, winner, tiles, plus_originals=True)])
+
+
+def _convert_diplomatic_terms(nation_data):
+    """Give every offer, answer, and message a deal in place of the terms that came before deals."""
+    for country, data in nation_data.items():
+        if not isinstance(data, dict):
+            continue
+        _convert_draft_terms(country, data.get("pending_diplomacy", {}), data.get("diplo_responses", {}))
+        for target, request in data.get("pending_diplomacy", {}).items():
+            if isinstance(request, dict) and request.get("action") == "PEACE_TREATY":
+                agreement = _peace_terms(request, country, target, nation_data)
+                if agreement is not None:
+                    request["parameters"] = agreement
+        for message in data.get("inbox", ()):
+            if "parameters" not in message:
+                continue
+            sender = message.get("sender")
+            sender = sender if isinstance(sender, str) else ""
+            proposer, target = (country, sender[4:]) if sender.startswith("To: ") else (sender, country)
+            if message.get("forwarded") is True:
+                proposer, target = message.get("original_sender", proposer), message.get("original_receiver", target)
+            message["parameters"] = _trade_terms(message["parameters"], proposer, target)
+
+
+def _convert_draft_terms(country, pending, responses):
+    """Convert the trade terms on one country's offers and answers. An answer copies the other side's offer."""
+    for target, request in pending.items():
+        if isinstance(request, dict) and "parameters" in request:
+            request["parameters"] = _trade_terms(request["parameters"], country, target)
+    for proposer, response in responses.items():
+        if isinstance(response, dict) and "parameters" in response:
+            response["parameters"] = _trade_terms(response["parameters"], proposer, country)
+
+
+def _convert_legacy_notices(nation_data):
+    """Give old outcome and release notices their current action, sender, and text. Keep their read state."""
     # The diplomacy package also uses migrations through the save and query modules.
     from map_logic.diplomacy import diplomacy_messages as messages
 
-    for data in nation_data.values():
+    for country, data in nation_data.items():
         if not isinstance(data, dict) or not isinstance(data.get("inbox"), list):
             continue
         for message in data["inbox"]:
@@ -176,9 +269,45 @@ def _convert_legacy_release_notices(nation_data):
                     and message.get("related_action") == "RELEASE_PUPPET"):
                 message["action"] = messages.RELEASE_FAILED_ACTION
                 message.pop("related_action")
+            _convert_outcome_notice(message, country, nation_data)
             if messages.is_game_notice(message) and not messages.is_forwarded(message):
                 message["sender"] = messages.GAME_NOTICE_CONTACT
                 message["system_notice"] = True
+        # Older shared notices put a sent and a received copy in each inbox.
+        shared = set()
+        for message in list(data["inbox"]):
+            if isinstance(message, dict) and message.get("action") == messages.SHARED_OUTCOME_ACTION:
+                if message["message_id"] in shared:
+                    data["inbox"].remove(message)
+                shared.add(message["message_id"])
+
+
+def _convert_outcome_notice(message, country, nation_data):
+    """Give one older shared outcome or automatic decline the shared outcome action."""
+    # The diplomacy package also uses migrations through the save and query modules.
+    from map_logic.ai import ai_prompts
+    from map_logic.diplomacy import diplomacy_messages as messages
+    from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS
+
+    content, sender, action = message.get("content"), message.get("sender"), message.get("action")
+    if messages.is_forwarded(message) or not isinstance(content, str) or not isinstance(sender, str):
+        return
+    counterpart = sender.removeprefix("To: ")
+    outcome = LEGACY_SHARED_OUTCOMES.get(content) if message.get("system_notice") is True and not action else None
+    if outcome:
+        identity = ":".join(("gd5:outcome", outcome, str(message.get("date")), *sorted((country, counterpart))))
+        message.update(message_id=uuid.uuid5(uuid.NAMESPACE_URL, identity).hex,
+                       content=ai_prompts.AI_FALLBACK_RESPONSES[outcome])
+    elif message.get("type") == "DIPLOMACY" and action in BILATERAL_ACTIONS and not message.get("llm"):
+        if content == LEGACY_AUTO_DECLINE:
+            proposer, recipient = (counterpart, country) if sender.startswith("To: ") else (country, counterpart)
+            message["content"] = messages.automatic_decline_text(proposer, recipient, nation_data)
+        elif not LEGACY_NAMED_AUTO_DECLINE.fullmatch(content):
+            return
+        message["related_action"] = action
+    else:
+        return
+    message.update(action=messages.SHARED_OUTCOME_ACTION, sender=counterpart, system_notice=True)
 
 
 def _recover_integrated_release_sources(nation_data, map_data, overlays):
@@ -274,6 +403,9 @@ def convert_move(player_data, unit_library=None):
         elif kind == "country_preferences":
             _reverse_quality_axis(command, command_path, player_input=True)
             _custom_production_units(command, rename, command_path, player_input=True)
+        elif kind == "country_diplomacy" and isinstance(player_data.get("country_id"), str):
+            _convert_draft_terms(player_data["country_id"], container(command, "pending", dict, command_path),
+                                 container(command, "responses", dict, command_path))
         elif kind == "country_appearance":
             convert_appearance_images(container(command, "appearance", dict, command_path))
         elif kind == "puppet_draft" and isinstance(command.get("appearances"), dict):

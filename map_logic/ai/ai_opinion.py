@@ -669,9 +669,6 @@ def trade_verdict(world, nation, sender, agreement, scenario_settings=None):
     if queries.are_at_war(nation, sender, world.nation_data):
         return _verdict(False, _REFUSED_FLAT, "{we} do not trade with an enemy")
 
-    if not deal_mod.is_deal(agreement):
-        agreement = deal_mod.coerce(agreement, sender, nation, kind=deal_mod.KIND_TRADE)
-
     if deal_mod.vassalizes(agreement, nation):
         return _verdict(False, _REFUSED_FLAT, "the terms are not {ours} to agree to")
 
