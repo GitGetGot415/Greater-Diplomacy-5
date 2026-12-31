@@ -17,7 +17,8 @@ from data.session_state import REALTIME, TOURNAMENT
 from screens.editors import mod_maker, mod_maker_items
 from ui import dialogs
 from ui.dialogs.file_browser_screen import FileBrowserScreen
-from ui.widgets.ui_elements import TextField
+from ui.navigation import modal_stack
+from ui.widgets.ui_elements import Button, TextField
 
 
 class ModMakerScreenTestCase(unittest.TestCase):
@@ -401,6 +402,37 @@ class ModMakerTests(ModMakerScreenTestCase):
         mods.select_entry(next(entry for entry in mods.entries if entry.name == other))
         mods.on_enter(self.controller, maker)
         self.assertEqual(mods.selected_entry.name, self.mod_id)
+
+    def test_settings_and_music_return_to_the_same_draft(self):
+        mods, maker = self.controller.states["MODS"], self.controller.states["MOD_MAKER"]
+        with mock.patch.object(mod_maker, "_open_mod", self.mod_id):
+            maker.on_enter(self.controller, mods)
+        maker.show("code")
+        maker.page.new_file("main")
+        field = maker.page.field
+        field.apply_edit("MINE = 1\n", 3)
+        opened = []
+        # The buttons with only an icon.
+        for index in range(2):
+            button = [el for el in maker.elements if isinstance(el, Button) and not el.text][index]
+            button.callback()
+            overlay = modal_stack.active()
+            opened.append(overlay.screen)
+            overlay.draw(self.surface)
+            if overlay.screen is self.controller.states["SETTINGS"]:
+                # Its own screens open in the same place.
+                overlay.screen.go_to("KEYBINDS")
+                overlay.update()
+                overlay.screen.exit_screen()
+                overlay.update()
+            overlay.screen.exit_screen()
+            overlay.update()
+            self.assertIsNone(modal_stack.active())
+            self.assertFalse(maker.done or overlay.screen.done)
+            self.assertIs(maker.page.field, field)
+            self.assertEqual((field.text, maker.has_unsaved_changes()), ("MINE = 1\n", True))
+            maker.draw(self.surface)
+        self.assertCountEqual(opened, [self.controller.states["SETTINGS"], self.controller.states["MUSIC_PLAYER"]])
 
     def test_a_mod_needs_a_name(self):
         screen = self.open()

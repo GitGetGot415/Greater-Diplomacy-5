@@ -24,12 +24,14 @@ from ui import dialogs, sound_effects
 from ui.background_styles import EDITOR_PANEL_STYLES
 from ui.dialogs import file_exchange, pickers
 from ui.dialogs.file_browser_screen import FileBrowserScreen
+from ui.navigation import screen_runner
 from ui.navigation.modal_screen import ModalScreen
 from ui.navigation.screen import Screen
 from ui.rendering import symbol_loader
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
-from ui.widgets.ui_elements import Button, TextField, draw_pixel_background, make_back_button, make_info_button
+from ui.widgets.ui_elements import (OVERLAY_BUTTON_GAP, OVERLAY_BUTTON_SIZE, Button, TextField, draw_pixel_background, make_back_button,
+                                    make_info_button, make_overlay_buttons)
 
 # The mod that the player opened last in this session. Edit buttons in the game open this mod.
 _open_mod = None
@@ -156,6 +158,8 @@ class ModMakerScreen(ModalScreen):
     TITLE_BAR_H, STATUS_BAR_H = 56, 26
     title_y = 14
     HEADER_BUTTON_W, HEADER_GAP = 110, 8
+    #: The "|" between two groups of buttons.
+    SEPARATOR_W = 6
     TITLE_W = 510
     TABS_W, TAB_H = 116, 42
     LIST_W, LIST_PAD = 256, 8
@@ -177,6 +181,7 @@ class ModMakerScreen(ModalScreen):
     def __init__(self):
         super().__init__(None, "Mod Maker")
         self.background = None
+        self.controller = None
         self.mod = None
         self._pages = {}
         #: The open items, from left to right, and the one that the player sees. The details are not one of them.
@@ -186,6 +191,7 @@ class ModMakerScreen(ModalScreen):
         self.refresh_ui()
 
     def on_enter(self, app, previous):
+        self.controller = app
         in_game = previous is app.states["PRODUCTION"]
         self.back_state = "PRODUCTION" if in_game else "MODS"
         self.open(_open_mod, app.states["MAP"] if in_game else None, *_open_at)
@@ -771,8 +777,22 @@ class ModMakerScreen(ModalScreen):
         self.manifest[key] = text
         self.show_changes()
 
+    def open_overlay(self, state):
+        """Open Settings or Music. Back returns to the same draft."""
+        # Settings can change the art of the units in the lists.
+        screen_runner.open_state_over(self.controller, state, self, self.refresh_ui)
+
+    @property
+    def _header_separator_x(self):
+        """The center of the "|" at the right of Back."""
+        return self.HEADER_GAP + c.SIZES["small"][0] + self.HEADER_GAP + self.SEPARATOR_W // 2
+
     def _add_header(self):
         width, y = self.HEADER_BUTTON_W, self.HEADER_GAP
+        right = self._header_separator_x + self.SEPARATOR_W // 2 + self.HEADER_GAP + 2 * OVERLAY_BUTTON_SIZE[0] + OVERLAY_BUTTON_GAP
+        for button in make_overlay_buttons(right, self.open_overlay, top=y):
+            button.set_colors(*PLAIN_COLORS)
+            self.elements.append(button)
         step = width + self.HEADER_GAP
         x = c.SCREEN_WIDTH - step
         self._save_button = self.button(x - step, y, width, "green", "Save", self.save, preset="small")
@@ -1200,6 +1220,11 @@ class ModMakerScreen(ModalScreen):
             return self.research_view.problem()
         return self._levels_problem or self.addition and self.addition.problem
 
+    def draw_separator(self, surface, x, y):
+        """Draw a "|" between two buttons with the top edge y."""
+        text = fonts.get("normal").render("|", True, c.UI_TEXT_MUTED)
+        surface.blit(text, text.get_rect(center=(x, y + c.SIZES["small"][1] // 2)))
+
     def _draw_status_part(self, surface, rect, color, text):
         draw_pixel_background(surface, rect, {**EDITOR_PANEL_STYLES["mod_maker_status"], "color": c.UI_COLORS[color][0]})
         label = fonts.get("small").render(text, True, c.COLOR_WHITE)
@@ -1209,6 +1234,7 @@ class ModMakerScreen(ModalScreen):
         if self.mod is None:
             return
         self._draw_status(surface)
+        self.draw_separator(surface, self._header_separator_x, self.HEADER_GAP)
         area = self.content_rect
         if self.category == "details":
             y = area.y

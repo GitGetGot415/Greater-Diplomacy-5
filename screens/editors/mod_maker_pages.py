@@ -492,8 +492,6 @@ class CodePage(Page):
     HAS_ROWS = False
     BUTTON_W = 130
     BUTTON_GAP = 8
-    #: The "|" between the search in the open file and the searches in the game's code.
-    SEPARATOR_W = 6
     #: {language of the mod: the color of the Type button}
     LANGUAGE_COLORS = {"python": "blue", "javascript": "blue"}
     HELP_W, HELP_H = c.SIZES["scenario_setting_info"]
@@ -641,7 +639,7 @@ class CodePage(Page):
 
     @property
     def header_buttons_w(self):
-        return self.HELP_W + 2 * self.BUTTON_W + self.SEPARATOR_W + 5 * self.BUTTON_GAP + (self.FIND_ROW_W if self._find else self.FIND_OPEN_W)
+        return self.HELP_W + 2 * self.BUTTON_W + self.maker.SEPARATOR_W + 5 * self.BUTTON_GAP + (self.FIND_ROW_W if self._find else self.FIND_OPEN_W)
 
     def _use_find_key(self, event):
         """Use a key for the search. Returns whether the elements of the screen must not get it."""
@@ -905,9 +903,9 @@ class CodePage(Page):
             maker.label(surface, text, (rect.x, rect.y), c.UI_TEXT_BRIGHT, preset="normal")
         else:
             area = maker.content_rect
-            x = area.right - self.HELP_W - 2 * self.BUTTON_W - 3 * self.BUTTON_GAP - self.SEPARATOR_W // 2
-            text = fonts.get("normal").render("|", True, c.UI_TEXT_MUTED)
-            surface.blit(text, text.get_rect(center=(x, area.y + c.SIZES["small"][1] // 2)))
+            # Between the search in the open file and the searches in the game's code.
+            x = area.right - self.HELP_W - 2 * self.BUTTON_W - 3 * self.BUTTON_GAP - maker.SEPARATOR_W // 2
+            maker.draw_separator(surface, x, area.y)
             if self._find:
                 box = self._find.rect
                 text = fonts.get("small").render(self.find_count(), True, c.UI_TEXT_LIGHT)

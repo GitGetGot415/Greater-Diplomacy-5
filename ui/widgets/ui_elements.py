@@ -666,21 +666,21 @@ def make_toggle_button(x, y, size_preset, label, is_on, on_click, **button_optio
                   on_click, **button_options)
 
 
-# Settings and Music open over a timelapse or a tactical battle, along the top right edge.
+# Settings and Music open over a timelapse, a tactical battle, or the Mod Maker, along the top edge.
 OVERLAY_BUTTON_SIZE = (40, 40)
 OVERLAY_ICON_SIZE = (28, 28)
 OVERLAY_BUTTON_GAP = 10
 OVERLAY_BUTTON_TOP = 20
 
 
-def make_overlay_buttons(right, open_state):
+def make_overlay_buttons(right, open_state, top=OVERLAY_BUTTON_TOP):
     """The Music and Settings buttons, from the right edge to the left. open_state receives the screen's state name."""
     buttons = []
     for symbol, state, color, sound in (("Music", "MUSIC_PLAYER", "blue", "open_music"),
                                         ("Gear", "SETTINGS", "grey", "open_settings")):
         right -= OVERLAY_BUTTON_SIZE[0]
         icon = symbol_loader.get_symbol(symbol, zoom=1, fit_size=OVERLAY_ICON_SIZE)
-        buttons.append(Button(right, OVERLAY_BUTTON_TOP, OVERLAY_BUTTON_SIZE, color, "",
+        buttons.append(Button(right, top, OVERLAY_BUTTON_SIZE, color, "",
                               lambda state=state: open_state(state), image=icon, show_text=False, sound_kind=sound))
         right -= OVERLAY_BUTTON_GAP
     return buttons
