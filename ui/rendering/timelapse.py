@@ -142,7 +142,7 @@ class TimelapseMap:
         self.names = _MovingNames(self.world)
         # The places of the names, without and with instant events. The second one is found when it is needed.
         self.name_places = {False: self._find_name_places(False)}
-        # The frontline numbers for each choice of flags and hidden empty sides. They are found when they are needed.
+        # The frontline numbers for each choice of their options. They are found when they are needed.
         self.fronts = {}
         # The edges of the provinces, for the frontline glow. They are found when they are needed.
         self.province_edges = None
@@ -285,14 +285,14 @@ class TimelapseMap:
             old_owners = owners
         return places
 
-    def _find_fronts(self, show_flags, hide_empty, short_turns):
-        """Return the frontline numbers of every turn. Flags need more space, so they can change which fronts have numbers."""
+    def _find_fronts(self, show_flags, hide_empty, short_turns, soldiers_per_manpower):
+        """Return the frontline numbers of every turn. Flags and longer numbers need more space, so they can change which fronts have numbers."""
         turns = []
         for index in range(len(self)):
             provinces = self.turns[index][1].get("provinces", {})
             units = {color: provinces.get(key, {}).get("units") for color, key in self.json_keys.items()}
             turns.append((self._owners(index), units, self._nations(index)))
-        return front_numbers.FrontNumbers(self.world, turns, show_flags, hide_empty, short_turns)
+        return front_numbers.FrontNumbers(self.world, turns, show_flags, hide_empty, short_turns, soldiers_per_manpower)
 
     def _find_wars(self):
         wars, going_on = [], {}
@@ -645,7 +645,7 @@ class TimelapseMap:
 
     def frame(self, position, size, area=None, show_names=True, factions=False, smooth=False, instant_events=False, show_fronts=False,
               front_fade=0, front_flags=False, hide_empty=True, front_glow=False, short_turns=front_numbers.SHORT_TURNS,
-              show_turn=True, show_date=True, show_time=False):
+              show_turn=True, show_date=True, show_time=False, soldiers_per_manpower=None):
         """Return a new picture of the map and its caption.
 
         position counts recorded turns from 0. Position 2.5 is halfway between
@@ -661,6 +661,7 @@ class TimelapseMap:
         highlights the borders between countries at war. front_fade is the time
         that the numbers and the glow take to appear or disappear, in turns.
         show_turn, show_date, and show_time select the parts of the caption.
+        soldiers_per_manpower changes the frontline numbers. None is the default of the game.
         """
         index = min(int(position), self.last_index)
         share = position - index if index < self.last_index else 0
@@ -703,7 +704,7 @@ class TimelapseMap:
             self.names.base_layer = "FACTIONS" if factions else "POLITICAL"
             self.names.draw(picture, area)
         if show_fronts:
-            key = front_flags, hide_empty, short_turns
+            key = front_flags, hide_empty, short_turns, soldiers_per_manpower
             if key not in self.fronts:
                 self.fronts[key] = self._find_fronts(*key)
             fronts = self.fronts[key]

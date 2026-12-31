@@ -72,13 +72,24 @@ DEFAULT_FRONT_FADE = 0.1
 FRONT_FADE_STEP = 0.1
 #: The most turns that a front can last and still have no numbers.
 MAX_SHORT_TURNS = 9
+#: The limits of the soldiers that a frontline number shows for each manpower.
+MIN_SOLDIERS_PER_MANPOWER, MAX_SOLDIERS_PER_MANPOWER = 0.01, 1000
 #: One turn is a picture, not a timelapse.
 MIN_TURNS = 2
 
 
-def seconds_text(seconds):
-    """Show a number of seconds without zeros at its end."""
-    return f"{seconds:.2f}".rstrip("0").rstrip(".")
+def number_text(number):
+    """Show a number without zeros at its end."""
+    return f"{number:.2f}".rstrip("0").rstrip(".")
+
+
+def typed_number(text, smallest, largest):
+    """Return a typed number inside these limits, or None for other text."""
+    try:
+        number = float(text)
+    except ValueError:
+        return None
+    return max(smallest, min(number, largest)) if math.isfinite(number) else None
 
 
 def length_text(seconds):
@@ -303,8 +314,9 @@ class TimelapseScreen(TurnViewer):
     BACK_STEP = pygame.Rect(COLUMN_X, VIEW_RECT.y, STEP_WIDTH, CONTROL_HEIGHT)
     NEXT_STEP = BACK_STEP.move(COLUMN_WIDTH - STEP_WIDTH, 0)
     SECONDS = pygame.Rect((COLUMN_X + COLUMN_WIDTH - FIELD_SIZE[0], BACK_STEP.bottom + CONTROL_GAP), FIELD_SIZE)
-    # The video length is between the field and the options.
-    OPTIONS_Y = SECONDS.bottom + CONTROL_GAP + CONTROL_HEIGHT
+    # Its label is long, so the field is narrow.
+    SOLDIERS = pygame.Rect(COLUMN_X + COLUMN_WIDTH - 70, SECONDS.bottom + CONTROL_GAP, 70, FIELD_SIZE[1])
+    OPTIONS_Y = SOLDIERS.bottom + CONTROL_GAP
     # The label of each slider is above its track, and Export Video is below them.
     FADE = COLUMN_X + CONTROL_GAP, VIEW_RECT.bottom - CONTROL_HEIGHT - 36, COLUMN_WIDTH - 2 * CONTROL_GAP
     SHORT = FADE[0], FADE[1] - 52, FADE[2]
@@ -344,8 +356,12 @@ class TimelapseScreen(TurnViewer):
         self.play_started = 0
         self.play_position = 0
         self.export_problem = export_problem
-        self.seconds_field = TextField(*self.SECONDS, seconds_text(self.turn_seconds), max_length=6,
+        self.seconds_field = TextField(*self.SECONDS, number_text(self.turn_seconds), max_length=6,
                                        label="Seconds per Turn", on_change=self.type_seconds)
+        # The soldiers that the frontline numbers show for each manpower. The picture uses the second value.
+        self.soldiers_per_manpower = self.shown_soldiers_per_manpower = queries.SOLDIERS_PER_MANPOWER
+        self.soldiers_field = TextField(*self.SOLDIERS, number_text(self.soldiers_per_manpower), max_length=5,
+                                        label="Soldiers per Manpower", on_change=self.type_soldiers)
         self.refresh_ui()
 
     def get_title(self):
@@ -354,7 +370,7 @@ class TimelapseScreen(TurnViewer):
 
     @property
     def listening_for(self):
-        return self.seconds_field.active
+        return self.seconds_field.active or self.soldiers_field.active
 
     def make_option(self, y, label, is_on, on_click, enabled=True):
         button = make_toggle_button(COLUMN_X, y, (COLUMN_WIDTH, OPTION_HEIGHT), label, is_on, on_click, font_preset="button_small")
@@ -366,7 +382,7 @@ class TimelapseScreen(TurnViewer):
         play_x = self.BACK_STEP.right + CONTROL_GAP
         self.play_button = Button(play_x, self.BACK_STEP.y, (self.NEXT_STEP.left - CONTROL_GAP - play_x, CONTROL_HEIGHT),
                                   "green", "Play", self.toggle_play)
-        controls = [self.play_button, self.seconds_field]
+        controls = [self.play_button, self.seconds_field, self.soldiers_field]
         for rect, label, is_on, on_click in ((TURN_RECT, "Turn", self.show_turn, self.toggle_turn),
                                              (DATE_RECT, "Date", self.show_date, self.toggle_date),
                                              (TIME_RECT, "Time", self.show_time, self.toggle_time)):
@@ -386,7 +402,7 @@ class TimelapseScreen(TurnViewer):
                 ("Hide Empty Sides", self.hide_empty_sides, self.toggle_empty_sides, shows_fronts)):
             controls.append(self.make_option(y, label, is_on, on_click, enabled))
             y += OPTION_HEIGHT + OPTION_GAP
-        self.short_slider.disabled = not shows_fronts
+        self.short_slider.disabled = self.soldiers_field.disabled = not shows_fronts
         self.fade_slider.disabled = not (shows_fronts or self.frontline_glow)
         export = Button(COLUMN_X, VIEW_RECT.bottom - CONTROL_HEIGHT, (COLUMN_WIDTH, CONTROL_HEIGHT), "purple", "Export Video",
                         self.export_video)
@@ -426,13 +442,16 @@ class TimelapseScreen(TurnViewer):
 
     def type_seconds(self, text):
         """Use a typed number at once. Other text keeps the earlier speed."""
-        try:
-            seconds = float(text)
-        except ValueError:
-            return
-        if math.isfinite(seconds):
-            self.turn_seconds = max(MIN_TURN_SECONDS, min(seconds, MAX_TURN_SECONDS))
+        seconds = typed_number(text, MIN_TURN_SECONDS, MAX_TURN_SECONDS)
+        if seconds is not None:
+            self.turn_seconds = seconds
             self.start_clock()
+
+    def type_soldiers(self, text):
+        """Keep a typed number. Other text keeps the earlier one."""
+        soldiers = typed_number(text, MIN_SOLDIERS_PER_MANPOWER, MAX_SOLDIERS_PER_MANPOWER)
+        if soldiers is not None:
+            self.soldiers_per_manpower = soldiers
 
     def toggle_turn(self):
         self.show_turn = not self.show_turn
@@ -463,7 +482,7 @@ class TimelapseScreen(TurnViewer):
         self.refresh_ui()
 
     def fade_text(self):
-        return f"Frontline Fade: {seconds_text(self.front_fade)} s"
+        return f"Frontline Fade: {number_text(self.front_fade)} s"
 
     def drag_fade(self, value):
         self.front_fade = round(round(value / FRONT_FADE_STEP) * FRONT_FADE_STEP, 2)
@@ -502,10 +521,14 @@ class TimelapseScreen(TurnViewer):
         if not self.short_slider.dragging:
             # A new value needs all fronts again, which takes too long for each value under the pointer.
             self.shown_short_turns = self.short_turns
-        if not self.seconds_field.active and self.seconds_field.text != seconds_text(self.turn_seconds):
+        if not self.seconds_field.active and self.seconds_field.text != number_text(self.turn_seconds):
             # Show the speed in use after a player types something else.
-            self.turn_seconds = float(seconds_text(self.turn_seconds))
-            self.seconds_field.text = seconds_text(self.turn_seconds)
+            self.turn_seconds = float(number_text(self.turn_seconds))
+            self.seconds_field.text = number_text(self.turn_seconds)
+        if not self.soldiers_field.active:
+            # A new value needs all fronts again, which takes too long for each typed character.
+            self.soldiers_field.text = number_text(self.soldiers_per_manpower)
+            self.soldiers_per_manpower = self.shown_soldiers_per_manpower = float(self.soldiers_field.text)
         if not self.playing:
             return
         elapsed = (pygame.time.get_ticks() - self.play_started) / 1000
@@ -518,8 +541,8 @@ class TimelapseScreen(TurnViewer):
     # ------------------------------------------------------------------ #
 
     def handle_back_key(self):
-        if self.seconds_field.active:
-            self.seconds_field.active = False
+        if self.listening_for:
+            self.seconds_field.active = self.soldiers_field.active = False
         else:
             super().handle_back_key()
 
@@ -539,7 +562,7 @@ class TimelapseScreen(TurnViewer):
         return (*super().picture_options(), self.smooth_border_changes and not self.snap_turns,
                 self.instant_event_transfers, self.frontline_numbers, front_fade, self.frontline_flags,
                 self.hide_empty_sides, self.frontline_glow, self.shown_short_turns,
-                self.show_turn, self.show_date, self.show_time)
+                self.show_turn, self.show_date, self.show_time, self.shown_soldiers_per_manpower)
 
     def export_video(self):
         self.playing = False
@@ -560,7 +583,8 @@ class TimelapseScreen(TurnViewer):
     def additional_draw(self, surface):
         super().additional_draw(surface)
         text = fonts.get("normal").render(f"Video Length: {length_text(self.video_seconds())}", True, c.UI_TEXT_BRIGHT)
-        surface.blit(text, (COLUMN_X, self.seconds_field.rect.bottom + CONTROL_GAP + 6))
+        # Below Export Video, which ends with the picture.
+        surface.blit(text, (COLUMN_X, VIEW_RECT.bottom + CONTROL_GAP))
         if self.export_problem:
             text = fonts.get("small").render(self.export_problem, True, c.UI_TEXT_MUTED)
             surface.blit(text, text.get_rect(bottomright=(VIEW_RECT.right, SLIDER_Y - 8)))

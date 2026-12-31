@@ -16,7 +16,7 @@ ECONOMY_WEIGHT_FUEL = 20
 # Used in data/queries/strength.py to calculate military strength (Attack + Defense + (Health / DIVISOR))
 MILITARY_STRENGTH_HEALTH_DIVISOR = 10.0
 
-# Used in data/queries/strength.py to show a unit's manpower cost as soldiers on a frontline
+# Used in data/queries/strength.py to show a unit's manpower cost as soldiers on a frontline. The player can change it in a timelapse.
 SOLDIERS_PER_MANPOWER = 10
 
 
@@ -122,13 +122,18 @@ def calculate_unit_strength(unit):
     return unit.get("attack", 0) + unit.get("defense", 0) + (unit.get("health", 0) / MILITARY_STRENGTH_HEALTH_DIVISOR)
 
 
-def get_unit_soldiers(unit):
-    """The soldiers left in a land unit, from its manpower cost and its share of health. Ships and aircraft have none."""
+def get_unit_soldiers(unit, soldiers_per_manpower=None):
+    """The soldiers left in a land unit, from its manpower cost and its share of health. Ships and aircraft have none.
+
+    soldiers_per_manpower is None for SOLDIERS_PER_MANPOWER.
+    """
     # Recorded units can belong to a disabled family, so this reads the complete default library.
     stats = queries.get_unit_library().get(queries.get_base_unit_type(unit), {})
     if stats.get("naval_unit") or stats.get("air_role"):
         return 0
-    return stats.get("cost_manpower", 0) * SOLDIERS_PER_MANPOWER * queries.unit_health_fraction(unit)
+    if soldiers_per_manpower is None:
+        soldiers_per_manpower = SOLDIERS_PER_MANPOWER
+    return stats.get("cost_manpower", 0) * soldiers_per_manpower * queries.unit_health_fraction(unit)
 
 
 def format_health_percent(unit):

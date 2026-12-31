@@ -397,6 +397,18 @@ class TimelapseMapTests(TimelapseTestCase):
             turn_map.frame(position, self.SIZE, show_names=False, front_glow=True, **options)
         return sorted(map(tuple, draw.call_args.args[2].tolist()))
 
+    def test_the_frontline_numbers_use_the_soldiers_for_each_manpower(self):
+        turn_map = two_province_map([("A", "B")] * 2)
+        self.declare_war(turn_map, 0, 1)
+        for _turn, snapshot in turn_map.turns:
+            snapshot["provinces"]["left"]["units"] = [{"owner": "A", "type": "Infantry", "health": 100, "max_health": 100}]
+        with mock.patch("data.queries.get_unit_library", return_value={"Infantry": {"cost_manpower": 1000}}), \
+                mock.patch("ui.rendering.front_numbers.FrontNumbers.draw") as draw:
+            for soldiers in (2, 0.5, 100):
+                turn_map.frame(0, self.SIZE, show_fronts=True, short_turns=0, soldiers_per_manpower=soldiers)
+                shown = [label.soldiers for front in draw.call_args.args[2] for label in front.labels]
+                self.assertEqual(shown, [1000 * soldiers])
+
     def test_the_glow_is_on_the_border_from_the_start_to_the_end_of_a_war(self):
         turn_map = two_province_map([("A", "B")] * 5)
         self.declare_war(turn_map, 1, 2)
@@ -811,6 +823,29 @@ class TimelapseScreenTests(TimelapseTestCase):
         screen.toggle_snap()
         self.assertEqual(screen.picture_options()[6], 0)
 
+    def test_the_soldiers_field_changes_the_frontline_numbers_after_the_player_leaves_it(self):
+        from data import queries
+        from screens.game import timelapse_screen
+
+        screen = self.viewer()
+        for screen.frontline_numbers in (False, True):
+            screen.refresh_ui()
+            self.assertEqual(screen.soldiers_field.disabled, not screen.frontline_numbers)
+        self.assertEqual(screen.picture_options()[14], queries.SOLDIERS_PER_MANPOWER)
+        for text, expected in (("7.5", 7.5), ("abc", 7.5), ("", 7.5), ("0", timelapse_screen.MIN_SOLDIERS_PER_MANPOWER),
+                               ("99999", timelapse_screen.MAX_SOLDIERS_PER_MANPOWER)):
+            with self.subTest(text=text):
+                before = screen.picture_options()
+                screen.soldiers_field.active = True
+                screen.soldiers_field.set_text(text)
+                screen.update()
+                self.assertEqual(screen.picture_options(), before)
+                # Back leaves the field first, not the screen.
+                screen.handle_back_key()
+                self.assertFalse(screen.done or screen.soldiers_field.active)
+                screen.update()
+                self.assertEqual((screen.picture_options()[14], float(screen.soldiers_field.text)), (expected, expected))
+
     def test_the_flag_option_needs_frontline_numbers(self):
         screen = self.viewer()
 
@@ -891,6 +926,7 @@ class TimelapseScreenTests(TimelapseTestCase):
         screen.hide_empty_sides = False
         screen.show_turn, screen.show_date, screen.show_time = False, True, False
         screen.drag_short(4)
+        screen.soldiers_field.set_text("25")
         screen.update()
         screen.turn_map.camera.pos.x += 3
         area = screen.turn_map.shown_area()
@@ -907,7 +943,7 @@ class TimelapseScreenTests(TimelapseTestCase):
         rate = timelapse_screen.video_export.VIDEO_FPS
         self.assertEqual((path, count), ("chosen.mp4", round(3 * 0.7 * rate)))
         self.assertEqual(size, timelapse.VIDEO_SIZES[screen.video_size])
-        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False, True, True, True, True, 0.35 / 0.7, True, False, True, 4, False, True, False)})
+        self.assertEqual({call.args[1:] for call in frame.call_args_list}, {(size, area, False, True, True, True, True, 0.35 / 0.7, True, False, True, 4, False, True, False, 25)})
         # Each turn starts at its exact time, and the last turn stays for a full turn.
         positions = [call.args[0] for call in frame.call_args_list]
         self.assertAlmostEqual(positions[rate], 1 / 0.7)

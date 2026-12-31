@@ -91,6 +91,7 @@ class FrontNumberTests(unittest.TestCase):
         self.assertEqual(queries.get_unit_soldiers(unit("A", type="Truck (Infantry)", original_type="Infantry")), 1000)
         with mock.patch.object(strength, "SOLDIERS_PER_MANPOWER", 7):
             self.assertEqual(queries.get_unit_soldiers(unit("A", 60)), 7 * 600)
+            self.assertEqual(queries.get_unit_soldiers(unit("A", 60), 3), 3 * 600)
         for other in ("Ship", "Plane", "Removed Unit"):
             with self.subTest(other):
                 self.assertEqual(queries.get_unit_soldiers(unit("A", type=other)), 0)

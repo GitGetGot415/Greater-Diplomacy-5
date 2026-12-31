@@ -150,8 +150,9 @@ def _add_soldiers(groups):
 class _Turn:
     """The land, countries, and units of one turn."""
 
-    def __init__(self, world, owners, units, nations):
+    def __init__(self, world, owners, units, nations, soldiers_per_manpower=None):
         self.world = world
+        self.soldiers_per_manpower = soldiers_per_manpower
         self.nations = nations
         self.land = {province["id"]: province for province in world.map_data.values()
                      if not queries.is_water_province(province)}
@@ -203,7 +204,7 @@ class _Turn:
         for province in provinces:
             for unit in self.units.get(province, ()):
                 if unit.get("owner") in countries:
-                    soldiers[unit["owner"]] += queries.get_unit_soldiers(unit)
+                    soldiers[unit["owner"]] += queries.get_unit_soldiers(unit, self.soldiers_per_manpower)
         return {country: number for country, number in soldiers.items() if number}
 
 
@@ -702,9 +703,10 @@ class FrontNumbers:
     owner and the units of each province color. show_flags adds the flags of the
     countries on each side. hide_empty hides the number of a side with 0
     soldiers. A front that lasts at most short_turns has no numbers.
+    soldiers_per_manpower is None for the default of get_unit_soldiers.
     """
 
-    def __init__(self, world, turns, show_flags=False, hide_empty=True, short_turns=SHORT_TURNS):
+    def __init__(self, world, turns, show_flags=False, hide_empty=True, short_turns=SHORT_TURNS, soldiers_per_manpower=None):
         self.world = world
         self.show_flags = show_flags
         self.hide_empty = hide_empty
@@ -714,7 +716,7 @@ class FrontNumbers:
         #: Each front as its first turn, last turn, text angles, countries, and rows of values. The rows also
         #: have the turn before the front and the turn after it, with the soldiers who were there.
         self.tracks = []
-        turns = [_Turn(world, *turn) for turn in turns]
+        turns = [_Turn(world, *turn, soldiers_per_manpower) for turn in turns]
         open_tracks = {}
         for number, chosen in enumerate(self._choose(turns)):
             earlier, open_tracks = open_tracks, {}
