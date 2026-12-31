@@ -527,6 +527,12 @@ def army_group_presentation(map_screen, desired_groups, combat_unit_ids):
     return presented_groups, transition_units, suppressed_unit_ids
 
 
+def transitions_are_running(map_screen):
+    """Whether an army marker still moves, so that the next frame differs from this one."""
+    return any(state["phase"] != "collapsed" or state.get("departures")
+               for state in (map_screen.army_group_transition_states or {}).values())
+
+
 def draw_compact_army_groups(map_screen, surface, groups):
     """Draw strategic army markers at the average positions of their units."""
     _scaled_w, _scaled_h, display_scale = unit_boxes.unit_box_size(map_screen)

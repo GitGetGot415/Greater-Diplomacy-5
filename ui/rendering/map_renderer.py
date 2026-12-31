@@ -1,5 +1,6 @@
 import pygame
 from ui.rendering import (
+    army_markers,
     combat_bubbles,
     country_names,
     hover_renderer,
@@ -203,6 +204,125 @@ def draw_base_map(map_screen, surface, current_base):
                                                  clipped, (scaled_w, scaled_h)), render_position)
 
 
+def _unit_layer_inputs(map_screen, surface):
+    """Return everything that can change the pixels or click areas of the units layer.
+
+    World changes reach this through the unit index, which each presentation refresh replaces.
+    """
+    session = map_screen.session
+    camera = map_screen.camera
+    stack = map_screen.hovered_unit_stack
+    drag = map_screen.unit_selection_drag
+    return (
+        unit_render_index.index_for(map_screen),
+        map_screen.visible_provinces, map_screen.partial_visible_provinces, surface.get_size(),
+        camera.pos.x, camera.pos.y, camera.zoom, camera.tilt_factor,
+        map_screen.secondary_mode, session.tactical_mode, session.selection_mode, id(session.player_unit),
+        frozenset(map_screen.selected_unit_ids),
+        stack and (id(stack.get("province")), tuple(id(unit) for unit in stack.get("units", ()))),
+        map_screen.hovered_combat_bubble,
+        drag and (tuple(drag["start"]), tuple(drag["current"])),
+        getattr(map_screen, "_target_area_unit_box_alpha", None),
+        tuple(getattr(c, constant) for constant in c.RUNTIME_SETTINGS.values()),
+    )
+
+
+def draw_unit_layer(map_screen, surface):
+    """Draw the units layer, or the kept pixels of it while nothing in it changes.
+
+    A moving camera needs new pixels for each frame, so they are kept only
+    after two equal frames. The click areas of the drawn units stay valid with
+    them. The layer drawn on black gives its colors. The difference from the
+    layer drawn on white is the share of the map that stays visible.
+    """
+    inputs = _unit_layer_inputs(map_screen, surface)
+    previous_inputs, kept = map_screen._unit_layer_cache or (None, None)
+    if inputs != previous_inputs:
+        kept = None
+        draw_units_and_orders(map_screen, surface)
+    elif kept is None:
+        # Explicit RGB storage: on macOS the display's own format includes pixel alpha.
+        kept = colors, map_share = [pygame.Surface(surface.get_size(), depth=32) for _ in range(2)]
+        map_share.fill(c.COLOR_WHITE)
+        draw_units_and_orders(map_screen, map_share)
+        draw_units_and_orders(map_screen, colors)
+        map_share.blit(colors, (0, 0), special_flags=pygame.BLEND_RGB_SUB)
+    if kept is not None:
+        colors, map_share = kept
+        surface.blit(map_share, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
+        surface.blit(colors, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+    map_screen._unit_layer_cache = None if army_markers.transitions_are_running(map_screen) else (inputs, kept)
+
+
+def draw_units_and_orders(map_screen, surface):
+    """Draw the overlay of the current view, with the orders and battles of the units."""
+    # Keep the bubble records while the arrows are painted.  The bubbles are
+    # blitted after this loop so an arrow ending at a fight cannot cover it.
+    # Unit-icon drawing publishes hitboxes for map-level selection.  Rebuild
+    # them with the layer so zoom, tilt, fog, and stacked owner order stay exact.
+    map_screen.unit_stack_hitboxes = []
+    map_screen.unit_hover_hitboxes = []
+    map_screen.carried_aircraft_positions = {}
+    combat_records = overlay_renderer.draw_overlay_content(
+        map_screen, surface, draw_combat=False)
+    
+    if map_screen.secondary_mode == "UNITS":
+        # The overlay rebuilds this transient set every frame.  Lightweight
+        # screen doubles used by isolated render tests may not have drawn that
+        # layer, in which case no unit is compacted.
+        compacted_units = map_screen.compact_army_unit_object_ids
+        unit_index = unit_render_index.index_for(map_screen)
+        for province, holder, unit, order in unit_index.viewable_orders:
+            if id(holder) in compacted_units:
+                continue
+
+            owner = unit.get("owner")
+
+            # Only show the arrows for the CURRENT player taking their turn!
+            is_current_player_unit = (owner == map_screen.session.player_country)
+
+            # --- NEW: Tell the renderer to bypass Fog of War if the player owns this specific unit ---
+            # Fix for tactical mode: only force visible if it's the specific tactical unit
+            is_tactical = map_screen.session.tactical_mode and map_screen.session.player_unit
+            force_vis = (unit is map_screen.session.player_unit) if is_tactical else is_current_player_unit
+
+            if order.get("type") == "BOMBARD":
+                target_id = order.get("target_id")
+                if target_id is not None:
+                    bomb_range = queries.get_bombardment_range(unit.get("type", ""), context=map_screen)
+                    order_arrows.draw_bombardment_arrow(
+                        surface, map_screen, province, target_id, bomb_range,
+                        force_visible=force_vis)
+
+            elif order.get("type") in queries.AIR_TARGET_MISSION_TYPES.values():
+                target_id = order.get("target_id")
+                if target_id is not None:
+                    order_arrows.draw_split_movement_path(surface, map_screen,
+                        unit_boxes.order_path_start(map_screen, unit, province), [target_id], 1, map_screen.nation_colors.get(owner, country_io.DEFAULT_NATION_COLOR),
+                        force_visible=force_vis)
+            elif order.get("type") == "MOVE":
+                path = order.get("path", [])
+                if path:
+                    speed = queries.presentation_move_speed(map_screen, unit)
+
+                    # If we are resolving global turns (viewing_ai_moves), hide future queued moves
+                    # by truncating the path to only what happens this turn to prevent hotseat leaks
+                    if map_screen.session.viewing_ai_moves:
+                        path = path[:speed]
+                        if not path:
+                            continue
+
+                    # Dynamically pull the color of the unit's owner (fallback to yellow)
+                    owner_color = map_screen.nation_colors.get(
+                        unit.get("owner", "Unclaimed"), country_io.DEFAULT_NATION_COLOR)
+
+                    order_arrows.draw_split_movement_path(surface, map_screen, province, path, speed, owner_color, force_visible=force_vis)
+
+    if map_screen.secondary_mode == "UNITS":
+        order_arrows.draw_midpoint_bounces(map_screen, surface)
+        combat_bubbles.draw_combat_bubbles(map_screen, surface, combat_records)
+
+
 def draw_map_screen(map_screen, surface):
     # --- HOTSEAT MULTIPLAYER OVERRIDE ---
     if map_screen.show_player_ready_screen:
@@ -251,82 +371,7 @@ def draw_map_screen(map_screen, surface):
         hover_renderer.draw_hover_glow(map_screen, surface)
 
     # --- LAYER 3: OVERLAYS (Units & Movement Arrows) ---
-    # Keep the bubble records while the arrows are painted.  The bubbles are
-    # blitted after this loop so an arrow ending at a fight cannot cover it.
-    # Unit-icon drawing publishes hitboxes for map-level selection.  Rebuild
-    # them every frame so zoom, tilt, fog, and stacked owner order stay exact.
-    map_screen.unit_stack_hitboxes = []
-    map_screen.unit_hover_hitboxes = []
-    map_screen.carried_aircraft_positions = {}
-    combat_records = overlay_renderer.draw_overlay_content(
-        map_screen, surface, draw_combat=False)
-    
-    if map_screen.secondary_mode == "UNITS":
-        # The overlay rebuilds this transient set every frame.  Lightweight
-        # screen doubles used by isolated render tests may not have drawn that
-        # layer, in which case no unit is compacted.
-        compacted_units = map_screen.compact_army_unit_object_ids
-        unit_index = unit_render_index.index_for(map_screen)
-        for province in unit_index.occupied_provinces:
-            detailed_units = [unit for unit in unit_index.view_units_by_province[id(province)]
-                              if id(unit) not in compacted_units]
-            for unit in queries.units_with_carrier_aircraft(detailed_units):
-                order = unit.get("order")
-                if not order:
-                    continue
-
-                owner = unit.get("owner")
-
-                # Only show the arrows for the CURRENT player taking their turn!
-                is_current_player_unit = (owner == map_screen.session.player_country)
-
-                # Hide the arrows if it's not the current player's unit, the player isn't spectating,
-                # and the game isn't actively resolving AI/global turns.
-                if not queries.can_view_unit_orders(unit, map_screen.session.player_country,
-                                                    map_screen.session.viewing_ai_moves,
-                                                    nation_data=map_screen.world.nation_data):
-                    continue
-
-                # --- NEW: Tell the renderer to bypass Fog of War if the player owns this specific unit ---
-                # Fix for tactical mode: only force visible if it's the specific tactical unit
-                is_tactical = map_screen.session.tactical_mode and map_screen.session.player_unit
-                force_vis = (unit is map_screen.session.player_unit) if is_tactical else is_current_player_unit
-
-                if order.get("type") == "BOMBARD":
-                    target_id = order.get("target_id")
-                    if target_id is not None:
-                        bomb_range = queries.get_bombardment_range(unit.get("type", ""), context=map_screen)
-                        order_arrows.draw_bombardment_arrow(
-                            surface, map_screen, province, target_id, bomb_range,
-                            force_visible=force_vis)
-
-                elif order.get("type") in queries.AIR_TARGET_MISSION_TYPES.values():
-                    target_id = order.get("target_id")
-                    if target_id is not None:
-                        order_arrows.draw_split_movement_path(surface, map_screen,
-                            unit_boxes.order_path_start(map_screen, unit, province), [target_id], 1, map_screen.nation_colors.get(owner, country_io.DEFAULT_NATION_COLOR),
-                            force_visible=force_vis)
-                elif order.get("type") == "MOVE":
-                    path = order.get("path", [])
-                    if path:
-                        speed = queries.presentation_move_speed(map_screen, unit)
-
-                        # If we are resolving global turns (viewing_ai_moves), hide future queued moves
-                        # by truncating the path to only what happens this turn to prevent hotseat leaks
-                        if map_screen.session.viewing_ai_moves:
-                            path = path[:speed]
-                            if not path:
-                                continue
-
-                        # Dynamically pull the color of the unit's owner (fallback to yellow)
-                        owner_color = map_screen.nation_colors.get(
-                            unit.get("owner", "Unclaimed"), country_io.DEFAULT_NATION_COLOR)
-
-                        order_arrows.draw_split_movement_path(surface, map_screen, province, path, speed, owner_color, force_visible=force_vis)
-
-    if map_screen.secondary_mode == "UNITS":
-        order_arrows.draw_midpoint_bounces(map_screen, surface)
-        combat_bubbles.draw_combat_bubbles(map_screen, surface, combat_records)
+    draw_unit_layer(map_screen, surface)
 
     # --- LAYER 3.5: COUNTRY NAMES ---
     country_names.draw_country_names(map_screen, surface)

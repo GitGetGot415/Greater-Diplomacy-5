@@ -82,6 +82,16 @@ class BouncePreviewTests(unittest.TestCase):
         self.assertEqual(
             [outcome["pair"] for outcome in order_arrows.midpoint_bounce_outcomes(self.screen)], [(1, 2)])
 
+    def test_a_forecast_runs_again_only_after_the_map_state_changes(self):
+        self.screen.session.viewing_ai_moves = True
+        with patch.object(combat_forecast, "meeting_overrun_side", return_value=None) as forecast:
+            first = order_arrows.midpoint_bounce_outcomes(self.screen)
+            self.assertIs(order_arrows.midpoint_bounce_outcomes(self.screen), first)
+            forecast.assert_called_once()
+            del self.screen.world.map_data[2]["units"][0]["order"]
+            self.screen._presentation_cache_revision += 1
+            self.assertEqual(order_arrows.midpoint_bounce_outcomes(self.screen), [])
+
     def test_a_one_volley_wipe_is_predicted_as_an_overrun(self):
         self.screen.session.viewing_ai_moves = True
         self.screen.world.map_data[1]["units"] = [moving_unit("A", 2, attack=1000)]
@@ -116,6 +126,7 @@ class BouncePreviewTests(unittest.TestCase):
                         attack = 1000 if tile["id"] == attacker else 0
                         tile["units"] = [moving_unit(owner, 3 - tile["id"], attack=attack)
                                          for _ in range(2)]
+                    self.screen._presentation_cache_revision += 1
                     sides = [first["units"], second["units"]]
                     default_width = combat_forecast.estimated_combat_outcome(sides, world.nation_data)
                     self.assertEqual((default_width["winner_side"], default_width["turns"]),
@@ -143,6 +154,7 @@ class BouncePreviewTests(unittest.TestCase):
                 for province in self.screen.world.map_data.values():
                     province["units"][0]["type"] = "Fixture Infantry I"
                 self.screen.session.player_unit = self.screen.world.map_data[player_side]["units"][0]
+                self.screen._presentation_cache_revision += 1
                 outcome = order_arrows.midpoint_bounce_outcomes(self.screen)
                 self.assertTrue(outcome[0]["overrun"])
                 self.assertEqual((outcome[0]["origin_id"], outcome[0]["target_id"]),

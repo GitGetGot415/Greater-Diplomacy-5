@@ -84,9 +84,6 @@ def _midpoint_meetings(map_screen):
     resolver query prevents an enemy order from leaking through this preview.
     Spectators and the editor can inspect the whole board at any time.
     """
-    if not combat_bubbles.strategic_detail_markers_are_visible(map_screen):
-        return []
-
     player = map_screen.session.player_country
     full_board = (map_screen.session.viewing_ai_moves
                   or player in ("Spectator", "Editor")
@@ -119,6 +116,16 @@ def midpoint_bounce_outcomes(map_screen):
     first exchange and are stopped there for the turn. Tactical crossings show
     the player's advance instead; the resulting tile battle is still undecided.
     """
+    if not combat_bubbles.strategic_detail_markers_are_visible(map_screen):
+        return []
+
+    # Like the combat bubbles, these forecasts change only with the map state.
+    cache_key = (map_screen._presentation_cache_revision, map_screen.session.player_country,
+                 map_screen.session.viewing_ai_moves, map_screen.session.is_editor)
+    cached = map_screen._midpoint_bounce_cache
+    if cached is not None and cached[0] == cache_key:
+        return cached[1]
+
     outcomes = []
     for pair, prov_a, prov_b, side_a, side_b, pinned in _midpoint_meetings(map_screen):
         tactical_side = tactical_campaign.tactical_meeting_side(
@@ -143,6 +150,7 @@ def midpoint_bounce_outcomes(map_screen):
             "target_id": target_id,
             "overrun": is_overrun,
         })
+    map_screen._midpoint_bounce_cache = (cache_key, outcomes)
     return outcomes
 
 

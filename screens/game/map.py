@@ -163,6 +163,7 @@ class Map(StateAccess, Screen):
     confirm_rect = None
     cancel_rect = None
     _viewport_scale_cache = None
+    _unit_layer_cache = None
     _minimap_image_cache = None
     _hover_glow_scale_cache = None
     _badge_state_cache = None
@@ -182,6 +183,7 @@ class Map(StateAccess, Screen):
         self.controller = app
         self.update_province_gaps()
         queries.prepare_presentation_supply(self)
+        self._unit_layer_cache = None
         self.refresh_ui()
         self._resource_hud_economy_key = None
         self._refresh_resource_hud_economy()
@@ -482,6 +484,7 @@ class Map(StateAccess, Screen):
         # re-running simulations on every planning frame.
         self._presentation_cache_revision = 0
         self._combat_bubble_records_cache = None
+        self._midpoint_bounce_cache = None
         self._combat_unit_view_cache = None
         self._unit_render_index_cache = None
         self._area_unit_cluster_cache = None
@@ -949,6 +952,7 @@ class Map(StateAccess, Screen):
             self._presentation_cache_revision + 1)
         tooltip.prepare_building_yields(self)
         self._combat_bubble_records_cache = None
+        self._midpoint_bounce_cache = None
         self._combat_unit_view_cache = None
         self._unit_render_index_cache = None
         self._area_unit_cluster_cache = None

@@ -36,6 +36,7 @@ class _UnitRenderIndex:
         self.launching_province_object_ids = set()
         launching = []
         view_records = []
+        orders = []
 
         for province in map_data.values():
             units = province.get("units", [])
@@ -67,12 +68,20 @@ class _UnitRenderIndex:
                                if queries.unit_matches_view_filter(unit, view_filter))
             self.view_units_by_province[id(province)] = view_units
             view_records.extend((unit, province) for unit in view_units)
+            carried = [(ship, plane) for ship in view_units for plane in ship.get("carrier_aircraft", ())]
+            orders.extend((province, holder, unit, unit["order"])
+                          for holder, unit in [*((unit, unit) for unit in view_units), *carried]
+                          if unit.get("order") and queries.can_view_unit_orders(
+                              unit, player_country, viewing_ai_moves, nation_data=nation_data))
             centers.append(province.get("center", (0.0, 0.0)))
             counts.append(len(units))
 
         self.occupied_provinces = tuple(occupied)
         self.records = tuple(records)
         self.view_records = tuple(view_records)
+        #: The orders that the player can see, as (province, holder, unit, order).
+        #: The holder is the carrier of an aircraft aboard, else the unit itself.
+        self.viewable_orders = tuple(orders)
         self.view_unit_object_ids = {id(unit) for unit, _province in view_records}
         self.live_by_object_id = {
             id(unit): (unit, province) for unit, province in self.records
