@@ -14,7 +14,7 @@ import pygame
 import data.constants as c
 import mod_loader
 import modding
-from data import formulas, mod_changes, mod_code, mod_items, queries
+from data import formulas, mod_changes, mod_code, mod_items, queries, unit_variants
 from data.io import mod_assets
 from data.platform import downloads_dir, sync_persisted_dir
 from screens.editors import mod_maker_formula, mod_maker_items, mod_maker_pages, mod_maker_research
@@ -441,7 +441,32 @@ class ModMakerScreen(ModalScreen):
             return self.page.items()
         if self.category == mod_changes.RULES_FILE:
             return [(name, name) for name in dict.fromkeys(rule.category for rule in mod_changes.RULES.values())]
-        return [item for items in self._folders().values() for item in items]
+        return [item for folder in self._folders() for item in self._folder_items(folder)]
+
+    def _folder_items(self, folder):
+        """(label, key) of the items in a folder of the open category, and in the folders inside it."""
+        for label, key in self._all_folders()[folder]:
+            if isinstance(key, ListFolder):
+                yield from self._folder_items(key)
+            else:
+                yield label, key
+
+    def _all_folders(self):
+        """The _folders, and the folders inside them: a unit is in one folder with the units that follow it."""
+        folders = {}
+        for folder, items in self._folders().items():
+            rows = folders[folder] = []
+            for label, key in items:
+                group = unit_variants.unit_group(key) if self.category == "units" else ()
+                if not group:
+                    rows.append((label, key))
+                    continue
+                inner = ListFolder(self.category, group[0])
+                if inner not in folders:
+                    folders[inner] = []
+                    rows.append((inner.label, inner))
+                folders[inner].append((label, key))
+        return folders
 
     def _folders(self):
         """{ListFolder: (label, key) of its items} for the open category, which has a library."""
@@ -460,19 +485,26 @@ class ModMakerScreen(ModalScreen):
             return self.page.tree_rows()
         if not CATEGORIES[self.category].cache_key:
             return None
-        rows = []
-        for folder, items in self._folders().items():
+        folders, rows = self._all_folders(), []
+
+        def add(folder, depth):
             is_open = folder not in self._closed_folders
-            rows.append((folder.label, folder, 0, is_open))
-            if is_open:
-                rows += [(label, key, 1, None) for label, key in items]
+            rows.append((folder.label, folder, depth, is_open))
+            for label, key in folders[folder] if is_open else ():
+                if isinstance(key, ListFolder):
+                    add(key, depth + 1)
+                else:
+                    rows.append((label, key, depth + 1, None))
+
+        for folder in self._folders():
+            add(folder, 0)
         return rows
 
     def _change_places(self, item, category):
         """(data file, name) of each place that can have changes of one item, or of the items in a folder of the open category."""
         if isinstance(item, ListFolder):
             # The folder of the new items goes away with the last one.
-            return [place for _label, key in self._folders().get(item, ()) for place in self._change_places(key, category)]
+            return [place for _label, key in self._all_folders().get(item, ()) for place in self._change_places(key, category)]
         if category == mod_changes.RULES_FILE:
             return [(category, name) for name, rule in mod_changes.RULES.items() if rule.category == item]
         levels = self.content.members(category, CATEGORIES[category].cache_key).get(item, ())
@@ -487,7 +519,7 @@ class ModMakerScreen(ModalScreen):
 
     def _is_unsaved_image(self, item, category):
         if isinstance(item, ListFolder):
-            return any(self._is_unsaved_image(key, category) for _label, key in self._folders().get(item, ()))
+            return any(self._is_unsaved_image(key, category) for _label, key in self._all_folders().get(item, ()))
         return category in mod_maker_items.KINDS and self.is_unsaved_file(mod_maker_items.image_name(category, item))
 
     def is_unsaved(self, item, category):
@@ -541,8 +573,9 @@ class ModMakerScreen(ModalScreen):
         """({level: new value}, {level: its mistake}) of one stat in all levels of the open unit or building."""
         key = self.category, self.item, field
         if key not in self.content.new_values:
-            library = self.content.library(CATEGORIES[self.category].cache_key)
+            library = self.content.library_before(self.item, CATEGORIES[self.category].cache_key)
             entries, problems = {name: library[name] for name in self.level_names()}, {}
+            base = mod_changes.unit_base(library, self._members(), self.item)
             values = mod_changes.level_values(entries, field)
             # The change of all levels is before the changes of single levels. An item with the name of its only level has one change.
             for name in dict.fromkeys((self.item, *values)):
@@ -552,7 +585,7 @@ class ModMakerScreen(ModalScreen):
                 levels = [name] if name in values else list(values)
                 try:
                     if mod_changes.is_formula(change):
-                        new = mod_changes.formula_values(entries, values, field, change, lambda: self.content.research()[0])
+                        new = mod_changes.formula_values(entries, values, field, change, lambda: self.content.research()[0], base)
                     else:
                         new = {level: mod_changes.changed_value(values[level], change, mod_changes.field_minimum(entries[level], field))
                                for level in levels}
@@ -566,8 +599,12 @@ class ModMakerScreen(ModalScreen):
         return self.content.new_values[key]
 
     def has_change(self, row):
+        """Whether the mod changes a value itself, or changes the unit that this unit follows."""
         paths = [(self.category, name, row.path[-1]) for name in (self.item, *row.names)] if row.names else [row.path]
-        return any(self.change_at(path) is not None for path in paths)
+        if any(self.change_at(path) is not None for path in paths):
+            return True
+        # A value that is the same as another one of this unit has no number of its own.
+        return bool(row.names and not row.game_text) and self.new_values(row) != row.values
 
     def select_category(self, category):
         """Open a category at the item that the player used last in it, if that is still open."""
@@ -663,7 +700,7 @@ class ModMakerScreen(ModalScreen):
             if tab and self.page:
                 self.page.reveal(item)
             elif tab and CATEGORIES[self.category].cache_key:
-                self._closed_folders -= {folder for folder, items in self._folders().items() if item in (key for _label, key in items)}
+                self._closed_folders -= {folder for folder in self._all_folders() if item in (key for _label, key in self._folder_items(folder))}
         self.active_tab, self.item = tab, item
         if self.level not in self.level_names():
             self.level = None

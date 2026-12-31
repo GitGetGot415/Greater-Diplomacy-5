@@ -12,7 +12,7 @@ from tests.temp_mods import turn_on, use_temp_mods, write_mod_file
 
 import mod_loader
 import modding
-from data import formulas, mod_changes, mod_items, queries, research_display
+from data import formulas, mod_changes, mod_items, queries, research_display, unit_variants
 from data.session_state import REALTIME, TOURNAMENT
 from screens.editors import mod_maker, mod_maker_formula, mod_maker_items, mod_maker_list
 from ui import dialogs
@@ -110,11 +110,14 @@ class ModMakerTests(ModMakerScreenTestCase):
         for category in ("units", "buildings"):
             with self.subTest(category=category):
                 screen = self.open(category=category)
-                (content, families), (research, techs) = [(folder, [key for _label, key in items]) for folder, items in screen._folders().items()]
-                self.assertEqual(families, list(screen._members()))
+                content, research = screen._folders()
+                families, techs = ([key for _label, key in screen._folder_items(folder)] for folder in (content, research))
+                self.assertEqual(set(families), set(screen._members()))
+                self.assertEqual(families, [key for _label, key in screen.items()][:len(families)])
                 self.assertTrue(techs)
                 self.assertFalse(set(techs) & set(families))
-                self.assertEqual([row[1] for row in screen._tree_rows()], [content, *families, research, *techs])
+                rows = [key for _label, key, _depth, _is_open in screen._tree_rows()]
+                self.assertEqual([key for key in rows if key in (content, research) or isinstance(key, str)], [content, *families, research, *techs])
 
                 # A closed folder hides only its own items, and still shows that one of them has a change.
                 screen.select_row(content)
@@ -135,6 +138,25 @@ class ModMakerTests(ModMakerScreenTestCase):
                 self.assertNotIn(families[0], screen.item_rows)
                 screen.select_item(families[0])
                 self.assertIn(families[0], screen.item_rows)
+
+    def test_units_with_shared_stats_have_a_folder_inside_the_units(self):
+        screen = self.open(category="units")
+        for base in {variant.base for variant in unit_variants.VARIANTS.values()}:
+            with self.subTest(base=base):
+                folder = mod_maker.ListFolder("units", base)
+                rows = {key: (depth, is_open) for _label, key, depth, is_open in screen._tree_rows()}
+                units = unit_variants.unit_group(base)
+                self.assertEqual([key for _label, key in screen._folder_items(folder)], units)
+                self.assertEqual({rows[unit][0] for unit in units}, {rows[folder][0] + 1})
+                # A closed folder shows that one of its units has a change, and it opens for a unit inside it.
+                screen.select_row(folder)
+                self.assertFalse({key for _label, key, _depth, _is_open in screen._tree_rows()} & set(units))
+                screen.set_change(("units", units[-1], "health"), {"set": 5})
+                self.assertTrue(screen.item_rows[folder].unsaved)
+                screen.draw(self.surface)
+                screen.select_item("Cavalry")
+                screen.select_item(units[-1])
+                self.assertIn(units[-1], screen.item_rows)
 
     def test_the_name_of_one_level_opens_its_family(self):
         family, members = next((family, names) for family, names in self.open(category="units")._members().items() if len(names) > 1)
@@ -812,10 +834,12 @@ class NewItemEditorTests(ModMakerScreenTestCase):
                     continue
                 screen.select_item(item)
                 for row in screen.value_rows():
-                    if row.names and not row.is_flag:
+                    if row.names and not row.is_flag and not unit_variants.variant_formula(item, row.path[-1]):
                         with self.subTest(item=item, row=row.label):
                             screen.set_formula(row.path, formulas.game_formula(row.values))
                             self.assertEqual(screen.new_values(row), row.values)
+                            # Other units can follow this one.
+                            screen.reset_value(row.path)
 
         # It is not a change until the player edits it.
         screen, _item, path = self.open_formula()
@@ -829,6 +853,43 @@ class NewItemEditorTests(ModMakerScreenTestCase):
             self.type_keys(screen, key=pygame.K_BACKSPACE)
         self.assertEqual(screen.formula._field.text, start)
         self.assertFalse(screen.has_unsaved_changes())
+
+    def test_a_unit_shows_the_changes_of_the_unit_that_it_follows(self):
+        turn_on(self.mod_id)
+        family, variant = next(iter(unit_variants.VARIANTS.items()))
+        stat, (source, *_rule) = next((stat, rule) for stat, rule in variant.stats.items() if rule[0] == "attack")
+        screen, path = self.open(category="units", item=family), ("units", family, stat)
+        self.assertFalse(screen.has_change(self.value_row(screen, path)))
+        screen.select_item(variant.base)
+        screen.set_formula(("units", variant.base, source), "game * 2 + level")
+        screen.select_item(family)
+        row = self.value_row(screen, path)
+        self.assertTrue(screen.has_change(row))
+        followed = screen.new_values(row)
+        screen.draw(self.surface)
+
+        # The formula starts with the rule of the unit, which is not a change.
+        while screen._operation(path) != mod_changes.FORMULA:
+            screen.next_operation(path)
+        self.assertEqual(screen.formula._field.text, unit_variants.variant_formula(family, stat))
+        self.assertIsNone(screen.change_at(path))
+        self.assertEqual(screen.new_values(row), followed)
+        self.type_keys(screen, " + 3")
+        shown = screen.new_values(row)
+        self.assertEqual(shown, [value + 3 for value in followed])
+        screen.draw(self.surface)
+        level = screen.level_names()[0]
+        screen.show_level(level)
+        self.assertEqual(screen.new_values(self.value_row(screen, ("units", level, stat))), shown[:1])
+        screen.show_level("")
+        self.assertTrue(screen.save())
+        library = queries.get_unit_library()
+        for row in screen.value_rows():
+            # A value without its own number uses another value of the unit.
+            if row.names and not row.game_text:
+                self.assertEqual([mod_changes.field_value(library[name], row.path[-1]) for name in screen.level_names()],
+                                 screen.new_values(row), row.label)
+        self.assertEqual(mod_changes.problems(self.mod_id), [])
 
     def test_a_mistake_in_a_formula_stays_in_the_draft_and_shows_until_it_is_right(self):
         screen, _item, path = self.open_formula()

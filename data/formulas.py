@@ -32,7 +32,10 @@ _TOKEN = re.compile(r"\s*(?:(?P<number>(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)|(?P
 
 
 def game_formula(values):
-    """The formula that gives these values from level 1 on: one number, one straight line, or a line for each stage of a unit."""
+    """The formula that gives these values from level 1 on: one number, one straight line, or a line for each stage of a unit.
+
+    Values with too many different steps get "game", the word for the value of the game itself.
+    """
     steps = [round(after - before, 10) for before, after in zip(values, values[1:])]
     parts, start = [], 0
     while start < len(values):
@@ -46,7 +49,8 @@ def game_formula(values):
         # The next line starts at the end of this one. After a jump, it starts one level later.
         start = end if steps[end:end + 2] == [steps[end]] * 2 else end + 1
     if len(parts) > 1:
-        return f"{PIECEWISE}({', '.join(f'({level}, {_number_text(value)}, {_number_text(step)})' for level, value, step in parts)})"
+        text = f"{PIECEWISE}({', '.join(f'({level}, {_number_text(value)}, {_number_text(step)})' for level, value, step in parts)})"
+        return text if len(text) <= MAX_LENGTH else "game"
     _level, value, step = parts[0]
     sign = "-" if step < 0 else "+"
     return f"{_number_text(value)} {sign} {_number_text(abs(step))} * (level - 1)" if step else _number_text(value)

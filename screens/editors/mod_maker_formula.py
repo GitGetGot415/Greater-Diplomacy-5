@@ -6,7 +6,7 @@ data/mod_changes.py calculates the results. This view only shows them below the 
 import pygame
 
 import data.constants as c
-from data import formulas, mod_changes
+from data import formulas, mod_changes, unit_variants
 from ui.dialogs import pickers
 from ui.rendering.font_manager import fonts
 from ui.widgets.ui_elements import TextField, draw_pixel_panel
@@ -28,7 +28,7 @@ class FormulaEditor:
     """The open formula of the Mod Maker. It is as high as some rows of the values, directly below its own row."""
     ROWS = 5
     FIELD_H, GAP = 30, 10
-    GRAPH_W, WORD_W, WORD_H, LINE_W = 560, 56, 20, 16
+    GRAPH_W, WORD_W, WORD_H, LINE_W = 560, 56, 16, 16
     GAME_COLOR, NEW_COLOR, WORD_COLOR = (150, 150, 155), c.COLOR_SUCCESS_GREEN, (120, 190, 255)
     GRAPH_COLOR, GRAPH_BORDER, GRID_COLOR, MARK_COLOR = (24, 24, 26), (70, 70, 74), (52, 52, 56), (110, 110, 116)
 
@@ -96,7 +96,7 @@ class FormulaEditor:
     def build(self, row, area):
         """Add the controls. The area is part of the values, and scrolls with them."""
         maker, right = self.maker, area.right - 10
-        self._game_formula = formulas.game_formula(row.values)
+        self._game_formula = unit_variants.variant_formula(maker.item, row.path[-1]) or formulas.game_formula(row.values)
         self._field = TextField(area.x, area.y + 2, right - area.x, self.FIELD_H, self.text(self.path) or self._game_formula,
                                 max_length=formulas.MAX_LENGTH, placeholder=self._game_formula, on_change=self.type, on_submit=self.close)
         done = maker.button(right - maker.RESET_W, self._graph_rect(area).bottom - maker.FIELD_H, maker.RESET_W, "light_blue", "Done", self.close,
@@ -116,17 +116,16 @@ class FormulaEditor:
     def draw(self, surface, row, area):
         graph, font = self._graph_rect(area), fonts.get("small")
         try:
-            new = self.maker.new_values(row) if self.text(self.path) else None
+            new = self.maker.new_values(row) if self.maker.has_change(row) else None
         except ValueError:
             new = None
         self._draw_graph(surface, graph, font, row.values, new)
         x, y = graph.right + self.GAP + 6, graph.y
-        for word, meaning in mod_changes.FORMULA_WORDS.items():
-            surface.blit(font.render(word, True, self.WORD_COLOR), (x, y))
-            surface.blit(font.render(meaning, True, self.GAME_COLOR), (x + self.WORD_W, y))
+        # The longest line is not the last one, because the Done button is at the right of that.
+        for word, meaning in {formulas.PIECEWISE: "(level, value, added per level)", **mod_changes.formula_words(self.maker.item)}.items():
+            name = surface.blit(font.render(word, True, self.WORD_COLOR), (x, y))
+            surface.blit(font.render(meaning, True, self.GAME_COLOR), (max(x + self.WORD_W, name.right + 6), y))
             y += self.WORD_H
-        name = surface.blit(font.render(formulas.PIECEWISE, True, self.WORD_COLOR), (x, y))
-        surface.blit(font.render("(level, value, added per level)", True, self.GAME_COLOR), (name.right + 6, y))
         y = graph.bottom - self.WORD_H
         for color, text in ((self.GAME_COLOR, "Game"), (self.NEW_COLOR, "New")):
             surface.fill(color, (x, y + font.get_height() // 2, self.LINE_W, 3))

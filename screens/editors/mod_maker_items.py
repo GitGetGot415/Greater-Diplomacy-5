@@ -9,7 +9,7 @@ import os
 import pygame
 
 import mod_loader
-from data import mod_changes, mod_items, queries, research_display
+from data import mod_changes, mod_items, queries, research_display, unit_variants
 from data.io import mod_assets
 from data.queries.unit_info import base_item_name_from_text
 from ui import dialogs
@@ -52,6 +52,8 @@ class DraftContent:
         self._libraries, self._families, self._research = {}, {}, None
         #: {(category, item, field): ({level: new value}, {level: its mistake})}
         self.new_values = {}
+        #: {unit: the library with its changes, and with the units that follow it}
+        self._followed = {}
 
     def clear_images(self):
         """Forget the loaded images, because a save can put another image in a file."""
@@ -85,6 +87,22 @@ class DraftContent:
             mod_items.add_items(cache_key, library, [addition.item for addition in self.additions.values() if addition.item])
             self._libraries[cache_key] = library
         return self._libraries[cache_key]
+
+    def library_before(self, item, cache_key):
+        """The library without the draft's changes of one item. A unit that follows another one already has the changes of that unit."""
+        variant = unit_variants.VARIANTS.get(item) if cache_key == "unit_library" else None
+        library, changes = self.library(cache_key), self.maker.data.get("units", {})
+        if variant is None:
+            return library
+        families = self.members("units", cache_key)
+        if not changes.keys() & {variant.base, *families[variant.base]}:
+            return library
+        if variant.base not in self._followed:
+            names = [name for family in unit_variants.unit_group(variant.base) for name in families[family]]
+            followed = {name: copy.deepcopy(library[name]) for name in names}
+            mod_changes.apply_changes(cache_key, followed, [self._mod()], stops_at_variants=True)
+            self._followed[variant.base] = followed
+        return self._followed[variant.base]
 
     def members(self, category, cache_key):
         """{family: names of its entries}"""

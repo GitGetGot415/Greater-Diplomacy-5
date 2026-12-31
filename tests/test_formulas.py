@@ -45,6 +45,9 @@ class FormulaTests(unittest.TestCase):
                 for level, expected in enumerate(values, 1):
                     self.assertAlmostEqual(formula.value({**WORDS, "level": level}), expected)
 
+    def test_values_without_a_short_formula_start_with_the_word_for_the_game(self):
+        self.assertEqual(formulas.game_formula([level ** 3 for level in range(formulas.MAX_LENGTH)]), "game")
+
     def test_a_formula_knows_the_words_that_it_uses(self):
         self.assertEqual(formulas.Formula("Level + 1", WORDS).words, {"level"})
 

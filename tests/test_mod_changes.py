@@ -10,7 +10,7 @@ from tests import app_harness
 
 import data.constants as c
 import mod_loader
-from data import mod_changes, mod_items, queries
+from data import mod_changes, mod_items, queries, unit_variants
 from data.runtime_rules import RuntimeRules
 from map_logic.ai import ai_tech_eval
 
@@ -100,6 +100,32 @@ class ContentChangeTests(unittest.TestCase):
                     self.change(cache_key, library, changes)
                     self.assertEqual(library[names[0]][field], tree[tech]["years"][level - 1] + 1)
 
+    def test_a_unit_follows_the_changes_of_its_base_and_then_gets_its_own(self):
+        shipped = queries.read_shipped_json("unit_library")
+        families = {}
+        for name, entry in shipped.items():
+            families.setdefault(mod_changes.content_family("unit_library", name, entry), {})[mod_items.research_level(entry)[1]] = name
+        for family, variant in unit_variants.VARIANTS.items():
+            stat, (source, multiplier, added) = next((stat, rule) for stat, rule in variant.stats.items() if rule[0] == "attack")
+            word = f"{unit_variants.base_word(variant)}_attack"
+            # The own change comes last, although its mod is the first one.
+            mods = [mod("a", units={family: {stat: {"add": 7}}}), mod("b", units={variant.base: {source: {"formula": "game * 2 + level"}}})]
+            library = self.change("unit_library", queries.read_shipped_json("unit_library"), *mods)
+            own = self.change("unit_library", queries.read_shipped_json("unit_library"), mods[1], mod("c", units={family: {stat: {"formula": f"{word} + 1"}}}))
+            other = next(field for field, rule in variant.stats.items() if rule[0] != source)
+            with self.subTest(family=family):
+                for level, name in families[family].items():
+                    base = library[families[variant.base][level]][source]
+                    self.assertEqual(base, shipped[families[variant.base][level]][source] * 2 + level)
+                    self.assertAlmostEqual(library[name][stat], base * multiplier + added + 7, delta=0.5)
+                    self.assertAlmostEqual(own[name][stat], base + 1)
+                    self.assertEqual(library[name][other], shipped[name][other])
+                self.assertEqual([mod_changes.problems(mod_id) for mod_id in "abc"], [[], [], []])
+
+    def test_only_a_unit_with_a_base_knows_the_word_for_it(self):
+        self.change("unit_library", queries.read_shipped_json("unit_library"), mod(units={"Infantry": {"attack": {"formula": "infantry"}}}))
+        self.assertIn('"infantry"', mod_changes.problems("probe")[0])
+
     def test_rules_and_research_refuse_a_formula(self):
         with self.assertRaises(ValueError):
             mod_changes.changed_value(10, {"formula": "game"})
@@ -153,7 +179,14 @@ class ContentChangeTests(unittest.TestCase):
                 family = changes.setdefault(mod_changes.content_family(cache_key, name, entry), {})
                 family.update({field: {"add": 1} for field, value in entry.items() if mod_changes._is_number(value)})
             before = json.loads(json.dumps(library))
-            self.change(cache_key, library, mod(**{mod_changes.CONTENT_FILES[cache_key]: changes}))
+            file_name = mod_changes.CONTENT_FILES[cache_key]
+            followers = {name: fields for name, fields in changes.items() if name in unit_variants.VARIANTS}
+            if cache_key == "unit_library":
+                # A unit that follows another one adds its change to the changed value of that unit.
+                self.change(cache_key, before, mod(units={name: fields for name, fields in changes.items() if name not in followers}))
+                followed = {name: entry for name, entry in before.items() if mod_changes.content_family(cache_key, name, entry) in followers}
+                before = {**json.loads(json.dumps(library)), **followed}
+            self.change(cache_key, library, mod(**{file_name: changes}))
             with self.subTest(library=cache_key):
                 self.assertEqual(mod_changes.problems("probe"), [])
                 for name, entry in before.items():

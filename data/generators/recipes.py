@@ -13,6 +13,7 @@ import os
 import re
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
 import data.constants as c
+from data.unit_variants import VARIANTS, variant_stats
 
 
 # ===========================================================================
@@ -185,19 +186,11 @@ class UnitFamily:
         return out
 
 
-# Defense multipliers use regular infantry's base attack, including for IFVs.
-# Material multipliers leave manpower, fuel, and production time unchanged.
-# Round generated variant statistics to remove floating-point artifacts.
-INFANTRY_VARIANT_DECIMAL_PLACES = 10
-INFANTRY_VARIANT_RULES = {
-    "Motorized Infantry Type": {"speed": 2, "material_multiplier": 1.5, "attack_multiplier": 1, "defense_multiplier": None},
-    "Mechanized Infantry Type": {"speed": 2, "material_multiplier": 2, "attack_multiplier": 1, "defense_multiplier": 0.2},
-    "Infantry Fighting Vehicle Type": {"speed": 2, "material_multiplier": 3, "attack_multiplier": 1.5, "defense_multiplier": 0.3},
-}
+# data/unit_variants.py has the rules of the vehicle infantry and the heavy artillery.
+INFANTRY_VARIANTS = [f"{family} Type" for family, variant in VARIANTS.items() if variant.base == "Infantry"]
 
 # Preserve the first existing vehicle stage independently of artwork selection.
 INFANTRY_VARIANT_FIRST_YEAR = 1905
-HEAVY_ARTILLERY_RULES = {"material_multiplier": 2, "attack_multiplier": 2, "bombard_multiplier": 2, "extra_production_time": 3}
 
 # Each row defines its year, name, and base statistics.
 # Variant statistics are generated. Infantry's cost_fuel applies only to vehicles.
@@ -324,7 +317,7 @@ class EquipmentFamily(UnitFamily):
             entry["metadata"]["display_name"] = name
             entry["metadata"]["tier_label"] = label
             entry["metadata"]["tier_kind"] = "stage"
-            track = "infantry_type" if self.prefix in INFANTRY_VARIANT_RULES else self.research_key
+            track = "infantry_type" if self.prefix in INFANTRY_VARIANTS else self.research_key
             if track in EQUIPMENT_TACTICAL_WEAPONS:
                 if len(EQUIPMENT_TACTICAL_WEAPONS[track]) != len(EQUIPMENT_STAGES[track]):
                     raise ValueError(f"{track}: define one tactical weapon assignment for each equipment stage.")
@@ -344,19 +337,9 @@ def equipment_profile(prefix, stage):
     if base["bombard_attack"] is None:
         del base["bombard_attack"]
     profile = dict(base)
-    if prefix in INFANTRY_VARIANT_RULES:
-        rule = INFANTRY_VARIANT_RULES[prefix]
-        profile.update(speed=rule["speed"],
-                       cost_materials=round(base["cost_materials"] * rule["material_multiplier"], INFANTRY_VARIANT_DECIMAL_PLACES),
-                       attack=round(base["attack"] * rule["attack_multiplier"], INFANTRY_VARIANT_DECIMAL_PLACES))
-        if rule["defense_multiplier"] is not None:
-            profile["defense"] = round(base["attack"] * rule["defense_multiplier"], INFANTRY_VARIANT_DECIMAL_PLACES)
-    elif prefix == "Heavy Artillery":
-        rule = HEAVY_ARTILLERY_RULES
-        profile.update(cost_materials=base["cost_materials"] * rule["material_multiplier"],
-                       attack=base["attack"] * rule["attack_multiplier"],
-                       bombard_attack=base["bombard_attack"] * rule["bombard_multiplier"],
-                       production_time=base["production_time"] + rule["extra_production_time"])
+    variant = VARIANTS.get(prefix.removesuffix(" Type"))
+    if variant:
+        profile.update(variant_stats(variant, base))
     elif prefix == "Infantry Type":
         profile["cost_fuel"] = 0
     return profile
@@ -393,7 +376,7 @@ def equipment_family(prefix, tech):
     """Generate one family from base stages and shared variant rules."""
     stages = [(stage[0], stage[1], equipment_profile(prefix, stage))
               for stage in expanded_equipment_stages(tech)
-              if prefix not in INFANTRY_VARIANT_RULES or stage[0] >= INFANTRY_VARIANT_FIRST_YEAR]
+              if prefix not in INFANTRY_VARIANTS or stage[0] >= INFANTRY_VARIANT_FIRST_YEAR]
     key = prefix.lower().replace(" ", "_")
     research_key = c.UNIT_TECH_KEY_OVERRIDES.get(key, tech)
     fields = UNIT_STAT_KEYS + [field for field in OPTIONAL_UNIT_STAT_KEYS if field in stages[0][2]]

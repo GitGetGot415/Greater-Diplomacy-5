@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from data import constants as c, migrations, queries
 from data.generators import generate_data, recipes
+from data.unit_variants import Variant
 from map_logic.ai import ai_tech_eval, ai_unit_eval
 from tests.stub_map_screen import sample_map_screen
 
@@ -201,7 +202,7 @@ class UnitProgressionTests(unittest.TestCase):
             if year < recipes.INFANTRY_VARIANT_FIRST_YEAR:
                 continue
             columns = dict(zip(recipes.EQUIPMENT_COLUMNS, stage[2:], strict=True))
-            for family in recipes.INFANTRY_VARIANT_RULES:
+            for family in recipes.INFANTRY_VARIANTS:
                 expected = recipes.equipment_profile(family, stage)
                 name = queries.get_unit_for_family_tier(self.library, family, year)
                 with self.subTest(unit=name):
@@ -212,13 +213,12 @@ class UnitProgressionTests(unittest.TestCase):
                     self.assertEqual(self.library[name]["cost_fuel"], columns["FUEL"])
         self.assertTrue(checked)
         self.assertEqual(checked, {name for name, stats in self.library.items()
-                                  if stats["metadata"]["family"] in recipes.INFANTRY_VARIANT_RULES})
+                                  if stats["metadata"]["family"] in recipes.INFANTRY_VARIANTS})
 
     def test_vehicle_multiplier_rounds_float_artifacts_and_keeps_fractions(self):
         stage = (1905, "Fixture Infantry", 100, 131, 0, 1, 41, 50, 6, 2, None)
-        rule = {"speed": 2, "material_multiplier": 0.3, "attack_multiplier": 1.5,
-                "defense_multiplier": 0.2}
-        with patch.dict(recipes.INFANTRY_VARIANT_RULES, {"Fixture Vehicle": rule}):
+        rule = Variant("Infantry", {"cost_materials": ("cost_materials", 0.3, 0), "attack": ("attack", 1.5, 0), "defense": ("attack", 0.2, 0)})
+        with patch.dict(recipes.VARIANTS, {"Fixture Vehicle": rule}):
             profile = recipes.equipment_profile("Fixture Vehicle", stage)
         self.assertEqual(profile["defense"], 26.2)
         self.assertEqual(profile["cost_materials"], 12.3)
