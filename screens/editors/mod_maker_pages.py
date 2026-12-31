@@ -51,7 +51,7 @@ class Page:
 
     def top_buttons(self):
         """The rows of buttons between the search and the list. Each button is (label, color, callback), or
-        (label, color, callback, icon) for a square one that shows an image of the file browser."""
+        (label, color, callback, icon) for one that also shows an image of the file browser."""
         return ()
 
     def bottom_buttons(self):

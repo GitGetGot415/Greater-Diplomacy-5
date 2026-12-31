@@ -30,7 +30,7 @@ from ui.navigation.screen import Screen
 from ui.rendering import symbol_loader
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
-from ui.widgets.ui_elements import (OVERLAY_BUTTON_GAP, OVERLAY_BUTTON_SIZE, Button, TextField, draw_pixel_background, make_back_button,
+from ui.widgets.ui_elements import (OVERLAY_BUTTON_GAP, OVERLAY_BUTTON_SIZE, TextField, draw_pixel_background, make_back_button,
                                     make_info_button, make_overlay_buttons)
 
 # The mod that the player opened last in this session. Edit buttons in the game open this mod.
@@ -166,8 +166,7 @@ class ModMakerScreen(ModalScreen):
     LIST_CAPTION_H = 30
     EDITOR_TAB_H = 34
     LIST_BUTTON_STEP = 36
-    #: The size of a square button with an image, and the scale of its pixel art.
-    LIST_TILE_W, LIST_TILE_ICON_SCALE = 80, 2
+    LIST_ICON_GAP = 4
     ITEM_ROW_H = 28
     SEARCH_H = 30
     SCROLLBAR_W = 15
@@ -719,7 +718,7 @@ class ModMakerScreen(ModalScreen):
         if self.category == "details":
             return rects
         area = self.list_rect
-        above, below = (sum(map(self._list_button_step, rows)) for rows in self._list_buttons())
+        above, below = (self.LIST_BUTTON_STEP * len(rows) for rows in self._list_buttons())
         top = self.search.rect.bottom + self.LIST_PAD + above
         rects["items"] = pygame.Rect(area.x, top, area.width, area.bottom - self.LIST_PAD - below - top)
         if self.page.HAS_ROWS if self.page else not self.shows_research:
@@ -860,9 +859,8 @@ class ModMakerScreen(ModalScreen):
             self.add_pane_row("items", row)
         self.name_edit.place()
         for rows, y in zip(self._list_buttons(), (self.search.rect.bottom + self.LIST_PAD, rect.bottom + self.LIST_PAD // 2)):
-            for buttons in rows:
-                self._add_list_buttons(y, buttons)
-                y += self._list_button_step(buttons)
+            for index, buttons in enumerate(rows):
+                self._add_list_buttons(y + index * self.LIST_BUTTON_STEP, buttons)
 
     def _row_actions(self, key):
         """(delete, rename) of an item that the mod itself has, or None for another item."""
@@ -876,33 +874,20 @@ class ModMakerScreen(ModalScreen):
         is_open = key == self.item or self.page is not None and key in self.page.marked_rows()
         self.name_edit.click(key, is_open, start_rename)
 
-    @staticmethod
-    def _has_tiles(buttons):
-        """Whether a row of Page.top_buttons has square buttons with images."""
-        return len(buttons[0]) > 3
-
-    def _list_button_step(self, buttons):
-        """The height of one row of buttons, and the space below it."""
-        return self.LIST_TILE_W + self.LIST_PAD if self._has_tiles(buttons) else self.LIST_BUTTON_STEP
-
     def _add_list_buttons(self, y, buttons):
         """Add one row of buttons. They share the width of the list, but a "?" button at the left is only a square."""
         x, right = self.search.rect.x, self.search.rect.right + self.LIST_PAD
-        if self._has_tiles(buttons):
-            for index, (label, color, callback, icon) in enumerate(buttons):
-                image = pygame.transform.scale_by(icon_image(icon), self.LIST_TILE_ICON_SCALE)
-                tile = Button(x + index * (self.LIST_TILE_W + self.LIST_PAD), y, (self.LIST_TILE_W, self.LIST_TILE_W), color, label, callback,
-                              image=image, layout="vertical", font_preset="tiny")
-                tile.set_colors(*BUTTON_COLORS[color])
-                self.elements.append(tile)
-            return
         if buttons[0][0] == "?":
             self.elements.append(make_info_button(x, y, buttons[0][2]))
             x += c.SIZES["scenario_setting_info"][0] + self.LIST_PAD
             buttons = buttons[1:]
         step = (right - x) // len(buttons)
-        for index, (label, color, callback) in enumerate(buttons):
-            self.elements.append(self.button(x + index * step, y, step - self.LIST_PAD, color, label, callback))
+        for index, (label, color, callback, *icon) in enumerate(buttons):
+            button = self.button(x + index * step, y, step - self.LIST_PAD, color, label, callback)
+            if icon:
+                # The image and the text must fit side by side.
+                button.image, button.image_label_gap, button.font = icon_image(*icon), self.LIST_ICON_GAP, fonts.get("tiny")
+            self.elements.append(button)
 
     def _list_buttons(self):
         """The rows of buttons above and below the list."""
