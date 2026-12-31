@@ -313,7 +313,8 @@ class TimelapseScreen(TurnViewer):
         super().__init__(turn_map, name, controller=controller)
         self.turn_seconds = DEFAULT_TURN_SECONDS
         # The parts of the caption below the map.
-        self.show_turn = self.show_date = self.show_time = True
+        self.show_turn = self.show_date = True
+        self.show_time = False
         self.video_size = next(iter(timelapse.VIDEO_SIZES))
         # Borders speed up and slow down over several turns, without a stop at each turn.
         self.smooth_border_changes = False
