@@ -488,6 +488,7 @@ class PlayerActions:
             if isinstance(subject, dict) and subject.get("puppet_type") == c.PUPPET_TYPE_INTEGRATED:
                 siphons[puppet] = copy.deepcopy(subject.get("siphon_rates", {}))
         return {"puppet_order": list(controlled), "siphons": siphons,
+                "new_puppet_siphons": queries.get_new_puppet_siphon_rates(country_data),
                 "release_subjects": [{key: copy.deepcopy(entry[key]) for key in (
                     "core_nation", "keep_cores", "release_type", "destination") if key in entry}
                     for entry in country_data.get("release_puppet_queue", []) if isinstance(entry, dict)],
@@ -499,10 +500,24 @@ class PlayerActions:
         country_data["release_puppet_queue"] = copy.deepcopy(command["release_subjects"])
         for puppet, rates in command["siphons"].items():
             self.world.nation_data[puppet]["siphon_rates"] = copy.deepcopy(rates)
+        if "new_puppet_siphons" in command:
+            country_data["new_puppet_siphon_rates"] = copy.deepcopy(command["new_puppet_siphons"])
         for puppet, appearance in command["appearances"].items():
             self._apply_appearance(puppet, appearance)
             if self._is_local_tournament_player(country_id):
                 self.session.pending_subject_appearances[puppet] = copy.deepcopy(appearance)
+
+    @staticmethod
+    def _canonical_siphon_rates(values):
+        if not isinstance(values, dict):
+            raise PlayerActionError("Invalid puppet siphon rate.")
+        rates = {}
+        for resource in c.ECON_RESOURCE_KEYS:
+            value = values.get(resource, 0)
+            if not queries.valid_slider_rate(value, c.MAX_PUPPET_SIPHON):
+                raise PlayerActionError("Invalid puppet siphon rate.")
+            rates[resource] = value
+        return rates
 
     def _validate_puppet_draft(self, country_id: str, command: dict[str, Any]) -> dict[str, Any]:
         """Validate the controller-only subject controls from the Puppets UI."""
@@ -522,16 +537,12 @@ class PlayerActions:
         for puppet, values in siphons.items():
             puppet_data = self.world.nation_data.get(puppet)
             if (puppet not in controlled or not isinstance(puppet_data, dict)
-                    or puppet_data.get("puppet_type") != c.PUPPET_TYPE_INTEGRATED
-                    or not isinstance(values, dict)):
+                    or puppet_data.get("puppet_type") != c.PUPPET_TYPE_INTEGRATED):
                 raise PlayerActionError("You may only change your integrated subjects.")
-            rates = {}
-            for resource in ("manpower", "materials", "fuel"):
-                value = values.get(resource, 0)
-                if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= c.MAX_PUPPET_SIPHON:
-                    raise PlayerActionError("Invalid puppet siphon rate.")
-                rates[resource] = value
-            canonical_siphons[puppet] = rates
+            canonical_siphons[puppet] = self._canonical_siphon_rates(values)
+        # Older moves do not carry the starting rates. Keep the host's rates then.
+        new_puppet_siphons = ({"new_puppet_siphons": self._canonical_siphon_rates(command["new_puppet_siphons"])}
+                              if "new_puppet_siphons" in command else {})
         canonical_appearances = {}
         for puppet, appearance in appearances.items():
             puppet_data = self.world.nation_data.get(puppet)
@@ -546,7 +557,7 @@ class PlayerActions:
         except ValueError as error:
             raise PlayerActionError(str(error)) from error
         return {"puppet_order": list(puppet_order),
-                "siphons": canonical_siphons, "release_subjects": canonical_releases,
+                "siphons": canonical_siphons, **new_puppet_siphons, "release_subjects": canonical_releases,
                 "appearances": canonical_appearances}
 
     def _collect_faction_rename(self, _country_id):

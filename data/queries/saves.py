@@ -410,7 +410,7 @@ PRIVATE_COUNTRY_FIELDS = (
     "pending_diplomacy", "pending_reactions", "diplo_responses", "draft_lists", "peace_choices", "queued_ai_actions", "ai_notebook",
     "release_puppet_queue", "focus_progress",
     "orders", "armies", "automation", "materials", "manpower", "fuel", "manpower_pool", "materials_pool",
-    "fuel_pool", *politics.DRIFT_KEYS, "research_funding_slider")
+    "fuel_pool", *politics.DRIFT_KEYS, "research_funding_slider", "new_puppet_siphon_rates")
 
 
 def strip_private_unit_orders(unit):

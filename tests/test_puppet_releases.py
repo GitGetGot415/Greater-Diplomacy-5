@@ -347,6 +347,30 @@ class PuppetReleaseRuleTests(unittest.TestCase):
         created = self.map.world.map_data["1"]["owner"]
         self.assertEqual(self.map.world.nation_data[created]["puppet_type"], c.PUPPET_TYPE_INTEGRATED)
 
+    def test_only_created_integrated_puppets_take_the_starting_siphon_rates(self):
+        starting = {resource: c.MAX_PUPPET_SIPHON / 2 for resource in c.ECON_RESOURCE_KEYS}
+        earlier = {resource: c.MAX_PUPPET_SIPHON for resource in c.ECON_RESOURCE_KEYS}
+        for release_type in c.PUPPET_RELEASE_TYPES:
+            with self.subTest(release_type=release_type):
+                self.setUp()
+                nations = self.map.world.nation_data
+                nations["Master"]["new_puppet_siphon_rates"] = dict(starting)
+                nations["Core"]["siphon_rates"] = dict(earlier)
+                created = self.release(release_type)
+                integrated = release_type == c.PUPPET_TYPE_INTEGRATED
+                self.assertEqual(nations[created]["siphon_rates"], starting if integrated else earlier)
+                self.assertIsNot(nations[created]["siphon_rates"], nations["Master"]["new_puppet_siphon_rates"])
+
+    def test_added_land_keeps_the_puppets_siphon_rates(self):
+        nations = self.map.world.nation_data
+        created = self.release()
+        nations["Master"]["new_puppet_siphon_rates"] = dict.fromkeys(c.ECON_RESOURCE_KEYS, c.MAX_PUPPET_SIPHON)
+        before = dict(nations[created]["siphon_rates"])
+        self.map.world.map_data["4"]["owner"] = "Master"
+        self.assertEqual(self.release(), created)
+        self.assertEqual(self.map.world.map_data["4"]["owner"], created)
+        self.assertEqual(nations[created]["siphon_rates"], before)
+
     def test_resolution_preserves_each_queued_choice(self):
         for release_type in c.PUPPET_RELEASE_TYPES:
             self.map = release_map()
@@ -939,6 +963,72 @@ class PuppetManagementControlTests(unittest.TestCase):
         self.assertFalse(self.map.world.nation_data["Master"]["pending_diplomacy"])
         self.assertEqual(self.map.world.nation_data["Master"]["puppets"], ["Core", "Second"])
         self.assertEqual(self.map.world.nation_data["Core"]["siphon_rates"]["fuel"], 0)
+
+    def open_edit_all(self):
+        with mock.patch.object(puppets_screen, "_run_pygame_sub_screen") as launch:
+            self.click(self.button("Edit All"))
+        self.on_edit_all_closed = launch.call_args.kwargs["on_done"]
+        return launch.call_args.args[1]
+
+    def drag_to_middle(self, screen, slider):
+        start, end = slider.handle_rect.center, slider.rect.center
+        with mock.patch.object(pygame.mouse, "get_pressed", return_value=(True, False, False)):
+            screen.handle_events([
+                pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=start, button=1),
+                pygame.event.Event(pygame.MOUSEMOTION, pos=end, rel=(end[0] - start[0], 0), buttons=(1, 0, 0)),
+                pygame.event.Event(pygame.MOUSEBUTTONUP, pos=end, button=1)])
+
+    def test_edit_all_changes_one_resource_of_each_integrated_puppet(self):
+        nations = self.map.world.nation_data
+        nations["Other"].update(master="Master", puppet_type=c.PUPPET_TYPE_INTEGRATED,
+                                siphon_rates=dict.fromkeys(c.ECON_RESOURCE_KEYS, c.MAX_PUPPET_SIPHON))
+        nations["Master"]["puppets"].append("Other")
+        before = self.projections.call_count
+        modal = self.open_edit_all()
+        modal.draw(self.surface)
+        sliders = [element for element in modal.elements if isinstance(element, puppets_screen.Slider)]
+        resource = c.ECON_RESOURCE_KEYS[0]
+        current = sliders[0]
+        self.assertIn("Mixed", current.get_display_string())
+        # A mixed handle starts at the average, which is already the middle here.
+        current.set_value(0)
+        self.drag_to_middle(modal, current)
+        self.assertNotIn("Mixed", current.get_display_string())
+        for subject, others in (("Core", 0), ("Other", c.MAX_PUPPET_SIPHON)):
+            self.assertEqual(nations[subject]["siphon_rates"][resource], c.MAX_PUPPET_SIPHON / 2)
+            self.assertTrue(all(nations[subject]["siphon_rates"][key] == others for key in c.ECON_RESOURCE_KEYS if key != resource))
+        self.assertEqual(nations["Second"]["siphon_rates"][resource], 0)
+        self.assertNotIn("new_puppet_siphon_rates", nations["Master"])
+        self.assertEqual(self.projections.call_count, before)
+        self.on_edit_all_closed()
+        self.assertEqual(self.projections.call_count, before + 1)
+
+    def test_starting_rates_can_be_set_without_puppets(self):
+        nations = self.map.world.nation_data
+        nations["Master"]["puppets"] = []
+        self.screen.refresh_ui()
+        modal = self.open_edit_all()
+        sliders = [element for element in modal.elements if isinstance(element, puppets_screen.Slider)]
+        enabled = [slider for slider in sliders if not slider.disabled]
+        self.assertEqual(len(enabled), len(c.ECON_RESOURCE_KEYS))
+        self.drag_to_middle(modal, enabled[0])
+        expected = dict.fromkeys(c.ECON_RESOURCE_KEYS, 0)
+        expected[c.ECON_RESOURCE_KEYS[0]] = c.MAX_PUPPET_SIPHON / 2
+        self.assertEqual(nations["Master"]["new_puppet_siphon_rates"], expected)
+        self.assertEqual(nations["Core"]["siphon_rates"], dict.fromkeys(c.ECON_RESOURCE_KEYS, 0))
+
+    def test_submitted_realtime_player_cannot_use_an_open_edit_all(self):
+        self.map.session.mode = REALTIME
+        self.map.realtime_player_id = "fixture_player"
+        self.map.realtime_session = SimpleNamespace(phase="TURN", players={
+            "fixture_player": SimpleNamespace(submitted=True, eliminated=False)})
+        for resource in c.ECON_RESOURCE_KEYS:
+            self.screen.set_all_siphons(resource, c.MAX_PUPPET_SIPHON)
+            self.screen.set_new_puppet_siphon(resource, c.MAX_PUPPET_SIPHON)
+        self.screen.refresh_ui()
+        self.assertTrue(self.button("Edit All").disabled)
+        self.assertEqual(self.map.world.nation_data["Core"]["siphon_rates"], dict.fromkeys(c.ECON_RESOURCE_KEYS, 0))
+        self.assertNotIn("new_puppet_siphon_rates", self.map.world.nation_data["Master"])
 
     def test_actions_queue_undo_and_edit_through_existing_paths(self):
         self.click(self.button("Annex"))

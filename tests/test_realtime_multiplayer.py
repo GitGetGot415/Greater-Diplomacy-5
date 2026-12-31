@@ -2070,6 +2070,18 @@ class RealtimeStrategicCommandCoverageTests(unittest.TestCase):
                                           "siphons": {"B": {"manpower": 1, "materials": 1, "fuel": 1}},
                                           "release_subjects": [], "appearances": {}}])
 
+    def test_starting_siphon_rates_are_server_validated(self):
+        map_ref = self.make_map()
+        driver = MapRealtimeDriver(map_ref)
+        command = {"type": "puppet_draft", "puppet_order": ["P"], "siphons": {}, "release_subjects": [], "appearances": {}}
+        rates = dict.fromkeys(c.ECON_RESOURCE_KEYS, c.MAX_PUPPET_SIPHON)
+        validated = driver.validate_draft("A", [dict(command, new_puppet_siphons=rates)])[0]
+        self.assertEqual(validated["new_puppet_siphons"], rates)
+        resource = c.ECON_RESOURCE_KEYS[0]
+        for invalid in (None, [], {resource: c.MAX_PUPPET_SIPHON + 0.1}, {resource: -0.1}, {resource: True}, {resource: "1"}):
+            with self.subTest(invalid=invalid), self.assertRaises(RealtimeError):
+                driver.validate_draft("A", [dict(command, new_puppet_siphons=invalid)])
+
     def test_puppet_release_choices_are_collected_and_server_validated(self):
         for release_type in c.PUPPET_RELEASE_TYPES:
             with self.subTest(release_type=release_type):

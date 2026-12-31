@@ -592,6 +592,12 @@ def get_siphon_rates(nation_data_block):
     return nation_data_block.setdefault("siphon_rates", {res: 0.0 for res in c.ECON_RESOURCE_KEYS})
 
 
+def get_new_puppet_siphon_rates(nation_data_block):
+    """Returns a copy of the siphon rates a master gives each Integrated puppet it creates."""
+    saved = nation_data_block.get("new_puppet_siphon_rates", {})
+    return {res: min(c.MAX_PUPPET_SIPHON, saved.get(res, 0.0)) for res in c.ECON_RESOURCE_KEYS}
+
+
 def _research_effect_levels(research, tree, effect):
     """Return (tech, capped level) for each completed research effect.
 

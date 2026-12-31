@@ -686,6 +686,9 @@ def apply_puppet_release(map_data, nation_data, master, core_nation, context, re
                                             separate=plan.action == RELEASE_CREATE)
         if release_type != c.PUPPET_RELEASE_INDEPENDENT:
             assign_puppet(map_data, nation_data, master, country, release_type)
+        if release_type == c.PUPPET_TYPE_INTEGRATED:
+            # A restored country can still hold the rates of an earlier master.
+            nation_data[country]["siphon_rates"] = queries.get_new_puppet_siphon_rates(nation_data[master])
         if hasattr(context, "nation_colors"):
             context.nation_colors[country] = tuple(nation_data[country]["color"])
 

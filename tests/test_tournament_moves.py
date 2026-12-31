@@ -1069,6 +1069,7 @@ class TournamentMoveTests(unittest.TestCase):
         host.world.default_research = None
         rates = {"manpower": c.MAX_PUPPET_SIPHON / 2, "materials": c.MAX_PUPPET_SIPHON, "fuel": c.MAX_PUPPET_SIPHON}
         host.world.nation_data["Subject"]["siphon_rates"] = dict(rates)
+        host.world.nation_data["Leader"]["new_puppet_siphon_rates"] = dict(rates)
         authority = Host()
 
         with tempfile.TemporaryDirectory() as directory:
@@ -1083,6 +1084,7 @@ class TournamentMoveTests(unittest.TestCase):
         self.assertEqual(puppet["siphons"], {"Subject": rates})
         self.assertEqual(summary["loaded"], 1, summary["rejections"])
         self.assertEqual(authority.world.nation_data["Subject"]["siphon_rates"], puppet["siphons"]["Subject"])
+        self.assertEqual(authority.world.nation_data["Leader"]["new_puppet_siphon_rates"], rates)
 
     def test_puppet_division_declaration_is_imported_without_transferring_until_send(self):
         client, authority = Host(), Host()
@@ -1164,6 +1166,17 @@ class TournamentMoveTests(unittest.TestCase):
                 self.assertEqual(summary["loaded"], int(allowed), summary["rejections"])
                 self.assertEqual(host.world.nation_data["Subject"].get("siphon_rates"), rates if allowed else None)
                 self.assertNotIn("siphon_rates", host.world.nation_data["Outsider"])
+
+    def test_a_move_without_starting_siphon_rates_keeps_the_hosts_rates(self):
+        rates = dict.fromkeys(c.ECON_RESOURCE_KEYS, c.MAX_PUPPET_SIPHON)
+        with tempfile.TemporaryDirectory() as directory:
+            host = Host()
+            host.world.nation_data["Leader"]["new_puppet_siphon_rates"] = dict(rates)
+            command = {"type": "puppet_draft", "puppet_order": ["Subject"], "siphons": {}}
+            path = self.write_move(directory, "older.gd5move", "Leader", self.player_data(host, player_intents=[command]))
+            summary = self.import_moves(host, [path])
+            self.assertEqual(summary["loaded"], 1, summary["rejections"])
+            self.assertEqual(host.world.nation_data["Leader"]["new_puppet_siphon_rates"], rates)
 
     @policy_fixtures({"id": "strategy_fixture", "min_strategy": 2, "effects": {}})
     def test_policy_activation_uses_host_timing_and_rejects_submitted_countdowns(self):

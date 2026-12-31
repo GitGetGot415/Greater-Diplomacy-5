@@ -4,6 +4,7 @@ import data.constants as c
 from data import queries
 from ui.dialogs import pickers
 from ui.widgets import flag_icons
+from ui.navigation.modal_screen import ModalScreen
 from ui.navigation.screen import MapOverlayScreen, Screen
 from ui.widgets.ui_elements import Button, Slider, make_back_button, make_choice_button, make_toggle_button, on_off_color
 from ui.rendering.font_manager import fonts
@@ -122,7 +123,8 @@ class Puppets_Screen(Screen):
     def refresh_ui(self):
         p = self.panel_rect
         header_y = p.top + self.TITLE_Y_OFFSET
-        self.elements = [make_back_button(self.exit_screen, pos=(p.left + self.PADDING, header_y))]
+        back = make_back_button(self.exit_screen, pos=(p.left + self.PADDING, header_y))
+        self.elements = [back]
         create = Button(p.right - self.PADDING - self.CREATE_BUTTON_WIDTH, header_y,
                         (self.CREATE_BUTTON_WIDTH, self.CONTROL_HEIGHT),
                         "blue", "Create Country", self.open_create_puppet)
@@ -131,6 +133,9 @@ class Puppets_Screen(Screen):
                     and queries.realtime_turn_open(self.map_screen))
         create.apply_state(enabled=editable and queries.can_release_nations_for(self.map_screen, self.player), color="blue")
         self.elements.append(create)
+        edit_all = Button(back.rect.right + self.CONTROL_GAP, header_y, "small", "blue", "Edit All", self.open_edit_all)
+        edit_all.apply_state(enabled=editable, color="blue")
+        self.elements.append(edit_all)
         self.master_label = None
         player_data = self.map_screen.world.nation_data.get(self.player, {})
         master = player_data.get("master", "")
@@ -273,13 +278,36 @@ class Puppets_Screen(Screen):
             f"Taking: {queries.format_number(abs(breakdown.get(resource, {}).get('siphon', 0)))}", font, width),
             True, c.UI_TEXT_LIGHT) for resource in c.ECON_RESOURCE_KEYS]
 
-    def set_siphon(self, puppet, res, slider_val):
+    def _store_siphon(self, puppet, res, slider_val):
         if (not self.can_edit_subject(puppet, integrated=True)
                 or res not in c.ECON_RESOURCE_KEYS or not 0 <= slider_val <= c.MAX_PUPPET_SIPHON):
-            return
+            return False
         queries.get_siphon_rates(self.map_screen.world.nation_data[puppet])[res] = slider_val
-        self._projection = None
-        self._prepare_resource_totals()
+        return True
+
+    def set_siphon(self, puppet, res, slider_val):
+        if self._store_siphon(puppet, res, slider_val):
+            self._projection = None
+            self._prepare_resource_totals()
+
+    def integrated_subjects(self):
+        return [subject for subject in self.subjects() if self.owns_subject(subject, integrated=True)]
+
+    def set_all_siphons(self, res, slider_val):
+        # The totals refresh once, when Edit All closes.
+        for puppet in self.integrated_subjects():
+            self._store_siphon(puppet, res, slider_val)
+
+    def set_new_puppet_siphon(self, res, slider_val):
+        if (not self.can_edit_realtime()
+                or res not in c.ECON_RESOURCE_KEYS or not 0 <= slider_val <= c.MAX_PUPPET_SIPHON):
+            return
+        player_data = self.map_screen.world.nation_data[self.player]
+        player_data["new_puppet_siphon_rates"] = {**queries.get_new_puppet_siphon_rates(player_data), res: slider_val}
+
+    def open_edit_all(self):
+        if self.can_edit_realtime():
+            _run_pygame_sub_screen(self.map_screen, Edit_All_Puppets_Screen(self), on_done=self.return_from_release)
 
     def move_selected(self, direction):
         subjects = self.subjects()
@@ -358,6 +386,58 @@ class Puppets_Screen(Screen):
                                  self.detail_rect.top + self.RESOURCE_TOP + index * self.RESOURCE_ROW_HEIGHT))
         self.draw_list_scrollbar(surface, self.list_rect.right - self.SCROLLBAR_WIDTH,
                                  self.list_rect.top, self.list_rect.height, self.SCROLLBAR_WIDTH)
+
+
+class Edit_All_Puppets_Screen(ModalScreen):
+    """Siphon rates for every Integrated puppet, and for the ones created later."""
+    PANEL_SIZE = (440, 580)
+    PANEL_BG, PANEL_BORDER, PANEL_BORDER_WIDTH = c.PANEL_THEME_INFO
+    PANEL_STYLE = PUPPET_PANEL_STYLES["subjects"]
+    PADDING = 24
+    TITLE_Y_OFFSET = 26
+    GROUP_TOPS = (90, 330)
+    GROUP_TITLES = ("All Integrated Puppets", "New Integrated Puppets")
+    SLIDER_TOP = 70
+    SLIDER_ROW_HEIGHT = 56
+
+    def __init__(self, puppets_screen):
+        super().__init__(puppets_screen.map_screen, "Edit All")
+        self.puppets_screen = puppets_screen
+        self.refresh_ui()
+
+    def refresh_ui(self):
+        puppets = self.puppets_screen
+        nations = self.map_screen.world.nation_data
+        self.elements = [make_back_button(self.exit_screen, pos=(self.panel_rect.left + self.PADDING,
+                                                                 self.panel_rect.top + puppets.TITLE_Y_OFFSET))]
+        current = [queries.get_siphon_rates(nations[subject]) for subject in puppets.integrated_subjects()]
+        starting = queries.get_new_puppet_siphon_rates(nations[puppets.player])
+        for index, resource in enumerate(c.ECON_RESOURCE_KEYS):
+            self._add_slider(0, index, resource, [rates.get(resource, 0) for rates in current], puppets.set_all_siphons)
+            self._add_slider(1, index, resource, [starting[resource]], puppets.set_new_puppet_siphon)
+
+    def _add_slider(self, group, index, resource, values, store):
+        rates = [min(value, c.MAX_PUPPET_SIPHON) for value in values]
+        label = resource.title()
+
+        def changed(value):
+            slider.text = label
+            store(resource, value)
+
+        slider = Slider(self.panel_rect.left + self.PADDING,
+                        self.panel_rect.top + self.GROUP_TOPS[group] + self.SLIDER_TOP + index * self.SLIDER_ROW_HEIGHT,
+                        self.panel_rect.width - 2 * self.PADDING,
+                        # A label with a colon replaces the percentage until the slider moves.
+                        f"{label}: Mixed" if len(set(rates)) > 1 else label,
+                        sum(rates) / len(rates) if rates else 0, changed,
+                        visual_max=c.MAX_PUPPET_SIPHON, allowed_max=c.MAX_PUPPET_SIPHON)
+        slider.disabled = not rates
+        self.elements.append(slider)
+
+    def draw_body(self, surface):
+        for title, top in zip(self.GROUP_TITLES, self.GROUP_TOPS):
+            self.label(surface, title, (self.panel_rect.left + self.PADDING, self.panel_rect.top + top),
+                       c.COLOR_GOLD_HIGHLIGHT, "heading2")
 
 
 class Create_Puppet_Screen(MapOverlayScreen):
