@@ -45,6 +45,11 @@ class ModMakerScreenTestCase(unittest.TestCase):
     def press(screen, label):
         next(el for el in screen.elements if getattr(el, "text", None) == label and hasattr(el, "callback")).callback()
 
+    def click(self, screen, position, button=1, up=None):
+        for kind, pos in ((pygame.MOUSEBUTTONDOWN, position), (pygame.MOUSEBUTTONUP, up or position)):
+            with mock.patch.object(pygame.mouse, "get_pos", return_value=pos):
+                screen.handle_events([pygame.event.Event(kind, button=button, pos=pos)])
+
 
 class ModMakerTests(ModMakerScreenTestCase):
     def test_every_tab_and_item_opens_and_draws(self):
@@ -220,11 +225,6 @@ class ModMakerTests(ModMakerScreenTestCase):
     def names(self, screen):
         return [tab.item for tab in screen.editor_tabs]
 
-    def click(self, screen, position, button=1, up=None):
-        for kind, pos in ((pygame.MOUSEBUTTONDOWN, position), (pygame.MOUSEBUTTONUP, up or position)):
-            with mock.patch.object(pygame.mouse, "get_pos", return_value=pos):
-                screen.handle_events([pygame.event.Event(kind, button=button, pos=pos)])
-
     def keep_items(self, screen, category, count):
         """Open some items of a category so that each one keeps its tab. Returns the items."""
         screen.select_category(category)
@@ -290,15 +290,15 @@ class ModMakerTests(ModMakerScreenTestCase):
         screen.type_value(screen.value_rows()[0].path, "5")
         rows = screen.editor_tab_rows
         # Only a press and a release on the cross close the tab.
-        self.click(screen, rows[2].close_rect.center, up=(rows[2].rect.x + 5, rows[2].rect.centery))
+        self.click(screen, rows[2].cross_rect.center, up=(rows[2].rect.x + 5, rows[2].rect.centery))
         self.assertEqual(self.names(screen), units)
-        self.click(screen, rows[2].close_rect.center)
+        self.click(screen, rows[2].cross_rect.center)
         self.assertEqual((self.names(screen), screen.item), (units[:2], units[1]))
         self.assertTrue(screen.has_unsaved_changes())
         # The middle button closes a tab that is not open, and the open one stays.
         self.click(screen, (screen.editor_tab_rows[0].rect.x + 5, screen.editor_tab_rows[0].rect.centery), button=2)
         self.assertEqual((self.names(screen), screen.item), (units[1:2], units[1]))
-        self.click(screen, screen.editor_tab_rows[0].close_rect.center)
+        self.click(screen, screen.editor_tab_rows[0].cross_rect.center)
         self.assertEqual((self.names(screen), screen.category, screen.item), ([], "details", None))
         screen.draw(self.surface)
         self.assertTrue(screen.save())
@@ -599,6 +599,47 @@ class NewItemEditorTests(ModMakerScreenTestCase):
         with mock.patch.object(mod_maker_items.dialogs, "ask_yes_no", lambda _title, _text, on_result, **_options: on_result(True)):
             self.press(screen, "Delete")
         self.assertNotIn("units", screen.data)
+
+    def test_the_menu_of_a_new_item_stays_until_the_player_uses_or_leaves_it(self):
+        screen = self.open(category="units")
+        for name in ("Probe One", "Probe Two"):
+            mod_maker_items.add_item(screen, "units", name, self.family("units", 2))
+        # Only the new units show, so that no scroll hides them.
+        screen.search.set_text("Probe")
+
+        def open_menu(name):
+            position = screen.item_rows[name].rect.center
+            self.assertTrue(screen.has_secondary_action_at(position))
+            self.click(screen, position, button=3)
+            screen.draw(self.surface)
+            return screen.menu
+        # The menu opens below the mouse, so it covers no item above.
+        menu = open_menu("Probe Two")
+        screen.handle_events([pygame.event.Event(pygame.MOUSEMOTION, pos=(900, 500), rel=(1, 1), buttons=(0, 0, 0))])
+        self.assertIs(screen.menu, menu)
+        # A right click on another item moves the menu there. Another click closes it and does nothing else.
+        self.assertIsNot(open_menu("Probe One"), menu)
+        with mock.patch.object(dialogs, "ask_string") as ask_string:
+            self.click(screen, next(el for el in screen.elements if getattr(el, "text", None) == "New Unit").rect.center)
+            ask_string.assert_not_called()
+        self.assertEqual((screen.menu, screen.listening_for), (None, False))
+
+        open_menu("Probe One")
+        self.assertTrue(screen.listening_for)
+        screen.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0, unicode="")])
+        self.assertEqual((screen.menu, screen.done), (None, False))
+        row = open_menu("Probe One").rows[0]
+        with mock.patch.object(dialogs, "ask_yes_no") as ask_yes_no:
+            self.click(screen, row.rect.center)
+            ask_yes_no.assert_called_once()
+        self.assertIsNone(screen.menu)
+        # A unit of the game has no menu.
+        screen.search.set_text("")
+        self.assertFalse(screen.has_secondary_action_at(next(row for key, row in screen.item_rows.items() if "Probe" not in key).rect.center))
+
+    def test_the_menu_stays_on_the_screen(self):
+        menu = mod_maker.ContextMenu((self.surface.get_width() - 5, self.surface.get_height() - 5), [("Delete", None, True)], None)
+        self.assertTrue(self.surface.get_rect().contains(menu.rect))
 
     def test_the_image_of_a_new_item_is_saved_with_the_mod(self):
         for category in mod_maker_items.KINDS:

@@ -14,10 +14,10 @@ from data import mod_changes, mod_code, queries
 from data.io import mod_assets
 from data.platform import downloads_dir, sync_persisted_dir
 from screens.editors.function_browser import FunctionBrowser
-from screens.editors.mod_maker_list import ListDrag
-from ui import dialogs, sound_effects
+from screens.editors.mod_maker_list import FileRow, ListDrag
+from ui import dialogs, mobile_keyboard, sound_effects
 from ui.dialogs import pickers
-from ui.dialogs.file_browser_screen import file_icon_name, icon_image
+from ui.dialogs.file_browser_screen import FileBrowserScreen, file_icon_name, icon_image
 from ui.navigation import screen_runner
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
@@ -64,9 +64,12 @@ class Page:
         """The rows of buttons below the list, as in top_buttons."""
         return ()
 
-    def item_menu(self, key):
-        """(label, callback, enabled) of the choices when the player right-clicks an item of the list."""
-        return ()
+    def make_row(self, rect, label, key, *, depth, is_open):
+        """The row of an item in the list, or None for the usual one."""
+
+    def can_drag_at(self, position):
+        """Whether the player can drag the row of the list at a place."""
+        return False
 
     def tree_rows(self):
         """(label, key, the number of folders around it, whether a folder is open) of each row, or None for a plain list.
@@ -105,7 +108,7 @@ class Page:
         """Draw above every element of the screen."""
 
     def stop_finding(self):
-        """Close the search in the open item. Returns whether it was open."""
+        """Close the search in the open item, or the field for a new name. Returns whether one was open."""
         return False
 
     def problem(self):
@@ -464,7 +467,7 @@ The code runs after the Rules category of the same mod.
 To run new code, save the mod, turn it on in the Mods screen, and restart the game."""
 
 
-FILES_HELP_TEXT = """You can make files and folders with any name and type, such as main.py, main.js, or notes.txt. A name without an extension becomes a code file of the type of this mod. Right-click a file to rename or delete it. Drag a file to move it.
+FILES_HELP_TEXT = """You can make files and folders with any name and type, such as main.py, main.js, or notes.txt. A name without an extension becomes a code file of the type of this mod. Click the cross at the left of a file to delete it. Click the name of the open file to rename it. Drag a file to move it. Folders work in the same way.
 
 TYPE
 The type decides which file the game starts. The game does not run the code files of the other type, so a mod can keep both. A mod without code files needs no start file, and its other changes still work.
@@ -514,6 +517,10 @@ class CodePage(Page):
         #: The folders that hide their content, and the folder that the player clicked last.
         self._closed, self._folder = set(), None
         self._drag = ListDrag(self)
+        #: The path of the file or folder that gets a new name, and the field in the list where the player types it.
+        self._renamed, self._name_field = None, None
+        #: (path, time) of the last click on a name, to find a double click.
+        self._last_name_click = None, 0
         #: The field with the text that the player searches for, or None while the search is closed.
         self._find = None
         self._find_buttons = []
@@ -567,6 +574,8 @@ class CodePage(Page):
         self._closed = {folder for folder in self._closed if not name.startswith(f"{folder}/")}
 
     def handle_event(self, event):
+        if self.is_renaming:
+            return self._handle_rename_event(event)
         return self._drag.handle_event(event) or event.type == pygame.KEYDOWN and self.field is not None and self._use_find_key(event)
 
     def cancel_drag(self):
@@ -625,9 +634,14 @@ class CodePage(Page):
     def show_files_help(self):
         dialogs.show_info("Files", FILES_HELP_TEXT.format(functions=len(mod_code.script_functions())), align="left")
 
-    def item_menu(self, path):
-        name = self.maker.code.name(path)
-        return ("Rename", lambda: self.start_rename(name), True), ("Delete", lambda: self.start_delete_item(name), True)
+    def make_row(self, rect, label, path, *, depth, is_open):
+        row = FileRow(rect, label, path == self.item, lambda: self.maker.select_row(path), lambda: self.start_delete_item(self.maker.code.name(path)),
+                      lambda: self.click_name(path), depth=depth, is_open=is_open, icon=self.icon(path))
+        row.is_renaming = path == self._renamed
+        return row
+
+    def can_drag_at(self, position):
+        return self._drag.can_start_at(position)
 
     def problem(self):
         if self.field and self._problem and self._checked == (self.item, self.field.text):
@@ -666,6 +680,9 @@ class CodePage(Page):
         self.maker.refresh_ui()
 
     def stop_finding(self):
+        if self.is_renaming:
+            self.cancel_rename()
+            return True
         if self._find is None or self.field is None:
             return False
         self._find = None
@@ -712,16 +729,21 @@ class CodePage(Page):
         return self._fields.get(self.item) if self.item in self.maker.code.texts else None
 
     @property
+    def is_renaming(self):
+        return self._renamed is not None
+
+    @property
     def is_typing(self):
-        return self.field is not None and self.field.active
+        return self.is_renaming or self.field is not None and self.field.active
 
-    def _ask_name(self, title, on_name, initial="", folder="", **options):
-        """Ask for the name of a file or a folder."""
-        def is_valid_char(char):
-            return char.isprintable() and not mod_loader.ILLEGAL_FILE_NAME_CHARS.search(char)
+    @staticmethod
+    def _is_name_char(char):
+        return char.isprintable() and not mod_loader.ILLEGAL_FILE_NAME_CHARS.search(char)
 
+    def _ask_name(self, title, on_name, folder="", **options):
+        """Ask for the name of a new file or folder."""
         dialogs.ask_string(title, f"Name, in {folder}:" if folder else "Name:", lambda name: on_name(name.strip()) if name and name.strip() else None,
-                           initial=initial, allow_empty=False, is_valid_char=is_valid_char, max_length=self.MAX_NAME_LENGTH, **options)
+                           allow_empty=False, is_valid_char=self._is_name_char, max_length=self.MAX_NAME_LENGTH, **options)
 
     def start_new_file(self):
         """Ask for the name of a new file, or for a template."""
@@ -753,18 +775,83 @@ class CodePage(Page):
         self._folder = code.new_folder(name, folder)
         self.maker.refresh_ui()
 
-    def start_rename(self, name):
-        """Ask for the new name of a file or a folder."""
-        title = "Rename Folder" if name in self.maker.code.folders else "Rename File"
-        self._ask_name(title, lambda new_name: self.rename(name, new_name, title), initial=name.rsplit("/", 1)[-1])
+    def click_name(self, path):
+        """Click the name of a row. The first click opens the file or the folder, and the next one edits the name."""
+        now = pygame.time.get_ticks()
+        is_double = self._last_name_click[0] == path and now - self._last_name_click[1] <= FileBrowserScreen.DOUBLE_CLICK_MS
+        self._last_name_click = path, now
+        is_folder = self.maker.code.name(path) in self.maker.code.folders
+        # A double click keeps the tab of a file, and it opens and closes a folder.
+        if not is_double and (path in self.marked_rows() if is_folder else path == self.item):
+            self.start_rename(path)
+        else:
+            self.maker.select_row(path)
 
-    def rename(self, name, new_name, title):
+    def start_rename(self, path):
+        """Edit the name of a file or a folder in its row."""
+        name = path.rsplit(os.sep, 1)[-1]
+        field = TextField(0, 0, 0, 0, name, max_length=self.MAX_NAME_LENGTH, font_preset="button_small", pad_x=4)
+        field._valid_char = self._is_name_char
+        # The player usually keeps the extension.
+        field._place_caret(0)
+        field._place_caret(len(os.path.splitext(name)[0]), extend=True)
+        for other in (self.field, self._find, self.maker.search):
+            if other:
+                other.active = False
+        field.active = True
+        self._renamed, self._name_field = path, field
+        self.maker.refresh_ui()
+
+    def cancel_rename(self):
+        self._renamed = None
+        self.maker.refresh_ui()
+
+    def finish_rename(self):
+        """Use the name that the player typed. Returns whether that worked. The player can correct a name with an error."""
+        path, name = self._renamed, self.maker.code.name(self._renamed)
+        new_name = self._name_field.text.strip()
+        if not new_name or new_name == name.rsplit("/", 1)[-1]:
+            self.cancel_rename()
+            return True
+        self._renamed = None
+        if self.rename(name, new_name):
+            return True
+        self._renamed, self._name_field.active = path, True
+        return False
+
+    def _handle_rename_event(self, event):
+        """Use an event while the player types a name. Returns whether the elements of the screen must not get it."""
+        if event.type == mobile_keyboard.KEYBOARD_DISMISSED or event.type == pygame.KEYDOWN and event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+            self.finish_rename()
+            return True
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+            self.cancel_rename()
+            return True
+        if is_shortcut(event, pygame.K_s):
+            return not self.finish_rename()
+        # The other buttons are the mouse wheel.
+        if event.type != pygame.MOUSEBUTTONDOWN or event.button > 3:
+            return False
+        pane = self.maker.pane_rects()["items"]
+        if self._name_field in self.maker.elements and self._name_field.rect.clip(pane).collidepoint(event.pos):
+            return False
+        # A click on something else keeps the new name, and then does its own work.
+        rows = list(self.maker.item_rows)
+        if not self.finish_rename():
+            return True
+        # The new name can move the rows, so a click on the list could reach the wrong one.
+        moved = list(self.maker.item_rows) != rows and pane.collidepoint(event.pos)
+        return moved or self.handle_event(event)
+
+    def rename(self, name, new_name):
+        """Rename a file or a folder. Returns whether the name is possible."""
         code = self.maker.code
         error = code.rename_error(name, new_name)
         if error:
-            dialogs.show_error(title, error)
-            return
+            dialogs.show_error("Rename Folder" if name in code.folders else "Rename File", error)
+            return False
         self._moved(name, name.rpartition("/")[0], code.rename(name, new_name))
+        return True
 
     def start_delete_item(self, name):
         is_folder = name in self.maker.code.folders
@@ -866,6 +953,9 @@ class CodePage(Page):
     def build(self, rect):
         maker = self.maker
         maker.code.refresh()
+        if self._renamed in maker.item_rows:
+            self._name_field.rect = maker.item_rows[self._renamed].field_rect()
+            maker.add_pane_row("items", self._name_field)
         if self.item is None:
             return
         text = maker.code.texts.get(self.item)

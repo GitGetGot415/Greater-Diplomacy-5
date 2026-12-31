@@ -843,9 +843,10 @@ class ModMakerScreen(ModalScreen):
             self.pane("items").ensure_row_visible(keys.index(self.item) if self.item in keys else None, self.ITEM_ROW_H, rect.height)
         for index, y in self.pane_rows("items", len(items), rect.y, rect.height, self.ITEM_ROW_H):
             label, key, depth, is_open = items[index]
-            row = MenuRow(pygame.Rect(rect.x, y, rect.width - self.SCROLLBAR_W, self.ITEM_ROW_H), label, key == self.item,
-                          lambda k=key: self.select_row(k), sound_kind="select_sub_category", depth=depth, is_open=is_open,
-                          icon=self._icon(key, self.category))
+            area, options = pygame.Rect(rect.x, y, rect.width - self.SCROLLBAR_W, self.ITEM_ROW_H), {"depth": depth, "is_open": is_open}
+            row = (self.page and self.page.make_row(area, label, key, **options)
+                   or MenuRow(area, label, key == self.item, lambda k=key: self.select_row(k), sound_kind="select_sub_category",
+                              icon=self._icon(key, self.category), **options))
             self.item_rows[key] = row
             self.add_pane_row("items", row)
         for rows, y in zip(self._list_buttons(), (self.search.rect.bottom + self.LIST_PAD, rect.bottom + self.LIST_PAD // 2)):
@@ -1078,15 +1079,13 @@ class ModMakerScreen(ModalScreen):
 
     def _item_menu(self, key):
         """(label, callback, enabled) of the choices of a right click on an item."""
-        if self.page:
-            return self.page.item_menu(key)
         if (self.category, key) in self.content.additions:
             return (("Delete", lambda: mod_maker_items.start_delete_item(self, key), True),)
         return ()
 
     def has_secondary_action_at(self, position):
-        # On a phone, holding a finger on the item is the right click.
-        return self._item_with_menu_at(position) is not None
+        # On a phone, holding a finger on the item is the right click, or it starts to drag a file.
+        return self._item_with_menu_at(position) is not None or self.page is not None and self.page.can_drag_at(position)
 
     def _open_menu(self, item, position):
         self.menu = ContextMenu(position, self._item_menu(item), self._close_menu)

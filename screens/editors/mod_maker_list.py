@@ -40,7 +40,7 @@ class MenuRow(Button):
         self.text_color = c.UI_TEXT_LIGHT
         #: Whether the row has a dot for changes that are not saved yet.
         self.unsaved = False
-        #: Whether the row is lit, because its right-click menu is open or the player drags it.
+        #: Whether the row is lit, because its right-click menu is open or new files go into this folder.
         self.is_marked = False
         self.is_open = is_open
         self.indent = depth * self.INDENT
@@ -99,9 +99,93 @@ class EditorTab:
     used: int = 0
 
 
-class EditorTabRow(MenuRow):
+class CrossRow(MenuRow):
+    """A row with a cross that is a button of its own."""
+    CROSS_W, CROSS = 20, 8
+
+    def __init__(self, rect, text, selected, on_open, on_cross, **options):
+        super().__init__(rect, text, selected, self._activate, sound_kind="select_sub_category", **options)
+        self._on_open, self._on_cross = on_open, on_cross
+        #: Whether the mouse button went down on the cross.
+        self._at_cross = False
+
+    @property
+    def cross_rect(self):
+        raise NotImplementedError
+
+    def _activate(self):
+        (self._on_cross if self._at_cross else self._on_open)()
+
+    def handle_event(self, event):
+        if event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+            at_cross = self.cross_rect.collidepoint(event.pos)
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                self._at_cross = at_cross
+            elif self._at_cross != at_cross:
+                self.is_pressed = False
+        super().handle_event(event)
+
+    def draw(self, surface):
+        super().draw(surface)
+        if not self.visible:
+            return
+        rect = self.cross_rect
+        if self._is_hovered(rect):
+            draw_pixel_panel(surface, rect, PLAIN_COLORS[0], None, gradient_strength=0.3, border_width=0)
+        x, y = rect.centerx - self.CROSS // 2, rect.centery - self.CROSS // 2
+        for step in range(self.CROSS):
+            for left in (step, self.CROSS - 1 - step):
+                surface.fill(self.text_color, (x + left, y + step, 2, 1))
+
+
+class FileRow(CrossRow):
+    """A file or a folder in the list of code files. The cross deletes it, and a click on its name can rename it."""
+    TEXT_X = 30
+
+    def __init__(self, rect, text, selected, on_open, on_cross, on_name, **options):
+        super().__init__(rect, text, selected, on_open, on_cross, **options)
+        self._on_name = on_name
+        self._at_name = False
+        #: Whether a text field covers the name and takes the clicks.
+        self.is_renaming = False
+
+    @property
+    def cross_rect(self):
+        rect = pygame.Rect(0, 0, self.CROSS_W, self.CROSS_W)
+        rect.midleft = self.rect.x + 6, self.rect.centery
+        return rect
+
+    @property
+    def name_rect(self):
+        return pygame.Rect(self.rect.x + self._text_x - 4, self.rect.y, self.font.size(self._label)[0] + 8, self.rect.height)
+
+    def field_rect(self):
+        """The place of the text field for a new name."""
+        x = self.name_rect.x
+        return pygame.Rect(x, self.rect.y, self.rect.right - x, self.rect.height)
+
+    def _activate(self):
+        if self._at_name and not self._at_cross:
+            self._on_name()
+        else:
+            super()._activate()
+
+    def handle_event(self, event):
+        if self.is_renaming:
+            return
+        if event.type == pygame.MOUSEBUTTONDOWN:
+            self._at_name = self.name_rect.collidepoint(event.pos)
+        super().handle_event(event)
+
+    def draw(self, surface):
+        super().draw(surface)
+        # The next click on this name changes it.
+        if self.visible and (self.is_selected or self.is_marked) and self._is_hovered(self.name_rect):
+            pygame.draw.rect(surface, PLAIN_COLORS[1], self.name_rect.inflate(0, -6), 1)
+
+
+class EditorTabRow(CrossRow):
     """The button of an EditorTab, with a cross that closes it. The middle mouse button closes it too."""
-    CLOSE_W, CROSS = 20, 8
     RIGHT_W, DOT_X = 48, 38
     MAX_W = 240
     #: The rows of pixels in one step of a slanted name.
@@ -109,29 +193,18 @@ class EditorTabRow(MenuRow):
 
     def __init__(self, x, y, height, tab, label, selected, on_open, on_close, icon=None):
         width = min(self.MAX_W, fonts.get("button_small").size(label)[0] + self.TEXT_X + self.RIGHT_W + (self.ICON_W if icon else 0))
-        super().__init__(pygame.Rect(x, y, width, height), label, selected, self._activate, sound_kind="select_sub_category", icon=icon)
+        super().__init__(pygame.Rect(x, y, width, height), label, selected, on_open, on_close, icon=icon)
         self.tab = tab
-        self._on_open, self._on_close = on_open, on_close
-        self._closes = False
 
     @property
-    def close_rect(self):
-        rect = pygame.Rect(0, 0, self.CLOSE_W, self.CLOSE_W)
+    def cross_rect(self):
+        rect = pygame.Rect(0, 0, self.CROSS_W, self.CROSS_W)
         rect.midright = self.rect.right - 5, self.rect.centery
         return rect
 
-    def _activate(self):
-        (self._on_close if self._closes else self._on_open)()
-
     def handle_event(self, event):
-        if event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
-            if event.button == 2 and self.rect.collidepoint(event.pos):
-                event = pygame.event.Event(event.type, button=1, pos=self.close_rect.center)
-            at_cross = self.close_rect.collidepoint(event.pos)
-            if event.type == pygame.MOUSEBUTTONDOWN:
-                self._closes = at_cross
-            elif self._closes != at_cross:
-                self.is_pressed = False
+        if event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP) and event.button == 2 and self.rect.collidepoint(event.pos):
+            event = pygame.event.Event(event.type, button=1, pos=self.cross_rect.center)
         super().handle_event(event)
 
     def _render_label(self):
@@ -151,16 +224,6 @@ class EditorTabRow(MenuRow):
         surface.fill(TAB_EDGE_COLOR, (self.rect.right - 1, self.rect.y, 1, self.rect.height))
         if self.is_selected:
             surface.fill(ACCENT_COLORS[1], (self.rect.x, self.rect.y, self.rect.width - 1, 2))
-
-    def draw(self, surface):
-        super().draw(surface)
-        rect = self.close_rect
-        if self._is_hovered(rect):
-            draw_pixel_panel(surface, rect, PLAIN_COLORS[0], None, gradient_strength=0.3, border_width=0)
-        x, y = rect.centerx - self.CROSS // 2, rect.centery - self.CROSS // 2
-        for step in range(self.CROSS):
-            for left in (step, self.CROSS - 1 - step):
-                surface.fill(self.text_color, (x + left, y + step, 2, 1))
 
 
 class ContextMenu:
@@ -236,6 +299,11 @@ class ListDrag:
             return None
         return next((key for key, row in maker.item_rows.items() if row.rect.collidepoint(position)), None)
 
+    def can_start_at(self, position):
+        """Whether a drag of a row can start at a place. The search shows no folders, and the cross is a button."""
+        key = None if self.page.maker.search.text else self._row_at(position)
+        return key is not None and not self.page.maker.item_rows[key].cross_rect.collidepoint(position)
+
     def handle_event(self, event):
         """Use an event. Returns whether the screen must not get it."""
         maker = self.page.maker
@@ -243,7 +311,7 @@ class ListDrag:
             self.cancel()
             # A swipe of a finger scrolls the list. A finger that holds first drags the row.
             swipe = getattr(event, "mobile_drag", False) and not getattr(event, "mobile_hold", False)
-            if not swipe and not maker.search.text:
+            if not swipe and self.can_start_at(event.pos):
                 self.key, self._start = self._row_at(event.pos), event.pos
         elif self.key is None:
             return False

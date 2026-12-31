@@ -14,8 +14,9 @@ import mod_loader
 from data import mod_changes, mod_code, queries
 from data.io import mod_assets
 from screens.editors import mod_maker, mod_maker_list
-from ui import dialogs, sound_effects
+from ui import dialogs, mobile_keyboard, sound_effects
 from ui.dialogs import pickers
+from ui.dialogs.file_browser_screen import FileBrowserScreen
 from ui.navigation import modal_stack, touch_input
 
 
@@ -343,58 +344,113 @@ class CodePageTests(PageCase):
             for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
                 screen.handle_events([pygame.event.Event(kind, button=button, pos=position)])
 
-    def file_menu(self, screen, path):
-        """Right-click a file in the list. Returns the menu."""
-        position = screen.item_rows[path].rect.center
-        self.assertTrue(screen.has_secondary_action_at(position))
-        self.click(screen, position, button=3)
-        return screen.menu
+    def key(self, screen, key, text="", mod=0):
+        screen.handle_events([pygame.event.Event(pygame.KEYDOWN, key=key, mod=mod, unicode=text)])
 
-    def choose(self, screen, path, label):
-        row = next(row for row in self.file_menu(screen, path).rows if row.text == label)
-        self.click(screen, row.rect.center)
-        self.assertIsNone(screen.menu)
+    def click_cross(self, screen, path):
+        self.click(screen, screen.item_rows[path].cross_rect.center)
 
     def rename(self, screen, path, name):
-        with mock.patch.object(dialogs, "ask_string", side_effect=lambda _title, _text, done, **_options: done(name)):
-            self.choose(screen, path, "Rename")
+        """Type a new name in the row of a file or a folder. A letter that a name cannot have is not typed."""
+        screen.page.start_rename(path)
+        self.key(screen, pygame.K_a, mod=pygame.KMOD_CTRL)
+        for char in name:
+            self.key(screen, pygame.K_UNKNOWN, char)
+        self.key(screen, pygame.K_RETURN)
 
-    def test_only_a_right_click_on_a_file_opens_its_menu(self):
-        write_mod_file(self.mod_id, "code/main.py", "")
-        screen = self.open("code")
-        menu = self.file_menu(screen, screen.item)
-        screen.draw(self.surface)
-        self.assertEqual({row.text: row.disabled for row in menu.rows}, {"Rename": False, "Delete": False})
-        self.assertFalse(screen.has_unsaved_changes())
-        self.assertFalse(screen.has_secondary_action_at((screen.list_rect.centerx, screen.list_rect.bottom - 100)))
-        screen.select_category("units")
-        self.assertFalse(screen.has_secondary_action_at(screen.item_rows[screen.item].rect.center))
+    def test_a_click_on_the_name_of_the_open_file_edits_it(self):
+        screen = self.make_files("main.py", "war.py")
+        main, war = (screen.code.path(name) for name in ("main.py", "war.py"))
+        now = 0
+        with mock.patch.object(pygame.time, "get_ticks", side_effect=lambda: now):
+            def click_name(path, wait):
+                nonlocal now
+                now += wait
+                self.click(screen, screen.item_rows[path].name_rect.center)
+                screen.draw(self.surface)
+            slow, fast = FileBrowserScreen.DOUBLE_CLICK_MS + 1, 1
+            # The first click opens the file, and a double click keeps its tab.
+            click_name(war, slow)
+            self.assertEqual((screen.item, screen.active_tab.is_preview, screen.page.is_renaming), (war, True, False))
+            click_name(war, fast)
+            self.assertEqual((screen.active_tab.is_preview, screen.page.is_renaming), (False, False))
+            click_name(war, slow)
+        self.assertTrue(screen.page.is_renaming)
+        # The part before the extension is selected, so typing replaces it. The code stays the same.
+        for char in "sea":
+            self.key(screen, pygame.K_UNKNOWN, char)
+        self.assertEqual(self.labels(screen), ["main.py", "war.py"])
+        self.key(screen, pygame.K_RETURN)
+        self.assertFalse(screen.page.is_renaming)
+        self.assertEqual((self.labels(screen), screen.item), (["main.py", "sea.py"], screen.code.path("sea.py")))
+        self.assertEqual(self.shown(screen), "")
+        self.assertEqual(self.code_files(), {"main.py": "", "war.py": ""})
+        self.assertIn(main, screen.item_rows)
 
-    def test_the_menu_stays_until_the_player_uses_or_leaves_it(self):
-        write_mod_file(self.mod_id, "code/main.py", "")
-        write_mod_file(self.mod_id, "code/war.py", "")
-        screen = self.open("code")
-        main, war = (path for _label, path in screen.items())
-        menu = self.file_menu(screen, war)
-        screen.handle_events([pygame.event.Event(pygame.MOUSEMOTION, pos=(900, 500), rel=(1, 1), buttons=(0, 0, 0))])
-        self.assertIs(screen.menu, menu)
+    def test_how_the_player_leaves_a_name(self):
+        for leave, name in (("escape", "war.py"), ("back", "war.py"), ("click", "sea.py"), ("phone keyboard", "sea.py"), ("save", "sea.py")):
+            with self.subTest(leave=leave):
+                write_mod_file(self.mod_id, "code/war.py", "")
+                screen = self.make_files("main.py", "war.py")
+                screen.page.start_rename(screen.code.path("war.py"))
+                for char in "sea":
+                    self.key(screen, pygame.K_UNKNOWN, char)
+                if leave == "escape":
+                    self.key(screen, pygame.K_ESCAPE)
+                elif leave == "back":
+                    screen.handle_back_key()
+                elif leave == "click":
+                    self.click(screen, screen.editor_rect.center)
+                elif leave == "phone keyboard":
+                    screen.handle_events([pygame.event.Event(mobile_keyboard.KEYBOARD_DISMISSED)])
+                else:
+                    self.key(screen, pygame.K_s, mod=pygame.KMOD_CTRL)
+                    self.assertEqual(set(self.code_files()), {"main.py", "sea.py"})
+                self.assertEqual((self.labels(screen), screen.page.is_renaming, screen.done), (sorted(("main.py", name)), False, False))
 
-        # A right click on another file moves the menu there. Another click closes it and does nothing else.
-        self.assertIsNot(self.file_menu(screen, main), menu)
-        with mock.patch.object(dialogs, "ask_string") as ask_string:
-            self.click(screen, next(el for el in screen.elements if getattr(el, "text", None) == "New File").rect.center)
-            ask_string.assert_not_called()
-        self.assertIsNone(screen.menu)
-        self.assertFalse(screen.listening_for)
+    def test_a_click_that_ends_a_name_cannot_reach_a_row_that_moved(self):
+        screen = self.make_files("a.py", "b.py", "c.py")
+        screen.page.start_rename(screen.code.path("a.py"))
+        self.key(screen, pygame.K_UNKNOWN, "z")
+        with mock.patch.object(dialogs, "ask_yes_no") as ask_yes_no:
+            self.click_cross(screen, screen.code.path("b.py"))
+            ask_yes_no.assert_not_called()
+            self.assertIn("z.py", self.labels(screen))
+            # An unchanged name moves no row.
+            screen.page.start_rename(screen.code.path("z.py"))
+            self.click_cross(screen, screen.code.path("b.py"))
+            ask_yes_no.assert_called_once()
 
-        self.file_menu(screen, war)
-        self.assertTrue(screen.listening_for)
-        screen.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0, unicode="")])
-        self.assertEqual((screen.menu, screen.done), (None, False))
+    def test_a_wrong_name_stays_open_for_a_correction(self):
+        screen = self.make_files("main.py", "war.py")
+        with mock.patch.object(dialogs, "show_error") as show_error:
+            self.rename(screen, screen.code.path("war.py"), "main")
+            show_error.assert_called_once()
+        self.assertTrue(screen.page.is_renaming)
+        self.key(screen, pygame.K_UNKNOWN, "2")
+        self.key(screen, pygame.K_RETURN)
+        self.assertEqual(self.labels(screen), ["main.py", "main2.py"])
+        # An empty name keeps the old one.
+        self.rename(screen, screen.code.path("main2.py"), "")
+        self.assertEqual((self.labels(screen), screen.page.is_renaming), (["main.py", "main2.py"], False))
 
-    def test_the_menu_stays_on_the_screen(self):
-        menu = mod_maker.ContextMenu((self.surface.get_width() - 5, self.surface.get_height() - 5), [("Rename", None, True)], None)
-        self.assertTrue(self.surface.get_rect().contains(menu.rect))
+    def test_only_the_left_button_deletes_and_only_on_the_cross(self):
+        screen = self.make_files("main.py", "war.py")
+        war = screen.code.path("war.py")
+        cross, name = screen.item_rows[war].cross_rect.center, screen.item_rows[war].name_rect.center
+        with mock.patch.object(dialogs, "ask_yes_no") as ask_yes_no:
+            for button in (2, 3):
+                for position in (cross, name):
+                    self.click(screen, position, button=button)
+            with mock.patch.object(pygame.mouse, "get_pos", return_value=cross):
+                screen.handle_events([pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=cross),
+                                      pygame.event.Event(pygame.MOUSEMOTION, pos=name, rel=(40, 0), buttons=(1, 0, 0)),
+                                      pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=name)])
+            ask_yes_no.assert_not_called()
+            self.assertEqual((screen.menu, screen.page.dragged_item, screen.item), (None, None, screen.code.main))
+            self.click(screen, cross)
+            ask_yes_no.assert_called_once()
+        self.assertEqual(screen.item, screen.code.main)
 
     def test_rename_file_waits_for_save_and_changes_the_imports(self):
         write_mod_file(self.mod_id, "code/main.py", "from . import economy, war\n")
@@ -432,6 +488,7 @@ class CodePageTests(PageCase):
             with self.subTest(name=name), mock.patch.object(dialogs, "show_error") as show_error:
                 self.rename(screen, path, name)
                 show_error.assert_called_once()
+                self.key(screen, pygame.K_ESCAPE)
         self.rename(screen, path, "war")
         self.rename(screen, next(path for label, path in screen.items() if label == "more/names.py"), "war")
         self.assertEqual([label for label, _path in screen.items()], ["more/war.py", "main.py", "war.py"])
@@ -493,9 +550,15 @@ class CodePageTests(PageCase):
         self.assertEqual((self.labels(screen), screen.page.folder), (["more/", "main.py"], "more"))
         self.assertEqual(screen.item, screen.code.main)
         screen.draw(self.surface)
-        self.click(screen, self.row(screen, "more").center)
+        more = self.row(screen, "more")
+        # The row beside the name opens the folder again, and the name can change.
+        self.click(screen, (more.right - 5, more.centery))
+        self.assertEqual((len(self.labels(screen)), screen.page.is_renaming), (5, False))
+        screen.page._last_name_click = None, 0
+        self.click(screen, screen.item_rows[screen.code.path("more")].name_rect.center)
+        self.assertTrue(screen.page.is_renaming)
         self.click(screen, self.row(screen, "main.py").center)
-        self.assertEqual((len(self.labels(screen)), screen.page.folder), (5, ""))
+        self.assertEqual((len(self.labels(screen)), screen.page.folder, screen.page.is_renaming), (5, "", False))
         # The search shows every file, also of a closed folder.
         screen.page.click_row(screen.code.path("more"))
         screen.search.set_text("names")
@@ -582,7 +645,7 @@ class CodePageTests(PageCase):
         self.assertEqual(self.code_files(), {"main.py": "from .units import names\nfrom .units.deep import a\n", "units/names.py": "",
                                              "units/notes.txt": "", "units/deep/a.py": ""})
         with mock.patch.object(dialogs, "ask_yes_no", side_effect=lambda _title, _text, done, **_options: done(True)):
-            self.choose(screen, screen.code.path("units"), "Delete")
+            self.click_cross(screen, screen.code.path("units"))
         self.assertEqual((self.labels(screen), len(self.code_files())), (["main.py"], 4))
         self.assertTrue(screen.save())
         self.assertEqual(self.code_files(), {"main.py": ""})
@@ -597,19 +660,12 @@ class CodePageTests(PageCase):
                 event = pygame.event.Event(kind, touch_id=1, finger_id=1, x=x / self.surface.get_width(), y=y / self.surface.get_height(), dx=0, dy=0)
                 screen.handle_events(touch.process_events([event], screen, "MOBILE"))
 
-    def test_a_finger_that_holds_opens_the_menu_or_drags_and_a_swipe_scrolls(self):
+    def test_a_finger_that_holds_drags_and_a_swipe_scrolls(self):
         screen = self.make_files("main.py", "more/x.py", *(f"file_{index:02}.py" for index in range(30)))
         # The list opens at main.py, which is its last row.
         screen.pane("items").value = 0
         screen.refresh_ui()
         start, hold = self.row(screen, "file_05.py").center, touch_input.HOLD_MILLISECONDS + 1
-        self.touch(screen, (pygame.FINGERDOWN, start, 0), (pygame.FINGERUP, start, hold))
-        self.assertEqual([row.text for row in screen.menu.rows], ["Rename", "Delete"])
-        with mock.patch.object(dialogs, "ask_string") as ask_string:
-            place = screen.menu.rows[0].rect.center
-            self.touch(screen, (pygame.FINGERDOWN, place, 0), (pygame.FINGERUP, place, 50))
-            ask_string.assert_called_once()
-
         labels = self.labels(screen)
         self.touch(screen, (pygame.FINGERDOWN, start, 0), (pygame.FINGERMOTION, (start[0], start[1] - 60), 50), (pygame.FINGERUP, (start[0], start[1] - 60), 90))
         self.assertLess(screen.pane("items").value, 0)
@@ -765,9 +821,7 @@ class CodePageTests(PageCase):
         write_mod_file(self.mod_id, "code/main.py", "from . import war\n")
         write_mod_file(self.mod_id, "code/war.py", "A = 1\n")
         screen = self.open("code")
-        def rename(name, new_name):
-            with self.answer(new_name):
-                screen.page.start_rename(name)
+        rename = lambda name, new_name: self.rename(screen, screen.code.path(name), new_name)
         rename("war.py", "war.txt")
         self.assertEqual((screen.code.texts, screen.has_unsaved_changes()), ({screen.code.main: "", screen.code.path("war.txt"): "A = 1\n"}, True))
         # A name without an extension keeps the old one.
@@ -793,7 +847,7 @@ class CodePageTests(PageCase):
     def test_the_player_can_do_anything_with_the_files_that_start_a_mod(self):
         screen = self.make_files("main.py", "main.js", "more/__init__.py")
         for name, new_name in (("main.py", "old main.py"), ("main.js", "main.py"), ("more/__init__.py", "x.txt"), ("old main.py", "main.js")):
-            screen.page.rename(name, new_name, "Rename File")
+            screen.page.rename(name, new_name)
         self.drag(screen, "main.js", self.row(screen, "more").center)
         self.assertTrue(screen.save())
         self.assertEqual(set(self.code_files()), {"main.py", "more/x.txt", "more/main.js"})
@@ -815,7 +869,7 @@ class CodePageTests(PageCase):
         self.assertEqual((info["valid"], info["editable"], info["error"]), (False, True, screen.page.problem()))
         screen = self.open("code")
         self.assertEqual(self.labels(screen), ["war.py"])
-        screen.page.rename("war.py", "main.py", "Rename File")
+        screen.page.rename("war.py", "main.py")
         self.assertIsNone(screen.page.problem())
         self.assertTrue(screen.save())
         self.assertIsNone(mod_loader.read_mod(screen.mod.path).error)
@@ -828,7 +882,7 @@ class CodePageTests(PageCase):
             screen.page.new_file(name)
             self.assertEqual((code.texts[code.main], code.texts[screen.item]), ("sea = 1\n", ""), name)
         code.texts[code.main] = ""
-        screen.page.rename("1st.py", "first", "Rename File")
+        screen.page.rename("1st.py", "first")
         self.assertEqual(code.texts[code.main], "from . import first\n")
         code.new_folder("more")
         code.texts[code.path("sea.py")] = "from .first import A\n"
@@ -880,7 +934,7 @@ class CodePageTests(PageCase):
 
         # The two files change places, and a new text file gets the old name of one of them.
         for name, new_name in (("one.png", "three.png"), ("two.png", "one.png"), ("three.png", "two.png")):
-            screen.page.rename(name, new_name, "Rename File")
+            screen.page.rename(name, new_name)
         self.assertEqual(screen.code.name(screen.item), "two.png")
         self.drag(screen, "two.png", self.row(screen, "more").center)
         screen.code.new_file("two.png")
@@ -947,7 +1001,7 @@ class CodePageTests(PageCase):
         for answer in (False, True):
             screen.select_item(paths["economy.py"])
             with mock.patch.object(dialogs, "ask_yes_no", side_effect=lambda _title, _text, done, **_options: done(answer)):
-                self.choose(screen, paths["economy.py"], "Delete")
+                self.click_cross(screen, paths["economy.py"])
             self.assertEqual("economy.py" in [label for label, _path in screen.items()], not answer)
             self.assertEqual(screen.has_unsaved_changes(), answer)
         self.assertTrue(os.path.isfile(paths["economy.py"]))
