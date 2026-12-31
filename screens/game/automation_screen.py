@@ -101,6 +101,9 @@ class Automation_Screen(Screen):
                 if action in (clear_player_construction, automate_player_construction):
                     # Rebuild cached training markers after construction queue changes.
                     self.map_screen.invalidate_map_presentation_cache()
+                elif action is clear_player_movement and changed:
+                    # Remove the stored arrows and mission badges of the stopped units.
+                    self.map_screen.invalidate_map_presentation_cache(orders_only=True)
                 # Without a popup, the Clear button already played its sound.
                 if action is clear_player_movement and changed and not c.DISABLE_POPUP_CONFIRMATIONS:
                     sound_effects.play_ui_sound("cancel_orders")

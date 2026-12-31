@@ -42,13 +42,13 @@ def clear_player_construction(context):
 
 
 def clear_player_movement(context):
-    """Stop commanded marches and return whether any route changed."""
+    """Stop commanded marches and flights to a new base, and return whether any route changed."""
     player = session_for(context).player_country
     changed = False
     for province in world_for(context).map_data.values():
         for unit in queries.units_with_carrier_aircraft(province.get("units", [])):
             order = unit.get("order") or {}
-            if (order.get("type") == "MOVE" and order.get("path")
+            if ((order.get("type") == "AIR_REPOSITION" or order.get("type") == "MOVE" and order.get("path"))
                     and unit_actions.unit_permission(context, player, unit)):
                 unit_actions.clear_move_path(unit)
                 changed = True

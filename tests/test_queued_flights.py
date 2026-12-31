@@ -15,7 +15,9 @@ from data.map import save_map
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError
 from data.session_state import LOCAL_PLAY
 from map_logic.actions import unit_actions
+from map_logic.ai import automation_logic
 from map_logic.system32 import air_processor, movement_processor, turn_manager
+from screens.game import automation_screen
 from screens.game.map import Map
 from tests import app_harness
 from tests.air_fixtures import TransportFixture, patrol_world, runtime_map, tile, wing
@@ -136,6 +138,17 @@ class QueuedFlightRuleTests(QueuedFlightFixture, unittest.TestCase):
         self.assertTrue(movement_processor.send_unit_home(self.game, self.stops[0], self.wing))
         self.assertEqual(self.wing["order"], IDLE)
 
+    def test_clearing_troop_movement_stops_flights_but_keeps_missions(self):
+        patrol = wing(self.base, FLIGHT_WING, order={"type": "AIR_PATROL", "priority": "WEAKEST"})
+        before = deepcopy(patrol["order"])
+        for target in (self.stops[2], self.stops[0]):
+            with self.subTest(target=target["id"]):
+                self.assertTrue(self.move(target))
+                self.assertTrue(automation_logic.clear_player_movement(self.game))
+                self.assertEqual(self.wing["order"], IDLE)
+                self.assertEqual(patrol["order"], before)
+                self.assertFalse(automation_logic.clear_player_movement(self.game))
+
     def test_end_turn_reports_any_lost_stop_like_an_illegal_march(self):
         self.game.session.mode = LOCAL_PLAY
         self.wing["custom_name"] = "Fixture Wing"
@@ -248,6 +261,26 @@ class QueuedFlightMapTests(QueuedFlightFixture, unittest.TestCase):
             with patch.object(order_arrows, "draw_split_movement_path") as path:
                 map_renderer.draw_map_screen(game, surface)
             self.assertEqual(path.call_args.args[3], expected)
+
+    def test_the_automation_clear_button_removes_the_flight_arrow(self):
+        self.set_up_flights()
+        game = runtime_map()
+        fighter = game.world.id_to_province[1]["units"][0]
+        fighter["order"] = {"type": "AIR_REPOSITION", "base_id": 1, "target_id": 2, "route": [1]}
+        game.secondary_mode = "UNITS"
+        game.session.viewing_ai_moves = False
+        game._presentation_cache_revision += 1
+        surface = pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
+        screen = automation_screen.Automation_Screen(game)
+        with patch.object(order_arrows, "draw_split_movement_path") as path:
+            map_renderer.draw_map_screen(game, surface)
+            path.assert_called_once()
+            with patch.object(automation_screen, "ask_yes_no", side_effect=lambda _title, _text, answer: answer(True)):
+                screen.confirm_then(automation_screen.clear_player_movement, "Fixture question")
+            self.assertEqual(fighter["order"], IDLE)
+            path.reset_mock()
+            map_renderer.draw_map_screen(game, surface)
+            path.assert_not_called()
 
     def test_a_queued_flight_survives_save_and_load(self):
         self.set_up_flights()
