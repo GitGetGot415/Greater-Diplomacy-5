@@ -63,11 +63,11 @@ class StartingDefaultsTests(unittest.TestCase):
         default = {"keybinds": {"BACK": None}, "music_volume": 0.23, "show_fps": True}
         with mock.patch.object(keybind_io.os.path, "exists", return_value=False), \
                 mock.patch.object(starting_defaults, "get_starting_default", return_value=default):
-            result = keybind_io.load_settings_result({"BACK": 27}, 0.4, 0.6)
+            result = keybind_io.load_settings_result({"BACK": 27})
         self.assertIsNone(result.keybinds["BACK"])
         self.assertEqual(result.values["music_volume"], default["music_volume"])
         self.assertTrue(result.values["show_fps"])
-        self.assertEqual(result.values["sfx_volume"], 0.4)
+        self.assertEqual(result.values["sfx_volume"], settings_schema.defaults()["sfx_volume"])
 
     def test_existing_general_settings_keep_their_values(self):
         saved = {"keybinds": {"BACK": None}, "music_volume": 0.37}
@@ -271,11 +271,10 @@ defaults["country_defaults"].update(conscription_slider=0.35, mat_to_fuel_slider
 starting_defaults._cached_defaults = lambda: defaults
 import data.constants as c
 from data.io import settings_schema
-assert (c.TARGET_FPS, settings_schema.defaults()["show_fps"], c.DEFAULT_AI_THREADS) == (39, True, 6)
+assert (c.TARGET_FPS, settings_schema.defaults()["show_fps"], settings_schema.defaults()["ai_threads"]) == (39, True, 6)
 assert c.OCEAN_LIGHT_BLUE == (4, 5, 6)
 assert c.DEFAULT_FOG_OF_WAR is False and c.DEFAULT_TRUCE_TURNS == 3
 assert c.TURNS_TO_WAIT_BEFORE_WAR == 7 and c.AI_WAR_DECLARATION_CHANCE == 0.23
-assert c.DEFAULT_AI_THREADS_LOCAL == 2 and c.AI_MODE_REENABLE_FALLBACK == "GEMINI"
 from data import queries
 from data.queries import content
 from unittest.mock import patch
@@ -290,6 +289,8 @@ assert queries.get_conscription_rate({"conscription_slider": 0.8}) == 0.8
 assert queries.get_fuel_conversion_rate({"mat_to_fuel_slider": 0.05}, max_conversion=0.2) == 0.05
 from map_logic.ai import ai_settings
 queries.get_settings = lambda: {}
+ai_settings.get_ai_mode = lambda: "OLLAMA"
+assert queries.get_ai_threads() == 2
 assert ai_settings.get_ai_immersion_level() == "FULL"
 assert ai_settings.get_ollama_url() == "http://fixture/api/chat"
 '''

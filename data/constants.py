@@ -400,7 +400,6 @@ UNIT_ART_STYLE = get_starting_value("settings_config.json", "unit_art_style")
 UNIT_ART_STYLES = ("classic", "hanskolmer")
 
 GAME_VERSION = "v57"
-VERSION_CHECK_URL = "https://raw.githubusercontent.com/GitGetGot415/Greater-Diplomacy-5/main/version.txt"
 
 # ==========================================
 # SCENARIO SETTINGS
@@ -457,8 +456,6 @@ DEFAULT_FREE_REPAIRS = get_starting_value("scenario_settings.json", "free_repair
 MENU_BOTTOM_TEXT_LINK_COLOR = (150, 200, 255)
 
 
-# Models that safely support Ollama's strict JSON grammar engine
-OLLAMA_JSON_SUPPORTED_MODELS = ["llama", "mistral", "phi", "gemma"]
 
 # ==========================================
 # STARTING BUILDINGS
@@ -484,14 +481,12 @@ DEFAULT_RESEARCH_FUNDING_RATE = get_starting_value("country_defaults", "research
 MAX_CONVERSION_SLIDER_VAL = 0.50
 
 # ==========================================
-# AUDIO DEFAULTS
+# AUDIO
 # ==========================================
 
 
 USE_SOLOUD = not IS_WEB # SoLoud has no browser build; Pygame Mixer is forced on web
 
-DEFAULT_SFX_VOLUME = get_starting_value("settings_config.json", "sfx_volume")
-DEFAULT_MUSIC_VOLUME = get_starting_value("settings_config.json", "music_volume")
 MUSIC_PITCH_TIMELINE_STATIC = "STATIC"
 MUSIC_PITCH_TIMELINE_DYNAMIC = "DYNAMIC"
 
@@ -525,21 +520,7 @@ PROVINCE_UI = {
 # SETTINGS
 # ==========================================
 
-AI_MODE_REENABLE_FALLBACK = get_starting_value("ai_defaults", "reenable_mode") # Provider selected when re-enabling AI from OFF with no prior mode
-# How many LLM requests a turn's batch has in flight at once, when the player
-# hasn't moved the slider. A hosted provider answers concurrent requests
-# independently, so fanning out is close to free throughput; a local Ollama is
-# one model on one GPU, and four concurrent generations there just thrash it.
-MIN_AI_THREADS = 1
-MAX_AI_THREADS = 16
-DEFAULT_AI_THREADS = get_starting_value("settings_config.json", "ai_threads")
-DEFAULT_AI_THREADS_LOCAL = get_starting_value("ai_defaults", "local_threads")
-
-MIN_TARGET_FPS = 20
-MAX_TARGET_FPS = 120
 TARGET_FPS = get_starting_value("settings_config.json", "target_fps")
-# Only the progress display changes while the AI thinks. Fewer frames leave more time for the turn.
-TURN_PROGRESS_FPS = 20
 
 # ==========================================
 # STARTING GAME RULES & TIMING
@@ -1123,10 +1104,6 @@ SPECTATOR_CAN_EDIT_APPEARANCE = True
 # AI PERSONALITY (map_logic/ai/ai_personality.py)
 # ==========================================
 
-# Seed every nation's procedural temperament is derived from. A scenario stores
-# its own on first use, so changing this only affects scenarios that never had
-# one; changing it will not reroll personalities in a save already underway.
-DEFAULT_AI_PERSONALITY_SEED = "greater-diplomacy-5"
 
 
 # ==========================================
@@ -1143,15 +1120,8 @@ POLITICS_START = 0              # the centre of every axis
 # ==========================================
 # LLM DIRECTOR (map_logic/ai/ai_director.py)
 # ==========================================
-# The immersion levels, in order. MAJOR sits between FULL and ABSOLUTE: the
-# model drives the countries a player actually notices, which is great-power
-# diplomacy at a fraction of what ABSOLUTE costs.
-AI_IMMERSION_LEVELS = ("LITE", "FULL", "MAJOR", "ABSOLUTE")
 
 
-# A war that the model pushes for while answering a proposal is filed as a request,
-# and reconsidered next turn against the ordinary rules.
-AI_REQUEST_REASON_LENGTH = 120
 
 # ==========================================
 # LETTERS AND NOTEBOOKS
@@ -1165,11 +1135,6 @@ AI_OPINION_CHANGE_MAX = 20
 TURNS_TO_WAIT_BEFORE_WAR = get_starting_value("scenario_settings.json", "turns_to_wait_before_war") # Turns the AI waits before declaring wars
 AI_WAR_DECLARATION_CHANCE = get_starting_value("scenario_settings.json", "ai_war_declaration_chance") # Chance to declare war when conditions are met
 
-# Distraction Weight
-# How much the AI values the strength of their target's current enemies. 
-# 0.8 means if the target is fighting someone with 1000 strength, the AI feels 800 points braver.
-AI_ENEMY_DISTRACTION_WEIGHT = 0.8
-AI_BORDER_DISTRACTION_MULTIPLIER = 0.5 # Multiplier for border units actively engaged in combat with a third party
 
 # ==========================================
 # AI RECRUITMENT PREFERENCES
@@ -1248,18 +1213,6 @@ SELF_TARGETED_ACTIONS = ("LEAVE_FACTION", "DISBAND_FACTION", "CLAIM_FACTION_LEAD
 # A country may have only one of these pending at a time, whoever it is aimed at.
 FACTION_REQUEST_ACTIONS = ("CREATE_FACTION", "JOIN_FACTION_REQ")
 
-
-# ==========================================
-# REBELLION SETTINGS
-# ==========================================
-
-REBELLION_TERMS = [
-    "Rebellion", "Uprising", "Revolt", "Unrest", "Riot",
-    "Radicals", "Dissenters", "Revolutionaries", "Insurrection",
-    "Mutiny", "Insurgency", "Resistance", "Liberation Front",
-    "Movement", "Defiance", "Sedition", "Agitation",
-    "Partisans", "Guerrillas", "Separatists", "Outcry",
-]
 
 # ==========================================
 # FILE PATHS
@@ -1393,9 +1346,6 @@ SAVE_INDENT = 2
 # Level 6 makes history files about a quarter smaller than level 1. The extra
 # compression time is small next to serializing the snapshots.
 HISTORY_GZIP_LEVEL = 6
-# Marks a history snapshot whose images have already been scrubbed, so a save
-# does not redo identical work for every turn it has ever recorded.
-HISTORY_SCRUBBED_KEY = "_scrubbed"
 
 # Mouse controls are a per-button action map. The defaults come from
 # starting_defaults.json; names and labels here describe the available actions.

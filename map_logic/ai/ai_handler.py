@@ -28,6 +28,10 @@ import socket
 import weakref
 from data.platform import IS_WEB, browser_fetch_text
 
+
+# Models that safely support Ollama's strict JSON grammar engine
+OLLAMA_JSON_SUPPORTED_MODELS = ["llama", "mistral", "phi", "gemma"]
+
 # Anthropic's Messages API, used for Claude -- different auth/shape than the
 # OpenAI-compatible providers in data/ai_providers.py, so it gets its own caller.
 CLAUDE_API_URL = "https://api.anthropic.com/v1/messages"
@@ -46,7 +50,6 @@ if not IS_WEB:
     from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
 else:
     requests = None
-import data.constants as c
 from data.migrations import normalize_ai_mode
 from data.ai_providers import PROVIDERS
 from map_logic.ai import ai_activity, ai_prompts, ai_settings
@@ -729,7 +732,7 @@ async def call_ollama(system_prompt, user_prompt, turn_id=None, schema=None):
 
     # Conditionally apply strict JSON formatting if the model supports it natively.
     # The schema does not change the prompt, so the shared prefix is unaffected.
-    if hasattr(c, 'OLLAMA_JSON_SUPPORTED_MODELS') and any(supported in model_name.lower() for supported in c.OLLAMA_JSON_SUPPORTED_MODELS):
+    if any(supported in model_name.lower() for supported in OLLAMA_JSON_SUPPORTED_MODELS):
         payload["format"] = schema or "json"
 
     if IS_WEB:

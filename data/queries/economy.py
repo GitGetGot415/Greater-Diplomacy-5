@@ -15,6 +15,15 @@ from data.queries.unit_info import (base_item_name_from_text, get_base_item_name
 from data import queries
 
 
+REBELLION_TERMS = [
+    "Rebellion", "Uprising", "Revolt", "Unrest", "Riot",
+    "Radicals", "Dissenters", "Revolutionaries", "Insurrection",
+    "Mutiny", "Insurgency", "Resistance", "Liberation Front",
+    "Movement", "Defiance", "Sedition", "Agitation",
+    "Partisans", "Guerrillas", "Separatists", "Outcry",
+]
+
+
 # Every income breakdown entry in economy screen order:
 # (key, label for a gain, label for a cost, shown on the economy screen at zero).
 INCOME_BREAKDOWN_ENTRIES = (
@@ -449,7 +458,7 @@ def generate_rebellion_name(cores_on_tile, nation_data):
     combined_adj = "-".join(adjectives) if adjectives else "Unknown"
     
     # Pick a random term
-    term = random.choice(c.REBELLION_TERMS)
+    term = random.choice(REBELLION_TERMS)
     
     base_name = f"{combined_adj} {term}"
     

@@ -740,6 +740,7 @@ class SettingsScreenTests(unittest.TestCase):
 
     def test_ai_help_buttons_explain_the_llm_and_every_immersion_level(self):
         from types import SimpleNamespace
+        from screens.menus import settings
         from screens.menus.settings import Settings
         from tests import app_harness
         app_harness.boot()          # a display, which the screen's images need
@@ -756,7 +757,7 @@ class SettingsScreenTests(unittest.TestCase):
                             item.callback()
                 shown = dict(call.args for call in show_info.call_args_list)
                 self.assertEqual([title for title in shown if title in ("LLM AI", "Immersion")], titles)
-                for level in c.AI_IMMERSION_LEVELS:
+                for level in settings.AI_IMMERSION_LEVELS:
                     self.assertNotIn(f"{level} AI:", shown["LLM AI"])
                     if "Immersion" in shown:
                         self.assertIn(f"{level} AI:", shown["Immersion"])
@@ -1155,18 +1156,18 @@ class KeybindIoTests(unittest.TestCase):
 
         pygame.init()
 
-    def test_named_load_keeps_legacy_json_and_caller_volume_defaults(self):
+    def test_named_load_keeps_legacy_json_and_default_volumes(self):
         from data.io import keybind_io
         from data import queries
         import pygame
         saved = {"keybinds": {"BACK": None}, "api_key": "legacy-fixture"}
         with mock.patch.object(keybind_io.os.path, "exists", return_value=True), \
                 mock.patch.object(queries, "get_settings", return_value=saved):
-            result = keybind_io.load_settings_result({"BACK": pygame.K_ESCAPE}, 0.23, 0.37)
+            result = keybind_io.load_settings_result({"BACK": pygame.K_ESCAPE})
         self.assertIsNone(result.keybinds["BACK"])
         self.assertEqual(result.values["gemini_api_key"], saved["api_key"])
-        self.assertEqual(result.values["sfx_volume"], 0.23)
-        self.assertEqual(result.values["music_volume"], 0.37)
+        for name in ("sfx_volume", "music_volume"):
+            self.assertEqual(result.values[name], settings_schema.defaults()[name])
 
     def test_named_load_preserves_whole_file_fallback_for_malformed_keybinds(self):
         from data.io import keybind_io
@@ -1175,10 +1176,9 @@ class KeybindIoTests(unittest.TestCase):
         defaults = {"BACK": pygame.K_ESCAPE}
         with mock.patch.object(keybind_io.os.path, "exists", return_value=True), \
                 mock.patch.object(queries, "get_settings", return_value={"keybinds": {"BACK": []}, "num_players": 7}):
-            result = keybind_io.load_settings_result(defaults, 0.23, 0.37)
+            result = keybind_io.load_settings_result(defaults)
         self.assertEqual(result.keybinds, defaults)
-        self.assertEqual(result.values["num_players"], settings_schema.defaults()["num_players"])
-        self.assertEqual(result.values["music_volume"], 0.37)
+        self.assertEqual(result.values, settings_schema.defaults())
 
     def test_older_keybind_map_gets_new_action_default(self):
         """Adding an action must not require players to delete old settings."""

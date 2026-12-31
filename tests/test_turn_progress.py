@@ -15,7 +15,7 @@ from data.state_access import BackendState
 from map_logic.actions.player_actions import PlayerActionError
 from map_logic.ai import ai_air_orders, ai_letters, ai_movement, ai_settings
 from map_logic.system32 import turn_manager, turn_processor
-from screens.game import map_input
+from screens.game import map as map_module, map_input
 from screens.game.map import Map
 from ui.panels import turn_progress
 
@@ -227,7 +227,7 @@ class TurnCounterTests(unittest.TestCase):
                 self.assertEqual((refresh.completed, refresh.total), (0, expected))
 
     def test_only_the_desktop_progress_display_lowers_the_frame_rate(self):
-        for thinking, web, model_work, expected in ((False, False, 0, None), (True, False, 0, turn_processor.c.TURN_PROGRESS_FPS),
+        for thinking, web, model_work, expected in ((False, False, 0, None), (True, False, 0, map_module.TURN_PROGRESS_FPS),
                                                     (True, True, 0, None), (True, False, 3, None)):
             with self.subTest(thinking=thinking, web=web, model_work=model_work), \
                     mock.patch("screens.game.map.IS_WEB", web):

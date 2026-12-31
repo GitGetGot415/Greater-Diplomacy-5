@@ -7,6 +7,7 @@ import data.constants as c
 from data import queries
 from data.ai_providers import PROVIDERS
 from data.io import settings_schema, standalone_game
+from data.io.starting_defaults import get_starting_value
 from data.number_utils import count_label
 from ui.dialogs import pickers
 from ui.rendering.font_manager import fonts
@@ -15,6 +16,18 @@ from ui.bars import ui_bars
 from ui import dialogs
 from map_logic.ai import ai_handler
 from screens.menus.keybinds import default_keybinds
+
+
+# The provider selected when the AI is turned on and no provider was used before.
+AI_MODE_REENABLE_FALLBACK = get_starting_value("ai_defaults", "reenable_mode")
+MIN_TARGET_FPS = 20
+MAX_TARGET_FPS = 120
+MIN_AI_THREADS = 1
+MAX_AI_THREADS = 16
+# The immersion levels, in order. MAJOR sits between FULL and ABSOLUTE: the
+# model drives the countries a player actually notices, which is great-power
+# diplomacy at a fraction of what ABSOLUTE costs.
+AI_IMMERSION_LEVELS = ("LITE", "FULL", "MAJOR", "ABSOLUTE")
 
 MAX_API_KEY_LENGTH = 200
 MAX_MODEL_NAME_LENGTH = 150
@@ -288,7 +301,7 @@ def render_settings_buttons(settings_screen):
         zoom_span = c.MAX_COMPACT_UNIT_MARKER_ZOOM - c.MIN_COMPACT_UNIT_MARKER_ZOOM
         slider_ys = [GENERAL_FIRST_SLIDER_Y + index * GENERAL_SLIDER_GAP for index in range(5)]
         screen.autosave_slider = Slider(screen.second_x, slider_ys[0], SETTINGS_SLIDER_WIDTH, autosave_interval_text(controller.autosave_interval_turns), controller.autosave_interval_turns - c.MIN_AUTOSAVE_INTERVAL_TURNS, screen.set_autosave_interval, visual_max=interval_span, allowed_max=interval_span)
-        screen.fps_slider = Slider(screen.second_x, slider_ys[1], SETTINGS_SLIDER_WIDTH, f"Max FPS: {controller.target_fps}", (controller.target_fps - c.MIN_TARGET_FPS) / (c.MAX_TARGET_FPS - c.MIN_TARGET_FPS), screen.set_fps)
+        screen.fps_slider = Slider(screen.second_x, slider_ys[1], SETTINGS_SLIDER_WIDTH, f"Max FPS: {controller.target_fps}", (controller.target_fps - MIN_TARGET_FPS) / (MAX_TARGET_FPS - MIN_TARGET_FPS), screen.set_fps)
         screen.checkerboard_gradient_slider = Slider(screen.second_x, slider_ys[2], SETTINGS_SLIDER_WIDTH, f"Checkerboard Gradient: {controller.checkerboard_gradient_strength:.2f}", controller.checkerboard_gradient_strength, screen.set_checkerboard_gradient, visual_max=c.MAX_CHECKERBOARD_GRADIENT_STRENGTH, allowed_max=c.MAX_CHECKERBOARD_GRADIENT_STRENGTH)
         screen.checkerboard_speed_slider = Slider(screen.second_x, slider_ys[3], SETTINGS_SLIDER_WIDTH, f"Checkerboard Speed: {controller.checkerboard_scroll_speed:g}", controller.checkerboard_scroll_speed, screen.set_checkerboard_speed, visual_max=c.MAX_CHECKERBOARD_SCROLL_SPEED, allowed_max=c.MAX_CHECKERBOARD_SCROLL_SPEED)
         screen.compact_unit_marker_zoom_slider = Slider(screen.second_x, slider_ys[4], SETTINGS_SLIDER_WIDTH, f"{COMPACT_MARKER_ZOOM_LABEL}: {zoom:.1f}×", zoom - c.MIN_COMPACT_UNIT_MARKER_ZOOM, screen.set_compact_unit_marker_zoom, visual_max=zoom_span, allowed_max=zoom_span, click_track=True)
@@ -324,13 +337,13 @@ def render_settings_buttons(settings_screen):
                     screen.elements.append(Button(default_x, box_y, "small", "blue", "Default", screen.reset_model_default))
             # MAJOR lets the LLM drive diplomacy for the countries a player notices,
             # between FULL's human-facing diplomacy and ABSOLUTE's every country.
-            screen.elements.extend(make_option_buttons([(SETTINGS_X + index * SETTINGS_AI_PROVIDER_STEP_X, SETTINGS_AI_IMMERSION_Y, level, f"{level} AI") for index, level in enumerate(c.AI_IMMERSION_LEVELS)], screen.set_ai_immersion_level, screen.ai_immersion_level, size=(108, 32), color="red"))
+            screen.elements.extend(make_option_buttons([(SETTINGS_X + index * SETTINGS_AI_PROVIDER_STEP_X, SETTINGS_AI_IMMERSION_Y, level, f"{level} AI") for index, level in enumerate(AI_IMMERSION_LEVELS)], screen.set_ai_immersion_level, screen.ai_immersion_level, size=(108, 32), color="red"))
             label_font = fonts.get("normal")
             screen.elements.append(ai_info_button(
                 SETTINGS_AI_IMMERSION_LABEL, SETTINGS_AI_IMMERSION_INFO_TEXT,
                 SETTINGS_X + label_font.size(SETTINGS_AI_IMMERSION_LABEL)[0] + SETTINGS_INFO_GAP_X,
                 SETTINGS_AI_IMMERSION_Y - SETTINGS_AI_LABEL_OFFSET_Y, label_font.get_height()))
-            screen.ai_thread_slider = Slider(SETTINGS_SECOND_X + 38, SETTINGS_AI_THREAD_Y, SETTINGS_SLIDER_WIDTH, f"Maximum AI Threads: {screen.ai_threads}", (screen.ai_threads - c.MIN_AI_THREADS) / (c.MAX_AI_THREADS - c.MIN_AI_THREADS), screen.set_ai_threads)
+            screen.ai_thread_slider = Slider(SETTINGS_SECOND_X + 38, SETTINGS_AI_THREAD_Y, SETTINGS_SLIDER_WIDTH, f"Maximum AI Threads: {screen.ai_threads}", (screen.ai_threads - MIN_AI_THREADS) / (MAX_AI_THREADS - MIN_AI_THREADS), screen.set_ai_threads)
             screen.elements.append(screen.ai_thread_slider)
             screen.elements.append(make_toggle_button(SETTINGS_X, SETTINGS_AI_INJECTION_Y, SETTINGS_OPTION_SIZE, SETTINGS_INFO["prompt_injection_protection"][0], screen.prompt_injection_protection, screen.toggle_prompt_injection_protection))
             screen.elements.append(screen.setting_info_button("prompt_injection_protection", SETTINGS_INFO_X, SETTINGS_AI_INJECTION_Y, SETTINGS_OPTION_SIZE[1]))
@@ -416,7 +429,7 @@ class Settings(Screen):
         self.prompt_injection_protection = self.controller.prompt_injection_protection
         self.ai_modes = self.AI_MODES
 
-        self.last_ai_mode = self.ai_mode if self.ai_mode != "OFF" else c.AI_MODE_REENABLE_FALLBACK
+        self.last_ai_mode = self.ai_mode if self.ai_mode != "OFF" else AI_MODE_REENABLE_FALLBACK
 
         self.fullscreen = False
 
@@ -683,7 +696,7 @@ class Settings(Screen):
 
     def set_ai_threads(self, val):
         # Scale 0.0-1.0 to MIN_AI_THREADS-MAX_AI_THREADS
-        threads = c.MIN_AI_THREADS + int(val * (c.MAX_AI_THREADS - c.MIN_AI_THREADS))
+        threads = MIN_AI_THREADS + int(val * (MAX_AI_THREADS - MIN_AI_THREADS))
         self.ai_threads = threads
         self.controller.ai_threads = threads
         if self.ai_thread_slider is not None:
@@ -839,7 +852,7 @@ class Settings(Screen):
         self.save_settings()
 
     def set_fps(self, val):
-        fps = int(c.MIN_TARGET_FPS + (val * (c.MAX_TARGET_FPS - c.MIN_TARGET_FPS)))
+        fps = int(MIN_TARGET_FPS + (val * (MAX_TARGET_FPS - MIN_TARGET_FPS)))
         self.controller.target_fps = fps
         if self.fps_slider is not None:
             self.fps_slider.text = f"Max FPS: {fps}"

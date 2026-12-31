@@ -472,7 +472,7 @@ class OllamaTests(NoNetworkTestCase):
 
     def test_a_schema_becomes_the_format_of_a_listed_model(self):
         schema = {"type": "object", "properties": {"message": {"type": "string"}}}
-        listed = c.OLLAMA_JSON_SUPPORTED_MODELS[0]
+        listed = ai_handler.OLLAMA_JSON_SUPPORTED_MODELS[0]
         self._patch(ai_settings, "get_model", lambda mode: listed)
         for sent_schema, expected in ((schema, schema), (None, "json")):
             with self.subTest(schema=sent_schema):

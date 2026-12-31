@@ -310,8 +310,9 @@ def get_ai_threads():
 
     # Local import: avoids a circular import with map_logic.ai.ai_settings.
     from map_logic.ai import ai_settings
-    return (c.DEFAULT_AI_THREADS_LOCAL if ai_settings.get_ai_mode() in LOCAL_PROVIDERS
-            else c.DEFAULT_AI_THREADS)
+    if ai_settings.get_ai_mode() in LOCAL_PROVIDERS:
+        return starting_defaults.get_starting_value("ai_defaults", "local_threads")
+    return starting_defaults.get_starting_value("settings_config.json", "ai_threads")
 
 
 def get_settings(): return _load_cached_json("settings")

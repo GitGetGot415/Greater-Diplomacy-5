@@ -35,6 +35,11 @@ from map_logic.territory import ownership
 from map_logic.diplomacy.puppet_actions import apply_puppet_release, plan_puppet_release
 
 
+# A war that the model pushes for while answering a proposal is filed as a request,
+# and reconsidered next turn against the ordinary rules.
+AI_REQUEST_REASON_LENGTH = 120
+
+
 def toggle_diplomacy_action(context, player_name, target_name, action_type, custom_msg="", timer=0, parameters=None):
     """Queues (or cancels) an OUTGOING proposal aimed at target_name.
 
@@ -758,7 +763,7 @@ def _retaliate_war_declaration(move):
     requests = nation_data[move.country].setdefault("ai_requests", [])
     requests.append({
         "action": "WAR_DECLARATION", "target": move.target,
-        "reason": move.reply.get("message", "")[:c.AI_REQUEST_REASON_LENGTH],
+        "reason": move.reply.get("message", "")[:AI_REQUEST_REASON_LENGTH],
         "turn": queries.get_total_turns(move.world_state.time_manager),
     })
     log_global_event(

@@ -59,6 +59,10 @@ from map_logic.actions import unit_actions
 from ui.information import feedback_text, tooltip, ui_info_popup
 from data.number_utils import count_label
 
+
+# Only the progress display changes while the AI thinks. Fewer frames leave more time for the turn.
+TURN_PROGRESS_FPS = 20
+
 MAX_Y_TILT_FACTOR = 0.0 # The maximum compression of the Y axis (0.6 = 60% of original height)
 
 
@@ -802,7 +806,7 @@ class Map(StateAccess, Screen):
         """
         if IS_WEB or not self.session.ai_is_thinking or turn_progress.threads_panel_available(self):
             return None
-        return c.TURN_PROGRESS_FPS
+        return TURN_PROGRESS_FPS
 
     def update_country_centers(self):
         """Calculates new label centers and text blobs for the map."""

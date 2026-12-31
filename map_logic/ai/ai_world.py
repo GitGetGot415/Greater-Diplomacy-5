@@ -341,7 +341,7 @@ class AIWorld:
                     other_owner = other_u.get("owner")
                     if (other_owner not in opposing and queries.are_at_war(owner, other_owner, nation_data)
                             and (visible is None or queries.is_unit_visible_to(other_u, viewer, prov, nation_data))):
-                        base_str *= c.AI_BORDER_DISTRACTION_MULTIPLIER
+                        base_str *= ai_tuning.AI_BORDER_DISTRACTION_MULTIPLIER
                         break
                 strength += base_str
 
@@ -361,7 +361,7 @@ class AIWorld:
 
         my_total = (self.alliance_strength(ai_nation)
                     + self.econ_power(ai_nation) / c.ECONOMY_POWER_DIVISOR
-                    + self.enemy_distraction(target_nation) * c.AI_ENEMY_DISTRACTION_WEIGHT)
+                    + self.enemy_distraction(target_nation) * ai_tuning.AI_ENEMY_DISTRACTION_WEIGHT)
         target_total = max(1.0, self.alliance_strength(target_nation)
                            + self.econ_power(target_nation) / c.ECONOMY_POWER_DIVISOR)
 
@@ -622,7 +622,7 @@ class AIWorld:
                                 if other in self.nation_data and other not in c.UNPLAYABLE_NATIONS)
         my_total = (self.alliance_strength(viewer)
                     + self.econ_power(viewer) / c.ECONOMY_POWER_DIVISOR
-                    + enemy_distraction * c.AI_ENEMY_DISTRACTION_WEIGHT)
+                    + enemy_distraction * ai_tuning.AI_ENEMY_DISTRACTION_WEIGHT)
         target_total = max(1.0, sum(self.perceived_military(viewer, member) for member in enemy_side)
                            + self.perceived_econ(viewer, enemy) / c.ECONOMY_POWER_DIVISOR)
 

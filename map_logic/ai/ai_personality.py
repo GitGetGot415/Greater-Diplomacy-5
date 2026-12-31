@@ -18,9 +18,14 @@ Stdlib and `data` only, so it imports under Pyodide.
 
 import hashlib
 
-import data.constants as c
 from map_logic.ai import ai_tuning
 from data.number_utils import clamp_float
+
+
+# Seed every nation's procedural temperament is derived from. A scenario stores
+# its own on first use, so changing this only affects scenarios that never had
+# one; changing it will not reroll personalities in a save already underway.
+DEFAULT_AI_PERSONALITY_SEED = "greater-diplomacy-5"
 
 #: All 0.0-1.0. Kept deliberately few: each one has to earn its keep by being
 #: read somewhere that visibly changes play.
@@ -73,10 +78,10 @@ def scenario_seed(scenario_settings, *, persist=True):
     temperament in a save already in progress.
     """
     if scenario_settings is None:
-        return c.DEFAULT_AI_PERSONALITY_SEED
+        return DEFAULT_AI_PERSONALITY_SEED
     seed = scenario_settings.get("ai_personality_seed")
     if not seed:
-        seed = c.DEFAULT_AI_PERSONALITY_SEED
+        seed = DEFAULT_AI_PERSONALITY_SEED
         if persist:
             scenario_settings["ai_personality_seed"] = seed
     return seed
