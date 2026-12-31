@@ -282,6 +282,29 @@ class QueuedFlightMapTests(QueuedFlightFixture, unittest.TestCase):
             map_renderer.draw_map_screen(game, surface)
             path.assert_not_called()
 
+    def test_the_automate_movement_button_shows_the_new_orders(self):
+        self.set_up_flights()
+        game = runtime_map()
+        fighter = game.world.id_to_province[1]["units"][0]
+        fighter["order"] = dict(IDLE)
+        game.secondary_mode = "UNITS"
+        game._presentation_cache_revision += 1
+        surface = pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
+        screen = automation_screen.Automation_Screen(game)
+
+        def give_order(_context, *, countries):
+            self.assertEqual(countries, ["A"])
+            fighter["order"] = {"type": "AIR_ATTACK", "base_id": 1, "target_id": 2}
+
+        with patch.object(order_arrows, "draw_split_movement_path") as path:
+            map_renderer.draw_map_screen(game, surface)
+            path.assert_not_called()
+            with patch.object(automation_screen, "ask_yes_no", side_effect=lambda _title, _text, answer: answer(True)), \
+                    patch.object(automation_logic.ai_movement, "process_ai_unit_orders", side_effect=give_order):
+                screen.confirm_then(automation_screen.automate_player_movement, "Fixture question")
+            map_renderer.draw_map_screen(game, surface)
+            path.assert_called_once()
+
     def test_a_queued_flight_survives_save_and_load(self):
         self.set_up_flights()
         game, fighter, _rocket = patrol_world()

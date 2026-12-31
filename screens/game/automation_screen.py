@@ -98,8 +98,9 @@ class Automation_Screen(Screen):
         def answered(confirmed):
             if confirmed and self.can_edit_realtime():
                 changed = action(self.map_screen)
-                if action in (clear_player_construction, automate_player_construction):
-                    # Rebuild cached training markers after construction queue changes.
+                if action in (clear_player_construction, automate_player_construction, automate_player_movement):
+                    # Rebuild cached training markers after construction queue changes, and stored
+                    # arrows after new orders. Automated movement can also load cargo, which changes supply.
                     self.map_screen.invalidate_map_presentation_cache()
                 elif action is clear_player_movement and changed:
                     # Remove the stored arrows and mission badges of the stopped units.
