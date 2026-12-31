@@ -12,7 +12,7 @@ import data.constants as c
 import mod_loader
 from data import mod_changes, mod_code, queries
 from data.io import mod_assets
-from data.platform import IS_WEB, downloads_dir, sync_persisted_dir
+from data.platform import downloads_dir, sync_persisted_dir
 from screens.editors.function_browser import FunctionBrowser
 from screens.editors.mod_maker_list import ListDrag
 from ui import dialogs, sound_effects
@@ -57,11 +57,11 @@ class Page:
         raise NotImplementedError
 
     def top_buttons(self):
-        """(label, color, callback) of the buttons between the search and the list."""
+        """The rows of buttons between the search and the list. Each button is (label, color, callback)."""
         return ()
 
     def bottom_buttons(self):
-        """(label, color, callback) of the buttons below the list."""
+        """The rows of buttons below the list, as in top_buttons."""
         return ()
 
     def item_menu(self, key):
@@ -464,8 +464,31 @@ The code runs after the Rules category of the same mod.
 To run new code, save the mod, turn it on in the Mods screen, and restart the game."""
 
 
+FILES_HELP_TEXT = """You can make files and folders with any name and type, such as main.py, main.js, or notes.txt. A name without an extension becomes a code file of the type of this mod. Right-click a file to rename or delete it. Drag a file to move it.
+
+TYPE
+The type decides which file the game starts. The game does not run the code files of the other type, so a mod can keep both. A mod without code files needs no start file, and its other changes still work.
+
+PYTHON
+- Needs main.py. The game starts only this file.
+- Other .py files run if main.py imports them. A new file gets its import in main.py. The game checks every .py file, so a mistake in one of them stops the mod.
+- Can change almost every function and constant of the game, use events such as the end of a turn, and add new things.
+- Works on the desktop and on the web.
+- Can harm the computer of a player who imports the mod. The Restricted setting blocks its direct use of files, programs, and the network, but it is not complete protection.
+
+JAVASCRIPT
+- Needs main.js. The game runs only this file, so other .js files do nothing.
+- Can change the rules of the game and the results of {functions} functions. Find Function and Find Constant show them.
+- Cannot use events, screens, images, files, programs, or the network. This makes it safer for the players who import your mod.
+- Has no dates and no random numbers, and the game stops code that runs for too long.
+- Works only on the desktop.
+
+OTHER FILES
+The game does not use files such as notes.txt or README.md. They stay in the mod when you export it."""
+
+
 class CodePage(Page):
-    """The files in the mod's code folder. The game runs the Python files or main.js. The player can also edit them in another program."""
+    """The files in the mod's code folder, and the language that the game runs. The player can also edit the files in another program."""
     HAS_ROWS = False
     BUTTON_W = 130
     BUTTON_GAP = 8
@@ -587,22 +610,30 @@ class CodePage(Page):
         return code.is_folder_changed(name) if name in code.folders else code.is_changed(key)
 
     def top_buttons(self):
-        return () if self.item is None else (("New File", "green", self.start_new_file), ("New Folder", "green", self.start_new_folder))
+        return (((f"Type: {mod_loader.LANGUAGES[self.maker.code.language]}", "blue", self.next_language),),
+                (("?", None, self.show_files_help), ("New File", "green", self.start_new_file), ("New Folder", "green", self.start_new_folder)))
 
     def bottom_buttons(self):
-        return () if self.item is None else (("Delete Code", "red", self.start_delete),)
+        return ((("Delete Code", "red", self.start_delete),),) if self.maker.code.files or self.maker.code.folders else ()
+
+    def next_language(self):
+        """Change which file the game starts."""
+        self.maker.code.next_language()
+        self._checked = None
+        self.maker.refresh_ui()
+
+    def show_files_help(self):
+        dialogs.show_info("Files", FILES_HELP_TEXT.format(functions=len(mod_code.script_functions())), align="left")
 
     def item_menu(self, path):
-        code = self.maker.code
-        name = code.name(path)
-        return (("Rename", lambda: self.start_rename(name), not code.is_fixed(name)),
-                ("Delete", lambda: self.start_delete_item(name), path != code.main))
+        name = self.maker.code.name(path)
+        return ("Rename", lambda: self.start_rename(name), True), ("Delete", lambda: self.start_delete_item(name), True)
 
     def problem(self):
         if self.field and self._problem and self._checked == (self.item, self.field.text):
             line, message = self._problem
             return f"Line {line}: {message}"
-        return None
+        return self.maker.code.start_problem
 
     # -- the search in the open file ------------------------------------ #
 
@@ -684,25 +715,17 @@ class CodePage(Page):
     def is_typing(self):
         return self.field is not None and self.field.active
 
-    def create(self, file_name=mod_code.MAIN_FILE):
-        self.maker.code.add(mod_loader.create_code_file(self.maker.mod.id, file_name))
-        sync_persisted_dir(c.MODS_DIR)
-        self.maker.read_state()
-        self.maker.select_item(self.maker.code.main)
-
-    def _ask_name(self, title, on_name, initial="", folder="", *, is_file):
-        """Ask for a name. The name of a file can have any extension."""
+    def _ask_name(self, title, on_name, initial="", folder=""):
+        """Ask for the name of a file or a folder."""
         def is_valid_char(char):
-            if is_file:
-                return char.isprintable() and not mod_loader.ILLEGAL_FILE_NAME_CHARS.search(char)
-            return char.isascii() and (char.isalnum() or char == "_")
+            return char.isprintable() and not mod_loader.ILLEGAL_FILE_NAME_CHARS.search(char)
 
         dialogs.ask_string(title, f"Name, in {folder}:" if folder else "Name:", lambda name: on_name(name.strip()) if name and name.strip() else None,
                            initial=initial, allow_empty=False, is_valid_char=is_valid_char, max_length=self.MAX_NAME_LENGTH)
 
     def start_new_file(self):
         """Ask for the name of a new file."""
-        self._ask_name("New File", self.new_file, folder=self.folder, is_file=True)
+        self._ask_name("New File", self.new_file, folder=self.folder)
 
     def new_file(self, name):
         code, folder = self.maker.code, self.folder
@@ -717,7 +740,7 @@ class CodePage(Page):
 
     def start_new_folder(self):
         """Ask for the name of a new folder."""
-        self._ask_name("New Folder", self.new_folder, folder=self.folder, is_file=False)
+        self._ask_name("New Folder", self.new_folder, folder=self.folder)
 
     def new_folder(self, name):
         code, folder = self.maker.code, self.folder
@@ -731,9 +754,8 @@ class CodePage(Page):
 
     def start_rename(self, name):
         """Ask for the new name of a file or a folder."""
-        is_file = name not in self.maker.code.folders
-        title = "Rename File" if is_file else "Rename Folder"
-        self._ask_name(title, lambda new_name: self.rename(name, new_name, title), initial=name.rsplit("/", 1)[-1], is_file=is_file)
+        title = "Rename Folder" if name in self.maker.code.folders else "Rename File"
+        self._ask_name(title, lambda new_name: self.rename(name, new_name, title), initial=name.rsplit("/", 1)[-1])
 
     def rename(self, name, new_name, title):
         code = self.maker.code
@@ -756,7 +778,7 @@ class CodePage(Page):
         else:
             code.delete_file(code.path(name))
         self._fields = {path: field for path, field in self._fields.items() if path in code.paths}
-        self._files_changed(self.item if self.item in code.files else code.main)
+        self._files_changed(self.item if self.item in code.files else None)
 
     def _files_changed(self, path):
         """Show the new imports in the files, and open a file. The change of each file is one step for undo."""
@@ -792,7 +814,7 @@ class CodePage(Page):
         self.maker.select_item(None)
 
     def show_help(self):
-        dialogs.show_info("Code Help", SCRIPT_HELP_TEXT if self.maker.code.uses_javascript else CODE_HELP_TEXT, align="left")
+        dialogs.show_info("Code Help", SCRIPT_HELP_TEXT if self.maker.code.language == "javascript" else CODE_HELP_TEXT, align="left")
 
     def find_function(self, *, constants=False):
         """Open the search for functions or constants. The first time, it reads the game's code."""
@@ -807,7 +829,7 @@ class CodePage(Page):
     def add_code(self, item, kind):
         """Add the code for an event, a function, or a constant to the open file."""
         field = self.field
-        text, caret = (mod_code.add_script_code(field.text, item, kind, field.selection) if self.maker.code.uses_javascript
+        text, caret = (mod_code.add_script_code(field.text, item, kind, field.selection) if self.maker.code.language == "javascript"
                        else mod_code.add_constant(field.text, item, kind, field.selection) if item.is_constant
                        else mod_code.add_snippet(field.text, item, kind))
         field.apply_edit(text, caret)
@@ -820,21 +842,16 @@ class CodePage(Page):
         if self.is_unsaved(path) != was_unsaved:
             self.maker.refresh_ui()
 
-    @property
-    def _runs(self):
-        """Whether the game runs the open file."""
-        return self.item.endswith(".py") or self.item == self.maker.code.main
-
     def _check(self):
         """Look for the first mistake in a file that the game runs."""
         code, text = self.maker.code, self.field.text
-        if not self._runs:
+        if not code.is_run(self.item):
             self._problem = None
-        elif code.uses_javascript:
+        elif code.language == "javascript":
             self._problem = mod_code.script_problem(text)
         else:
             self._problem = (mod_loader.code_problem(text)
-                             or mod_code.import_problem(text, code.name(self.item), [code.name(path) for path in code.paths]))
+                             or mod_code.import_problem(text, code.name(self.item), [code.name(path) for path in code.files]))
         self._checked = self.item, text
         self.field.error_line = self._problem[0] if self._problem else None
 
@@ -849,11 +866,6 @@ class CodePage(Page):
         maker = self.maker
         maker.code.refresh()
         if self.item is None:
-            maker.elements.append(maker.button(rect.x, rect.y + 34, 200, "green", "Create Code", self.create, preset="small"))
-            button = maker.button(rect.x + 200 + self.BUTTON_GAP, rect.y + 34, 200, "green", "Create JavaScript",
-                                  lambda: self.create(mod_code.SCRIPT_FILE), preset="small")
-            button.disabled = IS_WEB
-            maker.elements.append(button)
             return
         text = maker.code.texts.get(self.item)
         x, y = maker.content_rect.right - self.HELP_W, maker.content_rect.y
@@ -862,7 +874,7 @@ class CodePage(Page):
         for label, callback in (("Find Function", self.find_function), ("Find Constant", lambda: self.find_function(constants=True))):
             x -= self.BUTTON_W
             button = maker.button(x, y, self.BUTTON_W, "blue", label, callback, preset="small")
-            button.disabled = text is None or not self._runs
+            button.disabled = text is None or not maker.code.is_run(self.item)
             maker.elements.append(button)
             x -= self.BUTTON_GAP
         if text is None:

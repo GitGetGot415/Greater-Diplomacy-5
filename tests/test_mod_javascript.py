@@ -202,7 +202,7 @@ class JavaScriptModTests(unittest.TestCase):
 
     def start(self, code, mod_id="probe", **data):
         """Start the game with a mod."""
-        write_mod_file(mod_id, "mod.json", {})
+        write_mod_file(mod_id, "mod.json", {"language": "javascript"})
         write_mod_file(mod_id, "code/main.js", code)
         for name, changes in data.items():
             write_mod_file(mod_id, f"data/{name}.json", changes)
@@ -249,7 +249,7 @@ class JavaScriptModTests(unittest.TestCase):
         self.assertEqual((c.TRUCK_ATK, mod_loader.describe_mod("probe")["restart"]), (7, "off"))
 
     def test_the_sandbox_setting_does_not_apply(self):
-        write_mod_file("probe", "mod.json", {"sandbox": "on"})
+        write_mod_file("probe", "mod.json", {"language": "javascript", "sandbox": "on"})
         write_mod_file("probe", "code/main.js", "")
         mod_loader.set_mod_enabled("probe", True)
         mod_loader.set_mod_sandboxed("probe", False)
@@ -266,7 +266,7 @@ class JavaScriptModTests(unittest.TestCase):
     def test_multiplayer_compares_the_code(self):
         def copy_of(code, manifest=None):
             mod_id = mod_loader.create_mod(f"Copy {len(mod_loader.mod_folders())}")
-            write_mod_file(mod_id, "mod.json", manifest or {})
+            write_mod_file(mod_id, "mod.json", {"language": "javascript", **(manifest or {})})
             write_mod_file(mod_id, "code/main.js", code)
             return mod_loader.read_mod(mod_loader.mod_path(mod_id))
 
@@ -276,13 +276,22 @@ class JavaScriptModTests(unittest.TestCase):
         # The code changes rules, so a mod cannot say that it is only cosmetic.
         self.assertFalse(copy_of("", {"cosmetic": True}).cosmetic)
 
-    def test_a_mod_uses_one_language_and_web_has_no_javascript(self):
+    def test_the_language_decides_which_code_the_game_reads(self):
+        path = mod_loader.mod_path("both")
+        write_mod_file("both", "code/main.js", "let a = 1;\n")
+        write_mod_file("both", "code/main.py", "A = 1\n")
+        write_mod_file("both", "code/helper.py", "not python (")
         write_mod_file("both", "mod.json", {})
-        write_mod_file("both", "code/main.js", "")
-        write_mod_file("both", "code/helper.py", "")
-        self.assertIn("one language", mod_loader.read_mod(mod_loader.mod_path("both")).error)
-        os.remove(os.path.join(mod_loader.mod_path("both"), "code", "helper.py"))
-        self.assertIsNone(mod_loader.read_mod(mod_loader.mod_path("both")).error)
+        self.assertIn("helper.py", mod_loader.read_mod(path).error)
+        for language in ("Python", "", None, ["python"]):
+            write_mod_file("both", "mod.json", {"language": language})
+            self.assertIn("language", mod_loader.read_mod(path).error)
+        write_mod_file("both", "mod.json", {"language": "javascript"})
+        mod = mod_loader.read_mod(path)
+        self.assertEqual((mod.error, mod.script, mod.code_files), (None, "let a = 1;\n", []))
+        # A change to a file that the game does not read makes no difference in multiplayer.
+        write_mod_file("both", "code/main.py", "A = 2\n")
+        self.assertEqual(mod_loader.read_mod(path).gameplay_hash, mod.gameplay_hash)
         with mock.patch.object(mod_loader.sys, "platform", "emscripten"):
             self.assertIn("desktop", mod_loader.read_mod(mod_loader.mod_path("both")).error)
 
@@ -320,7 +329,7 @@ class JavaScriptModTests(unittest.TestCase):
         self.assertEqual(line, "RESULT " + str({"cost_materials": 200, "cost_fuel": 7, "time": 3}) + " 4 100")
 
     def test_the_mod_maker_opens_and_keeps_the_code(self):
-        write_mod_file("probe", "mod.json", {})
+        write_mod_file("probe", "mod.json", {"language": "javascript"})
         write_mod_file("probe", "code/main.js", "let a = 1;\n")
         screen = mod_maker.ModMakerScreen()
         screen.open("probe", category="code")
@@ -346,7 +355,7 @@ class EditorTests(unittest.TestCase):
     def open(self, *files):
         self.surface = app_harness.boot()[1]
         use_temp_mods(self)
-        write_mod_file("probe", "mod.json", {})
+        write_mod_file("probe", "mod.json", {"language": "javascript"})
         for name in files:
             write_mod_file("probe", f"code/{name}", "")
         screen = mod_maker.ModMakerScreen()
@@ -358,26 +367,26 @@ class EditorTests(unittest.TestCase):
     def button(screen, label):
         return next(element for element in screen.elements if getattr(element, "text", None) == label)
 
-    def test_create_javascript_makes_a_mod_that_loads(self):
+    def test_a_new_main_file_makes_a_mod_that_loads(self):
         screen = self.open()
-        self.button(screen, "Create JavaScript").callback()
+        screen.page.new_file("main")
+        self.assertTrue(screen.save())
         screen.draw(self.surface)
         self.assertEqual((screen.item, screen.page.field.language), (screen.code.path("main.js"), code_field.JAVASCRIPT))
         mod = mod_loader.read_mod(mod_loader.mod_path("probe"))
         self.assertEqual((mod.error, mod.script), (None, mod_loader.STARTER_SCRIPT))
         self.assertFalse(self.button(screen, "Find Function").disabled)
 
-    def test_a_mod_keeps_one_language(self):
-        code = self.open("main.js", "notes.txt").code
-        for name in ("war", "main.py", "more.js"):
-            self.assertIsNotNone(code.new_file_error(name))
-        self.assertIsNone(code.new_file_error("more.txt"))
-        self.assertIsNotNone(code.rename_error("notes.txt", "notes.py"))
-        self.assertTrue(code.is_fixed("main.js"))
-        code = self.open("main.py", "notes.txt").code
-        self.assertIsNotNone(code.new_file_error("main.js"))
-        self.assertIsNotNone(code.rename_error("notes.txt", "main.js"))
-        self.assertIsNone(code.new_file_error("other.js"))
+    def test_a_javascript_mod_can_have_every_other_file(self):
+        screen = self.open("main.js", "notes.txt")
+        code = screen.code
+        self.assertEqual(code.name(code.new_file("war")), "war.js")
+        for name in ("main.py", "more.py"):
+            code.new_file(name)
+        self.assertIsNone(code.rename_error("notes.txt", "notes.py"))
+        self.assertTrue(screen.save())
+        mod = mod_loader.read_mod(mod_loader.mod_path("probe"))
+        self.assertEqual((mod.error, mod.script, mod.code_files), (None, "", []))
 
     @unittest.skipUnless(HAS_ENGINE, "QuickJS is not installed")
     def test_the_editor_finds_the_line_of_a_mistake(self):

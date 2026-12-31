@@ -153,17 +153,17 @@ class CodePageTests(PageCase):
         with open(path, encoding="utf-8") as f:
             return f.read()
 
-    def test_create_code_adds_a_file_that_the_tab_shows(self):
+    def test_a_mod_without_code_shows_no_files_and_takes_a_new_one(self):
         screen = self.open("code")
         screen.draw(self.surface)
-        self.assertEqual(screen.items(), [])
-        next(el for el in screen.elements if getattr(el, "text", None) == "Create Code").callback()
+        self.assertEqual((screen.items(), screen.item, screen.page.problem()), ([], None, None))
+        with self.answer("main"):
+            next(el for el in screen.elements if getattr(el, "text", None) == "New File").callback()
         screen.draw(self.surface)
         self.assertEqual([label for label, _path in screen.items()], ["main.py"])
         self.assertEqual(self.shown(screen), mod_loader.STARTER_CODE)
-        self.assertFalse(screen.has_unsaved_changes())
+        self.assertTrue(screen.save())
         self.assertIsNone(mod_loader.read_mod(screen.mod.path).error)
-        self.assertNotIn("Create Code", [getattr(el, "text", None) for el in screen.elements])
 
     def press_delete(self, screen, *answers):
         """Press Delete Code and give one answer to each popup."""
@@ -197,7 +197,7 @@ class CodePageTests(PageCase):
         self.assertEqual(screen.items(), [])
         self.assertEqual(screen.manifest["author"], "Not Saved")
         labels = [getattr(el, "text", None) for el in screen.elements]
-        self.assertIn("Create Code", labels)
+        self.assertIn("New File", labels)
         self.assertNotIn("Delete Code", labels)
         mod = mod_loader.read_mod(screen.mod.path)
         self.assertEqual((mod.error, mod.has_code, list(mod.assets)), (None, False, ["images/By Hand.png"]))
@@ -263,8 +263,7 @@ class CodePageTests(PageCase):
                 self.assertEqual(self.shown(screen), "MINE = 1\n" if answer is None else expected)
 
     def test_a_mistake_shows_its_line_and_the_mod_stays_editable(self):
-        screen = self.open("code")
-        screen.page.create()
+        screen = self.make_files("main.py")
         screen.page.update()
         self.assertIsNone(screen.page.field.error_line)
         with mock.patch.object(screen.page, "CHECK_DELAY_MS", 0):
@@ -281,8 +280,7 @@ class CodePageTests(PageCase):
         self.assertEqual(self.shown(self.open("code")), code)
 
     def test_escape_leaves_the_field_before_it_closes_the_mod_maker(self):
-        screen = self.open("code")
-        screen.page.create()
+        screen = self.make_files("main.py")
         screen.page.field.active = True
         escape = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0, unicode="")
         screen.handle_back_key()
@@ -293,7 +291,7 @@ class CodePageTests(PageCase):
 
     def test_a_new_file_is_imported_and_saved_with_the_mod(self):
         screen = self.open("code")
-        screen.page.create()
+        screen.page.new_file("main")
         main = screen.item
         with mock.patch.object(dialogs, "ask_string", side_effect=lambda _title, _text, done, **_options: done("economy")):
             next(el for el in screen.elements if getattr(el, "text", None) == "New File").callback()
@@ -311,7 +309,7 @@ class CodePageTests(PageCase):
         write_mod_file(self.mod_id, "code/main.py", "from modding import on\n")
         write_mod_file(self.mod_id, "code/more/names.py", "A = 1\n")
         screen = self.open("code")
-        for name in ("main", "MAIN", "more", "on", "1st", "class"):
+        for name in ("main", "MAIN", "main.py", "MORE.", ".hidden", "con"):
             with self.subTest(name=name), mock.patch.object(dialogs, "show_error") as show_error:
                 screen.page.new_file(name)
                 show_error.assert_called_once()
@@ -340,14 +338,12 @@ class CodePageTests(PageCase):
         with mock.patch.object(dialogs, "ask_string", side_effect=lambda _title, _text, done, **_options: done(name)):
             self.choose(screen, path, "Rename")
 
-    def test_only_a_right_click_on_a_file_opens_its_menu_and_main_must_stay(self):
+    def test_only_a_right_click_on_a_file_opens_its_menu(self):
         write_mod_file(self.mod_id, "code/main.py", "")
         screen = self.open("code")
         menu = self.file_menu(screen, screen.item)
         screen.draw(self.surface)
-        self.assertEqual({row.text: row.disabled for row in menu.rows}, {"Rename": True, "Delete": True})
-        self.click(screen, menu.rows[0].rect.center)
-        self.assertIs(screen.menu, menu)
+        self.assertEqual({row.text: row.disabled for row in menu.rows}, {"Rename": False, "Delete": False})
         self.assertFalse(screen.has_unsaved_changes())
         self.assertFalse(screen.has_secondary_action_at((screen.list_rect.centerx, screen.list_rect.bottom - 100)))
         screen.select_category("units")
@@ -411,7 +407,7 @@ class CodePageTests(PageCase):
         write_mod_file(self.mod_id, "code/more/names.py", "")
         screen = self.open("code")
         path = next(path for label, path in screen.items() if label == "war.py")
-        for name in ("main", "MORE", "1st", "class"):
+        for name in ("main", "MAIN", "con", "end."):
             with self.subTest(name=name), mock.patch.object(dialogs, "show_error") as show_error:
                 self.rename(screen, path, name)
                 show_error.assert_called_once()
@@ -530,7 +526,7 @@ class CodePageTests(PageCase):
     def test_a_drag_that_cannot_work_changes_nothing(self):
         screen = self.make_files("main.py", "a.py", "more/a.py", "more/deep/b.py")
         labels = self.labels(screen)
-        for name, target, errors in (("main.py", "more", 1), ("a.py", "more", 1), ("more", "more/deep", 0), ("more/a.py", "more", 0), ("a.py", "a.py", 0)):
+        for name, target, errors in (("a.py", "more", 1), ("more", "more/deep", 0), ("more/a.py", "more", 0), ("a.py", "a.py", 0)):
             with self.subTest(name=name, target=target), mock.patch.object(dialogs, "show_error") as show_error:
                 self.drag(screen, name, self.row(screen, target).center)
                 self.assertEqual(show_error.call_count, errors)
@@ -766,21 +762,88 @@ class CodePageTests(PageCase):
     def test_names_that_a_file_cannot_have(self):
         screen = self.make_files("main.py", "war.py", "notes.txt", "more/x.py")
         code = screen.code
-        for name in ("notes.txt", "NOTES.txt", "war", "more.py", "2.py", "class.py", ".hidden", "end.", "con.txt", "main.py"):
+        for name in ("notes.txt", "NOTES.txt", "war", ".hidden", "end.", "con.txt", "main.py"):
             with self.subTest(name=name):
                 self.assertIsNotNone(code.new_file_error(name))
-        for name in ("war.txt", "more.md", "2.txt", "class.java", "a.b.c"):
+        for name in ("war.txt", "more.py", "2.py", "class.py", "main.js", "my file.py", "class.java", "a.b.c"):
             with self.subTest(name=name):
                 self.assertIsNone(code.new_file_error(name))
-        # The game needs main.py for every other Python file.
-        write_mod_file(self.mod_id, "code/main.py", "")
-        for name in ("main.py", "war.py", "more/x.py"):
-            os.remove(os.path.join(screen.code.folder, name))
-        code = self.open("code").code
-        self.assertIsNotNone(code.new_file_error("war"))
-        self.assertIsNotNone(code.rename_error("notes.txt", "notes.py"))
-        self.assertIsNone(code.new_file_error("main"))
-        self.assertIsNone(code.new_file_error("other.txt"))
+
+    def test_the_player_can_do_anything_with_the_files_that_start_a_mod(self):
+        screen = self.make_files("main.py", "main.js", "more/__init__.py")
+        for name, new_name in (("main.py", "old main.py"), ("main.js", "main.py"), ("more/__init__.py", "x.txt"), ("old main.py", "main.js")):
+            screen.page.rename(name, new_name, "Rename File")
+        self.drag(screen, "main.js", self.row(screen, "more").center)
+        self.assertTrue(screen.save())
+        self.assertEqual(set(self.code_files()), {"main.py", "more/x.txt", "more/main.js"})
+        for name in ("main.py", "more/x.txt", "more/main.js"):
+            screen.page.delete_item(name)
+        self.assertEqual((screen.item, screen.items()), (None, []))
+        screen.draw(self.surface)
+        self.assertTrue(screen.save())
+        mod = mod_loader.read_mod(screen.mod.path)
+        self.assertEqual((mod.error, mod.has_code), (None, False))
+
+    def test_a_mod_without_its_start_file_reports_that_and_stays_editable(self):
+        screen = self.make_files("main.py", "war.py")
+        screen.page.delete_item("main.py")
+        self.assertEqual(screen.code.name(screen.item), "war.py")
+        self.assertIn("main.py is missing", screen.page.problem())
+        self.assertTrue(screen.save())
+        info = mod_loader.describe_mod(self.mod_id)
+        self.assertEqual((info["valid"], info["editable"], info["error"]), (False, True, screen.page.problem()))
+        screen = self.open("code")
+        self.assertEqual(self.labels(screen), ["war.py"])
+        screen.page.rename("war.py", "main.py", "Rename File")
+        self.assertIsNone(screen.page.problem())
+        self.assertTrue(screen.save())
+        self.assertIsNone(mod_loader.read_mod(screen.mod.path).error)
+
+    def test_main_imports_only_files_that_python_can_import(self):
+        screen = self.make_files("main.py")
+        code = screen.code
+        code.texts[code.main] = "sea = 1\n"
+        for name in ("1st", "class", "my file.py", "sea", "__init__"):
+            screen.page.new_file(name)
+            self.assertEqual((code.texts[code.main], code.texts[screen.item]), ("sea = 1\n", ""), name)
+        code.texts[code.main] = ""
+        screen.page.rename("1st.py", "first", "Rename File")
+        self.assertEqual(code.texts[code.main], "from . import first\n")
+        code.new_folder("more")
+        code.texts[code.path("sea.py")] = "from .first import A\n"
+        code.move("first.py", "more")
+        self.assertEqual((code.texts[code.main], code.texts[code.path("sea.py")]), ("from .more import first\n", "from .more.first import A\n"))
+        # The other file keeps its import, so that the editor can show the mistake.
+        code.rename("more", "my folder")
+        self.assertEqual((code.texts[code.main], code.texts[code.path("sea.py")]), ("", "from .more.first import A\n"))
+        code.rename("my folder", "less")
+        self.assertEqual(code.texts[code.main], "from .less import first\n")
+        code.rename("sea.py", "class")
+        self.assertIn("class.py", self.labels(self.reopened(screen)))
+
+    def reopened(self, screen):
+        self.assertTrue(screen.save())
+        return self.open("code")
+
+    def test_the_type_of_the_mod_waits_for_save_and_decides_the_start_file(self):
+        write_mod_file(self.mod_id, "mod.json", {"author": "Someone", "unknown": 1})
+        screen = self.make_files("main.py", "main.js", "notes.txt")
+        kept = mod_loader.read_mod(screen.mod.path).manifest
+        for language in ("javascript", "python"):
+            next(el for el in screen.elements if str(getattr(el, "text", "")).startswith("Type: ")).callback()
+            self.assertEqual((screen.code.language, screen.code.name(screen.code.main)), (language, mod_loader.START_FILES[language]))
+            self.assertTrue(screen.has_unsaved_changes())
+            screen.draw(self.surface)
+            self.assertTrue(screen.save())
+            self.assertFalse(screen.has_unsaved_changes())
+            mod = mod_loader.read_mod(screen.mod.path)
+            self.assertEqual((mod.language, bool(mod.code_files), mod.script is not None), (language, language == "python", language == "javascript"))
+            find = {}
+            for name in ("main.py", "main.js", "notes.txt"):
+                screen.select_item(screen.code.path(name))
+                find[name] = not next(el for el in screen.elements if getattr(el, "text", None) == "Find Function").disabled
+            self.assertEqual(find, {name: name == mod_loader.START_FILES[language] for name in find})
+        self.assertEqual({key: mod.manifest.get(key) for key in kept}, kept)
 
     def test_a_file_that_is_not_text_can_move_but_not_change(self):
         screen = self.make_files("main.py", "more/x.py", "a.txt", ".hidden")
@@ -793,7 +856,6 @@ class CodePageTests(PageCase):
         screen.select_item(screen.code.path("one.png"))
         self.assertIsNone(screen.page.field)
         screen.draw(self.surface)
-        self.assertIsNotNone(screen.code.rename_error("one.png", "one.py"))
 
         # The two files change places, and a new text file gets the old name of one of them.
         for name, new_name in (("one.png", "three.png"), ("two.png", "one.png"), ("three.png", "two.png")):
@@ -880,17 +942,19 @@ class CodePageTests(PageCase):
         self.assertEqual(self.read(paths["war.py"]), mod_code.NEW_FILE_CODE)
 
     def test_the_help_button_opens_the_help(self):
-        screen = self.open("code")
-        screen.page.create()
-        with mock.patch.object(dialogs, "show_info") as show_info:
-            next(el for el in screen.elements if getattr(el, "text", None) == "?").callback()
-        show_info.assert_called_once()
+        screen = self.make_files("main.py")
+        titles = []
+        for button in [el for el in screen.elements if getattr(el, "text", None) == "?"]:
+            with mock.patch.object(dialogs, "show_info") as show_info:
+                button.callback()
+            show_info.assert_called_once()
+            titles.append(show_info.call_args.args[0])
+        self.assertEqual(sorted(titles), ["Code Help", "Files"])
 
     def test_a_picked_constant_goes_to_the_caret_or_below_the_code(self):
         for _step in mod_code.function_steps() if not mod_code.all_constants() else ():
             pass
-        screen = self.open("code")
-        screen.page.create()
+        screen = self.make_files("main.py")
         item = next(item for item in mod_code.useful_constants() if item.name == "COMBAT_WIDTH")
         field = screen.page.field
         field.apply_edit("x = 5\n", 5)
@@ -903,8 +967,7 @@ class CodePageTests(PageCase):
         self.assertIsNone(mod_loader.code_problem(field.text))
 
     def test_a_picked_function_goes_into_the_open_file_as_one_undo_step(self):
-        screen = self.open("code")
-        screen.page.create()
+        screen = self.make_files("main.py")
         before = self.shown(screen)
         item = mod_code.useful_functions()[0]
         screen.page.add_code(item, "after")

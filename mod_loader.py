@@ -6,8 +6,7 @@ A mod is a folder in mods/. The folder name is the mod's ID and the name that th
         mod.json        author, description, and other details
         data/           optional JSON changes to the game's content (data/mod_changes.py applies them)
         assets/         optional art and sounds that replace the game's files with the same path
-        code/main.py    optional Python that uses the modding module
-        code/main.js    optional JavaScript in place of Python (mod_javascript.py runs it)
+        code/           optional code. The game starts main.py, or main.js in a mod with the language "javascript"
 
 A mod without code can run nothing on the player's computer.
 
@@ -17,6 +16,8 @@ mod.json keys, all optional:
     author, description          text for the Mods screen
     sandbox      "auto" follows the player's Restricted setting (default), "on" always restricts the mod,
                  and "off" asks the player to make it Unrestricted
+    language     "python" starts code/main.py, which uses the modding module (default). "javascript" runs only code/main.js
+                 (mod_javascript.py). The game never runs the files of the other language
     cosmetic     true when the mod's code changes only what one player sees or hears
     code_order   the order in which the Mod Maker lists the code files. It changes nothing in the game
     game_version and targets             written by Export, to find code that changed since then
@@ -101,6 +102,10 @@ MOD_FILE = "mod.json"
 DATA_DIR, ASSETS_DIR, CODE_DIR = "data", "assets", "code"
 CODE_START = "main"
 SCRIPT_FILE = f"{CODE_START}.js"
+#: {language of a mod's code: the name that the player sees}
+LANGUAGES = {"python": "Python", "javascript": "JavaScript"}
+#: {language: the file in the code folder that the game starts}
+START_FILES = {"python": f"{CODE_START}.py", "javascript": SCRIPT_FILE}
 SANDBOX_CHOICES = ("auto", "on", "off")
 #: Data files that change no rules, so players in one multiplayer game can have different ones.
 COSMETIC_DATA = {"text", "research_display"}
@@ -126,9 +131,9 @@ class Mod:
     path: str
     manifest: dict = field(default_factory=dict)
     data: dict = field(default_factory=dict)
-    #: The Python files
+    #: The files of a mod with the language Python
     code_files: list = field(default_factory=list)
-    #: The text of code/main.js, or None. A mod has Python or JavaScript, not both.
+    #: The text of code/main.js in a mod with the language JavaScript, or None
     script: str = None
     #: The mod_javascript.Engine that runs the script. mod_changes.apply_rules makes it.
     engine: object = field(default=None, repr=False, compare=False)
@@ -139,6 +144,8 @@ class Mod:
     #: The game functions that the code changes
     targets: list = field(default_factory=list)
     error: str = None
+    #: Whether the Mod Maker can open this mod. read_mod reads the code last, so an error in the code still leaves the rest.
+    editable: bool = False
 
     @property
     def name(self):
@@ -150,9 +157,8 @@ class Mod:
         return bool(self.code_files) or self.script is not None
 
     @property
-    def editable(self):
-        """Whether the Mod Maker can open this mod. read_mod reads the code last, so an error in the code still leaves the rest."""
-        return self.error is None or self.has_code
+    def language(self):
+        return self.manifest.get("language", "python")
 
     @property
     def sandbox_request(self):
@@ -301,22 +307,40 @@ def read_mod(path):
                 if extension.lower() == ".json":
                     mod.data[stem] = _read_json(os.path.join(data_dir, name), f"{DATA_DIR}/{name}")
         mod.assets = _asset_files(os.path.join(path, ASSETS_DIR))
-        script_path = os.path.join(path, CODE_DIR, SCRIPT_FILE)
-        if os.path.isfile(script_path):
-            mod.script = read_source(script_path)
-        mod.code_files = _code_files(path)
-        if mod.script is not None:
-            if mod.code_files:
-                raise modding.ModError(f"{CODE_DIR}/ has {SCRIPT_FILE} and Python files. Use one language in a mod.")
-            if sys.platform == "emscripten":
-                raise modding.ModError("JavaScript mods work only in the desktop version of the game")
-            mod.code_hash = _code_hash(path, [script_path])
-        elif mod.code_files:
-            mod.code_hash = _code_hash(path, mod.code_files)
-            _read_targets(mod)
+        mod.editable = True
+        _read_code(mod)
     except (OSError, UnicodeDecodeError, modding.ModError) as error:
         mod.error = str(error)
     return mod
+
+
+def _read_code(mod):
+    """Read the code in the mod's language. The other files in the code folder do nothing."""
+    root = os.path.join(mod.path, CODE_DIR)
+    files = {os.path.relpath(file, root).replace(os.sep, "/"): file
+             for folder, _folders, names in os.walk(root) for file in (os.path.join(folder, name) for name in names)}
+    problem = start_problem(mod.language, files)
+    if problem:
+        raise modding.ModError(problem)
+    if START_FILES[mod.language] not in files:
+        return
+    if mod.language == "javascript":
+        if sys.platform == "emscripten":
+            raise modding.ModError("JavaScript mods work only in the desktop version of the game")
+        mod.script = read_source(files[SCRIPT_FILE])
+        mod.code_hash = _code_hash(mod.path, [files[SCRIPT_FILE]])
+        return
+    mod.code_files = sorted(file for name, file in files.items() if name.lower().endswith(".py"))
+    mod.code_hash = _code_hash(mod.path, mod.code_files)
+    _read_targets(mod)
+
+
+def start_problem(language, names):
+    """Why the code of a mod cannot start, or None. `names` are the files in its code folder. A mod without code has no problem."""
+    start = START_FILES[language]
+    if start in names or not any(name.lower().endswith((".py", ".js")) for name in names):
+        return None
+    return f"{CODE_DIR}/{start} is missing. A {LANGUAGES[language]} mod needs this file."
 
 
 def _asset_files(directory):
@@ -347,6 +371,8 @@ def read_manifest(path):
             raise modding.ModError(f"{MOD_FILE}: {key} must be text")
     if manifest.get("sandbox", "auto") not in SANDBOX_CHOICES:
         raise modding.ModError(f"{MOD_FILE}: sandbox must be auto, on, or off")
+    if manifest.get("language", "python") not in tuple(LANGUAGES):
+        raise modding.ModError(f"{MOD_FILE}: language must be {' or '.join(LANGUAGES)}")
     if not isinstance(manifest.get("targets", {}), dict):
         raise modding.ModError(f"{MOD_FILE}: targets must be a JSON object")
     return manifest
@@ -464,30 +490,11 @@ def hello(controller):
 STARTER_SCRIPT = "// Code of this mod. The game runs it after you turn the mod on and restart the game.\n"
 
 
-def create_code_file(mod_id, file_name=f"{CODE_START}.py"):
-    """Add a starter code/main.py or code/main.js if the mod has none. Returns the file's path."""
-    path = os.path.join(mod_path(mod_id), CODE_DIR, file_name)
-    if not os.path.isfile(path):
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(STARTER_SCRIPT if file_name == SCRIPT_FILE else STARTER_CODE)
-    return path
-
-
 def delete_code(mod_id):
     """Delete the mod's code folder and everything in it. Code that already runs stays until the game restarts."""
     path = os.path.join(mod_path(mod_id), CODE_DIR)
     if os.path.lexists(path):
         shutil.rmtree(path)
-
-
-def _code_files(path):
-    root = os.path.join(path, CODE_DIR)
-    files = [os.path.join(folder, name) for folder, _folders, names in os.walk(root)
-             for name in names if name.lower().endswith(".py")]
-    if files and not any(os.path.isfile(os.path.join(root, name)) for name in (f"{CODE_START}.py", SCRIPT_FILE)):
-        raise modding.ModError(f"{CODE_DIR}/{CODE_START}.py is missing")
-    return sorted(files)
 
 
 def _code_hash(path, code_files):

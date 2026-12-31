@@ -29,7 +29,7 @@ from ui.navigation.screen import Screen
 from ui.rendering import symbol_loader
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
-from ui.widgets.ui_elements import Button, TextField, draw_pixel_background, make_back_button
+from ui.widgets.ui_elements import Button, TextField, draw_pixel_background, make_back_button, make_info_button
 
 # The mod that the player opened last in this session. Edit buttons in the game open this mod.
 _open_mod = None
@@ -200,8 +200,7 @@ class ModMakerScreen(ModalScreen):
         self.data = copy.deepcopy(self.mod.data)
         #: {name of a game asset: the file that replaces it, or an image that is not saved yet}
         self.files = dict(self.mod.assets)
-        self.code = mod_code.CodeDraft(os.path.join(self.mod.path, mod_loader.CODE_DIR), self.mod.code_files,
-                                        self.mod.manifest.get("code_order", ()))
+        self.code = mod_code.CodeDraft(os.path.join(self.mod.path, mod_loader.CODE_DIR), self.mod.language, self.mod.manifest.get("code_order", ()))
         self._remember_saved()
         self._pages = {}
         self.content = mod_maker_items.DraftContent(self)
@@ -316,9 +315,10 @@ class ModMakerScreen(ModalScreen):
             # Another program can change mod.json, so keep the keys that this screen does not show.
             details = {key: text for key, text in self.manifest.items() if key != "name"}
             manifest = {**mod_loader.read_mod(self.mod.path).manifest, **details}
-            manifest.pop("code_order", None)
-            if self.code.order:
-                manifest["code_order"] = self.code.order
+            for key, value, default in (("language", self.code.language, "python"), ("code_order", self.code.order, [])):
+                manifest.pop(key, None)
+                if value != default:
+                    manifest[key] = value
             mod_loader.write_manifest(self.mod.path, manifest)
             mod_loader.write_mod_data(self.mod.id, self.data)
             self._write_files()
@@ -706,7 +706,7 @@ class ModMakerScreen(ModalScreen):
         if self.category == "details":
             return rects
         area = self.list_rect
-        above, below = (self.LIST_BUTTON_STEP if buttons else 0 for buttons in self._list_buttons())
+        above, below = (self.LIST_BUTTON_STEP * len(rows) for rows in self._list_buttons())
         top = self.search.rect.bottom + self.LIST_PAD + above
         rects["items"] = pygame.Rect(area.x, top, area.width, area.bottom - self.LIST_PAD - below - top)
         if self.page.HAS_ROWS if self.page else not self.shows_research:
@@ -828,18 +828,26 @@ class ModMakerScreen(ModalScreen):
                           icon=self._icon(key, self.category))
             self.item_rows[key] = row
             self.add_pane_row("items", row)
-        search = self.search.rect
-        for buttons, y in zip(self._list_buttons(), (search.bottom + self.LIST_PAD, rect.bottom + self.LIST_PAD // 2)):
-            # The buttons of one group share the width of the list.
-            step = (search.width + self.LIST_PAD) // max(1, len(buttons))
-            for index, (label, color, callback) in enumerate(buttons):
-                self.elements.append(self.button(search.x + index * step, y, step - self.LIST_PAD, color, label, callback))
+        for rows, y in zip(self._list_buttons(), (self.search.rect.bottom + self.LIST_PAD, rect.bottom + self.LIST_PAD // 2)):
+            for index, buttons in enumerate(rows):
+                self._add_list_buttons(y + index * self.LIST_BUTTON_STEP, buttons)
+
+    def _add_list_buttons(self, y, buttons):
+        """Add one row of buttons. They share the width of the list, but a "?" button at the left is only a square."""
+        x, right = self.search.rect.x, self.search.rect.right + self.LIST_PAD
+        if buttons[0][0] == "?":
+            self.elements.append(make_info_button(x, y, buttons[0][2]))
+            x += c.SIZES["scenario_setting_info"][0] + self.LIST_PAD
+            buttons = buttons[1:]
+        step = (right - x) // len(buttons)
+        for index, (label, color, callback) in enumerate(buttons):
+            self.elements.append(self.button(x + index * step, y, step - self.LIST_PAD, color, label, callback))
 
     def _list_buttons(self):
-        """The buttons above and below the list."""
+        """The rows of buttons above and below the list."""
         if self.category in mod_maker_items.KINDS:
             word = mod_maker_items.KINDS[self.category][0]
-            return ((f"New {word}", "green", lambda: mod_maker_items.start_new_item(self)),), ()
+            return (((f"New {word}", "green", lambda: mod_maker_items.start_new_item(self)),),), ()
         return (self.page.top_buttons(), self.page.bottom_buttons()) if self.page else ((), ())
 
     def _search(self, _text):

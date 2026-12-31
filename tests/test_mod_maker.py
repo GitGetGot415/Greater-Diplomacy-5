@@ -482,15 +482,6 @@ class ModMakerTests(ModMakerScreenTestCase):
         self.assertTrue(maker.save())
         self.assertEqual(self.controller.states["MOD_MAKER"].mod.name, "folder")
 
-    def test_the_starter_code_file_loads_and_never_replaces_code(self):
-        path = mod_loader.create_code_file(self.mod_id)
-        self.assertIsNone(mod_loader.read_mod(mod_loader.mod_path(self.mod_id)).error)
-        with open(path, "w", encoding="utf-8") as f:
-            f.write("MINE = 1\n")
-        mod_loader.create_code_file(self.mod_id)
-        with open(path, encoding="utf-8") as f:
-            self.assertEqual(f.read(), "MINE = 1\n")
-
 
 class NewItemEditorTests(ModMakerScreenTestCase):
     """The player adds a unit or building, and changes its levels, research, and image."""
