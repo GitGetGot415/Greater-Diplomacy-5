@@ -10,12 +10,12 @@ from ui.widgets.text_utils import fit_text, wrap_text
 from ui.information import tooltip
 from ui.bars import ui_bars, resource_hud, view_mode_buttons
 from ui.panels import army_panel
-from ui.panels.unit_commands import (
-    UnitCommandControls, _AirMissionSelectScreen,
-    PANEL_Y, PANEL_HEIGHT, PANEL_INSET, PANEL_BORDER_COLOR, SCROLLBAR_WIDTH,
-    UNIT_ROW_X_OFFSET, UNIT_ICON_SIZE, ACTION_START_OFFSET_X, MAP_CLICK_DRAG_THRESHOLD,
-    AIR_MISSION_CHOICES, AIR_MISSION_ICONS,
+from ui.panels.aircraft_commands import AIR_MISSION_CHOICES, AIR_MISSION_ICONS, _AirMissionSelectScreen
+from ui.panels.unit_command_rows import (
+    ACTION_START_OFFSET_X, MAP_CLICK_DRAG_THRESHOLD, PANEL_BORDER_COLOR, PANEL_HEIGHT, PANEL_INSET, PANEL_Y,
+    SCROLLBAR_WIDTH, UNIT_ICON_SIZE, UNIT_ROW_X_OFFSET,
 )
+from ui.panels.unit_commands import UnitCommandControls
 from screens.game import map_input
 from ui.background_styles import ORDERS_PANEL_STYLES
 from ui.widgets import pixel_art, ui_elements
@@ -35,7 +35,7 @@ from data.io import country_io
 # The reference layout gets its density from a compact command header and one
 # narrow roster row per unit. The second header row holds the unambiguous batch
 # commands which operate on the current map selection. Row and command icon
-# layout is shared with Tactical Orders in ui.panels.unit_commands.
+# layout is shared with Tactical Orders in ui.panels.unit_command_rows.
 PANEL_BOTTOM_INSET = 8
 HEADER_TITLE_OFFSET_Y = 7
 HEADER_META_OFFSET_Y = 36

@@ -15,10 +15,8 @@ from data import queries
 from ui.widgets.text_utils import fit_text
 from ui.bars import ui_bars, resource_hud, view_mode_buttons
 from ui.panels import sidebar_info
-from ui.panels.unit_commands import (
-    UnitCommandControls, PANEL_Y, PANEL_INSET, PANEL_BORDER_COLOR, SCROLLBAR_WIDTH,
-    MAP_CLICK_DRAG_THRESHOLD,
-)
+from ui.panels.unit_command_rows import MAP_CLICK_DRAG_THRESHOLD, PANEL_BORDER_COLOR, PANEL_INSET, PANEL_Y, SCROLLBAR_WIDTH
+from ui.panels.unit_commands import UnitCommandControls
 from screens.game import map_input
 from ui.background_styles import ORDERS_PANEL_STYLES
 from ui.widgets import ui_elements

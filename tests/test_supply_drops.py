@@ -400,7 +400,7 @@ class SupplyDropOrderTests(TransportFixture, TestCase):
         self.assertEqual(len(buttons), len(c.AIR_MISSION_CHOICES))
         self.assertEqual(set(c.AIR_MISSION_HELP), {mission for mission, _label, _icon in c.AIR_MISSION_CHOICES})
         for button, (mission, _label, _icon) in zip(buttons, c.AIR_MISSION_CHOICES, strict=True):
-            with self.subTest(mission=mission), patch("ui.panels.unit_commands.dialogs.show_info") as info:
+            with self.subTest(mission=mission), patch("ui.panels.aircraft_commands.dialogs.show_info") as info:
                 self.assertFalse(button.disabled)
                 button.callback()
                 self.assertEqual(info.call_args.args, c.AIR_MISSION_HELP[mission])
