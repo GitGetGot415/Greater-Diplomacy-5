@@ -402,6 +402,14 @@ class EditorTests(unittest.TestCase):
         self.assertIn("missing", screen.page.problem())
 
     @unittest.skipUnless(HAS_ENGINE, "QuickJS is not installed")
+    def test_the_template_runs_and_changes_nothing_until_the_player_edits_it(self):
+        costs = {"manpower": 3, "materials": 100, "fuel": 7}
+        for source, materials in ((mod_loader.STARTER_SCRIPT, 100), (mod_loader.STARTER_SCRIPT.replace("*= 1;", "*= 0.5;"), 50)):
+            engine = mod_javascript.Engine(source, mod_changes.base_rules())
+            self.assertEqual((engine.changed_constants, list(engine.functions)), ({}, ["get_building_cost"]))
+            self.assertEqual(engine.call("get_building_cost", costs, ["Probe", None]), {**costs, "materials": materials})
+
+    @unittest.skipUnless(HAS_ENGINE, "QuickJS is not installed")
     def test_the_code_for_every_function_and_constant_changes_nothing_and_has_no_mistake(self):
         source = mod_loader.STARTER_SCRIPT
         for item in (*mod_code.script_functions(), *mod_code.useful_constants()):

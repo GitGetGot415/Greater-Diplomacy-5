@@ -487,7 +487,14 @@ def hello(controller):
 '''
 
 
-STARTER_SCRIPT = "// Code of this mod. The game runs it after you turn the mod on and restart the game.\n"
+STARTER_SCRIPT = '''// Code of this mod. The game runs it after you turn the mod on and restart the game.
+
+// The number multiplies the materials that every building costs. 1 changes nothing, and 0.8 makes them 20% cheaper.
+after("get_building_cost", (result, building, country) => {
+    result.materials *= 1;
+    return result;
+});
+'''
 
 
 def delete_code(mod_id):
