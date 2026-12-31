@@ -62,7 +62,7 @@ TIME_RECT = DATE_RECT.move(DATE_RECT.width + OVERLAY_BUTTON_GAP, 0)
 
 #: The time that each turn takes, in the preview and in the exported video.
 DEFAULT_TURN_SECONDS = 1.0
-MIN_TURN_SECONDS, MAX_TURN_SECONDS = 0.05, 300
+MIN_TURN_SECONDS, MAX_TURN_SECONDS = 0.01, 600
 #: The longest and the default time that frontline numbers and the glow take to appear or disappear, and the steps of its slider, in seconds.
 MAX_FRONT_FADE = 2
 DEFAULT_FRONT_FADE = 0.1
