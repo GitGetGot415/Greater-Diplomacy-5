@@ -914,13 +914,6 @@ class FolderListState(Screen):
     def managed_dir(self):
         raise NotImplementedError
 
-    def list_folders(self, directory=None):
-        """Lists a directory's entries, creating it first if it is missing."""
-        directory = self.managed_dir if directory is None else directory
-        if not os.path.exists(directory):
-            os.makedirs(directory)
-        return os.listdir(directory)
-
     # ---------------------------------------------------------------- #
     #                         RENAME / DELETE                          #
     # ---------------------------------------------------------------- #

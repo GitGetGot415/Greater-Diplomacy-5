@@ -247,11 +247,6 @@ class Messages_Screen(Screen):
             return diplomacy_messages.SYSTEM_NOTICE_AUTHOR
         return queries.get_country_display_name(country, nation_data, use_library=True)
 
-    @property
-    def compose_enabled(self):
-        """Whether the player can write to the selected country now."""
-        return not self.compose_field.disabled
-
     def accept_proposal(self, target):
         custom_msg = self.compose_text.strip()
         player_diplomacy_actions.handle_accept_req(self.map_screen, target, custom_msg)

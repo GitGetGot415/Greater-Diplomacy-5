@@ -33,12 +33,12 @@ EXCLUDED_SOURCE_FILES = ("screens/game/custom_battle.py", "screens/game/custom_b
                          "screens/game/tactical_orders.py", "screens/game/tactical_retreat.py")
 # Music and its synthesizers are selected separately. Other excluded assets are
 # the GD5 menu's title, scenery, and portraits, every unit art style except classic, tactical battle art,
-# and the Assets screen's art and copyright notes.
+# and the Assets screen's art.
 EXCLUDED_ASSETS = (
     MUSIC_ASSET_DIR, "assets/beepbox", "assets/ultrabox",
     "assets/backgrounds/Title.png", "assets/images/The Sign.png", "assets/images/Left Ground.png",
     "assets/images/Right Ground.png", distribution_asset_path(CHARACTERS_DIR),
-    "assets/battles", "assets/art", "assets/copyright", "assets/unused",
+    "assets/battles", "assets/art",
 ) + tuple(f"{ASSETS_ROOT_DIR}/{style}" for style in c.UNIT_ART_STYLES if style != "classic")
 
 

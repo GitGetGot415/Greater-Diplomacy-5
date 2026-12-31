@@ -10,7 +10,6 @@ from ui.widgets.ui_elements import (Button, draw_resource_string, draw_combat_st
 from ui.rendering.font_manager import fonts
 from ui.rendering import symbol_loader
 from data import mod_changes, queries, research_display
-from ui.bars import ui_bars
 from ui.background_styles import RESEARCH_PANEL_STYLES
 from map_logic import politics
 from ui.widgets.text_utils import wrap_text

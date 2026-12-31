@@ -418,13 +418,6 @@ def is_playable(nation, nation_data):
     return nation_data.get(nation, {}).get("is_playable", False)
 
 
-def is_foreign_playable(owner, player_country, nation_data):
-    """Returns True if the owner is a valid, playable foreign nation."""
-    if player_country not in nation_data:
-        return False
-    return owner != player_country and owner in nation_data and nation_data[owner].get("is_playable", False)
-
-
 def is_ai_commanded(context, country):
     """Whether the AI, and no human player, gives this country's units their orders this turn."""
     session_state = session_for(context)

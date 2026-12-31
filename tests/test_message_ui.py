@@ -395,13 +395,13 @@ class ConversationInteractionTests(unittest.TestCase):
 
         self.assertEqual(draw_mail_badge(), ["2"])
         open_conversation("First country")
-        self.assertTrue(screen.compose_enabled)
+        self.assertFalse(screen.compose_field.disabled)
         self.assertEqual(draw_mail_badge(), ["1"])
 
         open_conversation("Second country")
         self.assertEqual(screen.selected_recipient, "B")
         self.assertEqual([row["msg_data"]["content"] for row in screen.processed_messages], ["Other conversation"])
-        self.assertFalse(screen.compose_enabled)
+        self.assertTrue(screen.compose_field.disabled)
         self.assertFalse(screen.text_input_active)
         for action in (screen.send_message, screen.open_trade):
             button = next(element for element in screen.elements if element.callback == action)
@@ -445,7 +445,7 @@ class ConversationInteractionTests(unittest.TestCase):
 
         self.assertEqual(screen.selected_recipient, dm.GAME_NOTICE_CONTACT)
         self.assertEqual(len(screen.processed_messages), 2)
-        self.assertFalse(screen.compose_enabled)
+        self.assertTrue(screen.compose_field.disabled)
         inbox = game.world.nation_data["P"]["inbox"]
         self.assertTrue(all(message["read"] for message in inbox[:2]))
         self.assertFalse(inbox[2]["read"])
@@ -758,7 +758,7 @@ class ConversationInteractionTests(unittest.TestCase):
                 screen = self.make_screen()
                 previous = copy.deepcopy(dm.set_pending(screen.map_screen.world.nation_data, "P", "A", "MSG:Previous turn", turns=1))
                 screen.select_recipient("A")
-                self.assertTrue(screen.compose_enabled)
+                self.assertFalse(screen.compose_field.disabled)
                 screen.additional_events(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_h, unicode="h", mod=0))
                 self.assertEqual(screen.compose_text, "h")
                 if submit_with_enter:
@@ -836,7 +836,7 @@ class ConversationInteractionTests(unittest.TestCase):
                 screen = self.make_screen(tactical=tactical)
                 dm.set_pending(screen.map_screen.world.nation_data, "P", "A", action, turns=1)
                 screen.select_recipient("A")
-                self.assertFalse(screen.compose_enabled)
+                self.assertTrue(screen.compose_field.disabled)
                 screen.additional_events(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_h, unicode="h", mod=0))
                 self.assertEqual(screen.compose_text, "")
 

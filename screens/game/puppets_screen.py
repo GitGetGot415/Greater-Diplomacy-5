@@ -941,10 +941,6 @@ class Puppet_Territory_Screen(MapOverlayScreen):
             surface.blit(font.render(f"Pending provinces: {len(pending_ids)}", True, c.UI_TEXT_LIGHT), (16, c.SCREEN_HEIGHT - 35))
 
 
-# Preserve the older screen name for callers and mods.
-Create_Integrated_Puppet_Screen = Create_Puppet_Screen
-
-
 def open_puppets_menu(map_screen):
     if map_screen.session.player_country == "Spectator":
         if (map_screen.session.is_networked

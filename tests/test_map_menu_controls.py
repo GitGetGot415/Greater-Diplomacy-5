@@ -104,7 +104,7 @@ class MapMenuControlTests(unittest.TestCase):
         game = self.map
         nation_data = game.world.nation_data
         player = game.session.player_country
-        province = next(p for p in game.world.map_data.values() if queries.is_foreign_playable(p.get("owner"), player, nation_data))
+        province = next(p for p in game.world.map_data.values() if p.get("owner") != player and queries.is_playable(p.get("owner"), nation_data))
         self.addCleanup(setattr, game, "selected_province", game.selected_province)
         self.enterContext(mock.patch.dict(nation_data, {player: copy.deepcopy(nation_data[player])}))
         for before, after in ((["One", "Two"], ["One", "Two"]), ([], ["Written while selected"])):

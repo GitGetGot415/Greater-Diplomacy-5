@@ -866,7 +866,7 @@ class ReleasedContentTests(unittest.TestCase):
     """Every name that a release wrote into saves still has a current meaning.
 
     data/migrations/released_content.py lists the names. The generator writes that shared inventory.
-    See data/migrations/MIGRATIONS.md, Released Names.
+    See documentation/migration/MIGRATIONS.md, Released Names.
     """
 
     def test_the_last_release_is_listed(self):
