@@ -22,6 +22,8 @@ locked, and the research screen shows them from late_years. Units that need a ye
 with it. "category" is the tab.
 research_display.json changes only how the research screen looks. data/research_display.py applies it.
 
+A mod's code/main.js can change the same rules as rules.json. It runs after the mod's rules.json, and mod_javascript.py runs it.
+
 A change that does not fit this version of the game is skipped and reported. It never stops the game.
 Keep imports of queries and constants inside functions: constants imports this module.
 """
@@ -32,7 +34,9 @@ import string
 import json
 from typing import NamedTuple
 
+import mod_javascript
 import mod_loader
+import modding
 from data import mod_items
 
 #: {JSON cache key: name of the mod file that changes it}
@@ -117,7 +121,7 @@ def _axis_rules(axis, ends, effects):
             for effect, (label, minimum, maximum) in effects.items() for index, end in enumerate(ends)}
 
 
-#: {name in the Game Rules section of data/constants.py: how the Mod Maker shows it}. A data mod can change only these rules.
+#: {name in the Game Rules section of data/constants.py: how the Mod Maker shows it}. Data and JavaScript can change only these rules.
 #: A dot reads a value inside a table. Every reader must use c.NAME inside a function, because a changed rule applies
 #: without a restart. Mods store the names, so a mod must change when a rule gets another name.
 RULES = {
@@ -753,22 +757,42 @@ def apply_rules(constants):
             _code_rules[name] = table[key]
         table[key] = _base_rules.setdefault(name, table[key])
     for mod in mod_loader.active_mods():
-        messages = []
-        for name, change in mod.data.get(RULES_FILE, {}).items():
-            rule = RULES.get(name)
-            if rule is None:
-                messages.append(f"rules: there is no {name}")
-                continue
-            if name not in places:
-                continue
-            table, key = places[name]
+        before = _rule_values(places)
+        messages = _change_rules(places, mod.data.get(RULES_FILE, {}), RULES_FILE)
+        if mod.script is not None:
             try:
-                table[key] = changed_value(table[key], change, rule.minimum, rule.maximum)
-            except ValueError as problem:
-                messages.append(f"rules: {name}: {problem}")
+                changes = mod_javascript.changed_constants(mod.script, _rule_values(places))
+            except (modding.ModError, ImportError) as error:
+                for name, (table, key) in places.items():
+                    table[key] = before[name]
+                mod_loader.leave_out(mod.id, error)
+                continue
+            messages += _change_rules(places, changes, mod_loader.SCRIPT_FILE)
         _report(mod.id, RULES_FILE, messages)
     for name, (table, key) in places.items():
         table[key] = _applied_rules[name] = _code_rules.get(name, table[key])
+
+
+def _rule_values(places):
+    return {name: table[key] for name, (table, key) in places.items()}
+
+
+def _change_rules(places, changes, file_name):
+    """Make the changes that one file of a mod has for the rules. Returns the messages about those that do not fit."""
+    messages = []
+    for name, change in changes.items():
+        rule = RULES.get(name)
+        if rule is None:
+            messages.append(f"{file_name}: there is no {name}")
+            continue
+        if name not in places:
+            continue
+        table, key = places[name]
+        try:
+            table[key] = changed_value(table[key], change, rule.minimum, rule.maximum)
+        except ValueError as problem:
+            messages.append(f"{file_name}: {name}: {problem}")
+    return messages
 
 
 def _report(mod_id, file_name, messages):

@@ -167,7 +167,7 @@ class Mods(ContentBrowserScreen):
         super().layout_browser()
         self.access_y = self.action_top - self.ACCESS_GAP - self.ACCESS_HEIGHT
         rect = self.regions["details"]
-        bottom = self.access_y if self.selected_info and self.selected_info["has_code"] else self.action_top
+        bottom = self.access_y if self.selected_info and self.selected_info["has_python"] else self.action_top
         rect.y = self.detail_panel.y + self.DETAIL_TEXT_Y
         rect.height = bottom - self.ACCESS_GAP - rect.y
 
@@ -195,7 +195,7 @@ class Mods(ContentBrowserScreen):
             self.add_browser_action("Export", lambda: self.call_selected(
                 lambda mod_id: file_exchange.export_mod(mod_id, game_state=self)), 1, "green")
             self.add_browser_action("Delete…", lambda: self.call_selected(self.start_delete), 2, "red")
-            if info["has_code"]:
+            if info["has_python"]:
                 self._add_access_button(info)
 
     def make_content_row(self, rect, entry):
@@ -281,7 +281,7 @@ class Mods(ContentBrowserScreen):
         if info and info["author"]:
             author = fit_text(f"by {info['author']}", fonts.get("normal"), self.regions["details"].width)
             surface.blit(fonts.get("normal").render(author, True, c.UI_TEXT_BRIGHT), (x, self.detail_panel.y + self.AUTHOR_Y))
-        if info and info["has_code"]:
+        if info and info["has_python"]:
             font, center_y = fonts.get("normal"), self.access_y + self.ACCESS_HEIGHT // 2
             note, color = self.access_note(info)
             for text, text_color, text_x in (("Access:", c.UI_TEXT_LIGHT, x), (note, color, self.access_note_x)):

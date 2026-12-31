@@ -7,6 +7,7 @@ A mod is a folder in mods/. The folder name is the mod's ID and the name that th
         data/           optional JSON changes to the game's content (data/mod_changes.py applies them)
         assets/         optional art and sounds that replace the game's files with the same path
         code/main.py    optional Python that uses the modding module
+        code/main.js    optional JavaScript in place of Python (mod_javascript.py runs it)
 
 A mod without code can run nothing on the player's computer.
 
@@ -28,9 +29,11 @@ How code loads:
    Every caller then gets the changed function, including tables and `from x import y`.
 3. run_code() runs each mod's code/main.py after the game's modules load.
 
+JavaScript loads in another way: mod_changes.apply_rules runs code/main.js each time it sets the rules of the game.
+
 The game's own files are never changed, so turning off or deleting a mod restores the game at the next start.
 
-Every mod with code is either sandboxed or unsandboxed.
+Every mod with Python is either sandboxed or unsandboxed. JavaScript cannot reach the game or the computer, so it has no such setting.
 The audit hook checks selected operations against registered module globals on the active Python call stack.
 It also checks functions defined in a sandboxed mod when timers or threads call them.
 A sandboxed mod that tries a blocked operation is turned off from the next launch on.
@@ -95,6 +98,7 @@ STATE_PATH = os.path.join(MODS_DIR, "enabled_mods.json")
 MOD_FILE = "mod.json"
 DATA_DIR, ASSETS_DIR, CODE_DIR = "data", "assets", "code"
 CODE_START = "main"
+SCRIPT_FILE = f"{CODE_START}.js"
 SANDBOX_CHOICES = ("auto", "on", "off")
 #: Data files that change no rules, so players in one multiplayer game can have different ones.
 COSMETIC_DATA = {"text", "research_display"}
@@ -102,7 +106,7 @@ COSMETIC_DATA = {"text", "research_display"}
 GAME_PACKAGES = ("data", "map_logic", "screens", "ui")
 MAIN_MODULE = "main"
 #: These run the mods, so no mod can change them.
-RESERVED_MODULES = ("mod_loader", "modding")
+RESERVED_MODULES = ("mod_loader", "modding", "mod_javascript")
 
 #: No file or folder can have these characters or names on every system. data/queries/files.py uses them too. They are
 #: here because this module runs before the game's own modules.
@@ -120,7 +124,10 @@ class Mod:
     path: str
     manifest: dict = field(default_factory=dict)
     data: dict = field(default_factory=dict)
+    #: The Python files
     code_files: list = field(default_factory=list)
+    #: The text of code/main.js, or None. A mod has Python or JavaScript, not both.
+    script: str = None
     #: Changes when the code changes. It is the code that install() loaded, also when the files change later.
     code_hash: str = ""
     #: {name of a game asset, such as "images/Stack.png": the file that replaces it}
@@ -136,7 +143,7 @@ class Mod:
 
     @property
     def has_code(self):
-        return bool(self.code_files)
+        return bool(self.code_files) or self.script is not None
 
     @property
     def editable(self):
@@ -149,8 +156,9 @@ class Mod:
 
     @property
     def cosmetic(self):
-        """Whether players in one multiplayer game can have different copies of this mod."""
-        return set(self.data) <= COSMETIC_DATA and (not self.has_code or bool(self.manifest.get("cosmetic")))
+        """Whether players in one multiplayer game can have different copies of this mod. JavaScript changes only rules."""
+        return (set(self.data) <= COSMETIC_DATA and self.script is None
+                and (not self.code_files or bool(self.manifest.get("cosmetic"))))
 
     @property
     def gameplay_hash(self):
@@ -162,7 +170,7 @@ class Mod:
 #: {mod ID: Mod} for the mods that install() loaded, in load order. Fixed until the game restarts, except that
 #: reload_data() can change the mods without code.
 _active_mods = {}
-#: {mod ID: whether it runs sandboxed} for the active mods with code.
+#: {mod ID: whether it runs sandboxed} for the active mods with Python.
 _active_sandbox = {}
 #: {mod ID: message} for mods whose code failed while it loaded.
 _broken_mods = {}
@@ -289,8 +297,17 @@ def read_mod(path):
                 if extension.lower() == ".json":
                     mod.data[stem] = _read_json(os.path.join(data_dir, name), f"{DATA_DIR}/{name}")
         mod.assets = _asset_files(os.path.join(path, ASSETS_DIR))
+        script_path = os.path.join(path, CODE_DIR, SCRIPT_FILE)
+        if os.path.isfile(script_path):
+            mod.script = read_source(script_path)
         mod.code_files = _code_files(path)
-        if mod.code_files:
+        if mod.script is not None:
+            if mod.code_files:
+                raise modding.ModError(f"{CODE_DIR}/ has {SCRIPT_FILE} and Python files. Use one language in a mod.")
+            if sys.platform == "emscripten":
+                raise modding.ModError("JavaScript mods work only in the desktop version of the game")
+            mod.code_hash = _code_hash(path, [script_path])
+        elif mod.code_files:
             mod.code_hash = _code_hash(path, mod.code_files)
             _read_targets(mod)
     except (OSError, UnicodeDecodeError, modding.ModError) as error:
@@ -461,7 +478,7 @@ def _code_files(path):
     root = os.path.join(path, CODE_DIR)
     files = [os.path.join(folder, name) for folder, _folders, names in os.walk(root)
              for name in names if name.lower().endswith(".py")]
-    if files and not os.path.isfile(os.path.join(root, f"{CODE_START}.py")):
+    if files and not any(os.path.isfile(os.path.join(root, name)) for name in (f"{CODE_START}.py", SCRIPT_FILE)):
         raise modding.ModError(f"{CODE_DIR}/{CODE_START}.py is missing")
     return sorted(files)
 
@@ -634,7 +651,7 @@ def waits_for_restart(mod):
         return "on" if enabled else "off"
     if running is not None:
         sandboxed = _effective_sandbox_setting(mod.id, mod.sandbox_request)
-        if running.code_hash != mod.code_hash or mod.has_code and sandboxed != is_mod_sandbox_active(mod.id):
+        if running.code_hash != mod.code_hash or mod.code_files and sandboxed != is_mod_sandbox_active(mod.id):
             return "changes"
     if _asset_stamps(mod.assets if enabled else {}) != _start_assets.get(mod.id, {}):
         return "changes"
@@ -659,10 +676,11 @@ def describe_mod(mod_id):
         "data": {name: list(changes) for name, changes in mod.data.items() if changes},
         "assets": list(mod.assets),
         "has_code": mod.has_code,
+        "has_python": bool(mod.code_files),
         "sandboxed": sandboxed,
         "sandbox_active": is_mod_sandbox_active(mod_id),
         "sandbox_request": mod.sandbox_request,
-        "requests_unrestricted": mod.has_code and _requests_unrestricted(mod.sandbox_request, sandboxed),
+        "requests_unrestricted": bool(mod.code_files) and _requests_unrestricted(mod.sandbox_request, sandboxed),
         "changed_targets": [] if error else changed_targets(mod),
     }
 
@@ -1037,7 +1055,7 @@ def activate(mod_ids):
             print(f"[WARN] Skipping mod '{mod_id}': {mod.error}")
             continue
         _active_mods[mod_id] = mod
-        if not mod.has_code:
+        if not mod.code_files:
             continue
         _active_sandbox[mod_id] = _effective_sandbox_setting(mod_id, mod.sandbox_request)
         modding.mod_ids[_package_name(mod_id)] = mod_id
@@ -1066,14 +1084,14 @@ def reload_data():
 
     A mod with code keeps running or stays off until the game restarts, but its data changes at once.
     """
-    running = dict(_active_mods)
+    with_code = {mod_id: mod for mod_id, mod in _active_mods.items() if mod.has_code}
     _active_mods.clear()
-    for mod_id in dict.fromkeys([*mod_folders(), *_active_sandbox]):
+    for mod_id in dict.fromkeys([*mod_folders(), *with_code]):
         mod = read_mod(mod_path(mod_id))
-        if mod_id in _active_sandbox:
-            _active_mods[mod_id] = running[mod_id]
+        if mod_id in with_code:
+            _active_mods[mod_id] = with_code[mod_id]
             if not mod.error:
-                running[mod_id].data, running[mod_id].assets = mod.data, mod.assets
+                with_code[mod_id].data, with_code[mod_id].assets = mod.data, mod.assets
             continue
         if is_mod_enabled(mod_id) and not mod.error and not mod.has_code:
             _active_mods[mod_id] = mod
@@ -1093,12 +1111,17 @@ def run_code(main_module):
             importlib.import_module(f"{_package_name(mod_id)}.{CODE_START}")
         except (Exception, SystemExit) as error:
             # Mod boundary: mod code can raise anything; the game continues without that mod.
-            _broken_mods[mod_id] = f"failed to load: {type(error).__name__}: {error}"
-            modding.forget(mod_id)
-            _active_mods.pop(mod_id)
-            _active_sandbox.pop(mod_id)
-            print(f"[WARN] Mod '{mod_id}' failed to load, so the game continues without it.")
-            _run_outside_mods(lambda error=error: traceback.print_exception(error))
+            leave_out(mod_id, error)
+
+
+def leave_out(mod_id, error):
+    """Continue without a mod whose code failed while it loaded. The Mods screen shows the error."""
+    _broken_mods[mod_id] = f"failed to load: {type(error).__name__}: {error}"
+    modding.forget(mod_id)
+    _active_mods.pop(mod_id)
+    _active_sandbox.pop(mod_id, None)
+    print(f"[WARN] Mod '{mod_id}' failed to load, so the game continues without it.")
+    _run_outside_mods(lambda: traceback.print_exception(error))
 
 
 def _prepare_main(main_module):

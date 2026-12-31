@@ -497,7 +497,7 @@ class CodePage(Page):
 
     def default_item(self):
         code = self.maker.code
-        return code.main if code.main in code.paths else None
+        return next((path for path in (code.main, code.path(mod_loader.SCRIPT_FILE)) if path in code.paths), None)
 
     def click_row(self, path):
         """Open or close a folder. New files then go into this folder."""
