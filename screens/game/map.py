@@ -686,7 +686,7 @@ class Map(StateAccess, Screen):
         map_buttons.update_button_states(self)
 
     def set_play_view_defaults(self):
-        """Apply the player-facing map view after country selection finishes."""
+        """Apply the unit view that players see after they choose a country, and while they choose one in tactical mode."""
         self.secondary_mode = "UNITS"
         self.show_country_names = False
 
@@ -694,11 +694,6 @@ class Map(StateAccess, Screen):
         """Apply the strategic country-picker's uncluttered political view."""
         self.secondary_mode = "BLANK"
         self.show_country_names = True
-
-    def set_tactical_view_defaults(self):
-        """Apply the unit-focused view used while choosing or playing tactically."""
-        self.secondary_mode = "UNITS"
-        self.show_country_names = False
 
     def focus_camera_on_country(self, country_id, animate=False):
         """Frame a country's core-territory center at the unit-visible zoom."""
