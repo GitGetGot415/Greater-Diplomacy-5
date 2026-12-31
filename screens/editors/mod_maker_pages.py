@@ -756,8 +756,8 @@ class CodePage(Page):
 
     def confirm_delete(self):
         """Ask again, because the other changes to a mod wait for Save and this one does not."""
-        dialogs.ask_yes_no("Delete Code Permanently",
-                           "Are you sure? This deletes the code right now, not when you save. "
+        dialogs.ask_yes_no("ARE YOU SURE ABOUT THIS?",
+                           "This deletes the code NOW, not when you save. "
                            "You cannot get it back by leaving the mod without saving.",
                            lambda confirmed: self.delete() if confirmed else None, destructive=True)
 
